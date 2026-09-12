@@ -1,4 +1,4 @@
-"""Diff two VI versions into a body (``text`` | ``json`` | ``html``).
+"""Diff two VI versions into a body (``text`` | ``json`` | ``html`` | ``svg``).
 
 The shared core behind ``lvkit diff`` AND the MCP ``diff`` tool — both are thin
 callers of this; the load+project logic lives here, never duplicated in a
@@ -22,6 +22,7 @@ def diff_vi_files(
     after_path: Path,
     *,
     fmt: str = "html",
+    svg_mode: str = "overlay",
     verbose: bool = False,
     search_paths: list[Path] | None = None,
     before_ref: str | None = None,
@@ -85,16 +86,26 @@ def diff_vi_files(
     if fmt == "json":
         return json.dumps(diff_to_dict(graph_a, graph_b, name_a, name_b), indent=2)
 
-    # html — both diagrams render "auto" so the viewer's light/dark toggle can
+    # html/svg — both diagrams render "auto" so a viewer's light/dark toggle can
     # re-theme them (a baked palette couldn't respond to the data-theme flip).
     from .render import render_vi
-    from .render.diff_viewer import build_diff_viewer
 
     before_svg = render_vi(graph_a, name_a, interactive=False, theme_mode="auto")
     after_svg = render_vi(graph_b, name_b, interactive=False, theme_mode="auto")
     if before_svg is None or after_svg is None:
         return None
     cmap = diff_uid(graph_a, graph_b, name_a, name_b)
+
+    if fmt == "svg":
+        # Standalone composed diff SVG for inline comment embedding — inert but
+        # visual (and, in crossfade, SMIL-animated). No netlist rows / labels /
+        # full_id rewrite: the builder keys on uid + bounds, not display names.
+        from .render.diff_svg import build_diff_svg
+
+        return build_diff_svg(cmap, before_svg, after_svg, mode=svg_mode)
+
+    from .render.diff_viewer import build_diff_viewer
+
     rows = netlist_diff_rows(graph_a, graph_b, name_a, name_b)
 
     # DISPLAY-only names (qualified, never the vi_key = absolute source path) —

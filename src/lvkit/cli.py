@@ -520,13 +520,25 @@ def main() -> int:
     )
     diff_parser.add_argument(
         "--format",
-        choices=["text", "json", "html"],
+        choices=["text", "json", "html", "svg"],
         default=None,
         help=(
             "Output format: 'text' (concise logical change summary, "
             "stdout/pipe/CI-friendly, default), 'json' (ChangeMap for "
-            "scripts/agents/the VSCode extension), or 'html' (self-contained "
-            "interactive viewer file)."
+            "scripts/agents/the VSCode extension), 'html' (self-contained "
+            "interactive viewer file), or 'svg' (a standalone composed diff "
+            "image for inline embedding in a PR/MR comment — see --svg-mode)."
+        ),
+    )
+    diff_parser.add_argument(
+        "--svg-mode",
+        choices=["overlay", "split", "crossfade"],
+        default="overlay",
+        help=(
+            "Layout for --format svg only: 'overlay' (default — one diagram, "
+            "changed nodes highlighted and numbered, removed shown as ghosts), "
+            "'split' (before | after side by side), or 'crossfade' (before/after "
+            "SMIL-animated in place). Ignored by every other format."
         ),
     )
     diff_parser.add_argument(
@@ -1634,7 +1646,9 @@ def _diff_options_tag(args: argparse.Namespace, fmt: str, verbose: bool) -> str:
     ``diff_options_tag`` so CLI/MCP/web all key identically."""
     from .output_cache import diff_options_tag
 
-    return diff_options_tag(fmt, verbose, args.before_ref, args.after_ref)
+    return diff_options_tag(
+        fmt, verbose, args.before_ref, args.after_ref, args.svg_mode
+    )
 
 
 def _diff_build_kw(
@@ -1651,6 +1665,7 @@ def _diff_build_kw(
         "mode": _resolve_load_mode(args, LoadMode.MINIMAL),
         "vilib_root": vilib_root,
         "userlib_root": userlib_root,
+        "svg_mode": args.svg_mode,
     }
 
 
@@ -1673,11 +1688,12 @@ def _emit_diff(
         else:
             print(body)
         return 0
-    # html
+    # html / svg — both write a file (default under outputs/vi-diff/) and can open.
+    ext = "svg" if fmt == "svg" else "html"
     out = (
         Path(args.output)
         if args.output
-        else Path("outputs/vi-diff") / f"{path_a.stem}__{path_b.stem}.html"
+        else Path("outputs/vi-diff") / f"{path_a.stem}__{path_b.stem}.{ext}"
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(body, encoding="utf-8")

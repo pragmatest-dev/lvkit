@@ -294,14 +294,21 @@ def render_options_tag(fmt: str, theme_mode: str, ref: str | None) -> str:
 
 
 def diff_options_tag(
-    fmt: str, verbose: bool, before_ref: str | None, after_ref: str | None
+    fmt: str,
+    verbose: bool,
+    before_ref: str | None,
+    after_ref: str | None,
+    svg_mode: str = "overlay",
 ) -> str:
     """The diff output-cache options key: everything besides the two VIs' content
-    + the lvkit version that changes the output bytes."""
-    return (
+    + the lvkit version that changes the output bytes. ``svg_mode`` only enters the
+    key for ``fmt == "svg"`` (it has no effect on any other format), so existing
+    text/json/html keys are unchanged."""
+    tag = (
         f"{fmt}|verbose={int(bool(verbose))}"
         f"|before={before_ref or ''}|after={after_ref or ''}"
     )
+    return f"{tag}|svgmode={svg_mode}" if fmt == "svg" else tag
 
 
 def cached_render(
