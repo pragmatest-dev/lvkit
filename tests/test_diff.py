@@ -1076,11 +1076,19 @@ class TestConnectorPaneRequalification:
     HEAD_REF = "5bc7205"
 
     def _extract(self, tmp_path: Path, ref: str, out_name: str) -> Path:
+        # Skip (never hard-fail) when the sample repo is absent or the historical
+        # ref isn't reachable — the standard corpus is a shallow (depth-1) clone
+        # (scripts/pull_samples.sh), and an empty/failed `git show` under the
+        # parallel suite must skip, not fail. Matches the ref-guard idiom used by
+        # the other git-ref test classes in this file.
+        if not (Path(self.REPO) / ".git").exists():
+            pytest.skip("JKI-VI-Tester sample repo not present")
         result = subprocess.run(
             ["git", "-C", self.REPO, "show", f"{ref}:{self.FILE_PATH}"],
             capture_output=True,
-            check=True,
         )
+        if result.returncode != 0 or not result.stdout:
+            pytest.skip(f"ref {ref} unavailable")
         out = tmp_path / out_name
         out.write_bytes(result.stdout)
         return out

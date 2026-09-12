@@ -201,6 +201,11 @@ def test_single_vi_names_own_class_fields(tmp_path: Path) -> None:
         ["git", "-C", _MC_REPO, "show", f"{_MC_REF_BEFORE}:{_MC_DIR}/Create.vi"],
         capture_output=True,
     )
+    # Skip (never write an empty VI) when the ref isn't reachable — the standard
+    # corpus is a shallow (depth-1) clone, and an empty/failed `git show` under the
+    # parallel suite must skip, not crash extraction with a bogus 0-byte VI.
+    if blob.returncode != 0 or not blob.stdout:
+        pytest.skip(f"ref {_MC_REF_BEFORE} unavailable")
     vi.write_bytes(blob.stdout)
 
     g = InMemoryVIGraph()
