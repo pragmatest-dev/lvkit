@@ -6435,13 +6435,13 @@
       "vi_path": null,
       "is_polymorphic": false,
       "python_hint": null,
-      "status": "docs_enriched",
+      "status": "resolved",
       "terminals": [
         {
           "name": "path",
-          "index": null,
+          "index": 11,
           "direction": "in",
-          "type": null,
+          "type": "Path",
           "enum_values": null,
           "python_param": "path",
           "default_value": null,
@@ -6449,9 +6449,9 @@
         },
         {
           "name": "error in (no error)",
-          "index": null,
+          "index": 8,
           "direction": "in",
-          "type": null,
+          "type": "Cluster",
           "enum_values": null,
           "python_param": "error_in",
           "default_value": null,
@@ -6459,9 +6459,9 @@
         },
         {
           "name": "dup path",
-          "index": null,
+          "index": 3,
           "direction": "out",
-          "type": null,
+          "type": "Path",
           "enum_values": null,
           "python_param": "dup_path",
           "default_value": null,
@@ -6469,9 +6469,9 @@
         },
         {
           "name": "file or folder exists?",
-          "index": null,
+          "index": 2,
           "direction": "out",
-          "type": null,
+          "type": "Boolean",
           "enum_values": null,
           "python_param": "file_or_folder_exists",
           "default_value": null,
@@ -6479,15 +6479,20 @@
         },
         {
           "name": "error out",
-          "index": null,
+          "index": 0,
           "direction": "out",
-          "type": null,
+          "type": "Cluster",
           "enum_values": null,
           "python_param": "error_out",
           "default_value": null,
           "description": "error out contains error information. This output provides standard error out functionality."
         }
-      ]
+      ],
+      "imports": [
+        "from lvkit.runtime import file_system as _file_system"
+      ],
+      "python_code": "{dup_path} = {path}\n{file_or_folder_exists} = _file_system.check_if_file_or_folder_exists({path})",
+      "inline": true
     },
     {
       "name": "Recursive File List",
@@ -6497,13 +6502,13 @@
       "vi_path": null,
       "is_polymorphic": false,
       "python_hint": null,
-      "status": "docs_enriched",
+      "status": "resolved",
       "terminals": [
         {
           "name": "Folder Path",
-          "index": null,
+          "index": 11,
           "direction": "in",
-          "type": null,
+          "type": "Path",
           "enum_values": null,
           "python_param": "folder_path",
           "default_value": null,
@@ -6511,29 +6516,29 @@
         },
         {
           "name": "Treat LLBs as Folders?",
-          "index": null,
+          "index": 10,
           "direction": "in",
-          "type": null,
+          "type": "Boolean",
           "enum_values": null,
           "python_param": "treat_llbs_as_folders",
-          "default_value": null,
+          "default_value": "False",
           "description": "Treat LLBs as Folders? specifies whether to list LLBs as files or folders. If Treat LLBs as Folders? is TRUE, this VI includes LLBs in the list of folders. If Treat LLBs as Folders? is FALSE, this VI includes LLBs in the list of files. The default is FALSE."
         },
         {
           "name": "Continue Recursing on Error? (F)",
-          "index": null,
+          "index": 9,
           "direction": "in",
-          "type": null,
+          "type": "Boolean",
           "enum_values": null,
           "python_param": "continue_recursing_on_error",
-          "default_value": null,
+          "default_value": "False",
           "description": "Continue Recursing on Error? specifies whether to continue recursing directories if an error occurs. If Continue Recursing on Error? is TRUE, the VI continues recursing directory contents after the error occurs. If Continue Recursing on Error? is FALSE, the VI stops recursing directory content when the error occurs."
         },
         {
           "name": "error in (no error)",
-          "index": null,
+          "index": 8,
           "direction": "in",
-          "type": null,
+          "type": "Cluster",
           "enum_values": null,
           "python_param": "error_in",
           "default_value": null,
@@ -6541,29 +6546,29 @@
         },
         {
           "name": "pattern",
-          "index": null,
+          "index": 6,
           "direction": "in",
-          "type": null,
+          "type": "String",
           "enum_values": null,
           "python_param": "pattern",
-          "default_value": null,
+          "default_value": "''",
           "description": "pattern specifies the pattern for files for which you want to search in Folder Path ."
         },
         {
           "name": "Folders to Exclude",
-          "index": null,
+          "index": 4,
           "direction": "in",
-          "type": null,
+          "type": "Array",
           "enum_values": null,
           "python_param": "folders_to_exclude",
-          "default_value": null,
+          "default_value": "[]",
           "description": "Folders to Exclude specifies folder names you want to exclude during the recursion. Any folder you exclude does not appear in the All Folders array. This input is case insensitive."
         },
         {
           "name": "All Folders",
-          "index": null,
+          "index": 5,
           "direction": "out",
-          "type": null,
+          "type": "Array",
           "enum_values": null,
           "python_param": "all_folders",
           "default_value": null,
@@ -6571,9 +6576,9 @@
         },
         {
           "name": "dup Folder Path",
-          "index": null,
+          "index": 3,
           "direction": "out",
-          "type": null,
+          "type": "Path",
           "enum_values": null,
           "python_param": "dup_folder_path",
           "default_value": null,
@@ -6581,9 +6586,9 @@
         },
         {
           "name": "All Files in Dir",
-          "index": null,
+          "index": 2,
           "direction": "out",
-          "type": null,
+          "type": "Array",
           "enum_values": null,
           "python_param": "all_files_in_dir",
           "default_value": null,
@@ -6591,9 +6596,9 @@
         },
         {
           "name": "Number of Files",
-          "index": null,
+          "index": 1,
           "direction": "out",
-          "type": null,
+          "type": "NumInt32",
           "enum_values": null,
           "python_param": "number_of_files",
           "default_value": null,
@@ -6601,15 +6606,20 @@
         },
         {
           "name": "error out",
-          "index": null,
+          "index": 0,
           "direction": "out",
-          "type": null,
+          "type": "Cluster",
           "enum_values": null,
           "python_param": "error_out",
           "default_value": null,
           "description": "error out contains error information. This output provides standard error out functionality."
         }
-      ]
+      ],
+      "imports": [
+        "from lvkit.runtime import file_system as _file_system"
+      ],
+      "python_code": "{dup_folder_path} = {folder_path}\n{all_folders}, {all_files_in_dir}, {number_of_files} = _file_system.recursive_file_list({folder_path}, {pattern}, {folders_to_exclude}, {treat_llbs_as_folders}, {continue_recursing_on_error})",
+      "inline": true
     },
     {
       "name": "Path To String Function",
@@ -6913,13 +6923,13 @@
       "vi_path": null,
       "is_polymorphic": false,
       "python_hint": null,
-      "status": "docs_enriched",
+      "status": "resolved",
       "terminals": [
         {
           "name": "file",
-          "index": null,
+          "index": 11,
           "direction": "in",
-          "type": null,
+          "type": "Path",
           "enum_values": null,
           "python_param": "file",
           "default_value": null,
@@ -6927,9 +6937,9 @@
         },
         {
           "name": "error in (no error)",
-          "index": null,
+          "index": 8,
           "direction": "in",
-          "type": null,
+          "type": "Cluster",
           "enum_values": null,
           "python_param": "error_in",
           "default_value": null,
@@ -6937,9 +6947,9 @@
         },
         {
           "name": "dup file",
-          "index": null,
+          "index": 3,
           "direction": "out",
-          "type": null,
+          "type": "Path",
           "enum_values": null,
           "python_param": "dup_file",
           "default_value": null,
@@ -6947,9 +6957,9 @@
         },
         {
           "name": "lowercase file extension",
-          "index": null,
+          "index": 2,
           "direction": "out",
-          "type": null,
+          "type": "String",
           "enum_values": null,
           "python_param": "lowercase_file_extension",
           "default_value": null,
@@ -6957,9 +6967,9 @@
         },
         {
           "name": "filename without extension",
-          "index": null,
+          "index": 1,
           "direction": "out",
-          "type": null,
+          "type": "String",
           "enum_values": null,
           "python_param": "filename_without_extension",
           "default_value": null,
@@ -6967,9 +6977,9 @@
         },
         {
           "name": "error out",
-          "index": null,
+          "index": 0,
           "direction": "out",
-          "type": null,
+          "type": "Cluster",
           "enum_values": null,
           "python_param": "error_out",
           "default_value": null,
@@ -6977,15 +6987,20 @@
         },
         {
           "name": "unmodified file extension",
-          "index": null,
+          "index": 4,
           "direction": "out",
-          "type": null,
+          "type": "String",
           "enum_values": null,
           "python_param": "unmodified_file_extension",
           "default_value": null,
           "description": "unmodified file extension returns the extension of the file you specify in file , without the period (.). Unlike lowercase file extension , unmodified file extension matches the case of the original file extension."
         }
-      ]
+      ],
+      "imports": [
+        "from lvkit.runtime import file_system as _file_system"
+      ],
+      "python_code": "{dup_file} = {file}\n{filename_without_extension}, {lowercase_file_extension}, {unmodified_file_extension} = _file_system.split_file_extension({file})",
+      "inline": true
     },
     {
       "name": "File Checksum",
@@ -7133,13 +7148,13 @@
       "vi_path": null,
       "is_polymorphic": false,
       "python_hint": null,
-      "status": "docs_enriched",
+      "status": "resolved",
       "terminals": [
         {
           "name": "directory",
-          "index": null,
+          "index": 7,
           "direction": "in",
-          "type": null,
+          "type": "Path",
           "enum_values": null,
           "python_param": "directory",
           "default_value": null,
@@ -7147,9 +7162,9 @@
         },
         {
           "name": "unused",
-          "index": null,
+          "index": 5,
           "direction": "in",
-          "type": null,
+          "type": "NumInt16",
           "enum_values": null,
           "python_param": "unused",
           "default_value": null,
@@ -7157,19 +7172,19 @@
         },
         {
           "name": "permissions",
-          "index": null,
+          "index": 6,
           "direction": "in",
-          "type": null,
+          "type": "NumInt32",
           "enum_values": null,
           "python_param": "permissions",
-          "default_value": null,
+          "default_value": "493",
           "description": "permissions specifies the permissions setting for the file or directory. The default is 111101101, which is rwx r-x r-x in common file notation, and means the current user has permission to read, write, and execute files in this directory; the current user's group members have permission only to read and execute; all system users have permission only to read and execute."
         },
         {
           "name": "error in (no error)",
-          "index": null,
+          "index": 4,
           "direction": "in",
-          "type": null,
+          "type": "Cluster",
           "enum_values": null,
           "python_param": "error_in",
           "default_value": null,
@@ -7177,9 +7192,9 @@
         },
         {
           "name": "directory copy",
-          "index": null,
+          "index": 3,
           "direction": "out",
-          "type": null,
+          "type": "Path",
           "enum_values": null,
           "python_param": "directory_copy",
           "default_value": null,
@@ -7187,9 +7202,9 @@
         },
         {
           "name": "directories created",
-          "index": null,
+          "index": 2,
           "direction": "out",
-          "type": null,
+          "type": "Array",
           "enum_values": null,
           "python_param": "directories_created",
           "default_value": null,
@@ -7197,15 +7212,20 @@
         },
         {
           "name": "error out",
-          "index": null,
+          "index": 0,
           "direction": "out",
-          "type": null,
+          "type": "Cluster",
           "enum_values": null,
           "python_param": "error_out",
           "default_value": null,
           "description": "error out contains error information. This output provides standard error out functionality."
         }
-      ]
+      ],
+      "imports": [
+        "from lvkit.runtime import file_system as _file_system"
+      ],
+      "python_code": "{directory_copy} = {directory}\n{directories_created} = _file_system.create_directory_recursive({directory}, {permissions})",
+      "inline": true
     },
     {
       "name": "Create File and Containing Folders",

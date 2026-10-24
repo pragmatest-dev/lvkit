@@ -62,13 +62,13 @@
       "vi_path": null,
       "is_polymorphic": false,
       "python_hint": null,
-      "status": "docs_enriched",
+      "status": "resolved",
       "terminals": [
         {
           "name": "expected output size (4096)",
-          "index": null,
+          "index": 5,
           "direction": "in",
-          "type": null,
+          "type": "NumUInt32",
           "enum_values": null,
           "python_param": "expected_output_size",
           "default_value": null,
@@ -76,19 +76,19 @@
         },
         {
           "name": "wait until completion? (T)",
-          "index": null,
+          "index": 6,
           "direction": "in",
-          "type": null,
+          "type": "Boolean",
           "enum_values": null,
           "python_param": "wait_until_completion",
-          "default_value": null,
+          "default_value": "True",
           "description": "If wait until completion? is TRUE, standard input is available as input to the command and standard output and standard error are available when the command finishes running. If FALSE, the command runs in the background and its input and output are not available."
         },
         {
           "name": "command line",
-          "index": null,
+          "index": 11,
           "direction": "in",
-          "type": null,
+          "type": "String",
           "enum_values": null,
           "python_param": "command_line",
           "default_value": null,
@@ -96,29 +96,29 @@
         },
         {
           "name": "standard input",
-          "index": null,
+          "index": 10,
           "direction": "in",
-          "type": null,
+          "type": "String",
           "enum_values": null,
           "python_param": "standard_input",
-          "default_value": null,
+          "default_value": "''",
           "description": "standard input is the text to pass to the command line as standard input."
         },
         {
           "name": "working directory",
-          "index": null,
+          "index": 9,
           "direction": "in",
-          "type": null,
+          "type": "Path",
           "enum_values": null,
           "python_param": "working_directory",
-          "default_value": null,
+          "default_value": "None",
           "description": "working directory is the file system directory from which you want to execute the command. You do not have to set working directory ."
         },
         {
           "name": "error in (no error)",
-          "index": null,
+          "index": 8,
           "direction": "in",
-          "type": null,
+          "type": "Cluster",
           "enum_values": null,
           "python_param": "error_in",
           "default_value": null,
@@ -126,9 +126,9 @@
         },
         {
           "name": "run minimized? (F)",
-          "index": null,
+          "index": 7,
           "direction": "in",
-          "type": null,
+          "type": "Boolean",
           "enum_values": null,
           "python_param": "run_minimized",
           "default_value": null,
@@ -136,9 +136,9 @@
         },
         {
           "name": "standard output",
-          "index": null,
+          "index": 3,
           "direction": "out",
-          "type": null,
+          "type": "String",
           "enum_values": null,
           "python_param": "standard_output",
           "default_value": null,
@@ -146,9 +146,9 @@
         },
         {
           "name": "standard error",
-          "index": null,
+          "index": 2,
           "direction": "out",
-          "type": null,
+          "type": "String",
           "enum_values": null,
           "python_param": "standard_error",
           "default_value": null,
@@ -156,9 +156,9 @@
         },
         {
           "name": "return code",
-          "index": null,
+          "index": 1,
           "direction": "out",
-          "type": null,
+          "type": "NumInt32",
           "enum_values": null,
           "python_param": "return_code",
           "default_value": null,
@@ -166,15 +166,20 @@
         },
         {
           "name": "error out",
-          "index": null,
+          "index": 0,
           "direction": "out",
-          "type": null,
+          "type": "Cluster",
           "enum_values": null,
           "python_param": "error_out",
           "default_value": null,
           "description": "error out contains error information. This output provides standard error out functionality."
         }
-      ]
+      ],
+      "imports": [
+        "from lvkit.runtime import system_exec as _system_exec"
+      ],
+      "python_code": "{standard_output}, {standard_error}, {return_code} = _system_exec.system_exec({command_line}, {wait_until_completion}, {standard_input}, {working_directory})",
+      "inline": true
     },
     {
       "name": "Run AppleScript Code",

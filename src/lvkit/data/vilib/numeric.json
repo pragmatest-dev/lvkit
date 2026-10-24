@@ -1,6 +1,6 @@
 {
   "category": "Numeric",
-  "count": 88,
+  "count": 87,
   "entries": [
     {
       "name": "Add Function",
@@ -996,68 +996,6 @@
           "python_param": "x",
           "default_value": null,
           "description": "x returns the same data type and structure as x ."
-        }
-      ]
-    },
-    {
-      "name": "Color to RGB",
-      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/vi-lib/utility/colorconv-llb/color-to-rgb-vi.html",
-      "category": "Numeric",
-      "description": "Resolves any color input, including system colors, into its respective red, green, and blue components. To perform a task such as color arithmetic with symbolic colors, you must convert the colors to their red, green, and blue components. Caution Use this function with extreme caution. Because this function works with bases, you must understand the conversion from an arbitrary unit to its bases before you can effectively use this function. This function can change base units, such as changing me",
-      "vi_path": null,
-      "is_polymorphic": false,
-      "python_hint": null,
-      "status": "docs_enriched",
-      "terminals": [
-        {
-          "name": "Color",
-          "index": null,
-          "direction": "in",
-          "type": null,
-          "enum_values": null,
-          "python_param": "color",
-          "default_value": null,
-          "description": "Color is the color that you want to convert to its respective red, green, and blue components."
-        },
-        {
-          "name": "Resolved Color",
-          "index": null,
-          "direction": "out",
-          "type": null,
-          "enum_values": null,
-          "python_param": "resolved_color",
-          "default_value": null,
-          "description": "resolved color is the resolved color in RGB format."
-        },
-        {
-          "name": "R",
-          "index": null,
-          "direction": "out",
-          "type": null,
-          "enum_values": null,
-          "python_param": "r",
-          "default_value": null,
-          "description": "R is the red component of the RGB value, 0 to 255."
-        },
-        {
-          "name": "G",
-          "index": null,
-          "direction": "out",
-          "type": null,
-          "enum_values": null,
-          "python_param": "g",
-          "default_value": null,
-          "description": "G is the green component of the RGB value, 0 to 255."
-        },
-        {
-          "name": "B",
-          "index": null,
-          "direction": "out",
-          "type": null,
-          "enum_values": null,
-          "python_param": "b",
-          "default_value": null,
-          "description": "B is the blue component of the RGB value, 0 to 255."
         }
       ]
     },
