@@ -965,13 +965,13 @@
       "vi_path": null,
       "is_polymorphic": false,
       "python_hint": null,
-      "status": "docs_enriched",
+      "status": "resolved",
       "terminals": [
         {
           "name": "set 1",
-          "index": null,
+          "index": 11,
           "direction": "in",
-          "type": null,
+          "type": "Set",
           "enum_values": null,
           "python_param": "set_1",
           "default_value": null,
@@ -979,9 +979,9 @@
         },
         {
           "name": "set 2",
-          "index": null,
+          "index": 10,
           "direction": "in",
-          "type": null,
+          "type": "Set",
           "enum_values": null,
           "python_param": "set_2",
           "default_value": null,
@@ -989,15 +989,17 @@
         },
         {
           "name": "difference",
-          "index": null,
+          "index": 3,
           "direction": "out",
-          "type": null,
+          "type": "Set",
           "enum_values": null,
           "python_param": "difference",
           "default_value": null,
           "description": "difference returns a set of elements from set 1 that are not included in set 2 ."
         }
-      ]
+      ],
+      "python_code": "{difference} = set({set_1}) - set({set_2})",
+      "inline": true
     },
     {
       "name": "Set Symmetric Difference",

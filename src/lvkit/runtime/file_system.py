@@ -117,3 +117,10 @@ def recursive_file_list(
 
     visit(Path(folder_path), True)
     return RecursiveFileList(folders, files, len(files))
+
+
+def default_data_directory() -> Path:
+    """The Default Data Directory: the ``LabVIEW Data`` folder LabVIEW's
+    installer creates in the operating system's default file directory (the
+    user's Documents folder)."""
+    return Path.home() / "Documents" / "LabVIEW Data"

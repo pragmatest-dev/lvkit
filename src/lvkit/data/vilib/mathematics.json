@@ -1,6 +1,6 @@
 {
   "category": "Mathematics",
-  "count": 506,
+  "count": 507,
   "entries": [
     {
       "name": "Elementary & Special Functions",
@@ -32362,6 +32362,53 @@
       "python_hint": null,
       "status": "needs_review",
       "terminals": []
+    },
+    {
+      "name": "Mean",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/vi-lib/analysis/baseanly-llb/mean-vi.html",
+      "category": "Mathematics",
+      "description": "Computes the mean of the values in the input sequence X. You must manually select the polymorphic instance you want to use.",
+      "vi_path": null,
+      "is_polymorphic": false,
+      "python_hint": null,
+      "status": "resolved",
+      "terminals": [
+        {
+          "name": "X",
+          "index": 0,
+          "direction": "in",
+          "type": "Array",
+          "enum_values": null,
+          "python_param": "x",
+          "default_value": null,
+          "description": "X is the input sequence. If the input sequence X is empty, mean is NaN."
+        },
+        {
+          "name": "mean",
+          "index": 1,
+          "direction": "out",
+          "type": "NumFloat64",
+          "enum_values": null,
+          "python_param": "mean",
+          "default_value": null,
+          "description": "mean is the mean, or average, of the values in the input sequence X."
+        },
+        {
+          "name": "error",
+          "index": 2,
+          "direction": "out",
+          "type": "NumInt32",
+          "enum_values": null,
+          "python_param": "error",
+          "default_value": null,
+          "description": "error returns any error or warning from the VI."
+        }
+      ],
+      "imports": [
+        "from lvkit.runtime import probability_statistics as _probability_statistics"
+      ],
+      "python_code": "{mean} = _probability_statistics.mean({x})\n{error} = 0",
+      "inline": true
     }
   ]
 }

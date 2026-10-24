@@ -2030,19 +2030,27 @@
       "vi_path": null,
       "is_polymorphic": false,
       "python_hint": null,
-      "status": "docs_enriched",
+      "status": "resolved",
       "terminals": [
         {
           "name": "App:Default Data Directory",
-          "index": null,
+          "index": 0,
           "direction": "out",
-          "type": null,
+          "type": "Path",
           "enum_values": null,
           "python_param": "appdefault_data_directory",
           "default_value": null,
           "description": "App:Default Data Directory is the path to the default data directory."
         }
-      ]
+      ],
+      "match_names": [
+        "Dflt Data Dir"
+      ],
+      "imports": [
+        "from lvkit.runtime import file_system as _file_system"
+      ],
+      "python_code": "{appdefault_data_directory} = _file_system.default_data_directory()",
+      "inline": true
     },
     {
       "name": "VI Library Function",

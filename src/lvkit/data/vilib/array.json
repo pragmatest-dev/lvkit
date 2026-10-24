@@ -1481,13 +1481,13 @@
       "vi_path": null,
       "is_polymorphic": false,
       "python_hint": null,
-      "status": "docs_enriched",
+      "status": "resolved",
       "terminals": [
         {
           "name": "unsorted 1D array",
-          "index": null,
+          "index": 11,
           "direction": "in",
-          "type": null,
+          "type": "Array",
           "enum_values": null,
           "python_param": "unsorted_1d_array",
           "default_value": null,
@@ -1495,7 +1495,7 @@
         },
         {
           "name": "element",
-          "index": null,
+          "index": 10,
           "direction": "in",
           "type": null,
           "enum_values": null,
@@ -1505,35 +1505,40 @@
         },
         {
           "name": "start index (0)",
-          "index": null,
+          "index": 9,
           "direction": "in",
-          "type": null,
+          "type": "NumInt32",
           "enum_values": null,
           "python_param": "start_index",
-          "default_value": null,
+          "default_value": "0",
           "description": "start index is the index that LabVIEW begins the search from. The default is 0."
         },
         {
           "name": "equals function (built-in =)",
-          "index": null,
+          "index": 6,
           "direction": "in",
           "type": null,
           "enum_values": null,
           "python_param": "equals_function",
-          "default_value": null,
+          "default_value": "None",
           "description": "equals function is the comparison used to search the array. By default, this is the same comparison the standard Equal? function uses."
         },
         {
           "name": "index of element",
-          "index": null,
+          "index": 2,
           "direction": "out",
-          "type": null,
+          "type": "NumInt32",
           "enum_values": null,
           "python_param": "index_of_element",
           "default_value": null,
           "description": "index of element is the index where element is found."
         }
-      ]
+      ],
+      "imports": [
+        "from lvkit.runtime import search as _search"
+      ],
+      "python_code": "{index_of_element} = _search.search_unsorted_1d_array({unsorted_1d_array}, {element}, {start_index}, {equals_function})",
+      "inline": true
     },
     {
       "name": "Sort 1D Array",

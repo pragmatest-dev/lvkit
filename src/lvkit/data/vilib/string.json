@@ -1,6 +1,6 @@
 {
   "category": "String",
-  "count": 59,
+  "count": 61,
   "entries": [
     {
       "name": "Concatenate Strings",
@@ -3340,6 +3340,76 @@
           "description": "NI GUID returns a globally unique identifier (GUID) string of the following format: 12345678-1234-1234-1234-1234567890AB ."
         }
       ]
+    },
+    {
+      "name": "1D String Array to Delimited String",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/vi-lib/advancedstring/1d-string-array-to-delimited-string-vi.html",
+      "category": "String",
+      "description": "Converts the elements of a one-dimensional string array to a single string with input array elements separated by a delimiting character.",
+      "vi_path": null,
+      "is_polymorphic": false,
+      "python_hint": null,
+      "status": "resolved",
+      "terminals": [
+        {
+          "name": "string array",
+          "index": 11,
+          "direction": "in",
+          "type": "Array",
+          "enum_values": null,
+          "python_param": "string_array",
+          "default_value": null,
+          "description": "string array specifies the one-dimensional array of strings on which the node operates."
+        },
+        {
+          "name": "delimiter",
+          "index": 10,
+          "direction": "in",
+          "type": "String",
+          "enum_values": null,
+          "python_param": "delimiter",
+          "default_value": "'\\t'",
+          "description": "delimiter specifies the character that separates substrings in a delimited string. The default is \\t, which specifies a single tab character."
+        },
+        {
+          "name": "delimited string",
+          "index": 3,
+          "direction": "out",
+          "type": "String",
+          "enum_values": null,
+          "python_param": "delimited_string",
+          "default_value": null,
+          "description": "delimited string returns a string of concatenated array elements separated by the delimiter you specify."
+        }
+      ],
+      "imports": [],
+      "python_code": "{delimited_string} = {delimiter}.join({string_array})",
+      "inline": true
+    },
+    {
+      "name": "Space Constant",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/vi-lib/dlg-ctls-llb/space-constant-vi.html",
+      "category": "String",
+      "description": "Use this constant to supply a one-character space string to the block diagram.",
+      "vi_path": null,
+      "is_polymorphic": false,
+      "python_hint": null,
+      "status": "resolved",
+      "terminals": [
+        {
+          "name": "String",
+          "index": 0,
+          "direction": "out",
+          "type": "String",
+          "enum_values": null,
+          "python_param": "string",
+          "default_value": null,
+          "description": "Space constant string."
+        }
+      ],
+      "imports": [],
+      "python_code": "{string} = ' '",
+      "inline": true
     }
   ]
 }

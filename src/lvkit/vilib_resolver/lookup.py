@@ -48,13 +48,19 @@ class _VILibLookupMixin:
     def resolve_by_name(self, vi_name: str) -> VIEntry | None:
         """Resolve a VI by its filename only.
 
+        A malleable VI (``Set Difference.vim``) is catalogued under its name
+        with the ``.vi`` extension.
+
         Args:
             vi_name: VI filename like "Get System Directory.vi"
 
         Returns:
             VIEntry if found, None otherwise
         """
-        return self._by_name.get(vi_name)
+        entry = self._by_name.get(vi_name)
+        if entry is None and vi_name.endswith(".vim"):
+            entry = self._by_name.get(vi_name[:-1])
+        return entry
 
     def resolve_poly_variant(
         self, base_name: str, selector_name: str
