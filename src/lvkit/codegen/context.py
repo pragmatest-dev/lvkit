@@ -493,6 +493,16 @@ class CodeGenContext:
         self.add_import(f"from .{function} import {function}")
         return function
 
+    def registry_module(self) -> str:
+        """Import the module listing the generated VIs a VI can open by path or
+        name, and return the name this module calls it by."""
+        if isinstance(self.import_resolver, ImportResolver):
+            imported = self.import_resolver.registry()
+            self.add_import(imported.statement)
+            return imported.alias
+        self.add_import("from . import _vi_registry")
+        return "_vi_registry"
+
     def type_namer(self) -> TypeNamer | None:
         """The name this module spells a named class or typedef as, or None for
         one it cannot import; ``None`` when generated without import paths."""

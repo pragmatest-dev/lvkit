@@ -1072,7 +1072,10 @@ def _process_element_terminals(
         # callByRefNode frame terminals (hGrowCItem DCOs: error in/out,
         # VI ref in/out) have no paramIdx and get negative indices so they
         # don't collide with the callee iUseDCO terminals' paramIdx values.
-        if elem_class == "callByRefNode" and dco_class == "hGrowCItem":
+        is_call_frame_terminal = (
+            elem_class == "callByRefNode" and dco_class == "hGrowCItem"
+        )
+        if is_call_frame_terminal:
             parm_index = -(list_position + 1)
 
         # For specialized node classes (aDelete, aIndx, etc.),
@@ -1107,8 +1110,9 @@ def _process_element_terminals(
         # Last resort: use list position as index.
         # Covers sRN terminals, printf expandable terminals, and any
         # other terminal type without explicit parmIndex in the XML.
-        # The termList order IS the natural index.
-        if parm_index == -1:
+        # The termList order IS the natural index. A call frame terminal's
+        # index (-1 for the first) is already final.
+        if parm_index == -1 and not is_call_frame_terminal:
             parm_index = list_position
 
         # Determine direction from wire connectivity

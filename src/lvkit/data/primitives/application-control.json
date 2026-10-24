@@ -260,10 +260,12 @@
           "type": "Refnum"
         }
       ],
-      "placeholder": true,
-      "python_code": "pass",
+      "python_code": {
+        "_body": "raise RuntimeError('Open VI Reference (8010) should be dispatched to codegen/nodes/vi_server.py by primResID -- this stub should be unreachable')"
+      },
+      "inline": true,
       "verified": false,
-      "note": "Open VI Reference (renamed from a mislabelled 'Open/Create/Replace File') -- VI-server call, not file I/O; every call site is Open Untitled VI / Current VIs Reference. Placeholder codegen (no lvkit VI-server runtime yet)."
+      "note": "Open VI Reference (renamed from a mislabelled 'Open/Create/Replace File') -- VI-server call, not file I/O. Lowered by codegen/nodes/vi_server.py to a runtime lookup of the generated VI by path or name (lvkit.runtime.vi_server)."
     },
     "8011": {
       "name": "Close Reference",
@@ -288,10 +290,12 @@
           "type": "cluster"
         }
       ],
-      "placeholder": true,
-      "python_code": "pass",
+      "python_code": {
+        "_body": "raise RuntimeError('Close Reference (8011) should be dispatched to codegen/nodes/vi_server.py by primResID -- this stub should be unreachable')"
+      },
+      "inline": true,
       "verified": false,
-      "note": "Close Reference (renamed from a mislabelled 'Close File') -- in#11 accepts Array|Refnum; all call sites are VI-server/appcontrol. Placeholder codegen (no lvkit VI-server runtime yet)."
+      "note": "Close Reference (renamed from a mislabelled 'Close File') -- in#11 accepts Array|Refnum; all call sites are VI-server/appcontrol. A VI reference is a Python function, so closing it generates nothing (codegen/nodes/vi_server.py)."
     },
     "8012": {
       "name": "Open Application Reference",

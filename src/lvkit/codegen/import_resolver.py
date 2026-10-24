@@ -34,7 +34,9 @@ class ImportResolver:
     the module's attributes), plus the name the module is bound to.
     ``type_import`` gives the statement importing the class generated for a
     LabVIEW class or typedef a VI names; ``node_import`` the one importing the
-    class generated for a known class or typedef node.
+    class generated for a known class or typedef node. ``registry`` gives the
+    import of the module that lists the generated VIs a VI can open by path or
+    name (Open VI Reference).
     """
 
     def __init__(
@@ -43,11 +45,13 @@ class ImportResolver:
         module_import: Callable[[str], ModuleImport],
         type_import: Callable[[str], NameImport | None],
         node_import: Callable[[str], NameImport],
+        registry_import: Callable[[], ModuleImport],
     ) -> None:
         self._function_import = function_import
         self._module_import = module_import
         self._type_import = type_import
         self._node_import = node_import
+        self._registry_import = registry_import
 
     def function(self, vi_name: str) -> NameImport:
         """The import of the VI's function and the name the module calls it by;
@@ -68,3 +72,7 @@ class ImportResolver:
         """The statement importing the class generated for the class or typedef
         loaded at dependency key ``key``."""
         return self._node_import(key)
+
+    def registry(self) -> ModuleImport:
+        """The import of the module listing the generated VIs, bound to a name."""
+        return self._registry_import()

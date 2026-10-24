@@ -3,6 +3,7 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **Open VI Reference, Call By Reference, Start Asynchronous Call and Wait On Asynchronous Call generate Python that runs** — a VI opened by path or name is imported when its reference opens, a started call runs on its own thread until Wait On Asynchronous Call collects it, and the call nodes read their VI reference from the right terminal instead of failing.
 - **Type Cast, Swap Bytes and Swap Words work on clusters, arrays, floats and Booleans, in LabVIEW's flattened-data format** — so OpenG's File Info and large-file VIs run end to end on real files; Build Array no longer reads as an element-wise Add (#185).
 - **Call Library Function Node code generation covers LabVIEW string and array handles, Adapt to Type clusters, and LabVIEW's own file functions** — `FNewRefNum`, `FRefNumToFD`, `FGetInfo` and `FSetInfo` become Python, and `Is Path and Not Empty` resolves by the file name callers record (#185).
 - **Call Library Function Node: terminals, drawing and Python generation** — each parameter shows its input and output side with its name, the node draws as stacked rows, the return value is an output only, and `generate` emits a ctypes call to the library (#185).

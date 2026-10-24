@@ -27,6 +27,7 @@ from lvkit.codegen.ast_utils import (
 )
 from lvkit.codegen.import_resolver import ImportResolver, ModuleImport, NameImport
 from lvkit.codegen.type_module import build_type_module
+from lvkit.codegen.vi_registry import VI_REGISTRY_MODULE, write_vi_registry
 from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.loading import LoadMode
 from lvkit.graph.node_kinds import NodeType
@@ -289,6 +290,10 @@ def create_import_resolver(
         alias = "" if name == derived else f" as {name}"
         return NameImport(f"from {dots}{dotted} import {derived}{alias}", name)
 
+    def registry_import() -> ModuleImport:
+        dots, package, module = relative(output_dir / f"{VI_REGISTRY_MODULE}.py")
+        return ModuleImport(f"from {dots}{package} import {module}", module)
+
     def type_import(type_ref: str) -> NameImport | None:
         if type_ref == ROOT_CLASS:
             derived = derive_python_name(ROOT_CLASS)
@@ -304,7 +309,9 @@ def create_import_resolver(
             return None
         return node_import(key)
 
-    return ImportResolver(function_import, module_import, type_import, node_import)
+    return ImportResolver(
+        function_import, module_import, type_import, node_import, registry_import
+    )
 
 
 def _type_definition_scope(graph: InMemoryVIGraph, key: str) -> str:
@@ -893,6 +900,8 @@ def {func_name}(*args, **kwargs) -> Any:
     init_path = output_dir_resolved / "__init__.py"
     if not init_path.exists():
         init_path.write_text('"""Generated package."""\n', encoding="utf-8")
+
+    write_vi_registry(graph, output_dir_resolved, generated, order)
 
     # Generate class wrapper if input was an lvclass
     if input_path.suffix.lower() == ".lvclass":

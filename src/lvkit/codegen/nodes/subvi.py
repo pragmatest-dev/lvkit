@@ -28,6 +28,7 @@ from ..context import CodeGenContext
 from ..fragment import CodeFragment
 from ..import_resolver import ImportResolver
 from ..unresolved import emit_soft_unresolved
+from . import vi_server
 
 
 def generate(node: VINode, ctx: CodeGenContext) -> CodeFragment:
@@ -54,9 +55,9 @@ def generate(node: VINode, ctx: CodeGenContext) -> CodeFragment:
     if node.node_type in ("dynIUse", "callParentDynIUse"):
         return _generate_dynamic_dispatch(node, ctx)
 
-    # Call By Reference → vi_ref(args...)
+    # Call By Reference / Start / Wait On Asynchronous Call
     if node.node_type == "callByRefNode":
-        return _generate_call_by_ref(node, ctx)
+        return vi_server.generate_call(node, ctx)
 
     # Look up VI — polymorphic variant if selected, otherwise base name
     vilib_vi = None
@@ -645,91 +646,6 @@ def _generate_dynamic_dispatch(node: VINode, ctx: CodeGenContext) -> CodeFragmen
         bindings=bindings,
         imports=set(),
     )
-
-
-def _generate_call_by_ref(
-    node: VINode,
-    ctx: CodeGenContext,
-) -> CodeFragment:
-    """Generate vi_ref(args...) for Call By Reference nodes.
-
-    Frame terminals (index < 0) carry error in/out and VI ref in/out.
-    Callee terminals (index >= 0) mirror the called VI's connector pane.
-    The VI ref input is the callable; callee inputs become positional args.
-    """
-    subvi_name = node.name or "call_by_ref"
-    func_name = to_function_name(subvi_name)
-
-    # Find VI reference input terminal: frame (index < 0), input, not error
-    vi_ref_var: str | None = None
-    for term in ctx.enriched_terminals(node):
-        if (
-            term.direction == "input"
-            and term.index is not None
-            and term.index < 0
-            and not term.is_error_cluster
-        ):
-            vi_ref_var = ctx.resolve(term.id)
-            if vi_ref_var:
-                break
-
-    if not vi_ref_var:
-        raise TerminalResolutionNeeded(
-            prim_id=subvi_name,
-            prim_name=subvi_name,
-            terminal_direction="input",
-            terminal_type="VI Refnum",
-            available=[],
-            vi_name=ctx.vi_name if ctx else None,
-            kind="subvi",
-        )
-
-    # Collect callee input arguments (index >= 0, not error)
-    call_args: list[tuple[int, str]] = []
-    for term in ctx.enriched_terminals(node):
-        if term.direction != "input":
-            continue
-        if term.index is None or term.index < 0:
-            continue
-        if term.is_error_cluster:
-            continue
-        value = ctx.resolve(term.id)
-        if value is not None:
-            call_args.append((term.index, value))
-    call_args.sort(key=lambda x: x[0])
-
-    # Build AST: result = vi_ref(arg0, arg1, ...)
-    result_var = f"{func_name}_result"
-    call = ast.Call(
-        func=ast.Name(id=vi_ref_var, ctx=ast.Load()),
-        args=[_to_ast_value(v) for _, v in call_args],
-        keywords=[],
-    )
-
-    # Output bindings: callee outputs (index >= 0, not error)
-    bindings: dict[str, str] = {}
-    has_output = False
-    for term in ctx.enriched_terminals(node):
-        if term.direction != "output":
-            continue
-        if term.index is None or term.index < 0:
-            continue
-        if term.is_error_cluster:
-            continue
-        has_output = True
-        field = result_field_name(term.name or f"out_{term.index}")
-        bindings[term.id] = f"{result_var}.{field}"
-
-    stmt: ast.stmt
-    if has_output:
-        stmt = ast.Assign(
-            targets=[ast.Name(id=result_var, ctx=ast.Store())],
-            value=call,
-        )
-    else:
-        stmt = ast.Expr(value=call)
-
-    return CodeFragment(statements=[stmt], bindings=bindings, imports=set())
 
 
 def _generate_static_fallback(

@@ -53,6 +53,7 @@ from . import (
     sequence,
     shared_variable,
     subvi,
+    vi_server,
 )
 
 
@@ -140,6 +141,11 @@ def _generate_primitive(
     # distinguished only by prim_id -- see nodes/first_call.py.
     if node.node_type == "prim" and node.prim_id == first_call.FIRST_CALL_PRIM_ID:
         return first_call.generate(node, ctx)
+    # Open VI Reference and Close Reference are likewise generic prims.
+    if node.node_type == "prim" and node.prim_id == vi_server.OPEN_VI_REFERENCE_PRIM_ID:
+        return vi_server.generate_open(node, ctx)
+    if node.node_type == "prim" and node.prim_id == vi_server.CLOSE_REFERENCE_PRIM_ID:
+        return vi_server.generate_close(node, ctx)
     handler = _PRIM_CODEGEN.get(node.node_type or "", primitive.generate)
     return handler(node, ctx)
 
