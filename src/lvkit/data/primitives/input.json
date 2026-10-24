@@ -145,10 +145,10 @@
         }
       ],
       "python_code": {
-        "selected_path": "in_11",
+        "error_out": "in_8",
         "cancelled": "False",
         "exists": "__import__('os').path.exists(in_11)",
-        "error_out": "in_8"
+        "selected_path": "in_11"
       },
       "note": "File Dialog -- identified by pane signature (file-pattern + start path -> path + cancelled?/exists?). Express-VI doc page has no backend connector pane, so verify names if refining.",
       "verified": false

@@ -116,8 +116,9 @@ class LVQueue:
             self._condition.notify_all()
             return False
 
-    def dequeue(self, timeout_ms: int) -> tuple[object, bool]:
-        """Remove and return the front element as ``(element, timed_out)``.
+    def dequeue(self, timeout_ms: int, *, remove: bool = True) -> tuple[object, bool]:
+        """Return the front element as ``(element, timed_out)``, removing it
+        unless ``remove`` is false (Preview Queue Element).
 
         Blocks while empty; raises ``LabVIEWError(1122)`` if the queue
         is/becomes destroyed while waiting."""
@@ -133,6 +134,8 @@ class LVQueue:
                 self._raise_if_destroyed()
                 if not woke:
                     return None, True
+            if not remove:
+                return self._items[0], False
             element = self._items.popleft()
             self._condition.notify_all()
             return element, False
@@ -229,6 +232,11 @@ def enqueue_element_at_opposite_end(
 def dequeue_element(queue: LVQueue, timeout_ms: int) -> tuple[object, bool]:
     """Remove and return the front element as ``(element, timed_out)``."""
     return queue.dequeue(timeout_ms)
+
+
+def preview_queue_element(queue: LVQueue, timeout_ms: int) -> tuple[object, bool]:
+    """Return the front element without removing it, as ``(element, timed_out)``."""
+    return queue.dequeue(timeout_ms, remove=False)
 
 
 def get_queue_status(queue: LVQueue, return_elements: bool = False) -> QueueStatus:

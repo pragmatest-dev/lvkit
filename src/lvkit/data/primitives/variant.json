@@ -167,6 +167,7 @@
         }
       ],
       "python_code": {
+        "error_out": "None",
         "attribute_value": "getattr(in_7, in_6, in_5)",
         "found": "hasattr(in_7, in_6)"
       },

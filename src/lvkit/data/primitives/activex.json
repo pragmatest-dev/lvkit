@@ -80,6 +80,7 @@
         }
       ],
       "python_code": {
+        "error_out": "None",
         "data": "in_8"
       },
       "inline": true,

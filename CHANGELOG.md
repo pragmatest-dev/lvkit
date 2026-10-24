@@ -3,6 +3,8 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **Sets, maps, data value references, Swap Values, Cluster To Array, To Quad Integer, Flatten To String, Preview Queue Element, Write to Text File and five small functions generate Python** — Empty Collection?, Insert Into Set, Remove From Set, Look In Map, Delete Data Value Reference, Temporary Directory, Request Deallocation and Preserve Run-Time Class included.
+- **Fix: functions whose first output is the error cluster gave their other outputs the wrong value** — Variant To Data, New Data Value Reference, Close File, Read from Text File and about a dozen file functions returned `None` or another terminal's value.
 - **Type Cast, Swap Bytes and Swap Words work on clusters, arrays, floats and Booleans, in LabVIEW's flattened-data format** — so OpenG's File Info and large-file VIs run end to end on real files; Build Array no longer reads as an element-wise Add (#185).
 - **Call Library Function Node code generation covers LabVIEW string and array handles, Adapt to Type clusters, and LabVIEW's own file functions** — `FNewRefNum`, `FRefNumToFD`, `FGetInfo` and `FSetInfo` become Python, and `Is Path and Not Empty` resolves by the file name callers record (#185).
 - **Call Library Function Node: terminals, drawing and Python generation** — each parameter shows its input and output side with its name, the node draws as stacked rows, the return value is an output only, and `generate` emits a ctypes call to the library (#185).

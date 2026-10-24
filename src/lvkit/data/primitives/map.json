@@ -21,11 +21,12 @@
     },
     "2451": {
       "name": "Empty Collection?",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/empty-collection.html",
       "terminals": [
         {
           "index": 0,
           "direction": "out",
-          "name": "empty?",
+          "name": "empty",
           "type": "Boolean"
         },
         {
@@ -35,8 +36,12 @@
           "type": "SetCollection"
         }
       ],
-      "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "python_code": {
+        "empty": "len(in_1) == 0"
+      },
+      "inline": true,
+      "verified": true,
+      "note": "A Set or a Map: Python set or dict. Pane from 5 corpus VIs (out#0 Boolean; in#1 Set[String]/Set[Cluster]/Set[Refnum]) and NI's pane icons (cset, ibool)."
     },
     "2456": {
       "name": "Insert Into Map",
@@ -120,6 +125,7 @@
     },
     "2458": {
       "name": "Look In Map",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/look-in-map.html",
       "terminals": [
         {
           "index": 1,
@@ -130,13 +136,13 @@
         {
           "index": 2,
           "direction": "out",
-          "name": "key not found?",
+          "name": "key_not_found",
           "type": "Boolean"
         },
         {
           "index": 9,
           "direction": "in",
-          "name": "default value",
+          "name": "default_value",
           "type": "NumInt32"
         },
         {
@@ -152,8 +158,13 @@
           "type": "MapCollection"
         }
       ],
-      "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "python_code": {
+        "value": "in_11.get(in_10, in_9)",
+        "key_not_found": "in_10 not in in_11"
+      },
+      "inline": true,
+      "verified": true,
+      "note": "A Map is a Python dict. Pane from the corpus: in#11 Map[String], in#10 key (String or Int32), in#9 default value and out#1 value (both the map's value type: Array[String], Cluster, Int32), out#2 Boolean; NI's pane icons (cmap, cstr, ci32, ibool, ii32)."
     },
     "2463": {
       "name": "Build Map",

@@ -236,6 +236,7 @@
     },
     "9112": {
       "name": "Preview Queue Element",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/preview-queue-element.html",
       "terminals": [
         {
           "index": 0,
@@ -247,19 +248,19 @@
         {
           "index": 2,
           "direction": "in",
-          "name": "timeout in ms (-1)",
+          "name": "timeout_ms",
           "type": "NumInt32"
         },
         {
           "index": 3,
           "direction": "in",
-          "name": "error in (no error)",
-          "type": "ErrorCluster"
+          "name": "error_in",
+          "type": "Cluster"
         },
         {
           "index": 8,
           "direction": "out",
-          "name": "queue out",
+          "name": "queue_out",
           "type": "Refnum",
           "refnum_type": "queue"
         },
@@ -267,23 +268,26 @@
           "index": 9,
           "direction": "out",
           "name": "element",
-          "type": "String"
+          "type": "Cluster"
         },
         {
           "index": 10,
           "direction": "out",
-          "name": "timed out?",
+          "name": "timed_out",
           "type": "Boolean"
         },
         {
           "index": 11,
           "direction": "out",
-          "name": "error out",
-          "type": "ErrorCluster"
+          "name": "error_out",
+          "type": "Cluster"
         }
       ],
-      "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "python_code": {
+        "_body": "raise RuntimeError('Preview Queue Element (9112) should be dispatched to codegen/nodes/queue_ops.py by primResID -- this stub should be unreachable')"
+      },
+      "verified": true,
+      "note": "Queue op. Handled by codegen/nodes/queue_ops.py (dispatched by primResID, not this template) -- calls lvkit.labview_queue.preview_queue_element(). Same pane as Dequeue Element; the element type follows the queue subtype (String, NumUInt32 in the corpus)."
     },
     "9113": {
       "name": "Dequeue Element",

@@ -22,6 +22,7 @@ from lvkit.labview_queue import (
     enqueue_element_at_opposite_end,
     get_queue_status,
     obtain_queue,
+    preview_queue_element,
     release_queue,
 )
 from lvkit.models import Terminal
@@ -42,6 +43,7 @@ _RUNTIME_GLOBALS = {
     "enqueue_element": enqueue_element,
     "enqueue_element_at_opposite_end": enqueue_element_at_opposite_end,
     "dequeue_element": dequeue_element,
+    "preview_queue_element": preview_queue_element,
     "release_queue": release_queue,
     "get_queue_status": get_queue_status,
 }
@@ -120,7 +122,7 @@ def _enqueue_op(
     )
 
 
-def _dequeue_op(node_id: str = "dequeue") -> PrimitiveNode:
+def _dequeue_op(node_id: str = "dequeue", *, preview: bool = False) -> PrimitiveNode:
     terminals = [
         _terminal(f"{node_id}.queue", 0, "input"),
         _terminal(f"{node_id}.timeout_ms", 2, "input"),
@@ -131,10 +133,10 @@ def _dequeue_op(node_id: str = "dequeue") -> PrimitiveNode:
     return PrimitiveNode(
         vi_path="test.vi",
         id=node_id,
-        name="Dequeue Element",
+        name="Preview Queue Element" if preview else "Dequeue Element",
         kind="primitive",
         node_type="prim",
-        prim_id=9113,
+        prim_id=9112 if preview else 9113,
         terminals=terminals,
     )
 
@@ -174,6 +176,7 @@ class TestDispatch:
             (9111, _enqueue_op("enq")),
             (9129, _enqueue_op("enq", opposite_end=True)),
             (9113, _dequeue_op()),
+            (9112, _dequeue_op(preview=True)),
             (9109, _release_op()),
             (9110, _status_op()),
         ):
@@ -313,6 +316,55 @@ class TestEnqueueAtOppositeEnd:
         result = _compile_and_run(statements, {})
 
         assert result[dequeue_frag.bindings["dequeue.element"]] == "b"
+
+
+class TestPreviewQueueElement:
+    """Preview Queue Element returns the front element and leaves it queued."""
+
+    def _run(self, timeout: str | None = None):
+        obtain = _obtain_op()
+        enqueue = _enqueue_op("enq")
+        preview = _dequeue_op("preview", preview=True)
+        dequeue = _dequeue_op("dequeue")
+        ops = (obtain, enqueue, preview, dequeue)
+        ctx = make_ctx(*(t.id for op in ops for t in op.terminals))
+
+        obtain_frag = queue_ops.generate(obtain, ctx)
+        ctx.bind("enq.queue", obtain_frag.bindings["obtain.queue_out"])
+        ctx.bind("enq.element", "'first'")
+        enqueue_frag = queue_ops.generate(enqueue, ctx)
+        ctx.bind("preview.queue", enqueue_frag.bindings["enq.queue_out"])
+        if timeout is not None:
+            ctx.bind("preview.timeout_ms", timeout)
+        preview_frag = queue_ops.generate(preview, ctx)
+        ctx.bind("dequeue.queue", preview_frag.bindings["preview.queue_out"])
+        dequeue_frag = queue_ops.generate(dequeue, ctx)
+        statements = (
+            obtain_frag.statements
+            + enqueue_frag.statements
+            + preview_frag.statements
+            + dequeue_frag.statements
+        )
+        return (
+            _compile_and_run(statements, {}),
+            preview_frag.bindings,
+            dequeue_frag.bindings,
+            statements,
+        )
+
+    def test_preview_does_not_remove(self):
+        result, preview_b, dequeue_b, _ = self._run()
+        assert result[preview_b["preview.element"]] == "first"
+        assert result[preview_b["preview.timed_out"]] is False
+        # The element is still there for the Dequeue Element that follows.
+        assert result[dequeue_b["dequeue.element"]] == "first"
+
+    def test_preview_of_an_empty_queue_times_out(self):
+        queue = obtain_queue("", -1)[0]
+        assert preview_queue_element(queue, 0) == (None, True)
+        enqueue_element(queue, 7, -1)
+        assert preview_queue_element(queue, 0) == (7, False)
+        assert get_queue_status(queue).n_elements == 1
 
 
 class TestObtainQueueNamedRegistry:

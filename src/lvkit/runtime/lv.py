@@ -487,6 +487,24 @@ def abs_(a):
     return _unop(a, abs)
 
 
+_I64_MIN, _I64_MAX = -(1 << 63), (1 << 63) - 1
+
+
+def _to_i64_scalar(x):
+    if _math.isinf(x):
+        return _I64_MAX if x > 0 else _I64_MIN
+    return max(_I64_MIN, min(_I64_MAX, round(x)))
+
+
+def to_i64(a):
+    """LabVIEW To Quad Integer, element-wise: NI: it "rounds all floating-point ...
+    values to the nearest integer. If the fractional part of the value is .5, the
+    function rounds the value to the nearest even integer" (Python's ``round``) and
+    returns a value "in the range -(2^63) to (2^63)-1" (out-of-range values
+    saturate)."""
+    return _unop(a, _to_i64_scalar)
+
+
 # Bitwise operators broadcast element-wise (LabVIEW masks/shifts are polymorphic;
 # e.g. To U32 lowers to `x & 0xFFFFFFFF`, which must map over an array x).
 def bitand(a, b):
@@ -543,6 +561,23 @@ _BYTE_ORDER: dict[int, Literal["little", "big"]] = {
     1: _sys.byteorder,
     2: "little",
 }
+
+
+def unsupported(what: str):
+    """Raise NotImplementedError for a function output the runtime does not
+    produce, so using it fails loudly instead of yielding a wrong value."""
+    raise NotImplementedError(f"{what} is not supported")
+
+
+def flatten_to_string(value, spec, byte_order: int = 0, prepend_size: bool = True):
+    """LabVIEW Flatten To String: ``value`` of type ``spec`` as a flattened data
+    string (``lvkit.runtime.flat``: big-endian unless ``byte_order`` says native
+    or little-endian). ``prepend_size`` controls only the top-level array or string
+    size; arrays and strings inside a cluster always carry one. Types the runtime
+    cannot flatten raise NotImplementedError."""
+    return _flat.flatten(
+        value, spec, _BYTE_ORDER[byte_order], prepend_size
+    ).decode("latin-1")
 
 
 def unflatten_from_string(

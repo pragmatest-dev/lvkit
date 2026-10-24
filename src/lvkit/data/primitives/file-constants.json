@@ -33,6 +33,7 @@
     },
     "1435": {
       "name": "Temporary Directory",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/temporary-directory.html",
       "terminals": [
         {
           "index": 0,
@@ -41,8 +42,12 @@
           "type": "Path"
         }
       ],
-      "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "python_code": {
+        "_import": "from lvkit.runtime import file_ops as _file_ops",
+        "path": "_file_ops.temporary_directory()"
+      },
+      "verified": true,
+      "note": "Pane from the corpus: one Path output, out#0, wired to a Path function."
     }
   }
 }

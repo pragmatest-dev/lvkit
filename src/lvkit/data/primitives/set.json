@@ -2,17 +2,18 @@
   "primitives": {
     "2452": {
       "name": "Insert Into Set",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/insert-into-set.html",
       "terminals": [
         {
           "index": 2,
           "direction": "out",
-          "name": "already included?",
+          "name": "already_included",
           "type": "Boolean"
         },
         {
           "index": 3,
           "direction": "out",
-          "name": "set out",
+          "name": "set_out",
           "type": "SetCollection"
         },
         {
@@ -24,26 +25,32 @@
         {
           "index": 11,
           "direction": "in",
-          "name": "set in",
+          "name": "set_in",
           "type": "SetCollection"
         }
       ],
-      "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "python_code": {
+        "already_included": "in_10 in in_11",
+        "set_out": "in_11.union([in_10])"
+      },
+      "inline": true,
+      "verified": true,
+      "note": "A Set is a Python set; set out is a new set, so the input is never changed. Pane from 78 corpus VIs (in#11 and out#3 Set[T]; in#10 element of type T; out#2 Boolean) and NI's pane icons (cset, cstr, iset, ibool)."
     },
     "2453": {
       "name": "Remove From Set",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/remove-from-set.html",
       "terminals": [
         {
           "index": 2,
           "direction": "out",
-          "name": "not included?",
+          "name": "not_included",
           "type": "Boolean"
         },
         {
           "index": 3,
           "direction": "out",
-          "name": "set out",
+          "name": "set_out",
           "type": "SetCollection"
         },
         {
@@ -55,12 +62,17 @@
         {
           "index": 11,
           "direction": "in",
-          "name": "set in",
+          "name": "set_in",
           "type": "SetCollection"
         }
       ],
-      "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "python_code": {
+        "not_included": "in_10 not in in_11",
+        "set_out": "in_11.difference([in_10])"
+      },
+      "inline": true,
+      "verified": true,
+      "note": "A Set is a Python set; set out is a new set, so the input is never changed. Pane from 22 corpus VIs, the same layout as Insert Into Set (in#11 and out#3 Set[T]; in#10 element; out#2 Boolean)."
     },
     "2454": {
       "name": "Element of Set?",

@@ -1,8 +1,8 @@
 """Code generator for LabVIEW Queue Operations primitives.
 
 Covers Obtain Queue (9108), Enqueue Element (9111), Enqueue Element At
-Opposite End (9129), Dequeue Element (9113), Release Queue (9109), and Get
-Queue Status (9110).
+Opposite End (9129), Dequeue Element (9113), Preview Queue Element (9112),
+Release Queue (9109), and Get Queue Status (9110).
 
 Get Queue Status's 8-output pane has four same-typed I32 outputs (max size,
 #pending remove, #pending insert, #elements) that type alone can't tell apart;
@@ -47,6 +47,7 @@ class QueueOp(IntEnum):
     OBTAIN = 9108
     ENQUEUE = 9111
     DEQUEUE = 9113
+    PREVIEW = 9112
     ENQUEUE_OPPOSITE_END = 9129
     RELEASE = 9109
     GET_STATUS = 9110
@@ -59,7 +60,7 @@ QUEUE_PRIM_IDS = frozenset(QueueOp)
 _QUEUE_IMPORT = (
     "from lvkit.labview_queue import ("
     "dequeue_element, enqueue_element, enqueue_element_at_opposite_end, "
-    "get_queue_status, obtain_queue, release_queue)"
+    "get_queue_status, obtain_queue, preview_queue_element, release_queue)"
 )
 
 
@@ -80,7 +81,9 @@ def generate(node: PrimitiveNode, ctx: CodeGenContext) -> CodeFragment:
             "enqueue_element_at_opposite_end",
         )
     if prim_id == QueueOp.DEQUEUE:
-        return _generate_dequeue(node, by_index, ctx)
+        return _generate_dequeue(node, by_index, ctx, "dequeue_element")
+    if prim_id == QueueOp.PREVIEW:
+        return _generate_dequeue(node, by_index, ctx, "preview_queue_element")
     if prim_id == QueueOp.RELEASE:
         return _generate_release_queue(node, by_index, ctx)
     if prim_id == QueueOp.GET_STATUS:
@@ -201,8 +204,10 @@ def _generate_dequeue(
     node: PrimitiveNode,
     by_index: dict[int, Terminal],
     ctx: CodeGenContext,
+    func_name: str,
 ) -> CodeFragment:
-    """Dequeue Element(queue, timeout_ms) -> (element, timed_out).
+    """Dequeue Element / Preview Queue Element(queue, timeout_ms) ->
+    (element, timed_out); Preview leaves the element in the queue.
     `queue_out` is a passthrough of `queue`.
     """
     queue_val = _resolve_input(by_index.get(0), ctx, "None")
@@ -216,7 +221,7 @@ def _generate_dequeue(
     stmts, call_bindings = _emit_call(
         node,
         ctx,
-        "dequeue_element",
+        func_name,
         [queue_val, timeout_val],
         [(by_index.get(9), "element"), (by_index.get(10), "timed_out")],
     )

@@ -227,44 +227,46 @@
     },
     "8018": {
       "name": "Preserve Run-Time Class",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/preserve-run-time-class.html",
       "terminals": [
         {
           "index": 0,
           "direction": "out",
-          "name": "object out",
-          "type": "Polymorphic",
-          "note": "data_type was null in the VI-Scripting export"
+          "name": "object_out",
+          "type": "Polymorphic"
         },
         {
           "index": 1,
           "direction": "out",
-          "name": "error out",
+          "name": "error_out",
           "type": "ErrorCluster"
         },
         {
           "index": 2,
           "direction": "in",
-          "name": "target object",
-          "type": "Polymorphic",
-          "note": "data_type was null in the VI-Scripting export"
+          "name": "target_object",
+          "type": "Polymorphic"
         },
         {
           "index": 3,
           "direction": "in",
-          "name": "object in",
-          "type": "Polymorphic",
-          "note": "data_type was null in the VI-Scripting export"
+          "name": "object_in",
+          "type": "Polymorphic"
         },
         {
           "index": 4,
           "direction": "in",
-          "name": "error in",
+          "name": "error_in",
           "type": "ErrorCluster"
         }
       ],
-      "verified": false,
-      "source": "vi-scripting-nodes-lv2025",
-      "note": "corrected from VI-Scripting nodes export (#59); codegen dropped pending re-derivation"
+      "python_code": {
+        "_import": "from lvkit.runtime.labview_object import preserve_run_time_class as _preserve_run_time_class",
+        "object_out": "_preserve_run_time_class(in_2, in_3)",
+        "error_out": "in_4"
+      },
+      "verified": true,
+      "note": "Roles from the corpus types: out#0 has the class of in#2 (target object, e.g. TestSuite.lvclass) while in#3 (object in) is the generic LabVIEW Object; both are class refnums, so the types alone decide."
     }
   }
 }

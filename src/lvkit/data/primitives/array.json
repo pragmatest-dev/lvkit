@@ -45,6 +45,7 @@
     },
     "1169": {
       "name": "Cluster To Array",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/cluster-to-array.html",
       "terminals": [
         {
           "index": 0,
@@ -59,8 +60,9 @@
           "type": "Cluster"
         }
       ],
-      "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "op": "CLUSTER_TO_ARRAY",
+      "verified": true,
+      "note": "Emitted via the CLUSTER_TO_ARRAY op handler, which reads the element names from the cluster's type. Pane from 103 corpus VIs: in#1 Cluster, out#0 Array of the cluster's element type (Int32, Boolean, String, Refnum)."
     },
     "1809": {
       "name": "Array Size",

@@ -293,22 +293,27 @@
     },
     "1155": {
       "name": "To Quad Integer",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/to-quad-integer.html",
       "terminals": [
         {
           "index": 0,
           "direction": "out",
-          "name": "64bit integer",
+          "name": "quad_integer",
           "type": "NumInt64"
         },
         {
           "index": 1,
           "direction": "in",
           "name": "number",
-          "type": "NumInt64"
+          "type": "polymorphic"
         }
       ],
-      "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "python_code": {
+        "quad_integer": "_lv.to_i64(in_1)"
+      },
+      "inline": true,
+      "verified": true,
+      "note": "Pane from 5 corpus VIs (in#1 and out#0 NumInt64) and NI's pane icons (ci64, ii64). Rounds to nearest even; the runtime saturates to the 64-bit range."
     },
     "1156": {
       "name": "To Unsigned Quad Integer",
