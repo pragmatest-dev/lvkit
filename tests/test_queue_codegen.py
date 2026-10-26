@@ -453,14 +453,69 @@ def test_a_named_queue_with_two_sizes_stops_generation() -> None:
         queues.declare("Work Items", 5)
 
 
-def test_a_name_computed_at_run_time_stops_generation(tmp_path: Path) -> None:
-    vi = Vi()
-    name = vi.control("name", TEXT)
+def computed_name_vi(name: str, role: str) -> Vi:
+    """A VI whose queue name is its control ``label``: ``enqueue`` puts ``item``,
+    ``dequeue`` returns what it gets."""
+    vi = Vi(name)
+    label = vi.control("label", TEXT)
     vi.add("obtain", "o")
-    vi.wires.append(wire(name, "o:name"))
-    vi.indicator("queue", "o:queue_out", REF)
-    with pytest.raises(CodeGenError, match="computed at run time"):
-        vi.source()
+    vi.wires.append(wire(label, "o:name"))
+    if role == "enqueue":
+        item = vi.control("item")
+        vi.add("enqueue", "e")
+        vi.wires += [wire("o:queue_out", "e:queue"), wire(item, "e:element")]
+        vi.constant(-1, INT, "e:timeout")
+    else:
+        vi.add("dequeue", "d")
+        vi.wires.append(wire("o:queue_out", "d:queue"))
+        vi.constant(0, INT, "d:timeout")
+        vi.indicator("element", "d:element")
+        vi.indicator("timed_out", "d:timed_out", FLAG)
+    return vi
+
+
+def test_a_name_computed_at_run_time_is_an_entry_of_by_name(
+    tmp_path: Path, imported
+) -> None:
+    root = package(
+        tmp_path,
+        {
+            "producer": computed_name_vi("Producer.vi", "enqueue"),
+            "consumer": computed_name_vi("Consumer.vi", "dequeue"),
+        },
+    )
+    assert (
+        (root / "queues.py")
+        .read_text()
+        .endswith("from queue import Queue\nby_name: dict[str, Queue] = {}")
+    )
+    producer_source = (root / "producer.py").read_text()
+    assert (
+        "queue = shared_queues.by_name.setdefault(label, Queue(maxsize=0))\n"
+        in producer_source
+    )
+    assert "lvkit" not in producer_source
+    produce = imported("pkg.producer").producer
+    consume = imported("pkg.consumer").consumer
+    produce("jobs", 4)
+    produce("other", 8)
+    got = consume("jobs")
+    assert (got.element, got.timed_out) == (4, False)
+    assert consume("jobs").timed_out is True
+    assert consume("other").element == 8
+
+
+def test_created_of_a_computed_name_stops_generation(tmp_path: Path) -> None:
+    vi = Vi()
+    label = vi.control("label", TEXT)
+    vi.add("obtain", "o")
+    vi.wires.append(wire(label, "o:name"))
+    vi.indicator("created", "o:created", FLAG)
+    resolver = create_import_resolver(
+        "pkg", tmp_path, {}, tmp_path / "x.py", package_modules=PackageModules()
+    )
+    with pytest.raises(CodeGenError, match="'created\\?' output"):
+        vi.source(resolver)
 
 
 def test_a_named_queue_needs_a_package() -> None:

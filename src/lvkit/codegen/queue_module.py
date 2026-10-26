@@ -27,6 +27,13 @@ class NamedQueues:
 
     _max_sizes: dict[str, int] = field(default_factory=dict)
     _attributes: dict[str, str] = field(default_factory=dict)
+    _uses_by_name: bool = False
+
+    def use_by_name(self) -> str:
+        """Define ``by_name``, the dict of queues whose name is computed at run
+        time; the attribute it is."""
+        self._uses_by_name = True
+        return "by_name"
 
     def declare(
         self, name: str, max_size: int, node: AnyGraphNode | None = None
@@ -49,7 +56,7 @@ class NamedQueues:
 
     def build_module(self) -> str | None:
         """Module source defining every declared queue; None when there is none."""
-        if not self._attributes:
+        if not self._attributes and not self._uses_by_name:
             return None
         body: list[ast.stmt] = [
             ast.ImportFrom(
@@ -57,6 +64,15 @@ class NamedQueues:
             ),
             ast.ImportFrom(module="queue", names=[ast.alias(name="Queue")], level=0),
         ]
+        if self._uses_by_name:
+            body.append(
+                ast.AnnAssign(
+                    target=ast.Name(id="by_name", ctx=ast.Store()),
+                    annotation=ast.parse("dict[str, Queue]", mode="eval").body,
+                    value=ast.Dict(keys=[], values=[]),
+                    simple=1,
+                )
+            )
         for name, attribute in self._attributes.items():
             body.append(
                 ast.AnnAssign(

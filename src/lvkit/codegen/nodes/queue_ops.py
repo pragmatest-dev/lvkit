@@ -6,8 +6,9 @@ Flush Queue (9114), and Enqueue Element At Opposite End (9129).
 
 A queue is a ``queue.Queue``. An Obtain Queue with no name is a ``Queue`` made
 at that point. One with a constant name refers to the one queue of that name in
-the package's ``queues`` module (see ``queue_module``); a name computed at run
-time stops code generation. A timeout is the ``timeout`` of ``put`` / ``get``,
+the package's ``queues`` module (see ``queue_module``); one whose name is
+computed at run time is an entry of that module's ``by_name`` dict. A timeout
+is the ``timeout`` of ``put`` / ``get``,
 and a queue that times out raises ``queue.Full`` / ``queue.Empty``; when the
 operation's ``timed out?`` output is used, the call is wrapped in ``try`` /
 ``except`` and the output is a local ``bool``. Release Queue shuts the queue
@@ -178,19 +179,16 @@ def _passthrough(
     return {term.id: queue} if term is not None else {}
 
 
-def _literal_name(node: PrimitiveNode, name: str | None) -> str:
-    """The constant name an Obtain Queue gives, '' for none."""
+def _split_name(name: str | None) -> tuple[str, str | None]:
+    """An Obtain Queue's name as ``(constant name, computed expression)``: '' and
+    None for no name, the constant for a constant, else the expression that
+    computes it at run time."""
     if name is None:
-        return ""
+        return "", None
     value = _constant(name)
-    if not isinstance(value, str):
-        raise CodeGenError(
-            f"Obtain Queue name {name} is computed at run time; a named queue is "
-            "one object shared by name, which code generation can only connect "
-            "for a constant name",
-            node,
-        )
-    return value
+    if isinstance(value, str):
+        return value, None
+    return "", name
 
 
 def _named_queue(
@@ -206,6 +204,19 @@ def _named_queue(
     return resolver.named_queue(name, max_size, node)
 
 
+def _queues_by_name(
+    ctx: CodeGenContext, node: PrimitiveNode
+) -> tuple[ModuleImport, str]:
+    resolver = ctx.import_resolver
+    if not isinstance(resolver, ImportResolver):
+        raise CodeGenError(
+            "A queue named at run time is shared by name, and there is no "
+            "generated package to define it in",
+            node,
+        )
+    return resolver.queues_by_name(node)
+
+
 def _generate_obtain_queue(
     node: PrimitiveNode,
     by_index: dict[int, Terminal],
@@ -215,8 +226,9 @@ def _generate_obtain_queue(
     -> queue.
 
     ``element_data_type`` (index 1) only carries a type. A constant name is the
-    queue of that name in the ``queues`` module; no name is a new ``Queue``."""
-    name = _literal_name(node, _input(by_index.get(0), ctx))
+    queue of that name in the ``queues`` module, a name computed at run time is
+    its entry in that module's ``by_name`` dict, and no name is a new ``Queue``."""
+    name, computed = _split_name(_input(by_index.get(0), ctx))
     max_size_text = _input(by_index.get(4), ctx)
     max_size: object = -1
     if max_size_text is not None:
@@ -237,10 +249,11 @@ def _generate_obtain_queue(
     bindings: dict[str, str] = {}
     imports: set[str] = set()
     if created_term is not None:
-        if name:
+        if name or computed:
             raise CodeGenError(
-                f"Obtain Queue '{name}' uses its 'created?' output; whether the "
-                "queue was already obtained depends on which VI runs first, and "
+                f"Obtain Queue '{name or computed}' uses its 'created?' output; "
+                "whether the queue was already obtained depends on which VI runs "
+                "first, and "
                 "a named queue is defined once at import",
                 node,
             )
@@ -253,6 +266,13 @@ def _generate_obtain_queue(
             module, attribute = _named_queue(ctx, name, int(bound), node)
             imports.add(module.statement)
             value = parse_expr(f"{module.alias}.{attribute}")
+        elif computed:
+            module, attribute = _queues_by_name(ctx, node)
+            imports.update({module.statement, _QUEUE_IMPORT})
+            value = parse_expr(
+                f"{module.alias}.{attribute}.setdefault("
+                f"{computed}, Queue(maxsize={bound}))"
+            )
         else:
             value = parse_expr(f"Queue(maxsize={bound})")
             imports.add(_QUEUE_IMPORT)

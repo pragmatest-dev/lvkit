@@ -104,6 +104,15 @@ class ImportResolver:
         attribute = modules.queues.declare(name, max_size, node)
         return root_import(modules.queues_stem, "shared_queues"), attribute
 
+    def queues_by_name(
+        self, node: AnyGraphNode | None = None
+    ) -> tuple[ModuleImport, str]:
+        """The import of the package's ``queues`` module and the attribute of its
+        dict of queues whose name is computed at run time."""
+        modules, root_import = self._modules("A queue named at run time", node)
+        attribute = modules.queues.use_by_name()
+        return root_import(modules.queues_stem, "shared_queues"), attribute
+
     def shared_variable(
         self,
         library: str,

@@ -4,7 +4,7 @@ lvkit follows semantic versioning.
 
 ## [Unreleased]
 - **Generated classes are plain Python classes** — a root class has no base class and a child descends from its parent class only.
-- **Generated queues are `queue.Queue`** — a named queue is one object in the package's `queues` module, a timeout is `timeout=` with `queue.Empty` / `queue.Full`, Flush, Preview and Get Queue Status are written out, and Release Queue is `shutdown()` (Python 3.13+); a queue name computed at run time stops generation.
+- **Generated queues are `queue.Queue`** — a named queue is one object in the package's `queues` module, a timeout is `timeout=` with `queue.Empty` / `queue.Full`, Flush, Preview and Get Queue Status are written out, and Release Queue is `shutdown()` (Python 3.13+); a queue name computed at run time is an entry of the `queues` module's `by_name` dict.
 - **Shared Variables are names in the package's `shared_variables` module** — read, write and timestamp are plain attribute access.
 - **An unwired Property Node's default-object property is written in as its Python value (user name, application folder, this VI's name, path and callees); an unimplemented primitive stops generation** — no run-time stand-in objects.
 - **Fix: an unwired Application Property Node reads `User Name`** — generated code runs the account name instead of stopping at an unavailable property; the CLFN corpus tests now check the Windows environment and file-information results the Windows way (#185).
