@@ -13,7 +13,12 @@ from ..ast_utils import parse_expr, to_var_name
 from ..context import CodeGenContext
 from ..errors import CodeGenError
 from ..fragment import CodeFragment
-from .base import resolve_ref_input, unwired_ref_class
+from .base import (
+    DefaultObjectError,
+    resolve_ref_input,
+    soft_default_object_error,
+    unwired_ref_class,
+)
 
 
 def _attribute_chain(
@@ -39,14 +44,14 @@ def _default_object_read(
     ``class_name``; a write, or a property with no documented Python value, stops
     code generation naming the class and the property."""
     if term.direction != "output":
-        raise CodeGenError(
+        raise DefaultObjectError(
             f"Property '{property_name}' is written on the default {class_name} "
             "object, which has no Python equivalent",
             node,
         )
     value = default_object_property(class_name, property_name)
     if value is None:
-        raise CodeGenError(
+        raise DefaultObjectError(
             f"Property '{property_name}' of the default {class_name} object has "
             "no Python equivalent",
             node,
@@ -55,6 +60,16 @@ def _default_object_read(
 
 
 def generate(node: PrimitiveNode, ctx: CodeGenContext) -> CodeFragment:
+    """The node's ordered attribute accesses (see ``_generate``); a property of a
+    default object with no Python value stops generation, or, with
+    ``soft_unresolved``, becomes a ``raise``."""
+    try:
+        return _generate(node, ctx)
+    except DefaultObjectError as exc:
+        return soft_default_object_error(exc, node, ctx)
+
+
+def _generate(node: PrimitiveNode, ctx: CodeGenContext) -> CodeFragment:
     """Use saved dcoList identities and order, separately from fixed ports.
 
     The caller supplies an object implementing the named Python attributes; a
@@ -139,7 +154,7 @@ def generate(node: PrimitiveNode, ctx: CodeGenContext) -> CodeFragment:
         if term.direction != "output" or not ctx.is_wired(term.id):
             continue
         if default_class is not None:
-            raise CodeGenError(
+            raise DefaultObjectError(
                 f"Property Node reference output on the default {default_class} "
                 "object has no Python equivalent",
                 node,

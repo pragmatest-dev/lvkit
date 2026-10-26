@@ -12,9 +12,13 @@ from lvkit.graph.models import PrimitiveNode
 
 from ..ast_utils import parse_expr, to_var_name
 from ..context import CodeGenContext
-from ..errors import CodeGenError
 from ..fragment import CodeFragment
-from .base import resolve_ref_input, unwired_ref_class
+from .base import (
+    DefaultObjectError,
+    resolve_ref_input,
+    soft_default_object_error,
+    unwired_ref_class,
+)
 
 
 def generate(node: PrimitiveNode, ctx: CodeGenContext) -> CodeFragment:
@@ -28,11 +32,12 @@ def generate(node: PrimitiveNode, ctx: CodeGenContext) -> CodeFragment:
 
     default_class = unwired_ref_class(node, ctx)
     if default_class is not None:
-        raise CodeGenError(
+        error = DefaultObjectError(
             f"Invoke Node method '{method_name}' on the default {default_class} "
             "object has no Python equivalent",
             node,
         )
+        return soft_default_object_error(error, node, ctx)
     ref_var = resolve_ref_input(node, ctx)
     method_attr = to_var_name(method_name)
 
@@ -87,6 +92,4 @@ def generate(node: PrimitiveNode, ctx: CodeGenContext) -> CodeFragment:
     else:
         statements.append(ast.Expr(value=call))
 
-    return CodeFragment(
-        statements=statements, bindings=bindings
-    )
+    return CodeFragment(statements=statements, bindings=bindings)

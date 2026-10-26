@@ -288,3 +288,19 @@ def test_wired_reference_without_a_value_is_an_error():
     connect(ctx, "ref_in", "input")
     with pytest.raises(CodeGenError, match="Wired object reference has no value"):
         property_node.generate(node, ctx)
+
+
+def test_soft_mode_turns_an_undocumented_default_object_property_into_a_raise():
+    node, ctx, _ = fixture([("Value", "output")], ref_value=None, class_name="App")
+    node.properties = [PropertyDef(segments=[PropertySegment(name="App.Kind", code=1)])]
+    ctx.soft_unresolved = True
+    fragment = property_node.generate(node, ctx)
+    module = ast.fix_missing_locations(
+        ast.Module(body=fragment.statements, type_ignores=[])
+    )
+    source = ast.unparse(module)
+    assert source.splitlines()[-1] == (
+        "raise NotImplementedError(\"Property 'App.Kind' of the default App "
+        'object has no Python equivalent")'
+    )
+    assert fragment.imports == set()
