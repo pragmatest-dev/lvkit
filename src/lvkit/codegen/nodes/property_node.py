@@ -5,7 +5,7 @@ from __future__ import annotations
 import ast
 
 from lvkit.default_objects import DefaultObjectProperty, default_object_property
-from lvkit.graph.models import PrimitiveNode
+from lvkit.graph.models import PrimitiveNode, VINode
 from lvkit.graph.op_walk import correlate_property_terminals
 from lvkit.models import Terminal
 
@@ -35,6 +35,30 @@ def _attribute_chain(
             ctx=ctx if i == last else ast.Load(),
         )
     return expr
+
+
+def _callees(ctx: CodeGenContext) -> str:
+    """A tuple expression of the functions of the VIs this VI calls, in diagram
+    order without repeats, and the imports that bring them in."""
+    names: list[str] = []
+    if ctx.graph is not None and ctx.vi_name:
+        for other in ctx.graph.iter_nodes(ctx.vi_name):
+            if isinstance(other, VINode) and other.callee_key is not None:
+                name = ctx.import_function(other.name or "", other.callee_key)
+                if name != ctx.function_name and name not in names:
+                    names.append(name)
+    tail = "," if len(names) == 1 else ""
+    return f"({', '.join(names)}{tail})"
+
+
+def _default_object_expression(
+    ctx: CodeGenContext, value: DefaultObjectProperty
+) -> str:
+    """``value.python`` with the generating VI's function and callees written in."""
+    expression = value.python.replace("{function}", ctx.function_name)
+    if "{callees}" in expression:
+        expression = expression.replace("{callees}", _callees(ctx))
+    return expression
 
 
 def _default_object_read(
@@ -114,10 +138,10 @@ def _generate(node: PrimitiveNode, ctx: CodeGenContext) -> CodeFragment:
             statements.append(
                 ast.Assign(
                     targets=[ast.Name(id=var_name, ctx=ast.Store())],
-                    value=parse_expr(value_expr.python),
+                    value=parse_expr(_default_object_expression(ctx, value_expr)),
                 )
             )
-            imports.add(value_expr.import_statement)
+            imports.update(value_expr.imports)
             bindings[term.id] = var_name
         elif term.direction == "output":
             # Reads execute even when their result is unwired. Repeated accesses

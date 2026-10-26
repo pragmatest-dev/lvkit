@@ -101,7 +101,9 @@ containing the node
 (`https://docs-be.ni.com/api/bundle/labview-api-ref/page/functions/property-node.html`,
 `.../functions/invoke-node.html`). Code generation reads a property of that
 default object only when `data/default_objects.json` lists it (Application's
-`User Name`, written in as `getpass.getuser()`); any other property, a write, or
+`User Name` as `getpass.getuser()` and `Directory Path` as the running program's
+folder; the VI's `Name`, `Path` and `Callees' Names` as its own function name,
+`Path(__file__)` and the called functions); any other property, a write, or
 an Invoke Node on it stops generation naming the class and the property (the
 DAQmx System and DAQmx Device nodes in `DCAF-DAQModule`'s `Config.vi` occur
 unwired in saved VIs, but the public LabVIEW reference states no default for

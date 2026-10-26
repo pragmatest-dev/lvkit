@@ -17,11 +17,12 @@ from ._data import data_dir
 
 @dataclass(frozen=True)
 class DefaultObjectProperty:
-    """One documented property: the expression that is its value and the import
-    that expression needs."""
+    """One documented property: the expression that is its value (with
+    ``{function}`` and ``{callees}`` for the generating VI's own function and the
+    functions it calls) and the imports that expression needs."""
 
     python: str
-    import_statement: str
+    imports: tuple[str, ...]
 
 
 @functools.cache
@@ -30,7 +31,7 @@ def _classes() -> dict[str, dict[str, DefaultObjectProperty]]:
         classes = json.load(handle)["classes"]
     return {
         class_name: {
-            name: DefaultObjectProperty(entry["python"], entry["import"])
+            name: DefaultObjectProperty(entry["python"], tuple(entry["imports"]))
             for name, entry in properties.items()
         }
         for class_name, properties in classes.items()

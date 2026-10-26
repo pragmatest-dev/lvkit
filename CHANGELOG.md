@@ -6,7 +6,7 @@ lvkit follows semantic versioning.
 - **Generated classes are plain Python classes** — a root class has no base class and a child descends from its parent class only.
 - **Generated queues are `queue.Queue`** — a named queue is one object in the package's `queues` module, a timeout is `timeout=` with `queue.Empty` / `queue.Full`, and Flush, Preview and Get Queue Status are written out; a queue name computed at run time stops generation.
 - **Shared Variables are names in the package's `shared_variables` module** — read, write and timestamp are plain attribute access.
-- **An unwired Property Node's default-object property is written in as its Python value; an unimplemented primitive stops generation** — no run-time stand-in objects.
+- **An unwired Property Node's default-object property is written in as its Python value (user name, application folder, this VI's name, path and callees); an unimplemented primitive stops generation** — no run-time stand-in objects.
 - **Fix: an unwired Application Property Node reads `User Name`** — generated code runs the account name instead of stopping at an unavailable property; the CLFN corpus tests now check the Windows environment and file-information results the Windows way (#185).
 - **Fix: a SubVI call is tied to the file its caller links, not to any VI with the same name** — two classes' same-named methods, or two libraries' same-named VIs, no longer share terminals, imports or "Ambiguous VI reference" failures in describe, lvnet, the index and `generate`.
 - **Type Cast, Swap Bytes and Swap Words work on clusters, arrays, floats and Booleans, in LabVIEW's flattened-data format** — so OpenG's File Info and large-file VIs run end to end on real files; Build Array no longer reads as an element-wise Add (#185).
