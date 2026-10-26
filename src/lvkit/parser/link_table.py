@@ -141,6 +141,7 @@ from .utils import clean_labview_string
 
 _IUVI_IDENT = b"IUVI"
 _SVVI_IDENT = b"SVVI"
+_SCVI_IDENT = b"SCVI"
 _DYOM_IDENT = b"DyOM"
 _IVOV_IDENT = b"IVOV"
 _VIVI_IDENT = b"VIVI"
@@ -711,10 +712,11 @@ def read_dyn_links(
 
 
 def decode_iuse_links(data: bytes, version: LinkTableVersion) -> list[IUseLink]:
-    """Every ``IUVI`` and ``SVVI`` record in a ``_LIbd.bin`` sidecar, in file
-    order. An ``SVVI`` record is how a Static VI Reference names the VI it
-    refers to; it has the layout of an ``IUVI`` record and lists the uid of every
-    Static VI Reference to that VI.
+    """Every ``IUVI``, ``SVVI`` and ``SCVI`` record in a ``_LIbd.bin`` sidecar, in
+    file order. An ``SVVI`` record is how a Static VI Reference names the VI it
+    refers to, an ``SCVI`` record how a Call By Reference or Start Asynchronous
+    Call node whose VI is chosen in the node's setup names it; both have the
+    layout of an ``IUVI`` record and list the uid of every such node.
 
     Raises ``LinkTableError`` when the table holds such a record but the saving VI
     predates the oldest layout read here, or a record does not follow the layout
@@ -722,7 +724,7 @@ def decode_iuse_links(data: bytes, version: LinkTableVersion) -> list[IUseLink]:
     """
     starts = sorted(
         (start, ident)
-        for ident in (_IUVI_IDENT, _SVVI_IDENT)
+        for ident in (_IUVI_IDENT, _SVVI_IDENT, _SCVI_IDENT)
         for start in _record_starts(data, ident)
     )
     records: list[IUseLink] = []

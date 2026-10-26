@@ -19,9 +19,10 @@ import pytest
 from lvkit.codegen.builder import build_module
 from lvkit.codegen.errors import CodeGenError
 from lvkit.graph.describe import describe_vi
+from lvkit.graph.models import PrimitiveNode
 from lvkit.graph.netlist import build_netlist_from_graph
 from lvkit.graph.render_lvnet import render_lvnet
-from lvkit.models import LVType, LVTypeKind
+from lvkit.models import LVType, LVTypeKind, Terminal
 from tests import vi_reference_diagrams as d
 
 _X = d.Constant(200, "5", "NumInt32", 41)
@@ -29,6 +30,11 @@ _PATH = d.Constant(300, 'Path("Callee_BDHb.xml")', "Path", 23)
 _NAME = d.Constant(301, "'Callee.vi'", "String", 23)
 _FORGET = d.Constant(302, "0x80", "NumInt32", 25)
 
+_NO_PANE = (
+    "Call By Reference: which VI the reference holds is only known when the "
+    "diagram runs, and its type records no connector pane to name the "
+    "parameters by."
+)
 _STATIC = d.static_vi_reference(10, "Callee.vi")
 _OPEN = d.open_vi_reference(20)
 _CALL = d.call_through_reference(30)
@@ -217,7 +223,7 @@ def test_call_and_forget_start_submits_the_call_the_same_way(tmp_path: Path) -> 
     assert _source(loaded).endswith("    _async_call_pool.submit(callee, x=5)")
 
 
-def test_start_whose_open_options_are_computed_stops_generation(
+def test_start_whose_open_options_are_computed_keeps_the_call(
     tmp_path: Path,
 ) -> None:
     nodes = [_STATIC, _NAME_OF_STATIC, _OPEN, _START, d.open_vi_reference(80)]
@@ -230,11 +236,19 @@ def test_start_whose_open_options_are_computed_stops_generation(
     loaded = d.load(
         tmp_path, nodes, wires, [_X, d.Constant(303, "'Callee.vi'", "String", 83)]
     )
-    assert _failure(loaded) == (
-        "Start Asynchronous Call: the options of the Open VI Reference are not a "
-        "constant, so whether the call is forgotten is only known when the "
-        "diagram runs."
-    )
+    assert _source(loaded).endswith("    _async_call_pool.submit(callee, x=5)")
+
+
+def test_the_options_of_an_open_vi_reference_are_folded_from_constants(
+    tmp_path: Path,
+) -> None:
+    loaded = d.load(tmp_path, *_STATIC_NAME_OPEN_START, [_X, _FORGET])
+    (open_node,) = [
+        n
+        for n in loaded.graph.iter_nodes(loaded.caller)
+        if isinstance(n, PrimitiveNode) and n.prim_id == 8010
+    ]
+    assert loaded.graph.opened_vi(open_node).options == 0x80
 
 
 def test_a_call_style_no_corpus_node_has_stops_generation(tmp_path: Path) -> None:
@@ -310,10 +324,7 @@ def test_call_through_a_reference_opened_by_a_computed_path_stops_generation(
     tmp_path: Path,
 ) -> None:
     loaded = _computed_path(tmp_path, "Path", (_CALL,), (d.wire(102, 21, 31),), (_X,))
-    assert _failure(loaded) == (
-        "Call By Reference: The VI path is wired from Build Path, so which VI it "
-        "opens is only known when the diagram runs."
-    )
+    assert _failure(loaded) == _NO_PANE
 
 
 def test_open_vi_reference_with_no_path_says_so(tmp_path: Path) -> None:
@@ -324,8 +335,8 @@ def test_open_vi_reference_with_no_path_says_so(tmp_path: Path) -> None:
 def test_call_with_no_reference_wired_says_so(tmp_path: Path) -> None:
     loaded = d.load(tmp_path, [_CALL], [], [_X])
     assert _failure(loaded) == (
-        "Call By Reference: the VI reference input is not wired. A call whose VI "
-        "is chosen in the node's configuration is not supported yet."
+        "Call By Reference: the VI reference input is not wired and the node "
+        "records no VI of its own."
     )
 
 
@@ -339,10 +350,7 @@ def test_call_with_a_reference_passed_on_by_another_call_stops_generation(
         [d.wire(100, 11, 31), d.wire(101, 33, 51)],
         [_X],
     )
-    assert _failure(loaded) == (
-        "Call By Reference: The VI reference is wired from Call By Reference, so "
-        "which VI it holds is only known when the diagram runs."
-    )
+    assert _failure(loaded) == _NO_PANE
 
 
 def test_name_and_path_of_a_vi_reference_are_read_from_the_function(
@@ -469,3 +477,84 @@ def test_name_and_path_run_as_the_function_s_own_properties(tmp_path: Path) -> N
         refs.refs()  # type: ignore[attr-defined]
         callee = sys.modules["generated_refs.callee"]
         assert callee.calls[0][0] == "callee"
+
+
+def test_a_reference_that_is_a_value_is_called_with_the_panes_names(
+    tmp_path: Path,
+) -> None:
+    loaded = d.load(tmp_path, [_CALL], [], [_X])
+    reference = d.typed_vi_reference()
+    d.type_terminal(loaded, 31, reference)
+    d.add_control(loaded, "vi_ref", reference, 31)
+    assert _source(loaded).endswith("def refs(vi_ref: Any=None):\n    vi_ref(x=5)")
+
+
+def test_a_started_call_of_a_reference_value_is_submitted(tmp_path: Path) -> None:
+    loaded = d.load(tmp_path, [_START], [], [_X])
+    reference = d.typed_vi_reference()
+    d.type_terminal(loaded, 31, reference)
+    d.add_control(loaded, "vi_ref", reference, 31)
+    assert _source(loaded).endswith(
+        "def refs(vi_ref: Any=None):\n    _async_call_pool.submit(vi_ref, x=5)"
+    )
+
+
+def test_a_reference_value_call_runs(tmp_path: Path) -> None:
+    loaded = d.load(tmp_path, [_CALL], [], [_X])
+    reference = d.typed_vi_reference()
+    d.type_terminal(loaded, 31, reference)
+    d.add_control(loaded, "vi_ref", reference, 31)
+    for refs in _package(tmp_path, _source(loaded), _CALLEE):
+        callee = importlib.import_module("generated_refs.callee")
+        refs.refs(callee.callee)  # type: ignore[attr-defined]
+        assert [x for x, _ in callee.calls] == [5]
+
+
+def test_a_computed_path_looks_up_only_the_vis_with_the_references_pane(
+    tmp_path: Path,
+) -> None:
+    reference = d.typed_vi_reference()
+    loaded = _computed_path(tmp_path, "Path", (_CALL,), (d.wire(102, 21, 31),), (_X,))
+    d.type_terminal(loaded, 21, reference)
+    d.type_terminal(loaded, 31, reference)
+    # The callee's pane: input x at slot 0, output y at slot 1 -> it matches.
+    number = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumInt32")
+    callee = loaded.graph._graph.nodes[loaded.callee]["node"]  # noqa: SLF001
+    callee.terminals = [
+        Terminal(id="x", index=0, direction="input", name="x", lv_type=number),
+        Terminal(id="y", index=1, direction="output", name="y", lv_type=number),
+    ]
+    source = _source(loaded)
+    assert "    vi_paths = {'Callee_BDHb.xml': vi_paths_0}\n" in source
+    assert source.endswith("    vi_reference(x=5)")
+
+
+def test_a_computed_path_with_no_vi_of_the_references_pane_stops_generation(
+    tmp_path: Path,
+) -> None:
+    reference = d.typed_vi_reference()
+    loaded = _computed_path(tmp_path, "Path")
+    d.type_terminal(loaded, 21, reference)
+    assert _failure(loaded) == (
+        "Open VI Reference: no VI of the project can be opened by the computed "
+        "VI path with the connector pane the reference's type records."
+    )
+
+
+def test_a_call_by_reference_with_its_vi_chosen_in_the_setup_is_a_direct_call(
+    tmp_path: Path,
+) -> None:
+    loaded = d.load(tmp_path, [_CALL], [], [_X])
+    call = next(
+        n
+        for n in loaded.graph.iter_nodes(loaded.caller)
+        if n.node_type == "callByRefNode"
+    )
+    call.callee_key = loaded.callee
+    call.qualified_name = "Callee.vi"
+    assert _source(loaded).endswith(
+        "from .callee import callee\n\ndef refs():\n    callee(x=5)"
+    )
+    for refs in _package(tmp_path, _source(loaded), _CALLEE):
+        refs.refs()  # type: ignore[attr-defined]
+        assert [x for x, _ in sys.modules["generated_refs.callee"].calls] == [5]

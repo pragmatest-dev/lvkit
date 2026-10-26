@@ -255,6 +255,31 @@ def tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Tree:
             )
         ],
     )
+    # A static VI reference recorded only by its BDHP link (a bare label), and a
+    # Call By Reference whose VI is chosen in the node's setup (an SCVI record).
+    built.vi(
+        "Lib/bare_ref_holder.vi",
+        "Lib.lvlib:bare_ref_holder.vi",
+        ["Lib.lvlib"],
+        [
+            _Call(
+                node_class="statVIRef",
+                label="target.vi",
+                records=[("SVVI", ["target.vi"], ["", "target.vi"], 2)],
+            )
+        ],
+    )
+    built.vi(
+        "Lib/setup_caller.vi",
+        "Lib.lvlib:setup_caller.vi",
+        ["Lib.lvlib"],
+        [
+            _Call(
+                node_class="callByRefNode",
+                records=[("SCVI", ["target.vi"], ["", "target.vi"], 2)],
+            )
+        ],
+    )
     # A recursive call: a record that names no VI and has no path.
     built.vi("recur.vi", "recur.vi", [], [_Call(records=[("IUVI", [], [], 1)])])
     # A polymorphic call: the polymorphic VI and the variant it resolves to.
@@ -421,6 +446,23 @@ def test_a_static_vi_reference_names_the_vi_its_caller_records(tree: _Tree) -> N
     (ref,) = [n for n in graph.iter_nodes(key) if isinstance(n, ConstantNode)]
     assert ref.value == "Lib.lvlib:target.vi"
     assert ref.referenced_vi_key == _key(tree, "Lib/target.vi")
+
+
+def test_a_static_vi_reference_recorded_by_its_diagram_link_names_its_vi(
+    tree: _Tree,
+) -> None:
+    graph, key = _load(tree, "Lib/bare_ref_holder.vi")
+    (ref,) = [n for n in graph.iter_nodes(key) if isinstance(n, ConstantNode)]
+    assert ref.referenced_vi_key == _key(tree, "Lib/target.vi")
+
+
+def test_a_call_by_reference_with_its_vi_chosen_in_the_setup_names_that_vi(
+    tree: _Tree,
+) -> None:
+    graph, key = _load(tree, "Lib/setup_caller.vi")
+    call = _call(graph, key)
+    assert call.callee_key == _key(tree, "Lib/target.vi")
+    assert call.qualified_name == "Lib.lvlib:target.vi"
 
 
 def test_a_recursive_call_names_its_own_vi(tree: _Tree) -> None:

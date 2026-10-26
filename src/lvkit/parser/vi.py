@@ -1647,7 +1647,7 @@ def _extract_subvi_info(
         "BSVR",
         "SVVI",  # statVIRef link types
     )
-    _BDHP_LINK_TAGS = ("IUVI", "PUPV", "DyOM")  # block-diagram iUse path refs
+    _BDHP_LINK_TAGS = ("IUVI", "PUPV", "DyOM", "SVVI", "SCVI")  # diagram path refs
     scopes: list[tuple[str, tuple[str, ...]]] = [
         (".//LIvi//{tag}", _LIVI_LINK_TAGS),
         (".//LIbd//BDHP/{tag}", _BDHP_LINK_TAGS),
@@ -1709,7 +1709,7 @@ def _extract_subvi_info(
     # --- iUse uid -> referenced VI from the BDHP section ---
     # PUPV first (polymorphic wrapper), IUVI overwrites (resolved variant).
     bdhp_links: list[IUseLink] = []
-    for tag in ("PUPV", "IUVI"):
+    for tag in ("PUPV", "IUVI", "SVVI", "SCVI"):
         for elem in main_root.findall(f".//LIbd//BDHP/{tag}"):
             link = _xml_iuse_link(elem)
             if link is not None:

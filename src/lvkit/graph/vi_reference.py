@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ..models import PaneSlot
 from .models import AnyGraphNode, ConstantNode, PrimitiveNode
 from .node_kinds import NodeType
 from .op_walk import correlate_property_terminals
@@ -29,6 +30,7 @@ OPEN_VI_REFERENCE_PRIM_ID = 8010
 OPEN_OPTIONS_INDEX = 9
 OPEN_VI_PATH_INDEX = 10
 OPEN_VI_REFERENCE_INDEX = 3
+OPEN_TYPE_SPECIFIER_INDEX = 11
 
 # Property Node on the VI class: the PropItemCode a file records for the Name and
 # the Path property (the same codes pair with those names in every Property Node
@@ -165,10 +167,15 @@ class VIReferenceMixin(WireOriginMixin):
             return self._loaded_by_name(text)
         return self._loaded_by_path(text, path_term.id)
 
-    def project_vis(self, caller_terminal_id: str) -> ProjectVIs:
+    def project_vis(
+        self, caller_terminal_id: str, pane: tuple[PaneSlot, ...] | None = None
+    ) -> ProjectVIs:
         """Every loaded VI with a file, other than the VI holding
         ``caller_terminal_id`` (which defines its own function), with each file's
-        path relative to the folder all of them share."""
+        path relative to the folder all of them share. With a connector ``pane``
+        (the one a strictly typed VI reference records), only the VIs whose
+        connector pane has the same used terminals: same slots, directions and
+        types."""
         caller = self.terminal_vi(caller_terminal_id)
         keys = sorted(
             key
@@ -176,6 +183,7 @@ class VIReferenceMixin(WireOriginMixin):
             if key != caller
             and not self.is_stub(key)
             and self.node_type(key) == NodeType.VI
+            and (pane is None or self._pane_matches(key, pane))
         )
         folders = [
             os.path.dirname(key) for key in [*keys, *([caller] if caller else [])]
@@ -196,15 +204,23 @@ class VIReferenceMixin(WireOriginMixin):
         )
         return ProjectVIs(vis, folder)
 
+    def _pane_matches(self, key: str, pane: tuple[PaneSlot, ...]) -> bool:
+        node = self._get_typed_node(key)
+        if node is None:
+            return False
+        have = {
+            t.index: (t.direction == "output", t.lv_type)
+            for t in node.terminals
+            if t.index is not None
+        }
+        want = {slot.index: (slot.is_output, slot.type) for slot in pane}
+        return have == want
+
     def _open_options(self, node: PrimitiveNode) -> int | None:
         options = _input_at(node, OPEN_OPTIONS_INDEX)
-        origins = self.wire_origins(options.id) if options is not None else []
-        values: set[int | None] = set()
-        for origin, _ in origins:
-            values.add(_constant_int(origin))
-        if not values:
+        if options is None or not self.incoming_edges(options.id):
             return 0
-        return values.pop() if len(values) == 1 else None
+        return self.constant_int(options.id)
 
     def _loaded_by_name(self, name: str) -> ReferencedVI:
         """The loaded VI whose full qualified name is ``name``."""
@@ -246,16 +262,6 @@ def _same_vi(found: list[ReferencedVI]) -> ReferencedVI:
     return ReferencedVI(
         first.name, first.key, options.pop() if len(options) == 1 else None
     )
-
-
-def _constant_int(node: AnyGraphNode) -> int | None:
-    """The integer a numeric constant holds; None for any other node."""
-    if not isinstance(node, ConstantNode) or node.value is None:
-        return None
-    try:
-        return int(str(node.value), 0)
-    except ValueError:
-        return None
 
 
 def _is_vi_reference(const: ConstantNode) -> bool:

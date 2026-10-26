@@ -8,7 +8,7 @@ from pathlib import Path
 
 from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.models import ConstantNode, VINode, WireEnd
-from lvkit.models import LVType, LVTypeKind, Terminal
+from lvkit.models import FPTerminal, LVType, LVTypeKind, PaneSlot, Terminal
 
 CALLEE_FILE = "Callee_BDHb.xml"
 CALLEE_NAME = "Callee.vi"
@@ -237,5 +237,56 @@ def _add_constant(graph: InMemoryVIGraph, vi: str, constant: Constant) -> None:
         dest_node,
         vi=vi,
         source=WireEnd(terminal_id=terminal.id, node_id=node_id),
+        dest=WireEnd(terminal_id=dest_id, node_id=dest_node),
+    )
+
+
+def typed_vi_reference(names: tuple[str, ...] = ("x", "y")) -> LVType:
+    """A strictly typed VI refnum whose connector pane has an input and an output
+    (slot 0 and slot 1) of the given names."""
+    number = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumInt32")
+    pane = (
+        PaneSlot(0, False, number, names[0]),
+        PaneSlot(1, True, number, names[1]),
+    )
+    return LVType(
+        kind=LVTypeKind.PRIMITIVE,
+        underlying_type="Refnum",
+        ref_type="LVObjCtl",
+        element_type=LVType(
+            kind=LVTypeKind.PRIMITIVE, underlying_type="Function", pane=pane
+        ),
+    )
+
+
+def type_terminal(loaded: Loaded, uid: int, lv_type: LVType) -> None:
+    """Give the caller's terminal ``uid`` a type."""
+    for node in loaded.graph.iter_nodes(loaded.caller):
+        for terminal in node.terminals:
+            if terminal.id == f"{loaded.caller}::{uid}":
+                terminal.lv_type = lv_type
+
+
+def add_control(loaded: Loaded, name: str, lv_type: LVType, to: int) -> None:
+    """A front-panel input named ``name`` of the caller, wired to terminal ``to``."""
+    graph, vi = loaded.graph, loaded.caller
+    terminal = FPTerminal(
+        id=f"{vi}::control",
+        index=0,
+        direction="input",
+        name=name,
+        lv_type=lv_type,
+        is_public=True,
+    )
+    node = graph._graph.nodes[vi]["node"]  # noqa: SLF001
+    node.terminals = [*node.terminals, terminal]
+    graph._term_to_node[terminal.id] = vi  # noqa: SLF001
+    dest_id = f"{vi}::{to}"
+    dest_node = graph._term_to_node[dest_id]  # noqa: SLF001
+    graph._graph.add_edge(  # noqa: SLF001
+        vi,
+        dest_node,
+        vi=vi,
+        source=WireEnd(terminal_id=terminal.id, node_id=vi),
         dest=WireEnd(terminal_id=dest_id, node_id=dest_node),
     )

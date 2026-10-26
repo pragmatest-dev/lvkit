@@ -24,10 +24,13 @@ connector pane.
 from __future__ import annotations
 
 import ast
+from dataclasses import dataclass
 from enum import IntEnum
+from pathlib import Path
 
 from lvkit.graph.models import AnyGraphNode, PrimitiveNode, VINode
 from lvkit.graph.vi_reference import (
+    OPEN_TYPE_SPECIFIER_INDEX,
     OPEN_VI_PATH_INDEX,
     OPEN_VI_REFERENCE_INDEX,
     VI_CLASS,
@@ -37,9 +40,9 @@ from lvkit.graph.vi_reference import (
     VIReferenceComputed,
     VIReferenceUnresolved,
 )
-from lvkit.models import PropertyDef, Terminal
+from lvkit.models import LVType, PaneSlot, PropertyDef, Terminal
 
-from ..ast_utils import build_assign, parse_expr
+from ..ast_utils import build_assign, parse_expr, result_field_name, to_var_name
 from ..context import CodeGenContext
 from ..errors import CodeGenError
 from ..fragment import CodeFragment
@@ -97,61 +100,139 @@ def _call_style(node: VINode) -> CallStyle:
         ) from None
 
 
-def _target(node: VINode, ctx: CodeGenContext) -> tuple[ReferencedVI, VINode]:
-    """The VI the node's reference holds, and a copy of the node that names it
-    as its callee (so its terminals carry that VI's parameter names)."""
+@dataclass
+class _Call:
+    """What a node calls: the callable's expression, the keyword arguments, the
+    variable the result is assigned to and the node's outputs read from it."""
+
+    function: str
+    keywords: list[ast.keyword]
+    result_var: str
+    bindings: dict[str, str]
+
+
+def _reference_input(node: VINode, ctx: CodeGenContext) -> Terminal:
     reference = _frame_terminal(node, ctx, _REFERENCE_IN)
     if reference is None or not ctx.is_wired(reference.id) or ctx.graph is None:
+        if node.qualified_path:
+            raise CodeGenError(
+                f"{_label(node)}: the VI chosen in the node's setup, "
+                f"{node.qualified_path!r}, is not loaded with this VI.",
+                node,
+            )
         raise CodeGenError(
-            f"{_label(node)}: the VI reference input is not wired. A call whose "
-            "VI is chosen in the node's configuration is not supported yet.",
+            f"{_label(node)}: the VI reference input is not wired and the node "
+            "records no VI of its own.",
             node,
         )
-    try:
-        target = ctx.graph.referenced_vi(reference.id)
-    except VIReferenceUnresolved as problem:
-        raise _fail(node, problem) from None
+    return reference
+
+
+def _static_call(node: VINode, ctx: CodeGenContext, target: ReferencedVI) -> _Call:
+    """A call of the function of ``target``, with that VI's own parameter names
+    (the node is copied with the target as its callee so its terminals carry
+    them)."""
+    assert ctx.graph is not None
     callee = node.model_copy(update={"callee_key": target.key, "name": target.name})
     if ctx.graph.loaded_callee_key(callee) is None:
         raise CodeGenError(
             f"{_label(node)}: the VI {target.name!r} is not loaded with this VI.",
             node,
         )
-    return target, callee
+    parts = subvi.build_call(callee, ctx, target.name, target.key, None)
+    return _Call(parts.func_name, parts.call.keywords, parts.result_var, parts.bindings)
+
+
+def _value_call(node: VINode, ctx: CodeGenContext, reference: Terminal) -> _Call:
+    """A call of the function the reference holds when the code runs, with the
+    keyword names its strictly typed refnum records for the connector pane."""
+    function = ctx.resolve(reference.id)
+    pane = pane_of(reference.lv_type)
+    if function is None or pane is None:
+        raise CodeGenError(
+            f"{_label(node)}: which VI the reference holds is only known when the "
+            "diagram runs, and its type records no connector pane to name the "
+            "parameters by.",
+            node,
+        )
+    names = {slot.index: slot.name for slot in pane}
+    keywords: list[ast.keyword] = []
+    result_var = ctx.make_output_var("vi_reference_result", node.id)
+    bindings: dict[str, str] = {}
+    for term in ctx.enriched_terminals(node):
+        if term.index is None or term.index < 0 or term.is_error_cluster:
+            continue
+        name = names.get(term.index)
+        if name is None:
+            continue
+        if term.direction == "input":
+            value = ctx.resolve(term.id)
+            if value is not None:
+                keywords.append(
+                    ast.keyword(arg=to_var_name(name), value=parse_expr(value))
+                )
+        else:
+            bindings[term.id] = f"{result_var}.{result_field_name(name)}"
+    return _Call(function, keywords, result_var, bindings)
+
+
+def _input_terminal(node: PrimitiveNode, index: int) -> Terminal | None:
+    return next(
+        (t for t in node.terminals if t.direction == "input" and t.index == index),
+        None,
+    )
+
+
+def pane_of(lv_type: LVType | None) -> tuple[PaneSlot, ...] | None:
+    """The connector pane a strictly typed VI refnum records."""
+    if lv_type is None or lv_type.element_type is None:
+        return None
+    return lv_type.element_type.pane
 
 
 def generate_call(node: VINode, ctx: CodeGenContext) -> CodeFragment:
     """Call By Reference, or Start Asynchronous Call: a call of the function of
-    the VI the reference holds."""
+    the VI the reference holds, found when the code is generated or, when the
+    reference is a value of the running code, taken from the value."""
     style = _call_style(node)
-    target, callee = _target(node, ctx)
-    parts = subvi.build_call(callee, ctx, target.name, target.key, None)
-    bindings = dict(parts.bindings)
+    assert ctx.graph is not None
+    options: int | None = None
+    if node.callee_key is not None:
+        # The VI is chosen in the node's setup; the caller records it.
+        name = node.qualified_name or Path(node.callee_key).name
+        call = _static_call(node, ctx, ReferencedVI(name, node.callee_key))
+    else:
+        reference = _reference_input(node, ctx)
+        try:
+            target = ctx.graph.referenced_vi(reference.id)
+        except VIReferenceUnresolved:
+            call = _value_call(node, ctx, reference)
+        else:
+            call = _static_call(node, ctx, target)
+            options = target.options
+    bindings = dict(call.bindings)
     reference_out = _frame_terminal(node, ctx, _REFERENCE_OUT)
     if reference_out is not None:
-        bindings[reference_out.id] = parts.func_name
+        bindings[reference_out.id] = call.function
 
     if style is CallStyle.CALL:
-        stmt = build_assign(parts.result_var, parts.call)
-        return CodeFragment(statements=[stmt], bindings=bindings)
-
-    if target.options is None:
-        raise CodeGenError(
-            f"{_label(node)}: the options of the Open VI Reference are not a "
-            "constant, so whether the call is forgotten is only known when the "
-            "diagram runs.",
-            node,
+        invoke = ast.Call(
+            func=parse_expr(call.function), args=[], keywords=call.keywords
         )
+        return CodeFragment(
+            statements=[build_assign(call.result_var, invoke)], bindings=bindings
+        )
+
     ctx.add_import(_EXECUTOR_IMPORT)
     ctx.add_module_global(_EXECUTOR, parse_expr("ThreadPoolExecutor()"))
     submit = ast.Call(
         func=parse_expr(f"{_EXECUTOR}.submit"),
-        args=[parse_expr(parts.func_name)],
-        keywords=parts.call.keywords,
+        args=[parse_expr(call.function)],
+        keywords=call.keywords,
     )
-    if target.options & CALL_AND_FORGET:
+    if options is not None and options & CALL_AND_FORGET:
         return CodeFragment(statements=[ast.Expr(value=submit)], bindings=bindings)
-    future = ctx.make_output_var(f"{parts.func_name}_future", node.id)
+    future = ctx.make_output_var("future", node.id)
     return CodeFragment(statements=[build_assign(future, submit)], bindings=bindings)
 
 
@@ -189,7 +270,11 @@ def _generate_lookup(
     if path_term is None or value is None:
         raise CodeGenError(f"{_label(node)}: the VI path has no value.", node)
     by_name = _computed_by_name(path_term, ctx)
-    project = ctx.graph.project_vis(path_term.id)
+    typed = [
+        t for t in (reference, _input_terminal(node, OPEN_TYPE_SPECIFIER_INDEX)) if t
+    ]
+    pane = next((p for t in typed if (p := pane_of(t.lv_type)) is not None), None)
+    project = ctx.graph.project_vis(path_term.id, pane)
     names = [vi.name for vi in project.vis]
     candidates = [
         (vi.name if by_name else vi.path, vi)
@@ -199,7 +284,12 @@ def _generate_lookup(
     if not candidates:
         raise CodeGenError(
             f"{_label(node)}: no VI of the project can be opened by the computed "
-            "VI path.",
+            "VI path"
+            + (
+                " with the connector pane the reference's type records."
+                if pane
+                else "."
+            ),
             node,
         )
     table = ctx.make_output_var(

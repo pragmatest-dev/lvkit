@@ -188,6 +188,22 @@ def test_a_static_vi_reference_record_lists_the_reference_uid() -> None:
     ]
 
 
+def test_a_call_by_reference_setup_record_lists_the_node_uid() -> None:
+    """An ``SCVI`` record names the VI a Call By Reference or Start Asynchronous
+    Call node has chosen in its setup; it has an ``IUVI`` record's layout."""
+    data = b"\x00\x01BDHP" + build_iuvi_record(
+        offset=6,
+        name_parts=[b"niScope Close.vi"],
+        path_tokens=[b"<instrlib>", b"niScope", b"niScope Close.vi"],
+        node_uids=[121],
+        ident=b"SCVI",
+    )
+    (link,) = decode_iuse_links(data, V20)
+    assert link.name_parts == ("niScope Close.vi",)
+    assert link.path_tokens == ("<instrlib>", "niScope", "niScope Close.vi")
+    assert link.node_uids == (121,)
+
+
 @pytest.mark.parametrize("version", [V20, V12, V86])
 @pytest.mark.parametrize("lead", [0, 1, 2, 3])
 def test_follows_alignment_and_version_layout(
