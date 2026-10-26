@@ -505,19 +505,6 @@ def test_a_name_computed_at_run_time_is_an_entry_of_by_name(
     assert consume("other").element == 8
 
 
-def test_created_of_a_computed_name_stops_generation(tmp_path: Path) -> None:
-    vi = Vi()
-    label = vi.control("label", TEXT)
-    vi.add("obtain", "o")
-    vi.wires.append(wire(label, "o:name"))
-    vi.indicator("created", "o:created", FLAG)
-    resolver = create_import_resolver(
-        "pkg", tmp_path, {}, tmp_path / "x.py", package_modules=PackageModules()
-    )
-    with pytest.raises(CodeGenError, match="'created\\?' output"):
-        vi.source(resolver)
-
-
 def test_a_named_queue_needs_a_package() -> None:
     vi = Vi()
     vi.add("obtain", "o")
@@ -527,16 +514,41 @@ def test_a_named_queue_needs_a_package() -> None:
         vi.source()
 
 
-def test_created_of_a_named_queue_stops_generation(tmp_path: Path) -> None:
-    vi = Vi()
+def created_vi(constant_name: str | None) -> Vi:
+    """A VI that obtains a queue (by the constant name, else by its control
+    ``label``) and returns the ``created?`` output."""
+    vi = Vi("Creator.vi")
     vi.add("obtain", "o")
-    vi.constant("Work Items", TEXT, "o:name")
+    if constant_name is None:
+        vi.wires.append(wire(vi.control("label", TEXT), "o:name"))
+    else:
+        vi.constant(constant_name, TEXT, "o:name")
     vi.indicator("created", "o:created", FLAG)
-    resolver = create_import_resolver(
-        "pkg", tmp_path, {}, tmp_path / "x.py", package_modules=PackageModules()
+    return vi
+
+
+def test_created_is_true_only_the_first_time_a_name_is_obtained(
+    tmp_path: Path, imported
+) -> None:
+    root = package(
+        tmp_path,
+        {"by_constant": created_vi("Work Items"), "by_label": created_vi(None)},
     )
-    with pytest.raises(CodeGenError, match="'created\\?' output"):
-        vi.source(resolver)
+    source = (root / "by_constant.py").read_text()
+    assert "created = 'Work Items' not in shared_queues.obtained\n" in source
+    assert "shared_queues.obtained.add('Work Items')" in source
+    assert (
+        "created = label not in shared_queues.by_name\n"
+        in (root / "by_label.py").read_text()
+    )
+    constant = imported("pkg.by_constant").creator
+    computed = imported("pkg.by_label").creator
+    assert [constant().created, constant().created] == [True, False]
+    assert [computed("a").created, computed("a").created, computed("b").created] == [
+        True,
+        False,
+        True,
+    ]
 
 
 needs_shutdown = pytest.mark.skipif(

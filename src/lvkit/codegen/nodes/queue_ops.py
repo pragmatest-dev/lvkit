@@ -217,6 +217,19 @@ def _queues_by_name(
     return resolver.queues_by_name(node)
 
 
+def _queues_obtained(
+    ctx: CodeGenContext, node: PrimitiveNode
+) -> tuple[ModuleImport, str]:
+    resolver = ctx.import_resolver
+    if not isinstance(resolver, ImportResolver):
+        raise CodeGenError(
+            "A queue's 'created?' output needs a generated package to record "
+            "the names obtained",
+            node,
+        )
+    return resolver.queues_obtained(node)
+
+
 def _generate_obtain_queue(
     node: PrimitiveNode,
     by_index: dict[int, Terminal],
@@ -248,38 +261,44 @@ def _generate_obtain_queue(
     statements: list[ast.stmt] = []
     bindings: dict[str, str] = {}
     imports: set[str] = set()
-    if created_term is not None:
-        if name or computed:
-            raise CodeGenError(
-                f"Obtain Queue '{name or computed}' uses its 'created?' output; "
-                "whether the queue was already obtained depends on which VI runs "
-                "first, and "
-                "a named queue is defined once at import",
-                node,
-            )
-        created_var = ctx.make_output_var("created", node.id, created_term.id)
-        statements.append(_flag(created_var, True))
+    created_var = (
+        ctx.make_output_var("created", node.id, created_term.id)
+        if created_term is not None
+        else None
+    )
+    if created_term is not None and created_var is not None:
         bindings[created_term.id] = created_var
+    if computed:
+        module, attribute = _queues_by_name(ctx, node)
+        imports.update({module.statement, _QUEUE_IMPORT})
+        registry = f"{module.alias}.{attribute}"
+        if created_var is not None:
+            statements.append(
+                _assign(created_var, parse_expr(f"{computed} not in {registry}"))
+            )
+        value = parse_expr(f"{registry}.setdefault({computed}, Queue(maxsize={bound}))")
+    elif name:
+        module, attribute = _named_queue(ctx, name, int(bound), node)
+        imports.add(module.statement)
+        value = parse_expr(f"{module.alias}.{attribute}")
+        if created_var is not None:
+            seen = _queues_obtained(ctx, node)
+            registry = f"{seen[0].alias}.{seen[1]}"
+            statements.append(
+                _assign(created_var, parse_expr(f"{name!r} not in {registry}"))
+            )
+            statements.append(ast.Expr(value=parse_expr(f"{registry}.add({name!r})")))
+    else:
+        value = parse_expr(f"Queue(maxsize={bound})")
+        imports.add(_QUEUE_IMPORT)
+        if created_var is not None:
+            statements.append(_flag(created_var, True))
     if queue_term is not None:
         queue_var = ctx.make_output_var("queue", node.id, queue_term.id)
-        if name:
-            module, attribute = _named_queue(ctx, name, int(bound), node)
-            imports.add(module.statement)
-            value = parse_expr(f"{module.alias}.{attribute}")
-        elif computed:
-            module, attribute = _queues_by_name(ctx, node)
-            imports.update({module.statement, _QUEUE_IMPORT})
-            value = parse_expr(
-                f"{module.alias}.{attribute}.setdefault("
-                f"{computed}, Queue(maxsize={bound}))"
-            )
-        else:
-            value = parse_expr(f"Queue(maxsize={bound})")
-            imports.add(_QUEUE_IMPORT)
         statements.append(_assign(queue_var, value))
         bindings[queue_term.id] = queue_var
-    elif name:
-        _named_queue(ctx, name, int(bound), node)
+    elif computed:
+        statements.append(ast.Expr(value=value))
     return CodeFragment(statements=statements, bindings=bindings, imports=imports)
 
 

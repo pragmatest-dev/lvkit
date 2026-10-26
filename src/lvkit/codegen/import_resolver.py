@@ -113,6 +113,15 @@ class ImportResolver:
         attribute = modules.queues.use_by_name()
         return root_import(modules.queues_stem, "shared_queues"), attribute
 
+    def queues_obtained(
+        self, node: AnyGraphNode | None = None
+    ) -> tuple[ModuleImport, str]:
+        """The import of the package's ``queues`` module and the attribute of its
+        set of the constant queue names already obtained."""
+        modules, root_import = self._modules("A queue's 'created?' output", node)
+        attribute = modules.queues.use_obtained()
+        return root_import(modules.queues_stem, "shared_queues"), attribute
+
     def shared_variable(
         self,
         library: str,

@@ -28,6 +28,13 @@ class NamedQueues:
     _max_sizes: dict[str, int] = field(default_factory=dict)
     _attributes: dict[str, str] = field(default_factory=dict)
     _uses_by_name: bool = False
+    _uses_obtained: bool = False
+
+    def use_obtained(self) -> str:
+        """Define ``obtained``, the set of constant names an Obtain Queue has
+        already obtained; the attribute it is."""
+        self._uses_obtained = True
+        return "obtained"
 
     def use_by_name(self) -> str:
         """Define ``by_name``, the dict of queues whose name is computed at run
@@ -56,7 +63,7 @@ class NamedQueues:
 
     def build_module(self) -> str | None:
         """Module source defining every declared queue; None when there is none."""
-        if not self._attributes and not self._uses_by_name:
+        if not (self._attributes or self._uses_by_name or self._uses_obtained):
             return None
         body: list[ast.stmt] = [
             ast.ImportFrom(
@@ -64,6 +71,17 @@ class NamedQueues:
             ),
             ast.ImportFrom(module="queue", names=[ast.alias(name="Queue")], level=0),
         ]
+        if self._uses_obtained:
+            body.append(
+                ast.AnnAssign(
+                    target=ast.Name(id="obtained", ctx=ast.Store()),
+                    annotation=ast.parse("set[str]", mode="eval").body,
+                    value=ast.Call(
+                        func=ast.Name(id="set", ctx=ast.Load()), args=[], keywords=[]
+                    ),
+                    simple=1,
+                )
+            )
         if self._uses_by_name:
             body.append(
                 ast.AnnAssign(
