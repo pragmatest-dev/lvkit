@@ -140,6 +140,7 @@ from lvkit.text_encoding import decode_labview_text
 from .utils import clean_labview_string
 
 _IUVI_IDENT = b"IUVI"
+_SVVI_IDENT = b"SVVI"
 _DYOM_IDENT = b"DyOM"
 _IVOV_IDENT = b"IVOV"
 _VIVI_IDENT = b"VIVI"
@@ -710,19 +711,29 @@ def read_dyn_links(
 
 
 def decode_iuse_links(data: bytes, version: LinkTableVersion) -> list[IUseLink]:
-    """Every ``IUVI`` record in a ``_LIbd.bin`` sidecar, in file order.
+    """Every ``IUVI`` and ``SVVI`` record in a ``_LIbd.bin`` sidecar, in file
+    order. An ``SVVI`` record is how a Static VI Reference names the VI it
+    refers to; it has the layout of an ``IUVI`` record and lists the uid of every
+    Static VI Reference to that VI.
 
-    Raises ``LinkTableError`` when the table holds an ``IUVI`` record but the
-    saving VI predates the oldest layout read here, or a record does not follow
-    the layout -- an unreadable record is never skipped.
+    Raises ``LinkTableError`` when the table holds such a record but the saving VI
+    predates the oldest layout read here, or a record does not follow the layout
+    -- an unreadable record is never skipped.
     """
+    starts = sorted(
+        (start, ident)
+        for ident in (_IUVI_IDENT, _SVVI_IDENT)
+        for start in _record_starts(data, ident)
+    )
     records: list[IUseLink] = []
-    for start in _record_starts(data, _IUVI_IDENT):
+    for start, ident in starts:
         _require_supported(version)
         try:
             records.append(_decode_record(data, start, version))
         except LinkTableError as exc:
-            raise LinkTableError(f"IUVI record at offset {start}: {exc}") from exc
+            raise LinkTableError(
+                f"{ident.decode()} record at offset {start}: {exc}"
+            ) from exc
     return records
 
 

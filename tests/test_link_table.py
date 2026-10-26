@@ -47,12 +47,13 @@ def build_iuvi_record(
     node_uids: list[int],
     link_flag: int = 0,
     version: LinkTableVersion = V20,
+    ident: bytes = b"IUVI",
 ) -> bytes:
     """One ``IUVI`` record laid out as pylabview writes it, placed at absolute
     ``offset`` in the sidecar (the alignment steps count from the sidecar's
     start). Returns the bytes from the ``00 02`` item marker through the
     record's end."""
-    buf = bytearray(b"\x00\x02IUVI")
+    buf = bytearray(b"\x00\x02" + ident)
 
     def pad(boundary: int) -> None:
         while (offset + len(buf)) % boundary:
@@ -162,6 +163,27 @@ def test_decodes_a_one_part_name_with_every_uid() -> None:
             path_tokens=("", "NIIconEditor", "Global Variables", "Data.vi"),
             link_flag=0,
             node_uids=(22767, 23163, 18698, 19484),
+        )
+    ]
+
+
+def test_a_static_vi_reference_record_lists_the_reference_uid() -> None:
+    """An ``SVVI`` record is how a Static VI Reference names its VI; it has an
+    ``IUVI`` record's layout."""
+    data = b"\x00\x01BDHP" + build_iuvi_record(
+        offset=6,
+        name_parts=[b"SSR_Write.vi"],
+        path_tokens=[b"", b"utils", b"SSR_Write.vi"],
+        node_uids=[944],
+        link_flag=2,
+        ident=b"SVVI",
+    )
+    assert decode_iuse_links(data, V20) == [
+        IUseLink(
+            name_parts=("SSR_Write.vi",),
+            path_tokens=("", "utils", "SSR_Write.vi"),
+            link_flag=2,
+            node_uids=(944,),
         )
     ]
 

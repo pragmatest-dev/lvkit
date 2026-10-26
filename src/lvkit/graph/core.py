@@ -160,6 +160,7 @@ from .loading import LoadingMixin  # noqa: E402
 from .operations import OperationsMixin  # noqa: E402
 from .queries import QueryMixin  # noqa: E402
 from .typedef import TypedefMixin  # noqa: E402
+from .vi_reference import VIReferenceMixin  # noqa: E402
 
 
 class InMemoryVIGraph(
@@ -169,6 +170,7 @@ class InMemoryVIGraph(
     OperationsMixin,
     AnalysisMixin,
     TypedefMixin,
+    VIReferenceMixin,
 ):
     """In-memory VI graph using a single unified NetworkX MultiDiGraph.
 

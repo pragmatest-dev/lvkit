@@ -3,6 +3,8 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **VIs that open and call VI references generate Python that runs** — a Static VI Reference or an Open VI Reference of a known path or name becomes an import of that VI's function; Call By Reference calls it with the VI's own parameter names, Start Asynchronous Call submits it to a thread pool, Close Reference of a VI reference generates nothing, and `Name` / `Path` read the function's own `__name__` / file. A reference whose VI is only known when the diagram runs stops generation with a clear message.
+- **Fix: a Static VI Reference stored only in the raw link table names its VI** — Start-style VIs (`Start SSR.vi`) resolve the reference to the VI it holds.
 - **Fix: an unwired Application Property Node reads `User Name`** — generated code runs the account name instead of stopping at an unavailable property; the CLFN corpus tests now check the Windows environment and file-information results the Windows way (#185).
 - **Fix: a SubVI call is tied to the file its caller links, not to any VI with the same name** — two classes' same-named methods, or two libraries' same-named VIs, no longer share terminals, imports or "Ambiguous VI reference" failures in describe, lvnet, the index and `generate`.
 - **Type Cast, Swap Bytes and Swap Words work on clusters, arrays, floats and Booleans, in LabVIEW's flattened-data format** — so OpenG's File Info and large-file VIs run end to end on real files; Build Array no longer reads as an element-wise Add (#185).

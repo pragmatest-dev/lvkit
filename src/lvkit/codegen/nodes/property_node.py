@@ -11,6 +11,7 @@ from ..ast_utils import parse_expr, to_var_name
 from ..context import CodeGenContext
 from ..errors import CodeGenError
 from ..fragment import CodeFragment
+from . import vi_reference
 from .base import resolve_ref_input
 
 
@@ -56,6 +57,7 @@ def generate(node: PrimitiveNode, ctx: CodeGenContext) -> CodeFragment:
     statements: list[ast.stmt] = list(ref.statements)
     bindings: dict[str, str] = {}
     attr_names: dict[str, str] = {}
+    imports = set(ref.imports)
     for prop, term in correlate_property_terminals(
         properties, node.terminals, value_ids
     ):
@@ -72,10 +74,18 @@ def generate(node: PrimitiveNode, ctx: CodeGenContext) -> CodeFragment:
             # Reads execute even when their result is unwired. Repeated accesses
             # to the same property need distinct snapshots, not one shared name.
             var_name = ctx.make_output_var(f"{ref_var}_{attr_name}", term.id, term.id)
+            reflected = (
+                None
+                if ref.statements
+                else vi_reference.vi_property_read(node, prop, ref_var)
+            )
+            if reflected is not None:
+                imports.add("import inspect")
             statements.append(
                 ast.Assign(
                     targets=[ast.Name(id=var_name, ctx=ast.Store())],
-                    value=_attribute_chain(ref_var, segment_names, ast.Load()),
+                    value=reflected
+                    or _attribute_chain(ref_var, segment_names, ast.Load()),
                 )
             )
             bindings[term.id] = var_name
@@ -114,6 +124,4 @@ def generate(node: PrimitiveNode, ctx: CodeGenContext) -> CodeFragment:
         statements.append(
             ast.Expr(value=ast.Constant(value="# Property Node: no properties"))
         )
-    return CodeFragment(
-        statements=statements, bindings=bindings, imports=ref.imports
-    )
+    return CodeFragment(statements=statements, bindings=bindings, imports=imports)
