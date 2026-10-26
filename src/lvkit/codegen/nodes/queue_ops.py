@@ -10,8 +10,8 @@ the package's ``queues`` module (see ``queue_module``); a name computed at run
 time stops code generation. A timeout is the ``timeout`` of ``put`` / ``get``,
 and a queue that times out raises ``queue.Full`` / ``queue.Empty``; when the
 operation's ``timed out?`` output is used, the call is wrapped in ``try`` /
-``except`` and the output is a local ``bool``. Release Queue frees nothing: the
-queue lives while a name refers to it.
+``except`` and the output is a local ``bool``. Release Queue shuts the queue
+down, which needs Python 3.13.
 
 Get Queue Status's pane has four same-typed I32 outputs (max size, #pending
 remove, #pending insert, #elements) that type alone can't tell apart; they were
@@ -439,23 +439,32 @@ def _generate_release_queue(
 
     Observed pane (NI-confirmed): in idx0=queue, idx2=force destroy? (F),
     idx3=error in; out idx8=queue name (String), idx9=remaining elements,
-    idx11=error out. A queue lives while something refers to it, so releasing
-    does nothing; the remaining elements, when used, are drained out of it. A
-    queue has no name of its own, so a used ``queue name`` stops generation."""
+    idx11=error out. Releasing shuts the queue down (Python 3.13+): ``shutdown()``
+    stops further puts and ends a waiting ``get`` once the queue is empty;
+    ``shutdown(immediate=True)``, for a true ``force destroy?``, also drops what
+    is left and ends every waiting ``get`` and ``put`` with ``queue.ShutDown``.
+    The remaining elements, when used, are drained out first. A queue has no
+    name of its own, so a used ``queue name`` stops generation."""
     queue = _queue_input(node, by_index, ctx)
     if _consumed(by_index.get(8), ctx) is not None:
         raise CodeGenError(
             "Release Queue uses its 'queue name' output; a queue.Queue has no name",
             node,
         )
+    statements: list[ast.stmt] = []
+    bindings: dict[str, str] = {}
     remaining = _consumed(by_index.get(9), ctx)
-    if remaining is None:
-        return CodeFragment.empty()
-    name = ctx.make_output_var("remaining_elements", node.id, remaining.id)
+    if remaining is not None:
+        name = ctx.make_output_var("remaining_elements", node.id, remaining.id)
+        statements.extend(_drain(queue, name))
+        bindings[remaining.id] = name
+    force = _input(by_index.get(2), ctx)
+    call = f"{queue}.shutdown()"
+    if force is not None and _constant(force) is not False:
+        call = f"{queue}.shutdown(immediate={force})"
+    statements.append(ast.Expr(value=parse_expr(call)))
     return CodeFragment(
-        statements=_drain(queue, name),
-        bindings={remaining.id: name},
-        imports={_QUEUE_IMPORT},
+        statements=statements, bindings=bindings, imports={_QUEUE_IMPORT}
     )
 
 

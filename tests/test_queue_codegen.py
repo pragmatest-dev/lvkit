@@ -419,6 +419,8 @@ def test_a_named_queue_is_one_queue_in_the_queues_module(
 ) -> None:
     root = package(tmp_path, named_producer_and_consumer())
     assert (root / "queues.py").read_text() == (
+        '"""Named queues shared by the package. Releasing a queue shuts it down '
+        '(queue.ShutDown), which needs Python 3.13 or later."""\n'
         "from __future__ import annotations\n"
         "from queue import Queue\n"
         "work_items: Queue = Queue(maxsize=0)"
@@ -480,3 +482,67 @@ def test_created_of_a_named_queue_stops_generation(tmp_path: Path) -> None:
     )
     with pytest.raises(CodeGenError, match="'created\\?' output"):
         vi.source(resolver)
+
+
+needs_shutdown = pytest.mark.skipif(
+    sys.version_info < (3, 13), reason="queue.shutdown needs Python 3.13"
+)
+
+
+def release_vi(force: bool | None) -> Vi:
+    vi = Vi("Closer.vi")
+    vi.add("obtain", "o")
+    vi.add("release", "r")
+    vi.wires.append(wire("o:queue_out", "r:queue"))
+    vi.constant("Work Items", TEXT, "o:name")
+    if force is not None:
+        vi.constant("True" if force else "False", FLAG, "r:force")
+    return vi
+
+
+def test_release_shuts_the_queue_down_and_force_destroy_does_it_immediately() -> None:
+    resolver = create_import_resolver(
+        "pkg", Path("/x"), {}, Path("/x/c.py"), package_modules=PackageModules()
+    )
+    assert release_vi(None).source(resolver).endswith("queue.shutdown()")
+    assert release_vi(False).source(resolver).endswith("queue.shutdown()")
+    assert release_vi(True).source(resolver).endswith("queue.shutdown(immediate=True)")
+
+
+@needs_shutdown
+def test_releasing_the_queue_ends_a_consumer_waiting_on_it(
+    tmp_path: Path, imported
+) -> None:
+    import queue
+    import threading
+
+    consumer = Vi("Consumer.vi")
+    consumer.add("obtain", "o")
+    consumer.add("dequeue", "d")
+    consumer.wires.append(wire("o:queue_out", "d:queue"))
+    consumer.constant("Work Items", TEXT, "o:name")
+    consumer.constant(-1, INT, "d:timeout")
+    consumer.indicator("element", "d:element")
+    root = package(
+        tmp_path,
+        {"consumer": consumer, "closer": release_vi(True)},
+    )
+    assert "shutdown(immediate=True)" in (root / "closer.py").read_text()
+    consume = imported("pkg.consumer").consumer
+    close = imported("pkg.closer").closer
+    outcome: list[BaseException] = []
+
+    def wait() -> None:
+        try:
+            consume()
+        except BaseException as exc:  # noqa: BLE001
+            outcome.append(exc)
+
+    thread = threading.Thread(target=wait)
+    thread.start()
+    thread.join(timeout=0.3)
+    assert thread.is_alive()
+    close()
+    thread.join(timeout=5)
+    assert not thread.is_alive()
+    assert [type(e) for e in outcome] == [queue.ShutDown]

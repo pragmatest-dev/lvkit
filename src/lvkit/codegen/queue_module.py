@@ -75,6 +75,15 @@ class NamedQueues:
                     simple=1,
                 )
             )
+        body.insert(
+            0,
+            ast.Expr(
+                value=ast.Constant(
+                    value="Named queues shared by the package. Releasing a queue "
+                    "shuts it down (queue.ShutDown), which needs Python 3.13 or later."
+                )
+            ),
+        )
         module = ast.Module(body=body, type_ignores=[])
         ast.fix_missing_locations(module)
         return ast.unparse(module)
