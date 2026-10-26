@@ -179,8 +179,10 @@ def kernel32(monkeypatch: pytest.MonkeyPatch) -> Kernel32:
     stand_in = Kernel32()
     real = getattr(ctypes, "WinDLL", ctypes.CDLL)
 
-    def load(library: str) -> Any:
-        return stand_in if library == "kernel32.dll" else real(library)
+    def load(library: str, *args: Any, **kwargs: Any) -> Any:
+        if library == "kernel32.dll":
+            return stand_in
+        return real(library, *args, **kwargs)
 
     monkeypatch.setattr(ctypes, "WinDLL", load, raising=False)
     yield stand_in
