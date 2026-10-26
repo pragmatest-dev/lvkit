@@ -345,15 +345,18 @@ def test_preview_leaves_the_element_and_times_out_when_empty() -> None:
     assert (result.peeked, result.taken) == (9, 9)
 
 
-def test_preview_that_waits_has_no_python_equivalent() -> None:
+def test_preview_waits_for_an_element_until_its_timeout() -> None:
     vi = Vi()
     vi.add("obtain", "o")
     vi.add("preview", "p")
     vi.wires.append(wire("o:queue_out", "p:queue"))
-    vi.constant(1000, INT, "p:timeout")
+    vi.constant(50, INT, "p:timeout")
     vi.indicator("peeked", "p:element")
-    with pytest.raises(CodeGenError, match="Preview Queue Element waits"):
-        vi.source()
+    vi.indicator("timed_out", "p:timed_out", FLAG)
+    source = vi.source()
+    assert "queue.not_empty.wait_for(lambda: queue.queue, 0.05)" in source
+    result = run(source, "queue_test")()
+    assert (result.peeked, result.timed_out) == (0, True)
 
 
 def test_queue_name_and_waiting_counts_have_no_equivalent() -> None:

@@ -398,17 +398,10 @@ def _generate_preview(
     ctx: CodeGenContext,
 ) -> CodeFragment:
     """Preview Queue Element(queue, timeout_ms) -> (element, timed out?): the
-    front element, left in the queue. ``queue.Queue`` has no waiting peek, so only
-    a timeout of 0 (look once) is written."""
+    front element, left in the queue. Under the queue's lock, the condition
+    ``not_empty`` waits until the queue holds an element or the timeout passes."""
     queue = _queue_input(node, by_index, ctx)
-    timeout_ms = _input(by_index.get(2), ctx)
-    if timeout_ms is None or _constant(timeout_ms) != 0:
-        raise CodeGenError(
-            "Preview Queue Element waits for an element, which queue.Queue "
-            "cannot do without removing it; only a timeout of 0 has a Python "
-            "equivalent",
-            node,
-        )
+    timeout = _timeout_seconds(_input(by_index.get(2), ctx))
     bindings = _passthrough(by_index, 8, queue)
     element_term = _consumed(by_index.get(9), ctx)
     timed_out = _consumed(by_index.get(10), ctx)
@@ -423,11 +416,13 @@ def _generate_preview(
         else None
     )
     default = default_value_expr(element_term.lv_type if element_term else None)
+    wait = f"{queue}.not_empty.wait_for(lambda: {queue}.queue"
+    wait += ")" if timeout is None else f", {timeout})"
     peek = f"{queue}.queue[0] if {queue}.queue else {ast.unparse(default)}"
     statements = ast.parse(
-        f"with {queue}.mutex:\n"
-        f"    {element} = {peek}\n"
-        + (f"    {flag} = not {queue}.queue\n" if flag else "")
+        f"with {queue}.not_empty:\n"
+        f"    {'found' if flag else '_'} = {wait}\n"
+        f"    {element} = {peek}\n" + (f"    {flag} = not found\n" if flag else "")
     ).body
     if element_term is not None:
         bindings[element_term.id] = element
