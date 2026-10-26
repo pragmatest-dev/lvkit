@@ -26,6 +26,7 @@ from lvkit.codegen.ast_utils import (
     unique_names,
 )
 from lvkit.codegen.import_resolver import ImportResolver, ModuleImport, NameImport
+from lvkit.codegen.package_modules import PackageModules
 from lvkit.codegen.type_module import build_type_module
 from lvkit.graph import AmbiguousVIReferenceError, InMemoryVIGraph
 from lvkit.graph.loading import LoadMode
@@ -195,6 +196,7 @@ def create_import_resolver(
     graph: InMemoryVIGraph | None = None,
     vilib_resolver: VILibResolver | None = None,
     defined_names: Collection[str] = (),
+    package_modules: PackageModules | None = None,
 ) -> ImportResolver:
     """Create an import resolver for a VI.
 
@@ -211,6 +213,9 @@ def create_import_resolver(
         vilib_resolver: VILib resolver for vilib membership check
         defined_names: Class names the module defines itself; an import of the
             same derived name gets an alias.
+        package_modules: The package's shared state; with it, a VI that obtains a
+            queue by a constant name, or uses a Shared Variable, imports it from
+            the module that defines it at the output root.
 
     Returns:
         An ``ImportResolver``: ``function`` gives the import of a SubVI's
@@ -307,7 +312,18 @@ def create_import_resolver(
             return None
         return node_import(key)
 
-    return ImportResolver(function_import, module_import, type_import, node_import)
+    def root_module_import(stem: str, alias: str) -> ModuleImport:
+        depth = len(caller_dir.relative_to(output_dir).parts)
+        return ModuleImport(f"from {'.' * (depth + 1)} import {stem} as {alias}", alias)
+
+    return ImportResolver(
+        function_import,
+        module_import,
+        type_import,
+        node_import,
+        package_modules,
+        root_module_import,
+    )
 
 
 def _type_definition_scope(graph: InMemoryVIGraph, key: str) -> str:
@@ -340,6 +356,7 @@ def _generate_polymorphic_module(
     vi_paths: dict[str, Path],
     soft_unresolved: bool = False,
     data_files: dict[str, bytes] | None = None,
+    package_modules: PackageModules | None = None,
 ) -> str:
     """Generate a module containing all variants and wrapper. Data files the
     variants read at run time are added to ``data_files``."""
@@ -380,6 +397,7 @@ def _generate_polymorphic_module(
                 caller_key=graph.resolve_vi_name(variant_name),
                 graph=graph,
                 vilib_resolver=vilib_resolver,
+                package_modules=package_modules,
             )
             code = build_module(
                 vi_context,
@@ -631,7 +649,16 @@ def generate_python(
         for key in order
         if (folder := to_library_name(key, graph=graph, vilib_resolver=vilib_resolver))
     }
-    module_names = unique_module_stems(order, graph, reserved=library_folders)
+    package_modules = PackageModules(reserved=library_folders)
+    module_names = unique_module_stems(
+        order,
+        graph,
+        reserved=[
+            *library_folders,
+            package_modules.queues_stem,
+            package_modules.shared_variables_stem,
+        ],
+    )
 
     # Identify polymorphic groups (from VI metadata, not heuristics)
     poly_groups = graph.get_polymorphic_groups()
@@ -782,6 +809,7 @@ def {func_name}(*args, **kwargs) -> Any:
                     vi_paths,
                     soft_unresolved=soft_unresolved,
                     data_files=data_files,
+                    package_modules=package_modules,
                 )
                 ast.parse(code)  # Validate syntax
                 output_path.write_text(code, encoding="utf-8")
@@ -819,6 +847,7 @@ def {func_name}(*args, **kwargs) -> Any:
                     caller_key=vi_name,
                     graph=graph,
                     vilib_resolver=vilib_resolver,
+                    package_modules=package_modules,
                 )
                 data_files: dict[str, bytes] = {}
                 code = build_module(
@@ -883,6 +912,7 @@ def {func_name}(*args, **kwargs) -> Any:
                     vi_paths,
                     soft_unresolved=soft_unresolved,
                     data_files=data_files,
+                    package_modules=package_modules,
                 )
                 ast.parse(code)
                 wrapper_path.write_text(code, encoding="utf-8")
@@ -918,6 +948,7 @@ def {func_name}(*args, **kwargs) -> Any:
             class_path,
             graph=graph,
             vilib_resolver=vilib_resolver,
+            package_modules=package_modules,
         )
         builder = ClassBuilder(config=ClassConfig())
         module = builder.build_class_module(
@@ -932,6 +963,9 @@ def {func_name}(*args, **kwargs) -> Any:
         # Write class file
         class_path.write_text(class_code, encoding="utf-8")
         print(f"\nGenerated class wrapper: {class_path.name}")
+
+    for written in package_modules.write(output_dir_resolved):
+        print(f"\nGenerated shared module: {written.name}")
 
     print(f"\nOutput: {output_dir_resolved}")
 

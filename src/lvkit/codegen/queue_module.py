@@ -1,0 +1,80 @@
+"""Python module for the named queues of a generated package.
+
+Every Obtain Queue whose name is a constant refers to the one queue of that name.
+The package gets a module, ``queues``, that defines each as a module-level
+``queue.Queue``; a VI that obtains the queue imports the module and reads the
+attribute, so every VI that names the same queue reaches the same object.
+"""
+
+from __future__ import annotations
+
+import ast
+from dataclasses import dataclass, field
+
+from lvkit.graph.models import AnyGraphNode
+
+from .ast_utils import to_var_name, unique_names
+from .errors import CodeGenError
+
+QUEUES_MODULE = "queues"
+
+
+@dataclass
+class NamedQueues:
+    """The named queues the VIs of one package obtain, in the order they were
+    first obtained: each queue's attribute in the ``queues`` module and its
+    maximum size (0 is unbounded)."""
+
+    _max_sizes: dict[str, int] = field(default_factory=dict)
+    _attributes: dict[str, str] = field(default_factory=dict)
+
+    def declare(
+        self, name: str, max_size: int, node: AnyGraphNode | None = None
+    ) -> str:
+        """The attribute of the queue called ``name``, defining it on first use.
+        A later Obtain Queue that gives the queue another maximum size stops code
+        generation: one module defines one queue."""
+        if name not in self._max_sizes:
+            taken = list(self._attributes.values())
+            self._attributes[name] = unique_names([*taken, to_var_name(name)])[-1]
+            self._max_sizes[name] = max_size
+        elif self._max_sizes[name] != max_size:
+            raise CodeGenError(
+                f"Queue '{name}' is obtained with maximum sizes "
+                f"{self._max_sizes[name] or -1} and {max_size or -1}; a named "
+                "queue is defined once, in the queues module",
+                node,
+            )
+        return self._attributes[name]
+
+    def build_module(self) -> str | None:
+        """Module source defining every declared queue; None when there is none."""
+        if not self._attributes:
+            return None
+        body: list[ast.stmt] = [
+            ast.ImportFrom(
+                module="__future__", names=[ast.alias(name="annotations")], level=0
+            ),
+            ast.ImportFrom(module="queue", names=[ast.alias(name="Queue")], level=0),
+        ]
+        for name, attribute in self._attributes.items():
+            body.append(
+                ast.AnnAssign(
+                    target=ast.Name(id=attribute, ctx=ast.Store()),
+                    annotation=ast.Name(id="Queue", ctx=ast.Load()),
+                    value=ast.Call(
+                        func=ast.Name(id="Queue", ctx=ast.Load()),
+                        args=[],
+                        keywords=[
+                            ast.keyword(
+                                arg="maxsize",
+                                value=ast.Constant(value=self._max_sizes[name]),
+                            )
+                        ],
+                    ),
+                    simple=1,
+                )
+            )
+        module = ast.Module(body=body, type_ignores=[])
+        ast.fix_missing_locations(module)
+        return ast.unparse(module)

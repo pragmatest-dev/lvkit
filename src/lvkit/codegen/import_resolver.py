@@ -5,6 +5,12 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from lvkit.graph.models import AnyGraphNode
+
+from .errors import CodeGenError
+from .package_modules import PackageModules
+from .shared_variable_module import SharedVariableAttributes
+
 
 @dataclass(frozen=True)
 class ModuleImport:
@@ -43,11 +49,15 @@ class ImportResolver:
         module_import: Callable[[str], ModuleImport],
         type_import: Callable[[str], NameImport | None],
         node_import: Callable[[str], NameImport],
+        package_modules: PackageModules | None = None,
+        root_module_import: Callable[[str, str], ModuleImport] | None = None,
     ) -> None:
         self._function_import = function_import
         self._module_import = module_import
         self._type_import = type_import
         self._node_import = node_import
+        self._package_modules = package_modules
+        self._root_module_import = root_module_import
 
     def function(self, vi_name: str, callee_key: str | None = None) -> NameImport:
         """The import of the VI's function and the name the module calls it by;
@@ -70,3 +80,43 @@ class ImportResolver:
         """The statement importing the class generated for the class or typedef
         loaded at dependency key ``key``."""
         return self._node_import(key)
+
+    def _modules(
+        self, what: str, node: AnyGraphNode | None
+    ) -> tuple[PackageModules, Callable[[str, str], ModuleImport]]:
+        if self._package_modules is None or self._root_module_import is None:
+            raise CodeGenError(
+                f"{what} is shared by name, and there is no generated package to "
+                "define it in",
+                node,
+            )
+        return self._package_modules, self._root_module_import
+
+    def named_queue(
+        self, name: str, max_size: int, node: AnyGraphNode | None = None
+    ) -> tuple[ModuleImport, str]:
+        """The import of the package's ``queues`` module and the attribute of the
+        queue called ``name`` in it, defining the queue there on first use.
+        ``max_size`` is the queue's bound (0 is unbounded). A resolver built
+        without a package has no module to define it in and raises
+        ``CodeGenError``."""
+        modules, root_import = self._modules(f"Queue '{name}'", node)
+        attribute = modules.queues.declare(name, max_size, node)
+        return root_import(modules.queues_stem, "shared_queues"), attribute
+
+    def shared_variable(
+        self,
+        library: str,
+        variable: str,
+        default: str,
+        node: AnyGraphNode | None = None,
+    ) -> tuple[ModuleImport, SharedVariableAttributes]:
+        """The import of the package's ``shared_variables`` module and the
+        attributes of ``variable`` of ``library`` in it, defining the variable
+        there on first use with ``default`` (source of its type's default)."""
+        modules, root_import = self._modules(f"Shared Variable '{variable}'", node)
+        attributes = modules.shared_variables.declare(library, variable, default, node)
+        return (
+            root_import(modules.shared_variables_stem, "shared_variables_module"),
+            attributes,
+        )
