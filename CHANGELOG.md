@@ -3,6 +3,7 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **Call Library Function Nodes generate plain `ctypes` code that imports nothing from lvkit** — the library loads once at module level, string and array handles and Adapt to Type clusters are `ctypes.Structure` classes in the module, and `FGetInfo`/`FSetInfo` are `os.stat`/`os.chmod`/`os.utime`; pointers to a string handle and bare `Ptr` parameters now generate too (#185).
 - **Fix: an unwired Application Property Node reads `User Name`** — generated code runs the account name instead of stopping at an unavailable property; the CLFN corpus tests now check the Windows environment and file-information results the Windows way (#185).
 - **Fix: a SubVI call is tied to the file its caller links, not to any VI with the same name** — two classes' same-named methods, or two libraries' same-named VIs, no longer share terminals, imports or "Ambiguous VI reference" failures in describe, lvnet, the index and `generate`.
 - **Type Cast, Swap Bytes and Swap Words work on clusters, arrays, floats and Booleans, in LabVIEW's flattened-data format** — so OpenG's File Info and large-file VIs run end to end on real files; Build Array no longer reads as an element-wise Add (#185).
