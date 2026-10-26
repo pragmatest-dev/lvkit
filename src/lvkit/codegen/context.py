@@ -37,6 +37,7 @@ from lvkit.models import (
 )
 
 from .ast_utils import parameter_names, to_function_name, to_var_name
+from .ctypes_module import CtypesModule
 from .data_files import data_file_expression, holds_array_whole
 from .elementwise import LV_IMPORT
 from .errors import unwritable_value_error
@@ -111,6 +112,9 @@ class CodeGenContext:
     # injects them above the VI function. Shared across child contexts so a
     # formula node nested in a structure still registers its helper.
     formula_helpers: list[ast.stmt] = field(default_factory=list)
+    # The module-level ``ctypes`` code of Call Library Function Nodes (libraries,
+    # prototypes, structures); shared across child contexts.
+    ctypes_module: CtypesModule = field(default_factory=CtypesModule)
     # Module-level global variables for persistent per-call-site state:
     # uninitialized shift registers (LV2/functional-global idiom — see
     # codegen/nodes/loop.py) and stateful primitives like First Call?
@@ -465,6 +469,7 @@ class CodeGenContext:
             vi_inputs=self.vi_inputs,
             import_resolver=self.import_resolver,
             formula_helpers=self.formula_helpers,  # Shared — one list
+            ctypes_module=self.ctypes_module,  # Shared — one per module
             module_globals=self.module_globals,  # Shared — one dict
             _body_generator=self._body_generator,
         )
