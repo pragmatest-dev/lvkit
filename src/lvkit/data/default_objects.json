@@ -1,0 +1,12 @@
+{
+  "_comment": "Properties of the default object of a VI Server class, the object a Property Node uses when its reference input is unwired. A property is listed only when NI's public documentation says what its value is and that value is available to a Python process. 'python' is the expression generated code reads in place of the property; 'import' is the statement it needs.",
+  "classes": {
+    "App": {
+      "App.UserName": {
+        "python": "getpass.getuser()",
+        "import": "import getpass",
+        "doc_url": "https://docs-be.ni.com/api/bundle/labview-api-ref/page/properties-and-methods/vi-server/application/username.html"
+      }
+    }
+  }
+}

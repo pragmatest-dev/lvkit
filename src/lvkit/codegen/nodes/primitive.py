@@ -150,9 +150,10 @@ def generate(node: PrimitiveNode, ctx: CodeGenContext) -> CodeFragment:
         if op_template is not None:
             resolved.python_code = op_template(node, resolved)
 
-    # Placeholder: emit warning comment + pass, don't raise
+    # A primitive known by name but with no implementation fails like an
+    # unknown one.
     if resolved.confidence == "placeholder":
-        return _emit_placeholder(node, resolved, ctx)
+        return _emit_unknown(node, prim_id, ctx, placeholder=True)
 
     # LabVIEW And/Or/Not are BITWISE on integer operands. When an input carries
     # an integer type, prefer the primitive's integer template; Not (1064) needs
@@ -830,67 +831,15 @@ def _terminal_signature(
     ]
 
 
-def _emit_placeholder(
-    node: PrimitiveNode,
-    resolved: ResolvedPrimitive,
-    ctx: CodeGenContext,
-) -> CodeFragment:
-    """Emit a warning marker for placeholder primitives and bind each wired
-    output to ``_lv.placeholder(...)``.
-
-    Allows generation to proceed while flagging unresolved primitives; readers
-    of the outputs reference a defined variable that raises when used.
-    """
-    import warnings
-
-    prim_id = resolved.prim_id or "?"
-    name = resolved.name or "unknown"
-    msg = f"Placeholder primitive {prim_id} ({name})"
-    warnings.warn(msg, stacklevel=2)
-
-    if ctx.unresolved_sink is not None:
-        # A placeholder is a KNOWN primitive with no implementation — still a
-        # conversion gap. Record it (tagged) so `lvkit unresolved` reports it
-        # distinctly from a fully-unknown primResID.
-        exc = PrimitiveResolutionNeeded(
-            prim_id=prim_id,
-            prim_name=name,
-            terminals=_terminal_signature(node, ctx),
-            vi_name=ctx.vi_name,
-            qualified_vi_name=ctx.qualified_vi_name,
-        )
-        exc.is_placeholder = True  # type: ignore[attr-defined]
-        ctx.unresolved_sink.append(exc)
-
-    # String literal acts as inline documentation in generated code
-    marker = ast.Expr(
-        value=ast.Constant(value=f"TODO: unresolved primitive {prim_id} ({name})")
-    )
-    statements: list[ast.stmt] = [marker]
-    bindings: dict[str, str] = {}
-    for term in node.terminals:
-        # Error clusters become Python exceptions, so their wires carry nothing.
-        if term.direction != "output" or term.is_error_cluster:
-            continue
-        if not ctx.is_wired(term.id):
-            continue
-        output = term.name or f"out_{term.index}"
-        var_name = ctx.make_output_var(output, node.id, terminal_id=term.id)
-        call = parse_expr(f"_lv.placeholder({name!r}, output={output!r})")
-        statements.append(build_assign(var_name, call))
-        bindings[term.id] = var_name
-    if len(statements) == 1:
-        statements.append(ast.Pass())
-    return CodeFragment(statements=statements, bindings=bindings, imports={LV_IMPORT})
-
-
 def _emit_unknown(
     node: PrimitiveNode,
     prim_id: int | None,
     ctx: CodeGenContext,
     reason: str | None = None,
+    placeholder: bool = False,
 ) -> CodeFragment:
-    """Handle an unknown primitive.
+    """Handle an unknown primitive, or (``placeholder``) a known one with no
+    implementation.
 
     Default mode: raise PrimitiveResolutionNeeded immediately so the
     conversion loop catches it and the user can resolve it before
@@ -924,15 +873,19 @@ def _emit_unknown(
             get_display_name(node.node_type) if node.node_type else "Node"
         )
 
+    needed = PrimitiveResolutionNeeded(**kwargs)  # type: ignore[arg-type]
+    if placeholder:
+        # `lvkit unresolved` reports a known primitive with no implementation
+        # apart from a fully-unknown primResID.
+        needed.is_placeholder = True  # type: ignore[attr-defined]
+
     if ctx.unresolved_sink is not None:
         # Batch-collection mode (`lvkit unresolved`): record the gap and keep
         # generating so every gap in the VI is surfaced in one pass.
-        ctx.unresolved_sink.append(
-            PrimitiveResolutionNeeded(**kwargs)  # type: ignore[arg-type]
-        )
+        ctx.unresolved_sink.append(needed)
 
     if not ctx.soft_unresolved:
-        raise PrimitiveResolutionNeeded(**kwargs)  # type: ignore[arg-type]
+        raise needed
 
     return emit_soft_unresolved(
         node=node,

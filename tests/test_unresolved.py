@@ -7,11 +7,11 @@ from pathlib import Path
 import pytest
 
 from lvkit.codegen.context import CodeGenContext
-from lvkit.codegen.nodes.primitive import _emit_placeholder, _emit_unknown
+from lvkit.codegen.nodes.primitive import _emit_unknown
 from lvkit.codegen.nodes.subvi import _emit_vilib_resolution
 from lvkit.graph.models import PrimitiveNode, VINode
 from lvkit.models import Terminal
-from lvkit.primitive_resolver import PrimitiveResolutionNeeded, ResolvedPrimitive
+from lvkit.primitive_resolver import PrimitiveResolutionNeeded
 from lvkit.unresolved import (
     UnresolvedItem,
     collect_unresolved,
@@ -76,18 +76,13 @@ def test_sink_collects_placeholder_primitive_tagged() -> None:
         terminals=[Terminal(id="t0", index=0, direction="input", name="notifier")],
         prim_id=9105,
     )
-    resolved = ResolvedPrimitive(
-        prim_id="9105",
-        name="Wait on Notification",
-        confidence="placeholder",
-    )
     sink: list[Exception] = []
     ctx = CodeGenContext(
         soft_unresolved=True,
         unresolved_sink=sink,
         vi_name="Caller.vi",
     )
-    _emit_placeholder(node, resolved, ctx)
+    _emit_unknown(node, 9105, ctx, placeholder=True)
     assert len(sink) == 1
     assert isinstance(sink[0], PrimitiveResolutionNeeded)
     assert getattr(sink[0], "is_placeholder", False) is True
@@ -203,3 +198,19 @@ def test_q33_unresolved_gap_counts_on_testcase_class() -> None:
     assert counts["placeholder_primitive"] == 9
     assert counts["terminal_mapping"] == 8
     assert counts["unknown_primitive"] == 1
+
+
+def test_placeholder_primitive_stops_generation() -> None:
+    """A primitive known by name with no implementation raises, as an unknown
+    one does; no run-time stand-in is generated."""
+    node = PrimitiveNode(
+        id="p",
+        vi_path="test.vi",
+        name="Wait on Notification",
+        terminals=[Terminal(id="t0", index=0, direction="input", name="notifier")],
+        prim_id=9105,
+    )
+    ctx = CodeGenContext(vi_name="Caller.vi")
+    with pytest.raises(PrimitiveResolutionNeeded) as raised:
+        _emit_unknown(node, 9105, ctx, placeholder=True)
+    assert getattr(raised.value, "is_placeholder", False) is True
