@@ -32,7 +32,7 @@ from lvkit.graph.loading import LoadMode
 from lvkit.graph.node_kinds import NodeType
 from lvkit.project_store import find_project_store
 from lvkit.structure import parse_lvclass
-from lvkit.type_names import ROOT_CLASS, derive_python_name
+from lvkit.type_names import derive_python_name
 from lvkit.vi_files import strip_vi_extension
 from lvkit.vilib_resolver import VILibResolver
 from lvkit.vilib_resolver import get_resolver as get_vilib_resolver
@@ -261,9 +261,9 @@ def create_import_resolver(
         return "." * (depth + 1), ".".join(below_root[:-1]), below_root[-1]
 
     # The name each imported class, typedef or function is spelled as in this
-    # module, by the identity of its node (its file path; the root class has no
-    # file). Two with the same derived name, or one with the name of what the
-    # module defines, are told apart by an alias.
+    # module, by the identity of its node (its file path). Two with the same
+    # derived name, or one with the name of what the module defines, are told
+    # apart by an alias.
     spelled: dict[str, str] = {}
     taken = set(defined_names)
     if caller_key is not None:
@@ -300,13 +300,6 @@ def create_import_resolver(
         return NameImport(f"from {dots}{dotted} import {derived}{alias}", name)
 
     def type_import(type_ref: str) -> NameImport | None:
-        if type_ref == ROOT_CLASS:
-            derived = derive_python_name(ROOT_CLASS)
-            name = spell(ROOT_CLASS, derived)
-            alias = "" if name == derived else f" as {name}"
-            return NameImport(
-                f"from lvkit.runtime.labview_object import {derived}{alias}", name
-            )
         if graph is None or caller_key is None:
             return None
         key = graph.type_key(type_ref, caller_key)
