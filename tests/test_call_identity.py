@@ -562,7 +562,7 @@ def test_each_generated_caller_imports_its_own_callee_and_runs(
         package = _generate(tree, tmp_path, caller)
         source = (package / f"{caller}.py").read_text()
         assert source.splitlines()[2:] == [
-            f"from .{owner}lvclass.{owner}lvclass_skip import skip",
+            f"from .{owner}.skip import skip",
             "",
             f"def {caller}():",
             "    skip()",

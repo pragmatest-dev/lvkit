@@ -43,11 +43,13 @@ class ImportResolver:
         module_import: Callable[[str], ModuleImport],
         type_import: Callable[[str], NameImport | None],
         node_import: Callable[[str], NameImport],
+        package_spec: Callable[[str], str],
     ) -> None:
         self._function_import = function_import
         self._module_import = module_import
         self._type_import = type_import
         self._node_import = node_import
+        self._package_spec = package_spec
 
     def function(self, vi_name: str, callee_key: str | None = None) -> NameImport:
         """The import of the VI's function and the name the module calls it by;
@@ -70,3 +72,10 @@ class ImportResolver:
         """The statement importing the class generated for the class or typedef
         loaded at dependency key ``key``."""
         return self._node_import(key)
+
+    def package_spec(self, key: str) -> str:
+        """The start of the relative import spec of a module in the folder holding
+        the file ``key``: the dots, then each package and a dot. A module found by
+        a name computed at run time is imported with this, the module's name and
+        ``__package__``."""
+        return self._package_spec(key)

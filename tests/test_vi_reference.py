@@ -8,27 +8,47 @@ writes, and the result of running that Python next to a hand-written callee.
 
 from __future__ import annotations
 
+import builtins
 import importlib
+import keyword
 import sys
 import threading
 from collections.abc import Iterator
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from lvkit.codegen.ast_utils import module_part, to_function_name
 from lvkit.codegen.builder import build_module
 from lvkit.codegen.errors import CodeGenError
+from lvkit.codegen.nodes import vi_reference
 from lvkit.graph.describe import describe_vi
 from lvkit.graph.models import PrimitiveNode
 from lvkit.graph.netlist import build_netlist_from_graph
 from lvkit.graph.render_lvnet import render_lvnet
-from lvkit.models import LVType, LVTypeKind, Terminal
+from lvkit.models import LVType, LVTypeKind
 from tests import vi_reference_diagrams as d
 
 _X = d.Constant(200, "5", "NumInt32", 41)
 _PATH = d.Constant(300, 'Path("Callee_BDHb.xml")', "Path", 23)
 _NAME = d.Constant(301, "'Callee.vi'", "String", 23)
 _FORGET = d.Constant(302, "0x80", "NumInt32", 25)
+
+AWKWARD_NAMES = (
+    "Run",
+    "1D Array",
+    "a b-c",
+    "__x",
+    "Ünï.cödé",
+    "Foo.llb",
+    "-",
+    "9",
+    "",
+    " ",
+    "Get Settings Path",
+    "TestCase.lvclass",
+)
 
 _NO_PANE = (
     "Call By Reference: which VI the reference holds is only known when the "
@@ -267,64 +287,155 @@ def test_the_style_comes_from_the_saved_field_not_the_title(tmp_path: Path) -> N
     assert _source(loaded).endswith("    callee(x=5)")
 
 
-def _computed_path(
+_PATH_TYPE = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="Path")
+_STRING_TYPE = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="String")
+
+
+def _computed(
     tmp_path: Path,
-    underlying_type: str | None,
+    value_type: LVType | None,
     nodes: tuple[str, ...] = (),
     wires: tuple[str, ...] = (),
     constants: tuple[d.Constant, ...] = (),
 ) -> d.Loaded:
-    """An Open VI Reference whose path comes from a Build Path with an input
-    that is not wired, so the path is only known when the diagram runs."""
-    loaded = d.load(
-        tmp_path,
-        [_OPEN, d.build_path(80), *nodes],
-        [d.wire(100, 81, 23), *wires],
-        constants,
-    )
-    if underlying_type is not None:
-        for node in loaded.graph.iter_nodes(loaded.caller):
-            for terminal in node.terminals:
-                if terminal.id.endswith("::81"):
-                    terminal.lv_type = LVType(
-                        kind=LVTypeKind.PRIMITIVE, underlying_type=underlying_type
-                    )
+    """An Open VI Reference whose path or name is a control of the VI, so it is
+    only known when the code runs."""
+    loaded = d.load(tmp_path, [_OPEN, *nodes], [*wires], constants)
+    d.add_control(loaded, "vi_path", value_type, 23, uid="vi_path")
     return loaded
 
 
-def test_open_vi_reference_with_a_computed_path_looks_it_up_among_the_vis(
+def test_open_vi_reference_of_a_computed_path_imports_the_module_at_run_time(
     tmp_path: Path,
 ) -> None:
-    loaded = _computed_path(tmp_path, "Path")
+    loaded = _computed(tmp_path, _PATH_TYPE)
     source = _source(loaded)
-    assert "    from .callee import callee as vi_paths_0\n" in source
-    assert "    vi_paths = {'Callee_BDHb.xml': vi_paths_0}\n" in source
-    assert "vi_paths[posixpath.normpath(posixpath.join('.', Path(" in source
-    assert "lvkit.runtime" not in source
+    assert "import importlib\n" in source
+    assert "lvkit" not in source and "_vi_registry" not in source
+    assert "os.path.relpath" in source and "importlib.import_module(" in source
+    assert "getattr(vi_reference_module, vi_reference_function)" in source
 
 
-def test_open_vi_reference_with_a_computed_name_looks_it_up_by_name(
+def test_a_computed_path_opens_and_calls_the_vi_at_that_path(tmp_path: Path) -> None:
+    loaded = _computed(tmp_path, _PATH_TYPE, (_CALL,), (d.wire(102, 21, 31),), (_X,))
+    d.type_terminal(loaded, 21, d.typed_vi_reference())
+    d.type_terminal(loaded, 31, d.typed_vi_reference())
+    for refs in _package(tmp_path, _source(loaded), _CALLEE):
+        callee = importlib.import_module("generated_refs.callee")
+        refs.refs(Path("Callee.vi"))  # type: ignore[attr-defined]
+        refs.refs(Path("./Callee.vi"))  # type: ignore[attr-defined]
+        assert len(callee.calls) == 2
+
+
+def test_a_computed_path_may_climb_to_a_parent_folder(tmp_path: Path) -> None:
+    loaded = _computed(tmp_path, _PATH_TYPE, (_CALL,), (d.wire(102, 21, 31),), (_X,))
+    d.type_terminal(loaded, 21, d.typed_vi_reference())
+    d.type_terminal(loaded, 31, d.typed_vi_reference())
+    package = tmp_path / "generated_refs"
+    (package / "sub").mkdir(parents=True)
+    (package / "__init__.py").write_text("")
+    (package / "sub" / "__init__.py").write_text("")
+    (package / "callee.py").write_text(_CALLEE)
+    (package / "sub" / "refs.py").write_text(_source(loaded))
+    sys.path.insert(0, str(tmp_path))
+    try:
+        refs = importlib.import_module("generated_refs.sub.refs")
+        refs.refs(Path("../Callee.vi"))
+        callee = importlib.import_module("generated_refs.callee")
+        assert [x for x, _ in callee.calls] == [5]
+    finally:
+        sys.path.remove(str(tmp_path))
+        for name in [m for m in sys.modules if m.startswith("generated_refs")]:
+            del sys.modules[name]
+
+
+def test_a_computed_name_finds_its_owner_and_imports_the_vi(tmp_path: Path) -> None:
+    loaded = _computed(tmp_path, _STRING_TYPE, (_CALL,), (d.wire(102, 21, 31),), (_X,))
+    d.type_terminal(loaded, 21, d.typed_vi_reference())
+    d.type_terminal(loaded, 31, d.typed_vi_reference())
+    d.own_by_class(loaded, "Owner.lvclass")
+    source = _source(loaded)
+    assert "_vi_owners = {'Owner.lvclass': '.'}\n" in source
+    for refs in _package(tmp_path, source, _CALLEE):
+        callee = importlib.import_module("generated_refs.callee")
+        refs.refs("Owner.lvclass:Callee.vi")  # type: ignore[attr-defined]
+        assert [x for x, _ in callee.calls] == [5]
+        with pytest.raises(KeyError):
+            refs.refs("Other.lvclass:Callee.vi")  # type: ignore[attr-defined]
+
+
+def test_a_computed_name_with_no_owner_in_the_project_stops_generation(
     tmp_path: Path,
 ) -> None:
-    loaded = _computed_path(tmp_path, "String")
-    source = _source(loaded)
-    assert "    vi_names = {'Callee.vi': vi_names_0}" in source
+    loaded = _computed(tmp_path, _STRING_TYPE)
+    assert _failure(loaded) == (
+        "Open VI Reference: no library or class of the project owns a VI the "
+        "computed name could open."
+    )
 
 
 def test_open_vi_reference_of_an_untyped_computed_value_stops_generation(
     tmp_path: Path,
 ) -> None:
-    loaded = _computed_path(tmp_path, None)
+    loaded = _computed(tmp_path, None)
     assert _failure(loaded) == (
         "Open VI Reference: the computed VI path is neither a path nor a string."
     )
 
 
-def test_call_through_a_reference_opened_by_a_computed_path_stops_generation(
+def test_a_reference_opened_by_a_computed_path_is_called_with_the_panes_names(
     tmp_path: Path,
 ) -> None:
-    loaded = _computed_path(tmp_path, "Path", (_CALL,), (d.wire(102, 21, 31),), (_X,))
-    assert _failure(loaded) == _NO_PANE
+    reference = d.typed_vi_reference()
+    loaded = _computed(tmp_path, _PATH_TYPE, (_CALL,), (d.wire(102, 21, 31),), (_X,))
+    d.type_terminal(loaded, 21, reference)
+    d.type_terminal(loaded, 31, reference)
+    source = _source(loaded)
+    assert source.endswith("    vi_reference(x=5)")
+    for refs in _package(tmp_path, source, _CALLEE):
+        callee = importlib.import_module("generated_refs.callee")
+        refs.refs(Path("Callee.vi"))  # type: ignore[attr-defined]
+        assert [x for x, _ in callee.calls] == [5]
+
+
+def test_the_inline_name_transform_is_the_generators() -> None:
+    namespace: dict[str, object] = {}
+    exec(  # noqa: S102
+        vi_reference.MODULE_PART_SOURCE.format(part="part"), namespace
+    )
+    for name in AWKWARD_NAMES:
+        assert namespace["part"](name) == module_part(name)  # type: ignore[operator]
+
+
+def test_the_inline_function_name_is_the_generators() -> None:
+    class Module:
+        def __init__(self) -> None:
+            self.asked: list[str] = []
+
+        def __getattr__(self, name: str) -> int:
+            self.asked.append(name)
+            return 1
+
+    for stem in ("id", "str", "Run Test", "1D Test", "class", "List", "a-b", "Foo.llb"):
+        module = Module()
+        namespace: dict[str, object] = {
+            "importlib": SimpleNamespace(import_module=lambda *_: module),
+            "keyword": keyword,
+            "builtins": builtins,
+            "__package__": "pkg",
+        }
+        source = vi_reference.MODULE_PART_SOURCE.format(part="part") + (
+            vi_reference._IMPORT_MODULE.format(  # noqa: SLF001
+                stem="stem",
+                package="'.'",
+                module="module",
+                function="function",
+                reference="reference",
+                part="part",
+            )
+        )
+        exec(f"stem = {stem!r}\n{source}", namespace)  # noqa: S102
+        assert module.asked == [to_function_name(f"{stem}.vi")]
 
 
 def test_open_vi_reference_with_no_path_says_so(tmp_path: Path) -> None:
@@ -508,37 +619,6 @@ def test_a_reference_value_call_runs(tmp_path: Path) -> None:
         callee = importlib.import_module("generated_refs.callee")
         refs.refs(callee.callee)  # type: ignore[attr-defined]
         assert [x for x, _ in callee.calls] == [5]
-
-
-def test_a_computed_path_looks_up_only_the_vis_with_the_references_pane(
-    tmp_path: Path,
-) -> None:
-    reference = d.typed_vi_reference()
-    loaded = _computed_path(tmp_path, "Path", (_CALL,), (d.wire(102, 21, 31),), (_X,))
-    d.type_terminal(loaded, 21, reference)
-    d.type_terminal(loaded, 31, reference)
-    # The callee's pane: input x at slot 0, output y at slot 1 -> it matches.
-    number = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumInt32")
-    callee = loaded.graph._graph.nodes[loaded.callee]["node"]  # noqa: SLF001
-    callee.terminals = [
-        Terminal(id="x", index=0, direction="input", name="x", lv_type=number),
-        Terminal(id="y", index=1, direction="output", name="y", lv_type=number),
-    ]
-    source = _source(loaded)
-    assert "    vi_paths = {'Callee_BDHb.xml': vi_paths_0}\n" in source
-    assert source.endswith("    vi_reference(x=5)")
-
-
-def test_a_computed_path_with_no_vi_of_the_references_pane_stops_generation(
-    tmp_path: Path,
-) -> None:
-    reference = d.typed_vi_reference()
-    loaded = _computed_path(tmp_path, "Path")
-    d.type_terminal(loaded, 21, reference)
-    assert _failure(loaded) == (
-        "Open VI Reference: no VI of the project can be opened by the computed "
-        "VI path with the connector pane the reference's type records."
-    )
 
 
 def test_a_call_by_reference_with_its_vi_chosen_in_the_setup_is_a_direct_call(

@@ -267,11 +267,13 @@ def type_terminal(loaded: Loaded, uid: int, lv_type: LVType) -> None:
                 terminal.lv_type = lv_type
 
 
-def add_control(loaded: Loaded, name: str, lv_type: LVType, to: int) -> None:
+def add_control(
+    loaded: Loaded, name: str, lv_type: LVType | None, to: int, uid: str = "control"
+) -> None:
     """A front-panel input named ``name`` of the caller, wired to terminal ``to``."""
     graph, vi = loaded.graph, loaded.caller
     terminal = FPTerminal(
-        id=f"{vi}::control",
+        id=f"{vi}::{uid}",
         index=0,
         direction="input",
         name=name,
@@ -290,3 +292,16 @@ def add_control(loaded: Loaded, name: str, lv_type: LVType, to: int) -> None:
         source=WireEnd(terminal_id=terminal.id, node_id=vi),
         dest=WireEnd(terminal_id=dest_id, node_id=dest_node),
     )
+
+
+def own_by_class(loaded: Loaded, class_name: str) -> None:
+    """The callee is a method of the class ``class_name``, whose file sits in the
+    callee's folder."""
+    from lvkit.graph.node_kinds import EdgeRel, NodeType
+
+    graph = loaded.graph
+    class_key = str(Path(loaded.callee).with_name(class_name))
+    graph._dep_graph.add_node(class_key, node_type=NodeType.CLASS)  # noqa: SLF001
+    graph._dep_graph.add_edge(class_key, loaded.callee, rel=EdgeRel.OWNS)  # noqa: SLF001
+    graph._vi_display_names[loaded.callee] = f"{class_name}:{CALLEE_NAME}"  # noqa: SLF001
+    graph._vi_display_names[class_key] = class_name  # noqa: SLF001

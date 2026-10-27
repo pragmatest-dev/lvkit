@@ -30,7 +30,6 @@ from pathlib import Path
 
 from lvkit.graph.models import AnyGraphNode, PrimitiveNode, VINode
 from lvkit.graph.vi_reference import (
-    OPEN_TYPE_SPECIFIER_INDEX,
     OPEN_VI_PATH_INDEX,
     OPEN_VI_REFERENCE_INDEX,
     VI_CLASS,
@@ -46,6 +45,7 @@ from ..ast_utils import build_assign, parse_expr, result_field_name, to_var_name
 from ..context import CodeGenContext
 from ..errors import CodeGenError
 from ..fragment import CodeFragment
+from ..import_resolver import ImportResolver
 from . import subvi
 
 OPEN_VI_REFERENCE_PRIM_ID = 8010
@@ -256,72 +256,131 @@ def generate_open(node: PrimitiveNode, ctx: CodeGenContext) -> CodeFragment:
     return CodeFragment(bindings=bindings)
 
 
+# The transform that turns one part of a path or name into a module or package
+# name, as generated code applies it to a path or name computed when it runs.
+# It is ``ast_utils.module_part``; ``tests/test_vi_reference.py`` checks the two
+# agree.
+MODULE_PART_SOURCE = """\
+def {part}(name):
+    name = "".join(
+        c for c in name.lower().replace(" ", "_").replace("-", "_")
+        if c.isalnum() or c == "_"
+    )
+    if name and not (name[0].isalpha() or name[0] == "_"):
+        return "var_" + name
+    return name or "module"
+"""
+
+_IMPORT_BY_PATH = """\
+{here} = os.path.dirname(__file__)
+{path} = os.path.join({here}, os.fspath({value}))
+{parts} = os.path.relpath({path}, {here}).replace(os.sep, "/").split("/")
+{up} = 0
+while {parts}[0] == "..":
+    {parts}.pop(0)
+    {up} += 1
+{stem} = {parts}.pop()
+{package} = "." * ({up} + 1) + "".join({part}(p) + "." for p in {parts})
+"""
+
+_IMPORT_BY_NAME = """\
+{owner}, _, {stem} = {value}.rpartition(":")
+{package} = {owners}[{owner}]
+"""
+
+_IMPORT_MODULE = """\
+if {stem}.lower().endswith((".vi", ".vim", ".vit")):
+    {stem} = {stem}.rsplit(".", 1)[0]
+{module} = importlib.import_module({package} + {part}({stem}), __package__)
+{function} = {part}({stem})
+if keyword.iskeyword({function}) or {function} in dir(builtins):
+    {function} += "_"
+{reference} = getattr({module}, {function})
+"""
+
+
 def _generate_lookup(
     node: PrimitiveNode, ctx: CodeGenContext, reference: Terminal | None
 ) -> CodeFragment:
-    """``reference = table[path]``: ``table`` maps the path (relative to the
-    project folder) or the full qualified name of every VI of the project to its
-    function, and the computed path is read from the folder of the VI holding the
-    node. The functions are imported where the table is built, so VIs that open
-    one another do not import one another when the module loads."""
+    """An Open VI Reference of a path or name computed when the code runs: the
+    module that path or name is, imported with ``importlib``. Modules mirror the
+    project's folders (``module_layout.py``), so a path is each folder and the file
+    stem put through the same transform, read from the folder of the VI holding the
+    node; a full delimited name is an owner (a library or class, found in a
+    dictionary of the project's owners and their packages) and a file stem."""
     assert ctx.graph is not None
     path_term = next((t for t in node.terminals if t.index == OPEN_VI_PATH_INDEX), None)
     value = ctx.resolve(path_term.id) if path_term is not None else None
     if path_term is None or value is None:
         raise CodeGenError(f"{_label(node)}: the VI path has no value.", node)
     by_name = _computed_by_name(path_term, ctx)
-    typed = [
-        t for t in (reference, _input_terminal(node, OPEN_TYPE_SPECIFIER_INDEX)) if t
-    ]
-    pane = next((p for t in typed if (p := pane_of(t.lv_type)) is not None), None)
-    project = ctx.graph.project_vis(path_term.id, pane)
-    names = [vi.name for vi in project.vis]
-    candidates = [
-        (vi.name if by_name else vi.path, vi)
-        for vi in project.vis
-        if not by_name or names.count(vi.name) == 1
-    ]
-    if not candidates:
+    reference_var = (
+        ctx.make_output_var("vi_reference", node.id, reference.id)
+        if reference is not None
+        else ctx.make_output_var("vi_reference", node.id)
+    )
+    names = {
+        key: f"{reference_var}_{key}"
+        for key in (
+            "here",
+            "path",
+            "parts",
+            "up",
+            "stem",
+            "package",
+            "owner",
+            "module",
+            "function",
+        )
+    }
+    names.update(part=f"{reference_var}_part", value=value, reference=reference_var)
+    if by_name:
+        names["owners"] = _owners_table(node, ctx)
+        locate = _IMPORT_BY_NAME
+        ctx.add_import("import importlib")
+    else:
+        locate = _IMPORT_BY_PATH
+        ctx.add_import("import importlib")
+        ctx.add_import("import os")
+    ctx.add_import("import keyword")
+    ctx.add_import("import builtins")
+    source = MODULE_PART_SOURCE.format(part=names["part"]) + (
+        locate + _IMPORT_MODULE
+    ).format(**names)
+    statements = ast.parse(source).body
+    bindings = {reference.id: reference_var} if reference is not None else {}
+    return CodeFragment(statements=statements, bindings=bindings)
+
+
+def _owners_table(node: PrimitiveNode, ctx: CodeGenContext) -> str:
+    """The module-level dictionary from each owner's full delimited name to the
+    package holding the modules of its VIs, as the start of an import spec
+    (the dots, then the dotted package and a final dot)."""
+    assert ctx.graph is not None
+    resolver = ctx.import_resolver
+    owners = ctx.graph.owner_files()
+    if not owners:
         raise CodeGenError(
-            f"{_label(node)}: no VI of the project can be opened by the computed "
-            "VI path"
-            + (
-                " with the connector pane the reference's type records."
-                if pane
-                else "."
-            ),
+            f"{_label(node)}: no library or class of the project owns a VI the "
+            "computed name could open.",
             node,
         )
-    table = ctx.make_output_var(
-        "vi_names" if by_name else "vi_paths", node.id, f"{node.id}:table"
+    table = "_vi_owners"
+    ctx.add_module_global(
+        table,
+        ast.Dict(
+            keys=[ast.Constant(value=name) for name in owners],
+            values=[
+                ast.Constant(
+                    value=resolver.package_spec(key)
+                    if isinstance(resolver, ImportResolver)
+                    else "."
+                )
+                for key in owners.values()
+            ],
+        ),
     )
-    statements: list[ast.stmt] = []
-    keys: list[ast.expr | None] = []
-    values: list[ast.expr] = []
-    for i, (key, vi) in enumerate(candidates):
-        imported = ctx.function_import(vi.name, vi.key)
-        alias = f"{table}_{i}"
-        statement = imported.statement.rsplit(" as ", 1)[0] + f" as {alias}"
-        statements.extend(ast.parse(statement).body)
-        keys.append(ast.Constant(value=key))
-        values.append(ast.Name(id=alias, ctx=ast.Load()))
-    statements.append(build_assign(table, ast.Dict(keys=keys, values=values)))
-    if by_name:
-        lookup = parse_expr(f"{table}[{value}]")
-    else:
-        ctx.add_import("import posixpath")
-        ctx.add_import("from pathlib import Path")
-        lookup = parse_expr(
-            f"{table}[posixpath.normpath(posixpath.join("
-            f"{project.caller_folder!r}, Path({value}).as_posix()))]"
-        )
-    if reference is None:
-        return CodeFragment(statements=[*statements, ast.Expr(value=lookup)])
-    var = ctx.make_output_var("vi_reference", node.id, reference.id)
-    return CodeFragment(
-        statements=[*statements, build_assign(var, lookup)],
-        bindings={reference.id: var},
-    )
+    return table
 
 
 def _computed_by_name(path_term: Terminal, ctx: CodeGenContext) -> bool:

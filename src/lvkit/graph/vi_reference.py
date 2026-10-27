@@ -15,7 +15,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..models import PaneSlot
 from .models import AnyGraphNode, ConstantNode, PrimitiveNode
 from .node_kinds import NodeType
 from .op_walk import correlate_property_terminals
@@ -54,25 +53,6 @@ class VIReferenceComputed(VIReferenceUnresolved):
 
 
 @dataclass(frozen=True)
-class ProjectVI:
-    """A VI the loaded project can open: its identity, its qualified name and
-    its file path relative to the project folder (POSIX separators)."""
-
-    key: str
-    name: str
-    path: str
-
-
-@dataclass(frozen=True)
-class ProjectVIs:
-    """The VIs a computed path or name can open, and the folder of the VI holding
-    the node relative to the project folder (a relative path is read from it)."""
-
-    vis: list[ProjectVI]
-    caller_folder: str
-
-
-@dataclass(frozen=True)
 class ReferencedVI:
     """The VI a VI reference holds: its qualified name and its identity (the key
     of the loaded VI). ``options`` is the Open VI Reference options value the
@@ -93,6 +73,7 @@ class VIReferenceMixin(WireOriginMixin):
         def vi_display_name(self, vi_name: str) -> str: ...
         def is_stub(self, key: str) -> bool: ...
         def node_type(self, key: str) -> NodeType: ...
+        def _owner_key(self, key: str, owner_type: NodeType) -> str | None: ...
 
     def referenced_vi(self, terminal_id: str) -> ReferencedVI:
         """The VI the VI reference arriving at ``terminal_id`` holds.
@@ -167,54 +148,24 @@ class VIReferenceMixin(WireOriginMixin):
             return self._loaded_by_name(text)
         return self._loaded_by_path(text, path_term.id)
 
-    def project_vis(
-        self, caller_terminal_id: str, pane: tuple[PaneSlot, ...] | None = None
-    ) -> ProjectVIs:
-        """Every loaded VI with a file, other than the VI holding
-        ``caller_terminal_id`` (which defines its own function), with each file's
-        path relative to the folder all of them share. With a connector ``pane``
-        (the one a strictly typed VI reference records), only the VIs whose
-        connector pane has the same used terminals: same slots, directions and
-        types."""
-        caller = self.terminal_vi(caller_terminal_id)
-        keys = sorted(
-            key
-            for key in self._vi_nodes
-            if key != caller
-            and not self.is_stub(key)
-            and self.node_type(key) == NodeType.VI
-            and (pane is None or self._pane_matches(key, pane))
-        )
-        folders = [
-            os.path.dirname(key) for key in [*keys, *([caller] if caller else [])]
-        ]
-        root = os.path.commonpath(folders) if folders else ""
-        vis = [
-            ProjectVI(
-                key,
-                self.vi_display_name(key),
-                Path(os.path.relpath(key, root)).as_posix(),
+    def owner_files(self) -> dict[str, str]:
+        """The file (library or class) that owns the VIs named ``<owner>:<VI>``,
+        for each owner among the loaded VIs: the owner's full delimited name
+        (``Lib.lvlib:Cls.lvclass``) and the key of its file. A name that a diagram
+        computes when it runs is split at its last ``:`` into one of these owners
+        and a VI file name."""
+        owners: dict[str, str] = {}
+        for key in sorted(self._vi_nodes):
+            display = self.vi_display_name(key)
+            owner_name, colon, _ = display.rpartition(":")
+            if not colon or self.is_stub(key) or self.node_type(key) != NodeType.VI:
+                continue
+            owner_key = self._owner_key(key, NodeType.CLASS) or self._owner_key(
+                key, NodeType.LIBRARY
             )
-            for key in keys
-        ]
-        folder = (
-            Path(os.path.relpath(os.path.dirname(caller), root)).as_posix()
-            if caller
-            else "."
-        )
-        return ProjectVIs(vis, folder)
-
-    def _pane_matches(self, key: str, pane: tuple[PaneSlot, ...]) -> bool:
-        node = self._get_typed_node(key)
-        if node is None:
-            return False
-        have = {
-            t.index: (t.direction == "output", t.lv_type)
-            for t in node.terminals
-            if t.index is not None
-        }
-        want = {slot.index: (slot.is_output, slot.type) for slot in pane}
-        return have == want
+            if owner_key is not None:
+                owners[owner_name] = owner_key
+        return owners
 
     def _open_options(self, node: PrimitiveNode) -> int | None:
         options = _input_at(node, OPEN_OPTIONS_INDEX)
