@@ -76,6 +76,11 @@ def generate(node: VINode, ctx: CodeGenContext) -> CodeFragment:
     if callee_key is None and node.variant_key is not None:
         callee_key = node.variant_key
         callee_name = (node.qualified_name or subvi_name).rsplit(":", 1)[-1]
+    elif callee_key is None and node.qualified_path and node.qualified_name:
+        # The caller records a path (a `<vilib>` or `<extravilib>` VI with no
+        # configured root): the absent VI is named by its qualified name, the
+        # identity its stub is keyed by.
+        callee_name = node.qualified_name
     parts = build_call(node, ctx, callee_name, callee_key, vilib_vi)
     stmt = ast.Assign(
         targets=[ast.Name(id=parts.result_var, ctx=ast.Store())],

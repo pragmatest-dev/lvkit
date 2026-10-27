@@ -116,9 +116,10 @@ def test_a_vi_with_a_recorded_path_and_no_file_is_placed_by_it() -> None:
     )
 
 
-def test_a_vi_with_no_file_and_no_recorded_path_stops_generation_naming_it() -> None:
-    with pytest.raises(UnplacedVIError, match="Build Path__ogtk.vi"):
-        _layout("/home/me/proj/a.vi", "Build Path__ogtk.vi")
+def test_a_vi_with_no_file_and_no_recorded_path_is_unplaced_and_named() -> None:
+    layout = _layout("/home/me/proj/a.vi", "Build Path__ogtk.vi")
+    assert "Build Path__ogtk.vi" not in layout.places
+    assert "Build Path__ogtk.vi" in str(layout.unplaced["Build Path__ogtk.vi"])
 
 
 def test_polymorphic_variants_take_no_module_and_the_wrapper_goes_beside_one() -> None:
@@ -165,3 +166,24 @@ def test_with_no_marker_the_project_is_the_vis_own_folder(tmp_path: Path) -> Non
 )
 def test_the_transform_is_valid_python_for_awkward_names(name: str) -> None:
     assert module_part(name).isidentifier()
+
+
+def test_an_absent_vi_is_placed_by_the_path_its_stub_records() -> None:
+    key = "Flex-t'DAQmx AO.lvlib-Action.ctl'.lvlib:Read Event.vi"
+    graph = _graph("/home/me/proj/a.vi", key)
+    graph._dep_graph.add_node(  # noqa: SLF001
+        key,
+        path_tokens=["<extravilib>", "ChannelInstances", "Action.ctl", "Read Event.vi"],
+    )
+    layout = ModuleLayout(graph, ["/home/me/proj/a.vi", key], Path("/home/me/proj"))
+    assert layout.places[key] == ModulePlace(
+        ("extravilib", "channelinstances", "actionctl"), "read_event"
+    )
+
+
+def test_an_unplaceable_vi_fails_only_what_imports_it() -> None:
+    layout = _layout("/home/me/proj/a.vi", "Missing.vi")
+    assert "/home/me/proj/a.vi" in layout.places
+    assert list(layout.unplaced) == ["Missing.vi"]
+    with pytest.raises(UnplacedVIError, match="Missing.vi"):
+        layout.place_of_name("Missing.vi")

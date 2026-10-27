@@ -26,7 +26,6 @@ from pathlib import Path, PurePosixPath
 
 from lvkit.codegen.ast_utils import module_part
 from lvkit.graph import InMemoryVIGraph
-from lvkit.graph.models import VINode
 from lvkit.graph.node_kinds import NodeType
 from lvkit.project_store import PROJECT_STORE_DIR, global_home
 from lvkit.vi_files import strip_vi_extension
@@ -75,20 +74,6 @@ def project_root(input_path: Path) -> Path:
     return own
 
 
-def recorded_paths(graph: InMemoryVIGraph) -> dict[str, str]:
-    """The symbolic path (``<vilib>/...``) each call records for the VI it calls,
-    by that VI's key (its file, or its name when it has no file)."""
-    recorded: dict[str, str] = {}
-    for vi_key in sorted(graph.list_vis()):
-        for node in graph.iter_nodes(vi_key):
-            if not isinstance(node, VINode) or node.id == node.vi_path:
-                continue
-            path = node.qualified_path
-            if path and path.startswith("<"):
-                recorded.setdefault(node.callee_key or node.name or "", path)
-    return recorded
-
-
 def _tokens(path: str) -> list[str]:
     return [t for t in re.split(r"[\\/]", path) if t]
 
@@ -115,21 +100,30 @@ class ModuleLayout:
     ) -> None:
         """``root`` is the project folder (``project_root``). ``shared`` keys (the
         variants of a polymorphic VI) are generated in their wrapper's module and
-        take no module of their own. ``recorded`` is the symbolic path each call
-        records for its VI (``recorded_paths`` of the graph unless given)."""
+        take no module of their own. ``recorded`` overrides the path a caller
+        recorded for an absent VI (``graph.recorded_path`` otherwise)."""
         self._graph = graph
         self._root = str(root.resolve())
         self._search_roots = [str(p.resolve()) for p in search_roots]
-        self._recorded = recorded_paths(graph) if recorded is None else dict(recorded)
+        self._recorded = None if recorded is None else dict(recorded)
+        self.unplaced: dict[str, UnplacedVIError] = {}
         self.places: dict[str, ModulePlace] = {}
         for key in keys:
-            if key not in shared:
+            if key in shared:
+                continue
+            try:
                 self.places[key] = self._place(key)
+            except UnplacedVIError as unplaced:
+                self.unplaced[key] = unplaced
         self._check_unique()
 
     def _tokens_of(self, key: str) -> list[str]:
         """The folders and the file name that place ``key``."""
-        recorded = self._recorded.get(key)
+        recorded = (
+            self._graph.recorded_path(key)
+            if self._recorded is None
+            else self._recorded.get(key)
+        )
         if not _is_path(key):
             if recorded is None:
                 raise UnplacedVIError(

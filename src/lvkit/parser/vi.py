@@ -385,10 +385,9 @@ def _parse_metadata(
     dyn_links: list[DynamicDispatchLink] = []
     shared_variable_table = SharedVariableTable(links=[], failures=[])
     libd_bin = main_xml.with_name(main_xml.stem + "_LIbd.bin")
-    version_elem = main_root.find(".//LVSR/Section/Version")
+    link_version = LinkTableVersion.of_vi(main_root)
     dotnet_table = _read_dotnet_assemblies(main_root, main_xml)
-    if libd_bin.exists() and version_elem is not None:
-        link_version = LinkTableVersion.from_lvsr(version_elem)
+    if libd_bin.exists() and link_version is not None:
         if main_root.find(".//LIbd//BDHP/IUVI") is None:
             libd_links = read_iuse_links(libd_bin, link_version)
         if main_root.find(".//LIbd//BDHP/DyOM") is None:
@@ -1465,13 +1464,13 @@ def _read_dotnet_assemblies(
                 table.failures.append(
                     DotNetAssemblyRecordFailure(f"{record.value} record: {exc}")
                 )
-    version_elem = main_root.find(".//LVSR/Section/Version")
+    link_version = LinkTableVersion.of_vi(main_root)
     for suffix in ("_LIbd.bin", "_LIvi.bin"):
         sidecar = main_xml.with_name(main_xml.stem + suffix)
         if not sidecar.exists():
             continue
         data = sidecar.read_bytes()
-        if version_elem is None:
+        if link_version is None:
             if any(record.ident in data for record in DotNetAssemblyRecordKind):
                 table.failures.append(
                     DotNetAssemblyRecordFailure(
@@ -1480,9 +1479,7 @@ def _read_dotnet_assemblies(
                     )
                 )
             continue
-        sidecar_table = decode_dotnet_assemblies(
-            data, LinkTableVersion.from_lvsr(version_elem)
-        )
+        sidecar_table = decode_dotnet_assemblies(data, link_version)
         table.links.extend(sidecar_table.links)
         table.failures.extend(sidecar_table.failures)
     return table

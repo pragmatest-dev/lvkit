@@ -30,6 +30,8 @@ LV_ICON = SAMPLES / "ni-labview-icon-editor/resource/plugins/lv_icon.vi"
 V20 = LinkTableVersion(20, 0, 0, 4)
 V12 = LinkTableVersion(12, 0, 0, 4)
 V86 = LinkTableVersion(8, 6, 0, 4)
+V85 = LinkTableVersion(8, 5, 0, 4)
+V82 = LinkTableVersion(8, 2, 0, 4)
 
 
 def _pth0(tokens: list[bytes], tpval: int = 1) -> bytes:
@@ -65,10 +67,10 @@ def build_iuvi_record(
         buf += bytes([len(part)]) + part
     pad(2)
     buf += _pth0(path_tokens)
-    if version.at_least(8, 6, 0, 1):
-        buf += struct.pack(">I", link_flag)
-    elif version.at_least(8, 5, 0, 1):
+    if version.at_least(8, 5, 0, 1) and not version.at_least(8, 6, 0, 1):
         buf += bytes([link_flag])
+    else:
+        buf += struct.pack(">I", link_flag)
     buf += struct.pack(">H", 0)  # type id
     if version.at_least(14, 0, 0, 3):
         buf += bytes([0x42])
@@ -204,7 +206,7 @@ def test_a_call_by_reference_setup_record_lists_the_node_uid() -> None:
     assert link.node_uids == (121,)
 
 
-@pytest.mark.parametrize("version", [V20, V12, V86])
+@pytest.mark.parametrize("version", [V20, V12, V86, V85, V82])
 @pytest.mark.parametrize("lead", [0, 1, 2, 3])
 def test_follows_alignment_and_version_layout(
     version: LinkTableVersion, lead: int
@@ -232,7 +234,7 @@ def test_follows_alignment_and_version_layout(
         ("B.vi",),
     ]
     assert [link.node_uids for link in links] == [(7,), ()]
-    assert links[0].link_flag == (2 if version.at_least(8, 5, 0, 1) else 0)
+    assert links[0].link_flag == 2
 
 
 def test_a_version_older_than_the_oldest_layout_is_an_error() -> None:
@@ -696,3 +698,17 @@ def test_dyn_link_reads_the_method_class_path_and_call_uids(
 def test_dyn_link_with_the_wrong_version_size_is_an_error() -> None:
     with pytest.raises(LinkTableError):
         decode_dyn_links(_dyn_record(8, [365]), LinkTableVersion(17, 0, 0, 4))
+
+
+def test_the_saved_version_comes_from_the_save_record_else_the_version_block() -> None:
+    release = 'Major="8" Minor="2" Bugfix="0" Stage="release" Build="0"'
+    save_record = ET.fromstring(
+        f"<VI><LVSR><Section><Version {release} /></Section></LVSR></VI>"
+    )
+    version_block = ET.fromstring(
+        f'<VI><LVSR><Section Format="bin" /></LVSR>'
+        f"<vers><Section><Version {release} /></Section></vers></VI>"
+    )
+    assert LinkTableVersion.of_vi(save_record) == V82
+    assert LinkTableVersion.of_vi(version_block) == V82
+    assert LinkTableVersion.of_vi(ET.fromstring("<VI />")) is None

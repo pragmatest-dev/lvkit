@@ -624,6 +624,11 @@ def generate_python(
                 print("         -> (polymorphic, all variants inlined)")
                 continue
 
+        if vi_name in layout.unplaced:
+            print(f"         -> FAILED: {layout.unplaced[vi_name]}")
+            generated.append((vi_name, None, "failed"))
+            continue
+
         # Only create directory structure when we're actually going to write a file
         output_path = vi_paths[vi_name]
         _ensure_packages(output_path, output_dir_resolved)

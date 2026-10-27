@@ -3,6 +3,7 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **Fix: LabVIEW 8.2 VIs name the VIs they call** — their raw link tables (29 in the corpus) now decode, so a call in a 8.2 VI is tied to the VI its caller records instead of a bare `SubVI`.
 - **VIs that open and call VI references generate Python that runs** — a Static VI Reference or an Open VI Reference of a known path or name becomes an import of that VI's function; Call By Reference calls it with the VI's own parameter names, Start Asynchronous Call submits it to a thread pool, Close Reference of a VI reference generates nothing, and `Name` / `Path` read the function's own `__name__` / file. A reference whose VI is only known when the diagram runs stops generation with a clear message.
 - **The generated package mirrors the project's folders** — a VI's module is its project-relative file path (each folder a package), so there is no flat output and no `_2` numbering; a VI opened by a path or name computed when the code runs is imported with `importlib` by the same naming rule.
 - **Call By Reference and Start Asynchronous Call cover every reference in the corpus whose VI the project holds** — a reference that arrives as a value is called with the connector-pane names its strictly typed refnum records, a VI chosen in the node's setup is a direct call.
