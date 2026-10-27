@@ -19,7 +19,7 @@ from lvkit.codegen.builder import build_module
 from lvkit.codegen.errors import CodeGenError
 from lvkit.codegen.nodes import queue_ops
 from lvkit.codegen.package_modules import PackageModules
-from lvkit.codegen.queue_module import NamedQueues
+from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.models import Constant, PrimitiveNode, VIContext, Wire
 from lvkit.models import FPTerminal, LVType, LVTypeKind, Terminal
 from lvkit.pipeline import create_import_resolver
@@ -130,16 +130,53 @@ class Vi:
         self.nodes.append(node)
         return node
 
-    def source(self, resolver=None) -> str:
+    def register(self, graph: InMemoryVIGraph | None = None):
+        """The VI's context and the graph holding it (``graph`` when given). Node
+        and terminal ids are made unique to this VI, as they are in a real graph."""
+
+        slug = "".join(c for c in self.name.lower() if c.isalnum())
+
+        def own(identifier: str) -> str:
+            return identifier if graph is None else f"{slug}_{identifier}"
+
+        nodes = [
+            node.model_copy(
+                update={
+                    "id": own(node.id),
+                    "terminals": [
+                        t.model_copy(update={"id": own(t.id)}) for t in node.terminals
+                    ],
+                }
+            )
+            for node in self.nodes
+        ]
         context = VIContext(
             name=self.name,
-            inputs=self.inputs,
-            outputs=self.outputs,
-            constants=self.constants,
-            data_flow=self.wires,
+            inputs=[t.model_copy(update={"id": own(t.id)}) for t in self.inputs],
+            outputs=[t.model_copy(update={"id": own(t.id)}) for t in self.outputs],
+            constants=[c.model_copy(update={"id": own(c.id)}) for c in self.constants],
+            data_flow=[
+                Wire.from_terminals(
+                    from_terminal_id=own(w.from_terminal_id),
+                    to_terminal_id=own(w.to_terminal_id),
+                )
+                for w in self.wires
+            ],
         )
-        graph = build_graph(context, self.name, self.nodes)
+        return context, build_graph(context, self.name, nodes, graph)
+
+    def source(self, resolver=None, graph: InMemoryVIGraph | None = None) -> str:
+        context, graph = self.register(graph)
         return build_module(context, self.name, import_resolver=resolver, graph=graph)
+
+
+def package_of(vis: list[Vi]):
+    """One graph holding all of ``vis`` and the package's shared modules, queried
+    from it."""
+    graph = InMemoryVIGraph()
+    for vi in vis:
+        vi.register(graph)
+    return graph, PackageModules.from_graph(graph, [vi.name for vi in vis])
 
 
 def run(source: str, function: str):
@@ -370,19 +407,23 @@ def test_queue_name_and_waiting_counts_have_no_equivalent() -> None:
             vi.source()
 
 
-def package(tmp_path: Path, vis: dict[str, Vi]) -> Path:
+def package(tmp_path: Path, vis: dict[str, Vi], reverse: bool = False) -> Path:
     """Generate ``vis`` ({module: VI}) into a package sharing one ``queues``
-    module, and return the package directory."""
+    module, and return the package directory. ``reverse`` gives the VIs to the
+    package in the opposite order."""
     root = tmp_path / "pkg"
-    root.mkdir()
+    root.mkdir(parents=True)
     (root / "__init__.py").write_text("")
-    modules = PackageModules()
-    paths = {vi.name: root / f"{module}.py" for module, vi in vis.items()}
-    for module, vi in vis.items():
+    items = list(vis.items())
+    if reverse:
+        items.reverse()
+    graph, modules = package_of([vi for _, vi in items])
+    paths = {vi.name: root / f"{module}.py" for module, vi in items}
+    for module, vi in items:
         resolver = create_import_resolver(
             "pkg", root, paths, root / f"{module}.py", package_modules=modules
         )
-        (root / f"{module}.py").write_text(vi.source(resolver))
+        (root / f"{module}.py").write_text(vi.source(resolver, graph))
     assert [p.name for p in modules.write(root)] == ["queues.py"]
     return root
 
@@ -442,18 +483,59 @@ def test_a_named_queue_is_one_queue_in_the_queues_module(
     assert imported("pkg.queues").work_items.qsize() == 0
 
 
-def test_two_names_that_make_one_attribute_get_distinct_attributes() -> None:
-    queues = NamedQueues()
-    assert queues.declare("Work Items", 0) == "work_items"
-    assert queues.declare("work-items", 0) == "work_items_2"
-    assert queues.declare("Work Items", 0) == "work_items"
+def obtain_named(name: str, module_name: str, size: int | None = None) -> Vi:
+    vi = Vi(module_name)
+    vi.add("obtain", "o")
+    vi.constant(name, TEXT, "o:name")
+    if size is not None:
+        vi.constant(size, INT, "o:max")
+    vi.indicator("queue", "o:queue_out", REF)
+    return vi
 
 
-def test_a_named_queue_with_two_sizes_stops_generation() -> None:
-    queues = NamedQueues()
-    queues.declare("Work Items", 0)
+def test_names_that_make_one_attribute_get_distinct_attributes_in_sorted_order(
+    tmp_path: Path,
+) -> None:
+    first = obtain_named("work-items", "A.vi")
+    second = obtain_named("Work Items", "B.vi")
+    _, modules = package_of([first, second])
+    assert modules.queues.attributes == {
+        "Work Items": "work_items",
+        "work-items": "work_items_2",
+    }
+    _, reversed_modules = package_of([second, first])
+    assert reversed_modules.queues.attributes == modules.queues.attributes
+
+
+def test_a_named_queue_with_two_sizes_stops_generation_of_its_nodes() -> None:
+    a = obtain_named("Work Items", "A.vi", 0)
+    b = obtain_named("Work Items", "B.vi", 5)
+    graph, modules = package_of([a, b])
+    resolver = create_import_resolver(
+        "pkg", Path("/x"), {}, Path("/x/a.py"), package_modules=modules
+    )
     with pytest.raises(CodeGenError, match="Work Items"):
-        queues.declare("Work Items", 5)
+        a.source(resolver, graph)
+
+
+def test_the_shared_modules_do_not_depend_on_the_order_of_the_vis(
+    tmp_path: Path,
+) -> None:
+    def written(order_reversed: bool, folder: Path) -> dict[str, str]:
+        vis = {
+            "producer": computed_name_vi("Producer.vi", "enqueue"),
+            "consumer": computed_name_vi("Consumer.vi", "dequeue"),
+            "z_queue": obtain_named("Zeta", "Z.vi"),
+            "a_queue": obtain_named("Alpha", "A.vi", 3),
+            "created": created_vi("Work Items", "Created.vi"),
+        }
+        root = package(folder, vis, reverse=order_reversed)
+        return {f.name: f.read_text() for f in root.glob("queues.py")}
+
+    forward = written(False, tmp_path / "forward")
+    backward = written(True, tmp_path / "backward")
+    assert forward == backward
+    assert forward["queues.py"].index("alpha") < forward["queues.py"].index("zeta")
 
 
 def computed_name_vi(name: str, role: str) -> Vi:
@@ -517,10 +599,10 @@ def test_a_named_queue_needs_a_package() -> None:
         vi.source()
 
 
-def created_vi(constant_name: str | None) -> Vi:
+def created_vi(constant_name: str | None, name: str = "Creator.vi") -> Vi:
     """A VI that obtains a queue (by the constant name, else by its control
     ``label``) and returns the ``created?`` output."""
-    vi = Vi("Creator.vi")
+    vi = Vi(name)
     vi.add("obtain", "o")
     if constant_name is None:
         vi.wires.append(wire(vi.control("label", TEXT), "o:name"))
@@ -535,7 +617,10 @@ def test_created_is_true_only_the_first_time_a_name_is_obtained(
 ) -> None:
     root = package(
         tmp_path,
-        {"by_constant": created_vi("Work Items"), "by_label": created_vi(None)},
+        {
+            "by_constant": created_vi("Work Items", "ByConstant.vi"),
+            "by_label": created_vi(None, "ByLabel.vi"),
+        },
     )
     source = (root / "by_constant.py").read_text()
     assert "created = 'Work Items' not in shared_queues.obtained\n" in source
@@ -544,8 +629,8 @@ def test_created_is_true_only_the_first_time_a_name_is_obtained(
         "created = label not in shared_queues.by_name\n"
         in (root / "by_label.py").read_text()
     )
-    constant = imported("pkg.by_constant").creator
-    computed = imported("pkg.by_label").creator
+    constant = imported("pkg.by_constant").byconstant
+    computed = imported("pkg.by_label").bylabel
     assert [constant().created, constant().created] == [True, False]
     assert [computed("a").created, computed("a").created, computed("b").created] == [
         True,
@@ -571,12 +656,18 @@ def release_vi(force: bool | None) -> Vi:
 
 
 def test_release_shuts_the_queue_down_and_force_destroy_does_it_immediately() -> None:
-    resolver = create_import_resolver(
-        "pkg", Path("/x"), {}, Path("/x/c.py"), package_modules=PackageModules()
-    )
-    assert release_vi(None).source(resolver).endswith("queue.shutdown()")
-    assert release_vi(False).source(resolver).endswith("queue.shutdown()")
-    assert release_vi(True).source(resolver).endswith("queue.shutdown(immediate=True)")
+
+    def generated(force: bool | None) -> str:
+        vi = release_vi(force)
+        graph, modules = package_of([vi])
+        resolver = create_import_resolver(
+            "pkg", Path("/x"), {}, Path("/x/c.py"), package_modules=modules
+        )
+        return vi.source(resolver, graph)
+
+    assert generated(None).endswith("queue.shutdown()")
+    assert generated(False).endswith("queue.shutdown()")
+    assert generated(True).endswith("queue.shutdown(immediate=True)")
 
 
 @needs_shutdown
@@ -608,7 +699,7 @@ def test_releasing_the_queue_ends_a_consumer_waiting_on_it(
         except BaseException as exc:  # noqa: BLE001
             outcome.append(exc)
 
-    thread = threading.Thread(target=wait)
+    thread = threading.Thread(target=wait, daemon=True)
     thread.start()
     thread.join(timeout=0.3)
     assert thread.is_alive()

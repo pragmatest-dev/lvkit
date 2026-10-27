@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import ast
 
-from lvkit.default_objects import DefaultObjectProperty, default_object_property
 from lvkit.graph.models import PrimitiveNode, VINode
 from lvkit.graph.op_walk import correlate_property_terminals
 from lvkit.models import Terminal
 
 from ..ast_utils import parse_expr, to_var_name
 from ..context import CodeGenContext
+from ..default_objects import DefaultObjectProperty, default_object_property
 from ..errors import CodeGenError
 from ..fragment import CodeFragment
 from .base import (

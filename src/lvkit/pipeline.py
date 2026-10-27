@@ -649,7 +649,9 @@ def generate_python(
         for key in order
         if (folder := to_library_name(key, graph=graph, vilib_resolver=vilib_resolver))
     }
-    package_modules = PackageModules(reserved=library_folders)
+    package_modules = PackageModules.from_graph(
+        graph, order, reserved=library_folders
+    )
     module_names = unique_module_stems(
         order,
         graph,

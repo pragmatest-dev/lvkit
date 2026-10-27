@@ -150,10 +150,9 @@ def generate(node: PrimitiveNode, ctx: CodeGenContext) -> CodeFragment:
         if op_template is not None:
             resolved.python_code = op_template(node, resolved)
 
-    # A primitive known by name but with no implementation fails like an
-    # unknown one.
+    # A primitive known by name but with no implementation raises where it runs.
     if resolved.confidence == "placeholder":
-        return _emit_unknown(node, prim_id, ctx, placeholder=True)
+        return _emit_placeholder(node, resolved, ctx)
 
     # LabVIEW And/Or/Not are BITWISE on integer operands. When an input carries
     # an integer type, prefer the primitive's integer template; Not (1064) needs
@@ -831,15 +830,65 @@ def _terminal_signature(
     ]
 
 
+def _unresolved_kwargs(
+    node: PrimitiveNode,
+    prim_id: int | None,
+    ctx: CodeGenContext,
+    reason: str | None = None,
+) -> dict[str, object]:
+    """The arguments of the ``PrimitiveResolutionNeeded`` for ``node``.
+
+    The FULL connector pane — node.terminals carries every terminal the heap
+    serialized, wired AND unwired, each with its declared type. Wired status is
+    marked so the resolver can identify by the whole pane, not just the
+    terminals that happen to have wires in this VI."""
+    kwargs: dict[str, object] = {
+        "prim_id": prim_id,
+        "prim_name": node.name or "unknown",
+        "terminals": _terminal_signature(node, ctx),
+        "vi_name": ctx.vi_name,
+        "qualified_vi_name": ctx.qualified_vi_name,
+    }
+    if reason is not None:
+        kwargs["reason"] = reason
+    if prim_id is None:
+        kwargs["node_kind"] = (
+            get_display_name(node.node_type) if node.node_type else "Node"
+        )
+    return kwargs
+
+
+def _emit_placeholder(
+    node: PrimitiveNode,
+    resolved: ResolvedPrimitive,
+    ctx: CodeGenContext,
+) -> CodeFragment:
+    """A primitive known by name with no implementation: the generated code
+    raises ``NotImplementedError`` where the primitive would run, and its outputs
+    are ``None`` names so the code after it is defined. ``lvkit unresolved``
+    still reports it, tagged apart from a fully-unknown primResID."""
+    if ctx.unresolved_sink is not None:
+        needed = PrimitiveResolutionNeeded(
+            **_unresolved_kwargs(node, node.prim_id, ctx)  # type: ignore[arg-type]
+        )
+        needed.is_placeholder = True  # type: ignore[attr-defined]
+        ctx.unresolved_sink.append(needed)
+    return emit_soft_unresolved(
+        node=node,
+        ctx=ctx,
+        exception_module="builtins",
+        exception_class="NotImplementedError",
+        positional_args=[f"{resolved.name or node.name} is not converted yet"],
+    )
+
+
 def _emit_unknown(
     node: PrimitiveNode,
     prim_id: int | None,
     ctx: CodeGenContext,
     reason: str | None = None,
-    placeholder: bool = False,
 ) -> CodeFragment:
-    """Handle an unknown primitive, or (``placeholder``) a known one with no
-    implementation.
+    """Handle an unknown primitive.
 
     Default mode: raise PrimitiveResolutionNeeded immediately so the
     conversion loop catches it and the user can resolve it before
@@ -853,39 +902,17 @@ def _emit_unknown(
     either write a mapping into .lvkit/ or replace the raise with a
     contextual fix.
     """
-    # The FULL connector pane — node.terminals carries every terminal the heap
-    # serialized, wired AND unwired, each with its declared type. Mark wired
-    # status so the resolver can identify by the whole pane, not just the
-    # terminals that happen to have wires in this VI.
-    terminals = _terminal_signature(node, ctx)
-
-    kwargs: dict[str, object] = {
-        "prim_id": prim_id,
-        "prim_name": node.name or "unknown",
-        "terminals": terminals,
-        "vi_name": ctx.vi_name,
-        "qualified_vi_name": ctx.qualified_vi_name,
-    }
-    if reason is not None:
-        kwargs["reason"] = reason
-    if prim_id is None:
-        kwargs["node_kind"] = (
-            get_display_name(node.node_type) if node.node_type else "Node"
-        )
-
-    needed = PrimitiveResolutionNeeded(**kwargs)  # type: ignore[arg-type]
-    if placeholder:
-        # `lvkit unresolved` reports a known primitive with no implementation
-        # apart from a fully-unknown primResID.
-        needed.is_placeholder = True  # type: ignore[attr-defined]
+    kwargs = _unresolved_kwargs(node, prim_id, ctx, reason)
 
     if ctx.unresolved_sink is not None:
         # Batch-collection mode (`lvkit unresolved`): record the gap and keep
         # generating so every gap in the VI is surfaced in one pass.
-        ctx.unresolved_sink.append(needed)
+        ctx.unresolved_sink.append(
+            PrimitiveResolutionNeeded(**kwargs)  # type: ignore[arg-type]
+        )
 
     if not ctx.soft_unresolved:
-        raise needed
+        raise PrimitiveResolutionNeeded(**kwargs)  # type: ignore[arg-type]
 
     return emit_soft_unresolved(
         node=node,

@@ -77,7 +77,7 @@ def _generated_package(
     root = tmp_path / "svpkg"
     root.mkdir()
     (root / "__init__.py").write_text("")
-    modules = PackageModules()
+    modules = PackageModules.from_graph(graph, [vi])
     resolver = create_import_resolver(
         "svpkg",
         root,

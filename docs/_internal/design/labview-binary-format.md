@@ -100,7 +100,7 @@ default is the current application instance and the VI default is the VI
 containing the node
 (`https://docs-be.ni.com/api/bundle/labview-api-ref/page/functions/property-node.html`,
 `.../functions/invoke-node.html`). Code generation reads a property of that
-default object only when `data/default_objects.json` lists it (Application's
+default object only when `codegen/default_objects.json` lists it (Application's
 `User Name` as `getpass.getuser()` and `Directory Path` as the running program's
 folder; the VI's `Name`, `Path` and `Callees' Names` as its own function name,
 `Path(__file__)` and the called functions); any other property, a write, or

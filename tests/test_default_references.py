@@ -12,7 +12,6 @@ from lvkit.codegen.builder import build_module
 from lvkit.codegen.errors import CodeGenError
 from lvkit.graph import load_vi_by_path
 from lvkit.graph.loading import LoadMode
-from lvkit.primitive_resolver import PrimitiveResolutionNeeded
 
 pytestmark = pytest.mark.needs_samples
 
@@ -37,6 +36,8 @@ def test_unwired_daqmx_reference_stops_generation_naming_class_and_property():
         _generate(CONFIG_VI)
 
 
-def test_an_unmapped_primitive_stops_generation():
-    with pytest.raises(PrimitiveResolutionNeeded, match="Open VI Reference"):
-        _generate(CURRENT_VI_PATH_VI)
+def test_a_primitive_without_an_implementation_raises_where_it_runs():
+    source = _generate(CURRENT_VI_PATH_VI)
+    assert "raise NotImplementedError('Open VI Reference is not converted yet')" in (
+        source
+    )

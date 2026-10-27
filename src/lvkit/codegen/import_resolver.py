@@ -4,12 +4,16 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from lvkit.graph.models import AnyGraphNode
 
 from .errors import CodeGenError
-from .package_modules import PackageModules
-from .shared_variable_module import SharedVariableAttributes
+
+if TYPE_CHECKING:
+    from .package_modules import PackageModules
+    from .queue_module import QueueUse
+    from .shared_variable_module import SharedVariableAttributes
 
 
 @dataclass(frozen=True)
@@ -81,6 +85,12 @@ class ImportResolver:
         loaded at dependency key ``key``."""
         return self._node_import(key)
 
+    @property
+    def has_package_modules(self) -> bool:
+        """Whether this resolver belongs to a generated package that defines
+        shared queues and Shared Variables."""
+        return self._package_modules is not None
+
     def _modules(
         self, what: str, node: AnyGraphNode | None
     ) -> tuple[PackageModules, Callable[[str, str], ModuleImport]]:
@@ -92,48 +102,30 @@ class ImportResolver:
             )
         return self._package_modules, self._root_module_import
 
-    def named_queue(
-        self, name: str, max_size: int, node: AnyGraphNode | None = None
-    ) -> tuple[ModuleImport, str]:
-        """The import of the package's ``queues`` module and the attribute of the
-        queue called ``name`` in it, defining the queue there on first use.
-        ``max_size`` is the queue's bound (0 is unbounded). A resolver built
-        without a package has no module to define it in and raises
-        ``CodeGenError``."""
-        modules, root_import = self._modules(f"Queue '{name}'", node)
-        attribute = modules.queues.declare(name, max_size, node)
-        return root_import(modules.queues_stem, "shared_queues"), attribute
-
-    def queues_by_name(
-        self, node: AnyGraphNode | None = None
-    ) -> tuple[ModuleImport, str]:
-        """The import of the package's ``queues`` module and the attribute of its
-        dict of queues whose name is computed at run time."""
-        modules, root_import = self._modules("A queue named at run time", node)
-        attribute = modules.queues.use_by_name()
-        return root_import(modules.queues_stem, "shared_queues"), attribute
-
-    def queues_obtained(
-        self, node: AnyGraphNode | None = None
-    ) -> tuple[ModuleImport, str]:
-        """The import of the package's ``queues`` module and the attribute of its
-        set of the constant queue names already obtained."""
-        modules, root_import = self._modules("A queue's 'created?' output", node)
-        attribute = modules.queues.use_obtained()
-        return root_import(modules.queues_stem, "shared_queues"), attribute
+    def queue_use(self, node: AnyGraphNode) -> tuple[QueueUse, ModuleImport]:
+        """How the Obtain Queue ``node`` names its queue, from the package's
+        queries, and the import of the package's ``queues`` module."""
+        modules, root_import = self._modules("A queue", node)
+        use = modules.queues.use_of(node.id, node)
+        if use.error is not None:
+            raise CodeGenError(use.error, node)
+        return use, root_import(modules.queues_stem, "shared_queues")
 
     def shared_variable(
-        self,
-        library: str,
-        variable: str,
-        default: str,
-        node: AnyGraphNode | None = None,
+        self, node: AnyGraphNode
     ) -> tuple[ModuleImport, SharedVariableAttributes]:
         """The import of the package's ``shared_variables`` module and the
-        attributes of ``variable`` of ``library`` in it, defining the variable
-        there on first use with ``default`` (source of its type's default)."""
-        modules, root_import = self._modules(f"Shared Variable '{variable}'", node)
-        attributes = modules.shared_variables.declare(library, variable, default, node)
+        attributes of the Shared Variable ``node`` in it."""
+        modules, root_import = self._modules(f"Shared Variable '{node.name}'", node)
+        attributes = modules.shared_variables.by_node.get(node.id)
+        if attributes is None:
+            raise CodeGenError(
+                "This Shared Variable was not among the package's nodes, so its "
+                "module cannot be connected",
+                node,
+            )
+        if attributes.error is not None:
+            raise CodeGenError(attributes.error, node)
         return (
             root_import(modules.shared_variables_stem, "shared_variables_module"),
             attributes,

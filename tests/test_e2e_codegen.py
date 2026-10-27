@@ -21,7 +21,6 @@ from lvkit.codegen.builder import build_module
 from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.loading import LoadMode
 from lvkit.graph.models import InPlaceNode
-from lvkit.primitive_resolver import PrimitiveResolutionNeeded
 
 SEARCH_PATHS = [Path(".lvkit/cache/samples/OpenG/extracted")]
 DCAF_SEARCH_PATHS = [
@@ -254,8 +253,7 @@ class TestTestCaseLvclass:
         ]
 
     def test_all_methods_generate_valid_python(self, testcase_graph):
-        """Every TestCase method produces syntactically valid Python, or stops
-        generation because it uses a primitive with no implementation."""
+        """Every TestCase method must produce syntactically valid Python."""
         tc_vis = self._testcase_vis(testcase_graph)
 
         successes = 0
@@ -268,8 +266,6 @@ class TestTestCaseLvclass:
                 code = build_module(ctx, vi_name, graph=testcase_graph)
                 ast.parse(code)
                 successes += 1
-            except PrimitiveResolutionNeeded:
-                continue
             except Exception as e:
                 failures.append((vi_name, str(e)))
 

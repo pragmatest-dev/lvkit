@@ -1,7 +1,7 @@
 """The Python value of a property of a VI Server class's default object.
 
 A Property Node whose reference input is unwired acts on the default object of
-its class. A property is listed in ``data/default_objects.json`` only when NI's
+its class. A property is listed in ``default_objects.json`` only when NI's
 public documentation says what its value is and a Python process can supply it;
 generated code reads that expression in place of the property.
 """
@@ -11,8 +11,9 @@ from __future__ import annotations
 import functools
 import json
 from dataclasses import dataclass
+from pathlib import Path
 
-from ._data import data_dir
+_PATH = Path(__file__).with_name("default_objects.json")
 
 
 @dataclass(frozen=True)
@@ -27,7 +28,7 @@ class DefaultObjectProperty:
 
 @functools.cache
 def _classes() -> dict[str, dict[str, DefaultObjectProperty]]:
-    with open(data_dir() / "default_objects.json", encoding="utf-8") as handle:
+    with open(_PATH, encoding="utf-8") as handle:
         classes = json.load(handle)["classes"]
     return {
         class_name: {

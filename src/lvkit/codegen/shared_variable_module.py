@@ -2,77 +2,96 @@
 
 A Shared Variable holds one value for everything that reads or writes it, as a
 global variable does, and belongs to a project library, so it is named by the
-library and the variable. The package gets a module, ``shared_variables``, that
-holds each as a module-level name set to the variable's type default, and a
+library's file and the variable. The package gets a module, ``shared_variables``,
+that holds each as a module-level name set to the variable's type default, and a
 ``<name>_timestamp`` set to ``0.0``; a VI that reads or writes the variable
 imports the module and uses the attribute, so every VI that names the same
 library and variable reaches the same value. A write also sets the timestamp to
 ``time.time()``.
+
+The module is written from ``InMemoryVIGraph.shared_variable_uses`` over the whole
+package, with the variables in the order of their library path and name, so it
+does not depend on the order the VIs are generated in.
 """
 
 from __future__ import annotations
 
 import ast
-from dataclasses import dataclass, field
+from collections.abc import Iterable
+from dataclasses import dataclass
 
-from lvkit.graph.models import AnyGraphNode
+from lvkit.graph.package_queries import SharedVariableUse
 
-from .ast_utils import to_var_name, unique_names
-from .errors import CodeGenError
+from .ast_utils import default_value_expr, to_var_name, unique_names
 
 SHARED_VARIABLES_MODULE = "shared_variables"
 
 
 @dataclass(frozen=True)
 class SharedVariableAttributes:
-    """The names a shared variable has in the ``shared_variables`` module."""
+    """The names a shared variable has in the ``shared_variables`` module, and
+    why the node cannot be generated when it has none."""
 
     value: str
     timestamp: str
+    default: str
+    error: str | None = None
 
 
-@dataclass
-class SharedVariables:
-    """The shared variables the VIs of one package use, in the order they were
-    first used: each one's attributes and the source of its default value."""
+@dataclass(frozen=True)
+class PackageSharedVariables:
+    """The Shared Variables of one package, from its Shared Variable nodes."""
 
-    _attributes: dict[tuple[str, str], SharedVariableAttributes] = field(
-        default_factory=dict
-    )
-    _defaults: dict[tuple[str, str], str] = field(default_factory=dict)
+    by_node: dict[str, SharedVariableAttributes]
 
-    def declare(
-        self,
-        library: str,
-        variable: str,
-        default: str,
-        node: AnyGraphNode | None = None,
-    ) -> SharedVariableAttributes:
-        """The attributes of ``variable`` of ``library``, defining it on first use
-        with ``default`` (source of the type's default value). A later use that
-        gives another default means the variable has two types, which stops code
-        generation."""
-        key = (library, variable)
-        if key not in self._attributes:
-            taken = [name for a in self._attributes.values() for name in (a.value,)]
-            value = unique_names([*taken, to_var_name(f"{library}_{variable}")])[-1]
-            self._attributes[key] = SharedVariableAttributes(
-                value, f"{value}_timestamp"
+    @classmethod
+    def from_uses(cls, uses: Iterable[SharedVariableUse]) -> PackageSharedVariables:
+        """Collect ``uses`` (all the Shared Variable nodes of the package). Each
+        (library path, variable) gets its attribute in sorted order, so the same
+        one whatever order the nodes come in. A variable whose nodes disagree on
+        the type default is used as two types, which no node of it generates."""
+        ordered = sorted(uses, key=lambda u: (u.library_key, u.variable, u.node_id))
+        defaults: dict[tuple[str, str], set[str]] = {}
+        for use in ordered:
+            default = ast.unparse(default_value_expr(use.value_type))
+            defaults.setdefault((use.library_key, use.variable), set()).add(default)
+        keys = list(defaults)
+        names: dict[tuple[str, str], str] = {}
+        taken: list[str] = []
+        for key in keys:
+            library_name = next(
+                u.library_name for u in ordered if (u.library_key, u.variable) == key
             )
-            self._defaults[key] = default
-        elif self._defaults[key] != default:
-            raise CodeGenError(
-                f"Shared Variable '{variable}' of '{library}' is used as two "
-                f"types (defaults {self._defaults[key]} and {default}); it is "
-                "defined once, in the shared_variables module",
-                node,
+            taken.append(to_var_name(f"{library_name}_{key[1]}"))
+        for key, name in zip(keys, unique_names(taken), strict=True):
+            names[key] = name
+        by_node: dict[str, SharedVariableAttributes] = {}
+        for use in ordered:
+            key = (use.library_key, use.variable)
+            found = defaults[key]
+            default = ast.unparse(default_value_expr(use.value_type))
+            error = None
+            if len(found) > 1:
+                error = (
+                    f"Shared Variable '{use.variable}' of '{use.library_name}' is "
+                    f"used as two types (defaults {sorted(found)}); it is defined "
+                    "once, in the shared_variables module"
+                )
+            by_node[use.node_id] = SharedVariableAttributes(
+                value=names[key],
+                timestamp=f"{names[key]}_timestamp",
+                default=default if len(found) == 1 else sorted(found)[0],
+                error=error,
             )
-        return self._attributes[key]
+        return cls(by_node)
 
     def build_module(self) -> str | None:
-        """Module source defining every declared variable; None when there is
-        none."""
-        if not self._attributes:
+        """Module source defining every variable; None when there is none."""
+        definitions: dict[str, SharedVariableAttributes] = {}
+        for attributes in self.by_node.values():
+            if attributes.error is None:
+                definitions.setdefault(attributes.value, attributes)
+        if not definitions:
             return None
         body: list[ast.stmt] = [
             ast.ImportFrom(
@@ -80,12 +99,13 @@ class SharedVariables:
             ),
             ast.ImportFrom(module="typing", names=[ast.alias(name="Any")], level=0),
         ]
-        for key, attributes in self._attributes.items():
+        for name in sorted(definitions):
+            attributes = definitions[name]
             body.append(
                 ast.AnnAssign(
                     target=ast.Name(id=attributes.value, ctx=ast.Store()),
                     annotation=ast.Name(id="Any", ctx=ast.Load()),
-                    value=ast.parse(self._defaults[key], mode="eval").body,
+                    value=ast.parse(attributes.default, mode="eval").body,
                     simple=1,
                 )
             )

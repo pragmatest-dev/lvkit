@@ -22,7 +22,7 @@ from lvkit.graph.models import SharedVariableNode
 from lvkit.models import Terminal
 from lvkit.parser.node_types import SharedVariableTerminal
 
-from ..ast_utils import default_value_expr, parse_expr
+from ..ast_utils import parse_expr
 from ..context import CodeGenContext
 from ..errors import CodeGenError
 from ..fragment import CodeFragment
@@ -49,7 +49,7 @@ def _attribute(module: ModuleImport, attribute: str, store: bool) -> ast.Attribu
 
 
 def _declare(
-    node: SharedVariableNode, default: str, ctx: CodeGenContext
+    node: SharedVariableNode, ctx: CodeGenContext
 ) -> tuple[ModuleImport, SharedVariableAttributes]:
     library = node.library
     if library is None and node.library_unreadable is not None:
@@ -72,9 +72,7 @@ def _declare(
             "is no generated package to define it in",
             node,
         )
-    return resolver.shared_variable(
-        library.qualified_name, node.variable_name, default, node
-    )
+    return resolver.shared_variable(node)
 
 
 def generate(node: SharedVariableNode, ctx: CodeGenContext) -> CodeFragment:
@@ -82,8 +80,7 @@ def generate(node: SharedVariableNode, ctx: CodeGenContext) -> CodeFragment:
     node; ``x = module.x`` for a read node, plus ``t = module.x_timestamp`` when
     its timestamp terminal is wired."""
     value_term = _terminal(node, SharedVariableTerminal.VARIABLE)
-    default = ast.unparse(default_value_expr(value_term.lv_type))
-    module, attributes = _declare(node, default, ctx)
+    module, attributes = _declare(node, ctx)
     if node.is_write:
         if not ctx.is_wired(value_term.id):
             raise CodeGenError(

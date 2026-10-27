@@ -40,6 +40,7 @@ from ..context import CodeGenContext
 from ..errors import CodeGenError
 from ..fragment import CodeFragment
 from ..import_resolver import ImportResolver, ModuleImport
+from ..queue_module import PackageQueues, QueueUse
 
 
 class QueueOp(IntEnum):
@@ -179,55 +180,31 @@ def _passthrough(
     return {term.id: queue} if term is not None else {}
 
 
-def _split_name(name: str | None) -> tuple[str, str | None]:
-    """An Obtain Queue's name as ``(constant name, computed expression)``: '' and
-    None for no name, the constant for a constant, else the expression that
-    computes it at run time."""
-    if name is None:
-        return "", None
-    value = _constant(name)
-    if isinstance(value, str):
-        return value, None
-    return "", name
-
-
-def _named_queue(
-    ctx: CodeGenContext, name: str, max_size: int, node: PrimitiveNode
-) -> tuple[ModuleImport, str]:
+def _obtain_queue_use(
+    node: PrimitiveNode, ctx: CodeGenContext
+) -> tuple[QueueUse, ModuleImport | None]:
+    """How the Obtain Queue ``node`` names its queue, and the import of the
+    package's ``queues`` module. A package answers from the query made over all
+    its VIs; a VI generated alone is asked about itself, and has no module to
+    hold a named queue."""
     resolver = ctx.import_resolver
-    if not isinstance(resolver, ImportResolver):
+    if isinstance(resolver, ImportResolver) and resolver.has_package_modules:
+        use, module = resolver.queue_use(node)
+        return use, module
+    if ctx.graph is None:
+        raise CodeGenError("An Obtain Queue needs the VI graph", node)
+    use = PackageQueues.from_uses(
+        ctx.graph.obtain_queue_uses([ctx.vi_name or ""])
+    ).use_of(node.id, node)
+    if use.error is not None:
+        raise CodeGenError(use.error, node)
+    if use.computed or use.attribute is not None:
         raise CodeGenError(
-            f"Queue '{name}' is named, and there is no generated package to "
+            f"Queue '{use.name}' is named, and there is no generated package to "
             "define it in",
             node,
         )
-    return resolver.named_queue(name, max_size, node)
-
-
-def _queues_by_name(
-    ctx: CodeGenContext, node: PrimitiveNode
-) -> tuple[ModuleImport, str]:
-    resolver = ctx.import_resolver
-    if not isinstance(resolver, ImportResolver):
-        raise CodeGenError(
-            "A queue named at run time is shared by name, and there is no "
-            "generated package to define it in",
-            node,
-        )
-    return resolver.queues_by_name(node)
-
-
-def _queues_obtained(
-    ctx: CodeGenContext, node: PrimitiveNode
-) -> tuple[ModuleImport, str]:
-    resolver = ctx.import_resolver
-    if not isinstance(resolver, ImportResolver):
-        raise CodeGenError(
-            "A queue's 'created?' output needs a generated package to record "
-            "the names obtained",
-            node,
-        )
-    return resolver.queues_obtained(node)
+    return use, None
 
 
 def _generate_obtain_queue(
@@ -240,21 +217,13 @@ def _generate_obtain_queue(
 
     ``element_data_type`` (index 1) only carries a type. A constant name is the
     queue of that name in the ``queues`` module, a name computed at run time is
-    its entry in that module's ``by_name`` dict, and no name is a new ``Queue``."""
-    name, computed = _split_name(_input(by_index.get(0), ctx))
+    its entry in that module's ``by_name`` dict, and no name is a new ``Queue``.
+    Which of the three it is comes from the package's queries."""
+    use, module = _obtain_queue_use(node, ctx)
+    name_text = _input(by_index.get(0), ctx)
     max_size_text = _input(by_index.get(4), ctx)
-    max_size: object = -1
-    if max_size_text is not None:
-        max_size = _constant(max_size_text)
-        if not isinstance(max_size, int):
-            if name:
-                raise CodeGenError(
-                    f"Obtain Queue '{name}' has a maximum size computed at run "
-                    "time; a named queue is defined once, with a constant size",
-                    node,
-                )
-            max_size = None
-    bound = f"max({max_size_text}, 0)" if max_size is None else str(max(max_size, 0))
+    size = _constant(max_size_text) if max_size_text is not None else -1
+    bound = str(max(size, 0)) if isinstance(size, int) else f"max({max_size_text}, 0)"
 
     queue_term = _consumed(by_index.get(8), ctx)
     created_term = _consumed(by_index.get(10), ctx)
@@ -268,26 +237,27 @@ def _generate_obtain_queue(
     )
     if created_term is not None and created_var is not None:
         bindings[created_term.id] = created_var
-    if computed:
-        module, attribute = _queues_by_name(ctx, node)
+    registry = f"{module.alias}.by_name" if module is not None else ""
+    if module is not None and use.computed and name_text is not None:
         imports.update({module.statement, _QUEUE_IMPORT})
-        registry = f"{module.alias}.{attribute}"
         if created_var is not None:
             statements.append(
-                _assign(created_var, parse_expr(f"{computed} not in {registry}"))
+                _assign(created_var, parse_expr(f"{name_text} not in {registry}"))
             )
-        value = parse_expr(f"{registry}.setdefault({computed}, Queue(maxsize={bound}))")
-    elif name:
-        module, attribute = _named_queue(ctx, name, int(bound), node)
+        value = parse_expr(
+            f"{registry}.setdefault({name_text}, Queue(maxsize={bound}))"
+        )
+    elif module is not None and use.attribute is not None:
         imports.add(module.statement)
-        value = parse_expr(f"{module.alias}.{attribute}")
+        value = parse_expr(f"{module.alias}.{use.attribute}")
         if created_var is not None:
-            seen = _queues_obtained(ctx, node)
-            registry = f"{seen[0].alias}.{seen[1]}"
+            obtained = f"{module.alias}.obtained"
             statements.append(
-                _assign(created_var, parse_expr(f"{name!r} not in {registry}"))
+                _assign(created_var, parse_expr(f"{use.name!r} not in {obtained}"))
             )
-            statements.append(ast.Expr(value=parse_expr(f"{registry}.add({name!r})")))
+            statements.append(
+                ast.Expr(value=parse_expr(f"{obtained}.add({use.name!r})"))
+            )
     else:
         value = parse_expr(f"Queue(maxsize={bound})")
         imports.add(_QUEUE_IMPORT)
@@ -297,7 +267,7 @@ def _generate_obtain_queue(
         queue_var = ctx.make_output_var("queue", node.id, queue_term.id)
         statements.append(_assign(queue_var, value))
         bindings[queue_term.id] = queue_var
-    elif computed:
+    elif use.computed:
         statements.append(ast.Expr(value=value))
     return CodeFragment(statements=statements, bindings=bindings, imports=imports)
 
