@@ -2,31 +2,47 @@
 
 A VI's module path is its project-relative file path: every folder is a package,
 the file's stem is the module, and one transform (``module_part``) turns each part
-into a Python name. A VI that has no file is placed by the path its caller recorded
-for it (``<vilib>/Utility/error.llb/X.vi`` is ``vilib.utility.errorllb.x``). Paths
-are unique, so modules are unique: no flat output and no collision numbering. Two
-files whose parts transform to the same name stop generation, naming both.
+into a Python name. The project is the one the generated VI belongs to (its
+``.lvproj``, ``.git`` or ``.lvkit`` folder, else the VI's own folder), so the layout
+never depends on what else was loaded.
+
+A file outside the project is placed by the path its caller recorded for it
+(``<vilib>/Utility/error.llb/X.vi`` is ``vilib.utility.errorllb.x``); one found
+through a search path with no recorded path, under a package named for that search
+path; any other under ``external``, by its path from the folder it shares with the
+project. A VI with no file and no recorded path cannot be imported and stops
+generation, naming it. Paths are unique, so modules are unique: no collision
+numbering. Two files whose parts transform to the same name stop generation, naming
+both.
 """
 
 from __future__ import annotations
 
 import os
 import re
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 from lvkit.codegen.ast_utils import module_part
 from lvkit.graph import InMemoryVIGraph
+from lvkit.graph.models import VINode
 from lvkit.graph.node_kinds import NodeType
+from lvkit.project_store import PROJECT_STORE_DIR, global_home
 from lvkit.vi_files import strip_vi_extension
 
-# The package a VI known only by its name (no file, no recorded path) is placed in.
-NAMELESS_PACKAGE = "vilib"
+# The package a file outside the project and every search path is placed in.
+EXTERNAL_PACKAGE = "external"
 
 
 class ModuleCollisionError(Exception):
     """Two files that would generate the same module (or a module and a package of
     the same name)."""
+
+
+class UnplacedVIError(Exception):
+    """A VI with neither a file nor a recorded path: nothing says where its module
+    is."""
 
 
 @dataclass(frozen=True)
@@ -41,17 +57,48 @@ class ModulePlace:
         return (*self.packages, self.module)
 
 
-def nameless_place(graph: InMemoryVIGraph | None, name: str) -> ModulePlace:
-    """The place of a VI known only by its name."""
-    display = graph.vi_display_name(name) if graph is not None else name
-    stem = strip_vi_extension(display.split(":")[-1])
-    return ModulePlace((NAMELESS_PACKAGE,), module_part(stem))
+def project_root(input_path: Path) -> Path:
+    """The project folder of the VI (or folder) being generated: the nearest folder
+    above it holding a ``.lvproj`` file, a ``.git`` folder or a ``.lvkit`` project
+    store; the VI's own folder when there is none."""
+    start = input_path.resolve()
+    own = start if start.is_dir() else start.parent
+    home = global_home().resolve()
+    for folder in [own, *own.parents]:
+        store = folder / PROJECT_STORE_DIR
+        if (
+            any(folder.glob("*.lvproj"))
+            or (folder / ".git").exists()
+            or (store.is_dir() and store.resolve() != home)
+        ):
+            return folder
+    return own
 
 
-def _path_tokens(key: str) -> list[str] | None:
-    """The parts of a file key or a recorded path; None for a bare name."""
-    tokens = [t for t in re.split(r"[\\/]", key) if t]
-    return tokens if len(tokens) > 1 or os.path.isabs(key) else None
+def recorded_paths(graph: InMemoryVIGraph) -> dict[str, str]:
+    """The symbolic path (``<vilib>/...``) each call records for the VI it calls,
+    by that VI's key (its file, or its name when it has no file)."""
+    recorded: dict[str, str] = {}
+    for vi_key in sorted(graph.list_vis()):
+        for node in graph.iter_nodes(vi_key):
+            if not isinstance(node, VINode) or node.id == node.vi_path:
+                continue
+            path = node.qualified_path
+            if path and path.startswith("<"):
+                recorded.setdefault(node.callee_key or node.name or "", path)
+    return recorded
+
+
+def _tokens(path: str) -> list[str]:
+    return [t for t in re.split(r"[\\/]", path) if t]
+
+
+def _is_path(key: str) -> bool:
+    return os.path.isabs(key) or len(_tokens(key)) > 1
+
+
+def _inside(key: str, folder: str) -> bool:
+    return os.path.commonpath([key, folder]) == folder
 
 
 class ModuleLayout:
@@ -61,60 +108,85 @@ class ModuleLayout:
         self,
         graph: InMemoryVIGraph,
         keys: list[str],
+        root: Path,
+        search_roots: Sequence[Path] = (),
         shared: frozenset[str] = frozenset(),
+        recorded: Mapping[str, str] | None = None,
     ) -> None:
-        """``shared`` keys (the variants of a polymorphic VI) are generated in
-        their wrapper's module and take no module of their own."""
+        """``root`` is the project folder (``project_root``). ``shared`` keys (the
+        variants of a polymorphic VI) are generated in their wrapper's module and
+        take no module of their own. ``recorded`` is the symbolic path each call
+        records for its VI (``recorded_paths`` of the graph unless given)."""
         self._graph = graph
-        absolute = [k for k in keys if os.path.isabs(k)]
-        self._root = (
-            os.path.commonpath([os.path.dirname(k) for k in absolute])
-            if absolute
-            else ""
-        )
+        self._root = str(root.resolve())
+        self._search_roots = [str(p.resolve()) for p in search_roots]
+        self._recorded = recorded_paths(graph) if recorded is None else dict(recorded)
         self.places: dict[str, ModulePlace] = {}
-        self.nameless: list[str] = []
         for key in keys:
             if key not in shared:
                 self.places[key] = self._place(key)
-        self._shared = {key: self._place(key) for key in keys if key in shared}
         self._check_unique()
 
+    def _tokens_of(self, key: str) -> list[str]:
+        """The folders and the file name that place ``key``."""
+        recorded = self._recorded.get(key)
+        if not _is_path(key):
+            if recorded is None:
+                raise UnplacedVIError(
+                    f"The VI {key!r} has neither a file nor a path its caller "
+                    "recorded, so there is no module to import it from."
+                )
+            return _tokens(recorded)
+        if not os.path.isabs(key):
+            return _tokens(key)
+        if _inside(key, self._root):
+            return list(PurePosixPath(os.path.relpath(key, self._root)).parts)
+        if recorded is not None:
+            return _tokens(recorded)
+        for search_root in self._search_roots:
+            if _inside(key, search_root):
+                relative = PurePosixPath(os.path.relpath(key, search_root)).parts
+                return [Path(search_root).name, *relative]
+        shared_folder = os.path.commonpath([os.path.dirname(key), self._root])
+        relative = PurePosixPath(os.path.relpath(key, shared_folder)).parts
+        return [EXTERNAL_PACKAGE, *relative]
+
     def _place(self, key: str) -> ModulePlace:
-        tokens = _path_tokens(key)
+        *folders, name = self._tokens_of(key)
         try:
             node_type = self._graph.node_type(key)
         except KeyError:
             node_type = None
-        if tokens is None:
-            self.nameless.append(key)
-            return nameless_place(self._graph, key)
-        if os.path.isabs(key):
-            tokens = PurePosixPath(os.path.relpath(key, self._root)).parts
-        *folders, name = tokens
         stem = strip_vi_extension(name) if node_type in (None, NodeType.VI) else name
         return ModulePlace(
             tuple(module_part(f) for f in folders if f != "."), module_part(stem)
         )
 
-    def place_beside(self, key: str, sibling_key: str) -> ModulePlace:
-        """``key`` (a polymorphic wrapper with no file) in the package of the
-        variant ``sibling_key``."""
-        sibling = self.places.get(sibling_key) or self._shared[sibling_key]
+    def place_beside(self, key: str, sibling_keys: list[str]) -> ModulePlace:
+        """``key`` (a polymorphic wrapper with no file) in the package of the first
+        of its variants ``sibling_keys`` that can be placed."""
         stem = strip_vi_extension(self._graph.vi_display_name(key).split(":")[-1])
-        place = ModulePlace(sibling.packages, module_part(stem))
-        self.places[key] = place
-        return place
+        error: UnplacedVIError | None = None
+        for sibling in sibling_keys:
+            try:
+                packages = (self.places.get(sibling) or self._place(sibling)).packages
+            except UnplacedVIError as caught:
+                error = caught
+                continue
+            place = ModulePlace(packages, module_part(stem))
+            self.places[key] = place
+            return place
+        raise error or UnplacedVIError(f"The VI {key!r} has no variants to place.")
+
+    def place_of_name(self, name: str) -> ModulePlace:
+        """The place of a VI known only by its name, from the path a call records
+        for it."""
+        return self._place(name)
 
     def packages_of(self, key: str) -> tuple[str, ...]:
         """The packages that hold the file ``key`` (a folder, a library or a
         class file): where its members' modules are looked for."""
-        tokens = _path_tokens(key)
-        if tokens is None:
-            return (NAMELESS_PACKAGE,)
-        if os.path.isabs(key):
-            tokens = PurePosixPath(os.path.relpath(key, self._root)).parts
-        return tuple(module_part(f) for f in tokens[:-1] if f != ".")
+        return tuple(module_part(f) for f in self._tokens_of(key)[:-1] if f != ".")
 
     def _check_unique(self) -> None:
         owner: dict[tuple[str, ...], str] = {}

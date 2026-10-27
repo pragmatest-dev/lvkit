@@ -1,17 +1,20 @@
 """The generated package mirrors the project's folders: a VI's module path is its
-project-relative file path, each part put through one transform."""
+path below the project folder, each part put through one transform."""
 
 from __future__ import annotations
+
+from pathlib import Path
 
 import pytest
 
 from lvkit.codegen.ast_utils import module_part
 from lvkit.graph import InMemoryVIGraph
 from lvkit.module_layout import (
-    NAMELESS_PACKAGE,
     ModuleCollisionError,
     ModuleLayout,
     ModulePlace,
+    UnplacedVIError,
+    project_root,
 )
 
 
@@ -22,11 +25,24 @@ def _graph(*keys: str) -> InMemoryVIGraph:
     return graph
 
 
-def _layout(*keys: str, shared: frozenset[str] = frozenset()) -> ModuleLayout:
-    return ModuleLayout(_graph(*keys), list(keys), shared)
+def _layout(
+    *keys: str,
+    root: str = "/home/me/proj",
+    search_roots: tuple[str, ...] = (),
+    shared: frozenset[str] = frozenset(),
+    recorded: dict[str, str] | None = None,
+) -> ModuleLayout:
+    return ModuleLayout(
+        _graph(*keys),
+        list(keys),
+        Path(root),
+        [Path(r) for r in search_roots],
+        shared,
+        recorded or {},
+    )
 
 
-def test_modules_mirror_the_folders_below_the_common_project_folder() -> None:
+def test_modules_mirror_the_folders_below_the_project_folder() -> None:
     layout = _layout(
         "/home/me/proj/Classes/TestCase/run.vi",
         "/home/me/proj/Classes/TestSuite/run.vi",
@@ -41,53 +57,107 @@ def test_modules_mirror_the_folders_below_the_common_project_folder() -> None:
     assert layout.places["/home/me/proj/Support Files/1D Helper-X.vi"] == ModulePlace(
         ("support_files",), "var_1d_helper_x"
     )
-    assert layout.nameless == []
+
+
+def test_what_else_was_loaded_does_not_move_a_module() -> None:
+    vi = "/home/me/proj/a/x.vi"
+    alone = _layout(vi)
+    with_others = _layout(
+        vi,
+        "/home/me/other/deep/y.vi",
+        "/somewhere/else/z.vi",
+        search_roots=("/home/me/other",),
+    )
+    assert alone.places[vi] == with_others.places[vi] == ModulePlace(("a",), "x")
 
 
 def test_files_that_are_not_vis_keep_their_extension_in_the_module_name() -> None:
-    layout = _layout("/p/a/Data.vi", "/p/a/Data.ctl")
-    assert layout.places["/p/a/Data.vi"].module == "data"
-    assert layout.places["/p/a/Data.ctl"].module == "datactl"
+    layout = _layout("/home/me/proj/a/Data.vi", "/home/me/proj/a/Data.ctl")
+    assert layout.places["/home/me/proj/a/Data.vi"].module == "data"
+    assert layout.places["/home/me/proj/a/Data.ctl"].module == "datactl"
 
 
-def test_a_vi_with_a_recorded_path_is_placed_by_that_path() -> None:
-    layout = _layout("/p/a/x.vi", "<vilib>/Utility/error.llb/Clear Errors.vi")
-    assert layout.places["<vilib>/Utility/error.llb/Clear Errors.vi"] == ModulePlace(
+def test_a_file_outside_the_project_is_placed_by_the_path_its_caller_recorded() -> None:
+    key = "/lv/vi.lib/Utility/error.llb/Clear Errors.vi"
+    layout = _layout(
+        "/home/me/proj/a.vi",
+        key,
+        recorded={key: "<vilib>/Utility/error.llb/Clear Errors.vi"},
+    )
+    assert layout.places[key] == ModulePlace(
         ("vilib", "utility", "errorllb"), "clear_errors"
     )
-    assert layout.nameless == []
 
 
-def test_a_vi_with_neither_a_file_nor_a_recorded_path_is_counted() -> None:
-    layout = _layout("/p/a/x.vi", "Build Path__ogtk.vi")
-    assert layout.places["Build Path__ogtk.vi"] == ModulePlace(
-        (NAMELESS_PACKAGE,), "build_path__ogtk"
+def test_a_search_path_file_with_no_recorded_path_is_under_its_search_path() -> None:
+    layout = _layout(
+        "/home/me/proj/a.vi",
+        "/home/me/lib/Sub/b.vi",
+        search_roots=("/home/me/lib",),
     )
-    assert layout.nameless == ["Build Path__ogtk.vi"]
+    assert layout.places["/home/me/lib/Sub/b.vi"] == ModulePlace(("lib", "sub"), "b")
+
+
+def test_any_other_file_outside_the_project_is_under_external() -> None:
+    layout = _layout("/home/me/proj/a.vi", "/home/me/other/Deep/c.vi")
+    assert layout.places["/home/me/other/Deep/c.vi"] == ModulePlace(
+        ("external", "other", "deep"), "c"
+    )
+
+
+def test_a_vi_with_a_recorded_path_and_no_file_is_placed_by_it() -> None:
+    layout = _layout(
+        "/home/me/proj/a.vi",
+        "Clear Errors.vi",
+        recorded={"Clear Errors.vi": "<vilib>/Utility/error.llb/Clear Errors.vi"},
+    )
+    assert layout.places["Clear Errors.vi"] == ModulePlace(
+        ("vilib", "utility", "errorllb"), "clear_errors"
+    )
+
+
+def test_a_vi_with_no_file_and_no_recorded_path_stops_generation_naming_it() -> None:
+    with pytest.raises(UnplacedVIError, match="Build Path__ogtk.vi"):
+        _layout("/home/me/proj/a.vi", "Build Path__ogtk.vi")
 
 
 def test_polymorphic_variants_take_no_module_and_the_wrapper_goes_beside_one() -> None:
-    graph = _graph("/p/a/Wrap.vi", "/p/a/sub/Variant One.vi")
-    layout = ModuleLayout(
-        graph,
-        ["/p/a/Wrap.vi", "/p/a/sub/Variant One.vi"],
-        shared=frozenset({"/p/a/sub/Variant One.vi"}),
-    )
-    assert "/p/a/sub/Variant One.vi" not in layout.places
-    place = layout.place_beside("Family.vi", "/p/a/sub/Variant One.vi")
-    assert place == ModulePlace(("sub",), "family")
+    wrap, variant = "/home/me/proj/a/Wrap.vi", "/home/me/proj/a/sub/Variant One.vi"
+    layout = _layout(wrap, variant, shared=frozenset({variant}))
+    assert variant not in layout.places
+    place = layout.place_beside("Family.vi", [variant])
+    assert place == ModulePlace(("a", "sub"), "family")
 
 
 def test_two_files_that_transform_to_one_module_stop_generation_naming_both() -> None:
     with pytest.raises(ModuleCollisionError) as caught:
-        _layout("/p/Foo Bar/x.vi", "/p/foo_bar/x.vi")
-    assert "'/p/Foo Bar/x.vi'" in str(caught.value)
-    assert "'/p/foo_bar/x.vi'" in str(caught.value)
+        _layout("/home/me/proj/Foo Bar/x.vi", "/home/me/proj/foo_bar/x.vi")
+    assert "'/home/me/proj/Foo Bar/x.vi'" in str(caught.value)
+    assert "'/home/me/proj/foo_bar/x.vi'" in str(caught.value)
 
 
 def test_a_module_and_a_package_of_one_name_stop_generation() -> None:
     with pytest.raises(ModuleCollisionError, match="package of"):
-        _layout("/p/a.vi", "/p/a/b.vi")
+        _layout("/home/me/proj/a.vi", "/home/me/proj/a/b.vi")
+
+
+def test_the_project_is_the_nearest_folder_with_a_project_marker(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "A.lvproj").write_text("")
+    vi = tmp_path / "src" / "deep" / "x.vi"
+    vi.parent.mkdir(parents=True)
+    vi.write_text("")
+    assert project_root(vi) == tmp_path.resolve()
+    inner = tmp_path / "src" / ".git"
+    inner.mkdir()
+    assert project_root(vi) == (tmp_path / "src").resolve()
+
+
+def test_with_no_marker_the_project_is_the_vis_own_folder(tmp_path: Path) -> None:
+    vi = tmp_path / "x.vi"
+    vi.write_text("")
+    assert project_root(vi) == tmp_path.resolve()
 
 
 @pytest.mark.parametrize(

@@ -542,6 +542,31 @@ def _generate(tree: _Tree, tmp_path: Path, caller: str) -> Path:
     return out / caller
 
 
+def test_the_layout_does_not_depend_on_the_search_paths(
+    tree: _Tree, tmp_path: Path
+) -> None:
+    """A VI and the project VIs it calls land in the same modules whatever extra
+    search paths are given."""
+    layouts = []
+    for index, search_paths in enumerate(
+        ([tree.root], [tree.root, tree.root / "Util", tree.root / "twins"])
+    ):
+        result = generate_python(
+            tree.root / "caller_case.vi",
+            tmp_path / f"gen{index}",
+            search_paths=search_paths,
+        )
+        layouts.append(
+            {
+                Path(key).name: path.relative_to(result["output_dir"])
+                for key, path in result["vi_paths"].items()
+            }
+        )
+    assert layouts[0] == layouts[1]
+    assert layouts[0]["skip.vi"] == Path("testcase/skip.py")
+    assert layouts[0]["caller_case.vi"] == Path("caller_case.py")
+
+
 def _run(package_dir: Path, module: str) -> types.ModuleType:
     """Import a generated module as part of its package, with its siblings."""
     sys.path.insert(0, str(package_dir.parent))

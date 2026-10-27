@@ -560,6 +560,15 @@ class CodeGenContext:
                 value=value,
             )
 
+    def add_module_function(self, func_def: ast.FunctionDef) -> None:
+        """Register a module-level helper function, emitted above the VI function.
+        Idempotent by name."""
+        if not any(
+            isinstance(stmt, ast.FunctionDef) and stmt.name == func_def.name
+            for stmt in self.formula_helpers
+        ):
+            self.formula_helpers.append(func_def)
+
     @classmethod
     def from_graph(
         cls,

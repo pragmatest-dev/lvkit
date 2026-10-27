@@ -261,7 +261,7 @@ def generate_open(node: PrimitiveNode, ctx: CodeGenContext) -> CodeFragment:
 # It is ``ast_utils.module_part``; ``tests/test_vi_reference.py`` checks the two
 # agree.
 MODULE_PART_SOURCE = """\
-def {part}(name):
+def _module_part(name):
     name = "".join(
         c for c in name.lower().replace(" ", "_").replace("-", "_")
         if c.isalnum() or c == "_"
@@ -269,6 +269,15 @@ def {part}(name):
     if name and not (name[0].isalpha() or name[0] == "_"):
         return "var_" + name
     return name or "module"
+"""
+
+# A VI's function is its module name, with ``_`` after a keyword or builtin name.
+FUNCTION_NAME_SOURCE = """\
+def _function_name(stem):
+    name = _module_part(stem)
+    if keyword.iskeyword(name) or name in dir(builtins):
+        return name + "_"
+    return name
 """
 
 _IMPORT_BY_PATH = """\
@@ -280,7 +289,7 @@ while {parts}[0] == "..":
     {parts}.pop(0)
     {up} += 1
 {stem} = {parts}.pop()
-{package} = "." * ({up} + 1) + "".join({part}(p) + "." for p in {parts})
+{package} = "." * ({up} + 1) + "".join(_module_part(p) + "." for p in {parts})
 """
 
 _IMPORT_BY_NAME = """\
@@ -291,11 +300,8 @@ _IMPORT_BY_NAME = """\
 _IMPORT_MODULE = """\
 if {stem}.lower().endswith((".vi", ".vim", ".vit")):
     {stem} = {stem}.rsplit(".", 1)[0]
-{module} = importlib.import_module({package} + {part}({stem}), __package__)
-{function} = {part}({stem})
-if keyword.iskeyword({function}) or {function} in dir(builtins):
-    {function} += "_"
-{reference} = getattr({module}, {function})
+{module} = importlib.import_module({package} + _module_part({stem}), __package__)
+{reference} = getattr({module}, _function_name({stem}))
 """
 
 
@@ -321,19 +327,9 @@ def _generate_lookup(
     )
     names = {
         key: f"{reference_var}_{key}"
-        for key in (
-            "here",
-            "path",
-            "parts",
-            "up",
-            "stem",
-            "package",
-            "owner",
-            "module",
-            "function",
-        )
+        for key in ("here", "path", "parts", "up", "stem", "package", "owner", "module")
     }
-    names.update(part=f"{reference_var}_part", value=value, reference=reference_var)
+    names.update(value=value, reference=reference_var)
     if by_name:
         names["owners"] = _owners_table(node, ctx)
         locate = _IMPORT_BY_NAME
@@ -344,10 +340,11 @@ def _generate_lookup(
         ctx.add_import("import os")
     ctx.add_import("import keyword")
     ctx.add_import("import builtins")
-    source = MODULE_PART_SOURCE.format(part=names["part"]) + (
-        locate + _IMPORT_MODULE
-    ).format(**names)
-    statements = ast.parse(source).body
+    for helper in (MODULE_PART_SOURCE, FUNCTION_NAME_SOURCE):
+        (func_def,) = ast.parse(helper).body
+        assert isinstance(func_def, ast.FunctionDef)
+        ctx.add_module_function(func_def)
+    statements = ast.parse((locate + _IMPORT_MODULE).format(**names)).body
     bindings = {reference.id: reference_var} if reference is not None else {}
     return CodeFragment(statements=statements, bindings=bindings)
 

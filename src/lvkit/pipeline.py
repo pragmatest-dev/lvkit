@@ -30,7 +30,7 @@ from lvkit.codegen.type_module import build_type_module
 from lvkit.graph import AmbiguousVIReferenceError, InMemoryVIGraph
 from lvkit.graph.loading import LoadMode
 from lvkit.graph.node_kinds import NodeType
-from lvkit.module_layout import NAMELESS_PACKAGE, ModuleLayout, nameless_place
+from lvkit.module_layout import ModuleLayout, project_root
 from lvkit.project_store import find_project_store
 from lvkit.structure import parse_lvclass
 from lvkit.type_names import ROOT_CLASS, derive_python_name
@@ -133,18 +133,19 @@ def create_import_resolver(
         reference constant (which names its VI by name). A call of a project VI
         is never found this way -- it is found by its key, and a call that has
         none stops code generation first."""
-        names_graph: InMemoryVIGraph | None = graph
         qualified = vi_name
         if graph is not None:
             try:
                 qualified = graph.resolve_vi_name(vi_name) or vi_name
             except AmbiguousVIReferenceError:
-                names_graph = None
+                pass
         if qualified in vi_paths:
             return vi_paths[qualified]
         if vi_name in vi_paths:
             return vi_paths[vi_name]
-        place = nameless_place(names_graph, qualified)
+        if layout is None:
+            return output_dir / f"{to_module_name(qualified)}.py"
+        place = layout.place_of_name(qualified)
         return output_dir.joinpath(*place.packages) / f"{place.module}.py"
 
     def locate(subvi_name: str, callee_key: str | None) -> Path:
@@ -576,12 +577,13 @@ def generate_python(
         poly_variants.update(variants)
 
     # Every module lives at the project-relative path of its file.
-    layout = ModuleLayout(graph, order, shared=frozenset(poly_variants))
-    if layout.nameless:
-        print(
-            f"  {len(layout.nameless)} VIs have neither a file nor a recorded path"
-            f" and are placed in the {NAMELESS_PACKAGE} package"
-        )
+    layout = ModuleLayout(
+        graph,
+        order,
+        project_root(input_path),
+        search_path_list,
+        shared=frozenset(poly_variants),
+    )
     vi_paths: dict[str, Path] = {
         key: output_dir_resolved.joinpath(*place.packages) / f"{place.module}.py"
         for key, place in layout.places.items()
@@ -755,7 +757,7 @@ def {func_name}(*args, **kwargs) -> Any:
     for wrapper_name, variants in poly_groups.items():
         wrapper_path = vi_paths.get(wrapper_name)
         if not wrapper_path:
-            place = layout.place_beside(wrapper_name, variants[0])
+            place = layout.place_beside(wrapper_name, variants)
             wrapper_path = output_dir_resolved.joinpath(*place.packages) / (
                 f"{place.module}.py"
             )

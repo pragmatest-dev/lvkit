@@ -15,7 +15,6 @@ import sys
 import threading
 from collections.abc import Iterator
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -313,7 +312,7 @@ def test_open_vi_reference_of_a_computed_path_imports_the_module_at_run_time(
     assert "import importlib\n" in source
     assert "lvkit" not in source and "_vi_registry" not in source
     assert "os.path.relpath" in source and "importlib.import_module(" in source
-    assert "getattr(vi_reference_module, vi_reference_function)" in source
+    assert "getattr(vi_reference_module, _function_name(" in source
 
 
 def test_a_computed_path_opens_and_calls_the_vi_at_that_path(tmp_path: Path) -> None:
@@ -400,42 +399,26 @@ def test_a_reference_opened_by_a_computed_path_is_called_with_the_panes_names(
 
 def test_the_inline_name_transform_is_the_generators() -> None:
     namespace: dict[str, object] = {}
-    exec(  # noqa: S102
-        vi_reference.MODULE_PART_SOURCE.format(part="part"), namespace
-    )
+    exec(vi_reference.MODULE_PART_SOURCE, namespace)  # noqa: S102
     for name in AWKWARD_NAMES:
-        assert namespace["part"](name) == module_part(name)  # type: ignore[operator]
+        assert namespace["_module_part"](name) == module_part(name)  # type: ignore[operator]
 
 
 def test_the_inline_function_name_is_the_generators() -> None:
-    class Module:
-        def __init__(self) -> None:
-            self.asked: list[str] = []
-
-        def __getattr__(self, name: str) -> int:
-            self.asked.append(name)
-            return 1
-
+    namespace: dict[str, object] = {"keyword": keyword, "builtins": builtins}
+    exec(vi_reference.MODULE_PART_SOURCE, namespace)  # noqa: S102
+    exec(vi_reference.FUNCTION_NAME_SOURCE, namespace)  # noqa: S102
     for stem in ("id", "str", "Run Test", "1D Test", "class", "List", "a-b", "Foo.llb"):
-        module = Module()
-        namespace: dict[str, object] = {
-            "importlib": SimpleNamespace(import_module=lambda *_: module),
-            "keyword": keyword,
-            "builtins": builtins,
-            "__package__": "pkg",
-        }
-        source = vi_reference.MODULE_PART_SOURCE.format(part="part") + (
-            vi_reference._IMPORT_MODULE.format(  # noqa: SLF001
-                stem="stem",
-                package="'.'",
-                module="module",
-                function="function",
-                reference="reference",
-                part="part",
-            )
-        )
-        exec(f"stem = {stem!r}\n{source}", namespace)  # noqa: S102
-        assert module.asked == [to_function_name(f"{stem}.vi")]
+        assert namespace["_function_name"](stem) == to_function_name(f"{stem}.vi")  # type: ignore[operator]
+
+
+def test_the_name_helpers_are_defined_once_for_the_module(tmp_path: Path) -> None:
+    loaded = _computed(tmp_path, _PATH_TYPE, nodes=(d.open_vi_reference(80),))
+    d.add_control(loaded, "second", _PATH_TYPE, 83, uid="second")
+    source = _source(loaded)
+    assert source.count("def _module_part(") == 1
+    assert source.count("def _function_name(") == 1
+    assert source.count("importlib.import_module(") == 2
 
 
 def test_open_vi_reference_with_no_path_says_so(tmp_path: Path) -> None:
