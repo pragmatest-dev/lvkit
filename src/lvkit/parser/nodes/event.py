@@ -309,10 +309,10 @@ def _format_event_label(
 ) -> str:
     """Reconstruct frame ``idx``'s display label from its ``EventSpec``
     entries, in saved order: ``[N]`` then each event's part
-    (``_format_event_source``), joined by ``; ``. For a frame of one event this
-    is LabVIEW's own displayed-frame format (``[N] "<Control>": <EventType>``)
-    exactly."""
-    sources = "; ".join(
+    (``_format_event_source``), joined by ``, `` as a case frame joins its
+    values. For a frame of one event this is LabVIEW's own displayed-frame
+    format (``[N] "<Control>": <EventType>``) exactly."""
+    sources = ", ".join(
         source for spec in events if (source := _format_event_source(spec, fp_root))
     )
     return f"[{idx}] {sources}" if sources else f"[{idx}]"

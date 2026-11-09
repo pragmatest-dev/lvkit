@@ -263,7 +263,7 @@ class TestEventSpecReconstruction:
         es = extract_event_structures(root, fp_path)[0]
         assert es.frames[0].event_label == "[0] Timeout"
         assert es.frames[1].event_label == (
-            '[1] "Start": Value Change; "Stop": Value Change'
+            '[1] "Start": Value Change, "Stop": Value Change'
         )
 
     def test_no_fp_heap_omits_unresolvable_control(self):
