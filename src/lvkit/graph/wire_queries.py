@@ -22,6 +22,7 @@ from ..models import (
     TerminalDirection,
     TunnelTerminal,
 )
+from ..vi_files import is_malleable_vi_file
 from .models import (
     AnyGraphNode,
     ConstantNode,
@@ -117,7 +118,9 @@ class WireQueriesMixin:
         call's input, the called VI is not loaded or it has no control there.
 
         A call to a VI with an adapt-to-type input records the caller's own type
-        on the terminal; the control is the type the called VI declares."""
+        on the terminal; the control is the type the called VI declares. A
+        malleable VI (``.vim``) declares none: it adapts to the type of what the
+        caller wires, so a call of one has no control here."""
         term = self.get_terminal(terminal_id)
         if (
             term is None
@@ -129,7 +132,7 @@ class WireQueriesMixin:
         if not isinstance(call, VINode) or call.id == call.vi_path:
             return None
         key = self.loaded_callee_key(call)
-        if key is None:
+        if key is None or is_malleable_vi_file(key):
             return None
         return next(
             (
