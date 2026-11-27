@@ -38,7 +38,11 @@ type input."
 the catalog lists ``TypeError`` as code 91, so it is the node's error out
 (``native_failure``) and ``data`` its type's default.
 
-A data type that is a variant takes the variant as it is; one whose Python type is
+A data type that is a variant takes the variant as it is when nothing is wired to
+``type``; with a value wired there, the data type is that value's, decided when the
+code runs (``to_type_of``, ``variant_type_of.py``: a Variant value gives the variant
+as it is, any other the variant's value in the value's shape, as in a malleable VI,
+whose type arrives with the caller's value); one whose Python type is
 ``Any`` and has no code takes the variant's value. Which terminal is which is the
 catalog entry's, by position, in the node's own numbering (LabVIEW versions number
 this node two ways, ``primitive_resolver.terminal_sets``): the second input is
@@ -73,18 +77,16 @@ from ...errors import TerminalNotOnCall
 from ...fragment import CodeFragment
 from ...import_resolver import ImportResolver
 from ...type_fields import annotation_imports
+from ...variant_type_of import INCOMPATIBLE_VARIANT_MESSAGE
 from ...variant_values import is_variant_type, variant_input
 from ...variants_module import lv_type_code_and_name
 from . import register_op_fragment
 
-INCOMPATIBLE_VARIANT_MESSAGE = (
-    "The data type of the variant is not compatible with the data type wired to "
-    "the type input."
-)
 _SOURCE = "Variant To Data"
 # The catalog's terminals by position, in each direction: error in, variant,
 # type / error out, data.
 _VARIANT_POSITION = 1
+_TYPE_POSITION = 2
 _DATA_POSITION = 1
 
 
@@ -313,6 +315,35 @@ def _array_of_variants(
     return CodeFragment(statements=statements, bindings={data.id: variable})
 
 
+def _type_value(ctx: CodeGenContext, node: PrimitiveNode) -> str | None:
+    """The expression of the value wired to ``type``; None when it is unwired."""
+    terminal = _node_terminal(
+        node, _catalog_terminal(ctx, node, TerminalDirection.INPUT, _TYPE_POSITION)
+    )
+    if terminal is None or not ctx.is_wired(terminal.id):
+        return None
+    return ctx.wired_input(terminal.id, node)
+
+
+def _data_of_sample_type(
+    ctx: CodeGenContext,
+    node: PrimitiveNode,
+    data: Terminal,
+    value: str,
+    sample: str,
+) -> CodeFragment:
+    """Variant To Data whose ``type`` is saved as a Variant: the data type is the
+    shape of the value that arrives there when the code runs (``to_type_of`` of the
+    ``variants`` module; a malleable VI's type arrives with the caller's value)."""
+    ctx.import_variant("to_type_of")
+    variable = ctx.make_output_var("data", node.id, terminal_id=data.id)
+    call = parse_expr(f"to_type_of({value}, {sample})")
+    return CodeFragment(
+        statements=[build_assign(variable, call)],
+        bindings={data.id: variable},
+    )
+
+
 @register_op_fragment("VARIANT_TO_DATA")
 def variant_to_data(node: PrimitiveNode, ctx: CodeGenContext) -> CodeFragment | None:
     variant_entry = _catalog_terminal(
@@ -349,7 +380,10 @@ def variant_to_data(node: PrimitiveNode, ctx: CodeGenContext) -> CodeFragment | 
         )
     lv_type = data.lv_type
     if lv_type is None or is_variant_type(lv_type):
-        return CodeFragment(bindings={data.id: value})
+        sample = _type_value(ctx, node)
+        if sample is None or not data_wired:
+            return CodeFragment(bindings={data.id: value})
+        return _data_of_sample_type(ctx, node, data, value, sample)
     if _is_array_of_variants(lv_type):
         return _array_of_variants(ctx, node, data, data_wired, value)
     convert = _numeric_conversion(lv_type)

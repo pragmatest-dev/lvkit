@@ -27,6 +27,7 @@ from lvkit.models import ClusterField, LVType, LVTypeKind
 from .flat_reader import flat_reader_source
 from .flat_writer import flat_writer_source
 from .type_reader import type_reader_source
+from .variant_type_of import variant_type_of_source
 
 VARIANTS_MODULE_NAME = "variants"
 VARIANT_NAME = "Variant"
@@ -193,6 +194,8 @@ import importlib
 import math
 import struct
 from dataclasses import dataclass, field
+from dataclasses import fields as dataclass_fields
+from dataclasses import is_dataclass
 from datetime import UTC
 from typing import Any
 
@@ -280,6 +283,7 @@ def _module_source() -> str:
         + type_reader_source(_scalar_constants_by_code())
         + flat_reader_source()
         + flat_writer_source()
+        + variant_type_of_source()
     )
 
 
