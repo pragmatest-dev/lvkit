@@ -700,7 +700,9 @@ const PHASES = [
 ];
 // The raw status string is a match key + a log line; the panel/loader show the plain label.
 function status(m) { log(m); const p = PHASES.find(p => p.re.test(m)); const label = p ? p.label : String(m); S.textContent = label; api.postMessage({ type: "progress", label, pct: p ? p.pct : null }); }
-let pyodide = null, renderFn = null, diffFn = null, depsFn = null, probeFn = null;
+let pyodide = null, renderFn = null, diffFn = null, depsFn = null, probeFn = null, trimFn = null;
+// After each job, bring the in-memory cache back under its cap.
+function trimCache() { try { trimFn(); } catch (e) { log("cache trim failed — " + (e && e.message ? e.message : e)); } }
 function u8(b64) { const bin = atob(b64); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; }
 function writeFile(pth, data) { const dir = pth.slice(0, pth.lastIndexOf("/")); if (dir) pyodide.FS.mkdirTree(dir); pyodide.FS.writeFile(pth, data); }
 const WHEELS = ${JSON.stringify(wheelUrls)};
@@ -718,8 +720,17 @@ async function boot() {
 import json
 import os
 os.environ["LVKIT_CACHE_DIR"] = "/tmp/lvkitcache"
+# The cache lives in memory and grows with every distinct VI opened: cap it
+# (least recently used out), and trim after each job (_trim below).
+os.environ["LVKIT_CACHE_MAX_MB"] = "256"
 from pathlib import Path
 from lvkit import __version__
+try:
+    from lvkit.cache_trim import trim_cache
+except ImportError:
+    # The wheel this extension pins (LVKIT_WHEEL) can predate the size cap.
+    def trim_cache():
+        return 0
 from lvkit.graph import InMemoryVIGraph
 from lvkit.load_mode import LoadMode
 from lvkit.output_cache import (
@@ -806,6 +817,7 @@ def _deps(vi_path):
     diffFn = pyodide.globals.get("_diff");
     depsFn = pyodide.globals.get("_deps");
     probeFn = pyodide.globals.get("_probe");
+    trimFn = pyodide.globals.get("trim_cache");
     status("ready");
     S.textContent = "LVKit runs here in the background to draw your VIs. You can hide this panel — it keeps working.";
     api.postMessage({ type: "engineReady" });
@@ -825,11 +837,13 @@ window.addEventListener("message", ev => {
       for (const f of (m.files || [])) { writeFile("/proj/" + f.rel, u8(f.b64)); }
       const html = renderFn("/proj/" + m.renderRel);
       log("rendered via wasm in " + (performance.now() - t0).toFixed(0) + " ms");
+      trimCache();
       api.postMessage({ type: "result", id: m.id, html });
     } else if (m.type === "diff") {
       const t0 = performance.now();
       const html = diffFn(u8(m.beforeB64), u8(m.afterB64), m.beforeRef || "", m.afterRef || "", m.ext || ".vi", m.originalRel || "");
       log("diffed via wasm in " + (performance.now() - t0).toFixed(0) + " ms");
+      trimCache();
       api.postMessage({ type: "result", id: m.id, html });
     } else if (m.type === "probe") {
       // Cache probe before any staging (see the open flow): write just the
@@ -859,6 +873,7 @@ window.addEventListener("message", ev => {
       } catch (e) {
         log("deps failed for " + m.renderRel + " — " + (e && e.message ? e.message : e));
       }
+      trimCache();
       api.postMessage({ type: "result", id: m.id, html: deps });
     }
   } catch (e) { api.postMessage({ type: "jobError", id: m.id, error: String(e && e.message ? e.message : e) }); }

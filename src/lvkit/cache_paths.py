@@ -332,6 +332,17 @@ def classify(
     return cache / "adhoc" / kind / fp / _vi_slot(resolved), resolved.name, "adhoc"
 
 
+def fp_dirs(root: Path) -> list[Path]:
+    """Every per-build ``<fp>`` dir under the cache ``root``: owned VIs at
+    ``<ns>/<slug>/<kind>/<fp>``, library VIs one level deeper, adhoc at
+    ``adhoc/<kind>/<fp>``."""
+    return (
+        list((root / "projects").glob("*/*/*"))
+        + list((root / "shared").glob("*/*/*/*"))
+        + list((root / "adhoc").glob("*/*"))
+    )
+
+
 def cache_target(vi_path: Path, kind: str, roots: LibraryRoots) -> Path:
     """The per-VI cache directory for ``vi_path`` and ``kind`` (created)."""
     target, _, _ = classify(vi_path, kind, roots)
