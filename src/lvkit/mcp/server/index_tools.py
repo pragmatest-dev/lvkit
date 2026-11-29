@@ -17,7 +17,6 @@ project-wide questions over it — ``list_projects``, ``index``, ``query``,
 
 from __future__ import annotations
 
-import asyncio
 import time
 from dataclasses import asdict
 from pathlib import Path
@@ -31,11 +30,12 @@ from ...index.build import sync_index
 from ...index.model import VIFacts
 from ...index.project import resolve_project_files
 from ...index.store import db_path as store_db_path
-from ...run_report import Problem
+from ...run_report import Problem, ProblemStage
 from ._compat import Context
 from .app import mcp
 from .problems import new_run, with_problems
 from .roots import _client_roots
+from .tool_work import run_tool_work
 from .vi_tools import _build
 
 # Per-project facts cache: {(resolved project_root str, library folders key) ->
@@ -121,6 +121,51 @@ async def list_projects(ctx: Context | None = None) -> dict[str, Any]:
     }
 
 
+def _index_work(
+    project: str,
+    refresh: bool,
+    vilib: str | list[str] | None,
+    userlib: str | list[str] | None,
+    instrlib: str | list[str] | None,
+    search_path: list[str] | None,
+    no_auto_vilib: bool,
+) -> dict[str, Any]:
+    start = time.monotonic()
+    root, vi_paths, ctl_paths = resolve_project_files(Path(project))
+    _require_vis(root, vi_paths)
+    run = new_run(root)
+    build = _build(vilib, userlib, instrlib, search_path, None, no_auto_vilib)
+    done = sync_index(
+        root, vi_paths, ctl_paths, rebuild=not refresh, run=run, build=build
+    )
+    key = _cache_key(root, build)
+    _indexes[key] = done.facts
+    _index_problems[key] = run.report().problems
+    ms = round((time.monotonic() - start) * 1000)
+    if done.refresh is not None:
+        return with_problems(
+            {
+                "project_root": str(root),
+                "rebuilt": len(done.refresh.rebuilt),
+                "deleted": len(done.refresh.deleted),
+                "total": done.refresh.total,
+                "controls": done.controls.controls,
+                "ms": ms,
+            },
+            run,
+        )
+    return with_problems(
+        {
+            "project_root": str(root),
+            "vis": len(done.facts),
+            "controls": done.controls.controls,
+            "loaded_alone": done.loaded_alone,
+            "ms": ms,
+        },
+        run,
+    )
+
+
 @mcp.tool()
 async def index(
     project: str | None = None,
@@ -130,6 +175,7 @@ async def index(
     instrlib: str | list[str] | None = None,
     search_path: list[str] | None = None,
     no_auto_vilib: bool = False,
+    timeout: float | None = None,
     ctx: Context | None = None,
 ) -> dict[str, Any]:
     """Build or refresh the code-understanding index for a whole VI repo.
@@ -157,47 +203,43 @@ async def index(
     the VI search path, or have a dependency that is not found.
     ``no_auto_vilib`` turns off finding a locally installed LabVIEW's
     vi.lib/user.lib/instr.lib when ``vilib`` is not given (for
-    reproducible, machine-independent runs).
+    reproducible, machine-independent runs). ``timeout`` is the seconds the call may
+    run before it is stopped and reported as a problem (default 120, or the
+    environment variable ``LVKIT_MCP_TIMEOUT_S``; 0 = no limit).
     """
     project = await _facade._resolve_project(project, ctx)
+    return await run_tool_work(
+        _index_work,
+        (
+            project,
+            refresh,
+            vilib,
+            userlib,
+            instrlib,
+            search_path,
+            no_auto_vilib,
+        ),
+        timeout=timeout,
+        path=project,
+        stage=ProblemStage.INDEX,
+        doing="indexing",
+    )
 
-    def _work() -> dict[str, Any]:
-        start = time.monotonic()
-        root, vi_paths, ctl_paths = resolve_project_files(Path(project))
-        _require_vis(root, vi_paths)
-        run = new_run(root)
-        build = _build(vilib, userlib, instrlib, search_path, None, no_auto_vilib)
-        done = sync_index(
-            root, vi_paths, ctl_paths, rebuild=not refresh, run=run, build=build
-        )
-        key = _cache_key(root, build)
-        _indexes[key] = done.facts
-        _index_problems[key] = run.report().problems
-        ms = round((time.monotonic() - start) * 1000)
-        if done.refresh is not None:
-            return with_problems(
-                {
-                    "project_root": str(root),
-                    "rebuilt": len(done.refresh.rebuilt),
-                    "deleted": len(done.refresh.deleted),
-                    "total": done.refresh.total,
-                    "controls": done.controls.controls,
-                    "ms": ms,
-                },
-                run,
-            )
-        return with_problems(
-            {
-                "project_root": str(root),
-                "vis": len(done.facts),
-                "controls": done.controls.controls,
-                "loaded_alone": done.loaded_alone,
-                "ms": ms,
-            },
-            run,
-        )
 
-    return await asyncio.to_thread(_work)
+def _query_work(
+    sql: str,
+    project: str,
+    vilib: str | list[str] | None,
+    userlib: str | list[str] | None,
+    instrlib: str | list[str] | None,
+    search_path: list[str] | None,
+    no_auto_vilib: bool,
+) -> dict[str, Any]:
+    build = _build(vilib, userlib, instrlib, search_path, None, no_auto_vilib)
+    root, _ = _get_index(project, build=build)
+    run = new_run(root)
+    run.take(_index_problems.get(_cache_key(root, build), ()), announce=False)
+    return with_problems(asdict(isql.run_query(root, sql)), run)
 
 
 @mcp.tool()
@@ -209,6 +251,7 @@ async def query(
     instrlib: str | list[str] | None = None,
     search_path: list[str] | None = None,
     no_auto_vilib: bool = False,
+    timeout: float | None = None,
     ctx: Context | None = None,
 ) -> dict[str, Any]:
     """Read a LabVIEW project's structure — classes & inheritance, terminals,
@@ -251,18 +294,27 @@ async def query(
     dependency that is not found.
     ``no_auto_vilib`` turns off finding a locally installed LabVIEW's
     vi.lib/user.lib/instr.lib when ``vilib`` is not given (for
-    reproducible, machine-independent runs).
+    reproducible, machine-independent runs). ``timeout`` is the seconds the call may
+    run before it is stopped and reported as a problem (default 120, or the
+    environment variable ``LVKIT_MCP_TIMEOUT_S``; 0 = no limit).
     """
     project = await _facade._resolve_project(project, ctx)
-
-    def _work() -> dict[str, Any]:
-        build = _build(vilib, userlib, instrlib, search_path, None, no_auto_vilib)
-        root, _ = _get_index(project, build=build)
-        run = new_run(root)
-        run.take(_index_problems.get(_cache_key(root, build), ()), announce=False)
-        return with_problems(asdict(isql.run_query(root, sql)), run)
-
-    return await asyncio.to_thread(_work)
+    return await run_tool_work(
+        _query_work,
+        (
+            sql,
+            project,
+            vilib,
+            userlib,
+            instrlib,
+            search_path,
+            no_auto_vilib,
+        ),
+        timeout=timeout,
+        path=project,
+        stage=ProblemStage.INDEX,
+        doing="querying",
+    )
 
 
 @mcp.tool()

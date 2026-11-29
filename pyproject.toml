@@ -134,6 +134,7 @@ addopts = "-n auto --dist loadgroup -m 'not slow'"
 markers = [
     "needs_samples: test reads the local-only sample VI corpus (.lvkit/cache/samples). Auto-skipped when the corpus is absent; pull it with scripts/pull_samples.sh.",
     "cold_cache: corpus test that needs an empty cache of its own instead of the cache its worker's corpus tests share (it checks extraction, index or cache behaviour).",
+    "mcp_worker: MCP tool test that runs the tool work in the real worker process (the others run it in the test process so they can patch it).",
     "slow: full-corpus acceptance/integration test (e.g. indexing the whole sample set); excluded from the default run, opt in with `-m slow`.",
     "functional: generates a corpus VI, EXECUTES the generated Python, and asserts its real output matches the VI's logic. Run/skip as a block with `-m functional` / `-m 'not functional'`.",
 ]

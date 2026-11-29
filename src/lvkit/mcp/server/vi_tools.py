@@ -16,7 +16,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import functools
 from collections.abc import Iterable
 from pathlib import Path
@@ -52,6 +51,7 @@ from ._compat import Context
 from .app import mcp
 from .problems import new_run, stopped_on, with_problems
 from .resolvers import project_store_for
+from .tool_work import run_tool_work
 
 _FORMATS = ("json", "lvnet")
 
@@ -166,6 +166,39 @@ def _load_one(
     return graph, vi_name
 
 
+def _read_vi_work(
+    vi_path: str,
+    vilib: str | list[str] | None,
+    userlib: str | list[str] | None,
+    instrlib: str | list[str] | None,
+    search_path: list[str] | None,
+    format: str,
+    verbose: bool,
+    no_auto_vilib: bool,
+) -> dict[str, Any]:
+    run = new_run(vi_path)
+    try:
+        build = _build(vilib, userlib, instrlib, search_path, None, no_auto_vilib)
+        graph, vi_name = _load_one(vi_path, build, run)
+        module = build_netlist_from_graph(graph, vi_name)
+    except FileNotFoundError:
+        raise
+    except Exception as exc:
+        return stopped_on(run, vi_path, ProblemStage.DESCRIBE, exc)
+    if format == "lvnet":
+        return with_problems(
+            {
+                "lvnet": render_lvnet(
+                    module,
+                    display_name=graph.vi_display_name(vi_name),
+                    verbose=verbose,
+                )
+            },
+            run,
+        )
+    return with_problems(netlist_to_dict(module, verbose=verbose), run)
+
+
 @mcp.tool()
 async def read_vi(
     vi_path: str,
@@ -176,6 +209,7 @@ async def read_vi(
     format: str = "json",
     verbose: bool = False,
     no_auto_vilib: bool = False,
+    timeout: float | None = None,
     ctx: Context | None = None,
 ) -> dict[str, Any]:
     """READ one VI in full — its structure as the canonical **netlist IR**
@@ -208,7 +242,9 @@ async def read_vi(
     from (each dependency is found only at the path its caller records).
     ``no_auto_vilib`` turns off finding a locally installed LabVIEW's
     vi.lib/user.lib/instr.lib when ``vilib`` is not given (for
-    reproducible, machine-independent runs).
+    reproducible, machine-independent runs). ``timeout`` is the seconds the call may
+    run before it is stopped and reported as a problem (default 120, or the
+    environment variable ``LVKIT_MCP_TIMEOUT_S``; 0 = no limit).
 
     ``format`` picks the surface: ``"json"`` (default, unchanged when
     ``verbose=False``) returns the structured IR dict above; ``verbose=True``
@@ -224,31 +260,57 @@ async def read_vi(
     interface plus a trailing ``types :`` appendix (type-rehydratable)."""
     _check_format(format)
     vi_path = await _target(vi_path, ctx, vilib, userlib, instrlib, no_auto_vilib)
+    return await run_tool_work(
+        _read_vi_work,
+        (
+            vi_path,
+            vilib,
+            userlib,
+            instrlib,
+            search_path,
+            format,
+            verbose,
+            no_auto_vilib,
+        ),
+        timeout=timeout,
+        path=vi_path,
+        stage=ProblemStage.DESCRIBE,
+        doing="reading",
+    )
 
-    def _work() -> dict[str, Any]:
-        run = new_run(vi_path)
-        try:
-            build = _build(vilib, userlib, instrlib, search_path, None, no_auto_vilib)
-            graph, vi_name = _load_one(vi_path, build, run)
-            module = build_netlist_from_graph(graph, vi_name)
-        except FileNotFoundError:
-            raise
-        except Exception as exc:
-            return stopped_on(run, vi_path, ProblemStage.DESCRIBE, exc)
-        if format == "lvnet":
-            return with_problems(
-                {
-                    "lvnet": render_lvnet(
-                        module,
-                        display_name=graph.vi_display_name(vi_name),
-                        verbose=verbose,
-                    )
-                },
-                run,
-            )
-        return with_problems(netlist_to_dict(module, verbose=verbose), run)
 
-    return await asyncio.to_thread(_work)
+def _read_ctl_work(
+    ctl_path: str,
+    vilib: str | list[str] | None,
+    userlib: str | list[str] | None,
+    instrlib: str | list[str] | None,
+    search_path: list[str] | None,
+    format: str,
+    verbose: bool,
+    no_auto_vilib: bool,
+) -> dict[str, Any]:
+    p = Path(ctl_path).resolve()
+    if not p.exists():
+        raise FileNotFoundError(f"Control not found: {ctl_path}")
+    run = new_run(p)
+    build = _build(vilib, userlib, instrlib, search_path, None, no_auto_vilib)
+    try:
+        graph, key = load_ctl_by_path(
+            p,
+            graph=run.new_graph(),
+            vilib_root=build.vilib_root,
+            userlib_root=build.userlib_root,
+            instrlib_root=build.instrlib_root,
+            search_path=build.search_path,
+        )
+        info = graph.get_typedef(key)
+    except Exception as exc:
+        return stopped_on(run, p, ProblemStage.DESCRIBE, exc)
+    if format == "lvnet":
+        return with_problems(
+            {"lvnet": render_lvnet_typedef(info, verbose=verbose)}, run
+        )
+    return with_problems(typedef_to_dict(info, verbose=verbose), run)
 
 
 @mcp.tool()
@@ -261,6 +323,7 @@ async def read_ctl(
     format: str = "json",
     verbose: bool = False,
     no_auto_vilib: bool = False,
+    timeout: float | None = None,
     ctx: Context | None = None,
 ) -> dict[str, Any]:
     """READ one ``.ctl`` typedef / custom control in full — its structure as
@@ -286,35 +349,97 @@ async def read_ctl(
     dependency is found only at the path its caller records).
     ``no_auto_vilib`` turns off finding a locally installed LabVIEW's
     vi.lib/user.lib/instr.lib when ``vilib`` is not given (for
-    reproducible, machine-independent runs)."""
+    reproducible, machine-independent runs). ``timeout`` is the seconds the call may
+    run before it is stopped and reported as a problem (default 120, or the
+    environment variable ``LVKIT_MCP_TIMEOUT_S``; 0 = no limit)."""
     _check_format(format)
     ctl_path = await _target(ctl_path, ctx, vilib, userlib, instrlib, no_auto_vilib)
+    return await run_tool_work(
+        _read_ctl_work,
+        (
+            ctl_path,
+            vilib,
+            userlib,
+            instrlib,
+            search_path,
+            format,
+            verbose,
+            no_auto_vilib,
+        ),
+        timeout=timeout,
+        path=ctl_path,
+        stage=ProblemStage.DESCRIBE,
+        doing="reading",
+    )
 
-    def _work() -> dict[str, Any]:
-        p = Path(ctl_path).resolve()
-        if not p.exists():
-            raise FileNotFoundError(f"Control not found: {ctl_path}")
-        run = new_run(p)
-        build = _build(vilib, userlib, instrlib, search_path, None, no_auto_vilib)
+
+def _render_work(
+    vi_path: str,
+    vilib: str | list[str] | None,
+    userlib: str | list[str] | None,
+    instrlib: str | list[str] | None,
+    search_path: list[str] | None,
+    view: str,
+    no_auto_vilib: bool,
+) -> dict[str, Any]:
+    p = Path(vi_path).resolve()
+    if not file_is_present(p):
+        raise FileNotFoundError(f"File not found: {vi_path}")
+    views = views_for(p, view)
+    store = project_store_for(p)
+    build = _build(vilib, userlib, instrlib, search_path, store, no_auto_vilib)
+    roots = build.library_roots()
+    # Shared cached core: look up, and only on a miss build + refresh the slot.
+    # "auto" theme so the viewer's live light/dark toggle can re-theme it.
+    run = new_run(p, store)
+    bodies: dict[RenderView, str] = {}
+    for picture in views:
+        opts = render_options_tag("html", "auto", None, build, view=picture)
         try:
-            graph, key = load_ctl_by_path(
+            built = cached_render(
                 p,
-                graph=run.new_graph(),
-                vilib_root=build.vilib_root,
-                userlib_root=build.userlib_root,
-                instrlib_root=build.instrlib_root,
-                search_path=build.search_path,
+                fmt="html",
+                options=opts,
+                version=__version__,
+                roots=roots,
+                theme_mode="auto",
+                run_settings=run.settings,
+                view=picture,
+                **build.build_kwargs(),
             )
-            info = graph.get_typedef(key)
         except Exception as exc:
-            return stopped_on(run, p, ProblemStage.DESCRIBE, exc)
-        if format == "lvnet":
-            return with_problems(
-                {"lvnet": render_lvnet_typedef(info, verbose=verbose)}, run
-            )
-        return with_problems(typedef_to_dict(info, verbose=verbose), run)
-
-    return await asyncio.to_thread(_work)
+            return stopped_on(run, p, ProblemStage.RENDER, exc)
+        if built is None:
+            return stopped_on(run, p, ProblemStage.RENDER, declined(p))
+        bodies[picture] = built.body
+        run.take(built.problems, announce=False)
+    shown = views[0]
+    html = bodies[shown]
+    # vi_name/vi_path identify the INPUT (#114: a tool result read apart
+    # from the call that produced it -- several render/diff calls run
+    # concurrently, not serialized -- had no way to say which VI it was
+    # for). The qualified name (not a bare filename, which collides across
+    # LabVIEW dynamic dispatch's many same-named "run.vi"s) comes from
+    # read_render_identity's cache-meta read -- the MISS that just built
+    # `html` above already had the graph in hand and stored its name
+    # alongside the body, so this is a cheap metadata read, never a second
+    # graph load, on either a hit or a miss. Only an old slot written
+    # before this field existed falls back to the bare filename.
+    name = read_render_identity(p, "html", roots, shown) or p.name
+    result: dict[str, Any] = {
+        "render_path": str(render_slot(p, "html", roots, shown)),
+        "bytes": len(html),
+        "vi_name": name,
+        "vi_path": str(p),
+    }
+    if len(views) > 1:
+        result["render_paths"] = {
+            "block_diagram": str(
+                render_slot(p, "html", roots, RenderView.BLOCK_DIAGRAM)
+            ),
+            "front_panel": str(render_slot(p, "html", roots, RenderView.FRONT_PANEL)),
+        }
+    return with_problems(result, run)
 
 
 @mcp.tool()
@@ -326,6 +451,7 @@ async def render(
     search_path: list[str] | None = None,
     view: str = "block-diagram",
     no_auto_vilib: bool = False,
+    timeout: float | None = None,
     ctx: Context | None = None,
 ) -> dict[str, Any]:
     """Render one VI's **block diagram**, its **front panel**, or both — or a
@@ -363,73 +489,79 @@ async def render(
     dependency is found only at the path its caller records).
     ``no_auto_vilib`` turns off finding a locally installed LabVIEW's
     vi.lib/user.lib/instr.lib when ``vilib`` is not given (for
-    reproducible, machine-independent runs).
+    reproducible, machine-independent runs). ``timeout`` is the seconds the call may
+    run before it is stopped and reported as a problem (default 120, or the
+    environment variable ``LVKIT_MCP_TIMEOUT_S``; 0 = no limit).
     """
     vi_path = await _target(vi_path, ctx, vilib, userlib, instrlib, no_auto_vilib)
+    return await run_tool_work(
+        _render_work,
+        (
+            vi_path,
+            vilib,
+            userlib,
+            instrlib,
+            search_path,
+            view,
+            no_auto_vilib,
+        ),
+        timeout=timeout,
+        path=vi_path,
+        stage=ProblemStage.RENDER,
+        doing="rendering",
+    )
 
-    def _work() -> dict[str, Any]:
-        p = Path(vi_path).resolve()
+
+def _diff_work(
+    before_vi: str,
+    after_vi: str,
+    vilib: str | list[str] | None,
+    userlib: str | list[str] | None,
+    instrlib: str | list[str] | None,
+    search_path: list[str] | None,
+    no_auto_vilib: bool,
+) -> dict[str, Any]:
+    pa, pb = Path(before_vi).resolve(), Path(after_vi).resolve()
+    for p in (pa, pb):
         if not file_is_present(p):
-            raise FileNotFoundError(f"File not found: {vi_path}")
-        views = views_for(p, view)
-        store = project_store_for(p)
-        build = _build(vilib, userlib, instrlib, search_path, store, no_auto_vilib)
-        roots = build.library_roots()
-        # Shared cached core: look up, and only on a miss build + refresh the slot.
-        # "auto" theme so the viewer's live light/dark toggle can re-theme it.
-        run = new_run(p, store)
-        bodies: dict[RenderView, str] = {}
-        for picture in views:
-            opts = render_options_tag("html", "auto", None, build, view=picture)
-            try:
-                built = cached_render(
-                    p,
-                    fmt="html",
-                    options=opts,
-                    version=__version__,
-                    roots=roots,
-                    theme_mode="auto",
-                    run_settings=run.settings,
-                    view=picture,
-                    **build.build_kwargs(),
-                )
-            except Exception as exc:
-                return stopped_on(run, p, ProblemStage.RENDER, exc)
-            if built is None:
-                return stopped_on(run, p, ProblemStage.RENDER, declined(p))
-            bodies[picture] = built.body
-            run.take(built.problems, announce=False)
-        shown = views[0]
-        html = bodies[shown]
-        # vi_name/vi_path identify the INPUT (#114: a tool result read apart
-        # from the call that produced it -- several render/diff calls run
-        # concurrently, not serialized -- had no way to say which VI it was
-        # for). The qualified name (not a bare filename, which collides across
-        # LabVIEW dynamic dispatch's many same-named "run.vi"s) comes from
-        # read_render_identity's cache-meta read -- the MISS that just built
-        # `html` above already had the graph in hand and stored its name
-        # alongside the body, so this is a cheap metadata read, never a second
-        # graph load, on either a hit or a miss. Only an old slot written
-        # before this field existed falls back to the bare filename.
-        name = read_render_identity(p, "html", roots, shown) or p.name
-        result: dict[str, Any] = {
-            "render_path": str(render_slot(p, "html", roots, shown)),
-            "bytes": len(html),
-            "vi_name": name,
-            "vi_path": str(p),
-        }
-        if len(views) > 1:
-            result["render_paths"] = {
-                "block_diagram": str(
-                    render_slot(p, "html", roots, RenderView.BLOCK_DIAGRAM)
-                ),
-                "front_panel": str(
-                    render_slot(p, "html", roots, RenderView.FRONT_PANEL)
-                ),
-            }
-        return with_problems(result, run)
-
-    return await asyncio.to_thread(_work)
+            raise FileNotFoundError(f"VI not found: {p}")
+    store = project_store_for(pa)
+    build = _build(vilib, userlib, instrlib, search_path, store, no_auto_vilib)
+    opts = diff_options_tag("html", False, None, None, build)
+    run = new_run(pb, store)
+    try:
+        built = cached_diff(
+            pa,
+            pb,
+            fmt="html",
+            options=opts,
+            version=__version__,
+            roots=build.library_roots(),
+            run_settings=run.settings,
+            **build.build_kwargs(),
+        )
+    except Exception as exc:
+        return stopped_on(run, pa, ProblemStage.DIFF, exc)
+    if built is None:
+        return stopped_on(run, pb, ProblemStage.DIFF, declined(pb))
+    body = built.body
+    run.take(built.problems, announce=False)
+    # before/after identify the INPUT pair, same shape as --format json's
+    # diff_to_dict (#114). The qualified names come from read_diff_identity
+    # -- a cache-meta read, never a graph load -- same rationale as
+    # render's vi_name above. Falls back to the bare filename only for an
+    # old slot written before this field existed.
+    names = read_diff_identity(pa, pb, "html", build.library_roots())
+    before_name, after_name = names if names is not None else (pa.name, pb.name)
+    return with_problems(
+        {
+            "diff_path": str(diff_slot(pa, pb, "html", build.library_roots())),
+            "bytes": len(body),
+            "before": {"name": before_name, "path": str(pa)},
+            "after": {"name": after_name, "path": str(pb)},
+        },
+        run,
+    )
 
 
 @mcp.tool()
@@ -441,6 +573,7 @@ async def diff(
     instrlib: str | list[str] | None = None,
     search_path: list[str] | None = None,
     no_auto_vilib: bool = False,
+    timeout: float | None = None,
     ctx: Context | None = None,
 ) -> dict[str, Any]:
     """Diff two versions of a VI — write a **visual HTML diff** and return its
@@ -465,55 +598,68 @@ async def diff(
     dependency is found only at the path its caller records).
     ``no_auto_vilib`` turns off finding a locally installed LabVIEW's
     vi.lib/user.lib/instr.lib when ``vilib`` is not given (for
-    reproducible, machine-independent runs).
+    reproducible, machine-independent runs). ``timeout`` is the seconds the call may
+    run before it is stopped and reported as a problem (default 120, or the
+    environment variable ``LVKIT_MCP_TIMEOUT_S``; 0 = no limit).
     """
     before_vi = await _target(before_vi, ctx, vilib, userlib, instrlib, no_auto_vilib)
     after_vi = await _target(after_vi, ctx, vilib, userlib, instrlib, no_auto_vilib)
+    return await run_tool_work(
+        _diff_work,
+        (
+            before_vi,
+            after_vi,
+            vilib,
+            userlib,
+            instrlib,
+            search_path,
+            no_auto_vilib,
+        ),
+        timeout=timeout,
+        path=after_vi,
+        stage=ProblemStage.DIFF,
+        doing="comparing",
+    )
 
-    def _work() -> dict[str, Any]:
-        pa, pb = Path(before_vi).resolve(), Path(after_vi).resolve()
-        for p in (pa, pb):
-            if not file_is_present(p):
-                raise FileNotFoundError(f"VI not found: {p}")
-        store = project_store_for(pa)
-        build = _build(vilib, userlib, instrlib, search_path, store, no_auto_vilib)
-        opts = diff_options_tag("html", False, None, None, build)
-        run = new_run(pb, store)
-        try:
-            built = cached_diff(
-                pa,
-                pb,
-                fmt="html",
-                options=opts,
-                version=__version__,
-                roots=build.library_roots(),
-                run_settings=run.settings,
-                **build.build_kwargs(),
-            )
-        except Exception as exc:
-            return stopped_on(run, pa, ProblemStage.DIFF, exc)
-        if built is None:
-            return stopped_on(run, pb, ProblemStage.DIFF, declined(pb))
-        body = built.body
-        run.take(built.problems, announce=False)
-        # before/after identify the INPUT pair, same shape as --format json's
-        # diff_to_dict (#114). The qualified names come from read_diff_identity
-        # -- a cache-meta read, never a graph load -- same rationale as
-        # render's vi_name above. Falls back to the bare filename only for an
-        # old slot written before this field existed.
-        names = read_diff_identity(pa, pb, "html", build.library_roots())
-        before_name, after_name = names if names is not None else (pa.name, pb.name)
-        return with_problems(
-            {
-                "diff_path": str(diff_slot(pa, pb, "html", build.library_roots())),
-                "bytes": len(body),
-                "before": {"name": before_name, "path": str(pa)},
-                "after": {"name": after_name, "path": str(pb)},
-            },
-            run,
+
+def _unresolved_work(
+    target: str,
+    vilib: str | list[str] | None,
+    userlib: str | list[str] | None,
+    instrlib: str | list[str] | None,
+    search_path: list[str] | None,
+    no_auto_vilib: bool,
+) -> dict[str, Any]:
+    from ...unresolved import collect_unresolved
+
+    run = new_run(target)
+    build = _build(vilib, userlib, instrlib, search_path, None, no_auto_vilib)
+    try:
+        items = collect_unresolved(
+            target,
+            vilib_root=build.vilib_root,
+            userlib_root=build.userlib_root,
+            instrlib_root=build.instrlib_root,
+            search_path=build.search_path,
+            run=run,
         )
-
-    return await asyncio.to_thread(_work)
+    except Exception as exc:
+        return stopped_on(run, target, ProblemStage.GENERATE, exc)
+    return with_problems(
+        {
+            "items": [
+                {
+                    "kind": it.kind,
+                    "identifier": it.identifier,
+                    "name": it.name,
+                    "count": it.count,
+                    "vi_names": it.vi_names,
+                }
+                for it in items
+            ]
+        },
+        run,
+    )
 
 
 @mcp.tool()
@@ -524,6 +670,7 @@ async def unresolved(
     instrlib: str | list[str] | None = None,
     search_path: list[str] | None = None,
     no_auto_vilib: bool = False,
+    timeout: float | None = None,
     ctx: Context | None = None,
 ) -> dict[str, Any]:
     """Every gap under ``target`` (a VI, library, class, or directory): what
@@ -542,42 +689,25 @@ async def unresolved(
     looked for on.
     ``no_auto_vilib`` turns off finding a locally installed LabVIEW's
     vi.lib/user.lib/instr.lib when ``vilib`` is not given (for
-    reproducible, machine-independent runs)."""
+    reproducible, machine-independent runs). ``timeout`` is the seconds the call may
+    run before it is stopped and reported as a problem (default 120, or the
+    environment variable ``LVKIT_MCP_TIMEOUT_S``; 0 = no limit)."""
     target = await _target(target, ctx, vilib, userlib, instrlib, no_auto_vilib)
-
-    def _work() -> dict[str, Any]:
-        from ...unresolved import collect_unresolved
-
-        run = new_run(target)
-        build = _build(vilib, userlib, instrlib, search_path, None, no_auto_vilib)
-        try:
-            items = collect_unresolved(
-                target,
-                vilib_root=build.vilib_root,
-                userlib_root=build.userlib_root,
-                instrlib_root=build.instrlib_root,
-                search_path=build.search_path,
-                run=run,
-            )
-        except Exception as exc:
-            return stopped_on(run, target, ProblemStage.GENERATE, exc)
-        return with_problems(
-            {
-                "items": [
-                    {
-                        "kind": it.kind,
-                        "identifier": it.identifier,
-                        "name": it.name,
-                        "count": it.count,
-                        "vi_names": it.vi_names,
-                    }
-                    for it in items
-                ]
-            },
-            run,
-        )
-
-    return await asyncio.to_thread(_work)
+    return await run_tool_work(
+        _unresolved_work,
+        (
+            target,
+            vilib,
+            userlib,
+            instrlib,
+            search_path,
+            no_auto_vilib,
+        ),
+        timeout=timeout,
+        path=target,
+        stage=ProblemStage.GENERATE,
+        doing="listing the gaps of",
+    )
 
 
 __all__ = ["_load_one", "read_vi", "render", "diff", "unresolved"]
