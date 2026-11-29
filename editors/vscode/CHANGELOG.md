@@ -10,6 +10,8 @@ the [`lvkit` library changelog](../../CHANGELOG.md).
 
 ## [Unreleased]
 
+- **A render, text view or diff that runs too long no longer freezes the editor or runs forever.** After `lvkit.timeoutSeconds` (default 120, `0` = never) you are asked "Keep waiting / Cancel", and the progress notification has a Cancel button; Cancel stops lvkit completely. In the web extension Cancel restarts the engine and the tab offers Retry.
+
 - **`lvkit.searchPaths` is replaced by `lvkit.vilib`, `lvkit.userlib` and `lvkit.instrlib`** — each SubVI is read only from the path the VI records for it; name the folders its `<vilib>`/`<userlib>`/`<instrlib>` paths start from.
 - **Opens, renders and diffs `.vim` (malleable VI) and `.vit` (VI template) files** like `.vi`, in the desktop and web extensions.
 

@@ -35,6 +35,7 @@ Mode banner.
 | `lvkit.vilib` | (empty) | LabVIEW's `vi.lib` folder, for SubVIs recorded as `<vilib>/…` (auto-detected when empty). |
 | `lvkit.userlib` | (empty) | LabVIEW's `user.lib` folder, for SubVIs recorded as `<userlib>/…` (OpenG and other toolkits). |
 | `lvkit.instrlib` | (empty) | LabVIEW's `instr.lib` folder, for SubVIs recorded as `<instrlib>/…` (instrument drivers). |
+| `lvkit.timeoutSeconds` | `120` | Seconds a render, text view or diff may run before you are asked "Keep waiting / Cancel" (nothing is stopped until you choose Cancel; `0` = never ask). Applies to the desktop and web extensions. |
 | `lvkit.diagramTheme` | `auto` | Diagram color theme (`auto`/`light`/`dark`); updated automatically when you cycle the in-viewer theme control. |
 
 ## Recommending LVKit to your team
