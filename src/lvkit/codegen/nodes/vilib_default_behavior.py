@@ -33,6 +33,10 @@ _EXPRESSIONS: dict[DefaultBehavior, str] = {
     DefaultBehavior.WHOLE_IMAGE: "None",
     DefaultBehavior.EMPTY_ARRAY: "[]",
     DefaultBehavior.IGNORED: "None",
+    # File Dialog Express VI, "start path": "If start path is invalid or unwired,
+    # the last directory viewed in a file dialog box initially appears". The
+    # generated code shows no dialog and has no last directory: Not A Path.
+    DefaultBehavior.LAST_DIRECTORY: "None",
 }
 
 
