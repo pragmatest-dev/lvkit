@@ -108,25 +108,98 @@ function onEngineProgress(fn) {
   return () => _progressListeners.delete(fn);
 }
 
+// The time a job may run before the user is asked Keep waiting / Cancel
+// (`lvkit.timeoutSeconds`, 0 = never ask). Read per job so a change applies at once.
+function jobLimitMs() {
+  const s = Number(vscode.workspace.getConfiguration("lvkit").get("timeoutSeconds", 120));
+  return s > 0 ? s * 1000 : 0;
+}
+
 function makeEngine(webview) {
   const jobs = new Map();
   let seq = 0;
   let resolveReady, rejectReady;
   const ready = new Promise((res, rej) => { resolveReady = res; rejectReady = rej; });
+  ready.catch(() => {}); // a displayed error comes from the awaiting job, not from here
   return {
     webview,
     ready,
     jobs,
     resolveReady,
     rejectReady,
-    run(job) {
+    listener: null,
+    // `label` completes "Still …" in the prompt shown at the time limit. The job
+    // is NOT stopped then: Keep waiting waits another period; Cancel restarts the
+    // engine (the only way to stop Pyodide), which rejects this job with "cancelled".
+    run(job, label) {
       return new Promise((resolve, reject) => {
         const id = ++seq;
-        jobs.set(id, { resolve, reject });
+        let timer = null;
+        const settle = (fn) => (v) => { clearTimeout(timer); fn(v); };
+        jobs.set(id, { resolve: settle(resolve), reject: settle(reject) });
+        const arm = () => {
+          const ms = jobLimitMs();
+          if (!ms) return;
+          timer = setTimeout(async () => {
+            if (!jobs.has(id)) return;
+            const pick = await vscode.window.showWarningMessage(
+              `Still ${label || "working"}…`, "Keep waiting", "Cancel"
+            );
+            if (!jobs.has(id)) return;
+            if (pick === "Cancel") restartEngine("cancelled");
+            else arm();
+          }, ms);
+        };
+        arm();
         webview.postMessage({ ...job, id });
       });
     },
   };
+}
+
+// Fail everything waiting on an engine (its view is gone or being restarted).
+function abandonEngine(engine, why) {
+  if (engine.listener) engine.listener.dispose();
+  engine.rejectReady(new Error(why));
+  const pending = [...engine.jobs.values()];
+  engine.jobs.clear();
+  pending.forEach((j) => j.reject(new Error(why)));
+}
+
+let _engineView = null;
+let _engineBoots = 0;
+
+// Start (or restart) Pyodide in the engine view and wire the job protocol.
+function startEngine(view) {
+  const engine = makeEngine(view.webview);
+  engine.listener = view.webview.onDidReceiveMessage((m) => {
+    if (!m) return;
+    if (m.type === "engineReady") engine.resolveReady();
+    else if (m.type === "progress") _progressListeners.forEach((fn) => fn(m));
+    else if (m.type === "result") { const j = engine.jobs.get(m.id); if (j) { engine.jobs.delete(m.id); j.resolve(m.html); } }
+    else if (m.type === "jobError") { const j = engine.jobs.get(m.id); if (j) { engine.jobs.delete(m.id); j.reject(new Error(m.error)); } }
+    else if (m.type === "log") log(`  [engine] ${m.text}`);
+    else if (m.type === "error") logError("engine", m.text);
+  });
+  _engine = engine;
+  const wake = () => { const waiters = _engineWaiters; _engineWaiters = []; waiters.forEach((r) => r(engine)); };
+  pyodideAssets()
+    .then((assets) => { view.webview.html = engineHtml(view.webview, assets.wheels, assets.pyodideBase, ++_engineBoots); wake(); })
+    .catch((e) => { view.webview.html = errorHtml("LVKit web build is missing its wheels", String(e)); logError("engine assets", e); engine.rejectReady(new Error(String(e))); wake(); });
+}
+
+// Stop whatever the engine is running: fail its jobs, replace its page (which
+// discards the running Pyodide) with a freshly booting one. The next job waits
+// for that boot.
+function restartEngine(why) {
+  const old = _engine;
+  const view = _engineView;
+  if (!old || !view) return;
+  log(`engine restart: ${why}`);
+  _engine = null;
+  abandonEngine(old, why);
+  view.webview.html = "";
+  startEngine(view);
 }
 
 // Boots Pyodide when the engine view is (re)resolved, and wires the job protocol.
@@ -137,27 +210,14 @@ function engineViewProvider() {
         enableScripts: true,
         localResourceRoots: [], // CDN-only: nothing loaded as a local webview resource (no media/)
       };
-      const engine = makeEngine(view.webview);
-      view.webview.onDidReceiveMessage((m) => {
-        if (!m) return;
-        if (m.type === "engineReady") engine.resolveReady();
-        else if (m.type === "progress") _progressListeners.forEach((fn) => fn(m));
-        else if (m.type === "result") { const j = engine.jobs.get(m.id); if (j) { engine.jobs.delete(m.id); j.resolve(m.html); } }
-        else if (m.type === "jobError") { const j = engine.jobs.get(m.id); if (j) { engine.jobs.delete(m.id); j.reject(new Error(m.error)); } }
-        else if (m.type === "log") log(`  [engine] ${m.text}`);
-        else if (m.type === "error") logError("engine", m.text);
-      });
+      _engineView = view;
       view.onDidDispose(() => {
-        if (_engine === engine) _engine = null;
-        engine.rejectReady(new Error("engine view disposed"));
-        engine.jobs.forEach((j) => j.reject(new Error("engine view disposed")));
-        engine.jobs.clear();
+        const engine = _engine;
+        _engine = null;
+        if (_engineView === view) _engineView = null;
+        if (engine) abandonEngine(engine, "engine view disposed");
       });
-      _engine = engine;
-      const wake = () => { const waiters = _engineWaiters; _engineWaiters = []; waiters.forEach((r) => r(engine)); };
-      pyodideAssets()
-        .then((assets) => { view.webview.html = engineHtml(view.webview, assets.wheels, assets.pyodideBase); wake(); })
-        .catch((e) => { view.webview.html = errorHtml("LVKit web build is missing its wheels", String(e)); logError("engine assets", e); engine.rejectReady(new Error(String(e))); wake(); });
+      startEngine(view);
     },
   };
 }
@@ -211,7 +271,7 @@ function resolveEntry(uri) {
   return { root, renderRel };
 }
 
-async function stageDependencyClosure(uri, engine) {
+async function stageDependencyClosure(uri, engine, label) {
   const { root, renderRel } = resolveEntry(uri);
 
   async function readRel(rel) {
@@ -239,7 +299,7 @@ async function stageDependencyClosure(uri, engine) {
       type: "stageDeps",
       renderRel,
       files: batch.map(({ rel, b64 }) => ({ rel, b64 })),
-    });
+    }, label);
     for (const f of batch) staged.add(f.rel);
     const wanted = [...new Set(JSON.parse(depsJson))].filter((rel) => !staged.has(rel));
     if (wanted.length === 0) break;
@@ -297,6 +357,14 @@ async function openSubVI(document, rel) {
     return;
   }
   await vscode.commands.executeCommand("vscode.open", target);
+}
+
+// The text a tab shows for a failed job. A Cancel arrives as "cancelled".
+function jobErrorText(e, label) {
+  const msg = String(e && e.message ? e.message : e);
+  return msg === "cancelled"
+    ? `You cancelled ${label}. LVKit restarted its engine; press Retry to run it again.`
+    : msg;
 }
 
 // ---- Visual diff (lvkit.diffVI) --------------------------------------------
@@ -412,14 +480,18 @@ async function diffVI(arg) {
         localResourceRoots: [], // CDN-only: nothing loaded as a local webview resource (no media/)
       }
     );
-    const engine = await getEngine();
-    const offProgress = onEngineProgress((m) =>
-      panel.webview.postMessage({ type: "progress", label: m.label, pct: m.pct })
-    );
+    let offProgress = () => {};
     panel.onDidDispose(() => offProgress());
     panel.webview.onDidReceiveMessage(async (m) => {
-      if (m.type === "ready") {
+      if (m.type === "ready" || m.type === "retry") {
+        // The engine is fetched per attempt: a Cancel restarts it, so a Retry
+        // runs on the new one.
+        offProgress();
+        offProgress = onEngineProgress((p) =>
+          panel.webview.postMessage({ type: "progress", label: p.label, pct: p.pct })
+        );
         try {
+          const engine = await getEngine();
           await engine.ready;
           const html = await engine.run({
             type: "diff",
@@ -429,7 +501,7 @@ async function diffVI(arg) {
             beforeRef: sides.before.ref || "",
             afterRef: sides.after.ref || "",
             originalRel: resolveEntry(target).renderRel,
-          });
+          }, `diffing ${name}`);
           // Empty body = lvkit declined (missing diagram geometry). Surface the
           // error card rather than a blank page, matching the desktop viewer.
           if (html && html.trim()) {
@@ -438,8 +510,8 @@ async function diffVI(arg) {
             panel.webview.postMessage({ type: "jobError", error: "Diff declined — required diagram geometry is missing." });
           }
         } catch (e) {
-          panel.webview.postMessage({ type: "jobError", error: String(e && e.message ? e.message : e) });
-          logError("diff", e);
+          panel.webview.postMessage({ type: "jobError", error: jobErrorText(e, `diffing ${name}`) });
+          if (!(e && e.message === "cancelled")) logError("diff", e);
         } finally {
           offProgress();
         }
@@ -474,16 +546,22 @@ function activate(context) {
         localResourceRoots: [], // CDN-only: nothing loaded as a local webview resource (no media/)
       };
       log(`open VI: ${document.uri.toString()}`);
-      const engine = await getEngine();
-      // Relay the engine's boot progress to THIS display's loader until it renders.
-      const offProgress = onEngineProgress((m) =>
-        webview.postMessage({ type: "progress", label: m.label, pct: m.pct })
-      );
+      const name = document.uri.path.split("/").pop();
+      const label = `rendering ${name}`;
+      let offProgress = () => {};
       panel.onDidDispose(() => offProgress());
       // Register BEFORE setting html so the display's "ready" is never missed.
       webview.onDidReceiveMessage(async (m) => {
-        if (m.type === "ready") {
+        if (m.type === "ready" || m.type === "retry") {
+          // The engine is fetched per attempt: a Cancel restarts it, so a Retry
+          // runs on the new one. Relay its boot progress to THIS display's loader
+          // until it renders.
+          offProgress();
+          offProgress = onEngineProgress((p) =>
+            webview.postMessage({ type: "progress", label: p.label, pct: p.pct })
+          );
           try {
+            const engine = await getEngine();
             await engine.ready;
             let html;
             // Probe the render cache FIRST (per command): a repeat open is an
@@ -497,26 +575,28 @@ function activate(context) {
               type: "probe",
               renderRel,
               files: [{ rel: renderRel, b64: toBase64(openData) }],
-            });
+            }, label);
             if (html && html.trim()) {
               log(`render: cache hit — skipped dependency staging, entry=${renderRel}`);
             } else {
               try {
-                const staged = await stageDependencyClosure(document.uri, engine);
+                const staged = await stageDependencyClosure(document.uri, engine, label);
                 log(
                   `render: staged ${staged.stagedCount} file(s) (dependency closure) under ${staged.root}` +
                     `${staged.capped ? ` (CAPPED at ${MAX_STAGE_FILES} — some deps may be missing)` : ""}` +
                     `, entry=${staged.renderRel}`
                 );
-                html = await engine.run({ type: "render", renderRel: staged.renderRel });
+                html = await engine.run({ type: "render", renderRel: staged.renderRel }, label);
               } catch (e) {
+                // A Cancel restarted the engine: this attempt is over, not degraded.
+                if (e && e.message === "cancelled") throw e;
                 logError("stage", e);
                 // Degrade: render just the opened VI (no SubVI links / typed deps).
                 html = await engine.run({
                   type: "render",
                   files: [{ rel: renderRel, b64: toBase64(openData) }],
                   renderRel,
-                });
+                }, label);
               }
             }
             // Empty body = lvkit declined (missing diagram geometry). Surface the
@@ -527,8 +607,8 @@ function activate(context) {
               webview.postMessage({ type: "jobError", error: "Render declined — required diagram geometry is missing." });
             }
           } catch (e) {
-            webview.postMessage({ type: "jobError", error: String(e && e.message ? e.message : e) });
-            logError("render", e);
+            webview.postMessage({ type: "jobError", error: jobErrorText(e, label) });
+            if (!(e && e.message === "cancelled")) logError("render", e);
           } finally {
             offProgress();
           }
@@ -591,9 +671,10 @@ function webviewCsp(webview) {
 // the host — each job carries an `id`, the reply is {type:'result', id, html} or
 // {type:'jobError', id, error}. It never shows a diagram; the DISPLAY tabs do. Boot
 // phases are posted as {type:'progress'} so waiting displays' loaders reflect them.
-function engineHtml(webview, wheelUrls, pyodideBase) {
+function engineHtml(webview, wheelUrls, pyodideBase, boot) {
   const csp = webviewCsp(webview);
   return `<!doctype html>
+<!-- engine boot ${boot} (a different page each start, so a restart reloads the view) -->
 <html>
 <head>
 <meta charset="utf-8" />
@@ -822,6 +903,10 @@ function displayHtml(webview) {
   .lv-err { color: var(--vscode-errorForeground); white-space: pre-wrap; text-align: left;
             font-family: var(--vscode-editor-font-family, monospace); font-size: 12px; margin-top: 10px; }
   .lv-err[hidden] { display: none; }
+  .lv-retry { margin-top: 12px; padding: 4px 14px; border: 0; border-radius: 2px; cursor: pointer;
+              color: var(--vscode-button-foreground); background: var(--vscode-button-background); }
+  .lv-retry:hover { background: var(--vscode-button-hoverBackground); }
+  .lv-retry[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -836,6 +921,7 @@ function displayHtml(webview) {
     <div class="lv-bar" id="lvBar" hidden><div class="lv-fill" id="lvFill"></div></div>
     <p class="lv-hint" id="lvHint" hidden>The first VI takes a few seconds to get started. After that they open quickly.</p>
     <pre class="lv-err" id="lvErr" hidden></pre>
+    <button class="lv-retry" id="lvRetry" type="button" hidden>Retry</button>
   </div>
 </div>
 <iframe id="viewer" title="LVKit VI viewer"></iframe>
@@ -849,6 +935,7 @@ const L = {
   fill: document.getElementById("lvFill"),
   hint: document.getElementById("lvHint"),
   err: document.getElementById("lvErr"),
+  retry: document.getElementById("lvRetry"),
 };
 // Progress events flow only during the one-time cold boot (warm renders fire
 // none) — so revealing the bar/phase/hint here shows the detailed loader for a
@@ -887,7 +974,17 @@ function showError(msg) {
   L.fill.style.background = "var(--vscode-errorForeground)";
   L.err.hidden = false;
   L.err.textContent = String(msg);
+  L.retry.hidden = false;
 }
+// Retry: back to the busy loader, then ask the host to run the job again.
+L.retry.addEventListener("click", () => {
+  L.title.textContent = "Rendering VI…";
+  L.fill.style.background = "";
+  L.fill.style.width = "6%";
+  L.err.hidden = true;
+  L.retry.hidden = true;
+  api.postMessage({ type: "retry" });
+});
 // Inject SubVI click-navigation into a RENDER's viewer HTML (which starts
 // <!doctype>\\n<meta charset='utf-8'>). Runs inside the srcdoc iframe; posts up to
 // THIS frame, which relays to the host.
