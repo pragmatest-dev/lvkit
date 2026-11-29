@@ -37,6 +37,7 @@ from .lvnet_drives import (
     loop_condition_drives,
     loop_count_drives,
     structure_input_drives,
+    written_in_full,
 )
 from .lvnet_grammar import (
     _BLOCK_DIAGRAM_HEADER_LINE,
@@ -1185,7 +1186,7 @@ def _render_lvnet_global_variable(
     if instance.access == "write":
         binding = instance.inputs[0]
         if binding.net is not None:
-            source_str = _render_lvnet_source(binding.net, handles)
+            source_str = _render_lvnet_source(written_in_full(binding.net), handles)
         else:
             assert binding.default is not None
             source_str = _lvnet_default_token(binding.default)
@@ -1225,7 +1226,7 @@ def _render_lvnet_local_variable(
     if instance.inputs:
         binding = instance.inputs[0]
         if binding.net is not None:
-            source_str = _render_lvnet_source(binding.net, handles)
+            source_str = _render_lvnet_source(written_in_full(binding.net), handles)
         else:
             assert binding.default is not None
             source_str = _lvnet_default_token(binding.default)
@@ -1380,7 +1381,7 @@ def _render_lvnet_loop_scope(
                 lines.append(f"{kv_indent}each{_LVNET_DRIVER_OP}{recur_str}")
         elif isinstance(merge, EtaMerge):
             mode_word = _lvnet_tunnel_mode_word(merge.mode)
-            value_str = _render_lvnet_source(merge.value, handles)
+            value_str = _render_lvnet_source(written_in_full(merge.value), handles)
             net = lvnet_net_separator(merge.net)
             header = f"{body_indent}tunnel {net}{_LVNET_TYPE_SEP}{mode_word}"
             if not merge.conditional:

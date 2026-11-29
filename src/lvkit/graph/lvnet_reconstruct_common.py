@@ -206,13 +206,19 @@ def parse_source_token(
 
 
 def require_netref(source: NetRef | DefaultValue) -> NetRef:
-    """``source`` as a net reference. A ``(default <Type>)`` where a net is
-    required is terse lvnet's form of a constant that holds its named type's
-    default value, read back as that constant's text."""
+    """``source`` as a net reference, for a position that can only hold a wire or a
+    constant (an input terminal's ``=``, a loop count, a shift register's ``init``).
+    A ``(default <Type>)`` there is a constant holding that named type's default
+    value, the way terse lvnet writes it; it reads back as that constant."""
     if isinstance(source, DefaultValue):
         text = f"{_LVNET_DEFAULT_PAREN_PREFIX}{source.type_descriptor})"
         return NetRef(
-            node=None, terminal="", occurrence=None, bare=text, lvnet_value=text
+            node=None,
+            terminal="",
+            occurrence=None,
+            bare=text,
+            lvnet_value=text,
+            default_type=source.type_descriptor,
         )
     return source
 

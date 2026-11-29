@@ -791,7 +791,7 @@ def _reconstruct_feedback(
     init = (
         _uninitialized_register()
         if item.init is None
-        else parse_source_token(item.init, registry)
+        else require_netref(parse_source_token(item.init, registry))
     )
     recur = (
         require_netref(parse_source_token(item.each, registry))
@@ -813,7 +813,7 @@ def _reconstruct_shift_register(
     init = (
         _uninitialized_register()
         if sr.init is None
-        else parse_source_token(sr.init, registry)
+        else require_netref(parse_source_token(sr.init, registry))
     )
     recur = (
         require_netref(parse_source_token(sr.each, registry))
