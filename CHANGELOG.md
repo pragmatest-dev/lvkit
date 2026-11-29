@@ -3,6 +3,7 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **The `health_*` columns say they are the saved state** — `lvkit query --schema` and the query skill state that they record what the VI file saved, not whether the VI is broken against its current dependencies (#273).
 - **Terse lvnet writes a default-valued constant of a named cluster type as `(default <Type>)`** — a class's private data wired in at its default was one line of thousands of characters (actor-framework's Item_Interface.vi: 866 characters, now `= (default Item_Interface)`); a labeled constant's type column is the type's name alone; `-v` and JSON keep the full value, and both read back (#273).
 - **Bundle/Unbundle By Name name their whole-cluster terminals `input cluster` and `output cluster`** — NI's labels, found by the terminal's role and direction (an In Place Element border node too); before, every view showed `in 0`, `in 1` and `out 0`, and wires read `Bundle/Unbundle_By_Name_112::0` (#273).
 - **Register For Events names its terminals** — `event registration refnum`, `error in (no error)`, `event source (set N)` for each registered event and `error out`, with wires written `Reg_Events_128::error out`; before, every view showed `in 0`, `in 2`, `in 4` (#273).
