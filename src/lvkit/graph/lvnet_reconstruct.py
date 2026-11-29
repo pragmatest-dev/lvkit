@@ -706,10 +706,7 @@ def _reconstruct_instance(
         lv_type = _maybe_attach_lvtype(t.type, types_dict, memo)
         if t.direction == "in":
             if t.driver is not None:
-                net = require_netref(
-                    parse_source_token(t.driver, registry),
-                    f"{item.handle}.{t.name} driver",
-                )
+                net = require_netref(parse_source_token(t.driver, registry))
                 default = None
             elif t.default is not None:
                 net = None
@@ -797,7 +794,7 @@ def _reconstruct_feedback(
         else parse_source_token(item.init, registry)
     )
     recur = (
-        require_netref(parse_source_token(item.each, registry), f"{item.net} each")
+        require_netref(parse_source_token(item.each, registry))
         if item.each is not None
         else None
     )
@@ -819,16 +816,14 @@ def _reconstruct_shift_register(
         else parse_source_token(sr.init, registry)
     )
     recur = (
-        require_netref(parse_source_token(sr.each, registry), f"{sr.net} each")
+        require_netref(parse_source_token(sr.each, registry))
         if sr.each is not None
         else None
     )
     return MuMerge(net=sr.net, init=init, recur=recur)
 
 
-def _reconstruct_tunnel(
-    t: ParsedTunnel, registry: dict[str, HandleTarget]
-) -> EtaMerge:
+def _reconstruct_tunnel(t: ParsedTunnel, registry: dict[str, HandleTarget]) -> EtaMerge:
     mode_text = t.mode
     conditional = False
     if mode_text.endswith("+conditional"):
@@ -839,9 +834,7 @@ def _reconstruct_tunnel(
         raise LvnetReconstructError(f"unrecognized tunnel mode word: {t.mode!r}")
     value = parse_source_token(t.source, registry)
     condition = (
-        require_netref(
-            parse_source_token(t.condition, registry), f"{t.net} condition"
-        )
+        require_netref(parse_source_token(t.condition, registry))
         if t.condition is not None
         else None
     )
@@ -909,9 +902,7 @@ def _reconstruct_scope(
         )
         selector = None
         if item.selector is not None and item.selector != "?":
-            selector = require_netref(
-                parse_source_token(item.selector, registry), "case selector"
-            )
+            selector = require_netref(parse_source_token(item.selector, registry))
         case_uid = item.uid
         if case_uid is None:
             case_uid = _first_structure_uid(outputs)
@@ -1038,9 +1029,7 @@ def _reconstruct_scope(
         border_drives = [
             InPlaceBorderDrive(
                 net=d.net,
-                value=require_netref(
-                    parse_source_token(d.source, registry), f"{d.net} drive"
-                ),
+                value=require_netref(parse_source_token(d.source, registry)),
             )
             for d in item.drives
         ]

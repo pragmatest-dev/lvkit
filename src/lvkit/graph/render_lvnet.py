@@ -1008,6 +1008,8 @@ def _render_lvnet_source(source: NetRef | DefaultValue, handles: _LvnetHandles) 
             verbose=handles.show_ids,
         )
         return lvnet_control_name_token(source.bare) + lvnet_id_suffix(uid)
+    if source.default_type is not None and not handles.show_ids:
+        return f"{_LVNET_DEFAULT_PAREN_PREFIX}{source.default_type})"
     literal = source.lvnet_value if source.lvnet_value is not None else source.bare
     return lvnet_net_separator(literal)
 
@@ -1288,9 +1290,15 @@ def _render_lvnet_constant(
     (lvnet-escaped, md §4/§10) rather than ``const.value`` (the
     ``netlist_to_dict``-parity text, unescaped)."""
     handle = handles.by_uid[const.uid]
+    type_label = const.type
+    value = const.lvnet_value
+    if not handles.show_ids:
+        type_label = const.terse_type or const.type
+        if const.default_type is not None:
+            value = f"{_LVNET_DEFAULT_PAREN_PREFIX}{const.default_type})"
     lines.append(
-        f"{indent}constant {handle}{_LVNET_TYPE_SEP}{const.type}"
-        f"{_LVNET_DRIVER_OP}{const.lvnet_value}"
+        f"{indent}constant {handle}{_LVNET_TYPE_SEP}{type_label}"
+        f"{_LVNET_DRIVER_OP}{value}"
     )
 
 

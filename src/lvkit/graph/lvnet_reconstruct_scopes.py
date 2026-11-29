@@ -48,9 +48,7 @@ def structure_input(drive: ParsedDrive, registry: Registry) -> StructureInput:
     ``::dynamic`` line."""
     return StructureInput(
         net=drive.net,
-        value=require_netref(
-            parse_source_token(drive.source, registry), f"{drive.net} input"
-        ),
+        value=require_netref(parse_source_token(drive.source, registry)),
     )
 
 
@@ -68,9 +66,7 @@ def _frame_output_drive(
     return FrameOutputDrive(
         net=drive.net,
         frame=frame,
-        value=require_netref(
-            parse_source_token(drive.source, registry), f"{drive.net} drive"
-        ),
+        value=require_netref(parse_source_token(drive.source, registry)),
         position=position,
     )
 
@@ -121,10 +117,7 @@ def sequence_outputs(
                     SequenceLocalDrive(
                         net=d.net,
                         frame=value,
-                        value=require_netref(
-                            parse_source_token(d.source, registry),
-                            f"{d.net} drive",
-                        ),
+                        value=require_netref(parse_source_token(d.source, registry)),
                         position=position,
                     )
                 )
@@ -202,12 +195,8 @@ class LoopWires:
                 )
             self.structure_uid = self.structure_uid or d.structure_uid
             if d.kind is DriveKind.LOOP_COUNT:
-                self.count = require_netref(
-                    parse_source_token(d.source, registry), f"{d.net} drive"
-                )
+                self.count = require_netref(parse_source_token(d.source, registry))
                 continue
             self.has_condition = True
             if d.source != _LVNET_UNWIRED:
-                self.selector = require_netref(
-                    parse_source_token(d.source, registry), f"{d.net} drive"
-                )
+                self.selector = require_netref(parse_source_token(d.source, registry))
