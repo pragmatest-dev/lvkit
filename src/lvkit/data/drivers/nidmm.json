@@ -1,6 +1,6 @@
 {
   "category": "NI-DMM",
-  "count": 20,
+  "count": 24,
   "entries": [
     {
       "name": "NI-DMM Initialize.vi",
@@ -21,23 +21,6 @@
           "name": "instrument handle out",
           "direction": "output",
           "python_param": "session_out"
-        }
-      ]
-    },
-    {
-      "name": "NI-DMM Close.vi",
-      "description": "Closes a NI-DMM session.",
-      "python_code": "{session}.close()",
-      "inline": true,
-      "imports": [
-        "import nidmm"
-      ],
-      "status": "mapped",
-      "terminals": [
-        {
-          "name": "instrument handle",
-          "direction": "input",
-          "python_param": "session"
         }
       ]
     },
@@ -614,6 +597,349 @@
       ],
       "ref_terminals": {
         "session_out": "passthrough_from:session"
+      }
+    },
+    {
+      "name": "niDMM Initialize for gRPC Session.vi",
+      "vi_path": "<instrlib>/niDMM/nidmm.llb/niDMM Initialize for gRPC Session.vi",
+      "description": "Initializes a new NI-DMM session on the NI gRPC Device Server and attaches to it. NI gRPC Device Server sessions: nimi-python's gRPC Support page (https://nidmm.readthedocs.io/en/latest/grpc_session_options.html) builds every session from a grpc.Channel passed to nidmm.GrpcSessionOptions(grpc_channel, session_name, initialization_behavior); NI's grpc-device wiki 'Sharing Driver Sessions Between Clients' compares the LabVIEW and Python APIs: Initialize for gRPC Session = SessionInitializationBehavior.INITIALIZE_SERVER_SESSION, Attach gRPC Session = ATTACH_TO_SERVER_SESSION, Detach = 'Discard session object without calling session.close()', Close = session.close().. nidmm.Session(resource_name, id_query=False, reset_device=False, options={}, *, grpc_options=None): Reset Device is reset_device (NI's default FALSE); the Instrument Descriptor is resource_name. The gRPC options cluster is session name, address (localhost) and port (31763): an empty address is localhost and a port of 0 is 31763, the defaults its labels name; the channel is grpc.insecure_channel(address:port), the channel nimi-python's page says the caller builds. NI's page: 'If the Session Name is specified in the gRPC Options and the same session name previously exists on the server, then NI-DMM will return an error. If the Session Name in the gRPC Options is empty, the resource name will be used as a session name.' Python: an empty session name is the resource name; an existing name is the server's ALREADY_EXISTS failure, nidmm.errors.RpcError (the wiki's INITIALIZE_NEW). The option string is NI's own 'PropertyName=Value, ...' text, which nimi-python's convert_init_with_options_dictionary (generated/nidmm/nidmm/_converters.py in github.com/ni/nimi-python) returns unchanged when options is a str.",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/ni-dmm-labview-api-ref/page/instr-lib/nidmm/nidmm-llb/nidmm-initialize-for-grpc-session-vi.html",
+      "python_code": "_options = {grpc_options}\n_name, _address, _port = tuple(vars(_options).values()) if hasattr(_options, '__dict__') else tuple(_options)\n_channel = grpc.insecure_channel((_address or 'localhost') + ':' + str(_port or 31763))\n{instrument_handle_out} = nidmm.Session({instrument_descriptor}, reset_device={reset}, options={option_string}, grpc_options=nidmm.GrpcSessionOptions(_channel, _name or {instrument_descriptor}, initialization_behavior=nidmm.SessionInitializationBehavior.INITIALIZE_SERVER_SESSION))",
+      "inline": true,
+      "imports": [
+        "import nidmm",
+        "import grpc"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "nidmm.errors",
+          "code_attribute": "code"
+        },
+        {
+          "exception": "RpcError",
+          "module": "nidmm.errors"
+        }
+      ],
+      "status": "resolved",
+      "terminals": [
+        {
+          "name": "error out",
+          "index": 0,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_out"
+        },
+        {
+          "name": "instrument handle out",
+          "index": 3,
+          "direction": "output",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "instrument_handle_out"
+        },
+        {
+          "name": "Option String",
+          "index": 7,
+          "direction": "input",
+          "type": "String",
+          "enum_values": null,
+          "python_param": "option_string",
+          "default": ""
+        },
+        {
+          "name": "error in (no error)",
+          "index": 8,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_in"
+        },
+        {
+          "name": "Reset Device",
+          "index": 9,
+          "direction": "input",
+          "type": "Boolean",
+          "enum_values": null,
+          "python_param": "reset",
+          "default": false
+        },
+        {
+          "name": "gRPC Options",
+          "index": 10,
+          "direction": "input",
+          "type": "Cluster",
+          "enum_values": null,
+          "python_param": "grpc_options"
+        },
+        {
+          "name": "Instrument Descriptor",
+          "index": 11,
+          "direction": "input",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "instrument_descriptor"
+        }
+      ],
+      "match_names": [
+        "niDMM Initialize for gRPC Session.vi"
+      ]
+    },
+    {
+      "name": "niDMM Attach gRPC Session.vi",
+      "vi_path": "<instrlib>/niDMM/nidmm.llb/niDMM Attach gRPC Session.vi",
+      "description": "Attaches to an existing NI-DMM session of the given session name on the NI gRPC Device Server. NI gRPC Device Server sessions: nimi-python's gRPC Support page (https://nidmm.readthedocs.io/en/latest/grpc_session_options.html) builds every session from a grpc.Channel passed to nidmm.GrpcSessionOptions(grpc_channel, session_name, initialization_behavior); NI's grpc-device wiki 'Sharing Driver Sessions Between Clients' compares the LabVIEW and Python APIs: Initialize for gRPC Session = SessionInitializationBehavior.INITIALIZE_SERVER_SESSION, Attach gRPC Session = ATTACH_TO_SERVER_SESSION, Detach = 'Discard session object without calling session.close()', Close = session.close().. The gRPC options cluster is session name, address (localhost) and port (31763): an empty address is localhost and a port of 0 is 31763, the defaults its labels name; the channel is grpc.insecure_channel(address:port), the channel nimi-python's page says the caller builds. NI's page: 'If you do not specify a session name for the server, or if the specified session name did not previously exist on the server, then NI-DMM will return an error.' Python: the server's FAILED_PRECONDITION failure, nidmm.errors.RpcError; the server ignores the resource name of an existing session (wiki), so the empty string is passed.",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/ni-dmm-labview-api-ref/page/instr-lib/nidmm/nidmm-llb/nidmm-attach-grpc-session-vi.html",
+      "python_code": "_options = {grpc_options}\n_name, _address, _port = tuple(vars(_options).values()) if hasattr(_options, '__dict__') else tuple(_options)\n_channel = grpc.insecure_channel((_address or 'localhost') + ':' + str(_port or 31763))\n{instrument_handle_out} = nidmm.Session('', grpc_options=nidmm.GrpcSessionOptions(_channel, _name, initialization_behavior=nidmm.SessionInitializationBehavior.ATTACH_TO_SERVER_SESSION))",
+      "inline": true,
+      "imports": [
+        "import nidmm",
+        "import grpc"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "nidmm.errors",
+          "code_attribute": "code"
+        },
+        {
+          "exception": "RpcError",
+          "module": "nidmm.errors"
+        }
+      ],
+      "status": "resolved",
+      "terminals": [
+        {
+          "name": "error out",
+          "index": 0,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_out"
+        },
+        {
+          "name": "instrument handle out",
+          "index": 3,
+          "direction": "output",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "instrument_handle_out"
+        },
+        {
+          "name": "error in (no error)",
+          "index": 8,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_in"
+        },
+        {
+          "name": "gRPC Options",
+          "index": 10,
+          "direction": "input",
+          "type": "Cluster",
+          "enum_values": null,
+          "python_param": "grpc_options"
+        }
+      ],
+      "match_names": [
+        "niDMM Attach gRPC Session.vi"
+      ]
+    },
+    {
+      "name": "niDMM Detach gRPC Session.vi",
+      "vi_path": "<instrlib>/niDMM/nidmm.llb/niDMM Detach gRPC Session.vi",
+      "description": "Closes the session in LabVIEW but leaves it open on the NI gRPC Device Server (NI's page). NI gRPC Device Server sessions: nimi-python's gRPC Support page (https://nidmm.readthedocs.io/en/latest/grpc_session_options.html) builds every session from a grpc.Channel passed to nidmm.GrpcSessionOptions(grpc_channel, session_name, initialization_behavior); NI's grpc-device wiki 'Sharing Driver Sessions Between Clients' compares the LabVIEW and Python APIs: Initialize for gRPC Session = SessionInitializationBehavior.INITIALIZE_SERVER_SESSION, Attach gRPC Session = ATTACH_TO_SERVER_SESSION, Detach = 'Discard session object without calling session.close()', Close = session.close().. In Python the session object is discarded without calling close(), so nothing runs.",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/ni-dmm-labview-api-ref/page/instr-lib/nidmm/nidmm-llb/nidmm-detach-grpc-session-vi.html",
+      "python_code": "pass",
+      "inline": true,
+      "imports": [
+        "import nidmm"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "nidmm.errors",
+          "code_attribute": "code"
+        },
+        {
+          "exception": "RpcError",
+          "module": "nidmm.errors"
+        }
+      ],
+      "status": "resolved",
+      "terminals": [
+        {
+          "name": "error out",
+          "index": 0,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_out"
+        },
+        {
+          "name": "error in (no error)",
+          "index": 8,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_in"
+        },
+        {
+          "name": "instrument handle",
+          "index": 11,
+          "direction": "input",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "instrument_handle"
+        }
+      ],
+      "match_names": [
+        "niDMM Detach gRPC Session.vi"
+      ]
+    },
+    {
+      "name": "niDMM Close.vi",
+      "vi_path": "<instrlib>/niDMM/nidmm.llb/niDMM Close.vi",
+      "description": "Closes the session and deallocates the resources it reserved (NI's page); on a gRPC session the server's session is closed. NI gRPC Device Server sessions: nimi-python's gRPC Support page (https://nidmm.readthedocs.io/en/latest/grpc_session_options.html) builds every session from a grpc.Channel passed to nidmm.GrpcSessionOptions(grpc_channel, session_name, initialization_behavior); NI's grpc-device wiki 'Sharing Driver Sessions Between Clients' compares the LabVIEW and Python APIs: Initialize for gRPC Session = SessionInitializationBehavior.INITIALIZE_SERVER_SESSION, Attach gRPC Session = ATTACH_TO_SERVER_SESSION, Detach = 'Discard session object without calling session.close()', Close = session.close().. nidmm.Session.close() is 'Closes the specified session and deallocates resources that it reserved'.",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/ni-dmm-labview-api-ref/page/instr-lib/nidmm/nidmm-llb/nidmm-close-vi.html",
+      "python_code": "{instrument_handle}.close()",
+      "inline": true,
+      "imports": [
+        "import nidmm"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "nidmm.errors",
+          "code_attribute": "code"
+        },
+        {
+          "exception": "RpcError",
+          "module": "nidmm.errors"
+        }
+      ],
+      "status": "resolved",
+      "terminals": [
+        {
+          "name": "error out",
+          "index": 0,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_out"
+        },
+        {
+          "name": "error in (no error)",
+          "index": 8,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_in"
+        },
+        {
+          "name": "instrument handle",
+          "index": 11,
+          "direction": "input",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "instrument_handle"
+        }
+      ],
+      "match_names": [
+        "niDMM Close.vi"
+      ]
+    },
+    {
+      "name": "niDMM Configure Measurement Digits.vi",
+      "vi_path": "<instrlib>/niDMM/nidmm.llb/niDMM Configure Measurement Digits.vi",
+      "description": "Configures the Function, Range and Digits Resolution of the measurement (NI's page); the instance of the polymorphic niDMM Config Measurement VI that takes the resolution in digits. nidmm.Session.configure_measurement_digits(measurement_function, range, resolution_digits). Function is the driver's own enum type niDMM Function (NI's VI page shows an enum terminal, https://docs-be.ni.com/bundle/ni-dmm-labview-api-ref/page/instr-lib/nidmm/nidmm-llb/nidmm-configure-measurement-digits-vi.html); its items, in the order every caller's saved copy of the type records them (DC Volts, AC Volts, DC Current, AC Current, 2-wire Resistance, 4-wire Resistance, Diode, Frequency, Period, AC Volts DC Coupled, Capacitance, Inductance, Temperature), and an enum passes its position, so the position selects the measurement function NI's Configuration:Function property page lists for that item (https://docs-be.ni.com/bundle/ni-dmm-labview-api-ref/page/instr-lib/nidmm/nidmm-rc/nidmm/pnidmm-function.html) and the table below is that function's nidmm.Function member (https://nidmm.readthedocs.io/en/latest/enums.html): DC_VOLTS, AC_VOLTS, DC_CURRENT, AC_CURRENT, TWO_WIRE_RES, FOUR_WIRE_RES, DIODE, FREQ, PERIOD, AC_VOLTS_DC_COUPLED, CAPACITANCE, INDUCTANCE, TEMPERATURE; Range -1.0, -2.0, -3.0 are Auto Range On, Off, Once in both APIs.",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/ni-dmm-labview-api-ref/page/instr-lib/nidmm/nidmm-llb/nidmm-configure-measurement-digits-vi.html",
+      "python_code": "{instrument_handle}.configure_measurement_digits(nidmm.Function[['DC_VOLTS', 'AC_VOLTS', 'DC_CURRENT', 'AC_CURRENT', 'TWO_WIRE_RES', 'FOUR_WIRE_RES', 'DIODE', 'FREQ', 'PERIOD', 'AC_VOLTS_DC_COUPLED', 'CAPACITANCE', 'INDUCTANCE', 'TEMPERATURE'][int({function})]], {range}, {resolution_in_digits})",
+      "inline": true,
+      "imports": [
+        "import nidmm"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "nidmm.errors",
+          "code_attribute": "code"
+        },
+        {
+          "exception": "RpcError",
+          "module": "nidmm.errors"
+        }
+      ],
+      "status": "resolved",
+      "terminals": [
+        {
+          "name": "error out",
+          "index": 0,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_out"
+        },
+        {
+          "name": "instrument handle out",
+          "index": 3,
+          "direction": "output",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "instrument_handle_out"
+        },
+        {
+          "name": "Range",
+          "index": 6,
+          "direction": "input",
+          "type": "NumFloat64",
+          "enum_values": null,
+          "python_param": "range"
+        },
+        {
+          "name": "Resolution in Digits",
+          "index": 7,
+          "direction": "input",
+          "type": "NumFloat64",
+          "enum_values": null,
+          "python_param": "resolution_in_digits"
+        },
+        {
+          "name": "error in (no error)",
+          "index": 8,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_in"
+        },
+        {
+          "name": "Function",
+          "index": 10,
+          "direction": "input",
+          "type": "NumUInt16",
+          "enum_values": null,
+          "python_param": "function"
+        },
+        {
+          "name": "instrument handle",
+          "index": 11,
+          "direction": "input",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "instrument_handle"
+        }
+      ],
+      "match_names": [
+        "niDMM Configure Measurement Digits.vi"
+      ],
+      "base_vi": "niDMM Config Measurement.vi",
+      "poly_selector_names": [
+        "Digits"
+      ],
+      "ref_terminals": {
+        "instrument_handle_out": "passthrough_from:instrument_handle"
       }
     }
   ]

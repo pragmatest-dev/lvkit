@@ -30,6 +30,7 @@ from ..fragment import CodeFragment
 from ..type_default import default_if_unset, state_seed, type_default
 from . import feedback, while_indexing
 from .ops._numeric import is_float
+from .ops._rounding import saturating_round
 
 
 def _when_condition(
@@ -131,7 +132,10 @@ def generate(node: LoopNode, ctx: CodeGenContext) -> CodeFragment:
                 elif inner_sr_term is not None:
                     sr_lv_type = inner_sr_term.lv_type
                 ctx.add_state_global(
-                    global_name, state_seed(sr_lv_type), owner=outer_term
+                    global_name,
+                    state_seed(sr_lv_type),
+                    owner=outer_term,
+                    holder="an uninitialized shift register",
                 )
 
                 shift_var = _unique_shift_var_name(_make_var_name(tunnel, ctx), ctx)
@@ -212,17 +216,15 @@ def generate(node: LoopNode, ctx: CodeGenContext) -> CodeFragment:
                 if lv_type and lv_type.kind == LVTypeKind.ARRAY:
                     n_terminal_var = f"len({outer_var})"
                 elif is_float(_wired_type(outer_term, ctx) or lv_type):
-                    # A floating-point count is converted to the I32 count the
-                    # way To Long Integer converts it (data/primitives/
-                    # conversion.json): rounded to the nearest integer, ties to
-                    # even (NI, "Integers": "the VI rounds to the nearest even
-                    # integer"; Python's round() is that rounding), and a value
-                    # outside I32 is its nearest end (NI, "Numeric
-                    # Conversion": "LabVIEW coerces out-of-range values to the
-                    # minimum or maximum value of the integer").
-                    n_terminal_var = (
-                        f"max(-2147483648, min(2147483647, int(round({outer_var}))))"
-                    )
+                    # The wire feeding N (the loop's own terminal is I32) is a
+                    # floating-point number: it converts to the I32 count as To
+                    # Long Integer converts it (ops/_rounding.py): rounded to the
+                    # nearest, ties to even (NI, "Integers": "the VI rounds to the
+                    # nearest even integer"), and a value outside I32, infinity
+                    # too, is its nearest end (NI, "Numeric Conversion": "LabVIEW
+                    # coerces out-of-range values to the minimum or maximum value
+                    # of the integer"); a count below zero runs no iteration.
+                    n_terminal_var = saturating_round(outer_var, 32, True)
                 else:
                     # Integer or unknown - use directly
                     n_terminal_var = outer_var

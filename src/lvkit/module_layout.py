@@ -172,6 +172,12 @@ class ModuleLayout:
             return _Location((), tuple(path_tokens(recorded)))
         if not os.path.isabs(key):
             return _Location((), tuple(path_tokens(key)))
+        file_holder = self._graph.holding_file(key)
+        if file_holder is not None and file_holder != self._graph.instance_holder(key):
+            # A saved copy held by another saved copy is placed as the file's
+            # copy: the copies between have no place of their own.
+            outer = self._location(file_holder)
+            return _Location(outer.tree, (*outer.below, Path(key).name))
         library = self._graph.library_location(key, recorded)
         if library is not None:
             return _Location(library[:1], library[1:])
@@ -196,10 +202,15 @@ class ModuleLayout:
             stem = name
         return ModulePlace(_packages(folders), module_part(stem))
 
-    def place_beside(self, key: str, sibling_keys: list[str]) -> ModulePlace:
+    def place_beside(
+        self, key: str, sibling_keys: list[str], file_name: str | None = None
+    ) -> ModulePlace:
         """``key`` (a polymorphic wrapper with no file) in the package of the first
-        of its variants ``sibling_keys`` that can be placed."""
-        stem = vi_module_stem(self._graph.vi_display_name(key).split(":")[-1])
+        of its variants ``sibling_keys`` that can be placed. Its module is named
+        from ``file_name``, else from the name the graph gives ``key``."""
+        stem = vi_module_stem(
+            file_name or self._graph.vi_display_name(key).split(":")[-1]
+        )
         error: UnplacedVIError | None = None
         for sibling in sibling_keys:
             try:

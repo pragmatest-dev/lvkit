@@ -172,8 +172,15 @@ def test_an_llb_member_is_placed_under_the_archive(tmp_path: Path) -> None:
     package = "picoscope3000exampleblock/ps3000/var_32_bit_examples"
     assert f"{package}/picoscope3000llb/picoscope3000open.py" in placed
     assert not any("cache" in p for p in placed)
+    # PicoScope3000Open.vi holds a saved copy of the Express VI Display Message to
+    # User; the copy generates as a VI of its own, named by its holder and the
+    # vi.lib block it was made from.
     assert (
-        "  [3/4] ps3000/32-bit-examples/PicoScope3000.llb/PicoScope3000Open.vi"
+        "  [3/5] ps3000/32-bit-examples/PicoScope3000.llb/PicoScope3000Open.vi"
+        "/Ex_Inst_Display Message to User.vi" in run.stdout
+    )
+    assert (
+        "  [4/5] ps3000/32-bit-examples/PicoScope3000.llb/PicoScope3000Open.vi\n"
         in run.stdout
     )
 

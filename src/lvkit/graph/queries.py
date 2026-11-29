@@ -175,6 +175,14 @@ class QueryMixin:
         key = node.interface_key
         return key if key is not None and key in self._vi_nodes else None
 
+    def loaded_named_key(self, node: VINode) -> str | None:
+        """The ``vi_key`` of the VI a SubVI call node is shown as a call of
+        (``VINode.named_key``: the ``.vim`` for a call that runs its saved
+        instance), when that VI is loaded in the graph, else None. The documents'
+        links and the diagram's navigation go to it."""
+        key = node.named_key
+        return key if key is not None and key in self._vi_nodes else None
+
     def is_loaded_vi(self, key: str) -> bool:
         """Whether the VI at ``key`` is loaded in the graph: not a stub, not a
         file the load did not reach."""
@@ -182,12 +190,13 @@ class QueryMixin:
 
     def call_qualified_name(self, node: VINode) -> str | None:
         """The qualified name a SubVI call node shows: the name the graph gives
-        the VI it calls (``VINode.interface_key``: the instance a polymorphic
-        call runs, else the callee; a loaded file's own name, a stub's recorded
-        one), so a call and the ``uses :`` entry of its callee spell one
-        identity one way; the caller's record when the call has no callee in
-        the graph."""
-        key = node.interface_key
+        the VI it calls (``VINode.named_key``: the ``.vim`` when the call runs its
+        saved instance, else the instance a polymorphic call runs, else the
+        callee; a loaded file's own name, a stub's recorded one), so a call and
+        the ``uses :`` entry of its callee spell one identity one way; the
+        caller's record when the call has no callee in the graph (a saved
+        instance of a VI that is not found)."""
+        key = node.named_key
         if key is not None and key in self._dep_graph:
             qname = self._dep_graph.nodes[key].get("qname")
             if qname:
@@ -197,9 +206,7 @@ class QueryMixin:
     def catalog_path(self, node: VINode) -> str | None:
         """The path the vi.lib catalog looks a call up by (see
         ``catalog_path_of``)."""
-        return self.catalog_path_of(
-            node.interface_key, node.qualified_path, node.vi_path
-        )
+        return self.catalog_path_of(node.named_key, node.qualified_path, node.vi_path)
 
     def catalog_gives_python(self, key: str) -> bool:
         """Whether the vi.lib catalog gives Python for the VI at ``key``, by the
@@ -241,6 +248,62 @@ class QueryMixin:
     def list_vis(self) -> list[str]:
         """List all VIs in the graph (excluding stubs)."""
         return list(self._vi_nodes.keys())
+
+    def list_file_vis(self) -> list[str]:
+        """The loaded VIs that are files: ``list_vis`` without the instances saved
+        inside their callers' files (``embedding_vi``), which a document, an index
+        or a visualisation lists with their callers."""
+        return [key for key in self._vi_nodes if self._recorded.holder_of(key) is None]
+
+    def instance_holder(self, key: str) -> str | None:
+        """The key of the VI whose own file holds the saved instance ``key`` (a
+        copy of a malleable or Express VI kept in its caller); None for a key that
+        is a file."""
+        return self._recorded.holder_of(key)
+
+    def vi_file_name(self, key: str) -> str:
+        """The file name a message names the VI ``key`` by: its file's. A saved
+        copy has none of its own (LabVIEW names it with a GUID): it is named as
+        the VI it is a copy of."""
+        if self.instance_holder(key) is not None:
+            return Path(self.key_label(key)).name
+        return Path(key).name
+
+    def holding_file(self, key: str) -> str | None:
+        """The key of the VI file that holds the saved instance ``key`` in its own
+        file, through the saved copies between them (a copy of a ``.vim`` that a
+        saved copy itself calls is held by that copy); None for a key that is a
+        file."""
+        holder = self.instance_holder(key)
+        while holder is not None and self.instance_holder(holder) is not None:
+            holder = self.instance_holder(holder)
+        return holder
+
+    def instance_file(self, key: str) -> str | None:
+        """The key of the file the saved instance ``key`` is a copy of (a ``.vim``,
+        or the block VI of an Express VI), when that file is found; None for any
+        other dependency and for a copy of a file that is not found."""
+        if key not in self._dep_graph:
+            return None
+        vim = self._dep_graph.nodes[key].get("instance_file")
+        return str(vim) if vim else None
+
+    def attributes_key(self, key: str) -> str:
+        """The VI whose own attributes (window title and bounds, reentrancy,
+        priority, tags, ...) the VI ``key`` has when it runs: a copy of a ``.vim``
+        is that ``.vim``, when its file is loaded; any other VI is itself. The
+        copy's own are its front panel and types, which adapt to a call."""
+        vim = self.instance_file(key)
+        return vim if vim is not None and vim in self._vi_nodes else key
+
+    def instance_path(self, key: str) -> str | None:
+        """The path the VI holding the saved instance ``key`` records for the
+        VI it is a copy of (``<vilib>/...``), found or not; None for a copy that
+        records none."""
+        if key not in self._dep_graph:
+            return None
+        path = self._dep_graph.nodes[key].get("instance_path")
+        return str(path) if path else None
 
     def get_vi_source_path(self, vi_name: str) -> Path | None:
         """Get the source file path for the VI at ``vi_name`` (a vi_key)."""
@@ -378,6 +441,30 @@ class QueryMixin:
             return None
         return self._recorded.path(key)
 
+    def instance_vim(self, key: str) -> str | None:
+        """The qualified name of the VI the saved instance ``key`` is a copy of (a
+        malleable VI's or Express VI's copy kept in its caller's file, whether or
+        not that file is found); None for any other dependency and for a copy that
+        records no VI it was made from."""
+        if key not in self._dep_graph:
+            return None
+        vim = self._dep_graph.nodes[key].get("instance_of")
+        return str(vim) if vim else None
+
+    def access_scope_vi(self, key: str) -> str:
+        """The VI whose membership decides what the VI ``key`` may call (access
+        scope is about the member that makes the call): a saved copy of a file
+        that belongs to a class or a library (a ``.vim`` of one) is that file, any
+        other VI saved inside another VI's file (an Express VI's copy) is the VI
+        that holds it, and a file is itself."""
+        source = self.instance_file(key)
+        if source is not None and (
+            self.owning_class_key(source) is not None
+            or self.get_owning_library(source) is not None
+        ):
+            return source
+        return self.embedding_vi(key) or key
+
     def embedding_vi(self, key: str) -> str | None:
         """The key of the loaded VI that holds ``key`` inside its own file: a
         dependency whose recorded path is a place in a VI file (an instance
@@ -455,10 +542,16 @@ class QueryMixin:
         )
 
     def get_vi_dependencies(self, vi_name: str) -> list[str]:
-        """Get VIs that this VI depends on (SubVIs it calls)."""
+        """Get VIs that this VI depends on (SubVIs it calls). A call of a ``.vim``
+        that runs its saved instance depends on the ``.vim``, which is listed; the
+        instance, a copy kept in this VI's own file, is not."""
         if vi_name not in self._dep_graph:
             return []
-        return list(self._dep_graph.successors(vi_name))
+        return [
+            dep
+            for dep in self._dep_graph.successors(vi_name)
+            if self.instance_vim(dep) is None
+        ]
 
     def dependencies_walked(self, vi_name: str) -> bool:
         """Whether this VI's own dependencies (SubVIs, classes, typedefs) were

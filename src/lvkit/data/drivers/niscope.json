@@ -1,6 +1,6 @@
 {
   "category": "NI-SCOPE",
-  "count": 18,
+  "count": 21,
   "entries": [
     {
       "name": "niScope Initialize.vi",
@@ -26,7 +26,7 @@
     },
     {
       "name": "niScope Close.vi",
-      "description": "Closes a niScope session.",
+      "description": "NI's page: closes the instrument I/O session; this node executes regardless of an incoming error. Python: Session.close().",
       "python_code": "{session}.close()",
       "inline": true,
       "imports": [
@@ -36,10 +36,37 @@
       "terminals": [
         {
           "name": "instrument handle",
+          "index": 0,
           "direction": "input",
+          "type": "Refnum",
           "python_param": "session"
+        },
+        {
+          "name": "error in",
+          "index": 11,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "python_param": "error_in"
+        },
+        {
+          "name": "error out",
+          "index": 15,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "python_param": "error_out"
         }
-      ]
+      ],
+      "match_names": [
+        "niScope Close.vi"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "niscope.errors",
+          "code_attribute": "code"
+        }
+      ],
+      "runs_on_error": true
     },
     {
       "name": "niScope Reset.vi",
@@ -223,8 +250,8 @@
     },
     {
       "name": "niScope Configure Vertical.vi",
-      "description": "Configures vertical settings.",
-      "python_code": "{session}.channels[{channel}].configure_vertical(range={range}, coupling={coupling}, offset={offset})",
+      "description": "Python: Session.channels[channels].configure_vertical(range, coupling, offset, probe_attenuation, enabled). The vertical coupling items are AC 0, DC 1, Ground 2 (NI's Vertical Coupling property page), the values of niscope.VerticalCoupling. NI states probe attenuation 1 and channel enabled TRUE as defaults; vertical offset is 0.0 when unwired: assumed, NI's page states no default; the package's configure_vertical offset=0.0.",
+      "python_code": "{session}.channels[{channels}].configure_vertical(range={vertical_range}, coupling=niscope.VerticalCoupling({vertical_coupling}), offset={vertical_offset}, probe_attenuation={probe_attenuation}, enabled={channel_enabled})",
       "inline": true,
       "imports": [
         "import niscope"
@@ -233,33 +260,86 @@
       "terminals": [
         {
           "name": "instrument handle",
+          "index": 0,
           "direction": "input",
+          "type": "Refnum",
           "python_param": "session"
         },
         {
-          "name": "channel",
+          "name": "probe attenuation",
+          "index": 1,
           "direction": "input",
-          "python_param": "channel"
+          "type": "NumFloat64",
+          "python_param": "probe_attenuation",
+          "default": 1.0
         },
         {
-          "name": "range",
+          "name": "vertical coupling",
+          "index": 2,
           "direction": "input",
-          "python_param": "range"
-        },
-        {
-          "name": "coupling",
-          "direction": "input",
-          "python_param": "coupling"
-        },
-        {
-          "name": "offset",
-          "direction": "input",
-          "python_param": "offset"
+          "type": "NumInt32",
+          "python_param": "vertical_coupling"
         },
         {
           "name": "instrument handle out",
+          "index": 4,
           "direction": "output",
+          "type": "Refnum",
           "python_param": "session_out"
+        },
+        {
+          "name": "channels",
+          "index": 5,
+          "direction": "input",
+          "type": "String",
+          "python_param": "channels"
+        },
+        {
+          "name": "vertical range",
+          "index": 7,
+          "direction": "input",
+          "type": "NumFloat64",
+          "python_param": "vertical_range"
+        },
+        {
+          "name": "vertical offset",
+          "index": 9,
+          "direction": "input",
+          "type": "NumFloat64",
+          "python_param": "vertical_offset",
+          "default": 0.0
+        },
+        {
+          "name": "channel enabled",
+          "index": 12,
+          "direction": "input",
+          "type": "Boolean",
+          "python_param": "channel_enabled",
+          "default": true
+        },
+        {
+          "name": "error in",
+          "index": 11,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "python_param": "error_in"
+        },
+        {
+          "name": "error out",
+          "index": 15,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "python_param": "error_out"
+        }
+      ],
+      "match_names": [
+        "niScope Configure Vertical.vi"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "niscope.errors",
+          "code_attribute": "code"
         }
       ],
       "ref_terminals": {
@@ -323,8 +403,8 @@
     },
     {
       "name": "niScope Configure Trigger Edge.vi",
-      "description": "Configures edge trigger.",
-      "python_code": "{session}.configure_trigger_edge(trigger_source={trigger_source}, level={level}, slope={slope})",
+      "description": "Instance 'Analog Edge Ref Trigger' of niScope Configure Trigger (poly).vi. Python: Session.configure_trigger_edge(trigger_source, level, trigger_coupling, slope, holdoff, delay). Trigger slope Positive 1, Negative 0 (NI's Trigger Slope property page) and trigger coupling AC 0, DC 1, HF Reject 3, LF Reject 4, AC Plus HF Reject 1001 (Trigger Coupling page) are the values of niscope.TriggerSlope and niscope.TriggerCoupling. NI states trigger level 0.0 V, trigger holdoff 0.0 s and trigger delay 0.0 s as defaults.",
+      "python_code": "{session}.configure_trigger_edge({trigger_source}, {level}, niscope.TriggerCoupling({trigger_coupling}), niscope.TriggerSlope({slope}), {holdoff}, {delay})",
       "inline": true,
       "imports": [
         "import niscope"
@@ -333,33 +413,95 @@
       "terminals": [
         {
           "name": "instrument handle",
+          "index": 0,
           "direction": "input",
+          "type": "Refnum",
           "python_param": "session"
         },
         {
-          "name": "trigger source",
+          "name": "trigger slope",
+          "index": 1,
           "direction": "input",
-          "python_param": "trigger_source"
-        },
-        {
-          "name": "level",
-          "direction": "input",
-          "python_param": "level"
-        },
-        {
-          "name": "slope",
-          "direction": "input",
+          "type": "NumInt32",
           "python_param": "slope"
         },
         {
+          "name": "trigger coupling",
+          "index": 2,
+          "direction": "input",
+          "type": "NumUInt16",
+          "python_param": "trigger_coupling"
+        },
+        {
           "name": "instrument handle out",
+          "index": 4,
           "direction": "output",
+          "type": "Refnum",
           "python_param": "session_out"
+        },
+        {
+          "name": "trigger source",
+          "index": 5,
+          "direction": "input",
+          "type": "String",
+          "python_param": "trigger_source"
+        },
+        {
+          "name": "trigger level",
+          "index": 7,
+          "direction": "input",
+          "type": "NumFloat64",
+          "python_param": "level",
+          "default": 0.0
+        },
+        {
+          "name": "trigger holdoff",
+          "index": 12,
+          "direction": "input",
+          "type": "NumFloat64",
+          "python_param": "holdoff",
+          "default": 0.0
+        },
+        {
+          "name": "trigger delay",
+          "index": 13,
+          "direction": "input",
+          "type": "NumFloat64",
+          "python_param": "delay",
+          "default": 0.0
+        },
+        {
+          "name": "error in",
+          "index": 11,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "python_param": "error_in"
+        },
+        {
+          "name": "error out",
+          "index": 15,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "python_param": "error_out"
+        }
+      ],
+      "match_names": [
+        "niScope Configure Trigger Edge.vi"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "niscope.errors",
+          "code_attribute": "code"
         }
       ],
       "ref_terminals": {
         "session_out": "passthrough_from:session"
-      }
+      },
+      "base_vi": "niScope Configure Trigger (poly).vi",
+      "poly_selector_names": [
+        "Analog Edge Ref Trigger"
+      ]
     },
     {
       "name": "niScope Configure Trigger Digital.vi",
@@ -448,8 +590,8 @@
     },
     {
       "name": "niScope Fetch.vi",
-      "description": "Fetches acquired waveforms.",
-      "python_code": "{waveforms} = {session}.channels[{channel}].fetch(num_samples={num_samples})",
+      "description": "Instance '1D DBL' of niScope Fetch (poly).vi: 'Retrieves data from a single channel and record. Returns a one-dimensional array of scaled voltages.' Python: Session.channels[channels].fetch(num_samples, timeout=<seconds>)[0]; the waveform is its samples and wfm info the cluster actualSamples, absoluteInitialX, relativeInitialX, xIncrement, offset, gain, reserved1, reserved2 of the package's WaveformInfo (actual_samples, absolute_initial_x, relative_initial_x, x_increment, offset, gain, reserved1, reserved2), as the plain tuple of an unnamed cluster. numSamples -1 fetches all available samples (NI's page): the package's num_samples=None. timeout 0 fetches what is available and -1 waits forever, in the package too. numSamples is -1 and timeout 5.0 when unwired: assumed, NI's page states no default; the package's fetch(num_samples=None, timeout=5.0 s).",
+      "python_code": "_fetched = {session}.channels[{channels}].fetch(None if {num_samples} < 0 else {num_samples}, timeout={timeout})[0]\n{wfm} = list(_fetched.samples)\n{wfm_info} = (_fetched.actual_samples, _fetched.absolute_initial_x, _fetched.relative_initial_x, _fetched.x_increment, _fetched.offset, _fetched.gain, _fetched.reserved1, _fetched.reserved2)",
       "inline": true,
       "imports": [
         "import niscope"
@@ -457,39 +599,88 @@
       "status": "mapped",
       "terminals": [
         {
-          "name": "instrument handle",
-          "direction": "input",
-          "python_param": "session"
+          "name": "error out",
+          "index": 0,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "python_param": "error_out"
         },
         {
-          "name": "channel",
-          "direction": "input",
-          "python_param": "channel"
+          "name": "wfm",
+          "index": 1,
+          "direction": "output",
+          "type": "Array",
+          "python_param": "wfm"
         },
         {
-          "name": "num samples",
-          "direction": "input",
-          "python_param": "num_samples"
-        },
-        {
-          "name": "timeout",
-          "direction": "input",
-          "python_param": "timeout"
+          "name": "wfm info",
+          "index": 2,
+          "direction": "output",
+          "type": "Cluster",
+          "python_param": "wfm_info"
         },
         {
           "name": "instrument handle out",
+          "index": 3,
           "direction": "output",
+          "type": "Refnum",
           "python_param": "session_out"
         },
         {
-          "name": "waveforms",
-          "direction": "output",
-          "python_param": "waveforms"
+          "name": "timeout",
+          "index": 7,
+          "direction": "input",
+          "type": "NumFloat64",
+          "python_param": "timeout",
+          "default": 5.0
+        },
+        {
+          "name": "error in",
+          "index": 8,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "python_param": "error_in"
+        },
+        {
+          "name": "numSamples",
+          "index": 9,
+          "direction": "input",
+          "type": "NumInt32",
+          "python_param": "num_samples",
+          "default": -1
+        },
+        {
+          "name": "channels",
+          "index": 10,
+          "direction": "input",
+          "type": "String",
+          "python_param": "channels"
+        },
+        {
+          "name": "instrument handle",
+          "index": 11,
+          "direction": "input",
+          "type": "Refnum",
+          "python_param": "session"
+        }
+      ],
+      "match_names": [
+        "niScope Fetch.vi"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "niscope.errors",
+          "code_attribute": "code"
         }
       ],
       "ref_terminals": {
         "session_out": "passthrough_from:session"
-      }
+      },
+      "base_vi": "niScope Fetch (poly).vi",
+      "poly_selector_names": [
+        "1D DBL"
+      ]
     },
     {
       "name": "niScope Read.vi",
@@ -560,6 +751,175 @@
       "ref_terminals": {
         "session_out": "passthrough_from:session"
       }
+    },
+    {
+      "name": "niScope Initialize for gRPC Session.vi",
+      "description": "NI's page: 'Initializes a new NI-SCOPE session on the specified NI gRPC Device Server ... If the session name is specified in the gRPC options and the same session name previously exists on the server, then NI-SCOPE will return an error. If the session name in the gRPC options is empty, the resource name will be used as a session name.' Python: niscope.Session(resource_name, reset_device=..., options=<option string>, grpc_options=niscope.GrpcSessionOptions(grpc_channel, session_name, initialization_behavior=niscope.SessionInitializationBehavior.INITIALIZE_SERVER_SESSION)); the package documents INITIALIZE_SERVER_SESSION as 'Require the NI gRPC Device Server to initialize a new session with the specified name', and accepts the option string as given. The gRPC options cluster is session name, address (localhost) and port (31763) (NI's page): an empty address is localhost and a port of 0 is 31763, the defaults the labels name. The channel is grpc.insecure_channel on address:port, the way the package's gRPC Support page says to build one ('You can also build the gRPC channel yourself with grpc.insecure_channel or grpc.secure_channel'); the generated code never closes it, as the page says 'You own the channel, not the session'. The VI's unlabelled pane terminals (2, 3, 5, 6, 8, 10) are wired by no caller and have no Python meaning.",
+      "python_code": "_options = {grpc_options}\n_session, _address, _port = tuple(vars(_options).values()) if hasattr(_options, '__dict__') else tuple(_options)\n_channel = grpc.insecure_channel((_address or 'localhost') + ':' + str(_port or 31763))\n{session_out} = niscope.Session({resource_name}, reset_device={reset_device}, options={option_string}, grpc_options=niscope.GrpcSessionOptions(_channel, _session or {resource_name}, initialization_behavior=niscope.SessionInitializationBehavior.INITIALIZE_SERVER_SESSION))",
+      "inline": true,
+      "imports": [
+        "import niscope",
+        "import grpc"
+      ],
+      "status": "mapped",
+      "terminals": [
+        {
+          "name": "resource name",
+          "index": 0,
+          "direction": "input",
+          "type": "String",
+          "python_param": "resource_name"
+        },
+        {
+          "name": "gRPC options",
+          "index": 1,
+          "direction": "input",
+          "type": "Cluster",
+          "python_param": "grpc_options"
+        },
+        {
+          "name": "instrument handle",
+          "index": 4,
+          "direction": "output",
+          "type": "Refnum",
+          "python_param": "session_out"
+        },
+        {
+          "name": "option string",
+          "index": 7,
+          "direction": "input",
+          "type": "String",
+          "python_param": "option_string",
+          "default": ""
+        },
+        {
+          "name": "reset device",
+          "index": 9,
+          "direction": "input",
+          "type": "Boolean",
+          "python_param": "reset_device",
+          "default": false
+        },
+        {
+          "name": "error in",
+          "index": 11,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "python_param": "error_in"
+        },
+        {
+          "name": "error out",
+          "index": 15,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "python_param": "error_out"
+        }
+      ],
+      "match_names": [
+        "niScope Initialize for gRPC Session.vi"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "niscope.errors",
+          "code_attribute": "code"
+        }
+      ]
+    },
+    {
+      "name": "niScope Attach gRPC Session.vi",
+      "description": "NI's page: 'Attaches to an existing NI-SCOPE session with the specified session name on the specified NI gRPC Device Server.' Python: niscope.Session('', grpc_options=niscope.GrpcSessionOptions(grpc_channel, session_name, initialization_behavior=niscope.SessionInitializationBehavior.ATTACH_TO_SERVER_SESSION)) ('Require the NI gRPC Device Server to attach to an existing session with the specified name'); the VI has no resource name, and the NI gRPC Device Server wiki ('Sharing Driver Sessions Between Clients') says that it 'ignores the specified resource name' of a session that exists. The gRPC options cluster is session name, address (localhost) and port (31763) (NI's page): an empty address is localhost and a port of 0 is 31763, the defaults the labels name. The channel is grpc.insecure_channel on address:port, the way the package's gRPC Support page says to build one ('You can also build the gRPC channel yourself with grpc.insecure_channel or grpc.secure_channel'); the generated code never closes it, as the page says 'You own the channel, not the session'. The VI's unlabelled pane terminals (2, 3, 5, 6, 8, 10) are wired by no caller and have no Python meaning.",
+      "python_code": "_options = {grpc_options}\n_session, _address, _port = tuple(vars(_options).values()) if hasattr(_options, '__dict__') else tuple(_options)\n_channel = grpc.insecure_channel((_address or 'localhost') + ':' + str(_port or 31763))\n{session_out} = niscope.Session('', grpc_options=niscope.GrpcSessionOptions(_channel, _session, initialization_behavior=niscope.SessionInitializationBehavior.ATTACH_TO_SERVER_SESSION))",
+      "inline": true,
+      "imports": [
+        "import niscope",
+        "import grpc"
+      ],
+      "status": "mapped",
+      "terminals": [
+        {
+          "name": "gRPC options",
+          "index": 1,
+          "direction": "input",
+          "type": "Cluster",
+          "python_param": "grpc_options"
+        },
+        {
+          "name": "instrument handle",
+          "index": 4,
+          "direction": "output",
+          "type": "Refnum",
+          "python_param": "session_out"
+        },
+        {
+          "name": "error in",
+          "index": 11,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "python_param": "error_in"
+        },
+        {
+          "name": "error out",
+          "index": 15,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "python_param": "error_out"
+        }
+      ],
+      "match_names": [
+        "niScope Attach gRPC Session.vi"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "niscope.errors",
+          "code_attribute": "code"
+        }
+      ]
+    },
+    {
+      "name": "niScope Detach gRPC Session.vi",
+      "description": "NI's page: 'Closes the session specified in instrument handle but leaves the session open on the NI gRPC Device Server.' The package has no call that does this: Session.close() always sends the Close request to the server, and the package's SessionInitializationBehavior notes say that a session that attached 'will detach from the server session and leave it open' when the Session as a context manager exits. Detaching in Python is leaving the session unclosed, so the call does nothing. NI's page: this node executes regardless of an incoming error.",
+      "python_code": "pass",
+      "inline": true,
+      "imports": [
+        "import niscope"
+      ],
+      "status": "mapped",
+      "terminals": [
+        {
+          "name": "instrument handle",
+          "index": 0,
+          "direction": "input",
+          "type": "Refnum",
+          "python_param": "session"
+        },
+        {
+          "name": "error in",
+          "index": 11,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "python_param": "error_in"
+        },
+        {
+          "name": "error out",
+          "index": 15,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "python_param": "error_out"
+        }
+      ],
+      "match_names": [
+        "niScope Detach gRPC Session.vi"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "niscope.errors",
+          "code_attribute": "code"
+        }
+      ],
+      "runs_on_error": true
     }
   ]
 }

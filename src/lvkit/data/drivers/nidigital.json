@@ -1,6 +1,6 @@
 {
   "category": "NI-Digital",
-  "count": 27,
+  "count": 33,
   "entries": [
     {
       "name": "niDigital Initialize.vi",
@@ -21,23 +21,6 @@
           "name": "instrument handle out",
           "direction": "output",
           "python_param": "session_out"
-        }
-      ]
-    },
-    {
-      "name": "niDigital Close.vi",
-      "description": "Closes a niDigital session.",
-      "python_code": "{session}.close()",
-      "inline": true,
-      "imports": [
-        "import nidigital"
-      ],
-      "status": "mapped",
-      "terminals": [
-        {
-          "name": "instrument handle",
-          "direction": "input",
-          "python_param": "session"
         }
       ]
     },
@@ -850,6 +833,550 @@
       ],
       "ref_terminals": {
         "session_out": "passthrough_from:session"
+      }
+    },
+    {
+      "name": "niDigital Initialize for gRPC Session.vi",
+      "vi_path": "<instrlib>/niDigital/niDigital.llb/niDigital Initialize for gRPC Session.vi",
+      "description": "Initializes a new NI-Digital session on the NI gRPC Device Server and attaches to it. NI gRPC Device Server sessions: nimi-python's gRPC Support page (https://nidigital.readthedocs.io/en/latest/grpc_session_options.html) builds every session from a grpc.Channel passed to nidigital.GrpcSessionOptions(grpc_channel, session_name, initialization_behavior); NI's grpc-device wiki 'Sharing Driver Sessions Between Clients' compares the LabVIEW and Python APIs: Initialize for gRPC Session = SessionInitializationBehavior.INITIALIZE_SERVER_SESSION, Attach gRPC Session = ATTACH_TO_SERVER_SESSION, Detach = 'Discard session object without calling session.close()', Close = session.close().. nidigital.Session(resource_name, id_query=False, reset_device=False, options={}, *, grpc_options=None): reset (F) is reset_device. The gRPC options cluster is session name, address (localhost) and port (31763): an empty address is localhost and a port of 0 is 31763, the defaults its labels name; the channel is grpc.insecure_channel(address:port), the channel nimi-python's page says the caller builds. NI's page: 'If the Session Name is specified in the gRPC Options and the same session name previously exists on the server, then NI-Digital will return an error. If the Session Name in the gRPC Options is empty, the resource name will be used as a session name.' Python: an empty session name is the resource name; an existing name is the server's ALREADY_EXISTS failure, nidigital.errors.RpcError (the wiki's INITIALIZE_NEW). The option string is NI's own 'PropertyName=Value, ...' text, which nimi-python's convert_init_with_options_dictionary (generated/nidigital/nidigital/_converters.py in github.com/ni/nimi-python) returns unchanged when options is a str.",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/ni-digital-pattern-labview-api-ref/page/instr-lib/nidigital/nidigital-llb/nidigital-initialize-for-grpc-session-vi.html",
+      "python_code": "_options = {grpc_options}\n_name, _address, _port = tuple(vars(_options).values()) if hasattr(_options, '__dict__') else tuple(_options)\n_channel = grpc.insecure_channel((_address or 'localhost') + ':' + str(_port or 31763))\n{instrument_handle_out} = nidigital.Session({resource_name}, reset_device={reset}, options={option_string}, grpc_options=nidigital.GrpcSessionOptions(_channel, _name or {resource_name}, initialization_behavior=nidigital.SessionInitializationBehavior.INITIALIZE_SERVER_SESSION))",
+      "inline": true,
+      "imports": [
+        "import nidigital",
+        "import grpc"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "nidigital.errors",
+          "code_attribute": "code"
+        },
+        {
+          "exception": "RpcError",
+          "module": "nidigital.errors"
+        }
+      ],
+      "status": "resolved",
+      "terminals": [
+        {
+          "name": "error out",
+          "index": 15,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_out"
+        },
+        {
+          "name": "instrument handle",
+          "index": 4,
+          "direction": "output",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "instrument_handle_out"
+        },
+        {
+          "name": "option string",
+          "index": 1,
+          "direction": "input",
+          "type": "String",
+          "enum_values": null,
+          "python_param": "option_string",
+          "default": ""
+        },
+        {
+          "name": "error in",
+          "index": 11,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_in"
+        },
+        {
+          "name": "reset (F)",
+          "index": 7,
+          "direction": "input",
+          "type": "Boolean",
+          "enum_values": null,
+          "python_param": "reset",
+          "default": false
+        },
+        {
+          "name": "gRPC options",
+          "index": 2,
+          "direction": "input",
+          "type": "Cluster",
+          "enum_values": null,
+          "python_param": "grpc_options"
+        },
+        {
+          "name": "resource name",
+          "index": 0,
+          "direction": "input",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "resource_name"
+        }
+      ],
+      "match_names": [
+        "niDigital Initialize for gRPC Session.vi"
+      ]
+    },
+    {
+      "name": "niDigital Attach gRPC Session.vi",
+      "vi_path": "<instrlib>/niDigital/niDigital.llb/niDigital Attach gRPC Session.vi",
+      "description": "Attaches to an existing NI-Digital session of the given session name on the NI gRPC Device Server. NI gRPC Device Server sessions: nimi-python's gRPC Support page (https://nidigital.readthedocs.io/en/latest/grpc_session_options.html) builds every session from a grpc.Channel passed to nidigital.GrpcSessionOptions(grpc_channel, session_name, initialization_behavior); NI's grpc-device wiki 'Sharing Driver Sessions Between Clients' compares the LabVIEW and Python APIs: Initialize for gRPC Session = SessionInitializationBehavior.INITIALIZE_SERVER_SESSION, Attach gRPC Session = ATTACH_TO_SERVER_SESSION, Detach = 'Discard session object without calling session.close()', Close = session.close().. The gRPC options cluster is session name, address (localhost) and port (31763): an empty address is localhost and a port of 0 is 31763, the defaults its labels name; the channel is grpc.insecure_channel(address:port), the channel nimi-python's page says the caller builds. NI's page: 'If you do not specify a session name for the server, or if the specified session name did not previously exist on the server, then NI-Digital will return an error.' Python: the server's FAILED_PRECONDITION failure, nidigital.errors.RpcError; the server ignores the resource name of an existing session (wiki), so the empty string is passed.",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/ni-digital-pattern-labview-api-ref/page/instr-lib/nidigital/nidigital-llb/nidigital-attach-grpc-session-vi.html",
+      "python_code": "_options = {grpc_options}\n_name, _address, _port = tuple(vars(_options).values()) if hasattr(_options, '__dict__') else tuple(_options)\n_channel = grpc.insecure_channel((_address or 'localhost') + ':' + str(_port or 31763))\n{instrument_handle_out} = nidigital.Session('', grpc_options=nidigital.GrpcSessionOptions(_channel, _name, initialization_behavior=nidigital.SessionInitializationBehavior.ATTACH_TO_SERVER_SESSION))",
+      "inline": true,
+      "imports": [
+        "import nidigital",
+        "import grpc"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "nidigital.errors",
+          "code_attribute": "code"
+        },
+        {
+          "exception": "RpcError",
+          "module": "nidigital.errors"
+        }
+      ],
+      "status": "resolved",
+      "terminals": [
+        {
+          "name": "error out",
+          "index": 15,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_out"
+        },
+        {
+          "name": "instrument handle out",
+          "index": 4,
+          "direction": "output",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "instrument_handle_out"
+        },
+        {
+          "name": "error in",
+          "index": 11,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_in"
+        },
+        {
+          "name": "gRPC options",
+          "index": 5,
+          "direction": "input",
+          "type": "Cluster",
+          "enum_values": null,
+          "python_param": "grpc_options"
+        }
+      ],
+      "match_names": [
+        "niDigital Attach gRPC Session.vi"
+      ]
+    },
+    {
+      "name": "niDigital Detach gRPC Session.vi",
+      "vi_path": "<instrlib>/niDigital/niDigital.llb/niDigital Detach gRPC Session.vi",
+      "description": "Closes the session in LabVIEW but leaves it open on the NI gRPC Device Server (NI's page). NI gRPC Device Server sessions: nimi-python's gRPC Support page (https://nidigital.readthedocs.io/en/latest/grpc_session_options.html) builds every session from a grpc.Channel passed to nidigital.GrpcSessionOptions(grpc_channel, session_name, initialization_behavior); NI's grpc-device wiki 'Sharing Driver Sessions Between Clients' compares the LabVIEW and Python APIs: Initialize for gRPC Session = SessionInitializationBehavior.INITIALIZE_SERVER_SESSION, Attach gRPC Session = ATTACH_TO_SERVER_SESSION, Detach = 'Discard session object without calling session.close()', Close = session.close().. In Python the session object is discarded without calling close(), so nothing runs.",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/ni-digital-pattern-labview-api-ref/page/instr-lib/nidigital/nidigital-llb/nidigital-detach-grpc-session-vi.html",
+      "python_code": "pass",
+      "inline": true,
+      "imports": [
+        "import nidigital"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "nidigital.errors",
+          "code_attribute": "code"
+        },
+        {
+          "exception": "RpcError",
+          "module": "nidigital.errors"
+        }
+      ],
+      "status": "resolved",
+      "terminals": [
+        {
+          "name": "error out",
+          "index": 15,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_out"
+        },
+        {
+          "name": "error in",
+          "index": 11,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_in"
+        },
+        {
+          "name": "instrument handle",
+          "index": 0,
+          "direction": "input",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "instrument_handle"
+        }
+      ],
+      "match_names": [
+        "niDigital Detach gRPC Session.vi"
+      ]
+    },
+    {
+      "name": "niDigital Close.vi",
+      "vi_path": "<instrlib>/niDigital/niDigital.llb/niDigital Close.vi",
+      "description": "Closes the session and deallocates the resources it reserved (NI's page); on a gRPC session the server's session is closed. NI gRPC Device Server sessions: nimi-python's gRPC Support page (https://nidigital.readthedocs.io/en/latest/grpc_session_options.html) builds every session from a grpc.Channel passed to nidigital.GrpcSessionOptions(grpc_channel, session_name, initialization_behavior); NI's grpc-device wiki 'Sharing Driver Sessions Between Clients' compares the LabVIEW and Python APIs: Initialize for gRPC Session = SessionInitializationBehavior.INITIALIZE_SERVER_SESSION, Attach gRPC Session = ATTACH_TO_SERVER_SESSION, Detach = 'Discard session object without calling session.close()', Close = session.close().. nidigital.Session.close() is 'Closes the specified session and deallocates resources that it reserved'.",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/ni-digital-pattern-labview-api-ref/page/instr-lib/nidigital/nidigital-llb/nidigital-close-vi.html",
+      "python_code": "{instrument_handle}.close()",
+      "inline": true,
+      "imports": [
+        "import nidigital"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "nidigital.errors",
+          "code_attribute": "code"
+        },
+        {
+          "exception": "RpcError",
+          "module": "nidigital.errors"
+        }
+      ],
+      "status": "resolved",
+      "terminals": [
+        {
+          "name": "error out",
+          "index": 15,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_out"
+        },
+        {
+          "name": "error in",
+          "index": 11,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_in"
+        },
+        {
+          "name": "instrument handle",
+          "index": 0,
+          "direction": "input",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "instrument_handle"
+        }
+      ],
+      "match_names": [
+        "niDigital Close.vi"
+      ]
+    },
+    {
+      "name": "niDigital Burst Pattern (Pass Fail).vi",
+      "vi_path": "<instrlib>/niDigital/niDigital.llb/niDigital Burst Pattern (Pass Fail).vi",
+      "description": "Bursts the pattern from the start label on the sites, waits for the burst to complete and returns the comparison result of each site (NI's page); the Pass Fail instance of the polymorphic niDigital Burst Pattern VI. nidigital.Session.burst_pattern(start_label, select_digital_function=True, wait_until_done=True, timeout=10 s) 'returns a dictionary where each key is a site number and value is pass/fail, if wait_until_done is True'; 'my_session.sites[ ... ].burst_pattern()' is the call on sites and 'my_session.burst_pattern()' on all sites, which NI's page says an empty site list is. The pass array is the dictionary's values in the order the driver returns them. NI-Digital API reference 'Burst Pattern (Pass Fail)': select digital function default True, timeout default 10 s.",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/ni-digital-pattern-labview-api-ref/page/instr-lib/nidigital/nidigital-llb/nidigital-burst-pattern-pass-fail-vi.html",
+      "python_code": "_sites = {instrument_handle}.sites[{site_list}] if {site_list} else {instrument_handle}\n{pass_results} = list(_sites.burst_pattern({start_label}, {select_digital_function}, True, {timeout}).values())",
+      "inline": true,
+      "imports": [
+        "import nidigital"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "nidigital.errors",
+          "code_attribute": "code"
+        },
+        {
+          "exception": "RpcError",
+          "module": "nidigital.errors"
+        }
+      ],
+      "status": "resolved",
+      "terminals": [
+        {
+          "name": "instrument handle",
+          "index": 0,
+          "direction": "input",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "instrument_handle"
+        },
+        {
+          "name": "start label",
+          "index": 1,
+          "direction": "input",
+          "type": "String",
+          "enum_values": null,
+          "python_param": "start_label"
+        },
+        {
+          "name": "select digital function? (T)",
+          "index": 2,
+          "direction": "input",
+          "type": "Boolean",
+          "enum_values": null,
+          "python_param": "select_digital_function",
+          "default": true
+        },
+        {
+          "name": "instrument handle out",
+          "index": 4,
+          "direction": "output",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "instrument_handle_out"
+        },
+        {
+          "name": "site list",
+          "index": 5,
+          "direction": "input",
+          "type": "String",
+          "enum_values": null,
+          "python_param": "site_list",
+          "default": ""
+        },
+        {
+          "name": "timeout (s)",
+          "index": 7,
+          "direction": "input",
+          "type": "NumFloat64",
+          "enum_values": null,
+          "python_param": "timeout",
+          "default": 10.0
+        },
+        {
+          "name": "pass",
+          "index": 8,
+          "direction": "output",
+          "type": "Array",
+          "enum_values": null,
+          "python_param": "pass_results"
+        },
+        {
+          "name": "error in",
+          "index": 11,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_in"
+        },
+        {
+          "name": "error out",
+          "index": 15,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_out"
+        }
+      ],
+      "match_names": [
+        "niDigital Burst Pattern (Pass Fail).vi"
+      ],
+      "base_vi": "niDigital Burst Pattern.vi",
+      "poly_selector_names": [
+        "Pass Fail"
+      ],
+      "ref_terminals": {
+        "instrument_handle_out": "passthrough_from:instrument_handle"
+      }
+    },
+    {
+      "name": "niDigital Load Specifications Levels and Timing (Single).vi",
+      "vi_path": "<instrlib>/niDigital/niDigital.llb/niDigital Load Specifications Levels and Timing (Single).vi",
+      "description": "Loads specifications, levels and timing sheets from individual files (NI's page); the Single instance of the polymorphic niDigital Load Specifications Levels and Timing VI. nidigital.Session.load_specifications_levels_and_timing(specifications_file_paths=None, levels_file_paths=None, timing_file_paths=None) takes 'str or basic sequence of str', 'Absolute file path of one or more' files, as NI's page says of the VI's path inputs.",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/ni-digital-pattern-labview-api-ref/page/instr-lib/nidigital/nidigital-llb/nidigital-load-specifications-levels-and-timing-single-vi.html",
+      "python_code": "{instrument_handle}.load_specifications_levels_and_timing(specifications_file_paths=str({specifications_file_path}), levels_file_paths=str({levels_file_path}), timing_file_paths=str({timing_file_path}))",
+      "inline": true,
+      "imports": [
+        "import nidigital"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "nidigital.errors",
+          "code_attribute": "code"
+        },
+        {
+          "exception": "RpcError",
+          "module": "nidigital.errors"
+        }
+      ],
+      "status": "resolved",
+      "terminals": [
+        {
+          "name": "instrument handle",
+          "index": 0,
+          "direction": "input",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "instrument_handle"
+        },
+        {
+          "name": "instrument handle out",
+          "index": 4,
+          "direction": "output",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "instrument_handle_out"
+        },
+        {
+          "name": "specifications file path",
+          "index": 5,
+          "direction": "input",
+          "type": "Path",
+          "enum_values": null,
+          "python_param": "specifications_file_path"
+        },
+        {
+          "name": "levels file path",
+          "index": 7,
+          "direction": "input",
+          "type": "Path",
+          "enum_values": null,
+          "python_param": "levels_file_path"
+        },
+        {
+          "name": "timing file path",
+          "index": 9,
+          "direction": "input",
+          "type": "Path",
+          "enum_values": null,
+          "python_param": "timing_file_path"
+        },
+        {
+          "name": "error in",
+          "index": 11,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_in"
+        },
+        {
+          "name": "error out",
+          "index": 15,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_out"
+        }
+      ],
+      "match_names": [
+        "niDigital Load Specifications Levels and Timing (Single).vi"
+      ],
+      "base_vi": "niDigital Load Specifications Levels and Timing.vi",
+      "poly_selector_names": [
+        "Single"
+      ],
+      "ref_terminals": {
+        "instrument_handle_out": "passthrough_from:instrument_handle"
+      }
+    },
+    {
+      "name": "niDigital Load Specifications Levels and Timing (Multiple).vi",
+      "vi_path": "<instrlib>/niDigital/niDigital.llb/niDigital Load Specifications Levels and Timing (Multiple).vi",
+      "description": "Loads specifications, levels and timing sheets from multiple files (NI's page); the Multiple instance of the polymorphic niDigital Load Specifications Levels and Timing VI. nidigital.Session.load_specifications_levels_and_timing(specifications_file_paths=None, levels_file_paths=None, timing_file_paths=None) takes 'str or basic sequence of str', 'Absolute file path of one or more' files, as NI's page says of the VI's path inputs.",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/ni-digital-pattern-labview-api-ref/page/instr-lib/nidigital/nidigital-llb/nidigital-load-specifications-levels-and-timing-multiple-vi.html",
+      "python_code": "{instrument_handle}.load_specifications_levels_and_timing(specifications_file_paths=[str(_path) for _path in {specifications_file_paths}], levels_file_paths=[str(_path) for _path in {levels_file_paths}], timing_file_paths=[str(_path) for _path in {timing_file_paths}])",
+      "inline": true,
+      "imports": [
+        "import nidigital"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "nidigital.errors",
+          "code_attribute": "code"
+        },
+        {
+          "exception": "RpcError",
+          "module": "nidigital.errors"
+        }
+      ],
+      "status": "resolved",
+      "terminals": [
+        {
+          "name": "instrument handle",
+          "index": 0,
+          "direction": "input",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "instrument_handle"
+        },
+        {
+          "name": "instrument handle out",
+          "index": 4,
+          "direction": "output",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "instrument_handle_out"
+        },
+        {
+          "name": "specifications file paths",
+          "index": 5,
+          "direction": "input",
+          "type": "Array",
+          "enum_values": null,
+          "python_param": "specifications_file_paths"
+        },
+        {
+          "name": "levels file paths",
+          "index": 7,
+          "direction": "input",
+          "type": "Array",
+          "enum_values": null,
+          "python_param": "levels_file_paths"
+        },
+        {
+          "name": "timing file paths",
+          "index": 9,
+          "direction": "input",
+          "type": "Array",
+          "enum_values": null,
+          "python_param": "timing_file_paths"
+        },
+        {
+          "name": "error in",
+          "index": 11,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_in"
+        },
+        {
+          "name": "error out",
+          "index": 15,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_out"
+        }
+      ],
+      "match_names": [
+        "niDigital Load Specifications Levels and Timing (Multiple).vi"
+      ],
+      "base_vi": "niDigital Load Specifications Levels and Timing.vi",
+      "poly_selector_names": [
+        "Multiple"
+      ],
+      "ref_terminals": {
+        "instrument_handle_out": "passthrough_from:instrument_handle"
       }
     }
   ]

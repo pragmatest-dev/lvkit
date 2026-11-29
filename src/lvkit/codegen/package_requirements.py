@@ -25,6 +25,9 @@ REQUIREMENTS_FILE = "requirements.txt"
 _GENERATED_IMPORTS = {
     "import hightime": "hightime",
     "import nitypes.waveform": "nitypes",
+    "import nidcpower": "nidcpower[grpc]",
+    "import nidigital": "nidigital[grpc]",
+    "import nidmm": "nidmm[grpc]",
     "import numpy": "numpy",
     "import pyvisa": "pyvisa",
     "from PIL import": "Pillow>=10.1",

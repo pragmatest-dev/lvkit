@@ -68,6 +68,7 @@ def run_catalog_call(
     classes: Mapping[str, str] | None = None,
     typedefs: Mapping[str, str] | None = None,
     call_by_reference: bool = False,
+    polymorphic: tuple[str, str] | None = None,
 ) -> tuple[str, Any]:
     """The generated caller's source and the result of running it.
 
@@ -89,7 +90,9 @@ def run_catalog_call(
     ``typedefs`` does the same for typedef controls (``Animal.ctl``); a type whose
     ``file_key`` is ``/Animal.ctl`` is that file's class.
     ``call_by_reference`` makes the call a Call By Reference node whose setup chooses
-    the VI (the VI is not loaded, no reference is wired).
+    the VI (the VI is not loaded, no reference is wired). ``polymorphic`` makes the
+    call one of a polymorphic VI: the name the call shows and the variant it selects;
+    ``recorded`` is then the file of the variant it runs.
     """
     key = "/" + "/".join(recorded)
     file_name = recorded[-1]
@@ -128,7 +131,8 @@ def run_catalog_call(
     call = VINode(
         id="call",
         vi_path="caller.vi",
-        name=file_name,
+        name=polymorphic[0] if polymorphic else file_name,
+        poly_variant_name=polymorphic[1] if polymorphic else None,
         node_type="callByRefNode" if call_by_reference else "iUse",
         callee_key=None if call_by_reference else key,
         qualified_path="/".join(recorded) if call_by_reference else None,

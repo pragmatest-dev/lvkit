@@ -155,6 +155,7 @@ from .render_lvnet import (
     _lvnet_const_value_str,
     lvnet_literal_token,
 )
+from .saved_copy_dependencies import copy_type_specializations, saved_copy_calls
 from .shift_registers import pair_by_position
 from .unwired_default import instance_default, pane_default
 
@@ -2428,8 +2429,10 @@ def _build_components_gn(
     distinct subVI or primitive/nMux/cpdArith component actually used,
     grouped by component identity and deduped by typed port signature."""
     subvi_order: list[str] = []
-    seen_subvi: set[str] = set()
-    subvi_reps: dict[str, AnyGraphNode] = {}
+    # The calls of one identity by the file whose pane each shows: the saved
+    # instances of one ``.vim`` are one identity and, each with its own types, can
+    # differ in ports.
+    subvi_reps: dict[str, dict[str | None, VINode]] = {}
     groups: dict[
         tuple[object, ...],
         list[tuple[AnyGraphNode, list[ComponentPort], list[ComponentPort]]],
@@ -2442,12 +2445,11 @@ def _build_components_gn(
             assert isinstance(node, VINode)
             # A call's identity is the VI it calls; two files that carry one
             # qualified name are two components.
-            identity = node.interface_key or node.qualified_name or node.name
+            identity = node.named_key or node.qualified_name or node.name
             assert identity is not None
-            if identity not in seen_subvi:
-                seen_subvi.add(identity)
+            if identity not in subvi_reps:
                 subvi_order.append(identity)
-                subvi_reps[identity] = node
+            subvi_reps.setdefault(identity, {}).setdefault(node.interface_key, node)
             continue
         if not _is_primitive_component_gn(graph, node):
             continue
@@ -2457,22 +2459,26 @@ def _build_components_gn(
 
     components: list[NetlistComponent] = []
     for identity in subvi_order:
-        rep = subvi_reps[identity]
-        assert isinstance(rep, VINode)
-        key = graph.call_qualified_name(rep) or rep.name
-        assert key is not None
-        ports = _subvi_ports(graph, rep)
-        if ports is not None and (ports[0] or ports[1]):
-            ins, outs = ports
-        else:
-            ins, outs = _synthesize_ports_gn(
-                [
-                    t
-                    for t in graph.enriched_terminals(rep, vi_name)
-                    if _is_real_terminal(t)
-                ]
-            )
-        components.append(NetlistComponent(name=key, inputs=ins, outputs=outs))
+        signatures: set[str] = set()
+        for rep in subvi_reps[identity].values():
+            key = graph.call_qualified_name(rep) or rep.name
+            assert key is not None
+            ports = _subvi_ports(graph, rep)
+            if ports is not None and (ports[0] or ports[1]):
+                ins, outs = ports
+            else:
+                ins, outs = _synthesize_ports_gn(
+                    [
+                        t
+                        for t in graph.enriched_terminals(rep, vi_name)
+                        if _is_real_terminal(t)
+                    ]
+                )
+            signature = _port_signature(ins, outs)
+            if signature in signatures:
+                continue
+            signatures.add(signature)
+            components.append(NetlistComponent(name=key, inputs=ins, outputs=outs))
     for instances in groups.values():
         components.extend(_dedupe_primitive_group_gn(instances))
 
@@ -2580,6 +2586,7 @@ def _build_dependency_manifest(
                     n.library.qualified_name,
                 )
 
+    saved = saved_copy_calls(graph, vi_name)
     manifest: list[NetlistDependency] = []
     seen: set[str] = set()
     for key in dep_keys:
@@ -2619,18 +2626,39 @@ def _build_dependency_manifest(
         elif nt == NodeType.VI or (resolved is not None and is_vi_file(resolved)):
             hint = DependencyKind.SUBVI
         kind = _dependency_kind_for(qname, hint)
-        manifest.append(
-            NetlistDependency(
+        # A ``.vim`` the calls run through their saved copies is shown once for
+        # each copy that differs (pane and accepted frames).
+        panes = [key]
+        copies = saved.by_file.get(key) or saved.by_name.get(qname)
+        if copies:
+            panes = [*copies, *([key] if key in saved.as_file else [])]
+        shown: set[tuple[object, ...]] = set()
+        for pane in panes:
+            entry = NetlistDependency(
                 kind=kind,
                 qualified=qname,
                 path=stored.stored,
                 missing=stored.missing,
                 found=stored.found,
-                interface=_dependency_interface(graph, kind, key),
+                interface=_dependency_interface(graph, kind, pane),
+                type_specializations=copy_type_specializations(graph, pane)
+                if pane != key
+                else [],
             )
-        )
-    return sorted(
-        [*manifest, *assemblies], key=lambda d: (d.qualified, d.unreadable or "")
+            if _manifest_order(entry)[2:] not in shown:
+                shown.add(_manifest_order(entry)[2:])
+                manifest.append(entry)
+    return sorted([*manifest, *assemblies], key=_manifest_order)
+
+
+def _manifest_order(dep: NetlistDependency) -> tuple[object, ...]:
+    """The order of ``uses :`` entries: by identity, then (the copies of one
+    ``.vim``) by pane and accepted frames, so equal text is never reordered."""
+    return (
+        dep.qualified,
+        dep.unreadable or "",
+        tuple((t.direction, t.name, t.type) for t in dep.interface),
+        tuple((s.frame, s.uid) for s in dep.type_specializations),
     )
 
 

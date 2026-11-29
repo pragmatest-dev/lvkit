@@ -87,6 +87,7 @@ from .lvnet_grammar import (
     _lvnet_tunnel_mode_word,
     lvnet_id_suffix,
     lvnet_net_separator,
+    lvnet_type_specialization_line,
 )
 from .lvnet_scalar import lvnet_literal_token, lvnet_value_token
 from .lvnet_settings import ends_in_settings_group, lvnet_settings_group
@@ -2120,6 +2121,12 @@ def render_lvnet_uses(
     entry's line. Terse (``verbose=False``) renders the plain reference list
     only -- byte-identical to before this element existed.
     """
+    if not verbose:
+        # Terse shows no connector pane, so the copies of one file read alike.
+        first: dict[tuple[object, ...], NetlistDependency] = {}
+        for d in dependencies:
+            first.setdefault((d.kind, d.qualified, d.path, d.unreadable), d)
+        dependencies = list(first.values())
     if not dependencies:
         return
     lines.append(_USES_HEADER_LINE)
@@ -2159,6 +2166,11 @@ def render_lvnet_uses(
             lines.append(f"    {kind_part}{dep.qualified}{marks}")
         if verbose:
             _render_lvnet_dependency_interface(dep.interface, lines)
+            lines.extend(
+                f"{_LVNET_DEP_INTERFACE_INDENT}"
+                f"{lvnet_type_specialization_line(s.frame, s.uid)}"
+                for s in dep.type_specializations
+            )
 
 
 def render_lvnet(

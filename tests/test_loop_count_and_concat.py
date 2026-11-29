@@ -68,6 +68,13 @@ def test_a_float_count_is_rounded_to_nearest_ties_to_even():
     assert len(_for_loop_over("-1.2", "NumFloat64")) == 0
 
 
+def test_an_infinite_float_count_converts_to_the_i32_end():
+    """NI, "Numeric Conversion": out-of-range values (infinity too) become the
+    minimum or maximum of the integer; -inf is -(2**31), so no iteration runs
+    (``round`` alone would raise ``OverflowError``)."""
+    assert len(_for_loop_over("float('-inf')", "NumFloat64")) == 0
+
+
 def test_an_integer_count_is_used_as_it_is():
     assert len(_for_loop_over("3", "NumInt32")) == 3
 
