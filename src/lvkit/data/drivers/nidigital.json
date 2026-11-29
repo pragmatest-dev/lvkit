@@ -1,6 +1,6 @@
 {
   "category": "NI-Digital",
-  "count": 33,
+  "count": 34,
   "entries": [
     {
       "name": "niDigital Initialize.vi",
@@ -1374,6 +1374,81 @@
       "base_vi": "niDigital Load Specifications Levels and Timing.vi",
       "poly_selector_names": [
         "Multiple"
+      ],
+      "ref_terminals": {
+        "instrument_handle_out": "passthrough_from:instrument_handle"
+      }
+    },
+    {
+      "name": "niDigital Self Test.vi",
+      "vi_path": "<instrlib>/niDigital/niDigital.llb/niDigital Self Test.vi",
+      "description": "Returns self test results from a digital pattern instrument (NI's page: 'self test result indicates if the self test passed (0) or failed (!=0)'; 'self test message returns the self test status message'). nidigital.Session.self_test(): 'Raises SelfTestError on self test failure. Properties on exception object: code - failure code from driver, message - status message from driver' (nimi-python generated/nidigital/nidigital/session.py: `code, msg = self._self_test()`, `if code: raise errors.SelfTestError(code, msg)`, `return None`). A failed self test is a result of the VI, not an error of the call: the result is the exception's code and the message its message. A passed self test returns no message from Python, so the message is empty. A driver failure of the call itself (DriverError) is the error out.",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/ni-digital-pattern-labview-api-ref/page/instr-lib/nidigital/nidigital-llb/nidigital-self-test-vi.html",
+      "python_code": "try:\n    {instrument_handle}.self_test()\n    {self_test_result} = 0\n    {self_test_message} = ''\nexcept nidigital.errors.SelfTestError as _failed:\n    {self_test_result} = _failed.code\n    {self_test_message} = _failed.message",
+      "inline": true,
+      "imports": [
+        "import nidigital"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "nidigital.errors",
+          "code_attribute": "code"
+        }
+      ],
+      "status": "resolved",
+      "terminals": [
+        {
+          "name": "instrument handle out",
+          "index": 4,
+          "direction": "output",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "instrument_handle_out"
+        },
+        {
+          "name": "self test result",
+          "index": 6,
+          "direction": "output",
+          "type": "NumInt32",
+          "enum_values": null,
+          "python_param": "self_test_result"
+        },
+        {
+          "name": "self test message",
+          "index": 8,
+          "direction": "output",
+          "type": "String",
+          "enum_values": null,
+          "python_param": "self_test_message"
+        },
+        {
+          "name": "error out",
+          "index": 15,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_out"
+        },
+        {
+          "name": "instrument handle in",
+          "index": 0,
+          "direction": "input",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "instrument_handle"
+        },
+        {
+          "name": "error in",
+          "index": 11,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_in"
+        }
+      ],
+      "match_names": [
+        "niDigital Self Test.vi"
       ],
       "ref_terminals": {
         "instrument_handle_out": "passthrough_from:instrument_handle"
