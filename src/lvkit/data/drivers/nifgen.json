@@ -1,6 +1,6 @@
 {
   "category": "NI-FGEN",
-  "count": 17,
+  "count": 20,
   "entries": [
     {
       "name": "niFgen Initialize.vi",
@@ -26,7 +26,7 @@
     },
     {
       "name": "niFgen Close.vi",
-      "description": "Closes a niFgen session.",
+      "description": "Python: Session.close(): 'Closes the instrument I/O session' (NI's page).",
       "python_code": "{session}.close()",
       "inline": true,
       "imports": [
@@ -35,20 +35,35 @@
       "status": "mapped",
       "terminals": [
         {
-          "name": "instrument handle",
-          "direction": "input",
-          "python_param": "session",
-          "index": 11
+          "name": "error out",
+          "index": 0,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "python_param": "error_out"
         },
         {
           "name": "error in (no error)",
+          "index": 8,
           "direction": "input",
-          "index": 8
+          "type": "ErrorCluster",
+          "python_param": "error_in"
         },
         {
-          "name": "error out",
-          "direction": "output",
-          "index": 0
+          "name": "Instrument Handle",
+          "index": 11,
+          "direction": "input",
+          "type": "Refnum",
+          "python_param": "session"
+        }
+      ],
+      "match_names": [
+        "niFgen Close.vi"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "nifgen.errors",
+          "code_attribute": "code"
         }
       ]
     },
@@ -247,8 +262,8 @@
     },
     {
       "name": "niFgen Configure Standard Waveform.vi",
-      "description": "Configures standard waveform output.",
-      "python_code": "{session}.configure_standard_waveform(waveform={waveform}, amplitude={amplitude}, frequency={frequency}, dc_offset={dc_offset})",
+      "description": "Python: Session.channels[channel_name].configure_standard_waveform(waveform, amplitude, frequency, dc_offset, start_phase). The Waveform input is 0 Sine, 1 Square, 2 Triangle, 3 Ramp Up, 4 Ramp Down, 5 DC, 6 Noise, 7 User (NI's page), in order the nifgen.Waveform members SINE, SQUARE, TRIANGLE, RAMP_UP, RAMP_DOWN, DC, NOISE, USER (their own values are 1 to 6, 101 and 102). Start Phase and DC Offset are 0.0 when unwired: assumed, NI's page states no default; the package's dc_offset=0.0, start_phase=0.0.",
+      "python_code": "{session}.channels[{channel_name}].configure_standard_waveform([nifgen.Waveform.SINE, nifgen.Waveform.SQUARE, nifgen.Waveform.TRIANGLE, nifgen.Waveform.RAMP_UP, nifgen.Waveform.RAMP_DOWN, nifgen.Waveform.DC, nifgen.Waveform.NOISE, nifgen.Waveform.USER][{waveform}], {amplitude}, {frequency}, {dc_offset}, {start_phase})",
       "inline": true,
       "imports": [
         "import nifgen"
@@ -256,34 +271,86 @@
       "status": "mapped",
       "terminals": [
         {
-          "name": "instrument handle",
+          "name": "Instrument Handle",
+          "index": 0,
           "direction": "input",
+          "type": "Refnum",
           "python_param": "session"
         },
         {
-          "name": "waveform",
+          "name": "Channel Name",
+          "index": 1,
           "direction": "input",
+          "type": "String",
+          "python_param": "channel_name"
+        },
+        {
+          "name": "Instrument Handle Out",
+          "index": 4,
+          "direction": "output",
+          "type": "Refnum",
+          "python_param": "session_out"
+        },
+        {
+          "name": "Waveform",
+          "index": 5,
+          "direction": "input",
+          "type": "NumInt32",
           "python_param": "waveform"
         },
         {
-          "name": "amplitude",
+          "name": "Frequency",
+          "index": 7,
           "direction": "input",
-          "python_param": "amplitude"
-        },
-        {
-          "name": "frequency",
-          "direction": "input",
+          "type": "NumFloat64",
           "python_param": "frequency"
         },
         {
-          "name": "dc offset",
+          "name": "Amplitude",
+          "index": 9,
           "direction": "input",
-          "python_param": "dc_offset"
+          "type": "NumFloat64",
+          "python_param": "amplitude"
         },
         {
-          "name": "instrument handle out",
+          "name": "error in (no error)",
+          "index": 11,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "python_param": "error_in"
+        },
+        {
+          "name": "Start Phase",
+          "index": 12,
+          "direction": "input",
+          "type": "NumFloat64",
+          "python_param": "start_phase",
+          "default": 0.0
+        },
+        {
+          "name": "DC Offset",
+          "index": 13,
+          "direction": "input",
+          "type": "NumFloat64",
+          "python_param": "dc_offset",
+          "default": 0.0
+        },
+        {
+          "name": "error out",
+          "index": 15,
           "direction": "output",
-          "python_param": "session_out"
+          "type": "ErrorCluster",
+          "python_param": "error_out"
+        }
+      ],
+      "match_names": [
+        "niFgen Configure Standard Waveform.vi"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "nifgen.errors",
+          "code_attribute": "code"
         }
       ],
       "ref_terminals": {
@@ -402,7 +469,7 @@
     },
     {
       "name": "niFgen Initiate Generation.vi",
-      "description": "Initiates waveform generation.",
+      "description": "NI's page: 'Initiates signal generation.' Python: Session.initiate() (its return, a context manager that aborts on exit, is not entered).",
       "python_code": "{session}.initiate()",
       "inline": true,
       "imports": [
@@ -411,14 +478,42 @@
       "status": "mapped",
       "terminals": [
         {
-          "name": "instrument handle",
-          "direction": "input",
-          "python_param": "session"
+          "name": "error out",
+          "index": 0,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "python_param": "error_out"
         },
         {
-          "name": "instrument handle out",
+          "name": "Instrument Handle Out",
+          "index": 3,
           "direction": "output",
+          "type": "Refnum",
           "python_param": "session_out"
+        },
+        {
+          "name": "error in (no error)",
+          "index": 8,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "python_param": "error_in"
+        },
+        {
+          "name": "Instrument Handle",
+          "index": 11,
+          "direction": "input",
+          "type": "Refnum",
+          "python_param": "session"
+        }
+      ],
+      "match_names": [
+        "niFgen Initiate Generation.vi"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "nifgen.errors",
+          "code_attribute": "code"
         }
       ],
       "ref_terminals": {
@@ -427,7 +522,7 @@
     },
     {
       "name": "niFgen Abort Generation.vi",
-      "description": "Aborts waveform generation.",
+      "description": "NI's page: 'Aborts any previously initiated signal generation.' Python: Session.abort().",
       "python_code": "{session}.abort()",
       "inline": true,
       "imports": [
@@ -436,14 +531,42 @@
       "status": "mapped",
       "terminals": [
         {
-          "name": "instrument handle",
-          "direction": "input",
-          "python_param": "session"
+          "name": "error out",
+          "index": 0,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "python_param": "error_out"
         },
         {
-          "name": "instrument handle out",
+          "name": "Instrument Handle Out",
+          "index": 3,
           "direction": "output",
+          "type": "Refnum",
           "python_param": "session_out"
+        },
+        {
+          "name": "error in (no error)",
+          "index": 8,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "python_param": "error_in"
+        },
+        {
+          "name": "Instrument Handle",
+          "index": 11,
+          "direction": "input",
+          "type": "Refnum",
+          "python_param": "session"
+        }
+      ],
+      "match_names": [
+        "niFgen Abort Generation.vi"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "nifgen.errors",
+          "code_attribute": "code"
         }
       ],
       "ref_terminals": {
@@ -522,6 +645,182 @@
       "ref_terminals": {
         "session_out": "passthrough_from:session"
       }
+    },
+    {
+      "name": "niFgen Initialize With Channels for gRPC Session.vi",
+      "description": "NI's page: 'Initializes a new NI-FGEN session on the specified NI gRPC Device Server ... If the Session Name is specified in the gRPC Options and the same session name previously exists on the server, then NI-FGEN will return an error. If the Session Name in the gRPC Options is empty, the resource name will be used as a session name.' Python: nifgen.Session(resource_name, channel_name, reset_device, options=<option string>, grpc_options=nifgen.GrpcSessionOptions(grpc_channel, session_name, initialization_behavior=nifgen.SessionInitializationBehavior.INITIALIZE_SERVER_SESSION)); the option string is accepted as given. The gRPC options cluster is session name, address (localhost) and port (31763) (NI's page): an empty address is localhost and a port of 0 is 31763, the defaults the labels name. The channel is grpc.insecure_channel on address:port, the way the package's gRPC Support page says to build one ('You can also build the gRPC channel yourself with grpc.insecure_channel or grpc.secure_channel'); the generated code never closes it, as the page says 'You own the channel, not the session'. The VI's unlabelled pane terminals (1, 2, 4, 6) are wired by no caller and have no Python meaning.",
+      "python_code": "_options = {grpc_options}\n_session, _address, _port = tuple(vars(_options).values()) if hasattr(_options, '__dict__') else tuple(_options)\n_channel = grpc.insecure_channel((_address or 'localhost') + ':' + str(_port or 31763))\n{session_out} = nifgen.Session({resource_name}, {channel_name}, {reset_device}, {option_string}, grpc_options=nifgen.GrpcSessionOptions(_channel, _session or {resource_name}, initialization_behavior=nifgen.SessionInitializationBehavior.INITIALIZE_SERVER_SESSION))",
+      "inline": true,
+      "imports": [
+        "import nifgen",
+        "import grpc"
+      ],
+      "status": "mapped",
+      "terminals": [
+        {
+          "name": "error out",
+          "index": 0,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "python_param": "error_out"
+        },
+        {
+          "name": "Instrument Handle Out",
+          "index": 3,
+          "direction": "output",
+          "type": "Refnum",
+          "python_param": "session_out"
+        },
+        {
+          "name": "gRPC Options",
+          "index": 5,
+          "direction": "input",
+          "type": "Cluster",
+          "python_param": "grpc_options"
+        },
+        {
+          "name": "Option String",
+          "index": 7,
+          "direction": "input",
+          "type": "String",
+          "python_param": "option_string",
+          "default": ""
+        },
+        {
+          "name": "error in (no error)",
+          "index": 8,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "python_param": "error_in"
+        },
+        {
+          "name": "Reset Device (default: False)",
+          "index": 9,
+          "direction": "input",
+          "type": "Boolean",
+          "python_param": "reset_device",
+          "default": false
+        },
+        {
+          "name": "Channel Name",
+          "index": 10,
+          "direction": "input",
+          "type": "String",
+          "python_param": "channel_name",
+          "default": ""
+        },
+        {
+          "name": "Resource Name",
+          "index": 11,
+          "direction": "input",
+          "type": "String",
+          "python_param": "resource_name"
+        }
+      ],
+      "match_names": [
+        "niFgen Initialize With Channels for gRPC Session.vi"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "nifgen.errors",
+          "code_attribute": "code"
+        }
+      ]
+    },
+    {
+      "name": "niFgen Attach gRPC Session.vi",
+      "description": "NI's page: 'Attaches to an existing NI-FGEN session with the specified Session Name on the specified NI gRPC Device Server.' Python: nifgen.Session('', grpc_options=nifgen.GrpcSessionOptions(grpc_channel, session_name, initialization_behavior=nifgen.SessionInitializationBehavior.ATTACH_TO_SERVER_SESSION)); the VI has no resource name, and the NI gRPC Device Server wiki ('Sharing Driver Sessions Between Clients') says that it 'ignores the specified resource name' of a session that exists. The gRPC options cluster is session name, address (localhost) and port (31763) (NI's page): an empty address is localhost and a port of 0 is 31763, the defaults the labels name. The channel is grpc.insecure_channel on address:port, the way the package's gRPC Support page says to build one ('You can also build the gRPC channel yourself with grpc.insecure_channel or grpc.secure_channel'); the generated code never closes it, as the page says 'You own the channel, not the session'. The VI's unlabelled pane terminals (1, 2, 4, 6) are wired by no caller and have no Python meaning.",
+      "python_code": "_options = {grpc_options}\n_session, _address, _port = tuple(vars(_options).values()) if hasattr(_options, '__dict__') else tuple(_options)\n_channel = grpc.insecure_channel((_address or 'localhost') + ':' + str(_port or 31763))\n{session_out} = nifgen.Session('', grpc_options=nifgen.GrpcSessionOptions(_channel, _session, initialization_behavior=nifgen.SessionInitializationBehavior.ATTACH_TO_SERVER_SESSION))",
+      "inline": true,
+      "imports": [
+        "import nifgen",
+        "import grpc"
+      ],
+      "status": "mapped",
+      "terminals": [
+        {
+          "name": "error out",
+          "index": 0,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "python_param": "error_out"
+        },
+        {
+          "name": "Instrument Handle Out",
+          "index": 3,
+          "direction": "output",
+          "type": "Refnum",
+          "python_param": "session_out"
+        },
+        {
+          "name": "gRPC Options",
+          "index": 5,
+          "direction": "input",
+          "type": "Cluster",
+          "python_param": "grpc_options"
+        },
+        {
+          "name": "error in (no error)",
+          "index": 8,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "python_param": "error_in"
+        }
+      ],
+      "match_names": [
+        "niFgen Attach gRPC Session.vi"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "nifgen.errors",
+          "code_attribute": "code"
+        }
+      ]
+    },
+    {
+      "name": "niFgen Detach gRPC Session.vi",
+      "description": "NI's page: 'Closes the session specified in instrument handle but leaves the session open on the NI gRPC Device Server.' The package has no call that does this: Session.close() always sends the Close request to the server, and the package's SessionInitializationBehavior notes say that a session that attached 'will detach from the server session and leave it open' when the Session as a context manager exits. Detaching in Python is leaving the session unclosed, so the call does nothing.",
+      "python_code": "pass",
+      "inline": true,
+      "imports": [
+        "import nifgen"
+      ],
+      "status": "mapped",
+      "terminals": [
+        {
+          "name": "error out",
+          "index": 0,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "python_param": "error_out"
+        },
+        {
+          "name": "error in (no error)",
+          "index": 8,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "python_param": "error_in"
+        },
+        {
+          "name": "Instrument Handle",
+          "index": 11,
+          "direction": "input",
+          "type": "Refnum",
+          "python_param": "session"
+        }
+      ],
+      "match_names": [
+        "niFgen Detach gRPC Session.vi"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "nifgen.errors",
+          "code_attribute": "code"
+        }
+      ]
     }
   ]
 }
