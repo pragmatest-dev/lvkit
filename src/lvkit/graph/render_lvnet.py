@@ -2121,6 +2121,12 @@ def render_lvnet_uses(
     entry's line. Terse (``verbose=False``) renders the plain reference list
     only -- byte-identical to before this element existed.
     """
+    if not verbose:
+        # Terse shows no connector pane, so the copies of one file read alike.
+        first: dict[tuple[object, ...], NetlistDependency] = {}
+        for d in dependencies:
+            first.setdefault((d.kind, d.qualified, d.path, d.unreadable), d)
+        dependencies = list(first.values())
     if not dependencies:
         return
     lines.append(_USES_HEADER_LINE)

@@ -13,8 +13,10 @@ import pytest
 from lvkit import embedded_instances
 from lvkit.graph import InMemoryVIGraph, load_vi_by_path
 from lvkit.graph.describe import describe_vi
+from lvkit.graph.lvnet_parse import netlist_signature, parse_lvnet
 from lvkit.graph.models import DisableStructureNode, VINode
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
+from lvkit.graph.render_lvnet import lvnet_type_lossless_def
 from lvkit.load_mode import LoadMode
 from lvkit.models import LVTypeKind, TerminalDirection
 from lvkit.pipeline import generate_python
@@ -268,6 +270,53 @@ def test_every_view_names_a_saved_instance_call_as_a_call_of_the_vim() -> None:
     assert f"    subVI   {vim} " in lvnet
     assert "Instance:" not in describe
     assert "Instance:" not in lvnet
+
+
+_UNPACK_FIELDS = _SAMPLES / "grpc-labview/tests/Deprecated/Protobuf/TestUnpackFields.vi"
+
+
+def _vim_entries(lines: list[str], name: str) -> list[str]:
+    return [ln for ln in lines if ln.startswith("    subVI ") and f":{name} " in ln]
+
+
+def test_terse_uses_lists_a_vim_once_and_verbose_lists_each_copy_pane() -> None:
+    graph, key = _graph(_UNPACK_FIELDS)
+    module = build_netlist_from_graph(graph, key)
+
+    terse = render_lvnet(module, display_name="x").splitlines()
+    verbose = render_lvnet(module, display_name="x", verbose=True).splitlines()
+
+    for name in ("AnyBuilderAddValue.vim", "GetUnpackedField.vim"):
+        assert len(_vim_entries(terse, name)) == 1
+        assert len(_vim_entries(verbose, name)) > 1
+        copies = [d for d in module.dependencies if d.qualified.endswith(name)]
+        assert len(copies) == len(_vim_entries(verbose, name))
+        assert all(d.interface for d in copies)
+
+
+def test_footnote_names_the_typedefs_own_definition_and_reads_back() -> None:
+    graph, key = _graph(_ONE_CONNECTION)
+    module = build_netlist_from_graph(graph, key)
+    text = render_lvnet(module, display_name="x", verbose=True)
+
+    # The saved copy's pane has the shape the typedef's own file defines, so the
+    # footnote line is the .ctl's definition.
+    typedef = next(
+        t.lv_type
+        for d in module.dependencies
+        for t in d.interface
+        if t.lv_type
+        and (t.lv_type.typedef_name or "").endswith(":Connection with Session.ctl")
+    )
+    definition = graph.typedef_definition(typedef)
+    assert definition is not None
+    assert lvnet_type_lossless_def(definition) == (
+        "Cluster{ connection : Connection, session : IVI refnum{ Tag } }"
+    )
+    assert (
+        "    Connection with Session = " + lvnet_type_lossless_def(definition)
+    ) in text.splitlines()
+    assert netlist_signature(parse_lvnet(text)) == netlist_signature(module)
 
 
 _RESERVATION = (
