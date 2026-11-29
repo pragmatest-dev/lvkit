@@ -18,12 +18,12 @@ EXPECTED: dict[str, dict[str, str]] = {
     out  error out : Error  recommended @3
   block-diagram :
     function Bundle/Unbundle_By_Name_112 : Bundle/Unbundle By Name
-      in   1      : Error  = no error
-      in   status : TF     = status
-      in   code   : I32    = code
-      in   source : String = source
-      out  0      : Error
-    error out = Bundle/Unbundle_By_Name_112::0""",
+      in   input cluster  : Error  = no error
+      in   status         : TF     = status
+      in   code           : I32    = code
+      in   source         : String = source
+      out  output cluster : Error
+    error out = Bundle/Unbundle_By_Name_112::output cluster""",
         "terse": r"""vi Err.vi :
   front-panel :
     pattern : 4800
@@ -33,12 +33,12 @@ EXPECTED: dict[str, dict[str, str]] = {
     out  error out : Error  @3
   block-diagram :
     function Bundle/Unbundle_By_Name_112 : Bundle/Unbundle By Name
-      in   1      : Error  = no error
-      in   status : TF     = status
-      in   code   : I32    = code
-      in   source : String = source
-      out  0      : Error
-    error out = Bundle/Unbundle_By_Name_112::0""",
+      in   input cluster  : Error  = no error
+      in   status         : TF     = status
+      in   code           : I32    = code
+      in   source         : String = source
+      out  output cluster : Error
+    error out = Bundle/Unbundle_By_Name_112::output cluster""",
         "describe": r"""# Err.vi
 
   err(status: TF, code: I32, source: String) -> error out: Error
@@ -59,7 +59,7 @@ EXPECTED: dict[str, dict[str, str]] = {
 
 ## Operations
 Bundle/Unbundle By Name""",
-        "json": '[{"inputs":[{"net":{"bare":"no error","terminal":"no error"},"terminal":"1"},{"net":{"bare":"status","terminal":"status"},"terminal":"status"},{"net":{"bare":"code","terminal":"code"},"terminal":"code"},{"net":{"bare":"source","terminal":"source"},"terminal":"source"}],"kind":"instance","name":"Bundle/Unbundle By Name","outputs":[{"bare":"Bundle/Unbundle By Name.0","node":"Bundle/Unbundle By Name","terminal":"0"}],"qualified_name":"Bundle/Unbundle By Name","uid":"112"}]',
+        "json": '[{"inputs":[{"net":{"bare":"no error","terminal":"no error"},"terminal":"input cluster"},{"net":{"bare":"status","terminal":"status"},"terminal":"status"},{"net":{"bare":"code","terminal":"code"},"terminal":"code"},{"net":{"bare":"source","terminal":"source"},"terminal":"source"}],"kind":"instance","name":"Bundle/Unbundle By Name","outputs":[{"bare":"output cluster","node":"Bundle/Unbundle By Name","terminal":"output cluster"}],"qualified_name":"Bundle/Unbundle By Name","uid":"112"}]',
     },
     "catalog_node_runs_despite_error": {
         "lvnet": r"""vi Err.vi :
@@ -1338,8 +1338,8 @@ Simple Error Handler.vi""",
     out  result   : I32   recommended @1
   block-diagram :
     function Bundle/Unbundle_By_Name_106 : Bundle/Unbundle By Name
-      in   0      : Error = error in
-      out  status : TF
+      in   input cluster : Error = error in
+      out  status        : TF
     case Bundle/Unbundle_By_Name_106::status (id 111) :
       frame "False" :
         case_111::out0 = 1
@@ -1353,8 +1353,8 @@ Simple Error Handler.vi""",
     out  result   : I32   @1
   block-diagram :
     function Bundle/Unbundle_By_Name_106 : Bundle/Unbundle By Name
-      in   0      : Error = error in
-      out  status : TF
+      in   input cluster : Error = error in
+      out  status        : TF
     case Bundle/Unbundle_By_Name_106::status :
       frame "False" :
         case_111::out0 = 1
@@ -1384,7 +1384,7 @@ Case Structure (2 frames)
     (unnamed): I32 = 1
   Frame "True":
     (unnamed): I32 = 100""",
-        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"0"}],"kind":"instance","name":"Bundle/Unbundle By Name","outputs":[{"bare":"status","node":"Bundle/Unbundle By Name","terminal":"status"}],"qualified_name":"Bundle/Unbundle By Name","uid":"106"},{"frames":[{"label":"False","passthrough":true,"value":"False"},{"label":"True","passthrough":true,"value":"True"}],"kind":"scope","outputs":[{"cases":[{"frame":"False","source":{"bare":"1","terminal":"1"}},{"frame":"True","source":{"bare":"100","terminal":"100"}}],"kind":"tunnel","net":"case_111.out0","selector":{"bare":"status","node":"Bundle/Unbundle By Name","terminal":"status"}}],"scope_kind":"case","selector":{"bare":"status","node":"Bundle/Unbundle By Name","terminal":"status"},"settings":{},"uid":"111"}]',
+        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"input cluster"}],"kind":"instance","name":"Bundle/Unbundle By Name","outputs":[{"bare":"status","node":"Bundle/Unbundle By Name","terminal":"status"}],"qualified_name":"Bundle/Unbundle By Name","uid":"106"},{"frames":[{"label":"False","passthrough":true,"value":"False"},{"label":"True","passthrough":true,"value":"True"}],"kind":"scope","outputs":[{"cases":[{"frame":"False","source":{"bare":"1","terminal":"1"}},{"frame":"True","source":{"bare":"100","terminal":"100"}}],"kind":"tunnel","net":"case_111.out0","selector":{"bare":"status","node":"Bundle/Unbundle By Name","terminal":"status"}}],"scope_kind":"case","selector":{"bare":"status","node":"Bundle/Unbundle By Name","terminal":"status"},"settings":{},"uid":"111"}]',
     },
     "subvi_call": {
         "lvnet": r"""vi Err.vi :
@@ -1535,9 +1535,9 @@ Step B.vi(x, error in) -> r, error out""",
     out  code     : I32   recommended @2
   block-diagram :
     function Bundle/Unbundle_By_Name_109 : Bundle/Unbundle By Name
-      in   0      : Error = error in
-      out  status : TF
-      out  code   : I32
+      in   input cluster : Error = error in
+      out  status        : TF
+      out  code          : I32
     failed = Bundle/Unbundle_By_Name_109::status
     code = Bundle/Unbundle_By_Name_109::code""",
         "terse": r"""vi Err.vi :
@@ -1548,9 +1548,9 @@ Step B.vi(x, error in) -> r, error out""",
     out  code     : I32   @2
   block-diagram :
     function Bundle/Unbundle_By_Name_109 : Bundle/Unbundle By Name
-      in   0      : Error = error in
-      out  status : TF
-      out  code   : I32
+      in   input cluster : Error = error in
+      out  status        : TF
+      out  code          : I32
     failed = Bundle/Unbundle_By_Name_109::status
     code = Bundle/Unbundle_By_Name_109::code""",
         "describe": r"""# Err.vi
@@ -1569,7 +1569,7 @@ Step B.vi(x, error in) -> r, error out""",
 
 ## Operations
 Bundle/Unbundle By Name""",
-        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"0"}],"kind":"instance","name":"Bundle/Unbundle By Name","outputs":[{"bare":"status","node":"Bundle/Unbundle By Name","terminal":"status"},{"bare":"code","node":"Bundle/Unbundle By Name","terminal":"code"}],"qualified_name":"Bundle/Unbundle By Name","uid":"109"}]',
+        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"input cluster"}],"kind":"instance","name":"Bundle/Unbundle By Name","outputs":[{"bare":"status","node":"Bundle/Unbundle By Name","terminal":"status"},{"bare":"code","node":"Bundle/Unbundle By Name","terminal":"code"}],"qualified_name":"Bundle/Unbundle By Name","uid":"109"}]',
     },
     "unwired_error_in": {
         "lvnet": r"""vi Err.vi :

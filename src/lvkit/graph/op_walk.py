@@ -31,7 +31,7 @@ from ..models import (
     _is_error_cluster,
 )
 from ..num_format import format_numeric_const
-from ..parser.constants import NMUX_NAMED_LANE_NODE_CLASSES
+from ..parser.constants import NMUX_BY_NAME_NODE_CLASSES, NMUX_NAMED_LANE_NODE_CLASSES
 from ..structure import _fields_from_xml, private_data_field_to_cluster_field
 from .models import Constant, VINode
 from .selector_text import StringRangeText, quote_selector_value
@@ -230,7 +230,9 @@ def stamp_nmux_lane_names(graph: InMemoryVIGraph) -> None:
     never stamps a bracketed-index/no-name placeholder (a caller's own
     index fallback still applies for those, and a later fuller load, e.g.
     once the class file is at its recorded path, can fill it in). Safe to call
-    repeatedly (e.g. once per top-level ``load_vi``).
+    repeatedly (e.g. once per top-level ``load_vi``). The aggregate terminal of
+    a Bundle/Unbundle By Name (or an In Place Element border node) is NI's
+    ``input cluster`` / ``output cluster``, by its terminal role and direction.
 
     Gated to ``NMUX_NAMED_LANE_NODE_CLASSES`` (``nMux``/
     ``decomposeClusterNode``/``eventDataNode``, whose terminals each store a
@@ -247,6 +249,14 @@ def stamp_nmux_lane_names(graph: InMemoryVIGraph) -> None:
         for node in graph.iter_nodes(vi_name):
             if node.node_type not in NMUX_NAMED_LANE_NODE_CLASSES:
                 continue
+            if node.node_type in NMUX_BY_NAME_NODE_CLASSES:
+                for term in node.terminals:
+                    if term.nmux_role == "agg" and term.display_name is None:
+                        term.display_name = (
+                            "output cluster"
+                            if term.direction == TerminalDirection.OUTPUT
+                            else "input cluster"
+                        )
             agg = next((t for t in node.terminals if t.nmux_role == "agg"), None)
             if agg is None:
                 continue
