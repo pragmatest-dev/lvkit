@@ -671,25 +671,12 @@ function webviewCsp(webview) {
 // the host — each job carries an `id`, the reply is {type:'result', id, html} or
 // {type:'jobError', id, error}. It never shows a diagram; the DISPLAY tabs do. Boot
 // phases are posted as {type:'progress'} so waiting displays' loaders reflect them.
-function engineHtml(webview, wheelUrls, pyodideBase, boot) {
-  const csp = webviewCsp(webview);
-  return `<!doctype html>
-<!-- engine boot ${boot} (a different page each start, so a restart reloads the view) -->
-<html>
-<head>
-<meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="${csp}" />
-<style>
-  body { margin: 0; padding: 12px; font: 12px/1.5 var(--vscode-font-family, system-ui);
-         color: var(--vscode-descriptionForeground); background: var(--vscode-editor-background); }
-</style>
-</head>
-<body>
-<p id="s">Starting LVKit… the first time takes a few seconds.</p>
-<script src="${pyodideBase}pyodide.js"></script>
-<script>
-const api = acquireVsCodeApi();
-const S = document.getElementById("s");
+// The engine runs in a Web Worker inside the page, so a long render never blocks the
+// page (or the editor around it). The worker posts the host protocol messages; the
+// page relays them unchanged.
+function engineWorkerSource(wheelUrls, pyodideBase) {
+  return `importScripts(${JSON.stringify(pyodideBase + "pyodide.js")});
+const api = self;
 const log = m => api.postMessage({ type: "log", text: String(m) });
 const PHASES = [
   { re: /booting/i,            label: "Starting LVKit…",   pct: 8 },
@@ -699,7 +686,7 @@ const PHASES = [
   { re: /ready/i,              label: "Ready",             pct: 90 },
 ];
 // The raw status string is a match key + a log line; the panel/loader show the plain label.
-function status(m) { log(m); const p = PHASES.find(p => p.re.test(m)); const label = p ? p.label : String(m); S.textContent = label; api.postMessage({ type: "progress", label, pct: p ? p.pct : null }); }
+function status(m) { log(m); const p = PHASES.find(p => p.re.test(m)); const label = p ? p.label : String(m); api.postMessage({ type: "progress", label, pct: p ? p.pct : null }); }
 let pyodide = null, renderFn = null, diffFn = null, depsFn = null, probeFn = null, trimFn = null;
 // After each job, bring the in-memory cache back under its cap.
 function trimCache() { try { trimFn(); } catch (e) { log("cache trim failed — " + (e && e.message ? e.message : e)); } }
@@ -819,13 +806,12 @@ def _deps(vi_path):
     probeFn = pyodide.globals.get("_probe");
     trimFn = pyodide.globals.get("trim_cache");
     status("ready");
-    S.textContent = "LVKit runs here in the background to draw your VIs. You can hide this panel — it keeps working.";
     api.postMessage({ type: "engineReady" });
   } catch (e) { api.postMessage({ type: "error", text: String(e && e.stack ? e.stack : e) }); }
 }
 
 // Render/diff/stageDeps jobs from the host; reply by id.
-window.addEventListener("message", ev => {
+self.onmessage = ev => {
   const m = ev.data;
   if (!m || m.id == null) return;
   try {
@@ -877,9 +863,42 @@ window.addEventListener("message", ev => {
       api.postMessage({ type: "result", id: m.id, html: deps });
     }
   } catch (e) { api.postMessage({ type: "jobError", id: m.id, error: String(e && e.message ? e.message : e) }); }
-});
+};
 
 boot();
+`;
+}
+
+function engineHtml(webview, wheelUrls, pyodideBase, boot) {
+  const csp = webviewCsp(webview);
+  // "</" would end the page's <script> early inside the embedded worker source.
+  const src = JSON.stringify(engineWorkerSource(wheelUrls, pyodideBase)).replace(/<\//g, "<\\/");
+  return `<!doctype html>
+<!-- engine boot ${boot} (a different page each start, so a restart reloads the view) -->
+<html>
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="${csp}" />
+<style>
+  body { margin: 0; padding: 12px; font: 12px/1.5 var(--vscode-font-family, system-ui);
+         color: var(--vscode-descriptionForeground); background: var(--vscode-editor-background); }
+</style>
+</head>
+<body>
+<p id="s">Starting LVKit… the first time takes a few seconds.</p>
+<script>
+const api = acquireVsCodeApi();
+const S = document.getElementById("s");
+const ENGINE_SRC = ${src};
+const worker = new Worker(URL.createObjectURL(new Blob([ENGINE_SRC], { type: "text/javascript" })));
+worker.onmessage = ev => {
+  const m = ev.data;
+  if (m && m.type === "progress") S.textContent = m.label;
+  else if (m && m.type === "engineReady") S.textContent = "LVKit runs here in the background to draw your VIs. You can hide this panel — it keeps working.";
+  api.postMessage(m);
+};
+worker.onerror = e => api.postMessage({ type: "error", text: "engine worker failed: " + (e && e.message ? e.message : e) });
+window.addEventListener("message", ev => worker.postMessage(ev.data));
 </script>
 </body>
 </html>`;
