@@ -205,10 +205,20 @@ def parse_source_token(
     return NetRef(node=None, terminal="", occurrence=None, bare=text)
 
 
-def require_netref(source: NetRef | DefaultValue, where: str) -> NetRef:
-    if not isinstance(source, NetRef):
-        raise LvnetReconstructError(
-            f"expected a net reference at {where}, got a bare default: {source!r}"
+def require_netref(source: NetRef | DefaultValue) -> NetRef:
+    """``source`` as a net reference, for a position that can only hold a wire or a
+    constant (an input terminal's ``=``, a loop count, a shift register's ``init``).
+    A ``(default <Type>)`` there is a constant holding that named type's default
+    value, the way terse lvnet writes it; it reads back as that constant."""
+    if isinstance(source, DefaultValue):
+        text = f"{_LVNET_DEFAULT_PAREN_PREFIX}{source.type_descriptor})"
+        return NetRef(
+            node=None,
+            terminal="",
+            occurrence=None,
+            bare=text,
+            lvnet_value=text,
+            default_type=source.type_descriptor,
         )
     return source
 

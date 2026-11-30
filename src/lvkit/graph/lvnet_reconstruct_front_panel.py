@@ -41,9 +41,7 @@ def indicator_drive_output(
     source = (
         None
         if item.source == _LVNET_UNWIRED
-        else require_netref(
-            parse_source_token(item.source, registry), f"{item.name} drive"
-        )
+        else require_netref(parse_source_token(item.source, registry))
     )
     return BoundaryOutput(
         name=item.name,

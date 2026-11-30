@@ -37,6 +37,7 @@ from .lvnet_drives import (
     loop_condition_drives,
     loop_count_drives,
     structure_input_drives,
+    written_in_full,
 )
 from .lvnet_grammar import (
     _BLOCK_DIAGRAM_HEADER_LINE,
@@ -1008,6 +1009,8 @@ def _render_lvnet_source(source: NetRef | DefaultValue, handles: _LvnetHandles) 
             verbose=handles.show_ids,
         )
         return lvnet_control_name_token(source.bare) + lvnet_id_suffix(uid)
+    if source.default_type is not None and not handles.show_ids:
+        return f"{_LVNET_DEFAULT_PAREN_PREFIX}{source.default_type})"
     literal = source.lvnet_value if source.lvnet_value is not None else source.bare
     return lvnet_net_separator(literal)
 
@@ -1183,7 +1186,7 @@ def _render_lvnet_global_variable(
     if instance.access == "write":
         binding = instance.inputs[0]
         if binding.net is not None:
-            source_str = _render_lvnet_source(binding.net, handles)
+            source_str = _render_lvnet_source(written_in_full(binding.net), handles)
         else:
             assert binding.default is not None
             source_str = _lvnet_default_token(binding.default)
@@ -1223,7 +1226,7 @@ def _render_lvnet_local_variable(
     if instance.inputs:
         binding = instance.inputs[0]
         if binding.net is not None:
-            source_str = _render_lvnet_source(binding.net, handles)
+            source_str = _render_lvnet_source(written_in_full(binding.net), handles)
         else:
             assert binding.default is not None
             source_str = _lvnet_default_token(binding.default)
@@ -1288,9 +1291,15 @@ def _render_lvnet_constant(
     (lvnet-escaped, md §4/§10) rather than ``const.value`` (the
     ``netlist_to_dict``-parity text, unescaped)."""
     handle = handles.by_uid[const.uid]
+    type_label = const.type
+    value = const.lvnet_value
+    if not handles.show_ids:
+        type_label = const.terse_type or const.type
+        if const.default_type is not None:
+            value = f"{_LVNET_DEFAULT_PAREN_PREFIX}{const.default_type})"
     lines.append(
-        f"{indent}constant {handle}{_LVNET_TYPE_SEP}{const.type}"
-        f"{_LVNET_DRIVER_OP}{const.lvnet_value}"
+        f"{indent}constant {handle}{_LVNET_TYPE_SEP}{type_label}"
+        f"{_LVNET_DRIVER_OP}{value}"
     )
 
 
@@ -1372,7 +1381,7 @@ def _render_lvnet_loop_scope(
                 lines.append(f"{kv_indent}each{_LVNET_DRIVER_OP}{recur_str}")
         elif isinstance(merge, EtaMerge):
             mode_word = _lvnet_tunnel_mode_word(merge.mode)
-            value_str = _render_lvnet_source(merge.value, handles)
+            value_str = _render_lvnet_source(written_in_full(merge.value), handles)
             net = lvnet_net_separator(merge.net)
             header = f"{body_indent}tunnel {net}{_LVNET_TYPE_SEP}{mode_word}"
             if not merge.conditional:

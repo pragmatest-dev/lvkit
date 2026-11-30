@@ -45,7 +45,7 @@ def test_lvproj_resolves_member_classes_from_corpus() -> None:
 def _write_lvproj(path: Path, items: str) -> None:
     path.write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<Project Name="P" Type="Project" LVVersion="20008000">\n'
+        '<Project Name="P" Type="Project" LVVersion="8208000">\n'
         '<Item Name="My Computer" Type="My Computer">\n'
         f"{items}\n"
         "</Item>\n"
@@ -88,7 +88,7 @@ class TestSyntheticLvproj:
 def _write_project(path: Path, targets: str) -> None:
     path.write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<Project Type="Project" LVVersion="20008000">\n'
+        '<Project Type="Project" LVVersion="8208000">\n'
         f"{targets}\n"
         "</Project>\n",
         encoding="utf-8",
@@ -228,29 +228,96 @@ class TestLibraryAndClassOnlyProject:
         assert from_proj == from_dir
 
 
+PROJ_20 = "20008000"
+PROJ_82 = "8208000"
+PROJ_90 = "9008000"
+
+
 class TestAbsoluteItemUrls:
     def test_windows_drive_url_names_the_drive_path(self) -> None:
-        proj_dir = Path("C:/work/proj")
-        resolved = resolve_item_url(proj_dir, "/D:/Shared/x.vi", windows=True)
+        proj = Path("C:/work/proj/P.lvproj")
+        resolved = resolve_item_url(proj, "/D:/Shared/x.vi", PROJ_20, windows=True)
         assert resolved.as_posix() == "D:/Shared/x.vi"
         # Joining it onto the project folder is what built a non-existent path.
         assert str(PureWindowsPath("C:/work/proj") / "/D:/Shared/x.vi") == (
             "C:\\D:\\Shared\\x.vi"
         )
 
-    def test_relative_url_is_relative_to_the_project(self) -> None:
-        proj_dir = Path("/work/proj")
-        assert resolve_item_url(proj_dir, "../lib/x.vi", windows=True) == (
-            proj_dir / "../lib/x.vi"
-        )
-
     def test_off_windows_a_drive_url_is_left_rooted(self) -> None:
-        proj_dir = Path("/work/proj")
-        resolved = resolve_item_url(proj_dir, "/D:/Shared/x.vi", windows=False)
+        proj = Path("/work/proj/P.lvproj")
+        resolved = resolve_item_url(proj, "/D:/Shared/x.vi", PROJ_20, windows=False)
         assert resolved.as_posix() == "/D:/Shared/x.vi"
         assert not resolved.exists()
 
     def test_vilib_alias_is_not_a_drive(self) -> None:
-        proj_dir = Path("/work/proj")
+        proj = Path("/work/proj/P.lvproj")
         url = "/<vilib>/dep/Dep.vi"
-        assert resolve_item_url(proj_dir, url, windows=True) == proj_dir / url
+        assert resolve_item_url(proj, url, PROJ_20, windows=True) == Path(url)
+
+
+class TestItemUrlBase:
+    """A project's item URLs are relative to the project FILE from LabVIEW 10.0,
+    to the project folder in 8.2 (#273)."""
+
+    def test_version_10_and_later_read_relative_to_the_project_file(self) -> None:
+        proj = Path("/work/proj/P.lvproj")
+        for version in (PROJ_20, "10008000", None):
+            assert resolve_item_url(proj, "../Lib/x.vi", version) == Path(
+                "/work/proj/Lib/x.vi"
+            )
+
+    def test_version_8_2_reads_relative_to_the_project_folder(self) -> None:
+        proj = Path("/work/proj/P.lvproj")
+        assert resolve_item_url(proj, "Lib/x.vi", PROJ_82) == Path(
+            "/work/proj/Lib/x.vi"
+        )
+
+    def test_unmeasured_versions_take_the_reading_whose_file_exists(
+        self, tmp_path: Path
+    ) -> None:
+        proj = tmp_path / "P.lvproj"
+        (tmp_path / "Lib").mkdir()
+        (tmp_path / "Lib" / "x.vi").write_bytes(b"")
+        # Only the folder reading names a file.
+        assert resolve_item_url(proj, "Lib/x.vi", PROJ_90) == tmp_path / "Lib" / "x.vi"
+        # Only the file reading names a file.
+        assert resolve_item_url(proj, "../P.lvproj", PROJ_90) == proj
+        # Neither exists: the file reading.
+        assert resolve_item_url(proj, "../none.vi", PROJ_90) == tmp_path / "none.vi"
+
+    def test_project_members_resolve_by_the_project_version(
+        self, tmp_path: Path
+    ) -> None:
+        from lvkit.structure import get_project_members, parse_lvproj
+
+        (tmp_path / "Lib").mkdir()
+        (tmp_path / "Lib" / "x.vi").write_bytes(b"")
+        for version, url in ((PROJ_20, "../Lib/x.vi"), (PROJ_82, "Lib/x.vi")):
+            proj = tmp_path / f"P{version}.lvproj"
+            proj.write_text(
+                f'<?xml version="1.0"?><Project LVVersion="{version}">'
+                '<Item Name="My Computer" Type="My Computer">'
+                f'<Item Name="x.vi" Type="VI" URL="{url}"/></Item></Project>',
+                encoding="utf-8",
+            )
+            members = get_project_members(parse_lvproj(proj))
+            assert [m.path for m in members] == [tmp_path / "Lib" / "x.vi"]
+            assert [m.url for m in members] == [url]
+
+    def test_corpus_projects_resolve_by_their_version(self) -> None:
+        from lvkit.structure import get_project_vis, parse_lvproj
+
+        icon_editor = Path(".lvkit/cache/samples/ni-labview-icon-editor")
+        for proj_path, version in (
+            (icon_editor / "lv_icon_editor.lvproj", PROJ_20),
+            (EXAMPLE_LVPROJ, PROJ_82),
+        ):
+            if not proj_path.exists():
+                pytest.skip(f"Sample not available: {proj_path}")
+            project = parse_lvproj(proj_path)
+            assert project.lv_version == version
+            vis = get_project_vis(project)
+            assert vis
+            assert any(path.exists() for _, path in vis)
+            if version == PROJ_20:
+                assert all(path.exists() for _, path in vis)

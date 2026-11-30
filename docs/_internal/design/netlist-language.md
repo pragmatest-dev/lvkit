@@ -285,6 +285,23 @@ in   GUID        : String           default ""                            # UNWI
   default renders `(default <Type>)`, a scalar's zero included
   (`case_951::out1 = (default TF)`): a bare `False` there would read as a wired
   constant. Reconstruction restores "unwired, use default" from it.
+- **Terse shortens a default-valued constant of a named cluster type (#273).** A
+  constant (inline, or a labeled `constant` line) whose type is a named cluster or
+  type definition and whose every field holds its type's default (a scalar zero or
+  `False`, an empty string, an empty array, the empty path `Path("/")`, each field of
+  a nested cluster likewise) is written `(default <Type>)` in terse, the same drive
+  form as above, instead of every field's value (a class's private data, one line of
+  thousands of characters). Verbose and JSON keep the full value. The terse text
+  reads back to the same graph: where only a wire or a constant can stand (an input
+  terminal's `= <driver>`, a loop's count, a shift register's or feedback node's
+  `init`, a loop's condition, a structure input, a Sequence frame's drive) the
+  `(default <Type>)` is a constant node holding the type's default value, while an
+  unwired input stays `default` and reads back unwired. Where `(default <Type>)`
+  already means an unwired terminal (a case frame's or loop's output tunnel, a
+  variable write) a constant is written as its value, so the two never read alike.
+  An anonymous cluster, an array, a value that is not the default and a type the
+  check does not read are written in full. A labeled constant's type column is the
+  type's name alone in terse and the expanded `Name{f1, f2}` in verbose.
 
 **Net vs. constant is told apart lexically (the Verilog convention):** a literal
 (quoted string / number / boolean) is a constant; an identifier is a net.

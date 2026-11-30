@@ -189,7 +189,9 @@ VIEWS: dict[str, _View] = {
             "health_broken_poly": "1 if a polymorphic VI has a broken variant",
             "health_is_broken": "1 if ANY of health_bad_node/health_bad_subvi/"
             "health_bad_subvi_link/health_bad_compile/health_broken_poly is "
-            "set (precomputed OR of the five)",
+            "set (precomputed OR of the five). The health_* flags are the state "
+            "saved in the VI file, not whether the VI is broken against its "
+            "current dependencies",
         },
     ),
     "terminal": _View(

@@ -87,6 +87,10 @@ class NetRef:
     # stay populated exactly as before (``netlist_to_dict`` parity is
     # unaffected -- it never reads this field).
     producer_uid: str | None = None
+    # ``render_lvnet``-ONLY: the type label when this constant-driven net holds
+    # its named type's default; terse lvnet writes ``(default <label>)`` in place
+    # of the value (``None`` for every other net).
+    default_type: str | None = None
 
     def render(self, *, qualified: bool) -> str:
         """Render this net reference.
@@ -803,6 +807,12 @@ class NetlistConstant:
     type: str
     value: str
     lvnet_value: str
+    # The type label when the value is its named type's default: terse lvnet
+    # writes ``(default <label>)`` in place of the value (``None`` otherwise).
+    default_type: str | None = None
+    # The type label with a named type by its name alone, which terse lvnet
+    # writes in the type column (``None`` reads as ``type``).
+    terse_type: str | None = None
 
 
 @dataclass(frozen=True)

@@ -1,6 +1,6 @@
 {
   "category": "Express",
-  "count": 96,
+  "count": 98,
   "entries": [
     {
       "name": "Instrument Drivers",
@@ -1691,6 +1691,233 @@
           "description": "Contains error information. This output provides standard error out functionality."
         }
       ]
+    },
+    {
+      "name": "subDisplayMessage.vi",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/vi-lib/express/express-output/displaymessageblock-llb/ex-inst-display-message-to-user-vi.html",
+      "category": "Express",
+      "description": "The block diagram VI of the Display Message to User Express VI: displays a standard dialog box that contains a message, with one button or two.",
+      "vi_path": null,
+      "is_polymorphic": false,
+      "python_hint": null,
+      "status": "resolved",
+      "terminals": [
+        {
+          "name": "Cancel button name",
+          "index": 5,
+          "direction": "input",
+          "type": "String",
+          "enum_values": null,
+          "python_param": "second_button_name",
+          "description": "Second button name: specifies the text that appears on the second button. By default, the text on the second button is Cancel. This option is available only when you place a checkmark in the Display second button checkbox.",
+          "default": "Cancel"
+        },
+        {
+          "name": "OK button name",
+          "index": 7,
+          "direction": "input",
+          "type": "String",
+          "enum_values": null,
+          "python_param": "first_button_name",
+          "description": "First button name: specifies the text that appears on the first button. By default, the text on the first button is OK.",
+          "default": "OK"
+        },
+        {
+          "name": "error in (no error)",
+          "index": 8,
+          "direction": "input",
+          "type": null,
+          "enum_values": null,
+          "python_param": "error_in",
+          "description": "Describes error conditions that occur before this node runs."
+        },
+        {
+          "name": "Enable",
+          "index": 9,
+          "direction": "input",
+          "type": "Boolean",
+          "enum_values": null,
+          "python_param": "enable",
+          "description": "Enables or disables the Express VI. The default is ON or TRUE.",
+          "default": true
+        },
+        {
+          "name": "Display second button",
+          "index": 10,
+          "direction": "input",
+          "type": "Boolean",
+          "enum_values": null,
+          "python_param": "display_second_button",
+          "description": "Display second button: specifies whether a second button is displayed in the dialog box."
+        },
+        {
+          "name": "Message",
+          "index": 11,
+          "direction": "input",
+          "type": "String",
+          "enum_values": null,
+          "python_param": "message",
+          "description": "Contains the text to display in the dialog box."
+        },
+        {
+          "name": "OK?",
+          "index": 2,
+          "direction": "output",
+          "type": "Boolean",
+          "enum_values": null,
+          "python_param": "ok",
+          "description": "Returns TRUE when you click the first button in the dialog box and FALSE when you click the second button."
+        },
+        {
+          "name": "error out",
+          "index": 0,
+          "direction": "output",
+          "type": null,
+          "enum_values": null,
+          "python_param": "error_out",
+          "description": "Contains error information. This output provides standard error out functionality."
+        }
+      ],
+      "python_code": "if {enable}:\n    {ok} = live_io.prompt({message}, [{first_button_name}, {second_button_name}] if {display_second_button} else [{first_button_name}]) == 0\nelse:\n    {ok} = False",
+      "inline": true,
+      "live_io": true,
+      "note": "The dialog is live_io.prompt, as for One, Two and Three Button Dialog: the buttons are the first button name and, when Display second button is TRUE, the second button name; OK? is TRUE when the first is chosen and FALSE when the second is (a live_io that shows a window answers another position when the window is closed, which is FALSE). The block's terminals are those the Express VI's saved copy calls it with: the two button names and Display second button are the copy's constants (the dialog's settings; an unwired one takes the copy's saved value, and a call that records no copy has no value for Display second button, so its node is a gap). With Enable FALSE no dialog is shown; NI says only that it 'enables or disables the Express VI', so OK? is FALSE then (recorded default, no NI statement found). An error on error in skips the node as for every node, so no dialog shows (forums.ni.com/t5/LabVIEW/Error-message-to-user/td-p/1442694: 'It actually will not display any pop up at all if there is an error. That is because ... there is an internal case structure where the real code only executes if there is no error')."
+    },
+    {
+      "name": "subFile Dialog.vi",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/vi-lib/express/express-input/filedialogblock-llb/file-dialog-source-vi.html",
+      "category": "Express",
+      "description": "The block diagram VI of the File Dialog Express VI: displays a dialog box with which you can specify the path to a file or directory.",
+      "vi_path": null,
+      "is_polymorphic": false,
+      "python_hint": null,
+      "status": "resolved",
+      "terminals": [
+        {
+          "name": "start path",
+          "index": 0,
+          "direction": "input",
+          "type": "Path",
+          "enum_values": null,
+          "python_param": "start_path",
+          "description": "Path of the directory whose contents LabVIEW initially displays in the dialog box. If start path is invalid or unwired, the last directory viewed in a file dialog box initially appears in the dialog box.",
+          "default_behavior": "last directory viewed"
+        },
+        {
+          "name": "prompt",
+          "index": 1,
+          "direction": "input",
+          "type": "String",
+          "enum_values": null,
+          "python_param": "prompt",
+          "description": "Custom message that appears as the title of the file dialog box."
+        },
+        {
+          "name": "button label",
+          "index": 3,
+          "direction": "input",
+          "type": "String",
+          "enum_values": null,
+          "python_param": "button_label",
+          "description": "Label to display on the OK or Current Directory button in the file dialog box."
+        },
+        {
+          "name": "selected path",
+          "index": 4,
+          "direction": "output",
+          "type": "Path",
+          "enum_values": null,
+          "python_param": "selected_path",
+          "description": "Full path to the file or directory selected using this dialog box. If you cancel the dialog box, this VI sets selected path to <Not A Path>."
+        },
+        {
+          "name": "selection mode",
+          "index": 5,
+          "direction": "input",
+          "type": null,
+          "enum_values": null,
+          "python_param": "selection_mode",
+          "description": "The Express VI's Configure File Dialog settings (Limit selection to single item; file, folder or file or folder; existing, new or new or existing; LLBs), as the copy saved them."
+        },
+        {
+          "name": "selected paths",
+          "index": 6,
+          "direction": "output",
+          "type": null,
+          "enum_values": null,
+          "python_param": "selected_paths",
+          "description": "Contains the full path names to the files or directories selected using this dialog box."
+        },
+        {
+          "name": "default name",
+          "index": 7,
+          "direction": "input",
+          "type": "String",
+          "enum_values": null,
+          "python_param": "default_name",
+          "description": "Name you want to appear as the initial file or directory name in the dialog box. The default is an empty string."
+        },
+        {
+          "name": "exists",
+          "index": 8,
+          "direction": "output",
+          "type": "Boolean",
+          "enum_values": null,
+          "python_param": "exists",
+          "description": "Is TRUE if selected path specifies an existing file or directory."
+        },
+        {
+          "name": "cancelled",
+          "index": 10,
+          "direction": "output",
+          "type": "Boolean",
+          "enum_values": null,
+          "python_param": "cancelled",
+          "description": "Is TRUE if you cancel the dialog box."
+        },
+        {
+          "name": "error in",
+          "index": 11,
+          "direction": "input",
+          "type": null,
+          "enum_values": null,
+          "python_param": "error_in",
+          "description": "Describes error conditions that occur before this node runs."
+        },
+        {
+          "name": "pattern (all files)",
+          "index": 12,
+          "direction": "input",
+          "type": "String",
+          "enum_values": null,
+          "python_param": "pattern",
+          "description": "Restricts the files displayed in the dialog box to those whose name matches pattern (all files)."
+        },
+        {
+          "name": "pattern label",
+          "index": 14,
+          "direction": "input",
+          "type": "String",
+          "enum_values": null,
+          "python_param": "pattern_label",
+          "description": "Label to display in the file dialog box next to the custom pattern."
+        },
+        {
+          "name": "error out",
+          "index": 15,
+          "direction": "output",
+          "type": null,
+          "enum_values": null,
+          "python_param": "error_out",
+          "description": "Contains error information. This output provides standard error out functionality."
+        }
+      ],
+      "python_code": "{selected_path} = {start_path}\n{selected_paths} = [] if {start_path} is None else [{start_path}]\n{exists} = {start_path} is not None and Path({start_path}).exists()\n{cancelled} = False",
+      "imports": [
+        "from pathlib import Path"
+      ],
+      "inline": true,
+      "note": "The same file dialog as the File Dialog function (primitive 8058): the generated code shows no dialog, so the path the user would pick is the start path (Not A Path when it is unwired: NI opens at the last directory viewed, which has no Python meaning), selected paths holds it alone, exists is whether it exists and cancelled is FALSE. prompt, button label, pattern (all files), pattern label, default name and selection mode shape the dialog and are not read. The terminals are those the Express VI's saved copy calls the block with (the NI page lists the Express VI's names; the indices and the unnamed slots 2, 9 and 13 are the copy's)."
     },
     {
       "name": "Play Waveform",

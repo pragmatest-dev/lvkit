@@ -31,7 +31,7 @@ from ..models import (
     _is_error_cluster,
 )
 from ..num_format import format_numeric_const
-from ..parser.constants import NMUX_NAMED_LANE_NODE_CLASSES
+from ..parser.constants import NMUX_BY_NAME_NODE_CLASSES, NMUX_NAMED_LANE_NODE_CLASSES
 from ..structure import _fields_from_xml, private_data_field_to_cluster_field
 from .models import Constant, VINode
 from .selector_text import StringRangeText, quote_selector_value
@@ -230,7 +230,9 @@ def stamp_nmux_lane_names(graph: InMemoryVIGraph) -> None:
     never stamps a bracketed-index/no-name placeholder (a caller's own
     index fallback still applies for those, and a later fuller load, e.g.
     once the class file is at its recorded path, can fill it in). Safe to call
-    repeatedly (e.g. once per top-level ``load_vi``).
+    repeatedly (e.g. once per top-level ``load_vi``). The aggregate terminal of
+    a Bundle/Unbundle By Name (or an In Place Element border node) is NI's
+    ``input cluster`` / ``output cluster``, by its terminal role and direction.
 
     Gated to ``NMUX_NAMED_LANE_NODE_CLASSES`` (``nMux``/
     ``decomposeClusterNode``/``eventDataNode``, whose terminals each store a
@@ -247,6 +249,14 @@ def stamp_nmux_lane_names(graph: InMemoryVIGraph) -> None:
         for node in graph.iter_nodes(vi_name):
             if node.node_type not in NMUX_NAMED_LANE_NODE_CLASSES:
                 continue
+            if node.node_type in NMUX_BY_NAME_NODE_CLASSES:
+                for term in node.terminals:
+                    if term.nmux_role == "agg" and term.display_name is None:
+                        term.display_name = (
+                            "output cluster"
+                            if term.direction == TerminalDirection.OUTPUT
+                            else "input cluster"
+                        )
             agg = next((t for t in node.terminals if t.nmux_role == "agg"), None)
             if agg is None:
                 continue
@@ -577,8 +587,10 @@ def _subvi_ports(
     front-panel signature. Without one, a vi.lib call's ports are the catalog's
     terminals (looked up by the path the call records) at their pane
     positions, each typed by what the call records at that position (no type
-    when it records none), plus each terminal the call records at a pane
-    position the catalog does not place, named by its position. A catalog terminal with
+    when it records none; left out when it records a ``Void`` slot, a position
+    the VI it was made against does not use), plus each terminal the call
+    records at a pane position the catalog does not place, named by its
+    position. A catalog terminal with
     no direction is placed by the call's terminal at its position; one with no
     position cannot be placed and is left out. Returns ``None`` when neither
     source is available -- callers decide how to render that (bare name, or an
@@ -610,6 +622,10 @@ def _subvi_ports(
             if t.index is None or t.index in placed:
                 continue
             own = recorded.get(t.index)
+            if own is not None and is_void_slot(own.lv_type):
+                # The VI the call was made against has no terminal there (an
+                # older version of the vi.lib VI than the catalog's).
+                continue
             direction = t.direction or (own.direction if own else None)
             if direction is None:
                 continue

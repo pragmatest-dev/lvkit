@@ -139,7 +139,7 @@ def test_a_catalog_call_is_typed_by_what_the_call_records(
 
     assert ports is not None
     assert _render_ports(*ports) == (
-        f"(error in: {_ERROR.type_descriptor()}, code to clear, 9: I32) -> "
+        f"(error in: {_ERROR.type_descriptor()}, 9: I32) -> "
         f"(error out: {_ERROR.type_descriptor()}, cleared?)"
     )
     assert "None" not in _render_ports(*ports)
