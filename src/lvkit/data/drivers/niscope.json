@@ -1,6 +1,6 @@
 {
   "category": "NI-SCOPE",
-  "count": 21,
+  "count": 22,
   "entries": [
     {
       "name": "niScope Initialize.vi",
@@ -920,6 +920,81 @@
         }
       ],
       "runs_on_error": true
+    },
+    {
+      "name": "niScope Self Test.vi",
+      "vi_path": "<instrlib>/niScope/Utility/niScope Self Test.vi",
+      "description": "Runs the device self-test routine and returns the test result(s) (NI's page: 'self-test message returns the self-test response string from the device'; 'self test result contains the value returned from the device self-test'). niscope.Session.self_test() documents 'Self-Test Code 0 Passed self-test'. niscope.Session.self_test(): 'Raises SelfTestError on self test failure. Properties on exception object: code - failure code from driver, message - status message from driver' (nimi-python generated/niscope/niscope/session.py: `code, msg = self._self_test()`, `if code: raise errors.SelfTestError(code, msg)`, `return None`). A failed self test is a result of the VI, not an error of the call: the result is the exception's code and the message its message. A passed self test returns no message from Python, so the message is empty. A driver failure of the call itself (DriverError) is the error out.",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/ni-scope-labview-api-ref/page/instr-lib/niscope/niscope-llb/niscope-self-test-vi.html",
+      "python_code": "try:\n    {instrument_handle}.self_test()\n    {self_test_result} = 0\n    {self_test_message} = ''\nexcept niscope.errors.SelfTestError as _failed:\n    {self_test_result} = _failed.code\n    {self_test_message} = _failed.message",
+      "inline": true,
+      "imports": [
+        "import niscope"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "niscope.errors",
+          "code_attribute": "code"
+        }
+      ],
+      "status": "resolved",
+      "terminals": [
+        {
+          "name": "instrument handle out",
+          "index": 4,
+          "direction": "output",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "instrument_handle_out"
+        },
+        {
+          "name": "self-test message",
+          "index": 6,
+          "direction": "output",
+          "type": "String",
+          "enum_values": null,
+          "python_param": "self_test_message"
+        },
+        {
+          "name": "self test result",
+          "index": 10,
+          "direction": "output",
+          "type": "NumInt32",
+          "enum_values": null,
+          "python_param": "self_test_result"
+        },
+        {
+          "name": "error out",
+          "index": 15,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_out"
+        },
+        {
+          "name": "instrument handle",
+          "index": 0,
+          "direction": "input",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "instrument_handle"
+        },
+        {
+          "name": "error in",
+          "index": 11,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_in"
+        }
+      ],
+      "match_names": [
+        "niScope Self Test.vi"
+      ],
+      "ref_terminals": {
+        "instrument_handle_out": "passthrough_from:instrument_handle"
+      }
     }
   ]
 }
