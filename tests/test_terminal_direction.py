@@ -8,8 +8,8 @@ import pytest
 
 from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.models import VINode
-from lvkit.graph.op_walk import _subvi_ports
-from lvkit.models import TerminalDirection
+from lvkit.graph.op_walk import ComponentPort, _subvi_ports
+from lvkit.models import LVType, LVTypeKind, Terminal, TerminalDirection
 from lvkit.primitive_resolver.models import PrimitiveTerminal
 from lvkit.vilib_resolver import VITerminal, get_resolver
 
@@ -50,3 +50,40 @@ def test_a_catalog_only_dependency_shows_its_ports_in_pane_order(
     ]
     assert [(p.name, p.type) for p in ins] == [("task in", None)]
     assert [(p.name, p.type) for p in outs] == [("task out", None)]
+
+
+def test_a_catalog_terminal_at_a_position_the_call_marks_unused_is_no_port(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """DCAF's From CSV File.vi calls a copy of an older File Dialog block: the
+    call records ``Void`` at the positions where the catalog's newer block has
+    ``selection mode`` (5) and ``selected paths`` (6), so neither is a port.
+    Other positions keep the catalog's name and the type the call records."""
+    recorded = "<vilib>/express/express input/FileDialogBlock.llb/subFile Dialog.vi"
+    graph = InMemoryVIGraph()
+    monkeypatch.setattr(graph, "loaded_callee_key", lambda node: None)
+    void = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="Void")
+    path = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="Path")
+    call = VINode(
+        id="c",
+        vi_path="caller.vi",
+        qualified_path=recorded,
+        terminals=[
+            Terminal(id="t0", index=0, direction=TerminalDirection.INPUT, lv_type=path),
+            Terminal(
+                id="t4", index=4, direction=TerminalDirection.OUTPUT, lv_type=path
+            ),
+            Terminal(id="t5", index=5, direction=TerminalDirection.INPUT, lv_type=void),
+            Terminal(id="t6", index=6, direction=TerminalDirection.INPUT, lv_type=void),
+        ],
+    )
+    ports = _subvi_ports(graph, call)
+    assert ports is not None
+    ins, outs = ports
+    names = [p.name for p in ins + outs]
+    assert "selection mode" not in names
+    assert "selected paths" not in names
+    assert ins[0] == ComponentPort(name="start path", type="Path")
+    assert ComponentPort(name="selected path", type="Path") in outs
+    # A position the call records nothing for keeps the catalog's terminal.
+    assert ComponentPort(name="prompt", type=None) in ins
