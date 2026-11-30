@@ -393,7 +393,7 @@ class SvgBackend:
         fill: str = "none",
         stroke_dasharray: str | None = None,
     ) -> None:
-        d ="M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in points)
+        d = "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in points)
         dash = f' stroke-dasharray="{stroke_dasharray}"' if stroke_dasharray else ""
         # miter (sharp) corners: LabVIEW wires bend at right angles — "round"
         # rounds the corner visibly on a thick (class/array) wire.
@@ -680,7 +680,7 @@ class SvgBackend:
                 f'<rect x="{tw:g}" y="{th:g}" width="{tw:g}" height="{th:g}" '
                 f'fill="{dark}"/></pattern>'
             )
-        defs_el = "<defs>" +"".join(defs) + "</defs>" if defs else None
+        defs_el = "<defs>" + "".join(defs) + "</defs>" if defs else None
         elements = self._elements
         if sub:
 
