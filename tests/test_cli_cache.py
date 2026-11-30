@@ -224,3 +224,39 @@ class TestDiffCacheCLI:
         assert out2.read_text(encoding="utf-8") == _POISON, (
             "warm diff did not read from cache"
         )
+
+
+# ── -o -: the body alone on stdout ──────────────────────────────────────────
+
+
+class TestOutputToStdout:
+    def test_render_dash_is_the_file_body_alone(self, tmp_path: Path) -> None:
+        _require(_SAMPLE_A)
+        vi = _project_vi(tmp_path, _SAMPLE_A)
+        out = tmp_path / "r.html"
+        _render(str(vi), "--format", "html", "-o", str(out))
+        res = subprocess.run(
+            [sys.executable, "-m", "lvkit.cli", "render", str(vi)]
+            + ["--format", "html", "-o", "-"],
+            capture_output=True,
+        )
+        assert res.returncode == 0, res.stderr
+        assert res.stdout == out.read_bytes()
+        assert b"Rendered" not in res.stdout[:200]
+
+    def test_diff_dash_is_the_file_body_alone(self, tmp_path: Path) -> None:
+        _require(_SAMPLE_A)
+        _require(_SAMPLE_B)
+        before = tmp_path / "before.vi"
+        before.write_bytes(_SAMPLE_A.read_bytes())
+        after = _project_vi(tmp_path, _SAMPLE_B, "After.vi")
+        out = tmp_path / "d.html"
+        res = _run("diff", str(before), str(after), "--format", "html", "-o", str(out))
+        assert res.returncode == 0, res.stderr
+        piped = subprocess.run(
+            [sys.executable, "-m", "lvkit.cli", "diff", str(before), str(after)]
+            + ["--format", "html", "-o", "-"],
+            capture_output=True,
+        )
+        assert piped.returncode == 0, piped.stderr
+        assert piped.stdout == out.read_bytes()

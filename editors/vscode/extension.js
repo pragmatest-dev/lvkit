@@ -487,6 +487,13 @@ function textHtml(text) {
     `<body><pre>${highlightLvnet(text)}</pre></body></html>`;
 }
 
+// Remove a temp folder made for an input copy, once lvkit has finished (success or
+// failure). A null folder (none was needed) is a no-op.
+function removeTemp(tmp) {
+  if (!tmp) return;
+  try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (_) { /* best effort */ }
+}
+
 // ---- read-only VI preview (replaces the "binary file" notice) ---------------
 class ViPreviewProvider {
   async openCustomDocument(uri) { return { uri, dispose() {} }; }
@@ -499,8 +506,10 @@ class ViPreviewProvider {
     const origPath = document.uri.fsPath;
     const root = await gitRootOr(path.dirname(origPath));
     await checkLvkitVersion(root);
+    // A temp folder exists only to hold the committed bytes of a non-file URI;
+    // lvkit's own output comes back on stdout (`-o -`), so nothing else is written.
+    let tmp = null;
     try {
-      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lvkit-'));
       // In VS Code's native diff, THIS editor opens on both panes with different
       // URIs: the "after" pane is scheme `file` (on disk); the "before" pane is
       // scheme `git`, whose bytes are the committed blob living inside git — its
@@ -527,6 +536,7 @@ class ViPreviewProvider {
           );
           return;
         }
+        tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lvkit-'));
         file = path.join(tmp, path.basename(origPath)); // keep the VI file extension
         fs.writeFileSync(file, Buffer.from(bytes));
         origArgs = ['--original-path', origPath];
@@ -535,23 +545,24 @@ class ViPreviewProvider {
       }
       // The working-tree pane (file:) and a standalone preview get no ref — the
       // plain qualified name reads as "the current version".
-      const out = path.join(tmp, 'preview.html');
       // `render --format html` emits the self-contained interactive viewer
       // (zoom/pan + a light/dark diagram-theme toggle). The diagram itself is
       // internally `--theme auto` (switchable in-viewer), so the injected
       // initial theme + the in-viewer control govern light/dark — no --theme
       // needed on this call.
       const name = path.basename(origPath);
-      await runLvkit(
-        ['render', file, ...origArgs, ...libraryArgs(), '--format', 'html', ...refArgs, '-o', out],
+      const page = await runLvkit(
+        ['render', file, ...origArgs, ...libraryArgs(), '--format', 'html', ...refArgs, '-o', '-'],
         { cwd: root, title: `lvkit: rendering ${name}…`, label: `rendering ${name}` }
       );
-      const html = injectSubVIClickNav(injectInitialTheme(fs.readFileSync(out, 'utf8'), diagramTheme()));
+      const html = injectSubVIClickNav(injectInitialTheme(page.toString('utf8'), diagramTheme()));
       panel.webview.html = withNonceCsp(html);
       wireThemePersistence(panel.webview);
       wireSubVINavigation(panel.webview, document);
     } catch (e) {
       panel.webview.html = errorHtml('lvkit render failed', e.message);
+    } finally {
+      removeTemp(tmp);
     }
   }
 }
@@ -569,6 +580,7 @@ class ViTextProvider {
     const origPath = document.uri.fsPath;
     const root = await gitRootOr(path.dirname(origPath));
     await checkLvkitVersion(root);
+    let tmp = null;
     try {
       let file = origPath;
       let origArgs = [];
@@ -581,7 +593,7 @@ class ViTextProvider {
           );
           return;
         }
-        const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lvkit-'));
+        tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lvkit-'));
         file = path.join(tmp, path.basename(origPath)); // keep the VI file extension
         fs.writeFileSync(file, Buffer.from(bytes));
         origArgs = ['--original-path', origPath];
@@ -594,6 +606,8 @@ class ViTextProvider {
       panel.webview.html = textHtml(text);
     } catch (e) {
       panel.webview.html = errorHtml('lvkit describe failed', e.message);
+    } finally {
+      removeTemp(tmp);
     }
   }
 }
@@ -670,15 +684,17 @@ async function diffVI(arg) {
     return;
   }
   const name = path.basename(file);
+  let tmp = null;
   try {
     const root = await gitRootOr(path.dirname(file));
     await checkLvkitVersion(root);
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lvkit-'));
     const rel = path.relative(root, file).split(path.sep).join('/');
     const src = diffSources(target);
+    // A temp folder holds only the git versions extracted as input copies; the
+    // diff page itself comes back on stdout (`-o -`).
+    if (src.before.ref || src.after.ref) tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lvkit-'));
     const before = await materialize(src.before, rel, root, tmp, 'before');
     const after = await materialize(src.after, rel, root, tmp, 'after');
-    const out = path.join(tmp, 'diff.html');
     // Label each side with its ref so the viewer titles read "…@ <sha>";
     // a null-ref side is lvkit's default "working copy".
     const refArgs = [
@@ -689,15 +705,15 @@ async function diffVI(arg) {
     ];
     // --theme auto: the diff viewer chrome is prefers-color-scheme adaptive;
     // auto makes the embedded before/after diagrams follow the same signal.
-    await runLvkit(
-      ['diff', before.viPath, after.viPath, ...libraryArgs(), '--format', 'html', '--theme', 'auto', ...refArgs, '-o', out],
+    const page = await runLvkit(
+      ['diff', before.viPath, after.viPath, ...libraryArgs(), '--format', 'html', '--theme', 'auto', ...refArgs, '-o', '-'],
       { cwd: root, title: `lvkit: diffing ${name}…`, label: `diffing ${name}` }
     );
     const panel = vscode.window.createWebviewPanel(
       'lvkitDiff', `VI Diff: ${name}`, vscode.ViewColumn.Active,
       { enableScripts: true, retainContextWhenHidden: true }
     );
-    const html = injectInitialTheme(fs.readFileSync(out, 'utf8'), diagramTheme());
+    const html = injectInitialTheme(page.toString('utf8'), diagramTheme());
     panel.webview.html = withNonceCsp(html);
     wireThemePersistence(panel.webview);
   } catch (e) {
@@ -708,6 +724,8 @@ async function diffVI(arg) {
       : e.message === 'cancelled' ? 'diff cancelled.'
       : 'diff failed: ' + e.message;
     vscode.window.showErrorMessage('lvkit: ' + msg);
+  } finally {
+    removeTemp(tmp);
   }
 }
 
