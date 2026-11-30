@@ -5,6 +5,7 @@ closing the server leaves no worker running."""
 from __future__ import annotations
 
 import asyncio
+import ctypes
 import json
 import os
 import subprocess
@@ -35,6 +36,21 @@ def _run(coro: Coroutine[Any, Any, Any]) -> Any:
 
 
 def _alive(pid: int) -> bool:
+    """Whether process ``pid`` is still running. On Windows ``os.kill(pid, 0)``
+    terminates the process instead of probing it, so ask Windows for its exit
+    code (259, STILL_ACTIVE, while it runs)."""
+    if sys.platform == "win32":
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.OpenProcess(0x1000, False, pid)  # QUERY_LIMITED_INFORMATION
+        if not handle:
+            return False
+        try:
+            code = ctypes.c_ulong()
+            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+                return False
+            return code.value == 259
+        finally:
+            kernel32.CloseHandle(handle)
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -167,7 +183,7 @@ def test_closing_the_connection_ends_the_server_and_its_busy_worker(
         [sys.executable, "-m", "tests.mcp_busy_server"],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
         cwd=Path(__file__).parent.parent,
         env=env,
     )
@@ -195,14 +211,17 @@ def test_closing_the_connection_ends_the_server_and_its_busy_worker(
         worker_pid = int(pid_file.read_text(encoding="utf-8"))
         assert _alive(worker_pid)
         started = time.monotonic()
+        # A client that goes away closes both ends of the connection.
         server.stdin.close()
+        assert server.stdout is not None
+        server.stdout.close()
         server.wait(timeout=15)
         assert time.monotonic() - started < 10
         assert _gone_within(worker_pid, 5)
     finally:
         if server.poll() is None:
             server.kill()
-        server.communicate()
+            server.wait()
 
 
 def test_the_tools_run_through_the_worker_and_the_index_stays_in_it(
