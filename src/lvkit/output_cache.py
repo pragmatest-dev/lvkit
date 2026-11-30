@@ -49,6 +49,7 @@ from typing import NamedTuple
 from lvkit import cache_paths, staging
 from lvkit.build_options import BuildOptions
 from lvkit.cache_paths import LibraryRoots
+from lvkit.cache_trim import trim_cache
 from lvkit.catalog_stamp import CatalogKey, catalog_stamp, catalog_stamp_fresh
 from lvkit.render_view import RenderView
 from lvkit.run_report import Problem, ProblemStage, RunSettings, problem_from_json
@@ -226,6 +227,7 @@ def _write(
         staging.replace(tmp, body_path)
     cache_paths.write_meta(vi_path, meta_path, **extra)
     _sweep_once()
+    trim_cache()
 
 
 class CachedBody(NamedTuple):
@@ -703,15 +705,9 @@ def _sweep_once() -> None:
             pass
         default_cutoff = now - _ttl_seconds()
         extract_cutoff = now - _ttl_seconds(_EXTRACT_TTL_DAYS, "LVKIT_EXTRACT_TTL_DAYS")
-        # Every per-build <fp> dir: owned at <ns>/<slug>/<kind>/<fp>, adhoc at
-        # adhoc/<kind>/<fp>. The <kind> is always the dir's PARENT, so pick the
-        # horizon (extract is stickier) from d.parent.name.
-        fp_dirs = (
-            list((root / "projects").glob("*/*/*"))
-            + list((root / "shared").glob("*/*/*/*"))
-            + list((root / "adhoc").glob("*/*"))
-        )
-        for d in fp_dirs:
+        # Every per-build <fp> dir (cache_paths.fp_dirs). The <kind> is always the dir's
+        # PARENT, so pick the horizon (extract is stickier) from d.parent.name.
+        for d in cache_paths.fp_dirs(root):
             if not d.is_dir():
                 continue
             cutoff = extract_cutoff if d.parent.name == "extract" else default_cutoff

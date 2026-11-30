@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -68,6 +69,21 @@ def _corpus_cache_dir(tmp_path_factory):
     keyed by each VI's content hash, so a VI one test extracted is reused by the
     next instead of re-running pylabview."""
     return tmp_path_factory.mktemp("lvkit-corpus-cache")
+
+
+@pytest.fixture(autouse=True)
+def _mcp_work_in_process(request):
+    """MCP tool tests patch the code a tool runs (the graph loader, the LabVIEW
+    search), which a worker process does not see, so their work runs in the test
+    process. A test marked ``mcp_worker`` runs it in the real worker."""
+    worker = sys.modules.get("lvkit.mcp.server.worker")
+    if worker is None:
+        yield
+        return
+    worker.set_in_process("mcp_worker" not in request.keywords)
+    yield
+    worker.set_in_process(False)
+    worker.reopen()
 
 
 @pytest.fixture(autouse=True)

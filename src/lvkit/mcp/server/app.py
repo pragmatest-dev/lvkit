@@ -28,8 +28,9 @@ belongs in scripts/CI. The ONE exception is ``render`` — a VI's block-diagram
 SVG, which an AI CANNOT reconstruct from the netlist (only lvkit has the
 geometry from the ``.vi`` binary), so it's an MCP tool that writes the SVG
 artifact and returns its **path** (the markup is large — written, not inlined
-into context). Everything else stays a pure in-process read — no subprocess or
-non-packaged-``scripts/`` dependency.
+into context). Every tool's work runs in one long-lived worker process
+(``worker.py``), so a call that cannot finish is stopped at its time limit and
+reported as a problem instead of running forever.
 """
 
 from __future__ import annotations

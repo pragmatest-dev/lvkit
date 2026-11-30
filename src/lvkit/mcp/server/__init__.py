@@ -58,8 +58,9 @@ and belongs in scripts/CI. The ONE exception is ``render`` — a VI's
 block-diagram SVG, which an AI CANNOT reconstruct from the netlist (only lvkit
 has the geometry from the ``.vi`` binary), so it's an MCP tool that writes the
 SVG artifact and returns its **path** (the markup is large — written, not
-inlined into context). Everything else stays a pure in-process read — no
-subprocess or non-packaged-``scripts/`` dependency.
+inlined into context). Every tool's work runs in one long-lived worker process
+(``worker.py``), so a call that cannot finish is stopped at its time limit and
+reported as a problem instead of running forever.
 """
 
 from __future__ import annotations
@@ -89,6 +90,7 @@ from ...output_cache import (
     render_slot,
 )
 from ...project_store import find_project_store
+from . import worker
 from ._compat import Context, _MCPServer
 from .app import _INSTRUCTIONS, mcp
 from .roots import _WIN_DRIVE, _WSL_UNC, _client_roots, _uri_to_path, _win_to_wsl_path
@@ -224,7 +226,12 @@ def main(roots: list[str] | None = None) -> None:
     use_utf8_output()
     if roots:
         _DEFAULT_ROOTS = [_win_to_wsl_path(r) for r in roots]
-    mcp.run("stdio")
+    try:
+        mcp.run("stdio")
+    finally:
+        # The client closed the connection (or the server was stopped): the
+        # worker may be in the middle of a call; no child outlives the server.
+        worker.shutdown()
 
 
 if __name__ == "__main__":
