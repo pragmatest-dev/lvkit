@@ -12,6 +12,7 @@ import re
 from xml.etree import ElementTree
 
 from lvkit.render.backend import SvgBackend
+from lvkit.render.glyphs.structures.base import draw_dither_band
 
 
 def _svg_tag(svg: str) -> str:
@@ -47,3 +48,35 @@ def test_control_characters_a_string_selector_can_hold_stay_well_formed() -> Non
     svg = backend.render((0.0, 0.0, 20.0, 20.0))
     ElementTree.fromstring(svg)
     assert "a�b" in svg
+
+
+def test_dither_band_is_four_pattern_rects_and_shared_patterns() -> None:
+    """A case structure's border band is one rect per strip filled with a shared
+    two-colour checker pattern, not one rect per pixel."""
+    backend = SvgBackend()
+    draw_dither_band(backend, (10.0, 10.0, 60.0, 50.0), 5.0, "#111111", "#eeeeee")
+    draw_dither_band(backend, (110.0, 10.0, 160.0, 50.0), 5.0, "#111111", "#eeeeee")
+    svg = backend.render((0.0, 0.0, 200.0, 100.0), root_id="t")
+    root = ElementTree.fromstring(svg)
+    ns = "{http://www.w3.org/2000/svg}"
+    body = [e for e in root if e.tag == ns + "rect"]
+    assert len(body) == 8
+    assert all(e.get("fill", "").startswith("url(#t-k") for e in body)
+    patterns = list(root.iter(ns + "pattern"))
+    # The second band sits at the same phase as the first, so it adds no pattern.
+    assert 1 <= len(patterns) <= 4
+    assert len({p.get("id") for p in patterns}) == len(patterns)
+    for p in patterns:
+        assert p.get("patternUnits") == "userSpaceOnUse"
+        assert [c.get("fill") for c in p] == ["#eeeeee", "#111111", "#111111"]
+
+
+def test_checker_pattern_keeps_theme_colour_variables() -> None:
+    backend = SvgBackend()
+    dark = "var(--lv-dark, #111111)"
+    backend.checker_rect(
+        0.0, 0.0, 10.0, 10.0, dark=dark, light="#ffffff", tile=(1.0, 1.0)
+    )
+    svg = backend.render((0.0, 0.0, 20.0, 20.0), root_id="t")
+    ElementTree.fromstring(svg)
+    assert f'fill="{dark}"' in svg

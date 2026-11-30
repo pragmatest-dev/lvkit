@@ -177,9 +177,5 @@ def draw_dither_band(
             continue
         nx = max(1, round((sx2 - sx1) / _DITHER_TILE))
         ny = max(1, round((sy2 - sy1) / _DITHER_TILE))
-        tw, th = (sx2 - sx1) / nx, (sy2 - sy1) / ny
-        for j in range(ny):
-            for i in range(nx):
-                tx1, ty1 = sx1 + i * tw, sy1 + j * th
-                fill = dark if (i + j) % 2 == 0 else light
-                backend.rect(tx1, ty1, tx1 + tw, ty1 + th, fill=fill, stroke="none")
+        tile = ((sx2 - sx1) / nx, (sy2 - sy1) / ny)
+        backend.checker_rect(sx1, sy1, sx2, sy2, dark=dark, light=light, tile=tile)
