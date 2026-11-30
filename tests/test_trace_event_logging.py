@@ -1,6 +1,6 @@
 """Generate User-Defined Trace Event (2250) is a debug log record: the trace string
-is the message and the trace integer the record's ``trace_integer_value`` (not
-given, ``None``, when unwired). Nothing shows until logging is turned on, as the
+is the message and the trace integer the record's ``trace_integer_value`` (0 when
+unwired; NI gives no default). Nothing shows until logging is turned on, as the
 event shows only while a trace session runs."""
 
 from __future__ import annotations
@@ -37,14 +37,14 @@ def test_a_wired_trace_event_is_a_debug_record_with_its_integer(
     assert record.trace_integer_value == 7  # type: ignore[attr-defined]
 
 
-def test_an_unwired_trace_integer_is_not_given(
+def test_an_unwired_trace_integer_is_zero(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.DEBUG)
     run_primitive(2250, PANE, {"text": (2, STRING)}, {}, {"text": "started"})
     (record,) = _records(caplog)
     assert record.getMessage() == "started"
-    assert record.trace_integer_value is None  # type: ignore[attr-defined]
+    assert record.trace_integer_value == 0  # type: ignore[attr-defined]
 
 
 def test_nothing_shows_at_the_default_logging_level(

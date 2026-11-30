@@ -4,9 +4,7 @@ Both the primitive and the VI catalogs record it the same way, on the terminal:
 ``default`` is the LabVIEW value NI documents (the value a decoded constant of
 that type has: a number, a Boolean, a string, or a path text), and
 ``default_behavior`` is a documented behaviour that is no value. A terminal with
-neither has no documented default. The one exception is ``NOT_GIVEN``: an input
-NI gives no default for whose value the function only reports (a trace or log
-field), so an unwired one is reported as not given instead of a guessed value.
+neither has no documented default.
 """
 
 from __future__ import annotations
@@ -43,7 +41,6 @@ class DefaultBehavior(StrEnum):
     WHOLE_IMAGE = "entire image"
     EMPTY_ARRAY = "empty array"
     IGNORED = "ignored"
-    NOT_GIVEN = "not given"
 
 
 class TerminalDefault(BaseModel):
