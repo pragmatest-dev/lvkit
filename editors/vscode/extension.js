@@ -59,16 +59,30 @@ function killTree(child) {
 //                    (another period), false = kill. Without it the child is killed.
 //   opts.notFound    message for a missing executable
 // Rejects with an Error whose message is the child's stderr (or why it was killed).
+// A Windows batch file (`lvkit.path` set to a .cmd/.bat wrapper) runs only through
+// cmd.exe; Node refuses to start one directly. Every argument is quoted (a Windows
+// path cannot contain a double quote, so quoting is enough).
+function windowsBatch(command) {
+  return process.platform === 'win32' && /\.(cmd|bat)$/i.test(command);
+}
+
 function spawnProc(command, args, opts = {}) {
   return new Promise((resolve, reject) => {
     let child;
+    const options = {
+      cwd: opts.cwd,
+      detached: process.platform !== 'win32',
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    };
     try {
-      child = cp.spawn(command, args, {
-        cwd: opts.cwd,
-        detached: process.platform !== 'win32',
-        windowsHide: true,
-        stdio: ['ignore', 'pipe', 'pipe'],
-      });
+      child = windowsBatch(command)
+        ? cp.spawn(
+          [command, ...args].map((a) => `"${a}"`).join(' '),
+          [],
+          { ...options, shell: true, windowsVerbatimArguments: true }
+        )
+        : cp.spawn(command, args, options);
     } catch (e) { reject(e); return; }
     const out = [];
     const err = [];

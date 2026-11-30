@@ -99,7 +99,7 @@ def _trim_roots(root: Path) -> list[Path]:
         for d in cache_paths.fp_dirs(root)
         if d.parent.name not in _UNTRIMMED_KINDS
     ]
-    roots +=[root / "llb", root / "lvclass"]
+    roots += [root / "llb", root / "lvclass"]
     return [d for d in roots if d.is_dir()]
 
 

@@ -705,7 +705,7 @@ def _sweep_once() -> None:
             pass
         default_cutoff = now - _ttl_seconds()
         extract_cutoff = now - _ttl_seconds(_EXTRACT_TTL_DAYS, "LVKIT_EXTRACT_TTL_DAYS")
-        # Every per-build <fp> dir (see _fp_dirs). The <kind> is always the dir's
+        # Every per-build <fp> dir (cache_paths.fp_dirs). The <kind> is always the dir's
         # PARENT, so pick the horizon (extract is stickier) from d.parent.name.
         for d in cache_paths.fp_dirs(root):
             if not d.is_dir():
