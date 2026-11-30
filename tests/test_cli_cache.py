@@ -229,6 +229,12 @@ class TestDiffCacheCLI:
 # ── -o -: the body alone on stdout ──────────────────────────────────────────
 
 
+def _page(data: bytes) -> str:
+    """A page's text with its line endings made uniform: ``-o FILE`` is written as
+    text (``\\r\\n`` on Windows), ``-o -`` as the body's own ``\\n``."""
+    return data.decode("utf-8").replace("\r\n", "\n")
+
+
 class TestOutputToStdout:
     def test_render_dash_is_the_file_body_alone(self, tmp_path: Path) -> None:
         _require(_SAMPLE_A)
@@ -241,7 +247,8 @@ class TestOutputToStdout:
             capture_output=True,
         )
         assert res.returncode == 0, res.stderr
-        assert res.stdout == out.read_bytes()
+        assert _page(res.stdout) == _page(out.read_bytes())
+        assert b"\r\n" not in res.stdout
         assert b"Rendered" not in res.stdout[:200]
 
     def test_diff_dash_is_the_file_body_alone(self, tmp_path: Path) -> None:
@@ -259,4 +266,5 @@ class TestOutputToStdout:
             capture_output=True,
         )
         assert piped.returncode == 0, piped.stderr
-        assert piped.stdout == out.read_bytes()
+        assert _page(piped.stdout) == _page(out.read_bytes())
+        assert b"\r\n" not in piped.stdout

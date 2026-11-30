@@ -109,8 +109,9 @@ def test_read_a_closed_connection_is_error_66() -> None:
 
 def test_read_wait_indefinitely_with_minus_one() -> None:
     near, far = _pair()
-    threading.Timer(0.1, lambda: far.sendall(b"late")).start()
+    # The clock starts before the timer, so the 0.1 s wait is all inside the read.
     started = time.monotonic()
+    threading.Timer(0.1, lambda: far.sendall(b"late")).start()
     _, result = _read(near, 4, timeout=-1)
     assert result.data == "late"
     assert time.monotonic() - started >= 0.09
