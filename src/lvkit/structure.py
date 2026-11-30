@@ -7,6 +7,7 @@ plus its block-diagram wire appearance (Wire Appearance page). NOT block-diagram
 
 from __future__ import annotations
 
+import os
 import posixpath
 import re
 import sys
@@ -184,8 +185,8 @@ class LVProjectMember:
     ``is_dependency`` is True when the member lives inside the target's auto-
     collected ``Type="Dependencies"`` group (a pulled-in transitive reference,
     mostly vi.lib), False when it's content the developer explicitly placed in
-    the project tree. ``path`` is ``proj_dir / url`` unresolved — existence /
-    in-repo classification is the index layer's job.
+    the project tree. ``path`` is the file the URL names (``resolve_item_url``);
+    existence / in-repo classification is the index layer's job.
     """
 
     member_type: str  # "VI" | "Control" | "LVClass" | "Library"
@@ -1148,20 +1149,49 @@ def parse_lvproj(lvproj_path: Path | str) -> LVProject:
 _LVPROJ_DRIVE_URL = re.compile(r"^/([A-Za-z]):(/.*)?$")
 
 
+# ``LVVersion`` values: 10.0 and later write item URLs relative to the project
+# file, 8.2 and earlier relative to the project folder; between is unmeasured.
+_LVPROJ_FILE_BASE_FROM = 10_000_000
+_LVPROJ_FOLDER_BASE_UNTIL = 8_500_000
+
+
 def resolve_item_url(
-    proj_dir: Path, url: str, *, windows: bool = sys.platform == "win32"
+    project_path: Path,
+    url: str,
+    lv_version: str | None = None,
+    *,
+    windows: bool = sys.platform == "win32",
 ) -> Path:
     """The file a ``.lvproj`` item's ``URL`` names.
 
-    A relative URL is relative to the project folder. An absolute drive URL
-    (``/C:/Users/x.vi``) names ``C:/Users/x.vi`` on Windows; joining it onto the
-    project folder instead would build ``C:/C:/Users/x.vi``. Off Windows a drive
-    path cannot exist, so it stays a rooted path that simply is not found.
+    LabVIEW 10.0 and later write a relative URL relative to the project FILE
+    treated as a folder (``../X/y.vi`` is ``<project folder>/X/y.vi``); LabVIEW
+    8.2 and earlier write it relative to the project folder; an unreadable
+    ``LVVersion`` is read as 10.0 or later (``member_url_base``). The versions
+    between (8.5 to 9.0) are not measured: both readings are tried, the file
+    reading first, and the one whose file exists is taken (the file reading
+    when neither exists). An absolute drive URL (``/C:/Users/x.vi``) names
+    ``C:/Users/x.vi`` on Windows; joining it onto the project folder instead
+    would build ``C:/C:/Users/x.vi``. Off Windows a drive path cannot exist, so
+    it stays a rooted path that simply is not found.
     """
     match = _LVPROJ_DRIVE_URL.match(url)
     if match is not None and windows:
         return Path(f"{match.group(1)}:{match.group(2) or '/'}")
-    return proj_dir / url
+    in_file = Path(os.path.normpath(project_path / url))
+    in_folder = Path(os.path.normpath(project_path.parent / url))
+    version = int(lv_version) if lv_version and lv_version.isdigit() else None
+    if version is None or version >= _LVPROJ_FILE_BASE_FROM:
+        return in_file
+    if version < _LVPROJ_FOLDER_BASE_UNTIL:
+        return in_folder
+    return in_folder if not in_file.exists() and in_folder.exists() else in_file
+
+
+def project_item_path(project: LVProject, url: str) -> Path:
+    """The file a ``project`` item's ``URL`` names, read by the project's
+    LabVIEW version (``resolve_item_url``)."""
+    return resolve_item_url(project.path, url, project.lv_version)
 
 
 def get_project_vis(project: LVProject) -> list[tuple[str, Path]]:
@@ -1173,13 +1203,12 @@ def get_project_vis(project: LVProject) -> list[tuple[str, Path]]:
     Returns:
         List of (vi_name, absolute_path) tuples for all VIs in the project
     """
-    proj_dir = project.path.parent
     vis: list[tuple[str, Path]] = []
 
     def collect_vis(items: list[LVProjectItem]) -> None:
         for item in items:
             if item.item_type == "VI" and item.url:
-                vi_path = resolve_item_url(proj_dir, item.url)
+                vi_path = project_item_path(project, item.url)
                 vis.append((item.name, vi_path))
             # Recurse into children (folders, classes with nested VIs, etc.)
             collect_vis(item.children)
@@ -1197,13 +1226,12 @@ def get_project_classes(project: LVProject) -> list[tuple[str, Path]]:
     Returns:
         List of (class_name, absolute_path) tuples for all classes in the project
     """
-    proj_dir = project.path.parent
     classes: list[tuple[str, Path]] = []
 
     def collect_classes(items: list[LVProjectItem]) -> None:
         for item in items:
             if item.item_type == "LVClass" and item.url:
-                class_path = resolve_item_url(proj_dir, item.url)
+                class_path = project_item_path(project, item.url)
                 classes.append((item.name, class_path))
             collect_classes(item.children)
 
@@ -1220,13 +1248,12 @@ def get_project_libraries(project: LVProject) -> list[tuple[str, Path]]:
     Returns:
         List of (lib_name, absolute_path) tuples for all libraries in the project
     """
-    proj_dir = project.path.parent
     libs: list[tuple[str, Path]] = []
 
     def collect_libs(items: list[LVProjectItem]) -> None:
         for item in items:
             if item.item_type == "Library" and item.url:
-                lib_path = resolve_item_url(proj_dir, item.url)
+                lib_path = project_item_path(project, item.url)
                 libs.append((item.name, lib_path))
             collect_libs(item.children)
 
@@ -1268,7 +1295,6 @@ def get_project_members(project: LVProject) -> list[LVProjectMember]:
     (which flatten every subtree, Dependencies included, and drop the URL), this
     preserves the URL and the tree context the membership fact needs.
     """
-    proj_dir = project.path.parent
     members: list[LVProjectMember] = []
 
     def walk(items: list[LVProjectItem], target: str, in_deps: bool) -> None:
@@ -1285,7 +1311,7 @@ def get_project_members(project: LVProject) -> list[LVProjectMember]:
                             member_type=kind,
                             name=item.name,
                             url=item.url,
-                            path=resolve_item_url(proj_dir, item.url),
+                            path=project_item_path(project, item.url),
                             target=target,
                             is_dependency=is_dep,
                         )

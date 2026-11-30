@@ -94,6 +94,9 @@ SELECT owning_class, parent FROM class_fact
 SELECT path, name FROM vi WHERE health_is_broken = 1
 ```
 
+The `health_*` flags are the state saved in the VI file, not whether the VI is
+broken against its current dependencies.
+
 **"What's in VIUnit.lvproj?"** (`.lvproj` membership is many-to-many — a VI
 can belong to several projects or none, so "the project" is ambiguous
 without naming one):

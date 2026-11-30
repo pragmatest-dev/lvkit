@@ -1,0 +1,56 @@
+"""The whole-cluster terminals of Bundle/Unbundle By Name are NI's ``input cluster``
+and ``output cluster`` in every view, found by the terminal's role and direction
+(#273); the reader accepts the lvnet back."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from lvkit.graph.lvnet_parse import parse_lvnet
+from lvkit.graph.lvnet_reconstruct import reconstruct_module
+from lvkit.graph.netlist import render_lvnet
+from tests import error_construct_diagrams as C
+from tests.error_diagrams import Project, project  # noqa: F401
+
+
+def test_unbundle_names_its_input_cluster(project: Project) -> None:  # noqa: F811
+    views = project.views(C.unbundle_error(project))
+    for text in (views.lvnet, views.terse):
+        assert "      in   input cluster : Error = error in\n" in text
+        assert "      out  status        : TF\n" in text
+    assert '"terminal":"input cluster"' in json.dumps(views.json, separators=(",", ":"))
+
+
+def test_bundle_names_both_cluster_terminals(project: Project) -> None:  # noqa: F811
+    views = project.views(C.bundle_error(project))
+    for text in (views.lvnet, views.terse):
+        assert "      in   input cluster  : Error  = no error\n" in text
+        assert "      out  output cluster : Error\n" in text
+        assert "= Bundle/Unbundle_By_Name_112::output cluster" in text
+    assert "in 0" not in views.describe
+
+
+@pytest.mark.parametrize("case", [C.unbundle_error, C.bundle_error])
+def test_the_names_round_trip_through_lvnet(project: Project, case) -> None:  # noqa: F811
+    views = project.views(case(project))
+    for verbose, text in ((True, views.lvnet), (False, views.terse)):
+        rebuilt = reconstruct_module(parse_lvnet(text))
+        assert render_lvnet(rebuilt, display_name="Err.vi", verbose=verbose) == text
+
+
+def test_corpus_unbundle_by_name_is_named() -> None:
+    from lvkit.graph.netlist_build import build_netlist_from_graph
+    from tests.corpus_graphs import load_corpus_vi
+
+    path = Path(
+        ".lvkit/cache/samples/DCAF-DAQModule/source/editor node/Register For Events.vi"
+    )
+    if not path.exists():
+        pytest.skip(f"Sample not available: {path}")
+    graph, key = load_corpus_vi(path)
+    text = render_lvnet(build_netlist_from_graph(graph, key), display_name=path.name)
+    assert "      in   input cluster : references" in text
+    assert "      in   0 " not in text

@@ -154,13 +154,30 @@ from .reference_target import is_reference_constant, reference_target
 from .render_lvnet import (
     _lvnet_const_value_str,
     lvnet_literal_token,
+    lvnet_named_stem,
 )
 from .saved_copy_dependencies import copy_type_specializations, saved_copy_calls
 from .shift_registers import pair_by_position
+from .type_default_value import holds_default_value
 from .unwired_default import instance_default, pane_default
 
 if TYPE_CHECKING:
     from .core import InMemoryVIGraph
+
+
+def _default_type_label(const: Constant | ConstantNode) -> str | None:
+    """The type label of a constant of a NAMED cluster type that holds that
+    type's default value, else ``None``: terse lvnet writes ``(default <label>)``
+    for it instead of every field's value."""
+    lv_type = const.lv_type
+    if (
+        lv_type is None
+        or lv_type.kind not in (LVTypeKind.CLUSTER, LVTypeKind.TYPEDEF_REF)
+        or lvnet_named_stem(lv_type) is None
+        or not holds_default_value(const.structured_value, lv_type)
+    ):
+        return None
+    return lv_type.type_descriptor(expand_named=False)
 
 
 def _default_literal(lv_type: LVType | None) -> str:
@@ -1099,6 +1116,7 @@ def _resolve_source_gn(
             bare=value_str,
             constant_uid=uid_of(const.id),
             lvnet_value=_lvnet_const_value_str(const),
+            default_type=_default_type_label(const),
         )
 
     node_name = src.name or uid_of(src.node_id)
@@ -1693,6 +1711,10 @@ def _build_constant_gn(
         type=type_desc,
         value=value,
         lvnet_value=lvnet_value,
+        default_type=_default_type_label(node),
+        terse_type=(
+            node.lv_type.type_descriptor(expand_named=False) if node.lv_type else None
+        ),
     )
 
 

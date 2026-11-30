@@ -712,17 +712,15 @@ class TestLvprojMembership:
 
     def test_is_in_repo_distinguishes_resolved_members(self):
         members = build_lvproj_membership(JKI_ROOT)
-
-        # Only a handful of projects have members whose URLs resolve in-repo
-        # (Example + the Prototype Test Project); most .lvproj URLs encode a
-        # layout above the checkout. Every in-repo member must have a real
-        # resolved path on disk under the root.
+        # URLs are read relative to the project file (LabVIEW 10.0+), so members
+        # of the Ant Plugin and other projects resolve in-repo, a pulled-in
+        # dependency among them. Every in-repo member must have a real resolved
+        # path on disk under the root.
         in_repo = [m for m in members if m.is_in_repo]
         assert in_repo  # some members DO resolve in-repo
         for m in in_repo:
             assert m.resolved_path is not None
             assert Path(m.resolved_path).exists()
-            assert not m.is_dependency  # dependencies are all external here
 
         # VI Tester Example's 9 own VIs all live in-repo (sibling files).
         example_own = [

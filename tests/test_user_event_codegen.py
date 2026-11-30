@@ -564,7 +564,7 @@ While Loop
       Event Data Node
       (unnamed): TF = True
   Tunnels:
-    in  tunnel
+    in  tunnel (event registration refnum)
     in  tunnel (error out)"""
 
 _TERSE = """\
@@ -580,21 +580,21 @@ vi Stopper.vi :
       out  user event          : User Event refnum{TF}
       out  error out           : Error
     function Reg_Events_128 : Reg Events
-      in   0 : Event Registration refnum{User Event refnum{TF}} default
-      in   2 : Error                 = Create_User_Event_114::error out
-      in   4 : User Event refnum{TF} = Create_User_Event_114::user event
-      out  1 : Event Registration refnum{User Event refnum{TF}}
-      out  3 : Error
+      in   event registration refnum : Event Registration refnum{User Event refnum{TF}} default
+      in   error in (no error)       : Error                 = Create_User_Event_114::error out
+      in   event source              : User Event refnum{TF} = Create_User_Event_114::user event
+      out  event registration refnum : Event Registration refnum{User Event refnum{TF}}
+      out  error out                 : Error
     function Generate_User_Event_141 : Generate User Event
       in   user event     : User Event refnum{TF} = Create_User_Event_114::user event
       in   event data     : TF                    = True
-      in   error in       : Error                 = Reg_Events_128::3
+      in   error in       : Error                 = Reg_Events_128::error out
       out  user event out : User Event refnum{TF}
       out  error out      : Error
     while-loop (stop=if-true) :
       loop_147::in1 = Generate_User_Event_141::error out
       event-structure :
-        event_158::dynamic = Reg_Events_128::1
+        event_158::dynamic = Reg_Events_128::event registration refnum
         frame "[0] Timeout" :
           function Event_Data_Node_175 : Event Data Node
             in   0 : Cluster{ Source : U32, Type : U32, Time : U32 } default
