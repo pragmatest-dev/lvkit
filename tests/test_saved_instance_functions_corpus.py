@@ -17,6 +17,7 @@ from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from lvkit.graph.netlist_json import netlist_to_dict
+from lvkit.long_paths import extended_length
 from lvkit.pipeline import generate_python
 from tests.corpus_graphs import OPENG_USERLIB, load_corpus_vi
 from tests.test_saved_instances_corpus import _M_CONNECTIONS, _ONE_CONNECTION
@@ -51,8 +52,15 @@ def generated_modules(
         del sys.modules[name]
 
 
+def _root(summary: dict) -> Path:
+    """The generated package's folder, in the form whose files a walk and a read
+    reach at any length: a module deeper than Windows' 260 characters is written
+    (lvkit warns that Python cannot import it there) and must still be checked."""
+    return extended_length(Path(summary["output_dir"]))
+
+
 def _import(summary: dict, file: Path) -> ModuleType:
-    root = Path(summary["output_dir"])
+    root = _root(summary)
     dotted = ".".join(file.relative_to(root).with_suffix("").parts)
     return importlib.import_module(f"{root.name}.{dotted}")
 
@@ -67,7 +75,7 @@ def test_the_copy_of_a_vim_is_a_function_of_the_vims_own_module(
         userlib_root=OPENG_USERLIB,
     )
 
-    root = Path(summary["output_dir"])
+    root = _root(summary)
     # No module per copy: the folder named for the caller's file holds none.
     assert not (root / "examples" / "example_of_jobj_tagvi").exists()
     vim_file = root / "from_json_text_vim.py"
@@ -96,7 +104,7 @@ def test_two_calls_of_one_vim_with_one_copy_body_share_a_function_and_run(
         userlib_root=OPENG_USERLIB,
     )
 
-    root = Path(summary["output_dir"])
+    root = _root(summary)
     [encode_file] = sorted(root.rglob("encode_to_json_string_vim.py"))
     assert encode_file.read_text(encoding="utf-8").count("\ndef encode_") == 1
     [adder_file] = sorted(root.rglob("add_json_name_value_pair_vim.py"))
@@ -116,7 +124,7 @@ def test_callers_with_one_copy_body_share_a_function(generated_modules: Path) ->
         _TEMPLATES, generated_modules, search_path=[str(_SAMPLES / "actor-framework")]
     )
 
-    root = Path(summary["output_dir"])
+    root = _root(summary)
     [casting_file] = sorted(root.rglob("casting_utility_for_actors_vim.py"))
     assert (
         casting_file.read_text(encoding="utf-8").count(
@@ -142,7 +150,7 @@ def test_copies_with_other_types_are_numbered_functions_of_the_vim_module(
         _UNPACK_FIELDS, generated_modules, search_path=[str(_SAMPLES / "grpc-labview")]
     )
 
-    root = Path(summary["output_dir"])
+    root = _root(summary)
     [vim_file] = sorted(root.rglob("getunpackedfield_vim.py"))
     text = vim_file.read_text(encoding="utf-8")
     names = ["getunpackedfield"] + [f"getunpackedfield_{n}" for n in range(2, 7)]
@@ -223,7 +231,7 @@ def test_every_function_of_a_vim_is_that_vim_to_the_program(
         _UNPACK_FIELDS, generated_modules, search_path=[str(_SAMPLES / "grpc-labview")]
     )
 
-    root = Path(summary["output_dir"])
+    root = _root(summary)
     [vim_file] = sorted(root.rglob("getunpackedfield_vim.py"))
     text = vim_file.read_text(encoding="utf-8")
     names = ["getunpackedfield"] + [f"getunpackedfield_{n}" for n in range(2, 7)]
@@ -247,7 +255,7 @@ def test_a_vim_copy_carries_the_vims_own_window_and_name(
         userlib_root=OPENG_USERLIB,
     )
 
-    root = Path(summary["output_dir"])
+    root = _root(summary)
     text = (root / "from_json_text_vim.py").read_text(encoding="utf-8")
     assert "\nfrom_json_text.vi_name = 'JSONtext.lvlib:From JSON Text.vim'\n" in text
     assert "\nfrom_json_text.window_title = 'From JSON Text.vim'\n" in text
@@ -261,7 +269,7 @@ def test_an_express_vi_copy_is_named_and_placed_as_the_vi_it_was_made_from(
         _PICO_EXAMPLE, generated_modules, userlib_root=OPENG_USERLIB
     )
 
-    root = Path(summary["output_dir"])
+    root = _root(summary)
     # The nine Convert to Dynamic Data copies were made from one block VI under
     # <vilib>: their bodies are equal, so they are one function at that path.
     [block] = sorted(root.rglob("var_1d_dbl_1_channel_to_ddt.py"))
@@ -309,7 +317,7 @@ def test_a_copy_saved_in_a_copy_is_placed_and_named_as_its_vim(
 
     # The copy of Get Connections from Pins.vim that a saved copy holds is a module
     # in the folder of the file that holds both.
-    root = Path(summary["output_dir"])
+    root = _root(summary)
     [nested] = root.rglob(
         "get_connections___1pin_mconnvi/get_connections_from_pins_vim.py"
     )

@@ -1,6 +1,6 @@
 {
   "category": "NI-DCPower",
-  "count": 22,
+  "count": 23,
   "entries": [
     {
       "name": "NI-DCPower Initialize.vi",
@@ -775,6 +775,81 @@
       "match_names": [
         "niDCPower Close.vi"
       ]
+    },
+    {
+      "name": "niDCPower Self Test.vi",
+      "vi_path": "<instrlib>/niDCPower/nidcpower.llb/niDCPower Self Test.vi",
+      "description": "Performs the device self-test routine and returns the test result(s) (NI's page: 'self test result returns the value result from the device self-test. 0 indicates success. Other values indicate the error code corresponding to the self test result message.'; 'self test message returns the self test result message'). nidcpower.Session.self_test(): 'Raises SelfTestError on self test failure. Properties on exception object: code - failure code from driver, message - status message from driver' (nimi-python generated/nidcpower/nidcpower/session.py: `code, msg = self._self_test()`, `if code: raise errors.SelfTestError(code, msg)`, `return None`). A failed self test is a result of the VI, not an error of the call: the result is the exception's code and the message its message. A passed self test returns no message from Python, so the message is empty. A driver failure of the call itself (DriverError) is the error out.",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/ni-dcpower-labview-api-ref/page/instr-lib/nidcpower/nidcpower-llb/nidcpower-self-test-vi.html",
+      "python_code": "try:\n    {instrument_handle}.self_test()\n    {self_test_result} = 0\n    {self_test_message} = ''\nexcept nidcpower.errors.SelfTestError as _failed:\n    {self_test_result} = _failed.code\n    {self_test_message} = _failed.message",
+      "inline": true,
+      "imports": [
+        "import nidcpower"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "nidcpower.errors",
+          "code_attribute": "code"
+        }
+      ],
+      "status": "resolved",
+      "terminals": [
+        {
+          "name": "error out",
+          "index": 0,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_out"
+        },
+        {
+          "name": "self test message",
+          "index": 1,
+          "direction": "output",
+          "type": "String",
+          "enum_values": null,
+          "python_param": "self_test_message"
+        },
+        {
+          "name": "self test result",
+          "index": 2,
+          "direction": "output",
+          "type": "NumInt32",
+          "enum_values": null,
+          "python_param": "self_test_result"
+        },
+        {
+          "name": "instrument handle out",
+          "index": 3,
+          "direction": "output",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "instrument_handle_out"
+        },
+        {
+          "name": "error in (no error)",
+          "index": 8,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_in"
+        },
+        {
+          "name": "instrument handle",
+          "index": 11,
+          "direction": "input",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "instrument_handle"
+        }
+      ],
+      "match_names": [
+        "niDCPower Self Test.vi"
+      ],
+      "ref_terminals": {
+        "instrument_handle_out": "passthrough_from:instrument_handle"
+      }
     }
   ]
 }

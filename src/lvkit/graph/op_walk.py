@@ -577,8 +577,10 @@ def _subvi_ports(
     front-panel signature. Without one, a vi.lib call's ports are the catalog's
     terminals (looked up by the path the call records) at their pane
     positions, each typed by what the call records at that position (no type
-    when it records none), plus each terminal the call records at a pane
-    position the catalog does not place, named by its position. A catalog terminal with
+    when it records none; left out when it records a ``Void`` slot, a position
+    the VI it was made against does not use), plus each terminal the call
+    records at a pane position the catalog does not place, named by its
+    position. A catalog terminal with
     no direction is placed by the call's terminal at its position; one with no
     position cannot be placed and is left out. Returns ``None`` when neither
     source is available -- callers decide how to render that (bare name, or an
@@ -610,6 +612,10 @@ def _subvi_ports(
             if t.index is None or t.index in placed:
                 continue
             own = recorded.get(t.index)
+            if own is not None and is_void_slot(own.lv_type):
+                # The VI the call was made against has no terminal there (an
+                # older version of the vi.lib VI than the catalog's).
+                continue
             direction = t.direction or (own.direction if own else None)
             if direction is None:
                 continue

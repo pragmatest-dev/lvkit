@@ -1,6 +1,6 @@
 {
   "category": "NI-DMM",
-  "count": 24,
+  "count": 25,
   "entries": [
     {
       "name": "NI-DMM Initialize.vi",
@@ -937,6 +937,81 @@
       "base_vi": "niDMM Config Measurement.vi",
       "poly_selector_names": [
         "Digits"
+      ],
+      "ref_terminals": {
+        "instrument_handle_out": "passthrough_from:instrument_handle"
+      }
+    },
+    {
+      "name": "niDMM Self-Test.vi",
+      "vi_path": "<instrlib>/niDMM/nidmm.llb/niDMM Self-Test.vi",
+      "description": "Performs a self test on the DMM (NI's page: 'Self Test Result contains the value returned from the instrument self test. Zero indicates success.'; 'Self Test Message contains the string returned from the instrument self-test'). nidmm.Session.self_test(): 'Raises SelfTestError on self test failure. Properties on exception object: code - failure code from driver, message - status message from driver' (nimi-python generated/nidmm/nidmm/session.py: `code, msg = self._self_test()`, `if code: raise errors.SelfTestError(code, msg)`, `return None`). A failed self test is a result of the VI, not an error of the call: the result is the exception's code and the message its message. A passed self test returns no message from Python, so the message is empty. A driver failure of the call itself (DriverError) is the error out.",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/ni-dmm-labview-api-ref/page/instr-lib/nidmm/nidmm-llb/nidmm-self-test-vi.html",
+      "python_code": "try:\n    {instrument_handle}.self_test()\n    {self_test_result} = 0\n    {self_test_message} = ''\nexcept nidmm.errors.SelfTestError as _failed:\n    {self_test_result} = _failed.code\n    {self_test_message} = _failed.message",
+      "inline": true,
+      "imports": [
+        "import nidmm"
+      ],
+      "errors": [
+        {
+          "exception": "DriverError",
+          "module": "nidmm.errors",
+          "code_attribute": "code"
+        }
+      ],
+      "status": "resolved",
+      "terminals": [
+        {
+          "name": "error out",
+          "index": 0,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_out"
+        },
+        {
+          "name": "instrument handle out",
+          "index": 3,
+          "direction": "output",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "instrument_handle_out"
+        },
+        {
+          "name": "Self Test Message",
+          "index": 4,
+          "direction": "output",
+          "type": "String",
+          "enum_values": null,
+          "python_param": "self_test_message"
+        },
+        {
+          "name": "Self Test Result",
+          "index": 5,
+          "direction": "output",
+          "type": "NumInt32",
+          "enum_values": null,
+          "python_param": "self_test_result"
+        },
+        {
+          "name": "error in (no error)",
+          "index": 8,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_in"
+        },
+        {
+          "name": "instrument handle",
+          "index": 11,
+          "direction": "input",
+          "type": "Refnum",
+          "enum_values": null,
+          "python_param": "instrument_handle"
+        }
+      ],
+      "match_names": [
+        "niDMM Self-Test.vi"
       ],
       "ref_terminals": {
         "instrument_handle_out": "passthrough_from:instrument_handle"
