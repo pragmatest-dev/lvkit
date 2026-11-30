@@ -5109,13 +5109,14 @@ def test_case_border_dithers_at_one_pixel_granularity():
     """The dither checker tile is ~1px -- fine enough that it reads as a flat
     grey from a normal viewing distance, not a coarse, obviously-checkered
     pattern (per the real reference image)."""
-    from lvkit.render.glyphs.structures.base import _DITHER_TILE, THICK_FRAME_BORDER_W
+    from lvkit.render.glyphs.structures.base import _DITHER_TILE
 
     assert _DITHER_TILE <= 1.0
-    # The top dither strip is THICK_FRAME_BORDER_W wide and spans the full
-    # structure width -- at a ~1px tile, that is dozens of individual tiles.
+    # Each strip is filled by a pattern whose 2x2 cell is two ~1px tiles wide.
     svg = _draw_case_border_svg(False)
-    assert svg.count("<rect") > (120 / THICK_FRAME_BORDER_W) * 2
+    sizes = re.findall(r'<pattern [^>]*width="([\d.]+)" height="([\d.]+)"', svg)
+    assert sizes
+    assert all(1.0 <= float(w) <= 2.4 and 1.0 <= float(h) <= 2.4 for w, h in sizes)
 
 
 def test_case_border_draws_thin_outline_on_top_of_dither():

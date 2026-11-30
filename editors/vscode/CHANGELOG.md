@@ -10,6 +10,7 @@ the [`lvkit` library changelog](../../CHANGELOG.md).
 
 ## [Unreleased]
 
+- **A preview or diff no longer writes its page to a temp folder** — lvkit hands the page to the editor directly; a temp folder is made only to hold a committed version's bytes and is removed when lvkit finishes (before, one folder per preview and diff stayed behind).
 - **A render, text view or diff that runs too long no longer freezes the editor or runs forever.** After `lvkit.timeoutSeconds` (default 120, `0` = never) you are asked "Keep waiting / Cancel", and the progress notification has a Cancel button; Cancel stops lvkit completely. In the web extension Cancel restarts the engine and the tab offers Retry.
 - **In the web extension the editor stays responsive while a VI renders**, so the "Still rendering" prompt can be answered at any time.
 

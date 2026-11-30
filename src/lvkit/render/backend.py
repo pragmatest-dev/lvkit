@@ -142,6 +142,22 @@ class Backend(Protocol):
         half the width and half the height make the rectangle an ellipse."""
         ...
 
+    def checker_rect(
+        self,
+        x1: float,
+        y1: float,
+        x2: float,
+        y2: float,
+        *,
+        dark: str,
+        light: str,
+        tile: tuple[float, float],
+    ) -> None:
+        """A rectangle filled with a two-colour checkerboard of ``tile``
+        (width, height) cells. The cell at the rectangle's top-left corner is
+        ``dark`` and the colours alternate across and down from there."""
+        ...
+
     def path(
         self,
         points: list[Point],
@@ -279,6 +295,12 @@ class SvgBackend:
         self._gradient_ids: dict[
             tuple[tuple[tuple[float, str], ...], tuple[float, float]], int
         ] = {}
+        # Checkerboard patterns, deduped by colours, cell size and the phase of
+        # the rectangle's top-left corner; ``checker_rect`` emits a
+        # ``__LVCHK{idx}__`` placeholder.
+        self._checker_ids: dict[
+            tuple[str, str, float, float, float, float], int
+        ] = {}
 
     @staticmethod
     def _attrs(**attrs: str | float | None) -> str:
@@ -339,6 +361,27 @@ class SvgBackend:
         self._elements.append(
             f'<rect x="{x1:.1f}" y="{y1:.1f}" width="{x2 - x1:.1f}" '
             f'height="{y2 - y1:.1f}" fill="url(#__LVGRAD{idx}__)" {a}/>'
+        )
+
+    def checker_rect(
+        self,
+        x1: float,
+        y1: float,
+        x2: float,
+        y2: float,
+        *,
+        dark: str,
+        light: str,
+        tile: tuple[float, float],
+    ) -> None:
+        tw, th = round(tile[0], 4), round(tile[1], 4)
+        # The pattern is anchored at the rectangle's corner, so two rectangles
+        # whose corners sit at the same offset inside a 2x2 cell share one.
+        key = (dark, light, tw, th, round(x1 % (2 * tw), 4), round(y1 % (2 * th), 4))
+        idx = self._checker_ids.setdefault(key, len(self._checker_ids))
+        self._elements.append(
+            f'<rect x="{x1:.1f}" y="{y1:.1f}" width="{x2 - x1:.1f}" '
+            f'height="{y2 - y1:.1f}" fill="url(#__LVCHK{idx}__)"/>'
         )
 
     def path(
@@ -625,6 +668,17 @@ class SvgBackend:
             defs.append(
                 f'<linearGradient id="{gid}" x1="0" y1="0" {end_attrs}>{stop_els}'
                 "</linearGradient>"
+            )
+        for (dark, light, tw, th, ox, oy), idx in self._checker_ids.items():
+            pid = f"{prefix}-k{idx}"
+            sub[f"__LVCHK{idx}__"] = pid
+            defs.append(
+                f'<pattern id="{pid}" patternUnits="userSpaceOnUse" '
+                f'x="{ox:g}" y="{oy:g}" width="{2 * tw:g}" height="{2 * th:g}">'
+                f'<rect width="{2 * tw:g}" height="{2 * th:g}" fill="{light}"/>'
+                f'<rect width="{tw:g}" height="{th:g}" fill="{dark}"/>'
+                f'<rect x="{tw:g}" y="{th:g}" width="{tw:g}" height="{th:g}" '
+                f'fill="{dark}"/></pattern>'
             )
         defs_el = "<defs>" + "".join(defs) + "</defs>" if defs else None
         elements = self._elements

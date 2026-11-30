@@ -3,6 +3,8 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **`render` and `diff` take `-o -` to write the page to stdout** — the page alone, with no "Rendered"/"Wrote" line, byte-equal to what `-o FILE` writes.
+- **A case structure's dithered border is one SVG pattern per strip, not one rectangle per pixel** — JKI's `TestCase/run.vi` page went from 4.5 MB to 0.41 MB and the Graphical Test Runner Main UI's from 18.6 MB to 2.8 MB; the checker looks the same and still follows the light/dark toggle.
 - **An MCP call that cannot finish is stopped and reported, and the server can always exit** — every tool runs its work in one long-lived worker process; a call past its time limit (the tool's new `timeout` argument in seconds, else the environment variable `LVKIT_MCP_TIMEOUT_S`, default 120, 0 = none) kills the worker and answers with `status` Stopped and a `time limit` problem naming the VI, what was being done and how long it ran, and the next call works; closing the client's connection kills a busy worker, so no process is left running.
 - **`LVKIT_CACHE_MAX_MB` caps the cache size** — when set, the least recently used entries (a rendered output with its meta, an extracted VI's XML files as one) are removed until the cache fits, and an entry bigger than the cap is returned but not kept; unset, nothing changes. The VS Code web extension sets 256 and trims after each job.
 - **The `health_*` columns say they are the saved state** — `lvkit query --schema` and the query skill state that they record what the VI file saved, not whether the VI is broken against its current dependencies (#273).
