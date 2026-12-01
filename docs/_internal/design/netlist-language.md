@@ -83,7 +83,7 @@ vi <VIName.vi> :
     in   <name> : <Type>                                              # OFF-pane terminal -- no `@<index>`
   block-diagram :                        # ALWAYS present
     <keyword> <handle> : <component>       # a node's DECLARATION line (§7)
-      in   <name> : <Type> [= <driver> | default <value>]      # its terminal lines (§3)
+      in   <name> : <Type> [= <driver> | unwired [; default <value>]]   # its terminal lines (§3)
       out  <name> : <Type>
     <structure> :                          # a structure opens an indented block (§8)
       …
@@ -115,7 +115,7 @@ vi <VIName.vi> :
   no front-panel objects). A boundary input whose default is notable
   renders it into the name: `in error in (no error) : Error`.
   A row's trailing clauses, in order, are `[<requirement>]`, the start state (`starts-hidden`, then `starts-disabled` or `starts-grayed-out`, for a control hidden / disabled / disabled and grayed out when the VI starts; verbose), a Boolean's non-default Mechanical Action (`mech-switch-when-released` ... `mech-latch-until-released`; verbose) and
-  `default <value>` (verbose), then the front-panel caption (verbose), then
+  `default <value>` (verbose; written only when the value is not the type's empty value, §4), then the front-panel caption (verbose), then
   the `@<index>` column. The caption clause is `caption "<text>"` for a
   caption that is shown and `caption hidden "<text>"` for one that is set but
   not shown; it is written for every control/indicator that has a caption
@@ -179,7 +179,7 @@ round-trip gate exists for this module yet.
 A terminal line composes up to four parts:
 
 ```
-<in |out> <name> : <Type> [<requirement>] [ = <driver> | default <value> ] [; <annotation>]
+<in |out> <name> : <Type> [<requirement>] [ = <driver> | unwired [; default <value>] ] [; <annotation>]
 ```
 
 - **`in `/`out`** — 3-char, space-padded keyword on *every* terminal line, at
@@ -258,13 +258,17 @@ Its indented `in`/`out` terminal lines (or `init`/`each`) follow.
 
 ## 4. The binding operator `=` (the decisive rule)
 
-`=` means **"connected to a driver," and nothing else.** The default is a
-separate word, so unwired is never disguised as a wire to a signal named `""`.
+`=` means **"connected to a driver," and nothing else.** `unwired` means "not
+connected," and nothing else, so an unwired input is never disguised as a wire to a
+signal named `""`. `default` (outside a case frame header, where it is LabVIEW's own
+selector word, §8) always introduces a value that is **not** the type's empty value.
 
 ```
 in   TestCase in : TestCase.lvclass = listAllTestMethods_1::TestCase out   # net (a signal)
 in   methodName  : String           = "runTest"                           # a constant
-in   GUID        : String           default ""                            # UNWIRED → default
+in   GUID        : String           unwired                               # empty value: nothing more
+in   Rate        : DBL              unwired ; default 2.5                 # another known value
+in   Timestamp   : Timestamp        unwired ; default (current date and time)  # run-time behaviour
 ```
 
 - **`= <net>`** — wired to a **signal**. Net names are *identifiers*
@@ -272,36 +276,41 @@ in   GUID        : String           default ""                            # UNWI
 - **`= <literal>`** — wired to a **constant**. Constants are *literals*
   (`"runTest"`, `5`, `True`). Same `=`, because a constant *is* a driver.
 - **`= <constant-node-name>`** — wired to a named `constant` node (`= GUID_1`).
-- **`default <value>`** — **no wire.** The terminal falls back to its default;
-  no `=`, because nothing is connected. On a **terminal line specifically**
-  (it already has its own `: <Type>` column to read the type from): a type
-  *with* a literal default shows it (`default ""`, `default 0`); a type with
-  **no** literal default (a class/refnum reference) shows the bare word
-  `default` alone — repeating the type (`default (default TestSuite.lvclass)`)
-  would just echo the same column twice. A **drive-position** default (no
-  type column of its own — a case-output tunnel left unwired in one frame,
-  `case0::out2 = (default TestSuite.lvclass)`) keeps naming the type, since
-  there's nothing else on that line to read it from. EVERY drive-position
-  default renders `(default <Type>)`, a scalar's zero included
-  (`case_951::out1 = (default TF)`): a bare `False` there would read as a wired
-  constant. Reconstruction restores "unwired, use default" from it.
+- **`unwired`** — **no wire.** Nothing is connected to the terminal, so there is no
+  `=`. The terminal line already has its own `: <Type>` column, so `unwired` never
+  repeats the type.
+- **`unwired ; default <value>`** — no wire, and the input's value when nothing is
+  wired is known and is **not** the type's empty value (`in Rate : DBL unwired ;
+  default 2.5`). `default` always introduces such a value; an unwired input whose
+  value is the type's empty value, or whose value is not known, is the bare
+  `unwired`.
+- **`unwired ; default (<behaviour>)`** — no wire, and the input does not take a
+  value but a documented run-time behaviour, written in parentheses (`default (current
+  date and time)`, `default (rest)`, `default (append)`).
+- **The empty value of a type** is written nowhere: `0`, `0.0`, `False`, `""`, `[]`, a
+  cluster of empty values (an error cluster with no error included), the Not a
+  Path value `NotAPath`, Not a Refnum, an enum or ring's item 0, and a class's default
+  object are what an unwired input holds when nothing says more. A shift register or
+  Feedback Node whose initializer is unwired (`initialized=False`, §8) and a tunnel
+  left unwired in a frame (`case_<uid>::out1 unwired`, §8) follow the same rule.
+- **Value text.** A value is one of: a literal (`"runTest"`, `5`, `2.5`, `True`,
+  `2 (verify)`); a cluster `{'status': False, 'code': 0, 'source': ''}`, an error
+  cluster included, so a warning (status False, code non-zero) and an error read
+  differently; an array `[1, 2]`; a path `Path("/C/Users")` or `NotAPath`; a named
+  type's value `TypeName(<fields>)` (`TestResult.lvclass()`, `LabVIEW Object()`: a
+  class object is its class name followed by its fields, never a quoted name); and
+  `None` only for the empty picture and Not a Refnum.
 - **Terse shortens a default-valued constant of a named cluster type (#273).** A
   constant (inline, or a labeled `constant` line) whose type is a named cluster or
   type definition and whose every field holds its type's default (a scalar zero or
   `False`, an empty string, an empty array, the empty path `Path("/")`, each field of
-  a nested cluster likewise) is written `(default <Type>)` in terse, the same drive
-  form as above, instead of every field's value (a class's private data, one line of
-  thousands of characters). Verbose and JSON keep the full value. The terse text
-  reads back to the same graph: where only a wire or a constant can stand (an input
-  terminal's `= <driver>`, a loop's count, a shift register's or feedback node's
-  `init`, a loop's condition, a structure input, a Sequence frame's drive) the
-  `(default <Type>)` is a constant node holding the type's default value, while an
-  unwired input stays `default` and reads back unwired. Where `(default <Type>)`
-  already means an unwired terminal (a case frame's or loop's output tunnel, a
-  variable write) a constant is written as its value, so the two never read alike.
-  An anonymous cluster, an array, a value that is not the default and a type the
-  check does not read are written in full. A labeled constant's type column is the
-  type's name alone in terse and the expanded `Name{f1, f2}` in verbose.
+  a nested cluster likewise) is written `<Type>()` in terse, instead of every
+  field's value (a class's private data, one line of thousands of characters).
+  Verbose and JSON keep the full value. The terse text reads back to the same graph:
+  the `<Type>()` is a constant holding the type's default value. An anonymous
+  cluster, an array, a value that is not the default and a type the check does not
+  read are written in full. A labeled constant's type column is the type's name alone
+  in terse and the expanded `Name{f1, f2}` in verbose.
 
 **Net vs. constant is told apart lexically (the Verilog convention):** a literal
 (quoted string / number / boolean) is a constant; an identifier is a net.
@@ -368,29 +377,33 @@ or starting `Path(` is quoted (above). In generated Python a path is `Path('...'
 and Not a Path is `None`, so a path is typed `Path | None`; an absolute path with
 no component generates the empty `Path('')`, as Python has no such absolute path.
 
-**What an unwired input of a call shows.** The `default` of an unwired input is read
-from the callee, never from the input's type. A function in the catalog (a primitive or a
-vi.lib VI) gives the value NI's public page documents, written as any value of the type
-is (`default "OK"`, `default False`, `default 2 (verify)`; an array, a cluster or the empty
-Variant is written as a constant of the input's recorded type: `default []`,
-`default {'Width': 1, 'Style': 0}`, `default "Variant()"`), or a documented behavior that is
-no value, in parentheses (`default (rest)`, `default (append)`,
-`default (last element)`, `default (unchanged)`,
-`default (application of the calling VI)`, `default (generic VI reference)`). An Index
-Array input that repeats shows what the code does for it: `default (previous index + 1)`
-in a later set, `default (entire row or column)` in a later dimension. A call of a
-project VI shows the callee's saved value, the same value its `uses :` entry shows. The
-bare `default` stands when nothing records one, as for an error cluster (its default is
-no error). A value is shown only when it is a value of the input's type at that call: a
-Boolean on a Boolean input, a number on a numeric, enum or ring input, a string on a
-String input, path text on a Path input. One that is not is reported (a warning naming
-the function and the input) and the input shows the bare `default`. In generated Python
-the same value goes through the conversion a constant of its type goes through, and a
-documented behavior is written by the function's own generator. An input the function's
-code reads whose default is unknown, or whose behavior has no generator, is an
-`unknown_default` gap, one per input; an input the code never reads needs none. An input
-the code reads that the call does not have is a `terminal_mapping` gap (the catalog numbers
-the function's terminals differently from the call).
+**What an unwired input of a call shows.** An unwired input is `unwired`, and what it
+holds is read from the callee, never from the input's type. A function in the catalog (a
+primitive or a vi.lib VI) gives the value NI's public page documents. A value that is
+the type's empty value is not written (`in error in : Error unwired`, `in index : I32
+unwired`); any other is written after `; default`, as any value of the type is
+(`unwired ; default "OK"`, `unwired ; default True`, `unwired ; default 2 (verify)`; an
+array, a cluster or the empty Variant is written as a constant of the input's recorded
+type: `unwired ; default [1, 2]`, `unwired ; default {'Width': 1, 'Style': 0}`), or a
+documented behavior that is no value, in parentheses (`unwired ; default (rest)`,
+`unwired ; default (append)`, `unwired ; default (last element)`,
+`unwired ; default (unchanged)`, `unwired ; default (application of the calling VI)`,
+`unwired ; default (generic VI reference)`, `unwired ; default (current date and
+time)`). An Index Array input that repeats shows what the code does for it:
+`default (previous index + 1)` in a later set, `default (entire row or column)` in a
+later dimension. A call of a project VI shows the callee's saved value, the same
+value its `uses :` entry shows. The bare `unwired` stands when nothing records a
+value, as for a class or refnum input, which has no literal value. A value is shown
+only when it is a value of the input's type at that call: a Boolean on a Boolean
+input, a number on a numeric, enum or ring input, a string on a String input, path
+text on a Path input. One that is not is reported (a warning naming the function and
+the input) and the input shows the bare `unwired`. In generated Python the same value
+goes through the conversion a constant of its type goes through, and a documented
+behavior is written by the function's own generator. An input the function's code
+reads whose default is unknown, or whose behavior has no generator, is an
+`unknown_default` gap, one per input; an input the code never reads needs none. An
+input the code reads that the call does not have is a `terminal_mapping` gap (the
+catalog numbers the function's terminals differently from the call).
 
 **Parse order.** A line with a top-level ` = ` and no top-level ` : ` before it is a
 drive line, whatever its first word; a node, constant or variable line carries its
@@ -428,7 +441,9 @@ not depend on the operator: you follow a wire by **searching its net name**,
 which is direction-independent.
 
 **Locked rule:** `=` always means "connected to a driver" (net or constant);
-`default` means "not connected."
+`unwired` always means "not connected"; `default` (outside a case frame's header,
+where it is LabVIEW's own selector word) always introduces a value that is not the
+type's empty value.
 
 ## 5. The three-state connector (`wiring_rule`) — an orthogonal axis
 
@@ -443,13 +458,13 @@ the wired/unwired part:
 ```
 in   TestLoader in       : TestLoader.lvclass   required
 in   TestCase            : TestCase.lvclass     recommended
-in   error in (no error) : Error                optional   default
+in   error in (no error) : Error                optional   unwired
 ```
 
 The two axes are independent: a terminal can be `required` **and** unwired
-(`required default …` = a broken/required wire), or `optional` and wired
+(`required unwired` = a broken/required wire), or `optional` and wired
 (`optional = …`). An unwired *required* input is a broken wire; an unwired
-*optional* one just takes its default — the netlist shows which is which. The
+*optional* one just takes its default value — the netlist shows which is which. The
 tri-state is part of the lossless surface (verbose); its treatment at subVI call
 sites is verbose-only nuance (terse may omit it there).
 
@@ -462,8 +477,7 @@ sites is verbose-only nuance (terse may omit it there).
 | `; unconnected` | an unwired **node output** — net declared, no reader |
 | `; unread` | an unread **control** — a source with no sink |
 
-`; unwired` is **superseded** by the `default <value>` keyword (the keyword makes
-unwired obvious, so the comment is redundant). **`#` begins a comment** — a
+**`#` begins a comment** — a
 line-scope cousin of the trailing `;` annotation, and the marker for an OPEN
 construct's `# TODO(lvnet): …` placeholder (§17). `#` is **never** an occurrence
 marker: the instance number is `_N` (§7/§9), which reads as a continuation of the
@@ -654,10 +668,10 @@ frame** (never hoisted to a bottom-of-block merge).
 | While Loop | `while-loop (stop=if-true) :` / `while-loop (stop=if-false) :` | single implicit body; the header's settings always say how the conditional terminal reads its Boolean, and the line `loop_<uid>::condition = <src>` (`?` when unwired) follows the body |
 | Flat Sequence | `flat-sequence :` | `frame [0] :`, `frame [1] :`, …; the frame that wires an output tunnel ends with `sequence_<uid>::outK = <source>` (no line in a frame that does not: data leaves each frame as it finishes). A tunnel that hands a value from one frame to the next is the same net: the producing frame ends with `sequence_<uid>::outK = <source>` and a reader in a later frame references `sequence_<uid>::outK`; there is no `sequence_<uid>::inK` line, since the value does not come from outside |
 | Stacked Sequence | `stacked-sequence :` | numbered frames, one drawn at a time. A **sequence local** (a value one frame writes and later frames read) is the structure net `sequence_<uid>::localK` (§9); the writing frame ends with the drive line `sequence_<uid>::localK = <source>` (the same `net = source` form a case frame uses for its outputs), and a reader in a later frame references `sequence_<uid>::localK`. A frame that wires an output tunnel ends with `sequence_<uid>::outK = <source>`, as a Flat Sequence does (none in a frame that does not). A local wired in a way LabVIEW does not allow (read but never written, written more than once, read in a frame that does not come after its write) still loads: its drive line, in the first frame where it has a wired terminal, carries an attribute in place of a source, `sequence_<uid>::localK = (sequence local unreadable "<reason>")` (the same attribute-with-reason form as a Shared Variable's `(library unreadable "<reason>")`), and its readers still reference `sequence_<uid>::localK`. |
-| Event Structure | `event-structure :` | `frame "<event>" :` per event case; the label is a §4 string literal (`frame "[1] \"stop\": Value Change" :`). Each frame ends with the values it drives onto the structure's output tunnels, `event_<uid>::outK = <source>` (an unwired frame: `(default <Type>)`), like a case frame. The dynamic terminal pair is one net, `event_<uid>::dynamic`: readers use it, a block line `event_<uid>::dynamic = <src>` is the wire into the left terminal, and a frame that wires the inside right terminal drives it (`event_<uid>::dynamic = <src>`); a frame that does not passes the left value through, so it is never `(default …)`. |
-| Diagram Disable | `diagram-disable :` | `frame Enabled/Disabled :` (active frame carries `, default`, e.g. `frame Enabled, default :`); every frame ends with the value it drives onto each output tunnel, `disabled_<uid>::outK = <source>`, or `(default <Type>)` when it leaves the tunnel unwired (exactly one frame runs, like a case) |
-| Conditional Disable | `conditional-disable :` | `frame "<symbol cond>" :` (the label a §4 string literal; matched frame carries `, default`); every frame ends with `disabled_<uid>::outK = <source>` or `(default <Type>)`, as a Diagram Disable's |
-| Type Specialization | `type-specialization :` | `frame [i] :` (active frame carries `, default`); every frame ends with `disabled_<uid>::outK = <source>` or `(default <Type>)`, as a Diagram Disable's |
+| Event Structure | `event-structure :` | `frame "<event>" :` per event case; the label is a §4 string literal (`frame "[1] \"stop\": Value Change" :`). Each frame ends with the values it drives onto the structure's output tunnels, `event_<uid>::outK = <source>` (an unwired frame: `event_<uid>::outK unwired`), like a case frame. The dynamic terminal pair is one net, `event_<uid>::dynamic`: readers use it, a block line `event_<uid>::dynamic = <src>` is the wire into the left terminal, and a frame that wires the inside right terminal drives it (`event_<uid>::dynamic = <src>`); a frame that does not passes the left value through, so it is never `unwired`. |
+| Diagram Disable | `diagram-disable :` | `frame Enabled/Disabled :` (active frame carries `, default`, e.g. `frame Enabled, default :`); every frame ends with the value it drives onto each output tunnel, `disabled_<uid>::outK = <source>`, or `disabled_<uid>::outK unwired` when it leaves the tunnel unwired (exactly one frame runs, like a case) |
+| Conditional Disable | `conditional-disable :` | `frame "<symbol cond>" :` (the label a §4 string literal; matched frame carries `, default`); every frame ends with `disabled_<uid>::outK = <source>` or `disabled_<uid>::outK unwired`, as a Diagram Disable's |
+| Type Specialization | `type-specialization :` | `frame [i] :` (active frame carries `, default`); every frame ends with `disabled_<uid>::outK = <source>` or `disabled_<uid>::outK unwired`, as a Diagram Disable's |
 | In Place Element | `in-place-element :` | a single implicit body (like a loop, **not** a per-frame family). Its border nodes (Unbundle/Bundle Elements, Array Index/Replace) emit no declaration of their own; their ports are structure-scoped nets (§9). A reader of one of the structure's output ports resolves to `inplace_<uid>::outK`, exactly as the frame-only families resolve their own output tunnels. A reader inside the body of a value a border node supplies (an Unbundle Elements element output) resolves to `inplace_<uid>::getK`. Each value wired into a border node's input — a Bundle Elements element the body supplies, or the cluster/array/index the outside feeds through the structure's In Element port (the port and the border terminal name the same heap DCO) — is a drive line at the end of the body, `inplace_<uid>::putK = <source>`, the same `net = source` form a case frame uses for its output tunnels. Faithful + round-trippable, **not** execution-worthy (an IPES is transparent — mutable references — with no headless-Python analogue, so the scope projects its structure/containment without inventing decompose/recompose semantics the model doesn't carry). |
 | Timed Loop / Sequence | `timed-loop` | **PROPOSED — coverage unverified in the model** |
 
@@ -758,19 +772,44 @@ only when its frame runs) and a control is read there.
   an entry on the VI's own diagram has no `scope` key. The body items of JSON do not
   repeat them.
 
+### Tunnel declarations, and a tunnel left unwired
+
+Every tunnel the structure's text names has its type stated once, on the structure's
+own header, so the type is not recovered from a reader somewhere else.
+
+- **A case, flat sequence, stacked sequence, event, and diagram, conditional or
+  type specialization disable structure** declares each tunnel under its header, one
+  line per tunnel in the §3 terminal form, before the block's first line of any other
+  kind: `out  out1 : Error` for an output tunnel (`case_3870::out1`), `in   in0 : DBL`
+  for an input tunnel no frame reads (`sequence_3252::in0`). The name is the
+  tunnel's own `outK` / `inK`, the net minus its structure prefix.
+- **A loop** states the type where the tunnel already has a line: `tunnel
+  loop_879::out0 : [DBL] auto-indexing = <source>` (the type comes before the mode),
+  `shift-register loop_879::shift0 : DBL (initialized=False) :` (the type is the
+  register's more-specific-type, §3), and an input tunnel no body reads declares itself like a
+  case's, `in   in0 : DBL`.
+- **A tunnel left unwired in a frame** (a case, event or disable frame that drives
+  nothing onto an output tunnel) is the drive line `case_3870::out1 unwired`, the
+  same word as an unwired input: the tunnel holds its type's empty value, so
+  nothing more is written. A loop's output tunnel with no wire into it is
+  `tunnel loop_879::out0 : T last-value unwired`.
+- The reader takes each tunnel's type from its declaration; a tunnel the text names in a
+  drive line or a reader but declares nowhere is a parse error that names it.
+
 ### Border constructs
 
-An unwired shift-register initializer is written `shift-register loop_146::shift0 (initialized=False) :` with no `init` line (the register keeps the value it held when the VI last ran); a Feedback Node is `feedback-node fb0 (delay=1, initialized=False) :`. `init` is absent exactly when `initialized=False`; a mismatch is a parse error. Header settings share one parenthesis (§3); a verbose `(id <uid>)` follows it.
+An unwired shift-register initializer is written `shift-register loop_146::shift0 : DBL (initialized=False) :` with no `init` line (the register keeps the value it held when the VI last ran); a Feedback Node is `feedback-node fb0 (delay=1, initialized=False) :`. `init` is absent exactly when `initialized=False`; a mismatch is a parse error. Header settings share one parenthesis (§3); a verbose `(id <uid>)` follows it.
 
 ```
-shift-register loop_879::shift0 :
+shift-register loop_879::shift0 : DBL :
   init = <source>          # value on the first iteration
   each = <source>          # value fed to the next iteration
-tunnel loop_879::out0 : auto-indexing = <source>   # mode: auto-indexing | last-value | concatenating | pass-through
-tunnel loop_879::out1 : last-value+conditional :   # a Conditional tunnel is a block
+tunnel loop_879::out0 : [DBL] auto-indexing = <source>   # mode: auto-indexing | last-value | concatenating | pass-through
+tunnel loop_879::out1 : DBL last-value+conditional :   # a Conditional tunnel is a block
   value = <source>         # the value taken on each iteration
   condition = <source>     # the wire on its condition terminal (omitted when unwired)
 case_139::out0 = <source>      # a case output, driven inside each frame
+case_139::out1 unwired         # a case output a frame leaves unwired
 sequence_100::local0 = <source>  # a sequence local, driven at the end of the stacked-sequence frame that writes it
 inplace_2331::put0 = <source>  # a value the body wires into an In Place Element border node's input
 ```
@@ -837,7 +876,7 @@ in different places.
 Faithful LVType on every terminal, **never a Python type**:
 
 - Scalars: `DBL`, `I32`, `Boolean`, `String`, `Path`.
-- Error cluster: `Error` (default `(no error)`).
+- Error cluster: `Error`; its value is a plain cluster, `{'status': False, 'code': 0, 'source': ''}` (§4).
 - Array: `[T]` — `[String]`, `[LabVIEW Object]`.
 - Cluster: an ANONYMOUS cluster's inline form is field **NAMES only**, lower-case
   `cluster{…}` — `cluster{Source, Type, Time}` — never field types (there is no
@@ -880,7 +919,7 @@ ONE physical line and never desyncs the line-oriented parser. This makes the
 opaque form **line-safe** (it round-trips as text) without inventing the
 structured §10.1 complex-literal grammar (still §17 item 5).
 
-### 10.1 The lossless `types :` footnote (verbose-only)
+### 10.1 The lossless `types :` footnote
 
 The by-name form above (`lveventtype`, `Cluster{TestSuite, suiteStatus}` — no
 field *types*, no enum ordinals) is **intentionally lossy** — it's what makes a
@@ -895,7 +934,11 @@ an installation folder, §6). That suffix is the path the VI recorded for the
 typedef, kept as recorded so the footnote reads back losslessly
 (`LVType.typedef_path`), not where the typedef's file is: its `./` does not mean
 the typedef is in the project, and it is not the §6 `; ./path` of a `uses :`
-line, which shows where the file is. **Terse never emits this section.** Anonymous
+line, which shows where the file is. **Verbose lists every named type reachable in the VI. Terse writes the same section
+limited to the named types that appear on a line carrying a value** (a `constant`
+line, a connected literal, a `; default <value>` note, a control's default), so a
+value is never shown without the structure of the type it is a value of; a named type that
+only types a terminal is by name alone in terse. Anonymous
 types stay inline everywhere (there's no name to hang a footnote off) — a
 named type's *inline* occurrence (a terminal line, a cluster field) still
 renders by bare name (§10 above); its footnote entry is the ONE place its
@@ -986,8 +1029,9 @@ design; an agent needing full understanding uses lvnet/JSON.
   labels/captions/descriptions & comment text; positions/decorations; constant
   display formats & raw values; a *wired* terminal's now-unused default; hidden
   loop terminals revealed; full cluster/enum type expansions via the `types :`
-  footnote (§10.1 — lossless: enum ordinals, cluster field types, one entry
-  per NAMED type, the piece that makes verbose actually type-rehydratable);
+  footnote in full (§10.1 — lossless: enum ordinals, cluster field types, one entry
+  per NAMED type, the piece that makes verbose actually type-rehydratable; terse writes
+  the entries of the named types on value-carrying lines only);
   the `wiring_rule` nuance at call sites; class-context fields/methods;
   property/invoke detail; `poly_variant_name`; `primResID` as data;
   disable-structure `kind`; `displayed_frame`/`active_frame`/`case_insensitive`;
@@ -1004,7 +1048,7 @@ thing. The exact per-construct terse reduction is otherwise **OPEN**.
 **Terse↔lossless closure (can you tell a lossless file from a lossy-terse
 one?).** The two modes are told apart by the **verbose-only carriers**, not a
 mode flag: a lossless (verbose) file has the structure-identity `(id <uid>)`
-suffixes (§8), the `types :` footnote (§10.1), the `uses :` inline interfaces
+suffixes (§8), the full `types :` footnote (§10.1), the `uses :` inline interfaces
 (§7a), and the tri-state `wiring_rule` keywords (§5); a terse file has none of
 them. Reconstruction is therefore **honest about identity**: from terse text a
 structure that carries no `(id <uid>)` and drives no uid-spelling net recovers a
@@ -1138,7 +1182,7 @@ id + boundary terminals, each with its own `@<index>` pane-slot column) /
 layout (§2); `testSuiteStatusChanged EventRef`'s refnum collapses to its
 inner cluster's NAME (`User Event refnum{suiteStatusChanged : suiteStatusChanged--Cluster}`, §10)
 instead of expanding its fields; `TestSuite in`/that same refnum terminal
-render the bare word `default` (no literal to show, §4); and the block's own
+render the bare word `unwired` (a class or refnum has no literal value to show, §4); and the block's own
 column width is capped, so that one refnum type doesn't stretch the
 `tests (none)`/`GUID ("")`/`error in (no error)` lines' `: <Type>` column out
 to match it (§14). It also carries the §7a `uses :` dependency manifest right
@@ -1169,6 +1213,9 @@ vi loadTestsFromTestCase.vi :
     out  error out           : Error              @0
   block-diagram :
     case error in (no error) :
+      out  out0 : Error
+      out  out1 : TestLoader.lvclass
+      out  out2 : TestSuite.lvclass
       frame "No Error" :
         subVI listAllTestMethods_359 : TestCase.lvclass:listAllTestMethods.vi
           in   TestCase in         : TestCase.lvclass = TestCase
@@ -1180,19 +1227,19 @@ vi loadTestsFromTestCase.vi :
           subVI TestCase_Init_772 : TestCase.lvclass:TestCase_Init.vi
             in   TestCase in            : TestCase.lvclass = listAllTestMethods_359::TestCase out
             in   methodName ("runTest") : String           = listAllTestMethods_359::test methods
-            in   GUID ("")              : String           default ""
+            in   GUID ("")              : String           unwired
             in   error in (no error)    : Error            = loop_879::shift0
             out  TestCase out           : TestCase.lvclass
             out  error out              : Error
-          shift-register loop_879::shift0 :
+          shift-register loop_879::shift0 : Error :
             init = listAllTestMethods_359::error out
             each = TestCase_Init_772::error out
-          tunnel loop_879::out0 : auto-indexing = TestCase_Init_772::TestCase out
+          tunnel loop_879::out0 : [TestCase.lvclass] auto-indexing = TestCase_Init_772::TestCase out
         subVI TestSuite_Init_115 : TestSuite.lvclass:TestSuite_Init.vi
-          in   TestSuite in                    : TestSuite.lvclass default
+          in   TestSuite in                    : TestSuite.lvclass unwired
           in   tests (none)                    : [LabVIEW Object]  = loop_879::out0
-          in   testSuiteStatusChanged EventRef : User Event refnum{suiteStatusChanged : suiteStatusChanged--Cluster} default
-          in   GUID ("")                       : String            default ""
+          in   testSuiteStatusChanged EventRef : User Event refnum{suiteStatusChanged : suiteStatusChanged--Cluster} unwired
+          in   GUID ("")                       : String            unwired
           in   error in (no error)             : Error             = loop_879::shift0
           out  TestSuite out                   : TestSuite.lvclass
           out  error out                       : Error
@@ -1202,7 +1249,7 @@ vi loadTestsFromTestCase.vi :
       frame "Error" :
         case_139::out0 = error in (no error)
         case_139::out1 = TestLoader in
-        case_139::out2 = (default TestSuite.lvclass)
+        case_139::out2 unwired
     TestLoader out = case_139::out1
     TestSuite = case_139::out2
     error out = case_139::out0
