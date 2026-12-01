@@ -3275,7 +3275,7 @@ def _decode_element(
                 field_values[key] = field_val
                 field_structured[key] = field_val_structured
             idx += consumed
-        items = [f"'{k}': {v}" for k, v in field_values.items()]
+        items = [f"{k!r}: {v}" for k, v in field_values.items()]
         return "{" + ", ".join(items) + "}", idx, field_structured
 
     # Refnum: a 4-byte opaque handle, except a CLASS value (a typed refnum

@@ -118,7 +118,7 @@ def test_an_unwired_picture_input_is_the_empty_picture(
     project.add(_pen_vi())
     views = project.views("Draw.vi")
     # The form an empty Picture constant has in lvnet.
-    assert _line(views.lvnet, "picture").endswith('default "None"')
+    assert _line(views.lvnet, "picture").endswith("default None")
     assert "(empty picture)" not in views.lvnet
     _round_trips(views)
     image = project.generate("Draw.vi").function(rect=(0, 0, 5, 5), fill=True)
@@ -250,7 +250,7 @@ def test_an_unwired_default_value_of_get_variant_attribute_is_the_empty_variant(
     project.add(_variant_vi())
     views = project.views("Draw.vi")
     row = _line(views.lvnet, "default value")
-    assert row.endswith('default "Variant()"'), row
+    assert row.endswith("default Variant()"), row
     assert "(empty variant)" not in views.lvnet
     _round_trips(views)
     package = project.generate("Draw.vi")

@@ -37,7 +37,11 @@ from ..terminal_default import (
 from ..vilib_resolver import VILibResolver
 from .core import InMemoryVIGraph
 from .index_array_plan import IndexUse, plan_index_array
-from .lvnet_scalar import lvnet_typed_scalar, lvnet_value_token
+from .lvnet_scalar import (
+    lvnet_typed_scalar,
+    lvnet_value_token,
+    string_text_of_literal,
+)
 from .models import AnyGraphNode, Constant, PrimitiveNode, VINode
 from .netlist_models import DefaultValue
 from .terminal_layout import LaidOutTerminal, lay_out_node
@@ -58,7 +62,9 @@ def instance_saved_default(node: AnyGraphNode, terminal: Terminal) -> ScalarValu
         return None
     saved = node.instance_defaults[terminal.index]
     if saved is not None:
-        return lvnet_typed_scalar(saved, terminal.lv_type)
+        return lvnet_typed_scalar(
+            string_text_of_literal(saved, terminal.lv_type), terminal.lv_type
+        )
     lv_type = terminal.lv_type
     if lv_type is None or lv_type.kind != LVTypeKind.PRIMITIVE:
         return None
@@ -154,7 +160,10 @@ def unwired_behavior(
 def pane_default(terminal: Terminal) -> ScalarValue:
     """The default a VI's own connector-pane terminal records, as a typed value (the
     value its ``uses :`` entry shows and a call of it shows on an unwired input)."""
-    return lvnet_typed_scalar(terminal.default_value, terminal.lv_type)
+    return lvnet_typed_scalar(
+        string_text_of_literal(terminal.default_value, terminal.lv_type),
+        terminal.lv_type,
+    )
 
 
 def _pane_terminal_at(

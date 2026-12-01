@@ -29,6 +29,7 @@ from .lvnet_parse import (
     _unquote_name_token,
 )
 from .lvnet_quoted import scan_quoted_literal, unescape_lvnet_string
+from .lvnet_scalar import DisplayText
 from .netlist_models import DefaultValue, NetRef
 
 
@@ -94,6 +95,18 @@ def parse_lvnet_literal(token: str) -> ScalarValue:
     except ValueError:
         pass
     raise LvnetReconstructError(f"cannot parse lvnet literal token: {token!r}")
+
+
+def parse_lvnet_value(token: str) -> ScalarValue:
+    """A boundary control's ``default <value>`` text back to its value: a
+    ``parse_lvnet_literal``, else the display text of an array, cluster or other
+    non-scalar value (``[]``, ``{'a': 1}``, ``None``) as written."""
+    try:
+        return parse_lvnet_literal(token)
+    except LvnetReconstructError:
+        if token.strip().startswith('"'):
+            raise
+        return DisplayText(token.strip())
 
 
 def is_numeric_literal(text: str) -> bool:
