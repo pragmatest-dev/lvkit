@@ -11,7 +11,6 @@ the other at module level, so these shared helpers live here instead.
 
 from __future__ import annotations
 
-import ast
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -33,6 +32,11 @@ from ..models import (
 from ..num_format import format_numeric_const
 from ..parser.constants import NMUX_BY_NAME_NODE_CLASSES, NMUX_NAMED_LANE_NODE_CLASSES
 from ..structure import _fields_from_xml, private_data_field_to_cluster_field
+from .lvnet_object_values import (
+    class_object_text,
+    error_cluster_text,
+    is_class_object_type,
+)
 from .models import Constant, VINode
 from .selector_text import StringRangeText, quote_selector_value
 
@@ -333,37 +337,12 @@ def stamp_property_value_names(graph: InMemoryVIGraph) -> None:
                     term.display_name = name
 
 
-def _quoted(text: str) -> str:
-    return f'"{text}"'
-
-
-def _format_error_cluster(
-    value: object, quote: Callable[[str], str] = _quoted
-) -> str:
-    """Render an error-cluster value as ``code N: "source"``, the source quoted
-    by ``quote`` (lvnet passes its string-literal quoting, which escapes)."""
-    data = value
-    if isinstance(value, str):
-        try:
-            data = ast.literal_eval(value)
-        except (ValueError, SyntaxError):
-            return value
-    if isinstance(data, dict):
-        code = data.get("code", 0)
-        source = data.get("source", "")
-        status = data.get("status", False)
-        if not status and not code:
-            return "no error"
-        if source:
-            return f"code {code}: {quote(source)}"
-        return f"code {code}"
-    return str(value)
-
-
 def _const_value_str(c: Constant) -> str:
     """Human-readable value for a constant (no redundant quoting)."""
     if c.lv_type and _is_error_cluster(c.lv_type):
-        return _format_error_cluster(c.value)
+        return error_cluster_text(c.value)
+    if c.lv_type is not None and is_class_object_type(c.lv_type):
+        return class_object_text(c.value, c.lv_type)
     formatted = format_numeric_const(c.lv_type, c.value, c.display_format)
     if formatted is not None:
         return formatted

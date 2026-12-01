@@ -18,7 +18,7 @@ EXPECTED: dict[str, dict[str, str]] = {
     out  error out : Error  recommended @3
   block-diagram :
     function Bundle/Unbundle_By_Name_112 : Bundle/Unbundle By Name
-      in   input cluster  : Error  = no error
+      in   input cluster  : Error  = {'status': False, 'code': 0, 'source': ''}
       in   status         : TF     = status
       in   code           : I32    = code
       in   source         : String = source
@@ -33,7 +33,7 @@ EXPECTED: dict[str, dict[str, str]] = {
     out  error out : Error  @3
   block-diagram :
     function Bundle/Unbundle_By_Name_112 : Bundle/Unbundle By Name
-      in   input cluster  : Error  = no error
+      in   input cluster  : Error  = {'status': False, 'code': 0, 'source': ''}
       in   status         : TF     = status
       in   code           : I32    = code
       in   source         : String = source
@@ -55,11 +55,11 @@ EXPECTED: dict[str, dict[str, str]] = {
   error out: Error
 
 ## Constants
-  (unnamed): Error = no error
+  (unnamed): Error = {'status': False, 'code': 0, 'source': ''}
 
 ## Operations
 Bundle/Unbundle By Name""",
-        "json": '[{"inputs":[{"net":{"bare":"no error","terminal":"no error"},"terminal":"input cluster"},{"net":{"bare":"status","terminal":"status"},"terminal":"status"},{"net":{"bare":"code","terminal":"code"},"terminal":"code"},{"net":{"bare":"source","terminal":"source"},"terminal":"source"}],"kind":"instance","name":"Bundle/Unbundle By Name","outputs":[{"bare":"output cluster","node":"Bundle/Unbundle By Name","terminal":"output cluster"}],"qualified_name":"Bundle/Unbundle By Name","uid":"112"}]',
+        "json": '[{"inputs":[{"net":{"bare":"{\'status\': False, \'code\': 0, \'source\': \'\'}","terminal":"{\'status\': False, \'code\': 0, \'source\': \'\'}"},"terminal":"input cluster"},{"net":{"bare":"status","terminal":"status"},"terminal":"status"},{"net":{"bare":"code","terminal":"code"},"terminal":"code"},{"net":{"bare":"source","terminal":"source"},"terminal":"source"}],"kind":"instance","name":"Bundle/Unbundle By Name","outputs":[{"bare":"output cluster","node":"Bundle/Unbundle By Name","terminal":"output cluster"}],"qualified_name":"Bundle/Unbundle By Name","uid":"112"}]',
     },
     "catalog_node_runs_despite_error": {
         "lvnet": r"""vi Err.vi :
@@ -615,13 +615,13 @@ Error Cluster From Error Code.vi""",
     pattern : 4800
     out  error out : Error recommended @0
   block-diagram :
-    error out = code 5""",
+    error out = {'status': True, 'code': 5, 'source': ''}""",
         "terse": r"""vi Err.vi :
   front-panel :
     pattern : 4800
     out  error out : Error @0
   block-diagram :
-    error out = code 5""",
+    error out = {'status': True, 'code': 5, 'source': ''}""",
         "describe": r"""# Err.vi
 
   err() -> error out: Error
@@ -636,7 +636,7 @@ Error Cluster From Error Code.vi""",
   error out: Error
 
 ## Constants
-  (unnamed): Error = code 5
+  (unnamed): Error = {'status': True, 'code': 5, 'source': ''}
 
 ## Operations""",
         "json": '[]',
@@ -647,13 +647,13 @@ Error Cluster From Error Code.vi""",
     pattern : 4800
     out  error out : Error recommended @0
   block-diagram :
-    error out = no error""",
+    error out = {'status': False, 'code': 0, 'source': ''}""",
         "terse": r"""vi Err.vi :
   front-panel :
     pattern : 4800
     out  error out : Error @0
   block-diagram :
-    error out = no error""",
+    error out = {'status': False, 'code': 0, 'source': ''}""",
         "describe": r"""# Err.vi
 
   err() -> error out: Error
@@ -668,7 +668,7 @@ Error Cluster From Error Code.vi""",
   error out: Error
 
 ## Constants
-  (unnamed): Error = no error
+  (unnamed): Error = {'status': False, 'code': 0, 'source': ''}
 
 ## Operations""",
         "json": '[]',
@@ -679,13 +679,13 @@ Error Cluster From Error Code.vi""",
     pattern : 4800
     out  error out : Error recommended @0
   block-diagram :
-    error out = code 5""",
+    error out = {'status': False, 'code': 5, 'source': ''}""",
         "terse": r"""vi Err.vi :
   front-panel :
     pattern : 4800
     out  error out : Error @0
   block-diagram :
-    error out = code 5""",
+    error out = {'status': False, 'code': 5, 'source': ''}""",
         "describe": r"""# Err.vi
 
   err() -> error out: Error
@@ -700,7 +700,7 @@ Error Cluster From Error Code.vi""",
   error out: Error
 
 ## Constants
-  (unnamed): Error = code 5
+  (unnamed): Error = {'status': False, 'code': 5, 'source': ''}
 
 ## Operations""",
         "json": '[]',

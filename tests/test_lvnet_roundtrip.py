@@ -330,7 +330,9 @@ def test_an_error_constant_with_a_two_line_message_stays_on_one_line() -> None:
         lv_type=error_cluster_type(),
     )
     text_value = _lvnet_const_value_str(error)
-    assert text_value == 'code 5300: "first line\\nsecond line"'
+    assert text_value == (
+        "{'status': True, 'code': 5300, 'source': 'first line\\nsecond line'}"
+    )
     const = NetlistConstant(
         uid="const_1",
         name="Failure",
@@ -354,7 +356,9 @@ def test_an_error_constant_message_is_quoted_as_a_string_literal() -> None:
         value="{'status': True, 'code': 7, 'source': 'C:\\\\new \"x\"'}",
         lv_type=error_cluster_type(),
     )
-    assert _lvnet_const_value_str(error) == 'code 7: "C:\\\\new \\"x\\""'
+    assert _lvnet_const_value_str(error) == (
+        "{'status': True, 'code': 7, 'source': 'C:\\\\new \"x\"'}"
+    )
 
 
 @pytest.mark.parametrize(

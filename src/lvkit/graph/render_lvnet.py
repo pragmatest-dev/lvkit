@@ -90,6 +90,11 @@ from .lvnet_grammar import (
     lvnet_net_separator,
     lvnet_type_specialization_line,
 )
+from .lvnet_object_values import (
+    class_object_text,
+    error_cluster_text,
+    is_class_object_type,
+)
 from .lvnet_scalar import (
     escape_control_chars,
     lvnet_literal_token,
@@ -118,7 +123,6 @@ from .netlist_models import (
     NetRef,
     ReferenceTarget,
 )
-from .op_walk import _format_error_cluster
 from .selector_text import quote_selector_value
 
 # ============================================================
@@ -1861,9 +1865,9 @@ def _lvnet_const_value_str(c: Constant) -> str:
     OPEN, never invented here as a side effect of the scalar-string fix.
     """
     if c.lv_type and _is_error_cluster(c.lv_type):
-        return escape_control_chars(
-            _format_error_cluster(c.value, quote=lvnet_literal_token)
-        )
+        return escape_control_chars(error_cluster_text(c.value))
+    if c.lv_type is not None and is_class_object_type(c.lv_type):
+        return class_object_text(c.value, c.lv_type)
     formatted = format_numeric_const(c.lv_type, c.value, c.display_format)
     if formatted is not None:
         text = formatted
