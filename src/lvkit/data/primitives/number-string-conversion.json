@@ -9,7 +9,7 @@
           "direction": "input",
           "name": "width (-)",
           "type": "NumInt16",
-          "default_behavior": "no padding"
+          "default": 0
         },
         {
           "index": 2,
@@ -40,7 +40,7 @@
           "direction": "input",
           "name": "width (-)",
           "type": "NumInt16",
-          "default_behavior": "no padding"
+          "default": 0
         },
         {
           "index": 2,
@@ -319,7 +319,7 @@
           "direction": "input",
           "name": "width (-)",
           "type": "NumInt16",
-          "default_behavior": "no padding"
+          "default": 0
         },
         {
           "index": 4,
@@ -359,7 +359,7 @@
           "direction": "input",
           "name": "width (-)",
           "type": "NumInt16",
-          "default_behavior": "no padding"
+          "default": 0
         },
         {
           "index": 4,

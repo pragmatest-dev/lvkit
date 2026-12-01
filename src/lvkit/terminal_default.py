@@ -21,9 +21,7 @@ class DefaultBehavior(StrEnum):
 
     REST = "rest"
     APPEND = "append"
-    ONE_ELEMENT = "one element"
     LAST_ELEMENT = "last element"
-    NO_PADDING = "no padding"
     EMPTY_VARIANT = "empty variant"
     CALLING_APPLICATION = "application of the calling VI"
     GENERIC_VI_REFERENCE = "generic VI reference"

@@ -92,7 +92,7 @@
           "name": "length",
           "type": "numeric",
           "dco_ref": "lenDCO",
-          "default_behavior": "one element"
+          "default": 1
         },
         {
           "index": 3,

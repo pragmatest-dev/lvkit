@@ -549,7 +549,7 @@
           "direction": "input",
           "name": "length",
           "type": "NumInt32",
-          "default_behavior": "one element"
+          "default": 1
         },
         {
           "index": 3,
