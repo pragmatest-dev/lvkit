@@ -373,6 +373,7 @@ Step B.vi(x, error in) -> r, error out""",
       out  r         : I32
       out  error out : Error
     case Step_A_120::error out (id 121) :
+      out  out0 : I32
       frame "No Error" :
         case_121::out0 = 1
       frame "Error 7" :
@@ -397,6 +398,7 @@ Step B.vi(x, error in) -> r, error out""",
       out  r         : I32
       out  error out : Error
     case Step_A_120::error out :
+      out  out0 : I32
       frame "No Error" :
         case_121::out0 = 1
       frame "Error 7" :
@@ -447,6 +449,7 @@ Case Structure (3 frames)
     out  error out : Error recommended @3
   block-diagram :
     case error in (id 112) :
+      out  out0 : I32
       frame "No Error" :
         function Increment_133 : Increment
           in   x   : I32 = x
@@ -465,6 +468,7 @@ Case Structure (3 frames)
     out  error out : Error @3
   block-diagram :
     case error in :
+      out  out0 : I32
       frame "No Error" :
         function Increment_133 : Increment
           in   x   : I32 = x
@@ -800,7 +804,7 @@ Step A.vi(x, error in) -> r, error out""",
         in   error in  : Error = error in
         out  r         : I32
         out  error out : Error
-      tunnel loop_112::out0 : last-value = Step_A_134::error out
+      tunnel loop_112::out0 : Error last-value = Step_A_134::error out
     result = x
     error out = loop_112::out0""",
         "terse": r"""vi Err.vi :
@@ -820,7 +824,7 @@ Step A.vi(x, error in) -> r, error out""",
         in   error in  : Error = error in
         out  r         : I32
         out  error out : Error
-      tunnel loop_112::out0 : last-value = Step_A_134::error out
+      tunnel loop_112::out0 : Error last-value = Step_A_134::error out
     result = x
     error out = loop_112::out0""",
         "describe": r"""# Err.vi
@@ -879,7 +883,7 @@ For Loop
         in   error in  : Error = loop_112::shift0
         out  r         : I32
         out  error out : Error
-      shift-register loop_112::shift0 :
+      shift-register loop_112::shift0 : Error :
         init = error in
         each = Step_A_134::error out
     result = x
@@ -901,7 +905,7 @@ For Loop
         in   error in  : Error = loop_112::shift0
         out  r         : I32
         out  error out : Error
-      shift-register loop_112::shift0 :
+      shift-register loop_112::shift0 : Error :
         init = error in
         each = Step_A_134::error out
     result = x
@@ -1051,7 +1055,7 @@ Step B.vi(x, error in) -> r, error out""",
         out  r         : I32
         out  error out : Error
       loop_112::condition = Step_A_128::error out
-      tunnel loop_112::out0 : last-value = Step_A_128::error out
+      tunnel loop_112::out0 : Error last-value = Step_A_128::error out
     result = x
     error out = loop_112::out0""",
         "terse": r"""vi Err.vi :
@@ -1071,7 +1075,7 @@ Step B.vi(x, error in) -> r, error out""",
         out  r         : I32
         out  error out : Error
       loop_112::condition = Step_A_128::error out
-      tunnel loop_112::out0 : last-value = Step_A_128::error out
+      tunnel loop_112::out0 : Error last-value = Step_A_128::error out
     result = x
     error out = loop_112::out0""",
         "describe": r"""# Err.vi
@@ -1341,6 +1345,7 @@ Simple Error Handler.vi""",
       in   input cluster : Error = error in
       out  status        : TF
     case Bundle/Unbundle_By_Name_106::status (id 111) :
+      out  out0 : I32
       frame "False" :
         case_111::out0 = 1
       frame "True" :
@@ -1356,6 +1361,7 @@ Simple Error Handler.vi""",
       in   input cluster : Error = error in
       out  status        : TF
     case Bundle/Unbundle_By_Name_106::status :
+      out  out0 : I32
       frame "False" :
         case_111::out0 = 1
       frame "True" :

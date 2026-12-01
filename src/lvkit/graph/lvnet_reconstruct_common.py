@@ -12,10 +12,10 @@ from ..models import LVType, ScalarValue
 from ..path_value import is_path_text
 from .lvnet_grammar import (
     _LVNET_DEFAULT_CONSTRUCTOR_SUFFIX,
-    _LVNET_DEFAULT_PAREN_PREFIX,
     _LVNET_NUMBER_ITEM_RE,
     _LVNET_STRUCTURE_NET_TEXT_RE,
     _LVNET_TERMINAL_SEP,
+    _LVNET_UNWIRED_KEYWORD,
     split_id_suffix,
 )
 from .lvnet_parse import (
@@ -158,10 +158,8 @@ def parse_source_token(
     # lose it on round-trip. The value is extracted raw (no alignment padding
     # trails a driver), so there is no spurious trailing whitespace to shed.
     text = text.lstrip()
-    if text.startswith(_LVNET_DEFAULT_PAREN_PREFIX) and text.endswith(")"):
-        return DefaultValue(
-            literal="?", type_descriptor=text[len(_LVNET_DEFAULT_PAREN_PREFIX) : -1]
-        )
+    if text == _LVNET_UNWIRED_KEYWORD:
+        return DefaultValue(literal="?", type_descriptor="?")
     named, uid = split_id_suffix(text)
     if uid is not None:
         # A control named by its terminal (its label is shared).

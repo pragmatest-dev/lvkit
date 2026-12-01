@@ -10,10 +10,17 @@ structure family's share, in the order the structure's builder makes it.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from dataclasses import replace
 
-from ..models import DisableStructureKind
-from .lvnet_grammar import _LVNET_SEQUENCE_LOCAL_UNREADABLE, _LVNET_UNWIRED
+from ..models import DisableStructureKind, LVType
+from .lvnet_drives import tunnel_name
+from .lvnet_grammar import (
+    _LVNET_SEQUENCE_LOCAL_UNREADABLE,
+    _LVNET_UNWIRED,
+    _TUNNEL_INPUT_NAME_RE,
+    _TUNNEL_OUTPUT_NAME_RE,
+)
 from .lvnet_parse import (
     DriveKind,
     ParsedDrive,
@@ -36,11 +43,55 @@ from .netlist_models import (
     SequenceLocalDrive,
     SequenceLocalUnreadable,
     StructureInput,
+    TunnelType,
 )
 
 Registry = dict[str, HandleTarget]
 FrameDrive = SequenceLocalDrive | SequenceLocalUnreadable | FrameOutputDrive
 _TRAILING_NUMBER_RE = re.compile(r"(\d+)$")
+
+
+def declared_tunnel_types(
+    scope: ParsedScope, attach: Callable[[str], LVType | None]
+) -> dict[tuple[str, str], TunnelType]:
+    """The type each tunnel the structure's header declares (``out1``, ``in0``) is
+    declared with, by ``(direction, name)``."""
+    return {
+        (d.direction, d.name): TunnelType(d.type, attach(d.type))
+        for d in scope.declared
+    }
+
+
+def with_declared_types(
+    outputs: list[ScopeOutput],
+    inputs: list[StructureInput],
+    declared: dict[tuple[str, str], TunnelType],
+) -> tuple[list[ScopeOutput], list[StructureInput]]:
+    """``outputs`` and ``inputs`` with the type their tunnel is declared with. A
+    tunnel the text drives but does not declare is an error."""
+
+    def declared_type(direction: str, net: str) -> TunnelType:
+        key = (direction, tunnel_name(net))
+        if key not in declared:
+            raise LvnetReconstructError(
+                f"the {direction} tunnel {net!r} is not declared under its "
+                f"structure's header (§8)"
+            )
+        return declared[key]
+
+    typed: list[ScopeOutput] = [
+        replace(o, tunnel_type=declared_type("out", o.net))
+        if isinstance(o, GammaMerge | FrameOutputDrive)
+        and _TUNNEL_OUTPUT_NAME_RE.match(tunnel_name(o.net))
+        else o
+        for o in outputs
+    ]
+    return typed, [
+        replace(i, tunnel_type=declared_type("in", i.net))
+        if _TUNNEL_INPUT_NAME_RE.match(tunnel_name(i.net))
+        else i
+        for i in inputs
+    ]
 
 
 def structure_input(drive: ParsedDrive, registry: Registry) -> StructureInput:

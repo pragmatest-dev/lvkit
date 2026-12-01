@@ -139,6 +139,8 @@ from .netlist_structure_io import (
     build_gamma_outputs,
     build_structure_inputs,
     frame_output_tunnel_outers,
+    inner_faces,
+    tunnel_type_of,
 )
 from .node_kinds import NodeType
 from .op_walk import (
@@ -1792,7 +1794,12 @@ def _build_case_outputs_gn(
             label = "default" if nl_frame.is_default else nl_frame.label
             cases.append(GammaCase(frame_key=label, source=source, position=i))
         gammas.append(
-            GammaMerge(net=f"case_{case_uid}.out{k}", selector=selector, cases=cases)
+            GammaMerge(
+                net=f"case_{case_uid}.out{k}",
+                selector=selector,
+                cases=cases,
+                tunnel_type=tunnel_type_of(outer, *inner_faces(node, outer)),
+            )
         )
     return gammas
 
@@ -2056,7 +2063,14 @@ def _build_loop_shift_registers_gn(
             if rsr is not None
             else None
         )
-        merges.append(MuMerge(net=f"loop_{loop_uid}.shift{k}", init=init, recur=recur))
+        merges.append(
+            MuMerge(
+                net=f"loop_{loop_uid}.shift{k}",
+                init=init,
+                recur=recur,
+                tunnel_type=tunnel_type_of(outer_t, inner_t),
+            )
+        )
     return merges
 
 
@@ -2091,6 +2105,7 @@ def _build_loop_outputs_gn(
                 condition=_selector_ref_gn(
                     graph, ctx, vi_name, build_ctx, tunnel.condition_terminal_uid
                 ),
+                tunnel_type=tunnel_type_of(outer, inner_t),
             )
         )
     return merges

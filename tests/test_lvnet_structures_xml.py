@@ -47,9 +47,11 @@ def test_a_case_selector_is_not_a_structure_input(tmp_path: Path) -> None:
     views = load(tmp_path, cases.case_xml())
     assert views.diagram == (
         "    case True (id 600) :\n"
+        "      out  out0 : I32\n"
+        "      in   in0  : I32\n"
         "      case_600::in0 = 7\n"
         '      frame "False" :\n'
-        "        case_600::out0 = (default I32)\n"
+        "        case_600::out0 unwired\n"
         '      frame "True" :\n'
         "        case_600::out0 = 1\n" + _INCREMENT.format(net="case_600::out0")
     )
@@ -60,7 +62,7 @@ def test_an_unwired_selector_changes_nothing_else(tmp_path: Path) -> None:
     views = load(tmp_path, cases.case_xml(wire_selector=False))
     assert views.diagram.splitlines()[:2] == [
         "    case ? (id 600) :",
-        "      case_600::in0 = 7",
+        "      out  out0 : I32",
     ]
     _round_trips(views)
 
@@ -109,7 +111,8 @@ def test_a_for_loop_opens_with_its_unread_input_then_its_count(
 ) -> None:
     views = load(tmp_path, cases.loop_xml("forLoop"))
     assert views.diagram == (
-        "    for-loop (id 400) :\n      loop_400::in0 = 7\n      loop_400::N = 5"
+        "    for-loop (id 400) :\n      in   in0 : I32\n"
+        "      loop_400::in0 = 7\n      loop_400::N = 5"
     )
     assert views.json["body"][0]["count"]["terminal"] == "5"
     assert views.json["body"][0]["inputs"][0]["net"] == "loop_400.in0"
@@ -121,6 +124,7 @@ def test_a_while_loop_says_how_its_condition_reads(tmp_path: Path) -> None:
     stop = load(tmp_path / "stop", cases.loop_xml("whileLoop"))
     assert stop.diagram == (
         "    while-loop (stop=if-true) (id 400) :\n"
+        "      in   in0 : I32\n"
         "      loop_400::in0 = 7\n"
         "      loop_400::condition = False"
     )
@@ -138,6 +142,7 @@ def test_a_while_loop_conditional_terminal_is_found_by_its_class(
     stop = load(tmp_path, cases.loop_xml("whileLoop", stop_tag="loopEndDCO"))
     assert stop.diagram == (
         "    while-loop (stop=if-true) (id 400) :\n"
+        "      in   in0 : I32\n"
         "      loop_400::in0 = 7\n"
         "      loop_400::condition = False"
     )
@@ -154,6 +159,8 @@ def test_a_flat_sequence_drives_a_tunnel_only_in_the_frame_that_wires_it(
     views = load(tmp_path, cases.flat_sequence_xml())
     assert views.diagram == (
         "    flat-sequence (id 1000) :\n"
+        "      out  out0 : I32\n"
+        "      in   in0  : I32\n"
         "      sequence_1000::in0 = 7\n"
         "      frame [0] :\n"
         "      frame [1] :\n"
@@ -177,6 +184,8 @@ def test_a_stacked_sequence_counts_every_input_tunnel_read_or_not(
     views = load(tmp_path, cases.stacked_sequence_xml())
     assert views.diagram == (
         "    stacked-sequence (id 2000) :\n"
+        "      out  out0 : I32\n"
+        "      in   in1  : I32\n"
         "      sequence_2000::in1 = 9\n"
         "      frame [0] :\n"
         "        function Increment_820 : Increment\n"
@@ -195,11 +204,13 @@ def test_a_disable_structure_drives_its_output_in_the_frame_that_wires_it(
     views = load(tmp_path, cases.disable_xml())
     assert views.diagram == (
         "    diagram-disable (id 3000) :\n"
+        "      out  out0 : I32\n"
+        "      in   in0  : I32\n"
         "      disabled_3000::in0 = 7\n"
         "      frame Enabled, default :\n"
         "        disabled_3000::out0 = 3\n"
         "      frame Disabled :\n"
-        "        disabled_3000::out0 = (default I32)\n"
+        "        disabled_3000::out0 unwired\n"
         + _INCREMENT.format(net="disabled_3000::out0")
     )
     _round_trips(views)
@@ -209,10 +220,11 @@ def test_an_event_structure_has_a_timeout_and_one_dynamic_net(tmp_path: Path) ->
     views = load(tmp_path, cases.event_xml())
     assert views.diagram == (
         "    event-structure (id 4000) :\n"
+        "      out  out0 : I32\n"
         "      event_4000::timeout = -1\n"
         "      event_4000::dynamic = 5\n"
         '      frame "[0] Timeout" :\n'
-        "        event_4000::out0 = (default I32)\n"
+        "        event_4000::out0 unwired\n"
         '      frame "[1] Value Change" :\n'
         "        event_4000::out0 = 3\n"
         "        event_4000::dynamic = 9\n"
@@ -234,10 +246,11 @@ def test_a_conditional_disable_label_is_one_string_literal(tmp_path: Path) -> No
     views = load(tmp_path, cases.conditional_disable_xml())
     assert views.diagram == (
         "    conditional-disable (id 3000) :\n"
+        "      out  out0 : I32\n"
         '      frame "TARGET==a\\"b", default :\n'
         "        disabled_3000::out0 = 3\n"
         '      frame "Default" :\n'
-        "        disabled_3000::out0 = (default I32)\n"
+        "        disabled_3000::out0 unwired\n"
         + _INCREMENT.format(net="disabled_3000::out0")
     )
     labels = [f["label"] for f in views.json["body"][0]["frames"]]
@@ -252,7 +265,8 @@ def test_a_condition_operator_lvkit_cannot_read_shows_and_is_reported(
 ) -> None:
     views = load(tmp_path, cases.conditional_disable_xml(operator="F0"))
     assert views.diagram.startswith(
-        '    conditional-disable (id 3000) :\n      frame "TARGET ? a\\"b", default :\n'
+        '    conditional-disable (id 3000) :\n      out  out0 : I32\n'
+        '      frame "TARGET ? a\\"b", default :\n'
     )
     labels = [f["label"] for f in views.json["body"][0]["frames"]]
     assert labels == ['TARGET ? a"b', "Default"]
@@ -341,7 +355,8 @@ def test_a_condition_reads_by_its_tree_in_every_view(
     views = load(tmp_path, cases.conditional_disable_xml(condition=condition))
     escaped = label.replace('"', '\\"')
     assert views.diagram.startswith(
-        f'    conditional-disable (id 3000) :\n      frame "{escaped}", default :\n'
+        "    conditional-disable (id 3000) :\n      out  out0 : I32\n"
+        f'      frame "{escaped}", default :\n'
     )
     labels = [f["label"] for f in views.json["body"][0]["frames"]]
     assert labels == [label, "Default"]
@@ -377,10 +392,11 @@ def test_a_type_specialization_drives_its_output_like_the_other_disables(
     views = load(tmp_path, cases.conditional_disable_xml(type_specialization=True))
     assert views.diagram == (
         "    type-specialization (id 3000) :\n"
+        "      out  out0 : I32\n"
         "      frame [0], default :\n"
         "        disabled_3000::out0 = 3\n"
         "      frame [1] :\n"
-        "        disabled_3000::out0 = (default I32)\n"
+        "        disabled_3000::out0 unwired\n"
         + _INCREMENT.format(net="disabled_3000::out0")
     )
     _round_trips(views)
@@ -407,6 +423,7 @@ def test_a_value_handed_from_one_flat_sequence_frame_to_the_next_is_one_net(
     read = load(tmp_path / "read", cases.flat_sequence_hand_over_xml())
     assert read.diagram == (
         "    flat-sequence (id 1000) :\n"
+        "      out  out0 : I32\n"
         "      frame [0] :\n"
         "        sequence_1000::out0 = 3\n"
         "      frame [1] :\n"
@@ -421,6 +438,7 @@ def test_a_value_handed_from_one_flat_sequence_frame_to_the_next_is_one_net(
     )
     assert unread.diagram == (
         "    flat-sequence (id 1000) :\n"
+        "      out  out0 : I32\n"
         "      frame [0] :\n"
         "        sequence_1000::out0 = 3\n"
         "      frame [1] :"

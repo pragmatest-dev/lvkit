@@ -509,6 +509,15 @@ class DefaultValue:
 
 
 @dataclass(frozen=True)
+class TunnelType:
+    """The type a structure's tunnel is declared with (lvnet §8): the label the
+    declaration line writes and the structured type behind it."""
+
+    label: str = "?"
+    lv_type: LVType | None = None
+
+
+@dataclass(frozen=True)
 class GammaCase:
     """One frame's contribution to a gamma merge (see ``GammaMerge``):
     ``frame_key`` is the frame's own faithful selector label (``"default"``
@@ -544,6 +553,7 @@ class GammaMerge:
     net: str
     selector: NetRef | None
     cases: list[GammaCase]
+    tunnel_type: TunnelType = TunnelType()
 
 
 @dataclass(frozen=True)
@@ -571,6 +581,7 @@ class MuMerge:
     net: str
     init: NetRef | DefaultValue
     recur: NetRef | None
+    tunnel_type: TunnelType = TunnelType()
 
     @property
     def settings(self) -> ShiftRegisterSettings:
@@ -601,6 +612,7 @@ class EtaMerge:
     conditional: bool  # LabVIEW's Conditional modifier, orthogonal to mode
     value: NetRef | DefaultValue
     condition: NetRef | None = None
+    tunnel_type: TunnelType = TunnelType()
 
 
 @dataclass(frozen=True)
@@ -662,6 +674,7 @@ class FrameOutputDrive:
     frame: str
     value: NetRef
     position: int
+    tunnel_type: TunnelType = TunnelType()
 
 
 @dataclass(frozen=True)
@@ -674,6 +687,7 @@ class StructureInput:
 
     net: str
     value: NetRef
+    tunnel_type: TunnelType = TunnelType()
 
 
 ScopeOutput = (

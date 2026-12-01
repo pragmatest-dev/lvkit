@@ -156,10 +156,6 @@ _LVNET_MECH_ACTION_WORDS = {
     for value, name in enumerate(MECHANICAL_ACTION_NAMES)
     if value
 }
-# The drive-position `(default <Type>)` form's own prefix (§4) -- derived
-# from ``_LVNET_DEFAULT_KEYWORD`` rather than re-spelled, so the two can
-# never drift apart.
-_LVNET_DEFAULT_PAREN_PREFIX = f"({_LVNET_DEFAULT_KEYWORD} "
 # The OPTIONAL bottom-appendix `types :` footnote section header (§10) and
 # the OPTIONAL `uses :` dependency-manifest header (§2/§7) -- each its own
 # full line (2-space indent), matched verbatim by lvnet_parse.py.
@@ -391,3 +387,8 @@ def lvnet_net_separator(bare: str) -> str:
         return bare
     prefix, rest = m.groups()
     return f"{prefix}{_LVNET_TERMINAL_SEP}{rest}"
+
+# The name of a structure's plain input tunnel (``in0``), which a header declares.
+_TUNNEL_INPUT_NAME_RE = re.compile(r"^in\d+$")
+# The name of a structure's output tunnel (``out1``), which a header declares.
+_TUNNEL_OUTPUT_NAME_RE = re.compile(r"^out\d+$")

@@ -32,11 +32,13 @@ from ..vi_files import strip_vi_extension
 from .interface_order import WiringRequirement
 from .lvnet_drives import (
     SourceText,
+    drive_line,
     frame_drives,
     is_dead_slot,
     loop_condition_drives,
     loop_count_drives,
     structure_input_drives,
+    tunnel_name,
 )
 from .lvnet_grammar import (
     _BLOCK_DIAGRAM_HEADER_LINE,
@@ -48,7 +50,6 @@ from .lvnet_grammar import (
     _LVNET_CLUSTER_OPEN,
     _LVNET_DEFAULT_CONSTRUCTOR_SUFFIX,
     _LVNET_DEFAULT_KEYWORD,
-    _LVNET_DEFAULT_PAREN_PREFIX,
     _LVNET_DEP_FOUND_OPEN,
     _LVNET_DEP_INTERFACE_INDENT,
     _LVNET_DEP_KIND_CAP,
@@ -84,6 +85,8 @@ from .lvnet_grammar import (
     _LVNET_TYPEDEF_NAV_PREFIX,
     _LVNET_UNREADABLE_MARK,
     _LVNET_UNWIRED_KEYWORD,
+    _TUNNEL_INPUT_NAME_RE,
+    _TUNNEL_OUTPUT_NAME_RE,
     _TYPES_HEADER_LINE,
     _USES_HEADER_LINE,
     _lvnet_tunnel_mode_word,
@@ -109,6 +112,8 @@ from .netlist_models import (
     ConnectorPaneTerminal,
     DefaultValue,
     EtaMerge,
+    FrameOutputDrive,
+    GammaMerge,
     InPlaceBorderDrive,
     MuMerge,
     NetlistConstant,
@@ -123,6 +128,7 @@ from .netlist_models import (
     NetlistScope,
     NetRef,
     ReferenceTarget,
+    TunnelType,
 )
 from .selector_text import quote_selector_value
 from .typed_default import is_empty_default
@@ -233,15 +239,6 @@ def _render_term_group(entries: list[_TermLine], indent: str) -> list[str]:
         else:
             lines.append(f"{indent}{e.direction}  {name_part}: {e.type}")
     return lines
-
-
-def _lvnet_default_token(dv: DefaultValue) -> str:
-    """The drive-position form of an unwired terminal's default (lvnet §4):
-    ``(default <Type>)``. A drive position (a case-output tunnel left unwired in
-    one frame, an unwired write) has no ``: <Type>`` column of its own, so it
-    names the type, and it never shows the type's zero as a bare literal -- that
-    would read as a wired constant."""
-    return f"{_LVNET_DEFAULT_PAREN_PREFIX}{dv.type_descriptor})"
 
 
 def lvnet_unwired_trailing(dv: DefaultValue) -> str:
@@ -497,7 +494,8 @@ def _iter_lv_types_in_items(items: list[NetlistItem]) -> Iterator[LVType]:
     flattened label string), so neither yields anything here -- matching
     the ``types :`` footnote's documented scope (boundary, body terminals,
     dependency interfaces; never a constant's own type or a case/loop
-    merge's synthesized type)."""
+    merge's synthesized type), apart from the types a structure's header,
+    registers and tunnels declare."""
     for item in items:
         if isinstance(item, NetlistInstance):
             for b in item.inputs:
@@ -514,6 +512,15 @@ def _iter_lv_types_in_items(items: list[NetlistItem]) -> Iterator[LVType]:
             # frame per branch/event.
             for frame in item.frames:
                 yield from _iter_lv_types_in_items(frame.body)
+            # The types the structure's header, its registers and its tunnels state.
+            for _, _, declared in structure_tunnel_declarations(item):
+                if declared.lv_type is not None:
+                    yield declared.lv_type
+            for out in item.outputs:
+                if isinstance(out, EtaMerge | MuMerge) and (
+                    out.tunnel_type.lv_type is not None
+                ):
+                    yield out.tunnel_type.lv_type
 
 
 def iter_named_subtypes(
@@ -952,8 +959,7 @@ def _render_lvnet_source(source: NetRef | DefaultValue, handles: _LvnetHandles) 
     """The VALUE half of a ``= <driver>`` / bare merge-source reference
     (lvnet §4/§9).
 
-    - An unwired terminal's ``DefaultValue`` renders via
-      ``_lvnet_default_token``.
+    - An unwired tunnel's ``DefaultValue`` renders as the word ``unwired``.
     - A reference that traces to a LABELED constant (``NetRef.constant_uid``
       resolves in ``handles.by_uid``) renders that constant's own ``<handle>``
       (e.g. ``GUID_1``) -- lvnet §7's "a shared/named constant becomes a
@@ -977,7 +983,7 @@ def _render_lvnet_source(source: NetRef | DefaultValue, handles: _LvnetHandles) 
       ``None`` here, so the fallback is ``source.bare`` unchanged.
     """
     if isinstance(source, DefaultValue):
-        return _lvnet_default_token(source)
+        return _LVNET_UNWIRED_KEYWORD
     if source.constant_uid is not None:
         handle = handles.by_uid.get(source.constant_uid)
         if handle is not None:
@@ -1196,8 +1202,8 @@ def _render_lvnet_global_variable(
             source_str = _render_lvnet_source(binding.net, handles)
         else:
             assert binding.default is not None
-            source_str = _lvnet_default_token(binding.default)
-        lines.append(f"{head}write {target}{_LVNET_DRIVER_OP}{source_str}")
+            source_str = _LVNET_UNWIRED_KEYWORD
+        lines.append(drive_line(f"{head}write {target}", source_str))
         return
     lines.append(f"{head}read {target}")
 
@@ -1236,10 +1242,12 @@ def _render_lvnet_local_variable(
             source_str = _render_lvnet_source(binding.net, handles)
         else:
             assert binding.default is not None
-            source_str = _lvnet_default_token(binding.default)
+            source_str = _LVNET_UNWIRED_KEYWORD
         lines.append(
-            f"{indent}{instance.kind.value} {handle}{_LVNET_TYPE_SEP}write"
-            f"{_LVNET_DRIVER_OP}{source_str}"
+            drive_line(
+                f"{indent}{instance.kind.value} {handle}{_LVNET_TYPE_SEP}write",
+                source_str,
+            )
         )
         return
     lines.append(f"{indent}{instance.kind.value} {handle}{_LVNET_TYPE_SEP}read")
@@ -1364,6 +1372,7 @@ def _render_lvnet_loop_scope(
     header = _lvnet_loop_keyword(scope) + lvnet_settings_group(scope.settings)
     lines.append(f"{indent}{header}{id_suffix}{_LVNET_BLOCK_OPEN}")
     body_indent = indent + _LVNET_INDENT
+    _render_tunnel_declarations(scope, body_indent, lines)
     _render_structure_input_lines(scope, body_indent, lines, handles)
     for net, source in loop_count_drives(scope, lvnet_source_text(handles)):
         lines.append(f"{body_indent}{net}{_LVNET_DRIVER_OP}{source}")
@@ -1377,7 +1386,9 @@ def _render_lvnet_loop_scope(
             net = lvnet_net_separator(merge.net)
             attribute = lvnet_settings_group(merge.settings)
             lines.append(
-                f"{body_indent}shift-register {net}{attribute}{_LVNET_BLOCK_OPEN}"
+                f"{body_indent}shift-register {net}"
+                f"{_tunnel_type_clause(merge.tunnel_type)}{attribute}"
+                f"{_LVNET_BLOCK_OPEN}"
             )
             kv_indent = body_indent + _LVNET_INDENT
             if not isinstance(merge.init, DefaultValue):
@@ -1390,15 +1401,18 @@ def _render_lvnet_loop_scope(
             mode_word = _lvnet_tunnel_mode_word(merge.mode)
             value_str = _render_lvnet_source(merge.value, handles)
             net = lvnet_net_separator(merge.net)
-            header = f"{body_indent}tunnel {net}{_LVNET_TYPE_SEP}{mode_word}"
+            header = (
+                f"{body_indent}tunnel {net}{_LVNET_TYPE_SEP}"
+                f"{_tunnel_type_label(merge.tunnel_type)} {mode_word}"
+            )
             if not merge.conditional:
-                lines.append(f"{header}{_LVNET_DRIVER_OP}{value_str}")
+                lines.append(drive_line(header, value_str))
                 continue
             # A Conditional tunnel is a block (§8): its value, then the wire
             # on its condition terminal (omitted when that is unwired).
             lines.append(f"{header}+conditional{_LVNET_BLOCK_OPEN}")
             kv_indent = body_indent + _LVNET_INDENT
-            lines.append(f"{kv_indent}value{_LVNET_DRIVER_OP}{value_str}")
+            lines.append(drive_line(f"{kv_indent}value", value_str))
             if merge.condition is not None:
                 condition_str = _render_lvnet_source(merge.condition, handles)
                 lines.append(f"{kv_indent}condition{_LVNET_DRIVER_OP}{condition_str}")
@@ -1451,6 +1465,7 @@ def _render_lvnet_case_scope(
     id_suffix = _lvnet_scope_id_suffix(scope.uid, verbose=verbose)
     settings = lvnet_settings_group(scope.settings)
     lines.append(f"{indent}case {sel_str}{settings}{id_suffix}{_LVNET_BLOCK_OPEN}")
+    _render_tunnel_declarations(scope, indent + _LVNET_INDENT, lines)
     _render_structure_input_lines(scope, indent + _LVNET_INDENT, lines, handles)
     body_indent = indent + _LVNET_INDENT * 2
     for pos, frame in enumerate(scope.frames):
@@ -1458,7 +1473,54 @@ def _render_lvnet_case_scope(
         lines.append(f"{indent + _LVNET_INDENT}frame {header}{_LVNET_BLOCK_OPEN}")
         _render_lvnet_items(frame.body, body_indent, lines, handles, verbose=verbose)
         for net, source_str in frame_drives(scope, pos, lvnet_source_text(handles)):
-            lines.append(f"{body_indent}{net}{_LVNET_DRIVER_OP}{source_str}")
+            lines.append(f"{body_indent}{drive_line(net, source_str)}")
+
+
+def _tunnel_type_label(tunnel_type: TunnelType) -> str:
+    """The type a tunnel is declared with, as a terminal line writes it."""
+    return _lvnet_type_label(tunnel_type.label, tunnel_type.lv_type)
+
+
+def _tunnel_type_clause(tunnel_type: TunnelType) -> str:
+    """`` : <Type>``, the type a register or tunnel header states."""
+    return f"{_LVNET_TYPE_SEP}{_tunnel_type_label(tunnel_type)}"
+
+
+def structure_tunnel_declarations(
+    scope: NetlistScope,
+) -> list[tuple[str, str, TunnelType]]:
+    """The ``(direction, name, type)`` of each tunnel a structure declares under its
+    header (lvnet §8): its output tunnels, then the input tunnels no frame reads.
+    A loop's output tunnels and shift registers state their type on their own
+    line instead."""
+    declared: dict[tuple[str, str], TunnelType] = {}
+    if scope.kind not in ("for", "while"):
+        for out in scope.outputs:
+            if not isinstance(out, GammaMerge | FrameOutputDrive):
+                continue
+            name = tunnel_name(lvnet_net_separator(out.net))
+            if _TUNNEL_OUTPUT_NAME_RE.match(name):
+                declared.setdefault(("out", name), out.tunnel_type)
+    for entry in scope.inputs:
+        name = tunnel_name(lvnet_net_separator(entry.net))
+        if _TUNNEL_INPUT_NAME_RE.match(name):
+            declared.setdefault(("in", name), entry.tunnel_type)
+    return [(d, n, tt) for (d, n), tt in declared.items()]
+
+
+def _render_tunnel_declarations(
+    scope: NetlistScope, indent: str, lines: list[str]
+) -> None:
+    entries = [
+        _TermLine(
+            "in " if direction == "in" else "out",
+            name,
+            _tunnel_type_label(tt),
+            None,
+        )
+        for direction, name, tt in structure_tunnel_declarations(scope)
+    ]
+    lines.extend(_render_term_group(entries, indent))
 
 
 def _render_structure_input_lines(
@@ -1486,6 +1548,7 @@ def _render_lvnet_sequence_scope(
     id_suffix = _lvnet_scope_id_suffix(scope.uid, verbose=verbose)
     lines.append(f"{indent}{keyword}{id_suffix}{_LVNET_BLOCK_OPEN}")
     body_indent = indent + _LVNET_INDENT
+    _render_tunnel_declarations(scope, body_indent, lines)
     _render_structure_input_lines(scope, body_indent, lines, handles)
     for pos, frame in enumerate(scope.frames):
         lines.append(f"{body_indent}frame [{frame.value}]{_LVNET_BLOCK_OPEN}")
@@ -1494,7 +1557,7 @@ def _render_lvnet_sequence_scope(
         )
         for net, source_str in frame_drives(scope, pos, lvnet_source_text(handles)):
             lines.append(
-                f"{body_indent + _LVNET_INDENT}{net}{_LVNET_DRIVER_OP}{source_str}"
+                f"{body_indent + _LVNET_INDENT}{drive_line(net, source_str)}"
             )
 
 
@@ -1521,6 +1584,7 @@ def _render_lvnet_disabled_scope(
     lines.append(f"{indent}{keyword}{id_suffix}{_LVNET_BLOCK_OPEN}")
     body_indent = indent + _LVNET_INDENT
     quote_labels = scope.disable_kind is DisableStructureKind.CONDITIONAL
+    _render_tunnel_declarations(scope, body_indent, lines)
     _render_structure_input_lines(scope, body_indent, lines, handles)
     for pos, frame in enumerate(scope.frames):
         label = lvnet_literal_token(frame.label) if quote_labels else frame.label
@@ -1539,7 +1603,7 @@ def _render_lvnet_disabled_scope(
         )
         for net, source_str in frame_drives(scope, pos, lvnet_source_text(handles)):
             lines.append(
-                f"{body_indent + _LVNET_INDENT}{net}{_LVNET_DRIVER_OP}{source_str}"
+                f"{body_indent + _LVNET_INDENT}{drive_line(net, source_str)}"
             )
 
 
@@ -1559,6 +1623,7 @@ def _render_lvnet_event_scope(
     id_suffix = _lvnet_scope_id_suffix(scope.uid, verbose=verbose)
     lines.append(f"{indent}event-structure{id_suffix}{_LVNET_BLOCK_OPEN}")
     body_indent = indent + _LVNET_INDENT
+    _render_tunnel_declarations(scope, body_indent, lines)
     _render_structure_input_lines(scope, body_indent, lines, handles)
     for pos, frame in enumerate(scope.frames):
         label = lvnet_literal_token(frame.label)
@@ -1568,7 +1633,7 @@ def _render_lvnet_event_scope(
         )
         for net, source_str in frame_drives(scope, pos, lvnet_source_text(handles)):
             lines.append(
-                f"{body_indent + _LVNET_INDENT}{net}{_LVNET_DRIVER_OP}{source_str}"
+                f"{body_indent + _LVNET_INDENT}{drive_line(net, source_str)}"
             )
 
 

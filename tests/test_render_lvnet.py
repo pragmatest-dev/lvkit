@@ -64,6 +64,9 @@ vi loadTestsFromTestCase.vi :
     out  error out           : Error              @0
   block-diagram :
     case error in (no error) :
+      out  out0 : Error
+      out  out1 : TestLoader.lvclass
+      out  out2 : TestSuite.lvclass
       frame "No Error" :
         subVI listAllTestMethods_359 : TestCase.lvclass:listAllTestMethods.vi
           in   TestCase in         : TestCase.lvclass = TestCase
@@ -79,10 +82,10 @@ vi loadTestsFromTestCase.vi :
             in   error in (no error)    : Error            = loop_879::shift0
             out  TestCase out           : TestCase.lvclass
             out  error out              : Error
-          shift-register loop_879::shift0 :
+          shift-register loop_879::shift0 : Error :
             init = listAllTestMethods_359::error out
             each = TestCase_Init_772::error out
-          tunnel loop_879::out0 : auto-indexing = TestCase_Init_772::TestCase out
+          tunnel loop_879::out0 : [TestCase.lvclass] auto-indexing = TestCase_Init_772::TestCase out
         subVI TestSuite_Init_115 : TestSuite.lvclass:TestSuite_Init.vi
           in   TestSuite in                    : TestSuite.lvclass unwired
           in   tests (none)                    : [LabVIEW Object]  = loop_879::out0
@@ -97,7 +100,7 @@ vi loadTestsFromTestCase.vi :
       frame "Error" :
         case_139::out0 = error in (no error)
         case_139::out1 = TestLoader in
-        case_139::out2 = (default TestSuite.lvclass)
+        case_139::out2 unwired
     TestLoader out = case_139::out1
     TestSuite = case_139::out2
     error out = case_139::out0\

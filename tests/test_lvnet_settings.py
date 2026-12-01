@@ -454,7 +454,7 @@ def test_shift_register_initialized_round_trips(initialized: bool) -> None:
     )
     module = _module(["seed", "x"], [loop])
     text, rebuilt = _round_trip(module)
-    header = "shift-register loop_5::shift0" + (
+    header = "shift-register loop_5::shift0 : ?" + (
         "" if initialized else " (initialized=False)"
     )
     assert f"{header} :" in text

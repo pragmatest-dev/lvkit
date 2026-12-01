@@ -140,16 +140,17 @@ from .render_lvnet import (
     _lvnet_ambiguous_named_types,
     _lvnet_case_header,
     _lvnet_component,
-    _lvnet_default_token,
     _lvnet_loop_keyword,
     _lvnet_requirement_trailing,
     _LvnetHandles,
     _render_lvnet_source,
+    _tunnel_type_label,
     lvnet_item_suffix,
     lvnet_reference_target_token,
     lvnet_source_text,
     lvnet_unwired_trailing,
     pane_default_is_written,
+    structure_tunnel_declarations,
 )
 from .selector_text import RANGE_SEPARATOR, StringRangeText
 
@@ -759,6 +760,7 @@ class ParsedShiftRegister:
     init: str | None
     each: str | None
     settings: ShiftRegisterSettings = ShiftRegisterSettings()
+    type: str | None = None  # the register's type, after its net
 
 
 @dataclass(frozen=True)
@@ -771,6 +773,7 @@ class ParsedTunnel:
     mode: str
     source: str
     condition: str | None = None
+    type: str | None = None  # the tunnel's type, before its mode
 
 
 @dataclass(frozen=True)
@@ -841,6 +844,8 @@ class ParsedScope:
     # Case / Sequence / Disable / Event: the drive lines that open the block
     # before the first frame (wires into the structure that no frame reads).
     inputs: tuple[ParsedDrive, ...] = ()
+    # The tunnels the header declares, ``in   in0 : <Type>`` / ``out  out1 : <Type>``.
+    declared: tuple[ParsedTerminalLine, ...] = ()
     # The structure's ``(<settings>)`` (a case, a loop); ``None`` for a structure
     # with none.
     settings: CaseSettings | ForLoopSettings | WhileLoopSettings | None = None
@@ -993,6 +998,9 @@ def _expect_kv_line(
             )
         return None
     content = line[indent:]
+    if content == f"{keyword} {_LVNET_UNWIRED_KEYWORD}":
+        cursor.take()
+        return _LVNET_UNWIRED_KEYWORD
     if not content.startswith(prefix):
         if required:
             raise LvnetParseError(
@@ -1003,52 +1011,76 @@ def _expect_kv_line(
     return content[len(prefix) :]
 
 
+def _parse_terminal_line(cursor: _Cursor, indent: int) -> ParsedTerminalLine:
+    """Read one ``in ``/``out`` terminal line at EXACTLY ``indent`` spaces. Any
+    other line is a genuine grammar violation -- raised, never silently skipped."""
+    line = cursor.peek()
+    assert line is not None
+    content = line[indent:]
+    m = _TERMINAL_CONTENT_RE.match(content)
+    if m is None:
+        raise LvnetParseError(
+            f"line {cursor.line_no}: expected an 'in '/'out' terminal "
+            f"line, got {line!r}"
+        )
+    line_no = cursor.line_no
+    cursor.take()
+    direction, rest = m.group(1), m.group(2)
+    # Quote-aware ` : ` split: a terminal NAME may be quoted (a control
+    # named ``"Image Parameters : Image Type"``), so find the name/type
+    # separator OUTSIDE the quoted name, then unquote it.
+    sep_idx = _find_first_top_level(rest, _LVNET_TYPE_SEP)
+    if sep_idx == -1:
+        raise LvnetParseError(
+            f"line {line_no}: missing ' : <Type>' clause (§3): {line!r}"
+        )
+    name = _unquote_name_token(rest[:sep_idx])
+    tail = rest[sep_idx + len(_LVNET_TYPE_SEP) :]
+    if not name:
+        raise LvnetParseError(f"line {line_no}: empty terminal name: {line!r}")
+    type_str, driver, default, inverted = _split_node_terminal_tail(
+        tail, line_no, line
+    )
+    return ParsedTerminalLine(
+        name=name,
+        type=type_str,
+        direction=direction,
+        driver=driver,
+        default=default,
+        inverted=inverted,
+    )
+
+
 def _parse_terminal_block(cursor: _Cursor, indent: int) -> list[ParsedTerminalLine]:
     """Read a node's own ``in ``/``out`` terminal block at EXACTLY
     ``indent`` spaces, stopping at the first line that ISN'T one (a dedent,
-    or a blank line). Any OTHER same-indent line is a genuine grammar
-    violation -- raised, never silently skipped."""
+    or a blank line)."""
     terminals: list[ParsedTerminalLine] = []
     while True:
         line = cursor.peek()
         if line is None or line.strip() == "" or _indent_len(line) != indent:
             break
-        content = line[indent:]
-        m = _TERMINAL_CONTENT_RE.match(content)
-        if m is None:
-            raise LvnetParseError(
-                f"line {cursor.line_no}: expected an 'in '/'out' terminal "
-                f"line, got {line!r}"
-            )
-        line_no = cursor.line_no
-        cursor.take()
-        direction, rest = m.group(1), m.group(2)
-        # Quote-aware ` : ` split: a terminal NAME may be quoted (a control
-        # named ``"Image Parameters : Image Type"``), so find the name/type
-        # separator OUTSIDE the quoted name, then unquote it.
-        sep_idx = _find_first_top_level(rest, _LVNET_TYPE_SEP)
-        if sep_idx == -1:
-            raise LvnetParseError(
-                f"line {line_no}: missing ' : <Type>' clause (§3): {line!r}"
-            )
-        name = _unquote_name_token(rest[:sep_idx])
-        tail = rest[sep_idx + len(_LVNET_TYPE_SEP) :]
-        if not name:
-            raise LvnetParseError(f"line {line_no}: empty terminal name: {line!r}")
-        type_str, driver, default, inverted = _split_node_terminal_tail(
-            tail, line_no, line
-        )
-        terminals.append(
-            ParsedTerminalLine(
-                name=name,
-                type=type_str,
-                direction=direction,
-                driver=driver,
-                default=default,
-                inverted=inverted,
-            )
-        )
+        terminals.append(_parse_terminal_line(cursor, indent))
     return terminals
+
+
+def _parse_tunnel_declarations(
+    cursor: _Cursor, indent: int
+) -> tuple[ParsedTerminalLine, ...]:
+    """The ``in   in0 : <Type>`` / ``out  out1 : <Type>`` lines a structure
+    declares its tunnels with (§8), ahead of everything else in its block."""
+    declared: list[ParsedTerminalLine] = []
+    while True:
+        line = cursor.peek()
+        if (
+            line is None
+            or line.strip() == ""
+            or _indent_len(line) != indent
+            or _TERMINAL_CONTENT_RE.match(line[indent:]) is None
+        ):
+            break
+        declared.append(_parse_terminal_line(cursor, indent))
+    return tuple(declared)
 
 
 # ============================================================
@@ -1119,6 +1151,10 @@ def _parse_local_variable(content: str, line_no: int) -> ParsedLocalVariable:
     if tail == "read":
         return ParsedLocalVariable(handle=handle, is_write=False)
     write_prefix = f"write{_LVNET_DRIVER_OP}"
+    if tail == f"write {_LVNET_UNWIRED_KEYWORD}":
+        return ParsedLocalVariable(
+            handle=handle, is_write=True, source=_LVNET_UNWIRED_KEYWORD
+        )
     if not tail.startswith(write_prefix):
         raise LvnetParseError(
             f"line {line_no}: local-variable must be ' : read' or "
@@ -1323,10 +1359,18 @@ def _parse_global_variable(content: str, line_no: int) -> ParsedGlobalVariable:
             f"' : write ... = <source>' (§7): {content!r}"
         )
     global_vi, control, trailing = _split_global_target(tail[6:], line_no)
+    if trailing == f" {_LVNET_UNWIRED_KEYWORD}":
+        return ParsedGlobalVariable(
+            handle=handle,
+            is_write=True,
+            global_vi=global_vi,
+            control=control,
+            source=_LVNET_UNWIRED_KEYWORD,
+        )
     if not trailing.startswith(_LVNET_DRIVER_OP):
         raise LvnetParseError(
-            f"line {line_no}: global-variable write needs '= <source>' (§7): "
-            f"{content!r}"
+            f"line {line_no}: global-variable write needs '= <source>' or "
+            f"'unwired' (§7): {content!r}"
         )
     source = trailing[len(_LVNET_DRIVER_OP) :]
     if not source:
@@ -1375,6 +1419,7 @@ class _RegisterBlock(NamedTuple):
     settings: NodeSettings
     init: str | None
     each: str | None
+    type: str | None = None
 
 
 def _parse_register_block(
@@ -1388,9 +1433,12 @@ def _parse_register_block(
     rest = content[len(keyword) + 1 :]
     if not rest.endswith(_LVNET_BLOCK_OPEN):
         raise LvnetParseError(f"{where}: {keyword} header must end with ' :'")
-    net, settings = read_header_settings(
+    head, settings = read_header_settings(
         keyword, rest[: -len(_LVNET_BLOCK_OPEN)], where
     )
+    # A shift register states its type after its net (``<net> : <Type>``).
+    net, type_sep, type_text = head.partition(_LVNET_TYPE_SEP)
+    declared_type = _collapse_padding(type_text) if type_sep else None
     if settings is None:
         settings = settings_absent(LVNET_SETTINGS_BY_KEYWORD[keyword])
     if settings is None:
@@ -1401,13 +1449,13 @@ def _parse_register_block(
     if not settings.initialized and init is not None:
         raise LvnetParseError(f"{where}: an uninitialized {keyword} has no 'init' line")
     each = _expect_kv_line(cursor, child_indent, "each", required=False)
-    return _RegisterBlock(net, settings, init, each)
+    return _RegisterBlock(net, settings, init, each, declared_type)
 
 
 def _parse_feedback(
     cursor: _Cursor, indent: int, content: str, line_no: int
 ) -> ParsedFeedback:
-    net, settings, init, each = _parse_register_block(
+    net, settings, init, each, _ = _parse_register_block(
         cursor, indent, "feedback-node", content, line_no
     )
     assert isinstance(settings, FeedbackSettings)
@@ -1417,11 +1465,22 @@ def _parse_feedback(
 def _parse_shift_register(
     cursor: _Cursor, body_indent: int, content: str, line_no: int
 ) -> ParsedShiftRegister:
-    net, settings, init, each = _parse_register_block(
+    net, settings, init, each, declared_type = _parse_register_block(
         cursor, body_indent, "shift-register", content, line_no
     )
     assert isinstance(settings, ShiftRegisterSettings)
-    return ParsedShiftRegister(net=net, init=init, each=each, settings=settings)
+    return ParsedShiftRegister(
+        net=net, init=init, each=each, settings=settings, type=declared_type
+    )
+
+
+def _split_tunnel_type(head: str) -> tuple[str | None, str]:
+    """``(<Type>, <mode>)`` of a tunnel's text between its net's `` : `` and its
+    driver: the mode is the last word, the type is everything before it."""
+    type_text, sep, mode = head.rpartition(" ")
+    if not sep:
+        return None, head
+    return _collapse_padding(type_text), mode
 
 
 def _parse_tunnel(
@@ -1431,29 +1490,37 @@ def _parse_tunnel(
     sep_idx = rest.find(_LVNET_TYPE_SEP)
     if sep_idx == -1:
         raise LvnetParseError(
-            f"line {line_no}: tunnel line missing ' : <mode>' (§8): {content!r}"
+            f"line {line_no}: tunnel line missing ' : <Type> <mode>' (§8): {content!r}"
         )
     net = rest[:sep_idx]
     tail = rest[sep_idx + len(_LVNET_TYPE_SEP) :]
-    eq_idx = tail.find(_LVNET_DRIVER_OP)
+    eq_idx = _find_top_level_sep(tail, _LVNET_DRIVER_OP)
+    unwired_suffix = f" {_LVNET_UNWIRED_KEYWORD}"
     if eq_idx == -1 and tail.endswith(_LVNET_BLOCK_OPEN):
         # A Conditional tunnel's block: its value, then its condition.
         child_indent = body_indent + _LVNET_INDENT_WIDTH
         value = _expect_kv_line(cursor, child_indent, "value", required=True)
         assert value is not None
         condition = _expect_kv_line(cursor, child_indent, "condition", required=False)
+        tunnel_type, mode = _split_tunnel_type(tail[: -len(_LVNET_BLOCK_OPEN)])
         return ParsedTunnel(
-            net=net,
-            mode=tail[: -len(_LVNET_BLOCK_OPEN)],
-            source=value,
-            condition=condition,
+            net=net, mode=mode, source=value, condition=condition, type=tunnel_type
+        )
+    if eq_idx == -1 and tail.endswith(unwired_suffix):
+        tunnel_type, mode = _split_tunnel_type(tail[: -len(unwired_suffix)])
+        return ParsedTunnel(
+            net=net, mode=mode, source=_LVNET_UNWIRED_KEYWORD, type=tunnel_type
         )
     if eq_idx == -1:
         raise LvnetParseError(
             f"line {line_no}: tunnel line missing ' = <source>' (§8): {content!r}"
         )
+    tunnel_type, mode = _split_tunnel_type(tail[:eq_idx])
     return ParsedTunnel(
-        net=net, mode=tail[:eq_idx], source=tail[eq_idx + len(_LVNET_DRIVER_OP) :]
+        net=net,
+        mode=mode,
+        source=tail[eq_idx + len(_LVNET_DRIVER_OP) :],
+        type=tunnel_type,
     )
 
 
@@ -1525,6 +1592,7 @@ def _parse_loop_scope(
     uid: str | None,
 ) -> ParsedScope:
     body_indent = indent + _LVNET_INDENT_WIDTH
+    declared = _parse_tunnel_declarations(cursor, body_indent)
     body, drives = _parse_items(
         cursor, body_indent, stop_prefixes=("shift-register ", "tunnel ")
     )
@@ -1554,6 +1622,7 @@ def _parse_loop_scope(
         shift_registers=tuple(shift_registers),
         tunnels=tuple(tunnels),
         drives=tuple(drives),
+        declared=declared,
         settings=settings,
         uid=uid,
     )
@@ -1648,7 +1717,7 @@ def _parse_case_scope(
     assert isinstance(settings, CaseSettings)
     frame_indent = indent + _LVNET_INDENT_WIDTH
     body_indent = indent + _LVNET_INDENT_WIDTH * 2
-    inputs = _parse_block_inputs(cursor, frame_indent)
+    declared, inputs = _parse_block_inputs(cursor, frame_indent)
     frames: list[ParsedFrame] = []
     while True:
         line = cursor.peek()
@@ -1688,14 +1757,19 @@ def _parse_case_scope(
         selector=selector,
         frames=tuple(frames),
         inputs=tuple(inputs),
+        declared=declared,
         settings=settings,
         uid=uid,
     )
 
 
-def _parse_block_inputs(cursor: _Cursor, frame_indent: int) -> list[ParsedDrive]:
-    """The drive lines that open a frame-bearing structure's block -- wires into
-    the structure that no frame reads -- ahead of its first ``frame`` header."""
+def _parse_block_inputs(
+    cursor: _Cursor, frame_indent: int
+) -> tuple[tuple[ParsedTerminalLine, ...], list[ParsedDrive]]:
+    """The lines that open a frame-bearing structure's block ahead of its first
+    ``frame`` header: its tunnel declarations, then the drive lines of the wires
+    into the structure that no frame reads."""
+    declared = _parse_tunnel_declarations(cursor, frame_indent)
     inputs: list[ParsedDrive] = []
     while True:
         line = cursor.peek()
@@ -1709,14 +1783,14 @@ def _parse_block_inputs(cursor: _Cursor, frame_indent: int) -> list[ParsedDrive]
             break
         cursor.take()
         inputs.append(drive)
-    return inputs
+    return declared, inputs
 
 
 def _parse_labeled_frames(
     cursor: _Cursor,
     frame_indent: int,
     body_indent: int,
-) -> tuple[list[ParsedDrive], list[ParsedFrame]]:
+) -> tuple[tuple[ParsedTerminalLine, ...], list[ParsedDrive], list[ParsedFrame]]:
     """Parse the opening input lines and a run of ``frame <label> :`` blocks (§8)
     at EXACTLY ``frame_indent`` spaces -- shared by the sequence/disabled/event-
     structure families (``_parse_sequence_scope``/``_parse_disabled_scope``/
@@ -1727,7 +1801,7 @@ def _parse_labeled_frames(
     ``_parse_case_scope`` already does for its own (always-quoted) labels.
     A frame ends with the ``net = source`` drive lines of what it passes out.
     """
-    inputs = _parse_block_inputs(cursor, frame_indent)
+    declared, inputs = _parse_block_inputs(cursor, frame_indent)
     frames: list[ParsedFrame] = []
     while True:
         line = cursor.peek()
@@ -1755,7 +1829,7 @@ def _parse_labeled_frames(
                 is_default=is_default,
             )
         )
-    return inputs, frames
+    return declared, inputs, frames
 
 
 def _parse_sequence_scope(
@@ -1764,7 +1838,7 @@ def _parse_sequence_scope(
     """``flat-sequence :`` / ``stacked-sequence :`` (§8) -- ``frame [i] :``
     per frame, matching ``_render_lvnet_sequence_scope`` exactly."""
     kind = "flat-sequence" if content == "flat-sequence :" else "stacked-sequence"
-    inputs, frames = _parse_labeled_frames(
+    declared, inputs, frames = _parse_labeled_frames(
         cursor,
         indent + _LVNET_INDENT_WIDTH,
         indent + _LVNET_INDENT_WIDTH * 2,
@@ -1773,7 +1847,13 @@ def _parse_sequence_scope(
         raise LvnetParseError(
             f"line {line_no}: {kind} scope has no frames (§8): {content!r}"
         )
-    return ParsedScope(kind=kind, frames=tuple(frames), inputs=tuple(inputs), uid=uid)
+    return ParsedScope(
+        kind=kind,
+        frames=tuple(frames),
+        inputs=tuple(inputs),
+        declared=declared,
+        uid=uid,
+    )
 
 
 def _parse_disabled_scope(
@@ -1785,14 +1865,20 @@ def _parse_disabled_scope(
     ``" :"``), so ``netlist_signature`` compares it directly against
     ``_LVNET_DISABLE_KEYWORD[scope.disable_kind]`` with no extra mapping."""
     kind = content[: -len(_LVNET_BLOCK_OPEN)]
-    inputs, frames = _parse_labeled_frames(
+    declared, inputs, frames = _parse_labeled_frames(
         cursor, indent + _LVNET_INDENT_WIDTH, indent + _LVNET_INDENT_WIDTH * 2
     )
     if not frames:
         raise LvnetParseError(
             f"line {line_no}: {kind} scope has no frames (§8): {content!r}"
         )
-    return ParsedScope(kind=kind, frames=tuple(frames), inputs=tuple(inputs), uid=uid)
+    return ParsedScope(
+        kind=kind,
+        frames=tuple(frames),
+        inputs=tuple(inputs),
+        declared=declared,
+        uid=uid,
+    )
 
 
 def _parse_inplace_scope(
@@ -1819,7 +1905,7 @@ def _parse_event_scope(
 ) -> ParsedScope:
     """``event-structure :`` (§8) -- ``frame "<event>" :`` per event case,
     matching ``_render_lvnet_event_scope`` exactly."""
-    inputs, frames = _parse_labeled_frames(
+    declared, inputs, frames = _parse_labeled_frames(
         cursor, indent + _LVNET_INDENT_WIDTH, indent + _LVNET_INDENT_WIDTH * 2
     )
     if not frames:
@@ -1827,7 +1913,11 @@ def _parse_event_scope(
             f"line {line_no}: event-structure scope has no frames (§8): {content!r}"
         )
     return ParsedScope(
-        kind="event-structure", frames=tuple(frames), inputs=tuple(inputs), uid=uid
+        kind="event-structure",
+        frames=tuple(frames),
+        inputs=tuple(inputs),
+        declared=declared,
+        uid=uid,
     )
 
 
@@ -1839,6 +1929,19 @@ def _parse_drive_line(
     drive line whatever its first word is -- a node, constant or variable line
     always carries its `` : `` first, and a net name is bare or quoted, so a
     control named ``case x`` still drives as ``case x = <source>``."""
+    unwired_suffix = f" {_LVNET_UNWIRED_KEYWORD}"
+    if content.endswith(unwired_suffix):
+        net = content[: -len(unwired_suffix)]
+        if _DRIVE_NET_RE.match(net) and _find_first_top_level(
+            content, _LVNET_TYPE_SEP
+        ) == -1:
+            kind, structure_uid = classify_drive(net)
+            return ParsedDrive(
+                net=net,
+                source=_LVNET_UNWIRED_KEYWORD,
+                kind=kind,
+                structure_uid=structure_uid,
+            )
     sep = _find_first_top_level(content, _LVNET_DRIVER_OP)
     if sep == -1:
         return None
@@ -2774,7 +2877,7 @@ def _module_instance_signature(
                 source_str = _render_lvnet_source(binding.net, handles)
             else:
                 assert binding.default is not None
-                source_str = _lvnet_default_token(binding.default)
+                source_str = _LVNET_UNWIRED_KEYWORD
             return ("local-variable", handle, "write", source_str)
         return ("local-variable", handle, "read")
     if instance.kind == NetlistInstanceKind.VI_SERVER_REFERENCE:
@@ -2795,7 +2898,7 @@ def _module_instance_signature(
                 source_str = _render_lvnet_source(binding.net, handles)
             else:
                 assert binding.default is not None
-                source_str = _lvnet_default_token(binding.default)
+                source_str = _LVNET_UNWIRED_KEYWORD
             return (
                 "global-variable",
                 handle,
@@ -2830,6 +2933,18 @@ def _module_feedback_signature(fb: NetlistFeedback, handles: _LvnetHandles) -> t
     return ("feedback", fb.net, fb.settings, init_str, each_str)
 
 
+def _module_declarations(scope: NetlistScope) -> tuple[tuple[str, str, str], ...]:
+    """The tunnels a structure declares under its header, as text."""
+    return tuple(
+        (direction, name, _tunnel_type_label(tunnel_type))
+        for direction, name, tunnel_type in structure_tunnel_declarations(scope)
+    )
+
+
+def _parsed_declarations(item: ParsedScope) -> tuple[tuple[str, str, str], ...]:
+    return tuple((d.direction, d.name, d.type) for d in item.declared)
+
+
 def _module_case_scope_signature(
     scope: NetlistScope, handles: _LvnetHandles, ambiguous: frozenset[str]
 ) -> tuple:
@@ -2852,6 +2967,7 @@ def _module_case_scope_signature(
         sel,
         frames,
         tuple(structure_input_drives(scope, lvnet_source_text(handles))),
+        _module_declarations(scope),
         scope.settings,
     )
 
@@ -2861,8 +2977,8 @@ def _module_loop_scope_signature(
 ) -> tuple:
     kind_word = _lvnet_loop_keyword(scope)
     body_sig = _module_body_signature(scope.frames[0].body, handles, ambiguous)
-    shift_regs: list[tuple[str, str | None, str | None]] = []
-    tunnels: list[tuple[str, str, str, str | None]] = []
+    shift_regs: list[tuple[str, str | None, str | None, str]] = []
+    tunnels: list[tuple[str, str, str, str | None, str]] = []
     for merge in scope.outputs:
         if isinstance(merge, MuMerge):
             net = lvnet_net_separator(merge.net)
@@ -2876,7 +2992,9 @@ def _module_loop_scope_signature(
                 if merge.recur is not None
                 else None
             )
-            shift_regs.append((net, init_str, each_str))
+            shift_regs.append(
+                (net, init_str, each_str, _tunnel_type_label(merge.tunnel_type))
+            )
         elif isinstance(merge, EtaMerge):
             mode_word = _lvnet_tunnel_mode_word(merge.mode)
             if merge.conditional:
@@ -2888,7 +3006,15 @@ def _module_loop_scope_signature(
                 else None
             )
             net = lvnet_net_separator(merge.net)
-            tunnels.append((net, mode_word, value_str, condition_str))
+            tunnels.append(
+                (
+                    net,
+                    mode_word,
+                    value_str,
+                    condition_str,
+                    _tunnel_type_label(merge.tunnel_type),
+                )
+            )
     drives = (
         *structure_input_drives(scope, lvnet_source_text(handles)),
         *loop_count_drives(scope, lvnet_source_text(handles)),
@@ -2902,6 +3028,7 @@ def _module_loop_scope_signature(
         tuple(shift_regs),
         tuple(tunnels),
         drives,
+        _module_declarations(scope),
     )
 
 
@@ -2934,6 +3061,7 @@ def _module_frame_only_scope_signature(
         None,
         frames,
         tuple(structure_input_drives(scope, lvnet_source_text(handles))),
+        _module_declarations(scope),
     )
 
 
@@ -3136,6 +3264,7 @@ def _parsed_item_signature(
                 item.selector,
                 frames,
                 tuple((d.net, d.source) for d in item.inputs),
+                _parsed_declarations(item),
             )
             return (*signature, item.settings) if item.kind == "case" else signature
         body_sig = tuple(
@@ -3149,8 +3278,12 @@ def _parsed_item_signature(
                 body_sig,
                 tuple((d.net, d.source) for d in item.drives),
             )
-        shift_regs = tuple((sr.net, sr.init, sr.each) for sr in item.shift_registers)
-        tunnels = tuple((t.net, t.mode, t.source, t.condition) for t in item.tunnels)
+        shift_regs = tuple(
+            (sr.net, sr.init, sr.each, sr.type) for sr in item.shift_registers
+        )
+        tunnels = tuple(
+            (t.net, t.mode, t.source, t.condition, t.type) for t in item.tunnels
+        )
         drives = tuple((d.net, d.source) for d in item.drives)
         return (
             "scope",
@@ -3160,6 +3293,7 @@ def _parsed_item_signature(
             shift_regs,
             tunnels,
             drives,
+            _parsed_declarations(item),
         )
     if isinstance(item, ParsedNode):
         terminals = tuple(

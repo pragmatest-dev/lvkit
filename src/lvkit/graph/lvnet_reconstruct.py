@@ -156,10 +156,12 @@ from .lvnet_reconstruct_front_panel import (
 from .lvnet_reconstruct_scopes import (
     LoopWires,
     case_outputs,
+    declared_tunnel_types,
     disabled_frame_value,
     event_outputs,
     sequence_outputs,
     structure_input,
+    with_declared_types,
 )
 from .netlist import (
     BoundaryOutput,
@@ -188,6 +190,7 @@ from .netlist_models import (
     ForLoopSettings,
     NetlistControlRead,
     NetlistIndicatorDrive,
+    TunnelType,
     WhileLoopSettings,
 )
 from .render_lvnet import _lvnet_type_inline, lvnet_control_name_token
@@ -813,8 +816,20 @@ def _reconstruct_feedback(
     )
 
 
+def _declared_type(
+    text: str | None, types_dict: dict[str, ParsedTypeDef], memo: dict[str, LVType]
+) -> TunnelType:
+    """The type a register or tunnel header states (``?`` when it states none)."""
+    if text is None:
+        return TunnelType()
+    return TunnelType(text, _maybe_attach_lvtype(text, types_dict, memo))
+
+
 def _reconstruct_shift_register(
-    sr: ParsedShiftRegister, registry: dict[str, HandleTarget]
+    sr: ParsedShiftRegister,
+    registry: dict[str, HandleTarget],
+    types_dict: dict[str, ParsedTypeDef],
+    memo: dict[str, LVType],
 ) -> MuMerge:
     init = (
         _uninitialized_register()
@@ -826,10 +841,20 @@ def _reconstruct_shift_register(
         if sr.each is not None
         else None
     )
-    return MuMerge(net=sr.net, init=init, recur=recur)
+    return MuMerge(
+        net=sr.net,
+        init=init,
+        recur=recur,
+        tunnel_type=_declared_type(sr.type, types_dict, memo),
+    )
 
 
-def _reconstruct_tunnel(t: ParsedTunnel, registry: dict[str, HandleTarget]) -> EtaMerge:
+def _reconstruct_tunnel(
+    t: ParsedTunnel,
+    registry: dict[str, HandleTarget],
+    types_dict: dict[str, ParsedTypeDef],
+    memo: dict[str, LVType],
+) -> EtaMerge:
     mode_text = t.mode
     conditional = False
     if mode_text.endswith("+conditional"):
@@ -850,6 +875,7 @@ def _reconstruct_tunnel(t: ParsedTunnel, registry: dict[str, HandleTarget]) -> E
         conditional=conditional,
         value=value,
         condition=condition,
+        tunnel_type=_declared_type(t.type, types_dict, memo),
     )
 
 
@@ -875,7 +901,7 @@ def _structure_uid_from_net(net: str) -> str | None:
     return uid if uid.isdigit() else None
 
 
-def _reconstruct_scope(
+def _reconstruct_scope_untyped(
     item: ParsedScope,
     registry: dict[str, HandleTarget],
     types_dict: dict[str, ParsedTypeDef],
@@ -928,9 +954,12 @@ def _reconstruct_scope(
             label="", value="", is_default=False, body=body_of(item.body)
         )
         mu_list = [
-            _reconstruct_shift_register(sr, registry) for sr in item.shift_registers
+            _reconstruct_shift_register(sr, registry, types_dict, memo)
+            for sr in item.shift_registers
         ]
-        eta_list = [_reconstruct_tunnel(t, registry) for t in item.tunnels]
+        eta_list = [
+            _reconstruct_tunnel(t, registry, types_dict, memo) for t in item.tunnels
+        ]
         condition_mode = (
             item.settings.stop
             if isinstance(item.settings, ForLoopSettings | WhileLoopSettings)
@@ -1049,6 +1078,24 @@ def _reconstruct_scope(
         )
 
     raise LvnetReconstructError(f"unrecognized scope kind: {item.kind!r}")
+
+
+def _reconstruct_scope(
+    item: ParsedScope,
+    registry: dict[str, HandleTarget],
+    types_dict: dict[str, ParsedTypeDef],
+    memo: dict[str, LVType],
+    fresh_uid: _UidSource,
+) -> NetlistScope:
+    """The structure ``item`` says, each tunnel typed as its header declares it."""
+    scope = _reconstruct_scope_untyped(item, registry, types_dict, memo, fresh_uid)
+    declared = declared_tunnel_types(
+        item, lambda text: _maybe_attach_lvtype(text, types_dict, memo)
+    )
+    scope.outputs, scope.inputs = with_declared_types(
+        scope.outputs, scope.inputs, declared
+    )
+    return scope
 
 
 def _sequence_frame_value(label: str) -> str:

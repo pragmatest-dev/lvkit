@@ -592,8 +592,10 @@ vi Stopper.vi :
       out  user event out : User Event refnum{TF}
       out  error out      : Error
     while-loop (stop=if-true) :
+      in   in1 : Error
       loop_147::in1 = Generate_User_Event_141::error out
       event-structure :
+        out  out0 : TF
         event_158::dynamic = Reg_Events_128::event registration refnum
         frame "[0] Timeout" :
           function Event_Data_Node_175 : Event Data Node

@@ -13,11 +13,13 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from .lvnet_grammar import (
+    _LVNET_DRIVER_OP,
     _LVNET_LOOP_CONDITION_TERMINAL,
     _LVNET_LOOP_COUNT_TERMINAL,
     _LVNET_SEQUENCE_LOCAL_UNREADABLE,
     _LVNET_TERMINAL_SEP,
     _LVNET_UNWIRED,
+    _LVNET_UNWIRED_KEYWORD,
     lvnet_net_separator,
 )
 from .lvnet_scalar import lvnet_literal_token
@@ -34,6 +36,19 @@ from .netlist_models import (
 )
 
 SourceText = Callable[[NetRef | DefaultValue], str]
+
+
+def tunnel_name(net: str) -> str:
+    """A structure net's own name (``out1``): the net minus its structure prefix."""
+    return net.rpartition(_LVNET_TERMINAL_SEP)[2]
+
+
+def drive_line(net: str, source: str) -> str:
+    """One drive line: ``<net> = <source>``, or ``<net> unwired`` for a tunnel a
+    frame leaves unwired (its source is the word ``unwired``)."""
+    if source == _LVNET_UNWIRED_KEYWORD:
+        return f"{net} {_LVNET_UNWIRED_KEYWORD}"
+    return f"{net}{_LVNET_DRIVER_OP}{source}"
 
 
 def is_dead_slot(type_descriptor: str, wired: bool) -> bool:
@@ -99,7 +114,7 @@ def frame_drives(
 ) -> list[tuple[str, str]]:
     """The ``(net, source)`` drive lines closing the frame at ``position`` of
     ``scope.frames``: the value it puts on each case / event output tunnel (an
-    unwired frame takes ``(default <Type>)``), then each sequence local it
+    unwired frame takes the word ``unwired``), then each sequence local it
     writes, each output tunnel a Sequence or Disable structure's frame wires,
     and the dynamic-pair value an Event frame wires. Drives are matched to the
     frame by position, so two frames with one label keep their own lines."""
@@ -111,7 +126,9 @@ def frame_drives(
                 lines.append(
                     (
                         lvnet_net_separator(merge.net),
-                        render_source(entry.source),
+                        _LVNET_UNWIRED_KEYWORD
+                        if isinstance(entry.source, DefaultValue)
+                        else render_source(entry.source),
                     )
                 )
         elif isinstance(merge, SequenceLocalDrive | FrameOutputDrive):

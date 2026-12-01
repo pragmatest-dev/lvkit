@@ -39,6 +39,7 @@ from .netlist_models import (
     NetRef,
     ScopeOutput,
     StructureInput,
+    TunnelType,
 )
 from .operations import frame_key
 
@@ -86,6 +87,14 @@ class StructureWires:
     source_node: Callable[[str], str | None]
 
 
+def tunnel_type_of(*faces: Terminal | None) -> TunnelType:
+    """The type a tunnel is declared with: the first of its faces that has one."""
+    face = next((f for f in faces if f is not None and f.lv_type is not None), None)
+    if face is None:
+        return TunnelType()
+    return TunnelType(face.type_descriptor() or "?", face.lv_type)
+
+
 def frame_output_tunnel_outers(node: AnyGraphNode) -> list[Terminal]:
     """Output-tunnel outer terminals of a Sequence / Disable / Event structure,
     in terminal order -- ``K`` of ``<kind>_<uid>.out<K>``. An Event Structure's
@@ -113,7 +122,7 @@ def _input_tunnel_outers(node: AnyGraphNode) -> list[TunnelTerminal]:
     ]
 
 
-def _inner_faces(node: AnyGraphNode, outer: Terminal) -> list[TunnelTerminal]:
+def inner_faces(node: AnyGraphNode, outer: Terminal) -> list[TunnelTerminal]:
     return [
         t
         for t in node.terminals
@@ -149,11 +158,19 @@ def build_structure_inputs(
     uid = uid_of(node.id)
     inputs: list[StructureInput] = []
     for k, outer in enumerate(_input_tunnel_outers(node)):
-        if any(wires.has_reader(i.id) for i in _inner_faces(node, outer)):
+        if any(wires.has_reader(i.id) for i in inner_faces(node, outer)):
             continue
         value = wires.wire(outer.id)
         if value is not None and wires.source_node(outer.id) != node.id:
-            inputs.append(StructureInput(net=f"{prefix}_{uid}.in{k}", value=value))
+            inputs.append(
+                StructureInput(
+                    net=f"{prefix}_{uid}.in{k}",
+                    value=value,
+                    tunnel_type=tunnel_type_of(
+                        outer, *inner_faces(node, outer)
+                    ),
+                )
+            )
     if isinstance(node, EventStructureNode):
         for tunnel_class, name in (
             (TUNNEL_CLASS_EVENT_TIMEOUT, "timeout"),
@@ -175,9 +192,9 @@ def _frame_inner(
     Structure's by the frame position the file records."""
     if isinstance(node, DisableStructureNode):
         key = frame_key(node.frames[position], position)
-        return next((t for t in _inner_faces(node, outer) if t.frame == key), None)
+        return next((t for t in inner_faces(node, outer) if t.frame == key), None)
     return next(
-        (t for t in _inner_faces(node, outer) if t.frame_position == position), None
+        (t for t in inner_faces(node, outer) if t.frame_position == position), None
     )
 
 
@@ -200,6 +217,7 @@ def build_frame_output_drives(
                         frame=frame.value,
                         value=value,
                         position=i,
+                        tunnel_type=tunnel_type_of(inner, outer),
                     )
                 )
     return drives
@@ -225,7 +243,12 @@ def build_gamma_outputs(
             key = "default" if frame.is_default else frame.label
             cases.append(GammaCase(frame_key=key, source=source, position=i))
         outputs.append(
-            GammaMerge(net=f"{prefix}_{uid}.out{k}", selector=None, cases=cases)
+            GammaMerge(
+                net=f"{prefix}_{uid}.out{k}",
+                selector=None,
+                cases=cases,
+                tunnel_type=tunnel_type_of(outer, *inner_faces(node, outer)),
+            )
         )
     return outputs
 

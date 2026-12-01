@@ -197,7 +197,7 @@ def test_an_unwired_output_tunnel_still_reads_back_unwired(
     vi.wire(loop.tunnels[0].outer, out)
     project.add(vi)
     views = project.views("Unwired.vi")
-    assert "= (default Pair{code, source})" in views.terse
+    assert "last-value unwired" in views.terse
     module = _module(project, "Unwired.vi")
     assert "default" in {kind for _, kind in _drive_kinds(module)}
     _assert_same_graph(module, views.terse)
