@@ -20,6 +20,11 @@
 
 ## 1. What it is, and why
 
+**Inspired by netlists and hardware description languages**, because LabVIEW is
+dataflow: its nodes behave like asynchronous components connected by wires. When a
+construct needs syntax, look first at how netlists and HDLs (VHDL, Verilog, FIRRTL)
+express it — an unconnected port, a declared port type, a named net.
+
 **Three goals decide every syntax choice** (maintainer, 2026-12-01):
 - **Lossless** — verbose always reads back to the same graph; nothing the VI stores
   is dropped, and no form means two things.
