@@ -154,14 +154,14 @@ def _zero(lv_type: LVType) -> DefaultData:
     return None
 
 
-_NOT_A_PATH = "NotAPath"
-
 
 def is_empty_default(value: DefaultData, lv_type: LVType | None) -> bool:
     """Whether ``value`` is the empty value of ``lv_type``: 0, 0.0, False, an empty
     string, an empty array, a cluster of empty values, an empty Variant or Picture,
-    the first item of an enum or ring, Not a Path. lvnet writes such a value
-    nowhere. False for no value and for a type with no empty value read here."""
+    the first item of an enum or ring, the empty path (what LabVIEW holds when it
+    stores no value for a path, ``labview-binary-format.md``; Not a Path is a value
+    of its own). lvnet writes such a value nowhere. False for no value and for a
+    type with no empty value read here."""
     if value is None or lv_type is None:
         return False
     if isinstance(value, list):
@@ -174,7 +174,7 @@ def is_empty_default(value: DefaultData, lv_type: LVType | None) -> bool:
         return False
     underlying = lv_type.underlying_type or ""
     if underlying == "Path":
-        return value == _NOT_A_PATH
+        return value == DEFAULT_PATH_TEXT
     if is_string_type_name(underlying):
         return value in ("", "''")
     if (

@@ -288,8 +288,8 @@ in   Timestamp   : Timestamp        unwired ; default (current date and time)  #
   value but a documented run-time behaviour, written in parentheses (`default (current
   date and time)`, `default (rest)`, `default (append)`).
 - **The empty value of a type** is written nowhere: `0`, `0.0`, `False`, `""`, `[]`, a
-  cluster of empty values (an error cluster with no error included), the Not a
-  Path value `NotAPath`, Not a Refnum, an enum or ring's item 0, and a class's default
+  cluster of empty values (an error cluster with no error included), the empty
+  path `Path("/")` (`NotAPath` is a value of its own), Not a Refnum, an enum or ring's item 0, and a class's default
   object are what an unwired input holds when nothing says more. A shift register or
   Feedback Node whose initializer is unwired (`initialized=False`, §8) and a tunnel
   left unwired in a frame (`case_<uid>::out1 unwired`, §8) follow the same rule.
