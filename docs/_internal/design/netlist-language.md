@@ -20,6 +20,15 @@
 
 ## 1. What it is, and why
 
+**Three goals decide every syntax choice** (maintainer, 2026-12-01):
+- **Lossless** — verbose always reads back to the same graph; nothing the VI stores
+  is dropped, and no form means two things.
+- **Clear** — one read of one VI's text makes its logic understandable to a person
+  and to an AI, without looking anything up for the common case.
+- **Consistent** — reuse an existing form and rule before adding one; the same
+  concept is spelled the same way in every type and every structure, inside a
+  cluster as on a terminal.
+
 A **generated, lossless, textual IR of a VI**. LabVIEW dataflow *is* a schematic
 — nodes are parts, wires are nets, everything runs concurrently — so the netlist
 represents it as connectivity (parts + named nets), never as sequential `:=`
