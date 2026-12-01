@@ -775,7 +775,10 @@ def _reconstruct_instance(
 
 
 def _reconstruct_constant(
-    item: ParsedConstant, registry: dict[str, HandleTarget]
+    item: ParsedConstant,
+    registry: dict[str, HandleTarget],
+    types_dict: dict[str, ParsedTypeDef],
+    memo: dict[str, LVType],
 ) -> NetlistConstant:
     target = registry[item.handle]
     return NetlistConstant(
@@ -785,6 +788,7 @@ def _reconstruct_constant(
         type=item.type,
         value=item.value,
         lvnet_value=item.value,
+        lv_type=_maybe_attach_lvtype(item.type, types_dict, memo),
     )
 
 
@@ -1157,7 +1161,7 @@ def _reconstruct_items(
         elif isinstance(item, ParsedGlobalVariable):
             out.append(_reconstruct_global_variable(item, registry))
         elif isinstance(item, ParsedConstant):
-            out.append(_reconstruct_constant(item, registry))
+            out.append(_reconstruct_constant(item, registry, types_dict, memo))
         elif isinstance(item, ParsedFeedback):
             out.append(_reconstruct_feedback(item, registry, fresh_uid))
         elif isinstance(item, ParsedScope):

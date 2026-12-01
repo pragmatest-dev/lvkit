@@ -1722,6 +1722,7 @@ def _build_constant_gn(
         terse_type=(
             node.lv_type.type_descriptor(expand_named=False) if node.lv_type else None
         ),
+        lv_type=node.lv_type,
     )
 
 

@@ -126,6 +126,7 @@ from .netlist_models import (
     NetlistItem,
     NetlistModule,
     NetlistScope,
+    NetlistTerminalBinding,
     NetRef,
     ReferenceTarget,
     TunnelType,
@@ -582,7 +583,69 @@ def iter_named_subtypes(
                 yield from iter_named_subtypes(f.type, _visited, claimed=claimed)
 
 
-def _collect_lvnet_named_types(module: NetlistModule) -> dict[str, LVType]:
+# The node kinds that write no ``in``/``out`` terminal lines (a variable's write is
+# ``write = <source>``).
+_LVNET_NO_TERMINAL_LINE_KINDS = frozenset(
+    {
+        NetlistInstanceKind.LOCAL_VARIABLE,
+        NetlistInstanceKind.GLOBAL_VARIABLE,
+        NetlistInstanceKind.VI_SERVER_REFERENCE,
+    }
+)
+
+
+def _carries_value(binding: NetlistTerminalBinding, handles: _LvnetHandles) -> bool:
+    """Whether an input line carries a value: a literal wired to it, or the note
+    of an unwired input (``unwired ; default <value>``)."""
+    net = binding.net
+    if net is None:
+        return binding.default is not None and (
+            lvnet_unwired_trailing(binding.default) != _LVNET_UNWIRED_KEYWORD
+        )
+    return (
+        net.node is None
+        and net.producer_uid is None
+        and not net.boundary
+        and net.constant_uid not in handles.by_uid
+        and _LVNET_STRUCTURE_NET_TEXT_RE.match(lvnet_net_separator(net.bare)) is None
+    )
+
+
+def _spelled_named_types(lv_type: LVType, label: str) -> Iterator[LVType]:
+    """The named types of ``lv_type`` whose name the line's own type text ``label``
+    spells (a typedef of a bare scalar is written by its scalar, so it is not one)."""
+    for name, named in iter_named_subtypes(lv_type):
+        if name in label:
+            yield named
+
+
+def _iter_value_line_types(
+    items: list[NetlistItem], handles: _LvnetHandles
+) -> Iterator[LVType]:
+    """The named types spelled on every line of the body that carries a value: a
+    ``constant`` line and an input with a literal or a note."""
+    for item in items:
+        if isinstance(item, NetlistInstance):
+            if item.kind in _LVNET_NO_TERMINAL_LINE_KINDS:
+                continue
+            for b in item.inputs:
+                if b.lv_type is not None and _carries_value(b, handles):
+                    yield from _spelled_named_types(
+                        b.lv_type, _lvnet_type_label(b.type, b.lv_type)
+                    )
+        elif isinstance(item, NetlistConstant):
+            if item.lv_type is not None:
+                yield from _spelled_named_types(
+                    item.lv_type, item.terse_type or item.type
+                )
+        elif isinstance(item, NetlistScope):
+            for frame in item.frames:
+                yield from _iter_value_line_types(frame.body, handles)
+
+
+def _collect_lvnet_named_types(
+    module: NetlistModule, handles: _LvnetHandles | None = None
+) -> dict[str, LVType]:
     """Every NAMED type (§10) reachable ANYWHERE in ``module`` -- the
     connector pane (covers both boundary in/out, positionally), every
     ``uses :`` ``subVI`` dependency's own inline interface, and every
@@ -593,12 +656,16 @@ def _collect_lvnet_named_types(module: NetlistModule) -> dict[str, LVType]:
     sorted for a deterministic render/collection order.
     """
     seen: dict[str, LVType] = {}
-    sources: list[LVType] = [
-        t.lv_type for t in module.connector_pane.terminals if t.lv_type is not None
-    ]
-    for dep in module.dependencies:
-        sources.extend(t.lv_type for t in dep.interface if t.lv_type is not None)
-    sources.extend(_iter_lv_types_in_items(module.body))
+    sources: list[LVType] = []
+    if handles is None:
+        sources = [
+            t.lv_type for t in module.connector_pane.terminals if t.lv_type is not None
+        ]
+        for dep in module.dependencies:
+            sources.extend(t.lv_type for t in dep.interface if t.lv_type is not None)
+        sources.extend(_iter_lv_types_in_items(module.body))
+    else:
+        sources.extend(_iter_value_line_types(module.body, handles))
     for lv_type in sources:
         for name, t in iter_named_subtypes(lv_type, claimed=seen):
             seen.setdefault(name, t)
@@ -633,7 +700,9 @@ def render_lvnet_named_types(named: dict[str, LVType], lines: list[str]) -> None
         lines.append(f"    {name}{_LVNET_DRIVER_OP}{body}{path}")
 
 
-def _render_lvnet_types(module: NetlistModule, lines: list[str]) -> None:
+def _render_lvnet_types(
+    module: NetlistModule, lines: list[str], handles: _LvnetHandles | None = None
+) -> None:
     """Render the §10 ``types :`` footnote section (verbose-only, a bottom
     appendix -- LAYOUT PROVISIONAL like ``uses :``, its own small function,
     trivial to move once the maintainer settles final placement): one
@@ -644,7 +713,7 @@ def _render_lvnet_types(module: NetlistModule, lines: list[str]) -> None:
     section is self-delimiting by its own header line + indent, never a
     blank line, so the parser never has to special-case skipping one).
     """
-    render_lvnet_named_types(_collect_lvnet_named_types(module), lines)
+    render_lvnet_named_types(_collect_lvnet_named_types(module, handles), lines)
 
 
 def _lvnet_ambiguous_named_types(module: NetlistModule) -> frozenset[str]:
@@ -2315,7 +2384,6 @@ def render_lvnet(
                 _lvnet_indicator_drive_line(o, body_indent, handles, verbose=verbose)
             )
 
-    if verbose:
-        _render_lvnet_types(module, lines)
+    _render_lvnet_types(module, lines, None if verbose else handles)
 
     return "\n".join(lines)

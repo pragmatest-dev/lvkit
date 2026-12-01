@@ -233,8 +233,28 @@ def test_corpus_class_default_is_one_short_line_and_reads_back() -> None:
     verbose = render_lvnet(module, display_name=path.name, verbose=True)
     assert "in   input cluster  : Item_Interface = Item_Interface()" in terse
     assert "= {'Init': Path(\"/\"), 'Exit': Path(\"/\")" in verbose
-    assert max(len(line) for line in terse.splitlines()) < 200
+    # The value is one short line; the type's own definition is in the footnote.
+    diagram, _, footnote = terse.partition("\n  types :")
+    assert max(len(line) for line in diagram.splitlines()) < 200
+    assert "    Item_Interface = Cluster{" in footnote
     for is_verbose, text in ((True, verbose), (False, terse)):
         rebuilt = reconstruct_module(parse_lvnet(text))
         assert render_lvnet(rebuilt, display_name=path.name, verbose=is_verbose) == text
         assert _drive_kinds(rebuilt) == _drive_kinds(module)
+
+
+@pytest.mark.parametrize(
+    "label, defined",
+    [("Start", True), (None, False)],
+)
+def test_terse_defines_the_named_types_of_the_lines_that_carry_a_value(
+    project: Project,  # noqa: F811
+    label: str | None,
+    defined: bool,
+) -> None:
+    """A labeled constant is a line with a value, so terse defines its named
+    type; an indicator drive carries no type of its own, so terse defines none."""
+    project.add(_vi(PAIR, DEFAULT_PAIR, label=label))
+    views = project.views("Const.vi")
+    assert ("\n  types :\n    Pair = Cluster{ code : " in views.terse) is defined
+    assert "\n  types :\n    Pair = Cluster{ code : " in views.lvnet
