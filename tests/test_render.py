@@ -2272,7 +2272,11 @@ def test_render_vi_file_determinism_cpdarith_invert_bubble():
 # --------------------------------------------------------------------------- #
 
 
-@pytest.mark.parametrize("vi_path", CORPUS_VIS, ids=[str(p) for p in CORPUS_VIS])
+@pytest.mark.parametrize(
+    "vi_path",
+    CORPUS_VIS,
+    ids=[p.relative_to(SAMPLES_ROOT).as_posix() for p in CORPUS_VIS],
+)
 def test_corpus_renders_without_exceptions(vi_path: Path):
     loaded = _load_graph(vi_path)
     if loaded is None:
