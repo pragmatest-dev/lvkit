@@ -10,6 +10,7 @@ from typing import NamedTuple, NoReturn
 from lvkit.conversion_gap import ConversionGap
 from lvkit.graph.models import PrimitiveNode
 from lvkit.graph.terminal_layout import lay_out_node
+from lvkit.graph.typed_default import typed_default
 from lvkit.models import (
     ClusterField,
     LVType,
@@ -355,15 +356,25 @@ NO_ERROR = "None"
 
 
 def _catalog_default(
-    terminal: PrimitiveTerminal, resolved: ResolvedPrimitive, wired: set[int]
+    terminal: PrimitiveTerminal,
+    resolved: ResolvedPrimitive,
+    wired: set[int],
+    ctx: CodeGenContext,
+    lv_type: LVType | None,
 ) -> str | None:
     """The Python expression for what the catalog says an unwired input holds: its
-    documented value (which can depend on which other inputs are in ``wired``), or
+    documented value (which can depend on which other inputs are in ``wired``; a
+    list is a value of ``lv_type``, the type the call records for the input), or
     the expression the primitive's own generator writes for its documented
-    behaviour; None when the catalog gives neither."""
+    behaviour; None when the catalog gives neither, or a list that is no value of
+    the input's type."""
     if terminal.type == "ErrorCluster":
         return NO_ERROR
     value = default_for_wiring(terminal, wired)
+    if isinstance(value, list):
+        if typed_default(value, lv_type) is None:
+            return None
+        return ctx.default_expression(value, terminal.type, lv_type)
     if value is not None:
         return terminal_default_expression(value, terminal.type)
     if terminal.default_behavior is not None:
@@ -426,7 +437,20 @@ def _build_input_map(
         python_names = catalog_python_names(resolved.terminals)
         for rt in resolved.terminals:
             if rt.direction == TerminalDirection.INPUT:
-                default = _catalog_default(rt, resolved, wired_indices)
+                default = _catalog_default(
+                    rt,
+                    resolved,
+                    wired_indices,
+                    ctx,
+                    next(
+                        (
+                            t.lv_type
+                            for t in node.terminals
+                            if t.direction == "input" and t.index == rt.index
+                        ),
+                        None,
+                    ),
+                )
                 resolved_inputs[rt.index] = (
                     python_names.get((rt.direction, rt.index), ""),
                     default,

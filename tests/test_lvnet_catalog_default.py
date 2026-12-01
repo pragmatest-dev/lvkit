@@ -43,6 +43,7 @@ from tests.test_lvnet_identity import _assert_graph_identity
 ONE_BUTTON_DIALOG = 1340  # input 1 `button name`, default "OK"
 ARRAY_OF_STRINGS_TO_PATH = 1422  # input 1 `is_relative`, default FALSE
 NUMBER_TO_DECIMAL_STRING = 1180  # inputs 1 `width` (no padding), 2 `number`
+DELETE_FROM_ARRAY = 3912  # inputs 1 `array`, 2 `length`, 4 `index`
 STRING_SUBSET = 1503  # inputs 1 `length`, 2 `offset`, 3 `string`
 MULTIPLY = 1052  # input 2 `x`: NI states no default
 
@@ -78,9 +79,27 @@ def test_a_value_that_is_not_of_the_inputs_type_is_reported_and_shown_bare(
 
 
 def test_a_documented_behaviour_is_shown_in_parentheses(tmp_path: Path) -> None:
+    node = primitive(10, STRING_SUBSET, [(1, I32), (2, I32), (3, STR)], out_type=STR)
+    views = _views(tmp_path, node)
+    assert " default (rest)\n" in views.lvnet + "\n"
+    _round_trips(views)
+
+
+def test_an_unwired_width_without_padding_is_the_value_zero(tmp_path: Path) -> None:
     node = primitive(10, NUMBER_TO_DECIMAL_STRING, [(1, I32), (2, I32)], out_type=STR)
     views = _views(tmp_path, node)
-    assert " default (no padding)\n" in views.lvnet + "\n"
+    width = next(ln for ln in views.lvnet.splitlines() if "in   width" in ln)
+    assert width.endswith(": I32    default 0")
+    assert "(no padding)" not in views.lvnet
+    _round_trips(views)
+
+
+def test_an_unwired_delete_length_is_the_value_one(tmp_path: Path) -> None:
+    node = primitive(10, DELETE_FROM_ARRAY, [(1, I32), (2, I32)], out_type=I32)
+    views = _views(tmp_path, node)
+    length = next(ln for ln in views.lvnet.splitlines() if "in   length" in ln)
+    assert length.endswith(": I32 default 1")
+    assert "(one element)" not in views.lvnet
     _round_trips(views)
 
 
@@ -91,7 +110,7 @@ def test_an_input_nothing_documents_is_the_bare_default(tmp_path: Path) -> None:
     _round_trips(views)
 
 
-def test_a_behaviour_the_function_writes_is_executed(tmp_path: Path) -> None:
+def test_an_unwired_width_pads_nothing_in_the_executed_code(tmp_path: Path) -> None:
     """Number To Decimal String with `width` unwired pads nothing."""
     (tmp_path / "T_FPHb.xml").write_text(
         front_panel_xml({}, {30: "result"}, pane={0: 30}),
@@ -236,9 +255,7 @@ NI_DOCUMENTED_DEFAULTS = [
     pytest.param(1183, 1, True, None, id="Number To Engineering String decimal"),
     pytest.param(1183, 2, 6, None, id="Number To Engineering String precision"),
     pytest.param(2044, 3, None, DefaultBehavior.REST, id="Array Subset (2044) length"),
-    pytest.param(
-        3912, 2, None, DefaultBehavior.ONE_ELEMENT, id="Delete From Array (3912) length"
-    ),
+    pytest.param(3912, 2, 1, None, id="Delete From Array (3912) length"),
     pytest.param(
         3912, 4, None, DefaultBehavior.LAST_ELEMENT, id="Delete From Array (3912) index"
     ),
@@ -249,12 +266,8 @@ NI_DOCUMENTED_DEFAULTS = [
     pytest.param(1506, 2, 6, None, id="Number To Fractional String precision"),
     pytest.param(1187, 2, True, None, id="Fract/Exp String To Number decimal"),
     pytest.param(1187, 3, 0.0, None, id="Fract/Exp String To Number default"),
-    pytest.param(
-        1505, 3, None, DefaultBehavior.NO_PADDING, id="Number To Exponential width"
-    ),
-    pytest.param(
-        1506, 3, None, DefaultBehavior.NO_PADDING, id="Number To Fractional width"
-    ),
+    pytest.param(1505, 3, 0, None, id="Number To Exponential width"),
+    pytest.param(1506, 3, 0, None, id="Number To Fractional width"),
     pytest.param(9111, 2, -1, None, id="Enqueue Element timeout"),
     pytest.param(9129, 2, -1, None, id="Enqueue Element At Opposite End timeout"),
     pytest.param(9113, 2, -1, None, id="Dequeue Element timeout"),

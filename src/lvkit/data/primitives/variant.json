@@ -170,7 +170,7 @@
           "direction": "input",
           "name": "default value (empty Variant)",
           "type": "polymorphic",
-          "default_behavior": "empty variant"
+          "default": []
         },
         {
           "index": 6,

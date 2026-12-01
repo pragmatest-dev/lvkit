@@ -179,13 +179,10 @@ def delete_from_array(
     }
 
 
-# Unwired, ``length`` deletes one element and ``index`` starts ``length`` elements
-# from the end of the array (``in_1``), at least at the first element: the last
-# ``length`` elements go, all of them when ``length`` exceeds the array.
+# Unwired, ``index`` starts ``length`` elements from the end of the array
+# (``in_1``), at least at the first element: the last ``length`` elements go, all
+# of them when ``length`` exceeds the array.
 register_op_behaviors(
     "DELETE_FROM_ARRAY",
-    {
-        DefaultBehavior.ONE_ELEMENT: "1",
-        DefaultBehavior.LAST_ELEMENT: "max(len(in_1) - in_2, 0)",
-    },
+    {DefaultBehavior.LAST_ELEMENT: "max(len(in_1) - in_2, 0)"},
 )

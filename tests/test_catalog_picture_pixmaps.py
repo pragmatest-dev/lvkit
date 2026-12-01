@@ -15,8 +15,11 @@ from tests.vilib_caller import BOOL, I32, PATH, STRING, run_catalog_call
 PIL_Image = pytest.importorskip("PIL.Image")
 
 PICTURE = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="Picture")
-CLUSTER = LVType(kind=LVTypeKind.CLUSTER, fields=[ClusterField(name="a", type=I32)])
-ARRAY = LVType(kind=LVTypeKind.ARRAY)
+CLUSTER = LVType(
+    kind=LVTypeKind.CLUSTER,
+    fields=[ClusterField(name="a", type=I32), ClusterField(name="b", type=I32)],
+)
+ARRAY = LVType(kind=LVTypeKind.ARRAY, element_type=I32, dimensions=1)
 ERROR = LVType(
     kind=LVTypeKind.CLUSTER,
     fields=[

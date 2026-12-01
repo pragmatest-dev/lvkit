@@ -49,7 +49,7 @@ PRIMITIVE_DEFAULTS = [
     ("8100", "UTC format", False),
     ("8100", "seconds (now)", DefaultBehavior("current date and time")),
     ("8100", "time format string (%c)", "%c"),
-    ("8051", "count (1)", DefaultBehavior("one element")),
+    ("8051", "count (1)", 1),
     ("8051", "file (use dialog)", DefaultBehavior("file dialog")),
     ("8070", "file (use dialog)", DefaultBehavior("file dialog")),
     ("8078", "file (use dialog)", DefaultBehavior("file dialog")),

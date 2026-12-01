@@ -20,7 +20,7 @@ from ..models import LVType, LVTypeKind
 
 # A string leaf is the text's ``repr``; a Path control's default is the absolute
 # path with no component.
-_DEFAULT_PATH = 'Path("/")'
+DEFAULT_PATH_TEXT = 'Path("/")'
 
 
 def holds_default_value(value: object, lv_type: LVType | None) -> bool:
@@ -60,4 +60,4 @@ def _scalar_is_default(text: str, underlying: str) -> bool:
             return False
     if is_string_type_name(underlying):
         return text == "''"
-    return underlying == "Path" and text == _DEFAULT_PATH
+    return underlying == "Path" and text == DEFAULT_PATH_TEXT

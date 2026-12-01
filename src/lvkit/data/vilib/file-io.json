@@ -9373,7 +9373,7 @@
           "enum_values": null,
           "python_param": "default_value",
           "description": "Returned when the file, section or key is missing; unwired, an empty array.",
-          "default_behavior": "empty array"
+          "default": []
         },
         {
           "name": "key",
