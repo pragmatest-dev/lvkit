@@ -3,6 +3,8 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **Two lvkit processes indexing one project wait for each other instead of failing** — a write to the index waits up to 60 s for another's write (it failed with "database is locked" after SQLite's 5 s when a large save ran long on a busy machine).
+- **Generate User-Defined Trace Event generates Python** — a debug log record on the module's logger (the trace string is the message, the trace integer the record's `trace_integer_value`, 0 when unwired, NI gives no default), which shows only when logging is turned on, as the event shows only while a Desktop Execution Trace Toolkit session runs; Actor Framework's debug tracing generates. Its documentation link points at NI's trace toolkit reference, where the page is.
 - **`render` and `diff` take `-o -` to write the page to stdout** — the page alone, with no "Rendered"/"Wrote" line, byte-equal to what `-o FILE` writes.
 - **A case structure's dithered border is one SVG pattern per strip, not one rectangle per pixel** — JKI's `TestCase/run.vi` page went from 4.5 MB to 0.41 MB and the Graphical Test Runner Main UI's from 18.6 MB to 2.8 MB; the checker looks the same and still follows the light/dark toggle.
 - **An MCP call that cannot finish is stopped and reported, and the server can always exit** — every tool runs its work in one long-lived worker process; a call past its time limit (the tool's new `timeout` argument in seconds, else the environment variable `LVKIT_MCP_TIMEOUT_S`, default 120, 0 = none) kills the worker and answers with `status` Stopped and a `time limit` problem naming the VI, what was being done and how long it ran, and the next call works; closing the client's connection kills a busy worker, so no process is left running.
