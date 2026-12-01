@@ -107,6 +107,8 @@ from .lvnet_grammar import (
     _LVNET_TERMINAL_SEP,
     _LVNET_TUNNEL_MODE_WORD,
     _LVNET_TYPE_SEP,
+    _LVNET_UNWIRED_KEYWORD,
+    _LVNET_UNWIRED_NOTE_PREFIX,
     lvnet_id_suffix,
 )
 from .lvnet_parse import (
@@ -710,7 +712,11 @@ def _reconstruct_instance(
                 default = None
             elif t.default is not None:
                 net = None
-                literal = "?" if t.default == _LVNET_DEFAULT_KEYWORD else t.default
+                literal = (
+                    "?"
+                    if t.default == _LVNET_UNWIRED_KEYWORD
+                    else t.default[len(_LVNET_UNWIRED_NOTE_PREFIX) :]
+                )
                 default = DefaultValue(literal=literal, type_descriptor=t.type)
             else:
                 raise LvnetReconstructError(

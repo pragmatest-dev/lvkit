@@ -111,13 +111,18 @@ _LVNET_SEQUENCE_LOCAL_UNREADABLE = "sequence local unreadable"
 # a ``uses :`` ``assembly`` entry for a .NET assembly link record that could not be
 # read, a ``shared-variable`` header whose library link could not be read.
 _LVNET_UNREADABLE_MARK = "unreadable"
-_LVNET_DEFAULT_KEYWORD = "default"  # the §4 unwired-default keyword
+_LVNET_DEFAULT_KEYWORD = "default"  # the §4 non-empty-value keyword
+_LVNET_UNWIRED_KEYWORD = "unwired"  # the §4 not-connected keyword
+# What introduces the value of an unwired input that is not the empty value.
+_LVNET_UNWIRED_NOTE_PREFIX = f"{_LVNET_UNWIRED_KEYWORD} ; {_LVNET_DEFAULT_KEYWORD} "
+# A named type's value with every field at its default: ``Type()`` (§4).
+_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX = "()"
 # The words a front-panel control name must not spell BARE (§4): each reads as
 # a literal or reserved form wherever a net name is read -- a Boolean literal,
 # the Not-a-Path literal, the unwired-driver mark, the unwired-default
 # keyword.
 _LVNET_RESERVED_CONTROL_NAMES = frozenset(
-    {"True", "False", "NotAPath", "default", "?"}
+    {"True", "False", "NotAPath", "default", "unwired", "?"}
 )
 # A control whose terminal sits inside a structure is read there: ``read <Control>``.
 _LVNET_READ_KEYWORD = "read"

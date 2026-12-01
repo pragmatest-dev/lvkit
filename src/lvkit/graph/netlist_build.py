@@ -221,7 +221,9 @@ def _default_literal(lv_type: LVType | None) -> str:
 
 def _type_default(lv_type: LVType | None) -> DefaultValue:
     label = lv_type.type_descriptor() if lv_type is not None else "?"
-    return DefaultValue(literal=_default_literal(lv_type), type_descriptor=label)
+    return DefaultValue(
+        literal=_default_literal(lv_type), type_descriptor=label, empty=True
+    )
 
 
 def _term_ref(

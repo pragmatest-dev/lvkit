@@ -37,7 +37,6 @@ from .lvnet_drives import (
     loop_condition_drives,
     loop_count_drives,
     structure_input_drives,
-    written_in_full,
 )
 from .lvnet_grammar import (
     _BLOCK_DIAGRAM_HEADER_LINE,
@@ -47,6 +46,7 @@ from .lvnet_grammar import (
     _LVNET_CAPTION_HIDDEN_KEYWORD,
     _LVNET_CAPTION_KEYWORD,
     _LVNET_CLUSTER_OPEN,
+    _LVNET_DEFAULT_CONSTRUCTOR_SUFFIX,
     _LVNET_DEFAULT_KEYWORD,
     _LVNET_DEFAULT_PAREN_PREFIX,
     _LVNET_DEP_FOUND_OPEN,
@@ -83,6 +83,7 @@ from .lvnet_grammar import (
     _LVNET_TYPE_SEP,
     _LVNET_TYPEDEF_NAV_PREFIX,
     _LVNET_UNREADABLE_MARK,
+    _LVNET_UNWIRED_KEYWORD,
     _TYPES_HEADER_LINE,
     _USES_HEADER_LINE,
     _lvnet_tunnel_mode_word,
@@ -124,6 +125,7 @@ from .netlist_models import (
     ReferenceTarget,
 )
 from .selector_text import quote_selector_value
+from .typed_default import is_empty_default
 
 # ============================================================
 # render_lvnet -- the lvnet surface (docs/_internal/design/netlist-language.md)
@@ -242,21 +244,17 @@ def _lvnet_default_token(dv: DefaultValue) -> str:
     return f"{_LVNET_DEFAULT_PAREN_PREFIX}{dv.type_descriptor})"
 
 
-def _lvnet_default_trailing(dv: DefaultValue) -> str:
-    """The ``default <value>`` TRAILING text for a terminal LINE specifically
-    (lvnet §4, revised this pass) -- distinct from ``_lvnet_default_token``
-    above, which is the DRIVE-POSITION form (``_render_lvnet_source``, e.g.
-    ``case_42::out2 = (default TestSuite.lvclass)``) and keeps naming the type
-    there, since a drive position has no ``: <Type>`` column of its own to
-    read it from. A terminal line ALREADY has that column -- so when the
-    default has NO literal value (``dv.literal == "?"``, a class/refnum
-    reference), this renders the bare word ``default`` alone (the type is
-    right there on the same line); when it DOES have a literal, unchanged:
-    ``default <literal>`` (``default ""``, ``default 0``).
-    """
-    if dv.literal == "?":
-        return _LVNET_DEFAULT_KEYWORD
-    return f"{_LVNET_DEFAULT_KEYWORD} {dv.literal}"
+def lvnet_unwired_trailing(dv: DefaultValue) -> str:
+    """The trailing text of an unwired input line (lvnet §4): ``unwired`` alone
+    when the input holds the type's empty value or no value is known, else
+    ``unwired ; default <value>`` (the value, or a documented behaviour in
+    parentheses)."""
+    if dv.literal == "?" or dv.empty:
+        return _LVNET_UNWIRED_KEYWORD
+    return (
+        f"{_LVNET_UNWIRED_KEYWORD}{_LVNET_ANNOTATION_SEP}"
+        f"{_LVNET_DEFAULT_KEYWORD} {dv.literal}"
+    )
 
 
 def _lvnet_type_label(type_str: str, lv_type: LVType | None) -> str:
@@ -1019,7 +1017,7 @@ def _render_lvnet_source(source: NetRef | DefaultValue, handles: _LvnetHandles) 
         )
         return lvnet_control_name_token(source.bare) + lvnet_id_suffix(uid)
     if source.default_type is not None and not handles.show_ids:
-        return f"{_LVNET_DEFAULT_PAREN_PREFIX}{source.default_type})"
+        return f"{source.default_type}{_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX}"
     literal = source.lvnet_value if source.lvnet_value is not None else source.bare
     return lvnet_net_separator(literal)
 
@@ -1127,7 +1125,7 @@ def _render_lvnet_instance(
                 trailing += f"{_LVNET_ANNOTATION_SEP}inverted"
         else:
             assert b.default is not None
-            trailing = _lvnet_default_trailing(b.default)
+            trailing = lvnet_unwired_trailing(b.default)
         type_label = _lvnet_type_label(b.type, b.lv_type)
         entries.append(_TermLine("in ", b.terminal, type_label, trailing))
     for o in sorted(instance.outputs, key=lambda o: o.pane_rank):
@@ -1195,7 +1193,7 @@ def _render_lvnet_global_variable(
     if instance.access == "write":
         binding = instance.inputs[0]
         if binding.net is not None:
-            source_str = _render_lvnet_source(written_in_full(binding.net), handles)
+            source_str = _render_lvnet_source(binding.net, handles)
         else:
             assert binding.default is not None
             source_str = _lvnet_default_token(binding.default)
@@ -1235,7 +1233,7 @@ def _render_lvnet_local_variable(
     if instance.inputs:
         binding = instance.inputs[0]
         if binding.net is not None:
-            source_str = _render_lvnet_source(written_in_full(binding.net), handles)
+            source_str = _render_lvnet_source(binding.net, handles)
         else:
             assert binding.default is not None
             source_str = _lvnet_default_token(binding.default)
@@ -1305,7 +1303,7 @@ def _render_lvnet_constant(
     if not handles.show_ids:
         type_label = const.terse_type or const.type
         if const.default_type is not None:
-            value = f"{_LVNET_DEFAULT_PAREN_PREFIX}{const.default_type})"
+            value = f"{const.default_type}{_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX}"
     lines.append(
         f"{indent}constant {handle}{_LVNET_TYPE_SEP}{type_label}"
         f"{_LVNET_DRIVER_OP}{value}"
@@ -1390,7 +1388,7 @@ def _render_lvnet_loop_scope(
                 lines.append(f"{kv_indent}each{_LVNET_DRIVER_OP}{recur_str}")
         elif isinstance(merge, EtaMerge):
             mode_word = _lvnet_tunnel_mode_word(merge.mode)
-            value_str = _render_lvnet_source(written_in_full(merge.value), handles)
+            value_str = _render_lvnet_source(merge.value, handles)
             net = lvnet_net_separator(merge.net)
             header = f"{body_indent}tunnel {net}{_LVNET_TYPE_SEP}{mode_word}"
             if not merge.conditional:
@@ -1822,6 +1820,8 @@ def _lvnet_name_reads_as_literal(name: str) -> bool:
         return True
     if name.startswith(_LVNET_RESERVED_CONTROL_PREFIXES):
         return True
+    if name.endswith(_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX):
+        return True
     if _LVNET_NUMBER_ITEM_RE.match(name):
         return True
     if _LVNET_TERMINAL_SEP in name:
@@ -1876,6 +1876,12 @@ def _lvnet_const_value_str(c: Constant) -> str:
     else:
         return lvnet_value_token(string_text_of_literal(c.value, c.lv_type), c.lv_type)
     return text + lvnet_item_suffix(c.lv_type, c.value)
+
+
+def pane_default_is_written(default: ScalarValue, lv_type: LVType | None) -> bool:
+    """Whether a front-panel control's saved default is written: only a value that
+    is not the type's empty value."""
+    return default is not None and not is_empty_default(default, lv_type)
 
 
 def lvnet_item_suffix(lv_type: LVType | None, value: ScalarValue) -> str:
@@ -1951,7 +1957,7 @@ def _lvnet_boundary_trailing(
             parts.append(_LVNET_STARTS_ENABLE_WORDS[pane.enable_state])
         if pane.mechanical_action in _LVNET_MECH_ACTION_WORDS:
             parts.append(_LVNET_MECH_ACTION_WORDS[pane.mechanical_action])
-        if pane.default is not None:
+        if pane_default_is_written(pane.default, pane.lv_type):
             parts.append(
                 f"{_LVNET_DEFAULT_KEYWORD} "
                 f"{lvnet_value_token(pane.default, pane.lv_type)}"

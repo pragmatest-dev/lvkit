@@ -576,11 +576,11 @@ vi Stopper.vi :
   block-diagram :
     function Create_User_Event_114 : Create User Event
       in   user event datatype : TF                    = False
-      in   error in (no error) : Error                 default
+      in   error in (no error) : Error                 unwired
       out  user event          : User Event refnum{TF}
       out  error out           : Error
     function Reg_Events_128 : Reg Events
-      in   event registration refnum : Event Registration refnum{User Event refnum{TF}} default
+      in   event registration refnum : Event Registration refnum{User Event refnum{TF}} unwired
       in   error in (no error)       : Error                 = Create_User_Event_114::error out
       in   event source              : User Event refnum{TF} = Create_User_Event_114::user event
       out  event registration refnum : Event Registration refnum{User Event refnum{TF}}
@@ -597,12 +597,12 @@ vi Stopper.vi :
         event_158::dynamic = Reg_Events_128::event registration refnum
         frame "[0] Timeout" :
           function Event_Data_Node_175 : Event Data Node
-            in   0 : Cluster{ Source : U32, Type : U32, Time : U32 } default
+            in   0 : Cluster{ Source : U32, Type : U32, Time : U32 } unwired
           Timed Out = True
           event_158::out0 = True
         frame "[1] <Stop>: User Event" :
           function Event_Data_Node_178 : Event Data Node
-            in   0    : Cluster{ Source : U32, Type : U32, Time : U32, UsrEvtRef : User Event refnum, Stop : TF } default
+            in   0    : Cluster{ Source : U32, Type : U32, Time : U32, UsrEvtRef : User Event refnum, Stop : TF } unwired
             out  Stop : TF
           Stop Seen = Event_Data_Node_178::Stop
           event_158::out0 = True

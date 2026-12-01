@@ -87,6 +87,8 @@ from .lvnet_grammar import (
     _LVNET_TYPE_SEP,
     _LVNET_TYPEDEF_NAV_PREFIX,
     _LVNET_UNREADABLE_MARK,
+    _LVNET_UNWIRED_KEYWORD,
+    _LVNET_UNWIRED_NOTE_PREFIX,
     _TYPES_HEADER_LINE,
     _USES_HEADER_LINE,
     LVNET_SETTINGS_BY_KEYWORD,
@@ -139,7 +141,6 @@ from .render_lvnet import (
     _lvnet_case_header,
     _lvnet_component,
     _lvnet_default_token,
-    _lvnet_default_trailing,
     _lvnet_loop_keyword,
     _lvnet_requirement_trailing,
     _LvnetHandles,
@@ -147,6 +148,8 @@ from .render_lvnet import (
     lvnet_item_suffix,
     lvnet_reference_target_token,
     lvnet_source_text,
+    lvnet_unwired_trailing,
+    pane_default_is_written,
 )
 from .selector_text import RANGE_SEPARATOR, StringRangeText
 
@@ -557,9 +560,20 @@ def _split_node_terminal_tail(
     driver: str | None = None
     default: str | None = None
     eq_pos = _find_top_level_sep(text, _LVNET_DRIVER_OP)
-    default_sep = f" {_LVNET_DEFAULT_KEYWORD}"
-    def_pos = _find_top_level_sep(text, default_sep)
-    if eq_pos != -1:
+    unwired_sep = f" {_LVNET_UNWIRED_KEYWORD}"
+    un_pos = _find_top_level_sep(text, unwired_sep)
+    if un_pos != -1 and (eq_pos == -1 or un_pos < eq_pos):
+        type_str = _collapse_padding(text[:un_pos])
+        default = text[un_pos + 1 :]
+        if default != _LVNET_UNWIRED_KEYWORD and not default.startswith(
+            _LVNET_UNWIRED_NOTE_PREFIX
+        ):
+            raise LvnetParseError(
+                f"line {line_no}: after 'unwired' only '; default <value>' may "
+                f"follow: {line!r}"
+            )
+        _validate_if_quoted(default[len(_LVNET_UNWIRED_NOTE_PREFIX) :], line_no)
+    elif eq_pos != -1:
         # The type before the operator loses the column-ALIGNMENT padding
         # ``_render_term_group`` inserts (``_collapse_padding``; a quoted name
         # in it keeps its spaces); the driver value after it is raw.
@@ -568,20 +582,12 @@ def _split_node_terminal_tail(
         if not driver:
             raise LvnetParseError(f"line {line_no}: '=' with no driver value: {line!r}")
         _validate_if_quoted(driver, line_no)
-    elif def_pos != -1:
-        type_str = _collapse_padding(text[:def_pos])
-        rest = text[def_pos + 1 :]  # drop the single separating space
-        if rest == _LVNET_DEFAULT_KEYWORD:
-            default = _LVNET_DEFAULT_KEYWORD
-        else:
-            default = rest[len(_LVNET_DEFAULT_KEYWORD) + 1 :]
-            _validate_if_quoted(default, line_no)
     else:
         type_str = _collapse_padding(text)
 
     if not type_str:
         raise LvnetParseError(
-            f"line {line_no}: empty type after stripping '='/'default': {line!r}"
+            f"line {line_no}: empty type after stripping '='/'unwired': {line!r}"
         )
     return type_str, driver, default, inverted
 
@@ -595,8 +601,9 @@ def _split_node_terminal_tail(
 class ParsedTerminalLine:
     """One ``in ``/``out`` terminal line inside a node's own block (§3, the
     node-call form): ``name : type`` plus EXACTLY one of ``driver``
-    (`` = <net-or-literal>``) or ``default`` (unwired), or neither for an
-    OUTPUT line. ``inverted`` is the §6 `` ; inverted`` annotation.
+    (`` = <net-or-literal>``) or ``default`` (the unwired clause as written:
+    ``unwired`` or ``unwired ; default <value>``), or neither for an OUTPUT
+    line. ``inverted`` is the §6 `` ; inverted`` annotation.
     """
 
     name: str
@@ -2559,7 +2566,7 @@ def _module_default_token(
     when the pane genuinely has no default recorded, else the exact literal
     text ``render_lvnet`` now emits for it (Gap #1, closed: see
     ``lvnet_literal_token`` in ``netlist.py``)."""
-    if default is None:
+    if not pane_default_is_written(default, lv_type):
         return None
     return lvnet_value_token(default, lv_type) + lvnet_item_suffix(lv_type, default)
 
@@ -2720,17 +2727,6 @@ def _dependency_interface_signature(
     )
 
 
-def _strip_default_prefix(rendered: str) -> str:
-    """``_lvnet_default_trailing``'s rendered text (``"default"`` or
-    ``"default <literal>"``) -> just the value-side token this parser's
-    ``ParsedTerminalLine.default`` carries (``"default"`` or ``"<literal>"``
-    -- the word itself is not repeated, matching how the boundary side
-    already represents this)."""
-    if rendered == _LVNET_DEFAULT_KEYWORD:
-        return rendered
-    return rendered[len(_LVNET_DEFAULT_KEYWORD) + 1 :]
-
-
 def _module_terminal_tuple(
     instance: NetlistInstance, handles: _LvnetHandles, ambiguous: frozenset[str]
 ) -> tuple[tuple[str, str, TypeShape, str | None, str | None, bool], ...]:
@@ -2749,7 +2745,7 @@ def _module_terminal_tuple(
         else:
             assert b.default is not None
             driver = None
-            default = _strip_default_prefix(_lvnet_default_trailing(b.default))
+            default = lvnet_unwired_trailing(b.default)
         entries.append(("in", b.terminal, type_shape, driver, default, b.inverted))
     for o in sorted(instance.outputs, key=lambda o: o.pane_rank):
         if is_dead_slot(o.type, o.read):

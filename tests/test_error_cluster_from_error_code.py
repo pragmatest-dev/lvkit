@@ -116,9 +116,9 @@ def test_the_call_terminal_list(tmp_path: Path) -> None:
     ]
     assert "Error Cluster From Error Code.vi" in describe_vi(graph, vi_name)
     text = render_lvnet(build_netlist_from_graph(graph, vi_name), verbose=True)
-    assert "in   is warning? (False)      : TF      default False" in text
-    assert "in   show call chain? (False) : TF      default False" in text
-    assert "in   error in (no error)      : cluster default" in text
-    assert 'in   error message ("")       : String  default ""' in text
-    assert "in   error code (0)           : I32     default 0" in text
+    assert "in   is warning? (False)      : TF      unwired" in text
+    assert "in   show call chain? (False) : TF      unwired" in text
+    assert "in   error in (no error)      : cluster unwired" in text
+    assert 'in   error message ("")       : String  unwired' in text
+    assert "in   error code (0)           : I32     unwired" in text
     assert "out  error out                : cluster" in text

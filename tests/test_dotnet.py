@@ -327,7 +327,7 @@ def test_a_dotnet_array_terminal_reads_like_a_dotnet_refnum(tmp_path: Path) -> N
     text = render_lvnet(build_netlist_from_graph(graph, vi), display_name="DotNet.vi")
     assert (
         "    function Call_Library_10 : Call Library\n"
-        "      in   error info : .NET refnum{MccDaq.ErrorInfo} default\n"
+        "      in   error info : .NET refnum{MccDaq.ErrorInfo} unwired\n"
         "      out  inventory  : .NET refnum{MccDaq.DaqDeviceDescriptor[]}\n"
         "      out  counts     : [I32]"
     ) in text

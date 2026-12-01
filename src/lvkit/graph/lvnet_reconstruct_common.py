@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from ..models import LVType, ScalarValue
 from ..path_value import is_path_text
 from .lvnet_grammar import (
+    _LVNET_DEFAULT_CONSTRUCTOR_SUFFIX,
     _LVNET_DEFAULT_PAREN_PREFIX,
     _LVNET_NUMBER_ITEM_RE,
     _LVNET_STRUCTURE_NET_TEXT_RE,
@@ -184,6 +185,20 @@ def parse_source_token(
         return NetRef(
             node=None, terminal="", occurrence=None, bare=text, lvnet_value=text
         )
+    if (
+        text.endswith(_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX)
+        and len(text) > len(_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX)
+        and _LVNET_TERMINAL_SEP not in text
+    ):
+        # A named type's value with every field at its default (``Type()``).
+        return NetRef(
+            node=None,
+            terminal="",
+            occurrence=None,
+            bare=text,
+            lvnet_value=text,
+            default_type=text[: -len(_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX)],
+        )
     if _LVNET_TERMINAL_SEP in text:
         handle_part, _, terminal = text.partition(_LVNET_TERMINAL_SEP)
         if terminal.startswith('"'):
@@ -226,17 +241,11 @@ def parse_source_token(
 def require_netref(source: NetRef | DefaultValue) -> NetRef:
     """``source`` as a net reference, for a position that can only hold a wire or a
     constant (an input terminal's ``=``, a loop count, a shift register's ``init``).
-    A ``(default <Type>)`` there is a constant holding that named type's default
-    value, the way terse lvnet writes it; it reads back as that constant."""
+    An unwired tunnel there is an error."""
     if isinstance(source, DefaultValue):
-        text = f"{_LVNET_DEFAULT_PAREN_PREFIX}{source.type_descriptor})"
-        return NetRef(
-            node=None,
-            terminal="",
-            occurrence=None,
-            bare=text,
-            lvnet_value=text,
-            default_type=source.type_descriptor,
+        raise LvnetReconstructError(
+            f"an unwired {source.type_descriptor!r} stands where only a wire or a "
+            f"constant can"
         )
     return source
 

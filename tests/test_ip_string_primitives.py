@@ -104,10 +104,10 @@ def test_lvnet_wires_the_address_into_ip_to_string(tmp_path: Path) -> None:
     text = render_lvnet(build_netlist_from_graph(graph, vi_name))
     assert text.endswith(
         "    function String_To_IP_10 : String To IP\n"
-        "      in   name        : ? default\n"
+        "      in   name        : ? unwired\n"
         "      out  net address : ?\n"
         "    function IP_To_String_20 : IP To String\n"
-        "      in   dot notation? (F) : ? default\n"
+        "      in   dot notation? (F) : ? unwired\n"
         "      in   net address       : ? = String_To_IP_10::net address\n"
         "      out  name              : ?"
     )

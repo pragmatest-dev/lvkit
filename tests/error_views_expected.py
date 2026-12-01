@@ -190,7 +190,7 @@ Get File Size [prim 8063]""",
       out  r         : I32
       out  error out : Error
     subVI Clear_Errors_138 : Clear Errors.vi
-      in   specific error code to clear (0: all) : I32   default 0
+      in   specific error code to clear (0: all) : I32   unwired
       in   error in (no error)     : Error = Step_A_120::error out
       out  specific error cleared? : TF
       out  error out               : Error
@@ -219,7 +219,7 @@ Get File Size [prim 8063]""",
       out  r         : I32
       out  error out : Error
     subVI Clear_Errors_138 : Clear Errors.vi
-      in   specific error code to clear (0: all) : I32   default 0
+      in   specific error code to clear (0: all) : I32   unwired
       in   error in (no error)     : Error = Step_A_120::error out
       out  specific error cleared? : TF
       out  error out               : Error
@@ -510,11 +510,11 @@ Case Structure (2 frames)
     out  error out : Error recommended @1
   block-diagram :
     subVI Error_Cluster_From_Error_Code_118 : Error Cluster From Error Code.vi
-      in   is warning? (False)      : TF     default False
-      in   show call chain? (False) : TF     default False
-      in   error message ("")       : String default ""
+      in   is warning? (False)      : TF     unwired
+      in   show call chain? (False) : TF     unwired
+      in   error message ("")       : String unwired
       in   error code (0)           : I32    = code
-      in   error in (no error)      : Error  default
+      in   error in (no error)      : Error  unwired
       out  error out                : Error
     error out = Error_Cluster_From_Error_Code_118::error out""",
         "terse": r"""vi Err.vi :
@@ -526,11 +526,11 @@ Case Structure (2 frames)
     out  error out : Error @1
   block-diagram :
     subVI Error_Cluster_From_Error_Code_118 : Error Cluster From Error Code.vi
-      in   is warning? (False)      : TF     default False
-      in   show call chain? (False) : TF     default False
-      in   error message ("")       : String default ""
+      in   is warning? (False)      : TF     unwired
+      in   show call chain? (False) : TF     unwired
+      in   error message ("")       : String unwired
       in   error code (0)           : I32    = code
-      in   error in (no error)      : Error  default
+      in   error in (no error)      : Error  unwired
       out  error out                : Error
     error out = Error_Cluster_From_Error_Code_118::error out""",
         "describe": r"""# Err.vi
@@ -564,10 +564,10 @@ Error Cluster From Error Code.vi""",
   block-diagram :
     subVI Error_Cluster_From_Error_Code_118 : Error Cluster From Error Code.vi
       in   is warning? (False)      : TF     = True
-      in   show call chain? (False) : TF     default False
-      in   error message ("")       : String default ""
+      in   show call chain? (False) : TF     unwired
+      in   error message ("")       : String unwired
       in   error code (0)           : I32    = code
-      in   error in (no error)      : Error  default
+      in   error in (no error)      : Error  unwired
       out  error out                : Error
     error out = Error_Cluster_From_Error_Code_118::error out""",
         "terse": r"""vi Err.vi :
@@ -580,10 +580,10 @@ Error Cluster From Error Code.vi""",
   block-diagram :
     subVI Error_Cluster_From_Error_Code_118 : Error Cluster From Error Code.vi
       in   is warning? (False)      : TF     = True
-      in   show call chain? (False) : TF     default False
-      in   error message ("")       : String default ""
+      in   show call chain? (False) : TF     unwired
+      in   error message ("")       : String unwired
       in   error code (0)           : I32    = code
-      in   error in (no error)      : Error  default
+      in   error in (no error)      : Error  unwired
       out  error out                : Error
     error out = Error_Cluster_From_Error_Code_118::error out""",
         "describe": r"""# Err.vi
@@ -1047,7 +1047,7 @@ Step B.vi(x, error in) -> r, error out""",
     while-loop (stop=if-true) (id 112) :
       subVI Step_A_128 : Step A.vi
         in   x         : I32   = 1
-        in   error in  : Error default
+        in   error in  : Error unwired
         out  r         : I32
         out  error out : Error
       loop_112::condition = Step_A_128::error out
@@ -1067,7 +1067,7 @@ Step B.vi(x, error in) -> r, error out""",
     while-loop (stop=if-true) :
       subVI Step_A_128 : Step A.vi
         in   x         : I32   = 1
-        in   error in  : Error default
+        in   error in  : Error unwired
         out  r         : I32
         out  error out : Error
       loop_112::condition = Step_A_128::error out
@@ -1273,9 +1273,9 @@ Open/Create/Replace File [prim 8050]""",
     out  error out : Error recommended @3
   block-diagram :
     subVI Simple_Error_Handler_130 : Simple Error Handler.vi
-      in   error code (no error:0)   : I32    default 0
-      in   error source (" ")        : String default " "
-      in   type of dialog (OK msg:1) : I32    default 1
+      in   error code (no error:0)   : I32    unwired
+      in   error source (" ")        : String unwired ; default " "
+      in   type of dialog (OK msg:1) : I32    unwired ; default 1
       in   error in (no error)       : Error  = error in
       out  error?                    : TF
       out  code out                  : I32
@@ -1296,9 +1296,9 @@ Open/Create/Replace File [prim 8050]""",
     out  error out : Error @3
   block-diagram :
     subVI Simple_Error_Handler_130 : Simple Error Handler.vi
-      in   error code (no error:0)   : I32    default 0
-      in   error source (" ")        : String default " "
-      in   type of dialog (OK msg:1) : I32    default 1
+      in   error code (no error:0)   : I32    unwired
+      in   error source (" ")        : String unwired ; default " "
+      in   type of dialog (OK msg:1) : I32    unwired ; default 1
       in   error in (no error)       : Error  = error in
       out  error?                    : TF
       out  code out                  : I32
@@ -1598,7 +1598,7 @@ Bundle/Unbundle By Name""",
       out  error out : Error
     subVI Step_B_129 : Step B.vi
       in   x         : I32   = Step_A_120::r
-      in   error in  : Error default
+      in   error in  : Error unwired
       out  r         : I32
       out  error out : Error
     result = Step_B_129::r
@@ -1621,7 +1621,7 @@ Bundle/Unbundle By Name""",
       out  error out : Error
     subVI Step_B_129 : Step B.vi
       in   x         : I32   = Step_A_120::r
-      in   error in  : Error default
+      in   error in  : Error unwired
       out  r         : I32
       out  error out : Error
     result = Step_B_129::r

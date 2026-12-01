@@ -45,7 +45,7 @@ from .lvnet_scalar import (
 from .models import AnyGraphNode, Constant, PrimitiveNode, VINode
 from .netlist_models import DefaultValue
 from .terminal_layout import LaidOutTerminal, lay_out_node
-from .typed_default import TypedDefault, default_fits, typed_default
+from .typed_default import TypedDefault, default_fits, is_empty_default, typed_default
 
 BARE = "?"
 _logger = logging.getLogger(__name__)
@@ -235,7 +235,11 @@ def instance_default(
                 label,
             )
         return bare
-    return DefaultValue(literal=shown, type_descriptor=label)
+    return DefaultValue(
+        literal=shown,
+        type_descriptor=label,
+        empty=is_empty_default(value, terminal.lv_type),
+    )
 
 
 def _structured_literal(
@@ -286,7 +290,7 @@ def _index_array_default(
     if plan is None or terminal not in plan.indices:
         return DefaultValue(literal=BARE, type_descriptor=label)
     if plan.use_of(terminal) == IndexUse.ZERO:
-        return DefaultValue(literal="0", type_descriptor=label)
+        return DefaultValue(literal="0", type_descriptor=label, empty=True)
     literal = f"({DefaultBehavior.ENTIRE_DIMENSION.value})"
     return DefaultValue(literal=literal, type_descriptor=label)
 

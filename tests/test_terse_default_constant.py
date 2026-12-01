@@ -1,5 +1,5 @@
 """Terse lvnet writes a constant of a named cluster type that holds the type's
-default value as ``(default <Type>)``, and a named type's name alone; verbose
+default value as ``<Type>()``, and a named type's name alone; verbose
 lvnet and JSON keep the full value, and both read back to the same graph: the
 constant stays a constant, an unwired terminal stays unwired (#273). One tiny
 diagram per case."""
@@ -95,9 +95,9 @@ def test_a_default_valued_named_cluster_is_shortened_in_terse(
 ) -> None:
     project.add(_vi(PAIR, DEFAULT_PAIR))
     views = project.views("Const.vi")
-    assert "    out = (default Pair)\n" in views.terse + "\n"
+    assert "    out = Pair()\n" in views.terse + "\n"
     assert f"    out = {FULL_PAIR}" in views.lvnet
-    assert "(default Pair)" not in views.lvnet
+    assert "Pair()" not in views.lvnet
     assert FULL_PAIR in json.dumps(views.json)
 
 
@@ -112,7 +112,7 @@ def test_a_value_that_is_not_the_default_or_an_anonymous_cluster_stays_full(
 ) -> None:
     project.add(_vi(type_desc, hex_value))
     views = project.views("Const.vi")
-    assert "(default" not in views.terse
+    assert "()" not in views.terse
     assert views.terse.splitlines()[-1].startswith("    out = {'code': ")
 
 
@@ -121,7 +121,7 @@ def test_a_labeled_constant_names_its_type_alone_in_terse(
 ) -> None:
     project.add(_vi(PAIR, DEFAULT_PAIR, label="Start"))
     views = project.views("Const.vi")
-    assert "constant Start_103 : Pair = (default Pair)" in views.terse
+    assert "constant Start_103 : Pair = Pair()" in views.terse
     assert f"constant Start_103 : Pair{{code, source}} = {FULL_PAIR}" in views.lvnet
 
 
@@ -155,18 +155,17 @@ def test_a_shift_register_started_from_the_default_keeps_its_constant(
     vi.wire(register.right_outer, out)
     project.add(vi)
     views = project.views("Register.vi")
-    assert "init = (default Pair)" in views.terse
-    assert "(default Pair)" not in views.lvnet
+    assert "init = Pair()" in views.terse
+    assert "Pair()" not in views.lvnet
     module = _module(project, "Register.vi")
     _assert_same_graph(module, views.terse)
     _assert_same_graph(module, views.lvnet)
 
 
-def test_an_output_tunnel_driven_by_the_default_constant_is_written_in_full(
+def test_an_output_tunnel_driven_by_the_default_constant_is_written_short(
     project: Project,  # noqa: F811
 ) -> None:
-    """``(default <Type>)`` on an output tunnel already means "unwired", so a
-    constant there is written as its value in terse too."""
+    """A constant on an output tunnel is written ``<Type>()`` in terse too."""
     vi = Vi("Tunnel.vi")
     pair = vi.add_type(PAIR)
     n = vi.control("n", I32, REQUIRED)
@@ -179,8 +178,8 @@ def test_an_output_tunnel_driven_by_the_default_constant_is_written_in_full(
     vi.wire(loop.tunnels[0].outer, out)
     project.add(vi)
     views = project.views("Tunnel.vi")
-    assert f"= {FULL_PAIR}" in views.terse
-    assert "(default Pair)" not in views.terse
+    assert "= Pair()" in views.terse
+    assert f"= {FULL_PAIR}" in views.lvnet
     module = _module(project, "Tunnel.vi")
     _assert_same_graph(module, views.terse)
     _assert_same_graph(module, views.lvnet)
@@ -232,7 +231,7 @@ def test_corpus_class_default_is_one_short_line_and_reads_back() -> None:
     module = build_netlist_from_graph(graph, key)
     terse = render_lvnet(module, display_name=path.name)
     verbose = render_lvnet(module, display_name=path.name, verbose=True)
-    assert "in   input cluster  : Item_Interface = (default Item_Interface)" in terse
+    assert "in   input cluster  : Item_Interface = Item_Interface()" in terse
     assert "= {'Init': Path(\"/\"), 'Exit': Path(\"/\")" in verbose
     assert max(len(line) for line in terse.splitlines()) < 200
     for is_verbose, text in ((True, verbose), (False, terse)):

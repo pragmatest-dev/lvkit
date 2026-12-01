@@ -501,6 +501,8 @@ class DefaultValue:
 
     literal: str
     type_descriptor: str
+    # True when ``literal`` is the type's empty value, which lvnet writes nowhere.
+    empty: bool = False
 
     def render(self) -> str:
         return f"{self.literal} ({self.type_descriptor} default)"

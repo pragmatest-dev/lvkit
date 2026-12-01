@@ -11,7 +11,6 @@ spells a source (``render_lvnet._render_lvnet_source`` bound to its handle map).
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import replace
 
 from .lvnet_grammar import (
     _LVNET_LOOP_CONDITION_TERMINAL,
@@ -35,17 +34,6 @@ from .netlist_models import (
 )
 
 SourceText = Callable[[NetRef | DefaultValue], str]
-
-
-def written_in_full(source: NetRef | DefaultValue) -> NetRef | DefaultValue:
-    """``source`` for a position where ``(default <Type>)`` already means an
-    unwired terminal (a case frame's output tunnel, a loop output tunnel, a
-    variable write): a constant there is written as its value, never in the
-    terse short form, so reading the text back cannot take it for an unwired
-    terminal."""
-    if isinstance(source, NetRef) and source.default_type is not None:
-        return replace(source, default_type=None)
-    return source
 
 
 def is_dead_slot(type_descriptor: str, wired: bool) -> bool:
@@ -123,7 +111,7 @@ def frame_drives(
                 lines.append(
                     (
                         lvnet_net_separator(merge.net),
-                        render_source(written_in_full(entry.source)),
+                        render_source(entry.source),
                     )
                 )
         elif isinstance(merge, SequenceLocalDrive | FrameOutputDrive):
