@@ -138,7 +138,7 @@ from .lvnet_reconstruct_common import (
     HandleTarget,
     LvnetReconstructError,
     check_shared_references,
-    parse_lvnet_literal,
+    parse_lvnet_value,
     parse_source_token,
     referenced_terminals,
     require_netref,
@@ -1185,6 +1185,7 @@ def _pane_terminal_of_row(
         if t.requirement is None
         else WiringRequirement(t.requirement)
     )
+    lv_type = _pane_lv_type(t.type, types_dict, memo)
     default_scalar: ScalarValue = None
     if t.default is not None:
         if t.default == _LVNET_DEFAULT_KEYWORD:
@@ -1194,7 +1195,7 @@ def _pane_terminal_of_row(
                 f"is expected to carry (only a NODE terminal line's "
                 f"default can be bare)"
             )
-        default_scalar = parse_lvnet_literal(t.default)
+        default_scalar = parse_lvnet_value(t.default, lv_type)
     return ConnectorPaneTerminal(
         name=t.name,
         type=t.type,
@@ -1202,7 +1203,7 @@ def _pane_terminal_of_row(
         index=t.index,
         wiring_requirement=requirement,
         default=default_scalar,
-        lv_type=_pane_lv_type(t.type, types_dict, memo),
+        lv_type=lv_type,
         caption=t.caption,
         caption_visible=t.caption_visible,
         starts_hidden=t.starts_hidden,

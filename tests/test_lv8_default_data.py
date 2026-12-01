@@ -47,8 +47,8 @@ def test_8_2_regex_constants_are_read() -> None:
     describe, lvnet, source, gaps = _views(_TRIM)
     assert r"String = '^[\\t\\n\\r\\s]*'" in describe
     assert r"String = '[\\t\\n\\r\\s]*$'" in describe
-    assert r"'^[\\\\t\\\\n\\\\r\\\\s]*'" in lvnet
-    assert r"'[\\\\t\\\\n\\\\r\\\\s]*$'" in lvnet
+    assert r'String = "^[\\t\\n\\r\\s]*"' in lvnet
+    assert r'String = "[\\t\\n\\r\\s]*$"' in lvnet
     assert _NOT_DECODED not in describe + lvnet
     assert source.count("re.search(") == 2
     assert gaps == []

@@ -125,7 +125,7 @@ def _cluster(items: list[Any], lv_type: LVType) -> TypedDefault | None:
         part = typed_default(given, field.type)
         if part is None:
             return None
-        shown.append(f"'{key}': {part.display}")
+        shown.append(f"{key!r}: {part.display}")
         held[key] = part.structured
     return TypedDefault("{" + ", ".join(shown) + "}", held)
 
