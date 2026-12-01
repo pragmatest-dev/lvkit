@@ -13,10 +13,11 @@ import pytest
 
 from lvkit.pipeline import generate_python
 from tests.corpus_graphs import OPENG_USERLIB
+from tests.samples import SAMPLES_ROOT
 
 pytestmark = pytest.mark.needs_samples
 
-SAMPLES = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
+SAMPLES = SAMPLES_ROOT
 MEASUREMENT_PLUGIN = SAMPLES / "measurement-plugin-labview" / "Source"
 GET_PLUGIN_PATHS = (
     MEASUREMENT_PLUGIN

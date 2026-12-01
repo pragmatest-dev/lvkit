@@ -21,10 +21,11 @@ from lvkit.graph.models import VINode
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from lvkit.parser.vi import parse_vi
 from tests.corpus_graphs import load_corpus_vi
+from tests.samples import SAMPLES_ROOT
 
 pytestmark = [pytest.mark.slow, pytest.mark.needs_samples]
 
-SAMPLES = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
+SAMPLES = SAMPLES_ROOT
 PER_REPO = 8
 
 _REPORTED = [

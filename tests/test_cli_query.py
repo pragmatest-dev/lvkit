@@ -18,6 +18,7 @@ from lvkit.cli import cmd_query
 from lvkit.index.model import OUTPUT, TerminalFact, VIFacts
 from lvkit.index.store import save as save_index
 from lvkit.models import LVTypeKind
+from tests.samples import SAMPLES_ROOT
 
 
 def _err_term(name: str) -> TerminalFact:
@@ -144,10 +145,7 @@ def test_unindexed_project_errors(tmp_path: Path, capsys: pytest.CaptureFixture[
 
 
 _TESTCASE_DIR = (
-    Path(__file__).resolve().parent.parent
-    / ".lvkit"
-    / "cache"
-    / "samples"
+    SAMPLES_ROOT
     / "JKI-VI-Tester"
     / "source"
     / "Classes"

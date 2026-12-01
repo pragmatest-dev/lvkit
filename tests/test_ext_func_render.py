@@ -11,6 +11,7 @@ import pytest
 from lvkit.graph import InMemoryVIGraph, load_vi_by_path
 from lvkit.load_mode import LoadMode
 from lvkit.render import render_vi
+from tests.samples import SAMPLES_ROOT
 
 # Node bounds (top, left, bottom, right) = (10, 20, 53, 60): 40 wide. Each row's
 # input terminal records its termBounds (top, left, bottom, right); the output
@@ -295,7 +296,7 @@ def test_wires_meet_the_node_edges_at_their_row(tmp_path: Path) -> None:
     assert ("end", (20.0, 40.0)) in ends
 
 
-_SAMPLES = Path(".lvkit/cache/samples")
+_SAMPLES = SAMPLES_ROOT
 _CORPUS_NODES = [
     pytest.param(
         _SAMPLES

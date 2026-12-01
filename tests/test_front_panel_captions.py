@@ -26,9 +26,10 @@ from lvkit.graph.netlist_models import (
 )
 from lvkit.load_mode import LoadMode
 from lvkit.models import FPTerminal, LVType, LVTypeKind
+from tests.samples import SAMPLES_ROOT
 from tests.test_lvnet_identity import _assert_graph_identity
 
-_SAMPLES = Path(".lvkit/cache/samples")
+_SAMPLES = SAMPLES_ROOT
 _JKI_SOURCE_ROOT = _SAMPLES / "JKI-VI-Tester/source"
 _MAIN_UI = (
     _JKI_SOURCE_ROOT

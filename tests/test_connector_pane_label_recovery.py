@@ -22,30 +22,23 @@ hand-built fixture):
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 from lvkit.cache_paths import LibraryRoots
 from lvkit.extractor import extract_vi_xml
 from lvkit.parser.front_panel import parse_connector_pane_labels
+from tests.samples import SAMPLES_ROOT
 
 pytestmark = pytest.mark.needs_samples
 
 _CLEAN_ROOT = (
-    Path(__file__).resolve().parent.parent
-    / ".lvkit"
-    / "cache"
-    / "samples"
+    SAMPLES_ROOT
     / "JKI-VI-Tester"
     / "source"
     / "LabVIEW Project Plugin"
 )
 _BUILT_ROOT = (
-    Path(__file__).resolve().parent.parent
-    / ".lvkit"
-    / "cache"
-    / "samples"
+    SAMPLES_ROOT
     / "JKI-VI-Tester"
     / "source"
     / "Built Project Integration"

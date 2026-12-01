@@ -9,8 +9,6 @@ position-less "a constant appeared").
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 from lvkit.graph.core import InMemoryVIGraph
@@ -23,8 +21,9 @@ from lvkit.graph.models import Constant
 from lvkit.graph.op_walk import _format_error_cluster
 from lvkit.models import LVType
 from tests.helpers import error_cluster_type, vi_key
+from tests.samples import SAMPLES_ROOT
 
-IN_VI = Path(".lvkit/cache/samples/lv-flex-channel-examples/DAQmx AO/DAQ AO.vi")
+IN_VI = SAMPLES_ROOT.joinpath("lv-flex-channel-examples/DAQmx AO/DAQ AO.vi")
 
 
 def _error_cluster_type() -> LVType:

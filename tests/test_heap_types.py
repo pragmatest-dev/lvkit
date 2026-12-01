@@ -24,6 +24,7 @@ from lvkit.parser.td_pool import TdPool, read_td_list
 from lvkit.parser.vi import _inline_dco_definitions
 from lvkit.string_literal import quote_string
 from tests.helpers import vi_key
+from tests.samples import SAMPLES_ROOT
 
 
 def _td(type_code: int, body: bytes, flags: int = 0x40) -> bytes:
@@ -194,7 +195,7 @@ def test_structure_dco_definitions_are_inlined_into_bare_references():
 
 # --- end-to-end on real LabVIEW 8.2 VIs -------------------------------------
 
-_SAMPLES = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
+_SAMPLES = SAMPLES_ROOT
 _UTIL = _SAMPLES / "JKI-VI-Tester" / "source" / "Utilities"
 _ECFEC = (
     _SAMPLES

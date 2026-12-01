@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from lvkit.parser.conp_types import ConpTerminals, decode_conp_terminals
+from tests.samples import SAMPLES_ROOT
 
 
 def _td(type_code: int, body: bytes, flags: int = 0x40) -> bytes:
@@ -168,7 +169,7 @@ def test_malformed_conp_says_why():
 
 # --- end-to-end on real LabVIEW 8.2 VIs -------------------------------------
 
-_SAMPLES = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
+_SAMPLES = SAMPLES_ROOT
 
 
 def _labels(vi_path: Path) -> set[str]:

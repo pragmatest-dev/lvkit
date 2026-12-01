@@ -15,6 +15,7 @@ from lvkit.parser.extfunc_prototype import ExtFuncParam, ParamKind
 from lvkit.parser.heap_types import decode_heap_types
 from lvkit.pipeline import generate_python
 from tests.corpus_graphs import load_corpus_vi
+from tests.samples import SAMPLES_ROOT
 from tests.test_heap_types import _dthp, _pstr, _td
 
 I16, I32, U32, VOID, STRING = 0x02, 0x03, 0x07, 0x00, 0x30
@@ -86,8 +87,8 @@ needs_samples = pytest.mark.needs_samples
 
 @needs_samples
 def test_a_labview_85_node_has_its_prototype() -> None:
-    vi = Path(
-        ".lvkit/cache/samples/picosdk-ni-labview-examples/usbpt104/"
+    vi = SAMPLES_ROOT.joinpath(
+        "picosdk-ni-labview-examples/usbpt104/"
         "usbpt104Lib/usbpt104GetValue.vi"
     )
     graph, key = load_corpus_vi(vi)
@@ -105,8 +106,8 @@ def test_a_labview_85_node_has_its_prototype() -> None:
 
 @needs_samples
 def test_a_labview_85_node_generates_ctypes_code(tmp_path: Path) -> None:
-    vi = Path(
-        ".lvkit/cache/samples/picosdk-ni-labview-examples/usbpt104/"
+    vi = SAMPLES_ROOT.joinpath(
+        "picosdk-ni-labview-examples/usbpt104/"
         "usbpt104Lib/usbpt104GetValue.vi"
     )
     result = generate_python(vi, tmp_path)

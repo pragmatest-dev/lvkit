@@ -21,9 +21,10 @@ from pathlib import Path
 import pytest
 
 from tests.helpers import progressive_closure, transitive_closure
+from tests.samples import SAMPLES_ROOT
 
-_ISSUE29 = Path("tests/corpus/issues/29/Test LVKit")
-_SAMPLES = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
+_ISSUE29 = Path(__file__).resolve().parent / "corpus/issues/29/Test LVKit"
+_SAMPLES = SAMPLES_ROOT
 
 
 def test_progressive_matches_single_pass_issue29(tmp_path: Path) -> None:

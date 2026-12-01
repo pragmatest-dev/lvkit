@@ -51,6 +51,7 @@ from lvkit.render.style import DEFAULT_THEME, coercion_key, wire_style
 from lvkit.render.wire_router import RouterConfig, WireRouter, _compress, path_d
 from tests.corpus_graphs import OPENG_USERLIB
 from tests.helpers import RENDER_SAMPLE_VI, error_cluster_type, vi_key
+from tests.samples import SAMPLES_ROOT
 
 # --------------------------------------------------------------------------- #
 # Case-selector faithful labels (#16) — pure functions over CaseFrame + LVType
@@ -1055,43 +1056,43 @@ def test_measure_text_grows_with_length_and_size():
 GROUND_TRUTH_VI = RENDER_SAMPLE_VI
 
 # A VI whose only structure is a For Loop: no case, no sequence.
-LOOP_ONLY_VI = Path(
-    ".lvkit/cache/samples/LabVIEW-OOP-Classes/DAQ/Analog Input/AI_class/utils/"
+LOOP_ONLY_VI = SAMPLES_ROOT.joinpath(
+    "LabVIEW-OOP-Classes/DAQ/Analog Input/AI_class/utils/"
     "Filter - Moving Point Average.vi"
 )
 
 # A VI with two captioned numeric constants: an I32 "Index" = 1 (decimal) and a
 # hex-format U32 = 0x02 labelled "0x02 => Open Templates for Editing…" — the
 # fixture for #59 (value + hex format) and #77 (value-box shrink + owned label).
-CONST_LABEL_VI = Path(
-    ".lvkit/cache/samples/OpenG/extracted/File Group 0/user.lib/_OpenG.lib/appcontrol/"
+CONST_LABEL_VI = SAMPLES_ROOT.joinpath(
+    "OpenG/extracted/File Group 0/user.lib/_OpenG.lib/appcontrol/"
     "appcontrol.llb/Current VIs Reference__ogtk.vi"
 )
 
 # Small, pre-verified samples covering: plain leaf VI, SubVI calls, a Case
 # structure, and a Case structure NESTED inside another structure.
-CASE_VI = Path(
-    ".lvkit/cache/samples/LabVIEW-DAQ/Fiber Photometry/TrackDroppedFrames_FP.vi"
+CASE_VI = SAMPLES_ROOT.joinpath(
+    "LabVIEW-DAQ/Fiber Photometry/TrackDroppedFrames_FP.vi"
 )  # noqa: E501
-NESTED_CASE_VI = Path(
-    ".lvkit/cache/samples/OpenG/extracted/File Group 0/user.lib/_OpenG.lib/variantconfig/"  # noqa: E501
+NESTED_CASE_VI = SAMPLES_ROOT.joinpath(
+    "OpenG/extracted/File Group 0/user.lib/_OpenG.lib/variantconfig/"  # noqa: E501
     "variantconfig.llb/Write Panel to INI__ogtk.vi"
 )
 # A case genuinely nested inside another case's frame (not just a case inside
 # a loop) — its scene has 2+ segment compound frame paths.
-NESTED_CASE_CONTENT_VI = Path(
-    ".lvkit/cache/samples/JKI-EasyXML/Source/Fast Parser/XML Loop Stack Recursion.vi"
+NESTED_CASE_CONTENT_VI = SAMPLES_ROOT.joinpath(
+    "JKI-EasyXML/Source/Fast Parser/XML Loop Stack Recursion.vi"
 )
 # Flat (film-strip) sequence with 3 side-by-side frames (verified: frame 0/1
 # node x-ranges don't overlap, has dividers, has 5 SubVI calls for the hover-
 # tooltip test).
-FLAT_SEQ_VI = Path(
-    ".lvkit/cache/samples/JKI-EasyXML/Source/Fast Parser/"
+FLAT_SEQ_VI = SAMPLES_ROOT.joinpath(
+    "JKI-EasyXML/Source/Fast Parser/"
     "test TCX read (installed 71).vi"
 )
 # Stacked (interactive) sequence with 3 overlapping frames.
-STACKED_SEQ_VI = Path(
-    ".lvkit/cache/samples/OpenG/extracted/File Group 0/user.lib/_OpenG.lib/string/"
+STACKED_SEQ_VI = SAMPLES_ROOT.joinpath(
+    "OpenG/extracted/File Group 0/user.lib/_OpenG.lib/string/"
     "string.llb/Number to Proper Engl Text__ogtk.vi"
 )
 # The Graphical Test Runner's main UI — the only corpus VI carrying BUILT-IN
@@ -1100,27 +1101,27 @@ STACKED_SEQ_VI = Path(
 # These were once dropped from the graph, leaving their wires (drawn from the
 # compressed wire table) floating into empty space — a render "void". Fixture
 # for that regression (see test_builtin_reference_constants_render).
-BUILTIN_REF_VI = Path(
-    ".lvkit/cache/samples/JKI-VI-Tester/source/User Interfaces/"
+BUILTIN_REF_VI = SAMPLES_ROOT.joinpath(
+    "JKI-VI-Tester/source/User Interfaces/"
     "Graphical Test Runner/Graphical Test Runner - Main UI - .vi"
 )
 CORPUS_VIS = [
-    Path(
-        ".lvkit/cache/samples/JKI-VI-Tester/source/Utilities/Get LV Class Members from Path.vi"  # noqa: E501
+    SAMPLES_ROOT.joinpath(
+        "JKI-VI-Tester/source/Utilities/Get LV Class Members from Path.vi"  # noqa: E501
     ),
-    Path(
-        ".lvkit/cache/samples/JKI-EasyXML/Source/JKI Reuse Candidates/"
+    SAMPLES_ROOT.joinpath(
+        "JKI-EasyXML/Source/JKI Reuse Candidates/"
         "Is an Error__JKI Error Handling.vi"
     ),
     NESTED_CASE_CONTENT_VI,
     CASE_VI,
-    Path(".lvkit/cache/samples/JKI-VI-Tester/source/Prototype/Test Project/Method1.vi"),
-    Path(
-        ".lvkit/cache/samples/OpenG/extracted/File Group 0/user.lib/_OpenG.lib/array/array.llb/"  # noqa: E501
+    SAMPLES_ROOT.joinpath("JKI-VI-Tester/source/Prototype/Test Project/Method1.vi"),
+    SAMPLES_ROOT.joinpath(
+        "OpenG/extracted/File Group 0/user.lib/_OpenG.lib/array/array.llb/"  # noqa: E501
         "Reorder 1D Array2 (LVObject)__ogtk.vi"
     ),
-    Path(
-        ".lvkit/cache/samples/OpenG/extracted/File Group 0/user.lib/_OpenG.lib/comparison/"  # noqa: E501
+    SAMPLES_ROOT.joinpath(
+        "OpenG/extracted/File Group 0/user.lib/_OpenG.lib/comparison/"  # noqa: E501
         "comparison.llb/U16 Changed__ogtk.vi"
     ),
     NESTED_CASE_VI,
@@ -1589,8 +1590,8 @@ def test_data_typed_refnum_field_draws_compact_or_expanded_type_never_value_clus
 # (heap ddo uid 502, indArr -> typeDef 569 -> stdClust 573), with a NESTED
 # cluster field ("error" -> status/code/source) — see issue #45's array-of-
 # clusters extension. Identified by its TERM uid (graph node id "...::633").
-_ARRAY_OF_CLUSTER_VI = Path(
-    ".lvkit/cache/samples/JKI-VI-Tester/source/Classes/TestResult/TestResult_Init.vi"
+_ARRAY_OF_CLUSTER_VI = SAMPLES_ROOT.joinpath(
+    "JKI-VI-Tester/source/Classes/TestResult/TestResult_Init.vi"
 )
 _ARRAY_OF_CLUSTER_TERM_UID = "633"
 
@@ -1707,7 +1708,7 @@ def test_project_local_subvi_hover_shows_real_terminal_names():
     ``fail.vi`` is a method of ``TestCase.lvclass`` called by both
     ``failUnless.vi`` (empty iuse map — bug 2) and ``failUnlessEqual.vi``.
     """
-    root = Path(".lvkit/cache/samples/JKI-VI-Tester")
+    root = SAMPLES_ROOT.joinpath("JKI-VI-Tester")
     callers = [
         root / "source/Classes/TestCase/failUnless.vi",
         root / "source/Classes/TestCase/failUnlessEqual.vi",
@@ -3175,8 +3176,8 @@ def test_case_vi_svg_is_well_formed_xml_standalone():
     ET.fromstring(svg)  # raises ParseError if the script broke XML well-formedness
 
 
-LOCALVAR_VI = Path(
-    ".lvkit/cache/samples/OpenG/extracted/File Group 0/user.lib/_OpenG.lib/string/"
+LOCALVAR_VI = SAMPLES_ROOT.joinpath(
+    "OpenG/extracted/File Group 0/user.lib/_OpenG.lib/string/"
     "string.llb/Number to Proper Engl Text__ogtk.vi"
 )
 
@@ -4516,8 +4517,8 @@ def test_nmux_renders_as_bundle_by_name_and_skips_boundary_mux():
     from lvkit.render.scene import _is_boundary_mux
 
     loaded = _load_graph(
-        Path(
-            ".lvkit/cache/samples/JKI-EasyXML/Source/Fast Parser/"
+        SAMPLES_ROOT.joinpath(
+            "JKI-EasyXML/Source/Fast Parser/"
             "XML Loop Stack Recursion.vi"
         )
     )
@@ -4563,8 +4564,8 @@ def test_nmux_on_class_private_data_draws_field_name():
     from lvkit.render.glyph import BundleByNameGlyph
     from lvkit.render.scene import _is_boundary_mux
 
-    testresult_dir = Path(
-        ".lvkit/cache/samples/JKI-VI-Tester/source/Classes/TestResult"
+    testresult_dir = SAMPLES_ROOT.joinpath(
+        "JKI-VI-Tester/source/Classes/TestResult"
     )  # noqa: E501
     vi_path = testresult_dir / "GetTestsRun.vi"
     if not vi_path.exists():
@@ -4603,8 +4604,8 @@ def test_nmux_on_class_private_data_draws_field_name():
 def _daqmx_runtime_paths() -> tuple[Path, Path] | None:
     """``(input.vi, class-dir)`` for the DCAF-DAQModule sample, or None if
     the sample isn't pulled locally."""
-    module_dir = Path(
-        ".lvkit/cache/samples/DCAF-DAQModule/source/module/execution",
+    module_dir = SAMPLES_ROOT.joinpath(
+        "DCAF-DAQModule/source/module/execution",
     )
     vi_path = module_dir / "input.vi"
     if not vi_path.exists():
@@ -5720,8 +5721,8 @@ def test_explicit_property_node_in_corpus_keeps_class_header():
     from lvkit.render.glyph import PropertyNodeGlyph
     from lvkit.render.scene import RenderNode, build_scene
 
-    explicit_vi = Path(
-        ".lvkit/cache/samples/JKI-VI-Tester/source/Utilities/"
+    explicit_vi = SAMPLES_ROOT.joinpath(
+        "JKI-VI-Tester/source/Utilities/"
         "Set Front Panel Object Control Value.vi"
     )
     loaded = _load_graph(explicit_vi)

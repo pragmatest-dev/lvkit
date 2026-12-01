@@ -47,11 +47,12 @@ from lvkit.render.diff_viewer import build_diff_viewer
 from lvkit.render.properties_panel import PROPERTIES_GLYPH
 from lvkit.render.render_viewer import build_render_viewer
 from tests.helpers import vi_key
+from tests.samples import SAMPLES_ROOT
 
 # The content-rich VI the vi-node-properties diff sample uses (a real class
 # method, NOT the gutted VITester built project) — same VI loaded twice with
 # flipped property/health facets, mirroring outputs/diff_properties_sample.
-_RUN_VI = Path(".lvkit/cache/samples/JKI-VI-Tester/source/Classes/TestCase/run.vi")
+_RUN_VI = SAMPLES_ROOT.joinpath("JKI-VI-Tester/source/Classes/TestCase/run.vi")
 
 
 def _require_run_vi() -> Path:
@@ -94,12 +95,12 @@ def _flipped_run_vi_graphs() -> tuple[
 # Both copies in the JKI-VI-Tester sample corpus are password-protected +
 # reentrant (same VI, project-linked twice) — pick whichever is present.
 _VITESTER_ITEM_INIT_CANDIDATES = [
-    Path(
-        ".lvkit/cache/samples/JKI-VI-Tester/source/Built Project Integration"
+    SAMPLES_ROOT.joinpath(
+        "JKI-VI-Tester/source/Built Project Integration"
         "/VITester_Item_Init.vi"
     ),
-    Path(
-        ".lvkit/cache/samples/JKI-VI-Tester/source/LabVIEW Project Plugin"
+    SAMPLES_ROOT.joinpath(
+        "JKI-VI-Tester/source/LabVIEW Project Plugin"
         "/VITester_Item_Init.vi"
     ),
 ]

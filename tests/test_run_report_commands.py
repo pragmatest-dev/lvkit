@@ -17,6 +17,7 @@ from lvkit.docs import generate as docs_generate
 from lvkit.docs.page_names import PageName, page_names
 from lvkit.graph import InMemoryVIGraph, LoadMode
 from lvkit.project_folders import project_root
+from tests.samples import SAMPLES_ROOT
 
 GOOD_VI = Path(__file__).parent / "corpus" / "issues" / "132" / "Run.vi"
 
@@ -243,8 +244,8 @@ def test_a_terminal_without_a_label_does_not_break_the_poly_variant_table(
     assert sorted(i["name"] for i in variant["inputs"]) == ["input_3", "x"]
 
 
-_PICO_LLB = Path(
-    ".lvkit/cache/samples/picosdk-ni-labview-examples/ps3000/32-bit-examples/"
+_PICO_LLB = SAMPLES_ROOT.joinpath(
+    "picosdk-ni-labview-examples/ps3000/32-bit-examples/"
     "PicoScope3000.llb"
 )
 

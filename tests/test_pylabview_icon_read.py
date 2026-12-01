@@ -14,8 +14,9 @@ import pytest
 
 from lvkit._pylabview_patches import install_pylabview_patches
 from lvkit.extractor import _extract_in_process
+from tests.samples import SAMPLES_ROOT
 
-_SAMPLES = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
+_SAMPLES = SAMPLES_ROOT
 _VI = _SAMPLES / "ni-labview-icon-editor" / "resource" / "plugins" / "lv_icon.vi"
 
 pytestmark = pytest.mark.needs_samples

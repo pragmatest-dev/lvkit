@@ -38,10 +38,11 @@ from lvkit.parser.models import ParsedFrontPanel
 from lvkit.parser.node_types import GRefNode
 from tests.corpus_graphs import load_corpus_vi
 from tests.helpers import exec_module, register_nodes
+from tests.samples import SAMPLES_ROOT, sample
 
 pytestmark = [pytest.mark.needs_samples, pytest.mark.xdist_group("lv_icon.vi")]
 
-SAMPLES = Path(".lvkit/cache/samples")
+SAMPLES = SAMPLES_ROOT
 ICON = SAMPLES / "ni-labview-icon-editor"
 LV_ICON = ICON / "resource/plugins/lv_icon.vi"
 DATA_VI = ICON / "resource/plugins/NIIconEditor/Global Variables/Data.vi"
@@ -153,9 +154,7 @@ def test_every_global_variable_node_in_the_corpus_resolves_its_global_vi() -> No
     callers = Path(__file__).with_name("global_variable_callers.txt")
     total = resolved = 0
     for line in callers.read_text(encoding="utf-8").splitlines():
-        vi = Path(line.strip())
-        if not vi.exists():
-            continue
+        vi = sample(line.strip())
         bd, fp, main_xml = extract_vi_xml(vi, roots=LibraryRoots())
         parsed = parse_vi(bd_xml=bd, fp_xml=fp, main_xml=main_xml)
         for node in parsed.block_diagram.nodes:

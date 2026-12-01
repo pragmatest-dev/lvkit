@@ -9,8 +9,6 @@ render, parse, reconstruct, and the JSON projection must all carry them.
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 from lvkit.graph.lvnet_parse import netlist_signature, parse_lvnet
@@ -28,9 +26,10 @@ from lvkit.graph.netlist import (
     netlist_to_dict,
 )
 from lvkit.graph.render_lvnet import render_lvnet
+from tests.samples import SAMPLES_ROOT
 from tests.test_lvnet_identity import _assert_graph_identity, _load
 
-_DCAF_ROOT = Path(".lvkit/cache/samples/DCAF-DAQModule")
+_DCAF_ROOT = SAMPLES_ROOT.joinpath("DCAF-DAQModule")
 
 _IPES_UID = "77"
 _READER_UID = "5"

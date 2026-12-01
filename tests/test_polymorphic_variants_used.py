@@ -25,6 +25,7 @@ from lvkit.polymorphic_variants import variants_to_generate
 from tests.class_graphs import INT, Project, Recipe, add, call, pane, wire
 from tests.corpus_graphs import OPENG_USERLIB
 from tests.helpers import exec_generated, without_panel_attributes
+from tests.samples import SAMPLES_ROOT
 from tests.test_call_identity import _Call, _record, _run, _static, _Tree
 from tests.test_run_vi import runner
 
@@ -634,7 +635,7 @@ def test_a_static_reference_to_a_polymorphic_vi_is_a_gap(tmp_path: Path) -> None
     }
 
 
-_EASYXML = Path(".lvkit/cache/samples/JKI-EasyXML/Source/Easy Write XML File.vi")
+_EASYXML = SAMPLES_ROOT.joinpath("JKI-EasyXML/Source/Easy Write XML File.vi")
 
 
 @pytest.mark.needs_samples

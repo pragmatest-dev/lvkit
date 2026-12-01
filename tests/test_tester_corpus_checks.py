@@ -22,10 +22,11 @@ from lvkit.graph.netlist_build import build_netlist_from_graph
 from lvkit.graph.netlist_json import netlist_to_dict
 from lvkit.load_mode import LoadMode
 from tests.corpus_graphs import load_corpus_vi
+from tests.samples import SAMPLES_ROOT
 
 pytestmark = pytest.mark.needs_samples
 
-_SAMPLES = Path(".lvkit/cache/samples")
+_SAMPLES = SAMPLES_ROOT
 
 
 def _uses(path: Path) -> tuple[str, list[str]]:
@@ -116,8 +117,21 @@ def test_a_catalog_only_dependency_shows_its_ports() -> None:
 
 
 def _generate(vi: Path, out: Path, *extra: str) -> subprocess.CompletedProcess[str]:
+    """``generate`` run from the repository folder on the VI's path below it, so
+    its output names the VI as the repository does and no home folder."""
+    repo = Path(__file__).resolve().parent.parent
     return subprocess.run(
-        [sys.executable, "-m", "lvkit", "generate", str(vi), "-o", str(out), *extra],
+        [
+            sys.executable,
+            "-m",
+            "lvkit",
+            "generate",
+            str(vi.relative_to(repo)),
+            "-o",
+            str(out),
+            *extra,
+        ],
+        cwd=repo,
         capture_output=True,
         text=True,
         check=False,

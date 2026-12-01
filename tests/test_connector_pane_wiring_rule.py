@@ -22,8 +22,9 @@ from lvkit.parser.models import (
     ParsedConnectorPaneSlot,
     ParsedWiringRule,
 )
+from tests.samples import SAMPLES_ROOT
 
-_SAMPLES = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
+_SAMPLES = SAMPLES_ROOT
 
 
 @pytest.mark.parametrize(

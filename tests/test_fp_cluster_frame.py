@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import re
 import xml.etree.ElementTree as ET
-from pathlib import Path
 
 import pytest
 
@@ -16,8 +15,9 @@ from lvkit.parser.models import ParsedFrontPanel
 from lvkit.parser.vi import _parse_ddo
 from lvkit.render.front_panel import render_front_panel_svg
 from tests.corpus_graphs import load_corpus_vi
+from tests.samples import SAMPLES_ROOT
 
-_SAMPLES = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
+_SAMPLES = SAMPLES_ROOT
 _PCO = (
     _SAMPLES
     / "LabVIEW-DAQ/Intrinsic Optical Signal/PCO Edge 5.5/PCO Examples"

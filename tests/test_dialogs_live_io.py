@@ -17,6 +17,7 @@ from lvkit.codegen.gaps import Gap
 from lvkit.panel.live_io import LiveIO, PromptUnavailableError
 from tests.live_io_recorder import PromptRecorder
 from tests.primitive_caller import run_primitive
+from tests.samples import SAMPLES_ROOT
 from tests.vilib_caller import BOOL, STRING, U32, primitive, run_catalog_call
 
 ARRAY = primitive("Array")
@@ -224,8 +225,8 @@ def test_a_pico_error_handler_shows_its_three_button_dialog_and_acts_on_the_answ
 
     from lvkit.pipeline import generate_python
 
-    vi = Path(
-        ".lvkit/cache/samples/picosdk-ni-labview-examples"
+    vi = SAMPLES_ROOT.joinpath(
+        "picosdk-ni-labview-examples"
         "/picohrdl/PicohrdlLib/Picohrdlerrorhandler.vi"
     )
     result = generate_python(vi, tmp_path)

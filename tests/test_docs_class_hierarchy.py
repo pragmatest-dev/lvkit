@@ -28,8 +28,9 @@ from lvkit.graph.models import (
 )
 from lvkit.models import ClusterField, LVType, LVTypeKind
 from tests.helpers import vi_key
+from tests.samples import SAMPLES_ROOT
 
-SAMPLE_ROOT = Path(".lvkit/cache/samples/JKI-VI-Tester/source")
+SAMPLE_ROOT = SAMPLES_ROOT.joinpath("JKI-VI-Tester/source")
 
 
 def _has_sample() -> bool:
