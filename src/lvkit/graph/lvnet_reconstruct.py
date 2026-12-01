@@ -1195,7 +1195,7 @@ def _pane_terminal_of_row(
                 f"is expected to carry (only a NODE terminal line's "
                 f"default can be bare)"
             )
-        default_scalar = parse_lvnet_value(t.default)
+        default_scalar = parse_lvnet_value(t.default, lv_type)
     return ConnectorPaneTerminal(
         name=t.name,
         type=t.type,

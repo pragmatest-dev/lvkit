@@ -8,7 +8,7 @@ from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from ..models import ScalarValue
+from ..models import LVType, ScalarValue
 from ..path_value import is_path_text
 from .lvnet_grammar import (
     _LVNET_DEFAULT_PAREN_PREFIX,
@@ -29,7 +29,7 @@ from .lvnet_parse import (
     _unquote_name_token,
 )
 from .lvnet_quoted import scan_quoted_literal, unescape_lvnet_string
-from .lvnet_scalar import DisplayText
+from .lvnet_scalar import DisplayText, is_display_text_type
 from .netlist_models import DefaultValue, NetRef
 
 
@@ -97,14 +97,19 @@ def parse_lvnet_literal(token: str) -> ScalarValue:
     raise LvnetReconstructError(f"cannot parse lvnet literal token: {token!r}")
 
 
-def parse_lvnet_value(token: str) -> ScalarValue:
+def parse_lvnet_value(token: str, lv_type: LVType | None) -> ScalarValue:
     """A boundary control's ``default <value>`` text back to its value: a
-    ``parse_lvnet_literal``, else the display text of an array, cluster or other
-    non-scalar value (``[]``, ``{'a': 1}``, ``None``) as written."""
+    ``parse_lvnet_literal``, else -- only for a type whose values are written as
+    display text (``is_display_text_type``) or a type the text does not resolve --
+    the display text of an array, cluster or other non-scalar value (``[]``,
+    ``{'a': 1}``, ``None``) as written. Any other unreadable text is an error, never
+    a guess."""
     try:
         return parse_lvnet_literal(token)
     except LvnetReconstructError:
-        if token.strip().startswith('"'):
+        if token.strip().startswith('"') or not (
+            lv_type is None or is_display_text_type(lv_type)
+        ):
             raise
         return DisplayText(token.strip())
 

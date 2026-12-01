@@ -113,3 +113,22 @@ def test_a_cluster_field_name_with_an_apostrophe_is_quoted_so_it_reads_back(
     )
     assert "default {\"Current VI's Refnum\": False, 'count': 0}" in row, row
     _round_trips(views)
+
+
+def test_a_default_text_is_read_unquoted_only_where_its_type_is_written_so() -> None:
+    """An unquoted value reads back as display text for an array (or a type the
+    text does not resolve), but a number that is not a number is refused."""
+    from lvkit.graph.lvnet_reconstruct_common import (
+        LvnetReconstructError,
+        parse_lvnet_value,
+    )
+    from lvkit.graph.lvnet_scalar import DisplayText
+    from lvkit.models import LVType, LVTypeKind
+
+    i32 = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumInt32")
+    array = LVType(kind=LVTypeKind.ARRAY, element_type=i32, dimensions=1)
+    assert parse_lvnet_value("[]", array) == DisplayText("[]")
+    assert isinstance(parse_lvnet_value("[]", None), DisplayText)
+    assert parse_lvnet_value("3", i32) == 3
+    with pytest.raises(LvnetReconstructError):
+        parse_lvnet_value("3.x", i32)
