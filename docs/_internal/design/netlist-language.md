@@ -33,6 +33,8 @@ express it — an unconnected port, a declared port type, a named net.
 - **Consistent** — reuse an existing form and rule before adding one; the same
   concept is spelled the same way in every type and every structure, inside a
   cluster as on a terminal.
+- **Terse and verbose are one syntax at two levels of information.** Verbose adds
+  lines, fields and values; it never spells the same thing differently.
 
 A **generated, lossless, textual IR of a VI**. LabVIEW dataflow *is* a schematic
 — nodes are parts, wires are nets, everything runs concurrently — so the netlist
