@@ -110,6 +110,21 @@ def test_the_default_pen_is_a_cluster_of_a_width_of_one_and_the_solid_style(
     assert image.getpixel((2, 2)) == (0, 0, 0, 0)
 
 
+def test_an_unwired_picture_input_is_the_empty_picture(
+    project: Project,  # noqa: F811
+) -> None:
+    """Draw Rect's ``picture`` is unwired: the empty picture, shown and written as
+    an empty Picture constant is (``None``), drawn onto as a fresh picture."""
+    project.add(_pen_vi())
+    views = project.views("Draw.vi")
+    # The form an empty Picture constant has in lvnet.
+    assert _line(views.lvnet, "picture").endswith('default "None"')
+    assert "(empty picture)" not in views.lvnet
+    _round_trips(views)
+    image = project.generate("Draw.vi").function(rect=(0, 0, 5, 5), fill=True)
+    assert image.new_picture.getpixel((2, 2)) == (0, 0, 0, 255)
+
+
 def _text_rect_vi() -> Vi:
     vi = Vi("Draw.vi")
     font = _cluster(

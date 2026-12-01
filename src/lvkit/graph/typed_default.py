@@ -27,6 +27,7 @@ from ..terminal_default import DefaultData
 from .type_default_value import DEFAULT_PATH_TEXT
 
 _EMPTY_VARIANT_TEXT = "Variant()"
+_EMPTY_PICTURE_TEXT = "None"
 
 
 @dataclass(frozen=True)
@@ -68,6 +69,9 @@ def typed_default(value: DefaultData, lv_type: LVType | None) -> TypedDefault | 
         if value != []:
             return None
         return TypedDefault(_EMPTY_VARIANT_TEXT, VariantData(None, None))
+    if lv_type.underlying_type == "Picture":
+        # The empty picture, as an empty Picture constant decodes (``None``).
+        return TypedDefault(_EMPTY_PICTURE_TEXT, None) if value == [] else None
     if lv_type.kind == LVTypeKind.ARRAY:
         element = lv_type.element_type
         if not isinstance(value, list) or element is None:

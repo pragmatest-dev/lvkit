@@ -24,8 +24,6 @@ from ..context import CodeGenContext
 
 _EXPRESSIONS: dict[DefaultBehavior, str] = {
     DefaultBehavior.NEW_TASK: "nidaqmx.Task()",
-    # The Picture VIs (``picture_values``): the empty picture is None.
-    DefaultBehavior.EMPTY_PICTURE: "None",
     DefaultBehavior.WHOLE_IMAGE: "None",
     # File Dialog Express VI, "start path": "If start path is invalid or unwired,
     # the last directory viewed in a file dialog box initially appears". The

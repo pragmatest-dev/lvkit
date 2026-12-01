@@ -48,7 +48,6 @@ class DefaultBehavior(StrEnum):
     CURRENT_TIME = "current date and time"
     FILE_DIALOG = "file dialog"
     NEW_TASK = "new task"
-    EMPTY_PICTURE = "empty picture"
     WHOLE_IMAGE = "entire image"
 
 

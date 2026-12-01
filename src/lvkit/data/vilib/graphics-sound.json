@@ -3569,7 +3569,7 @@
           "enum_values": null,
           "python_param": "picture",
           "description": "picture is the picture to which you want to add a pixel. The default is an empty picture.",
-          "default_behavior": "empty picture"
+          "default": []
         },
         {
           "name": "point(x,y)",
@@ -3659,7 +3659,7 @@
           "enum_values": null,
           "python_param": "picture",
           "description": "picture is the picture to which you want to move the pen in. The default is an empty picture.",
-          "default_behavior": "empty picture"
+          "default": []
         }
       ],
       "op": "PICTURE_MOVE_PEN",
@@ -3683,7 +3683,7 @@
           "enum_values": null,
           "python_param": "picture",
           "description": "picture is the picture to which you want to add the line. The default is an empty picture.",
-          "default_behavior": "empty picture"
+          "default": []
         },
         {
           "name": "end point",
@@ -3839,7 +3839,7 @@
           "enum_values": null,
           "python_param": "picture",
           "description": "picture is the picture to which you want to add to. The default is an empty picture.",
-          "default_behavior": "empty picture"
+          "default": []
         },
         {
           "name": "rect",
@@ -4106,7 +4106,7 @@
           "enum_values": null,
           "python_param": "picture",
           "description": "picture is the picture to which you want to add to. The default is an empty picture.",
-          "default_behavior": "empty picture"
+          "default": []
         },
         {
           "name": "rect",
@@ -4394,7 +4394,7 @@
           "enum_values": null,
           "python_param": "picture",
           "description": "picture is the picture to which you want to add the text. The default is an empty picture.",
-          "default_behavior": "empty picture"
+          "default": []
         }
       ],
       "op": "PICTURE_DRAW_TEXT",
@@ -4902,7 +4902,7 @@
           "enum_values": null,
           "python_param": "picture",
           "description": "picture is the picture to which you want to add the array of data. The default is an empty picture.",
-          "default_behavior": "empty picture"
+          "default": []
         }
       ],
       "op": "PICTURE_DRAW_FLATTENED",
@@ -5036,7 +5036,7 @@
           "enum_values": null,
           "python_param": "picture",
           "description": "picture is the picture to which you want to convert to a pixmap. The default is an empty picture.",
-          "default_behavior": "empty picture"
+          "default": []
         }
       ],
       "op": "PICTURE_TO_PIXMAP",
@@ -6111,7 +6111,7 @@
           "enum_values": null,
           "python_param": "picture",
           "description": "picture is the picture to which you want to add to. The default is an empty picture.",
-          "default_behavior": "empty picture"
+          "default": []
         },
         {
           "name": "rect",
@@ -6183,7 +6183,7 @@
           "enum_values": null,
           "python_param": "picture",
           "description": "picture is the picture to which you want to add the pixmap. The default is an empty picture.",
-          "default_behavior": "empty picture"
+          "default": []
         },
         {
           "name": "top left point(0, 0)",
@@ -6277,7 +6277,7 @@
           "enum_values": null,
           "python_param": "picture",
           "description": "picture is the picture to which you want to add the pixmap. The default is an empty picture.",
-          "default_behavior": "empty picture"
+          "default": []
         },
         {
           "name": "top left point(0, 0)",
