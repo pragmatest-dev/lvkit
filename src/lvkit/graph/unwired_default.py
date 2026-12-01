@@ -19,42 +19,32 @@ from ..lv_type_codes import (
     is_boolean_type_name,
     is_string_type_name,
 )
-from ..models import LVType, LVTypeKind, ScalarValue, Terminal, TerminalDirection
-from ..path_value import is_path_text
+from ..models import (
+    LVType,
+    LVTypeKind,
+    ScalarValue,
+    Terminal,
+    TerminalDirection,
+    VariantData,
+)
 from ..primitive_resolver import PrimitiveResolver
-from ..terminal_default import DefaultBehavior, TerminalDefault, default_for_wiring
+from ..terminal_default import (
+    DefaultBehavior,
+    DefaultData,
+    TerminalDefault,
+    default_for_wiring,
+)
 from ..vilib_resolver import VILibResolver
 from .core import InMemoryVIGraph
 from .index_array_plan import IndexUse, plan_index_array
 from .lvnet_scalar import lvnet_typed_scalar, lvnet_value_token
-from .models import AnyGraphNode, PrimitiveNode, VINode
+from .models import AnyGraphNode, Constant, PrimitiveNode, VINode
 from .netlist_models import DefaultValue
 from .terminal_layout import LaidOutTerminal, lay_out_node
+from .typed_default import TypedDefault, default_fits, typed_default
 
 BARE = "?"
 _logger = logging.getLogger(__name__)
-
-
-def default_fits(value: ScalarValue, lv_type: LVType | None) -> bool:
-    """Whether a documented value is a value of the terminal's type."""
-    if lv_type is None:
-        return False
-    if lv_type.kind in (LVTypeKind.ENUM, LVTypeKind.RING):
-        return isinstance(value, int) and not isinstance(value, bool)
-    if lv_type.kind != LVTypeKind.PRIMITIVE:
-        return False
-    underlying = lv_type.underlying_type or ""
-    if is_boolean_type_name(underlying):
-        return isinstance(value, bool)
-    if underlying in INTEGER_TYPE_NAMES:
-        return isinstance(value, int) and not isinstance(value, bool)
-    if underlying in REAL_FLOAT_TYPE_NAMES:
-        return isinstance(value, (int, float)) and not isinstance(value, bool)
-    if underlying == "Path":
-        return isinstance(value, str) and is_path_text(value)
-    if is_string_type_name(underlying):
-        return isinstance(value, str)
-    return False
 
 
 def instance_saved_default(node: AnyGraphNode, terminal: Terminal) -> ScalarValue:
@@ -191,7 +181,7 @@ def instance_default(
     planned = _index_array_default(graph, node, terminal, label)
     if planned is not None:
         return planned
-    value: ScalarValue = None
+    value: DefaultData = None
     name = terminal.name
     catalog = _catalog_terminals(graph.primitive_catalog, graph.vilib_catalog, node)
     if catalog is not None:
@@ -216,7 +206,16 @@ def instance_default(
         value = saved
     if value is None:
         return bare
-    if not default_fits(value, terminal.lv_type):
+    shown: str | None = None
+    if isinstance(value, list):
+        shown = _structured_literal(
+            typed_default(value, terminal.lv_type), terminal.lv_type
+        )
+    elif default_fits(value, terminal.lv_type):
+        shown = lvnet_value_token(value, terminal.lv_type) + _item_suffix(
+            value, terminal.lv_type
+        )
+    if shown is None:
         if catalog is not None or _is_scalar_type(terminal.lv_type):
             _logger.warning(
                 "%s: the default %r of input %r is not a value of its type %s; "
@@ -227,10 +226,26 @@ def instance_default(
                 label,
             )
         return bare
-    return DefaultValue(
-        literal=lvnet_value_token(value, terminal.lv_type)
-        + _item_suffix(value, terminal.lv_type),
-        type_descriptor=label,
+    return DefaultValue(literal=shown, type_descriptor=label)
+
+
+def _structured_literal(
+    typed: TypedDefault | None, lv_type: LVType | None
+) -> str | None:
+    """The text a constant of ``lv_type`` holding ``typed`` shows in lvnet; None
+    when the default is not a value of the type."""
+    if typed is None:
+        return None
+    from .render_lvnet import _lvnet_const_value_str
+
+    return _lvnet_const_value_str(
+        Constant(
+            id="default",
+            value=typed.display,
+            lv_type=lv_type,
+            structured_value=typed.structured,
+            empty_variant=isinstance(typed.structured, VariantData),
+        )
     )
 
 

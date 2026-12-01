@@ -1,19 +1,35 @@
 """What a function's input terminal holds when nothing is wired to it.
 
 Both the primitive and the VI catalogs record it the same way, on the terminal:
-``default`` is the LabVIEW value NI documents (the value a decoded constant of
-that type has: a number, a Boolean, a string, or a path text), and
-``default_behavior`` is a documented behaviour that is no value. A terminal with
-neither has no documented default.
+``default`` is the LabVIEW value NI documents, and ``default_behavior`` is a
+documented behaviour that is no value. A terminal with neither has no documented
+default.
+
+A ``default`` is a scalar (the value a decoded constant of the type has: a number,
+a Boolean, a string, or a path text) or a JSON list, which is the value of an
+array, a cluster or a Variant. The catalog does not say the terminal's type; the
+call does (its recorded connector-pane type), and the list is read against it:
+
+* an array: the list of its elements (``[]`` is the empty array); a
+  multi-dimensional array is a list of lists
+* a cluster: its fields in field order, each in its own form; a field the list
+  leaves out holds its type's default, so ``[]`` is a cluster of defaults
+* a Variant: ``[]``, the empty Variant
+
+A list that is not a value of the call's type is reported where it is read and the
+input shows the bare ``default``.
 """
 
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import Any
 
 from pydantic import BaseModel
 
 from .models import ScalarValue
+
+DefaultData = ScalarValue | list[Any]
 
 
 class DefaultBehavior(StrEnum):
@@ -22,7 +38,6 @@ class DefaultBehavior(StrEnum):
     REST = "rest"
     APPEND = "append"
     LAST_ELEMENT = "last element"
-    EMPTY_VARIANT = "empty variant"
     CALLING_APPLICATION = "application of the calling VI"
     GENERIC_VI_REFERENCE = "generic VI reference"
     UNCHANGED = "unchanged"
@@ -34,17 +49,13 @@ class DefaultBehavior(StrEnum):
     FILE_DIALOG = "file dialog"
     NEW_TASK = "new task"
     EMPTY_PICTURE = "empty picture"
-    DEFAULT_PEN = "default pen"
-    ZERO_POINT = "(0, 0)"
     WHOLE_IMAGE = "entire image"
-    EMPTY_ARRAY = "empty array"
-    IGNORED = "ignored"
 
 
 class TerminalDefault(BaseModel):
     """The default fields of a catalog terminal."""
 
-    default: ScalarValue = None
+    default: DefaultData = None
     default_behavior: DefaultBehavior | None = None
     # A default NI states for when another input of the node is not wired (Set
     # File Position: ``from`` is 2 when ``offset`` is unwired, else ``default``).
@@ -57,7 +68,7 @@ class TerminalDefault(BaseModel):
     later_dimension_default_behavior: DefaultBehavior | None = None
 
 
-def default_for_wiring(entry: TerminalDefault, wired: set[int]) -> ScalarValue:
+def default_for_wiring(entry: TerminalDefault, wired: set[int]) -> DefaultData:
     """The value an unwired ``entry`` holds when the inputs at the indices in
     ``wired`` are wired: the ``default_when_unwired`` of the lowest-indexed input
     it names that is not wired, else ``default``."""
