@@ -31,8 +31,9 @@ from lvkit.output_cache import (
 from lvkit.primitive_resolver import PrimitiveResolver
 from lvkit.project_store import init_project_store
 from lvkit.run_report import RunProblems, RunSettings
+from tests.samples import SAMPLES_ROOT
 
-_SAMPLES = Path(".lvkit/cache/samples/JKI-VI-Tester/source/Build Support")
+_SAMPLES = SAMPLES_ROOT.joinpath("JKI-VI-Tester/source/Build Support")
 _DIR = _SAMPLES / "Package Builder Utilities"
 # Uses primitive 1116 ("Not Equal To 0?") and not 1535.
 _A = _DIR / "Error Cluster From Error Code__JKI_RIGHT_CLICK_BUILD_SUPPORT.vi"

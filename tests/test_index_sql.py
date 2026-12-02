@@ -27,6 +27,7 @@ from lvkit.index.store import load as load_index
 from lvkit.index.store import save as save_index
 from lvkit.models import LVTypeKind
 from tests.corpus_graphs import build_corpus_index
+from tests.samples import SAMPLES_ROOT
 
 
 def _term(
@@ -596,7 +597,7 @@ def test_unindexed_project_is_loud(tmp_path: Path):
 # onto real, freshly-built facts — the driving question answered over an index
 # that store.save() actually wrote (design §7 acceptance).
 
-_SAMPLES = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
+_SAMPLES = SAMPLES_ROOT
 _JKI_ROOT = _SAMPLES / "JKI-VI-Tester"
 _TESTCASE_DIR = _JKI_ROOT / "source" / "Classes" / "TestCase"
 

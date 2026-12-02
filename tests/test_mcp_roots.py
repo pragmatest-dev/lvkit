@@ -24,6 +24,7 @@ from lvkit.mcp.server import (
     _uri_to_path,
     _win_to_wsl_path,
 )
+from tests.samples import SAMPLES_ROOT
 
 # The Windows-to-WSL mapping applies only when the server is not a native
 # Windows process (`_win_to_wsl_path` returns the path unchanged when
@@ -32,7 +33,7 @@ maps_windows_paths = pytest.mark.skipif(
     os.name == "nt", reason="Windows-to-WSL path mapping is off on native Windows"
 )
 
-_SAMPLES = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
+_SAMPLES = SAMPLES_ROOT
 _TESTCASE_DIR = _SAMPLES / "JKI-VI-Tester" / "source" / "Classes" / "TestCase"
 
 

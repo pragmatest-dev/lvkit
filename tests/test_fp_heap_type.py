@@ -9,11 +9,11 @@ LabVIEW 8.2 VI whose ring + clusters are otherwise unresolvable.
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
-from pathlib import Path
 
 import pytest
 
 from lvkit.parser.fp_heap_type import reconstruct_control_lvtype
+from tests.samples import SAMPLES_ROOT
 
 # --- hermetic: reconstruct directly from hand-built heap fragments ----------
 
@@ -324,7 +324,7 @@ def test_array_of_enum_exposes_element_options():
 # --- end-to-end on a real LabVIEW 8.2 VI (no VCTP) --------------------------
 
 pytestmark_samples = pytest.mark.needs_samples
-_SAMPLES = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
+_SAMPLES = SAMPLES_ROOT
 _LV82_VI = (
     _SAMPLES
     / "JKI-VI-Tester"

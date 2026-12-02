@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.loading import LoadMode
 from lvkit.models import ClusterField, LVType, LVTypeKind
+from tests.samples import SAMPLES_ROOT
 
-SAMPLES = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
+SAMPLES = SAMPLES_ROOT
 TESTCASE_LVCLASS = (
     SAMPLES / "JKI-VI-Tester" / "source" / "Classes" / "TestCase" / "TestCase.lvclass"
 )

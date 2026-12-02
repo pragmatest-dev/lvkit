@@ -12,6 +12,7 @@ import pytest
 
 from lvkit.long_paths import too_long_to_import
 from tests.corpus_graphs import OPENG_USERLIB
+from tests.samples import sample
 from tests.test_catalog_corpus_callers import SAMPLES, _generate
 
 pytestmark = [pytest.mark.functional, pytest.mark.needs_samples]
@@ -37,8 +38,7 @@ def test_slice_string_reads_the_two_indices_of_its_subset(
     """OpenG's Slice String 1 scans the text before and after the ``:`` of
     ``i:j`` with ``%d``; a negative index counts from the end."""
     vi = OPENG_USERLIB / "_OpenG.lib/string/string.llb/Slice String 1__ogtk.vi"
-    if not vi.exists():
-        pytest.skip(f"corpus VI missing: {vi}")
+    sample(vi)
     package, module = _module(
         vi,
         tmp_path,

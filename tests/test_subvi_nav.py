@@ -22,19 +22,20 @@ from lvkit.graph.core import InMemoryVIGraph
 from lvkit.graph.loading import LoadMode
 from lvkit.render import render_vi
 from tests.helpers import vi_key
+from tests.samples import SAMPLES_ROOT
 
 # Lives in the same directory as its SubVI calls (Get Tag Content.vi, Get
 # Children.vi, Get Attributes.vi, Parse XML.vi, Draw Tree from XML.vi) — the
 # paths it records for them resolve as project-local siblings.
-RESOLVABLE_SUBVI_VI = Path(
-    ".lvkit/cache/samples/JKI-EasyXML/Source/Fast Parser/"
+RESOLVABLE_SUBVI_VI = SAMPLES_ROOT.joinpath(
+    "JKI-EasyXML/Source/Fast Parser/"
     "test TCX read (installed 71).vi"
 )
 # Calls SubVIs (the VIPM API: "Apply VIPC File_vipm_api.vi", "Build VI
 # Package_vipm_api.vi", "Test VIPC Apply Needed_vipm_api.vi") that aren't
 # anywhere in the local sample corpus and have no configured vi.lib/user.lib
 # root — genuinely unresolvable, the negative case.
-UNRESOLVABLE_SUBVI_VI = Path(".lvkit/cache/samples/JKI-EasyXML/Build.vi")
+UNRESOLVABLE_SUBVI_VI = SAMPLES_ROOT.joinpath("JKI-EasyXML/Build.vi")
 
 
 def _render(path: Path) -> str:

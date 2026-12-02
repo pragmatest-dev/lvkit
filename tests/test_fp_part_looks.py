@@ -6,7 +6,6 @@ listbox's table settings."""
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
-from pathlib import Path
 
 import pytest
 
@@ -15,8 +14,9 @@ from lvkit.parser.fp_parts import parse_fp_parts_list
 from lvkit.parser.fp_structure import read_panel_layout
 from lvkit.parser.models import ParsedFPPane
 from tests.corpus_graphs import load_corpus_vi
+from tests.samples import SAMPLES_ROOT
 
-_SAMPLES = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
+_SAMPLES = SAMPLES_ROOT
 _MP = _SAMPLES / "measurement-plugin-labview" / "Source" / "Generator"
 
 

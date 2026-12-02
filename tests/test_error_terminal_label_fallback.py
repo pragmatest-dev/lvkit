@@ -25,20 +25,16 @@ mis-naming a terminal.
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 from lvkit.graph import InMemoryVIGraph, LoadMode
 from lvkit.run_report import ProblemKind
+from tests.samples import SAMPLES_ROOT
 
 pytestmark = pytest.mark.needs_samples
 
 _ROOT = (
-    Path(__file__).resolve().parent.parent
-    / ".lvkit"
-    / "cache"
-    / "samples"
+    SAMPLES_ROOT
     / "JKI-VI-Tester"
     / "source"
     / "Built Project Integration"

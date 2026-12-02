@@ -26,6 +26,7 @@ from lvkit.models import (
 )
 from tests.corpus_graphs import OPENG_USERLIB
 from tests.helpers import build_graph, error_cluster_type, tunnel_terminals
+from tests.samples import SAMPLES_ROOT
 
 
 def test_build_module_minimal():
@@ -461,13 +462,12 @@ def test_build_module_with_for_loop():
 
 def test_build_module_real_vi():
     """Integration test with a real VI from samples."""
-    from pathlib import Path
 
     from lvkit.codegen import build_module
     from lvkit.graph import InMemoryVIGraph
 
-    vi_path = Path(
-        ".lvkit/cache/samples/JKI-VI-Tester/source/User Interfaces/"
+    vi_path = SAMPLES_ROOT.joinpath(
+        "JKI-VI-Tester/source/User Interfaces/"
         "Graphical Test Runner/Graphical Test Runner Support/Get Settings Path.vi"
     )
     if not vi_path.exists():

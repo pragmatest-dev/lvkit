@@ -16,8 +16,9 @@ from lvkit.extractor import extract_llb
 from lvkit.graph.describe import describe_vi
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from tests.corpus_graphs import load_corpus_vi
+from tests.samples import SAMPLES_ROOT
 
-_SAMPLES = Path(".lvkit/cache/samples").resolve()
+_SAMPLES = SAMPLES_ROOT.resolve()
 _PICO = _SAMPLES / "picosdk-ni-labview-examples"
 _TRIM = (
     _SAMPLES

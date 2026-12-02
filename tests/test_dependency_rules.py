@@ -11,7 +11,6 @@
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
-from pathlib import Path
 
 import pytest
 
@@ -25,6 +24,7 @@ from lvkit.parser.type_mapping import typedef_qualified_name
 from lvkit.run_report import ProblemKind
 from lvkit.vilib_resolver import VIEntry, VITerminal, get_resolver
 from tests.corpus_graphs import load_corpus_vi
+from tests.samples import SAMPLES_ROOT
 
 
 def _ref(record: str, path: list[str], name: str | None = None) -> ParsedDependencyRef:
@@ -181,8 +181,8 @@ def test_a_call_by_reference_lists_only_the_callees_pane(
 
 
 _JKI_PROTOTYPE = (
-    Path(__file__).resolve().parent.parent
-    / ".lvkit/cache/samples/JKI-VI-Tester/source/Prototype/VI Tester Plugin"
+    SAMPLES_ROOT
+    / "JKI-VI-Tester/source/Prototype/VI Tester Plugin"
     / "MyTestCase"
 )
 

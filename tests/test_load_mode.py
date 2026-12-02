@@ -14,16 +14,17 @@ import pytest
 from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.loading import LoadMode
 from lvkit.render import render_vi
+from tests.samples import SAMPLES_ROOT
 
 # A framework VI: ~1 direct SubVI call that transitively pulls ~170 VIs under
 # FULL. MINIMAL should collapse that to the shallow direct fan-out.
-DEEP_VI = Path(
-    ".lvkit/cache/samples/JKI-VI-Tester/source/Programmatic API/"
+DEEP_VI = SAMPLES_ROOT.joinpath(
+    "JKI-VI-Tester/source/Programmatic API/"
     "Run Tests (TestCase Object).vi"
 )
 # A VI with a class unbundle (field names) in a subfolder.
-CLASS_VI = Path(
-    ".lvkit/cache/samples/JKI-VI-Tester/source/Ant Plugin/Source/"
+CLASS_VI = SAMPLES_ROOT.joinpath(
+    "JKI-VI-Tester/source/Ant Plugin/Source/"
     "TextTestRunner.Ant/protected/processResult.vi"
 )
 

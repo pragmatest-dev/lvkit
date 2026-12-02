@@ -43,10 +43,11 @@ from lvkit.index.store import save as save_index
 from lvkit.index.store import save_lvproj_members
 from lvkit.structure import parse_lvclass
 from tests.corpus_graphs import build_corpus_index
+from tests.samples import SAMPLES_ROOT
 
 pytestmark = [pytest.mark.needs_samples, pytest.mark.cold_cache]
 
-SAMPLES = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
+SAMPLES = SAMPLES_ROOT
 JKI_ROOT = SAMPLES / "JKI-VI-Tester"
 
 _HAVE_JKI = JKI_ROOT.is_dir() and any(JKI_ROOT.rglob("*.vi"))

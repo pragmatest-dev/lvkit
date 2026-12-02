@@ -49,6 +49,7 @@ GIT_SETS=(
   "Event-Source-Actor|https://github.com/Primary-Key/Event-Source-Actor.git|BSD-3-Clause|https://github.com/Primary-Key/Event-Source-Actor"
   "configurable-af-example|https://github.com/LabVIEW-Open-Source/configurable-af-example.git|0BSD|https://github.com/LabVIEW-Open-Source/configurable-af-example"
   "configurable-dqmh-example|https://github.com/LabVIEW-Open-Source/configurable-dqmh-example.git|0BSD|https://github.com/LabVIEW-Open-Source/configurable-dqmh-example"
+  "grpc-labview|https://github.com/ni/grpc-labview.git|MIT|https://github.com/ni/grpc-labview"
   "picosdk-ni-labview-examples|https://github.com/picotech/picosdk-ni-labview-examples.git|ISC|https://github.com/picotech/picosdk-ni-labview-examples|submodules"
 )
 

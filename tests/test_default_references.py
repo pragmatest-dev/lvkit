@@ -19,16 +19,16 @@ from tests.error_diagrams import (
     Vi,
     project,  # noqa: F401
 )
+from tests.samples import SAMPLES_ROOT, sample
 
 pytestmark = pytest.mark.needs_samples
 
-SAMPLES = Path(".lvkit/cache/samples")
+SAMPLES = SAMPLES_ROOT
 CONFIG_VI = SAMPLES / "DCAF-DAQModule/source/testing/Config.vi"
 
 
 def _generate(vi: Path) -> str:
-    if not vi.exists():
-        pytest.skip(f"corpus VI missing: {vi}")
+    sample(vi)
     graph, name = load_vi_by_path(str(vi), LoadMode.FULL)
     return build_module(graph.get_vi_context(name), name, graph=graph)
 

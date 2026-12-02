@@ -3,6 +3,7 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **A partly pulled sample corpus skips the corpus tests it lacks samples for, and `scripts/pull_samples.sh` pulls `grpc-labview`** — the tests find the corpus from any working folder (`tests/samples.py`), a test whose own sample is missing is skipped instead of failing, and the NI gRPC LabVIEW sample listed in the test sources is now pulled (#330).
 - **lvnet writes a string value once in quotes and an array, cluster, Variant or empty Picture value as written inside a cluster** — `= "Macro: Exit"` (was `"'Macro: Exit'"`), `default []`, `default {...}`, `= None`, `= Timestamp(0.000000)` (were quoted); a cluster field name with an apostrophe is quoted (`{"Current VI's Refnum": None}`) in lvnet and in a generated default, and the text reads back to the same graph.
 - **An unwired input with a fixed default shows and generates that value in its type** — a width without padding is `default 0`, a length of one element `default 1`, a default pen `{'Width': 1, 'Style': 0}`, a point `{'x': 0, 'y': 0}`, an empty array `[]`, a user-specified font its fields' defaults, an empty Variant `Variant()`, an empty picture `None` (as the empty constants of those types print); each was `default (<words>)`, and the generated code writes the same value inline.
 - **Two lvkit processes indexing one project wait for each other instead of failing** — a write to the index waits up to 60 s for another's write (it failed with "database is locked" after SQLite's 5 s when a large save ran long on a busy machine).

@@ -22,10 +22,11 @@ from lvkit.models import LVTypeKind, TerminalDirection
 from lvkit.pipeline import generate_python
 from lvkit.run_report import ProblemKind
 from tests.corpus_graphs import OPENG_USERLIB, load_corpus_vi
+from tests.samples import SAMPLES_ROOT
 
 pytestmark = pytest.mark.needs_samples
 
-_SAMPLES = Path(".lvkit/cache/samples")
+_SAMPLES = SAMPLES_ROOT
 _GET_CONNECTIONS = (
     _SAMPLES
     / "measurement-plugin-labview/Source/Tests/Tests.Runtime/Measurement Server"

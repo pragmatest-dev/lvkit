@@ -19,15 +19,16 @@ from typing import Any
 import pytest
 
 from lvkit.mcp import server as srv
+from tests.samples import SAMPLES_ROOT
 
 pytestmark = [pytest.mark.needs_samples, pytest.mark.cold_cache]
 
 # A standalone VI for the deep single-VI tools.
-SAMPLE = Path(
-    ".lvkit/cache/samples/LabVIEW-DAQ/Fiber Photometry/TrackDroppedFrames_FP.vi"
+SAMPLE = SAMPLES_ROOT.joinpath(
+    "LabVIEW-DAQ/Fiber Photometry/TrackDroppedFrames_FP.vi"
 )
 # A small class dir for the project-scoped index tools (no same-named siblings).
-TESTCASE_DIR = Path(".lvkit/cache/samples/JKI-VI-Tester/source/Classes/TestCase")
+TESTCASE_DIR = SAMPLES_ROOT.joinpath("JKI-VI-Tester/source/Classes/TestCase")
 
 
 def _run(coro: Coroutine[Any, Any, Any]) -> Any:

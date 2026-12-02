@@ -27,6 +27,7 @@ from lvkit.load_mode import LoadMode
 from lvkit.models import ClusterField, LVType, LVTypeKind
 from lvkit.parser.extfunc_prototype import ExtFuncParam, ParamKind
 from tests.ext_func_vi import build_vi, lv_type
+from tests.samples import SAMPLES_ROOT
 
 _C_LIBRARY = ctypes.util.find_library("c") or (
     "msvcrt" if sys.platform == "win32" else None
@@ -196,7 +197,7 @@ def test_the_library_and_function_are_looked_up_once_across_calls() -> None:
     assert namespace[f"{_LIB}_abs"].cache_info().misses == 1
 
 
-_PLUGIN_ROOT = Path(".lvkit/cache/samples/measurement-plugin-labview")
+_PLUGIN_ROOT = SAMPLES_ROOT.joinpath("measurement-plugin-labview")
 
 
 @pytest.mark.needs_samples

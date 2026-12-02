@@ -14,6 +14,7 @@ import pytest
 
 from lvkit.codegen.gaps import Gap
 from lvkit.pipeline import generate_python
+from tests.samples import SAMPLES_ROOT
 from tests.vilib_caller import BOOL, DBL, ERROR, STRING, run_catalog_call
 
 EXPRESS_LLB = [
@@ -265,8 +266,8 @@ def test_kill_service_reads_its_elapsed_time_settings_from_the_file(
 ) -> None:
     """Kill Service.vi's Elapsed Time Express VI leaves Auto Reset unwired; the
     caller's instance of the Express VI saves it TRUE (and Time Target 5)."""
-    vi = Path(
-        ".lvkit/cache/samples/measurement-plugin-labview/Source/Tests/Tests.Runtime/"
+    vi = SAMPLES_ROOT.joinpath(
+        "measurement-plugin-labview/Source/Tests/Tests.Runtime/"
         "Measurement Server/Helpers/Kill Service.vi"
     )
     if not vi.exists():
@@ -287,8 +288,8 @@ def test_kill_service_call_records_the_instances_saved_settings() -> None:
     from lvkit.graph.models import VINode
     from lvkit.load_mode import LoadMode
 
-    vi = Path(
-        ".lvkit/cache/samples/measurement-plugin-labview/Source/Tests/Tests.Runtime/"
+    vi = SAMPLES_ROOT.joinpath(
+        "measurement-plugin-labview/Source/Tests/Tests.Runtime/"
         "Measurement Server/Helpers/Kill Service.vi"
     )
     if not vi.exists():

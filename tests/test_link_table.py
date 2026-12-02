@@ -27,8 +27,9 @@ from lvkit.parser.link_table import (
     read_shared_variable_links,
 )
 from lvkit.text_encoding import labview_text_encoding
+from tests.samples import SAMPLES_ROOT
 
-SAMPLES = Path(".lvkit/cache/samples")
+SAMPLES = SAMPLES_ROOT
 LV_ICON = SAMPLES / "ni-labview-icon-editor/resource/plugins/lv_icon.vi"
 
 V20 = LinkTableVersion(20, 0, 0, 4)

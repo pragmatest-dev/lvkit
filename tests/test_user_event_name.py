@@ -22,9 +22,10 @@ from lvkit.graph.render_lvnet import (
 )
 from lvkit.load_mode import LoadMode
 from lvkit.models import LVType, LVTypeKind
+from tests.samples import SAMPLES_ROOT
 from tests.test_lvnet_identity import _assert_graph_identity
 
-_SAMPLES = Path(".lvkit/cache/samples")
+_SAMPLES = SAMPLES_ROOT
 _AF_ROOT = _SAMPLES / "configurable-af-example" / "source"
 _PRE_LAUNCH_INIT = _AF_ROOT / "ConfigurableActor" / "Pre Launch Init.vi"
 _JKI_ROOT = _SAMPLES / "JKI-VI-Tester" / "source"

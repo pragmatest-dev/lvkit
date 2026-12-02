@@ -21,15 +21,16 @@ import pytest
 
 from lvkit import output_cache
 from lvkit.cache_paths import LibraryRoots
+from tests.samples import SAMPLES_ROOT
 
 NO_ROOTS = LibraryRoots()
 
-_SAMPLE_A = Path(
-    ".lvkit/cache/samples/JKI-VI-Tester/source/User Interfaces/"
+_SAMPLE_A = SAMPLES_ROOT.joinpath(
+    "JKI-VI-Tester/source/User Interfaces/"
     "Graphical Test Runner/Graphical Test Runner Support/VI Tester About.vi"
 )
-_SAMPLE_B = Path(
-    ".lvkit/cache/samples/LabVIEW-DAQ/Fiber Photometry/TrackDroppedFrames_FP.vi"
+_SAMPLE_B = SAMPLES_ROOT.joinpath(
+    "LabVIEW-DAQ/Fiber Photometry/TrackDroppedFrames_FP.vi"
 )
 
 _POISON = "POISON-SENTINEL-not-real-html"
@@ -128,8 +129,8 @@ class TestRenderCacheCLI:
         )
 
     def test_changed_subvi_or_option_is_a_miss(self, tmp_path: Path) -> None:
-        main = Path(
-            ".lvkit/cache/samples/LabVIEW-DAQ/Fiber Photometry/"
+        main = SAMPLES_ROOT.joinpath(
+            "LabVIEW-DAQ/Fiber Photometry/"
             "MasterAquisitionFile_FP.vi"
         )
         _require(main)

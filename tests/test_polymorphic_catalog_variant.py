@@ -9,10 +9,11 @@ from pathlib import Path
 import pytest
 
 from lvkit.pipeline import generate_python
+from tests.samples import SAMPLES_ROOT
 
 pytestmark = pytest.mark.needs_samples
 
-SAMPLES = Path(".lvkit/cache/samples")
+SAMPLES = SAMPLES_ROOT
 CALLER = SAMPLES / "JKI-VI-Tester/source/Classes/TestCase/shortDescription.vi"
 OPENG = SAMPLES / "OpenG/extracted"
 

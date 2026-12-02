@@ -9,7 +9,6 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import fields, is_dataclass
-from pathlib import Path
 
 import pytest
 
@@ -24,6 +23,7 @@ from tests.error_diagrams import (  # noqa: F401
     Vi,
     project,
 )
+from tests.samples import SAMPLES_ROOT
 
 PAIR = (
     '<TypeDesc Type="TypeDef"><TypeDesc Type="Cluster" Nested="True" Label="Pair">'
@@ -223,8 +223,8 @@ def test_corpus_class_default_is_one_short_line_and_reads_back() -> None:
     from lvkit.graph.netlist_build import build_netlist_from_graph
     from tests.corpus_graphs import load_corpus_vi
 
-    path = Path(
-        ".lvkit/cache/samples/actor-framework/Providers/AddActor/Item_Interface.vi"
+    path = SAMPLES_ROOT.joinpath(
+        "actor-framework/Providers/AddActor/Item_Interface.vi"
     )
     if not path.exists():
         pytest.skip(f"Sample not available: {path}")

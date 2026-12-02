@@ -85,6 +85,7 @@ from lvkit.graph.models import (
 from lvkit.models import VIKind
 from lvkit.parser.metadata import _parse_lvsr_properties, parse_vi_metadata
 from tests.helpers import vi_key
+from tests.samples import SAMPLES_ROOT
 
 
 class TestParseLvsrProperties:
@@ -683,45 +684,48 @@ class TestDescribeRendering:
 # Real-corpus end-to-end tests
 # ---------------------------------------------------------------------------
 
-PASSWORD_PROTECTED_VI = Path(
-    ".lvkit/cache/samples/JKI-VI-Tester/source/Built Project Integration/"
+PASSWORD_PROTECTED_VI = SAMPLES_ROOT.joinpath(
+    "JKI-VI-Tester/source/Built Project Integration/"
     "VITester_Item_Init.vi"
 )
-LOCKED_VI = Path(
-    ".lvkit/cache/samples/LabVIEW-OOP-Classes/Utility/Database/"
+LOCKED_VI = SAMPLES_ROOT.joinpath(
+    "LabVIEW-OOP-Classes/Utility/Database/"
     "Database_UUT_class/utils/Database_UUT_New.vi"
 )
-UNLOCKED_VI = Path(".lvkit/cache/samples/lv-flex-channel-examples/DAQmx AO/DAQ AO.vi")
-SUBROUTINE_VI = Path(
-    ".lvkit/cache/samples/JKI-EasyXML/Source/Fast Parser/Get Children.vi"
+UNLOCKED_VI = SAMPLES_ROOT.joinpath("lv-flex-channel-examples/DAQmx AO/DAQ AO.vi")
+SUBROUTINE_VI = SAMPLES_ROOT.joinpath(
+    "JKI-EasyXML/Source/Fast Parser/Get Children.vi"
 )
-HIDDEN_TOOLBAR_VI = Path(
-    ".lvkit/cache/samples/JKI-VI-Tester/source/Project API/Launch VI Tester.vi"
+HIDDEN_TOOLBAR_VI = SAMPLES_ROOT.joinpath(
+    "JKI-VI-Tester/source/Project API/Launch VI Tester.vi"
 )
-SHARED_CLONE_VI = Path(".lvkit/cache/samples/JKI-EasyXML/Source/Easy Write XML File.vi")
-DATA_ACQUISITION_VI = Path(
-    ".lvkit/cache/samples/LabVIEW-OOP-Classes/DAQ/Digital Input/DI_class/Update All.vi"
+SHARED_CLONE_VI = SAMPLES_ROOT.joinpath("JKI-EasyXML/Source/Easy Write XML File.vi")
+DATA_ACQUISITION_VI = SAMPLES_ROOT.joinpath(
+    "LabVIEW-OOP-Classes/DAQ/Digital Input/DI_class/Update All.vi"
 )
-ACTOR_FRAMEWORK_DO_VI = Path(
-    ".lvkit/cache/samples/actor-framework/Core/ActorFramework/Message/Do.vi"
+ACTOR_FRAMEWORK_DO_VI = SAMPLES_ROOT.joinpath(
+    "actor-framework/Core/ActorFramework/Message/Do.vi"
 )
-ACTOR_FRAMEWORK_DEQUEUE_VI = Path(
-    ".lvkit/cache/samples/actor-framework/Core/ActorFramework/"
+ACTOR_FRAMEWORK_DEQUEUE_VI = SAMPLES_ROOT.joinpath(
+    "actor-framework/Core/ActorFramework/"
     "Message Priority Queue/Dequeue Timed Out.vi"
 )
-GLOBAL_VI = Path(
-    ".lvkit/cache/samples/ni-labview-icon-editor/resource/plugins/NIIconEditor/"
+GLOBAL_VI = SAMPLES_ROOT.joinpath(
+    "ni-labview-icon-editor/resource/plugins/NIIconEditor/"
     "Global Variables/Data.vi"
 )
-CONTROL_FILE = Path(
-    ".lvkit/cache/samples/OpenG/extracted/File Group 0/user.lib/_OpenG.lib/"
+CONTROL_FILE = SAMPLES_ROOT.joinpath(
+    "OpenG/extracted/File Group 0/user.lib/_OpenG.lib/"
     "appcontrol/appcontrol.llb/Find Focus State__ogtk.ctl"
 )
-POLYMORPHIC_VI = Path(
-    ".lvkit/cache/samples/OpenG/extracted/File Group 0/user.lib/_OpenG.lib/"
+POLYMORPHIC_VI = SAMPLES_ROOT.joinpath(
+    "OpenG/extracted/File Group 0/user.lib/_OpenG.lib/"
     "array/array.llb/Reorder Array__ogtk.vi"
 )
-ORDINARY_VI = Path("tests/corpus/issues/39/zorder-not-respected.vi")
+ORDINARY_VI = (
+    Path(__file__).resolve().parent
+    / "corpus/issues/39/zorder-not-respected.vi"
+)
 
 
 def _skip_if_missing(path: Path) -> None:
@@ -795,26 +799,26 @@ class TestVIPropertiesCorpus:
         ("path", "behavior"),
         [
             (
-                ".lvkit/cache/samples/JKI-State-Machine/examples/3 Button Dialog/"
+                "JKI-State-Machine/examples/3 Button Dialog/"
                 "Three Button Dialog CORE - JKI.vi",
                 WindowBehavior.MODAL,
             ),
             (
-                ".lvkit/cache/samples/ni-labview-icon-editor/resource/plugins/"
+                "ni-labview-icon-editor/resource/plugins/"
                 "NIIconEditor/Miscellaneous/Icon Editor/Save Graphic.vi",
                 WindowBehavior.MODAL,
             ),
             (
-                ".lvkit/cache/samples/JKI-VI-Tester/source/Project API/"
+                "JKI-VI-Tester/source/Project API/"
                 "Launch VI Tester.vi",
                 WindowBehavior.FLOATING,
             ),
             (
-                ".lvkit/cache/samples/JSONtext/Probes/JSONtext Pretty Print.vi",
+                "JSONtext/Probes/JSONtext Pretty Print.vi",
                 WindowBehavior.FLOATING_AUTO_HIDE,
             ),
             (
-                ".lvkit/cache/samples/JKI-EasyXML/Source/Easy Write XML File.vi",
+                "JKI-EasyXML/Source/Easy Write XML File.vi",
                 WindowBehavior.DEFAULT,
             ),
         ],
@@ -822,8 +826,9 @@ class TestVIPropertiesCorpus:
     def test_window_behavior_of_real_vis(
         self, path: str, behavior: WindowBehavior
     ) -> None:
-        _skip_if_missing(Path(path))
-        assert _context_for(Path(path)).properties.window.behavior == behavior
+        vi = SAMPLES_ROOT / path
+        _skip_if_missing(vi)
+        assert _context_for(vi).properties.window.behavior == behavior
 
     def test_vi_kind_ordinary_vi(self) -> None:
         props = _context_for(ORDINARY_VI).properties
