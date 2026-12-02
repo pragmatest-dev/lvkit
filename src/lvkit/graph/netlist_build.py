@@ -328,7 +328,7 @@ def _pane_terminal(
     """One interface terminal -> its ``ConnectorPaneTerminal`` contract record.
 
     ``off_pane`` forces ``index=None`` for a front-panel control/indicator that
-    is not on the connector pane (``is_public=False``); lvnet §2's off-pane row
+    is not on the connector pane (``is_public=False``); lvnet §3's off-pane row
     renders with no ``@`` at all (``render_lvnet._lvnet_pane_index_suffix``).
     """
     caption, caption_visible = _fp_caption(t)
@@ -1111,7 +1111,7 @@ def _resolve_source_gn(
         # own handle map (see ``_LvnetHandles.by_uid``/
         # ``_assign_lvnet_handles``) to decide whether to show the
         # inlined literal or the LABELED constant's own ``<handle>``
-        # net name -- lvnet §7. ``lvnet_value`` is the SAME value,
+        # net name -- lvnet §10.1. ``lvnet_value`` is the SAME value,
         # escaped for lvnet's own grammar (``NetRef.lvnet_value``'s
         # docstring) -- ``render_lvnet`` prefers it; ``netlist_to_dict``
         # never reads it, so ``bare`` stays untouched.
@@ -1666,8 +1666,8 @@ def _assign_sequential_ids_gn(
 
 def _assign_constant_occurrences(constants: list[Constant]) -> dict[str, int]:
     """Phase A's ``#n`` disambiguator for a LABELED constant (lvnet
-    ``NetlistConstant`` -- see §9's "a node/constant whose display name
-    repeats is disambiguated with #N"), scoped to labeled constants only and
+    ``NetlistConstant`` -- see §9's handle rule for a node/constant whose display name
+    repeats), scoped to labeled constants only and
     counted PER LABEL -- the same "``#n`` only when it repeats" convention
     ``_assign_occurrences_gn`` applies to instances, applied here to
     ``Constant.label`` instead of an instance's display name. An unlabeled
@@ -1696,7 +1696,7 @@ def _assign_constant_occurrences(constants: list[Constant]) -> dict[str, int]:
 def _build_constant_gn(
     node: ConstantNode, build_ctx: _GraphBuildCtx
 ) -> NetlistConstant:
-    """One LABELED constant, promoted to its own lvnet §7 ``constant`` body
+    """One LABELED constant, promoted to its own lvnet §10.1 ``constant`` body
     item -- see ``_labeled_constant_items_gn``. Reuses ``build_ctx.
     const_by_id``/``op_walk._const_value_str`` -- the SAME faithful VALUE
     text ``_resolve_source_gn``'s inline-literal branch already renders --
@@ -1732,8 +1732,8 @@ def _labeled_constant_items_gn(
     build_ctx: _GraphBuildCtx,
 ) -> list[NetlistConstant]:
     """Every LABELED ``ConstantNode`` directly among ``child_uids`` (lvnet
-    §7: "a shared/named constant becomes a constant node referenced by
-    net"), in their given (``GraphNode.children``, already
+    §10.1: a constant with a shown label, or more than one wire, gets its own
+    Constant line), in their given (``GraphNode.children``, already
     ``_node_order_key`` order) document order -- placed FIRST in the owning
     scope's body (the golden shows ``constant GUID#1`` ahead of the frame's
     instances; a constant has no dataflow dependency of its own, so a
@@ -2337,7 +2337,7 @@ def _build_items_gn(
     uid list -- ``nodes`` has already been filtered to
     ``_GRAPH_NETLIST_NODE_KINDS`` (see ``_resolve_op_nodes_gn``), which drops
     a ``ConstantNode`` entirely,
-    so a Phase A labeled constant (lvnet §7) can only be found from the RAW
+    so a Phase A labeled constant (lvnet §10.1) can only be found from the RAW
     list. Every labeled constant among ``owner_children`` is placed FIRST
     (see ``_labeled_constant_items_gn``); callers with no meaningful raw
     child list (there are none left after Phase A -- every caller now passes
@@ -2581,7 +2581,7 @@ def _dependency_kind_for(
 def _build_dependency_manifest(
     graph: InMemoryVIGraph, vi_name: str
 ) -> list[NetlistDependency]:
-    """The lvnet §7 ``uses :`` manifest: every external file this VI directly
+    """The lvnet §7a ``uses :`` manifest: every external file this VI directly
     depends on (subVI calls, referenced classes, referenced typedefs) -- read
     ENTIRELY from the resolved dependency graph, never a re-parse. Direct deps
     come from ``graph.get_vi_dependencies`` (the path-keyed ``_dep_graph``

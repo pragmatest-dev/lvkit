@@ -6,7 +6,7 @@ everything it exclusively depends on: see
 ``docs/_internal/design/netlist-language.md`` §2-§10 for the CLOSED grammar
 every character here traces to.
 
-A frame label that is text (an event, a Conditional Disable condition) is a §4
+A frame label that is text (an event, a Conditional Disable condition) is a §2.2
 string literal (``lvnet_literal_token``), written and read back one way.
 """
 
@@ -156,7 +156,7 @@ class _TermLine:
     type: str
     trailing: str | None
     # A front-panel control/indicator row: its name is also read as a net
-    # reference, so it is quoted when it would read as a literal (§4).
+    # reference, so it is quoted when it would read as a literal (§2.2).
     control: bool = False
     # The terminal's identity, written ` (id <uid>)` after the name when two
     # terminals of a direction share the label (verbose only).
@@ -243,7 +243,7 @@ def _render_term_group(entries: list[_TermLine], indent: str) -> list[str]:
 
 
 def lvnet_unwired_trailing(dv: DefaultValue) -> str:
-    """The trailing text of an unwired input line (lvnet §4): ``unwired`` alone
+    """The trailing text of an unwired input line (lvnet §4.1): ``unwired`` alone
     when the input holds the type's empty value or no value is known, else
     ``unwired ; default <value>`` (the value, or a documented behaviour in
     parentheses)."""
@@ -683,7 +683,7 @@ def _typedef_nav(typedef_path: str) -> str:
 
 
 def render_lvnet_named_types(named: dict[str, LVType], lines: list[str]) -> None:
-    """The §10.1 ``types :`` footnote for ``named`` (name -> type): one
+    """The §10.2 ``types :`` footnote for ``named`` (name -> type): one
     ``<Name> = <lossless-def>[ ; ./path]`` line per entry, in the given order.
     Appends nothing (no empty header) when ``named`` is empty. Shared by a VI's
     footnote and a ``.ctl`` typedef document's, so an entry has one spelling."""
@@ -763,7 +763,7 @@ def _lv_type_comparison_shape(
     ambiguous: frozenset[str] = frozenset(),
 ) -> tuple:
     """The canonical, comparable projection of one type reference for
-    ``lvnet_parse.netlist_signature``'s STRENGTHENED type check (§10's
+    ``lvnet_parse.netlist_signature``'s STRENGTHENED type check (§10.2's
     lossless ``types :`` footnotes) -- the MODULE-side half; the PARSED-side
     counterpart is ``lvnet_parse._parsed_type_ref_shape``, built
     independently from TEXT but producing the identical tuple shape so the
@@ -888,7 +888,7 @@ def _lv_type_comparison_shape(
 
 
 def _lvnet_handle_base(name: str) -> str:
-    """The un-suffixed base of an instance/constant's HANDLE (lvnet §7): the
+    """The un-suffixed base of an instance/constant's HANDLE (lvnet §9): the
     display name with a trailing ``.vi``/``.ctl`` file extension stripped,
     then spaces replaced by ``_``. The uniquifying suffix -- Phase 3: the
     instance/constant's own stable BD uid (``NetlistInstance.uid``/
@@ -915,7 +915,7 @@ def _lvnet_handle_base(name: str) -> str:
 class _LvnetHandles:
     """The ONE handle map ``render_lvnet`` builds once per module (via
     ``_assign_lvnet_handles``) and threads through every ``_render_lvnet_*``
-    helper -- lvnet §7's "the handle at a node's DECLARATION must be
+    helper -- lvnet §9's "the handle at a node's DECLARATION must be
     identical to the handle used in every net that references that node".
 
     ``by_uid`` (keyed by ``NetlistInstance.uid``/``NetlistConstant.uid`` --
@@ -946,9 +946,9 @@ def _collect_lvnet_handle_targets(items: list[NetlistItem]) -> list[tuple[str, s
     ``items``, as ``(uid, base)`` pairs: ``base`` is the strip-extension+
     despace form of its display ``name`` (``_lvnet_handle_base``), and
     ``uid`` (Phase 3) is the node's own stable BD uid -- globally unique, so
-    unlike the old positional ``_N`` counter this needs no VI-wide grouping
-    or visitation order to stay collision-free. §7 (revised): "Every
-    producing node gets a handle, CLOSED or OPEN" -- so every
+    this needs no VI-wide grouping or visitation order to stay
+    collision-free. §9: every producing node gets a handle, CLOSED or OPEN
+    -- so every
     ``NetlistInstanceKind`` gets one here, ``LOCAL_VARIABLE`` included: a
     local-variable READ is a genuine producer (its tapped control's current
     value flows out onto a net a downstream node references as
@@ -1026,12 +1026,12 @@ def lvnet_source_text(handles: _LvnetHandles) -> SourceText:
 
 def _render_lvnet_source(source: NetRef | DefaultValue, handles: _LvnetHandles) -> str:
     """The VALUE half of a ``= <driver>`` / bare merge-source reference
-    (lvnet §4/§9).
+    (lvnet §4, §9).
 
     - An unwired tunnel's ``DefaultValue`` renders as the word ``unwired``.
     - A reference that traces to a LABELED constant (``NetRef.constant_uid``
       resolves in ``handles.by_uid``) renders that constant's own ``<handle>``
-      (e.g. ``GUID_1``) -- lvnet §7's "a shared/named constant becomes a
+      (e.g. ``GUID_1``) -- lvnet §10.1's "a shared/named constant becomes a
       constant node referenced by net". A constant_uid that does NOT resolve
       is a one-off/unlabeled constant -- falls through to its inlined literal
       value below (``source.lvnet_value``, the lvnet-escaped text, since
@@ -1077,7 +1077,7 @@ def _render_lvnet_source(source: NetRef | DefaultValue, handles: _LvnetHandles) 
         # module never identified.
         return f"{source.node}{_LVNET_TERMINAL_SEP}{terminal}"
     # An inlined (unlabeled) constant's literal value: ``lvnet_value`` is
-    # the lvnet-escaped text (md §4/§10) -- ``lvnet_net_separator`` is a
+    # the lvnet-escaped text (md §2.2/§10.3) -- ``lvnet_net_separator`` is a
     # no-op on it (a quoted/``True``/``False``/numeric token never matches
     # the ``case_UID.outK``-shaped structure-net regex), so routing it
     # through unconditionally is safe and keeps one call site for every
@@ -1151,12 +1151,12 @@ def _render_lvnet_instance(
     ``<handle>`` (left of ``:``) is OUR label -- looked up in
     ``handles.by_uid``, built once for the whole module by
     ``_assign_lvnet_handles`` so it is IDENTICAL to the handle every net
-    reference to this instance resolves to (§7's declaration/reference
+    reference to this instance resolves to (§9's declaration/reference
     identity rule -- now true of every declaring kind, CLOSED or OPEN).
     ``<component>`` (right of ``:``) is computed per kind by
     ``_lvnet_component``. The ``; ./path`` nav annotation is OMITTED on a
     subVI header -- ``NetlistInstance`` carries no path field to source it
-    from, and §7 forbids fabricating one ("if not, omit it and note that").
+    from, and §7 does not fabricate one ("if not, omit it and note that").
 
     Property Node / Invoke Node terminals need NO special-case code here:
     the model already names a property's value terminal by the property
@@ -1193,9 +1193,10 @@ def _render_lvnet_instance(
         if b.net is not None:
             net_str = _render_lvnet_source(b.net, handles)
             trailing = f"= {net_str}"
-            # A Boolean input wired through inversion -- lvnet §6's
-            # ``; inverted`` trailing annotation (never the OLD renderer's
-            # ``not(...)`` wrapper, which is NOT part of the lvnet grammar).
+            # A Boolean input wired through inversion: this code emits a
+            # trailing ``; inverted`` annotation (never a ``not(...)``
+            # wrapper, which is not part of the lvnet grammar). The spec's
+            # form is the terminal setting ``inverted=True`` (§3, §6).
             if b.inverted:
                 trailing += f"{_LVNET_ANNOTATION_SEP}inverted"
         else:
@@ -1284,7 +1285,7 @@ def _render_lvnet_local_variable(
     handles: _LvnetHandles,
 ) -> None:
     """``local-variable <handle> : read`` / ``local-variable <handle> :
-    write = <source>`` (§7, now designed) -- a TAP on a front-panel
+    write = <source>`` (§7) -- a TAP on a front-panel
     control/indicator's own net, not a computation: a **read** is a SOURCE
     (the control's current value flows OUT; a downstream node references it
     as ``<handle>::<port>``, resolved the SAME way as any other node-terminal
@@ -1367,12 +1368,13 @@ def _render_lvnet_vi_server_reference(
 def _render_lvnet_constant(
     const: NetlistConstant, indent: str, lines: list[str], handles: _LvnetHandles
 ) -> None:
-    """``constant <handle> : <Type> = <value>`` (lvnet §7) -- a single line,
+    """``constant <handle> : <Type> = <value>`` (lvnet §10.1) -- a single line,
     no column alignment (unlike a node's own in/out block; the golden shows
     exactly one, so there's no evidence a peer group of constants aligns
-    with each other). ``<handle>`` (§7/§9's ``_N`` suffix, e.g. ``GUID_1``)
-    replaces the OLD ``#N`` occurrence tag. Uses ``const.lvnet_value``
-    (lvnet-escaped, md §4/§10) rather than ``const.value`` (the
+    with each other). ``<handle>`` is the constant's handle (§9; this code
+    spells a repeated name with a ``_N`` suffix, e.g. ``GUID_1``). Uses
+    ``const.lvnet_value``
+    (lvnet-escaped, md §2.2/§10.3) rather than ``const.value`` (the
     ``netlist_to_dict``-parity text, unescaped)."""
     handle = handles.by_uid[const.uid]
     type_label = const.type
@@ -1512,8 +1514,8 @@ def _render_lvnet_case_scope(
     REDISTRIBUTED from the ``GammaMerge``/``GammaCase`` model built once per
     scope into per-frame ``case_UID::outK = <source>`` lines (§8's "each frame
     declares what it drives onto the structure's output nets, INSIDE the
-    frame" -- never the OLD renderer's single bottom-of-scope ``gamma(...)``
-    line). ``gamma.net`` is reformatted to ``::`` the same render-time-only
+    frame", not in one line at the bottom of the scope). ``gamma.net`` is
+    reformatted to ``::`` the same render-time-only
     way as the loop scope's ``merge.net`` above.
 
     A case frame's header is the comma list of its selector values, each a
@@ -1767,10 +1769,10 @@ def _render_lvnet_scope(
 def _render_lvnet_feedback(
     feedback: NetlistFeedback, indent: str, lines: list[str], handles: _LvnetHandles
 ) -> None:
-    """``feedback-node <handle> (delay=<N>) :`` (§7, now designed) --
+    """``feedback-node <handle> (delay=<N>) :`` (§7) --
     the SAME ``init``/``each`` shape as a loop's own ``shift-register`` border
-    construct (§8), since a Feedback Node is Gated-SSA's classic mu exactly
-    like a shift register (see ``NetlistFeedback``'s own docstring).
+    construct (§8), since a Feedback Node holds a value across iterations
+    exactly like a shift register (see ``NetlistFeedback``'s own docstring).
 
     The handle IS the Feedback Node's own ``net`` (e.g. ``fb0``) -- already
     a globally-unique id assigned elsewhere (``_assign_sequential_ids_gn``),
@@ -1946,7 +1948,7 @@ def lvnet_header_name_token(name: str) -> str:
 
 def _lvnet_name_reads_as_literal(name: str) -> bool:
     """Whether a front-panel control NAME would read as something other than
-    a net where a net is expected (§4): a Boolean / Not-a-Path / number
+    a net where a net is expected (§2.2): a Boolean / Not-a-Path / number
     literal, the ``default`` keyword, the ``?`` unwired mark, a ``Path(...)``
     or parenthesised form, a ``read <control>`` line, a rendered structure or
     Feedback Node net, or any name holding the ``::`` terminal separator."""
@@ -1989,14 +1991,13 @@ def _lvnet_const_value_str(c: Constant) -> str:
     real numeric/string/boolean value, no error cluster, no matching
     display format) routes through ``lvnet_literal_token`` instead of a
     bare ``str()``, so a plain String constant's real value escapes for
-    lvnet's grammar (md §4/§10).
+    lvnet's grammar (md §2.2/§10.3).
 
     A CLUSTER/ARRAY/ENUM/etc. constant's ``.value`` is ALREADY a pre-
     stringified display text (e.g. a Python-dict-repr-shaped string for a
     cluster) -- not the scalar content ``lvnet_literal_token`` is designed
-    to escape -- so it falls back to the exact OLD ``str(c.value)`` text,
-    UNCHANGED: complex-constant literal-value syntax is still §17 item 5
-    OPEN, never invented here as a side effect of the scalar-string fix.
+    to escape -- so it uses the ``str(c.value)`` text. Complex-constant
+    literal-value syntax is open (§17); none is invented here.
     """
     if c.lv_type and _is_error_cluster(c.lv_type):
         return escape_control_chars(error_cluster_text(c.value))
@@ -2233,7 +2234,7 @@ def _lvnet_dependency_marks(dep: NetlistDependency) -> str:
 def render_lvnet_uses(
     dependencies: list[NetlistDependency], lines: list[str], *, verbose: bool
 ) -> None:
-    """Render the lvnet ``uses :`` dependency manifest (new §2/§7 note,
+    """Render the lvnet ``uses :`` dependency manifest (§7a,
     ``docs/_internal/design/netlist-language.md``) -- the first "element" of
     the terse/verbose design: a plain reference list of every external file
     this VI directly depends on, present in BOTH modes. Appends directly to
@@ -2321,15 +2322,15 @@ def render_lvnet(
     when omitted.
 
     ``verbose`` (default ``False``, lvnet §11) is the terse/lossless switch:
-    terse (default) renders IDENTICALLY to before this parameter existed
-    (the §16 golden), except for Phase 2's own unconditional additions (the
+    terse (default) renders the §16 golden, plus Phase 2's own unconditional
+    additions (the
     ``front-panel :``/``block-diagram :`` section layout and each boundary
     row's ``@<index>`` pane-slot column -- both structural identity, shown
     in BOTH modes). Verbose additionally shows each BOUNDARY (connector-
-    pane) terminal's §5 requirement keyword and its own §4 ``default
+    pane) terminal's §5 requirement keyword and its own §3 ``; default
     <value>`` clause when the pane records one (see
-    ``_lvnet_boundary_trailing``) -- subVI call-site wiring_rule nuance is a
-    later slice (§11: "the wiring_rule nuance at call sites") -- plus each
+    ``_lvnet_boundary_trailing``) -- wiring_rule at call sites is not
+    rendered (§5) -- plus each
     ``subVI`` ``uses :`` entry's own inline connector-pane interface (see
     ``render_lvnet_uses``/``_render_lvnet_dependency_interface``): enough
     to rehydrate that dependency's MINIMAL-load connector pane from the
@@ -2352,11 +2353,9 @@ def render_lvnet(
     section layout: ``uses :`` -> ``front-panel :`` (the connector pane:
     ``pattern :`` + boundary terminals, see ``_render_lvnet_front_panel``)
     -> ``block-diagram :`` (the body, with the boundary-output-drive lines
-    now nested at ITS end, no longer a separate trailing block) ->
-    ``types :``. This CHANGES the terse output too (NOT byte-preserving
-    against the pre-Phase-2 golden) -- the gate is the round-trip +
-    reconstruct-idempotence + regenerated golden, never byte-identity with
-    the old layout.
+    nested at ITS end) ->
+    ``types :``. The gate is the round-trip + reconstruct-idempotence +
+    the golden.
     """
     handles = replace(_assign_lvnet_handles(module), show_ids=verbose)
     header_name = display_name if display_name is not None else module.vi_name
@@ -2368,14 +2367,13 @@ def render_lvnet(
     body_indent = _LVNET_INDENT * 2
     _render_lvnet_items(module.body, body_indent, lines, handles, verbose=verbose)
 
-    # The boundary-output-drive lines now live at the END of the
+    # The boundary-output-drive lines live at the END of the
     # ``block-diagram :`` body, at the SAME indent as its own top-level
     # items -- the VI's own diagram is, in this respect, just like a case
     # frame: it may declare what it drives onto its own (boundary) outputs
     # alongside its nodes. Plain ``net = source`` (``_LVNET_DRIVER_OP``,
     # unchanged from a structure-scoped drive line's own format -- no
-    # separate column-alignment scheme any more) rather than the OLD
-    # dedicated ljust-padded form, so this now parses through the SAME
+    # separate column-alignment scheme), so this parses through the SAME
     # generic bare-drive path every other scope's own drives use (see
     # ``lvnet_parse._parse_items``/``_parse_one_item_or_drive``).
     for o in (*module.outputs, *module.off_pane_outputs):

@@ -76,8 +76,8 @@ def _frame_to_dict(frame: NetlistFrame, *, verbose: bool = False) -> dict[str, A
         "is_default": frame.is_default,
         "passthrough": frame.passthrough,
         # ``_item_to_dict`` returns ``None`` for a Phase A ``NetlistConstant``
-        # -- invisible to this OLD JSON shape, exactly as it was before
-        # Phase A (see ``_item_to_dict``'s docstring) -- filtered here so
+        # -- not part of the JSON shape (see ``_item_to_dict``'s
+        # docstring) -- filtered here so
         # the JSON output never shows one.
         "body": [
             d
@@ -385,9 +385,9 @@ def _instance_output_to_dict(o: NetlistOutput, *, verbose: bool) -> dict[str, An
 def _item_to_dict(item: NetlistItem, *, verbose: bool = False) -> dict[str, Any] | None:
     """One body item, tagged with a ``kind`` discriminator so the
     ``instance``/``scope``/``feedback`` union survives JSON (``asdict`` would
-    erase it). Returns ``None`` for a Phase A ``NetlistConstant`` -- this OLD
-    JSON shape never surfaced a constant before Phase A either (only
-    ``render_lvnet`` does); callers filter the ``None`` out (see
+    erase it). Returns ``None`` for a Phase A ``NetlistConstant`` -- the JSON
+    shape does not surface a constant (only ``render_lvnet`` does); callers
+    filter the ``None`` out (see
     ``_frame_to_dict``/``netlist_to_dict``) so the JSON output never shows
     one.
 
@@ -401,8 +401,8 @@ def _item_to_dict(item: NetlistItem, *, verbose: bool = False) -> dict[str, Any]
         return None
     if isinstance(item, NetlistInstance):
         # Phase A: ``item.inputs`` now carries EVERY real terminal, wired or
-        # not (see ``NetlistTerminalBinding``) -- this OLD JSON shape only ever
-        # showed wired ones, so filter back down to only the wired bindings.
+        # not (see ``NetlistTerminalBinding``) -- the JSON shape shows only
+        # wired ones, so filter down to the wired bindings.
         wired_inputs = [b for b in item.inputs if b.net is not None]
         instance: dict[str, Any] = {
             "kind": "instance",
@@ -625,7 +625,7 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
             for tag in module.tags
         ]
     if verbose:
-        # The lvnet §7 ``uses :`` dependency manifest -- populated by
+        # The lvnet §7a ``uses :`` dependency manifest -- populated by
         # ``build_netlist_from_graph`` (``NetlistModule.dependencies``
         # docstring); gated on ``verbose`` so non-verbose output stays
         # unaffected.

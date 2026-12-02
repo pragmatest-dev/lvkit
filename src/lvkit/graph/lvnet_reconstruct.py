@@ -20,15 +20,15 @@ the fields that DO drive the text: ``NetlistInstance.uid``/
 ``<handle>`` too) are now recovered FROM the handle/net text (the node's real
 BD uid), not minted fresh -- see "Handles" below.
 
-See ``docs/_internal/design/netlist-language.md`` §7/§9 (handle/net
-derivation) and §10/§10.1 (types) for the grammar this reverses, and
+See ``docs/_internal/design/netlist-language.md`` §9 (handle/net
+derivation) and §10 (types) for the grammar this reverses, and
 ``netlist.py``'s ``render_lvnet``/``_assign_lvnet_handles``/
 ``_render_lvnet_types`` for exactly what must be re-derived:
 
 - **Handles**: Phase 3: ``render_lvnet`` derives an instance's HANDLE from
   its display ``name`` (extension stripped, despaced) plus the node's own
-  stable BD uid (``<base>_<uid>``, ``_assign_lvnet_handles``) -- no longer a
-  positional occurrence counter. We already HAVE the handle text in every
+  stable BD uid (``<base>_<uid>``, ``_assign_lvnet_handles``). We already
+  HAVE the handle text in every
   declaration (``ParsedNode.handle`` / ``ParsedConstant.handle``), so
   instead of trying to re-derive a name that happens to hash to the same
   handle, we go the other way: recover ``name``/``uid`` FROM the handle
@@ -59,7 +59,7 @@ derivation) and §10/§10.1 (types) for the grammar this reverses, and
   net-derived recovery (``_structure_uid_from_net``, which now works for
   any structure kind that drives an output tunnel/shift register --
   ``netlist_build._frame_net_name_gn`` extended the same ``<kind>_<uid>.
-  outK`` scheme case/loop already used to sequence/disabled/event's own
+  outK`` scheme case/loop use for sequence/disabled/event's own
   output tunnels -- but still nothing for a structure that drives NO such
   output at all) in every ``_reconstruct_*_scope`` branch below. This
   closes a real gap verified against the corpus: WITHOUT the header
@@ -201,7 +201,7 @@ from .render_lvnet import _lvnet_type_inline, lvnet_control_name_token
 
 
 def _handle_base_and_suffix(handle: str) -> tuple[str, str]:
-    """Split a rendered ``<base>_<uid>`` handle (lvnet §7/§9) into its base
+    """Split a rendered ``<base>_<uid>`` handle (lvnet §9) into its base
     and its trailing uid -- Phase 3: that suffix is the node's own stable BD
     uid (see ``uid_of``), not a positional occurrence counter. Every real
     uid is a decimal-digit string, so a non-digit (or missing) suffix is a
@@ -535,7 +535,7 @@ _REVERSE_DISABLE_KEYWORD: dict[str, DisableStructureKind] = {
 def _reconstruct_local_variable(
     item: ParsedLocalVariable, registry: dict[str, HandleTarget]
 ) -> NetlistInstance:
-    """The reverse of ``_render_lvnet_local_variable`` (§7, now designed): a
+    """The reverse of ``_render_lvnet_local_variable`` (§7): a
     ``read`` becomes a SOURCE (one output, no inputs) so a LATER
     ``<handle>::<port>`` reference elsewhere resolves through
     ``producer_uid`` exactly like any other node's; a ``write`` becomes a
@@ -893,11 +893,10 @@ def _structure_uid_from_net(net: str) -> str | None:
     Generic over the prefix -- it splits on the first ``_`` and takes
     whatever digit run follows, so a new structure-net prefix needs no
     change here. Returns ``None`` for a structure with NO such net anywhere
-    in the text -- Phase 4 closed the gap this used to leave open (a
-    structure that drives no output tunnel/shift register at all) via the
-    header's own ``(id <uid>)`` annotation (``ParsedScope.uid``, preferred by
-    every ``_reconstruct_*_scope`` branch below); this function now serves
-    only as a defensive fallback for text that predates that annotation."""
+    in the text. A structure that drives no output tunnel/shift register at
+    all is identified by the header's own ``(id <uid>)`` annotation
+    (``ParsedScope.uid``, preferred by every ``_reconstruct_*_scope`` branch
+    below); this function is the fallback for text without that annotation."""
     _, sep, rest = net.partition("_")
     if not sep:
         return None

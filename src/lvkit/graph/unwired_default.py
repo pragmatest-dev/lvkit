@@ -1,4 +1,4 @@
-"""What an unwired input of a call shows as its default (lvnet §4).
+"""What an unwired input of a call shows as its default (lvnet §4.1).
 
 One source per callee. A function in the catalog (a primitive or a vi.lib VI)
 records the default on its catalog terminal: a documented value (``default``) or a

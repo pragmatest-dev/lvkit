@@ -1,8 +1,9 @@
 """Round-trip parser for the lvnet text surface (``render_lvnet``).
 
 See ``docs/_internal/design/netlist-language.md`` §2 (skeleton), §3 (the
-terminal-line grammar), §4 (the ``=``/``default`` binding operator), §5 (the
-``wiring_rule`` keyword), §7 (nodes), §8 (structures), §9 (net naming) for the
+terminal-line grammar), §4 (the ``=`` binding operator; §4.1 ``; default``),
+§5 (the ``wiring_rule`` keyword), §7 (nodes), §8 (structures), §9 (handles
+and references) for the
 grammar this parses against. The losslessness gate for the whole lvnet
 surface is ``parse_lvnet(render_lvnet(module, verbose=True))`` reproducing
 ``module``'s semantic content -- ``boundary_signature``/``netlist_signature``
@@ -161,7 +162,7 @@ from .selector_text import RANGE_SEPARATOR, StringRangeText
 _REQUIREMENT_WORDS = frozenset({"required", "recommended", "optional"})
 
 _HEADER_RE = re.compile(rf"^vi (.+){_LVNET_BLOCK_OPEN}$")
-# The OPTIONAL ``uses :`` dependency-manifest header (new §2/§7 note) --
+# The OPTIONAL ``uses :`` dependency-manifest header (§7a) --
 # immediately after the ``vi <name> :`` header, before the boundary block
 # (see ``_parse_uses_block``). Rendered by ``render_lvnet_uses`` -- reuses
 # ``netlist._USES_HEADER_LINE`` directly, never a second hand-spelled copy.
@@ -259,7 +260,7 @@ def _collapse_padding(text: str) -> str:
 
 
 def _validate_if_quoted(value: str, line_no: int) -> None:
-    """A driver/default/constant VALUE token that (now, md §4/§10) looks
+    """A driver/default/constant VALUE token that (now, md §2.2/§10.3) looks
     like a quoted lvnet string literal must actually BE one, end to end --
     catches a truncated or malformed escape at parse time (loudly) instead
     of it silently surviving as opaque text into ``netlist_signature``.
@@ -298,7 +299,7 @@ class ParsedBoundaryTerminal:
 
     ``default`` is the raw VALUE text following the ``default`` keyword
     (e.g. ``'""'``, ``'"1"'``), the literal string ``"default"`` for the BARE
-    keyword (§4: a class/refnum type with no literal default), or ``None``
+    keyword (§4.1: a class/refnum type with no literal default), or ``None``
     when the line carries no default clause at all.
 
     ``index`` is the Phase 2 ``@<index>`` pane-slot column
@@ -537,9 +538,9 @@ def _split_node_terminal_tail(
     ``_split_type_requirement_default``: every INPUT line carries EXACTLY
     one of ``= <driver>`` / ``default <value>`` (never both, never neither
     -- ``_render_lvnet_instance``'s own invariant), optionally suffixed
-    `` ; inverted`` (§6); an OUTPUT line carries neither. No requirement
-    keyword ever appears here (§11: "the wiring_rule nuance at call sites"
-    is a later slice).
+    `` ; inverted`` (the spec's form is the §3 setting `inverted=True`); an
+    OUTPUT line carries neither. No requirement
+    keyword ever appears here (§5).
 
     The line's own ``= <driver>`` / ``default <value>`` operator is found at
     brace/bracket DEPTH ZERO (so an inline ``enum{m = 2}`` type's own ``=``
@@ -604,7 +605,8 @@ class ParsedTerminalLine:
     node-call form): ``name : type`` plus EXACTLY one of ``driver``
     (`` = <net-or-literal>``) or ``default`` (the unwired clause as written:
     ``unwired`` or ``unwired ; default <value>``), or neither for an OUTPUT
-    line. ``inverted`` is the §6 `` ; inverted`` annotation.
+    line. ``inverted`` is the `` ; inverted`` annotation (the spec's form
+    is the §3 setting ``inverted=True``).
     """
 
     name: str
@@ -648,7 +650,7 @@ class ParsedConstant:
 @dataclass(frozen=True)
 class ParsedLocalVariable:
     """``local-variable <handle> : read`` (a SOURCE) or ``local-variable
-    <handle> : write = <source>`` (a SINK) -- §7, now designed. A single
+    <handle> : write = <source>`` (a SINK) -- §7. A single
     line, no component and no terminal block (the tapped control's own type
     is already spelled at its ``front-panel :`` row, resolved there by
     name -- repeating it here would be redundant)."""
@@ -889,7 +891,7 @@ class ParsedDependencyTerminal:
 
 @dataclass(frozen=True)
 class ParsedDependency:
-    """One parsed ``uses :`` entry (new §2/§7 note) -- the exact fields
+    """One parsed ``uses :`` entry (§7a) -- the exact fields
     ``NetlistDependency`` renders: the §7 kind keyword (``subVI``/
     ``typedef``/``class``), the fully-qualified identity, the optional
     ``; ./path`` nav annotation (``None`` when the line carried none), and
@@ -1131,7 +1133,7 @@ def _parse_node(
 
 def _parse_local_variable(content: str, line_no: int) -> ParsedLocalVariable:
     """``local-variable <handle> : read`` / ``local-variable <handle> :
-    write = <source>`` (§7, now designed) -- a single line, no cursor
+    write = <source>`` (§7) -- a single line, no cursor
     consumption (unlike ``_parse_node``, there is no following terminal
     block to read)."""
     rest = content[len("local-variable ") :]
@@ -1288,7 +1290,7 @@ def split_shared_variable_component(component: str) -> SharedVariableComponent:
     """A ``shared-variable`` header's ``<library>::<variable name> : <read|write>``
     component (the ``<library>::`` half is absent for a node whose library the VI
     does not record, and a trailing attribute may follow ``read``/``write``).
-    Each name is a name token (§4), bare or quoted; a quoted library ends at its
+    Each name is a name token (§2.2), bare or quoted; a quoted library ends at its
     closing quote, a bare one at the first ``::``; ``read``/``write`` is what
     follows the first `` : `` outside a quoted name."""
     sep_at = _first_unquoted_type_sep(component)
@@ -1393,7 +1395,7 @@ def _parse_constant_line(content: str, line_no: int) -> ParsedConstant:
     ``<Type>`` that is an inline anonymous ``enum{m = 2}`` carries its own
     ``=`` tokens, so a naive first-``" = "`` would split inside the type --
     the first DEPTH-ZERO match is always the real operator, regardless of
-    what the (possibly quoted, md §4/§10) value afterward contains."""
+    what the (possibly quoted, md §2.2/§10.3) value afterward contains."""
     rest = content[len("constant ") :]
     sep_idx = rest.find(_LVNET_TYPE_SEP)
     if sep_idx == -1:
@@ -2062,7 +2064,7 @@ def _parse_dependency_interface(
     """Read a ``subVI`` ``uses :`` entry's inline connector-pane interface
     (lvnet §7a, verbose-only), immediately following that entry's own line,
     at EXACTLY ``indent`` spaces -- the SAME ``in ``/``out`` terminal-line
-    shape as a boundary line (§3), minus the §5 requirement keyword and §4
+    shape as a boundary line (§3), minus the §5 requirement keyword and §3
     default clause (``_render_lvnet_dependency_interface`` never emits
     either). Stops at the first line that isn't one: a dedent back to the
     next ``uses :`` entry (4-space) or the boundary block (2-space), or the
@@ -2119,7 +2121,7 @@ def _parse_dependency_interface(
 
 
 def _parse_uses_block(cursor: _Cursor) -> tuple[ParsedDependency, ...]:
-    """Parse the OPTIONAL ``uses :`` dependency manifest (new §2/§7 note) --
+    """Parse the OPTIONAL ``uses :`` dependency manifest (§7a) --
     immediately after the ``vi <name> :`` header, before the boundary block.
     Absent entirely (``()``) when the next line isn't exactly the ``uses :``
     header -- ``render_lvnet`` omits the section when the VI has no
@@ -2323,7 +2325,7 @@ def _parse_block_diagram_block(
     unlike ``front-panel :``/``uses :``/``types :`` -- every VI has a
     diagram, even an empty one): the VI's own body, one level deeper (4
     spaces) than the section header. The boundary-output-drive lines
-    (§2's ``<out name> = <source-net>``) now live at the END of this SAME
+    (§4's ``<out name> = <source-net>``) live at the END of this SAME
     body, at the SAME indent as its own top-level items -- rendered with
     the plain generic ``net = source`` shape (``render_lvnet``'s own
     ``_LVNET_DRIVER_OP``), so they parse through the exact same generic
@@ -2590,14 +2592,14 @@ def _parsed_type_ref_shape(
 
     Recognizes, in order: an array wrapper (``[...]``, one or more dims);
     a refnum wrapper (``<ref_type> refnum{...}`` / ``<ref_type> refnum`` /
-    bare ``refnum``); the NEW capitalized lossless-grammar structural forms
+    bare ``refnum``); the capitalized lossless-grammar structural forms
     (``enum{...}``/``ring{...}``/``Cluster{...}`` -- these NEVER appear in
-    the OLD terse/anonymous inline label, only inside a resolved footnote's
+    the terse/anonymous inline label, only inside a resolved footnote's
     own def text, so there's no ambiguity with an anonymous cluster's
     lowercase ``cluster{...}`` label); and finally a bare NAME that
     resolves through ``types_dict`` (recursively, cycle-guarded by
     ``seen``, skipped when the name is in ``ambiguous``). Anything else (a
-    scalar token, a qualified class name, the OLD lowercase
+    scalar token, a qualified class name, the lowercase
     ``cluster{...}``/``enum{...}``/``ring{...}`` anonymous label,
     ``"Error"``, an unresolved bare name) is an opaque ``("leaf", text)``
     -- compared by plain string equality, exactly as before this pass.
@@ -2917,8 +2919,8 @@ def _module_instance_signature(
 
 def _module_constant_signature(const: NetlistConstant, handles: _LvnetHandles) -> tuple:
     handle = handles.by_uid[const.uid]
-    # ``lvnet_value`` (lvnet-escaped, md §4/§10) -- what ``_render_lvnet_
-    # constant`` actually emits -- NOT ``const.value`` (the OLD render_
+    # ``lvnet_value`` (lvnet-escaped, md §2.2/§10.3) -- what ``_render_lvnet_
+    # constant`` actually emits -- NOT ``const.value`` (the render_
     # netlist/netlist_to_dict-parity text, unescaped).
     return ("constant", handle, const.type, const.lvnet_value)
 

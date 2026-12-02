@@ -1,5 +1,5 @@
 """The lvnet text of the values that are objects: an error cluster and a class
-object (lvnet §4, "Value text").
+object (lvnet §10.3).
 
 An error cluster is the plain cluster of its three fields, so a warning (status
 False, code non-zero) and an error read differently. A class object is its class

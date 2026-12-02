@@ -967,7 +967,7 @@ length-prefixed string): `PTH0 <len> <type> <count> <components>`. The type is 0
 1 relative, 2 Not A Path); every record in the sample corpus is one of these, and
 absolute includes UNC paths. A relative path whose first component is empty goes up a
 level (the same empty component the link-table paths use below). lvkit writes a saved
-path as `Path("/C/Users")`, `Path("test.xml")` or `NotAPath` (netlist-language.md §4);
+path as `Path("/C/Users")`, `Path("test.xml")` or `NotAPath` (netlist-language.md §10.3);
 a record of any other type is unreadable and keeps its type.
 
 **Every dependency has a recorded PATH — in the link tables.** LabVIEW stores a

@@ -132,12 +132,12 @@ def escape_control_chars(text: str) -> str:
 
 
 def lvnet_literal_token(value: ScalarValue) -> str:
-    """THE single lvnet §4/§10 literal-value TOKEN renderer for a raw
+    """THE single lvnet §2.2/§10.3 literal-value TOKEN renderer for a raw
     ``ScalarValue`` -- a connector-pane control's own authored default
     (``ConnectorPaneTerminal.default``), a wired-constant driver, or a
     labeled ``constant`` node's own value (see ``_lvnet_const_value_str``,
     which feeds the last two through this for their plain-scalar case).
-    A string is escaped (md §4/§10), so a control character (a CRLF) or a
+    A string is escaped (md §2.2/§10.3), so a control character (a CRLF) or a
     ``"`` in its text never spans a physical line of the line-oriented grammar.
 
     A ``str`` renders double-quoted with standard backslash escapes

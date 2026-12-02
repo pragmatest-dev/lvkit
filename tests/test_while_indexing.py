@@ -74,8 +74,8 @@ def test_the_views_show_the_auto_indexing_input_tunnels(
     project: Project,  # noqa: F811
 ) -> None:
     """describe names the indexing tunnels. lvnet shows the whole array on the
-    input side: its input-side marker is open in the lvnet design
-    (``netlist-language.md`` section 17, item 3)."""
+    input side: the input-side indexing marker is ``mode=indexing``
+    (``netlist-language.md`` §8.1)."""
     views = project.views(_while_indexing(project))
     assert (
         "While Loop\n  Tunnels:\n    in  indexing tunnel (values)\n"

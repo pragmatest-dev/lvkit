@@ -61,7 +61,7 @@ def _has_default(field: dataclasses.Field[Any]) -> bool:
 
 
 def _value_token(value: object) -> str:
-    """A setting's value as a §4 literal: ``True``/``False``, a number, a quoted
+    """A setting's value as a §2.2 literal: ``True``/``False``, a number, a quoted
     string, a bare enum item, or ``?`` for a value the file did not give."""
     if value is None:
         return _LVNET_UNWIRED

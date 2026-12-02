@@ -1,5 +1,5 @@
 """An error cluster and a class object are written as values of their own type
-(lvnet §4, "Value text"): the plain cluster of its three fields, and the class
+(lvnet §10.3): the plain cluster of its three fields, and the class
 name followed by its fields."""
 
 from __future__ import annotations

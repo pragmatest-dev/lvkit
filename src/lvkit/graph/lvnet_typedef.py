@@ -4,7 +4,7 @@
 
 Sections, each omitted when empty: ``uses :`` (the ``<kind> <qualified> ; ./path``
 manifest ``render_lvnet_uses`` writes for a VI), ``type :`` (the control's root
-type in the lossless §10.1 grammar), ``default`` (a scalar / enum control's own
+type in the lossless §10.2 grammar), ``default`` (a scalar / enum control's own
 default), ``fields :`` (a cluster's fields, each ``<name> : <type-ref>`` with its
 recorded ``default <value>``; a nested cluster / array-of-cluster indents its own
 fields under it), and -- verbose only -- ``types :``, the lossless definition of

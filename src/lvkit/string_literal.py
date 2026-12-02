@@ -1,4 +1,4 @@
-r"""A string as a double-quoted literal with backslash escapes (lvnet §4).
+r"""A string as a double-quoted literal with backslash escapes (lvnet §2.2).
 
 The one escape table: ``\\``, ``\"``, ``\n``, ``\r``, ``\t``, and any other C0
 control character as ``\xHH``, so a string never spans a physical line.
