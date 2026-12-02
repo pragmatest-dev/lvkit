@@ -195,7 +195,6 @@ from .type_mapping import parse_type_map_rich
 from .type_resolution import resolve_type_rich, type_id_number
 from .typedef_ties import tie_typedef_records
 from .utils import (
-    HIDDEN_FLAG,
     decode_xml_entities_to_bytes,
     extract_caption,
     extract_label,
@@ -2270,7 +2269,9 @@ def _parse_ddo(
                         wrapper[0] + bottom,
                         wrapper[1] + right,
                     )
-                inner_control.hidden = _is_hidden(ddo)
+                inner_control.starts_hidden = starts_hidden(
+                    safe_int(ddo.find("objFlags"))
+                )
                 inner_control.name = name
                 inner_control.caption = extract_caption(ddo)
                 if ddo.find("description") is not None:
@@ -2499,16 +2500,8 @@ def _parse_ddo(
         ),
         slide_min=slide_min,
         slide_max=slide_max,
-        hidden=_is_hidden(ddo),
         listbox=read_listbox(ddo) if control_type == "listbox" else None,
     )
-
-
-def _is_hidden(ddo: ET.Element) -> bool:
-    """A control is hidden when bit 0x8 of its own ddo's ``objFlags`` is set
-    (the hidden bit ``parse_fp_parts_list`` reads for a part; for a control it
-    is the ddo's DIRECT ``objFlags``, never a nested payload ddo's)."""
-    return bool(safe_int(ddo.find("objFlags")) & HIDDEN_FLAG)
 
 
 def _numeric_format(ddo: ET.Element | None) -> str | None:

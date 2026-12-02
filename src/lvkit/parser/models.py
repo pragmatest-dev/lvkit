@@ -27,7 +27,7 @@ from .link_table import (
     SharedVariableLink,
     SharedVariableRecordFailure,
 )
-from .utils import HIDDEN_FLAG
+from .utils import FP_HIDDEN
 
 if TYPE_CHECKING:
     from .layout import Layout
@@ -655,7 +655,7 @@ class ParsedFPPart:
 
     @property
     def hidden(self) -> bool:
-        return bool(self.flags & HIDDEN_FLAG)
+        return bool(self.flags & FP_HIDDEN)
 
 
 @dataclass(frozen=True)
@@ -817,9 +817,6 @@ class ParsedFPControl:
     # the VI was saved. Empty / None for every other control.
     tab_pages: list[ParsedFPTabPage] = field(default_factory=list)
     tab_selected: int | None = None
-    # Hidden on the panel (bit 0x8 of the control's own ddo ``objFlags``): the
-    # control exists (terminal, local variables) but the panel does not show it.
-    hidden: bool = False
     # For a cluster: the objects of its own pane in stored order (first = topmost),
     # each a field control (the same object as in ``children``), a free decoration or
     # a free label, with bounds in the cluster's own space; empty for any other
@@ -897,6 +894,8 @@ class ParsedFPGrouper:
     uid: str
     bounds: tuple[int, int, int, int]
     objects: list[ParsedFPObject]
+    # The grouper's own ``objFlags`` hidden bit: everything in it starts hidden.
+    starts_hidden: bool = False
 
 
 @dataclass(frozen=True)
@@ -910,6 +909,8 @@ class ParsedFPSubPanel:
     bounds: tuple[int, int, int, int]
     label: ParsedFPLabel | None
     parts: list[ParsedFPPart]
+    # The Subpanel's own ``objFlags`` hidden bit: its Visible property starts False.
+    starts_hidden: bool = False
 
 
 ParsedFPObject = (

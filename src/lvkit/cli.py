@@ -850,10 +850,11 @@ def main() -> int:
         choices=VIEW_CHOICES,
         default=None,
         help=(
-            "Which picture of a VI to draw: 'block-diagram' (the default), "
-            "'front-panel', or 'both' (two files: with -o X.svg, "
-            "X.block-diagram.svg and X.front-panel.svg). A .ctl control has "
-            "only its front panel, which is its default."
+            "Which picture of a VI to draw: 'block-diagram', 'front-panel', "
+            "'combined' (both in one file, switched by a tab) or 'both' (two "
+            "files: with -o X.svg, X.block-diagram.svg and X.front-panel.svg). "
+            "The default is 'combined' for --format html and 'block-diagram' "
+            "for svg. A .ctl control has only its front panel."
         ),
     )
     render_parser.add_argument(
@@ -1693,7 +1694,7 @@ def _render_options_tag(
         ref,
         build,
         getattr(args, "original_path", None),
-        view,
+        view=view,
     )
 
 
@@ -1829,7 +1830,7 @@ def cmd_render(args: argparse.Namespace) -> int:
     theme_mode = _theme_mode(args)
     build = _build_options(args)
     run = command_run(args, args.original_path or input_path)
-    views = views_for(input_path, args.view)
+    views = views_for(input_path, args.view, args.format)
     for view in views:
         code = _render_one_view(
             args, input_path, view, len(views) > 1, theme_mode, build, run
@@ -1870,7 +1871,7 @@ def _render_one_view(
             __version__,
             roots,
             build.project_store,
-            view,
+            view=view,
         )
         if cached is not None:
             run.take(
@@ -1920,7 +1921,7 @@ def _cmd_render_dir(args: argparse.Namespace, root: Path) -> int:
     run = command_run(args, root)
     rendered = fresh = failed = 0
     for vi in vis:
-        views = views_for(vi, args.view)
+        views = views_for(vi, args.view, args.format)
         build = _build_options(args, roots=roots)
         for view in views:
             body: str | None = None
@@ -1935,7 +1936,7 @@ def _cmd_render_dir(args: argparse.Namespace, root: Path) -> int:
                     __version__,
                     lib_roots,
                     build.project_store,
-                    view,
+                    view=view,
                 )
                 if body is not None:
                     run.take(

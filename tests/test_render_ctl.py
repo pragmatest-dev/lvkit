@@ -22,10 +22,12 @@ from lvkit.render.body import render_body
 from lvkit.render.ctl import render_ctl_body
 from lvkit.render.front_panel import render_front_panel_svg
 from lvkit.render.render_viewer import build_ctl_viewer, build_render_viewer
+from lvkit.render_view import RenderView
 
 from .conftest import SAMPLES_ROOT
 
 NO_ROOTS = LibraryRoots()
+FP = RenderView.FRONT_PANEL
 
 _CTL = (
     SAMPLES_ROOT
@@ -160,13 +162,19 @@ def test_with_name_returns_the_same_body_plus_the_typedef_name():
 @pytest.mark.skipif(not _CTL.exists(), reason="icon-editor sample absent")
 def test_the_output_cache_serves_a_control_render(tmp_path, monkeypatch):
     monkeypatch.setenv("LVKIT_CACHE_DIR", str(tmp_path / "cache"))
-    opts = render_options_tag("svg", "light", None)
+    opts = render_options_tag("svg", "light", None, view=FP)
     first = cached_render(
-        _CTL, fmt="svg", options=opts, version="t", theme_mode="light", roots=NO_ROOTS
+        _CTL,
+        fmt="svg",
+        options=opts,
+        version="t",
+        theme_mode="light",
+        roots=NO_ROOTS,
+        view=FP,
     )
     assert first is not None
     # a fresh cache hit
-    assert lookup_render(_CTL, "svg", opts, "t", NO_ROOTS) == first.body
+    assert lookup_render(_CTL, "svg", opts, "t", NO_ROOTS, view=FP) == first.body
 
 
 @pytest.mark.needs_samples

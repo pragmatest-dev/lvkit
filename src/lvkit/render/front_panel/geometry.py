@@ -11,12 +11,16 @@ module is the one place that turns them into window positions:
 * the root splitter's top-left is its screen position too, so its local space
   starts at ``(0, 0)``; each child's ``bounds`` is in its parent splitter's local
   space, and a leaf pane's objects are clipped to the pane;
-* a grouper's children, and the shown page of a tab control, are stored relative
-  to the container's top-left, except in a VI saved before LabVIEW 9.0, where
-  they are stored in the space of the pane that holds the container;
+* a grouper's children, and the objects of every page of a tab control, are
+  stored relative to the container's top-left, except in a VI saved before
+  LabVIEW 9.0, where they are stored in the space of the pane that holds the
+  container;
 * a pane's own colour fills the canvas when it is the panel's first pane, and
   its own rect when it is a pane of a splitter;
-* every object list is stored front first, so it is placed last to first.
+* every object list is stored front first, so it is placed last to first;
+* an object whose hidden bit is set is placed like any other and marked hidden,
+  as is everything inside a hidden grouper or tab control; a box inside a tab
+  page carries the page in its ``path``.
 
 A cluster's or array's INTERIOR (its fields / element) is placed by the resolved
 glyph itself (``ClusterConstantGlyph`` and ``ArrayControlGlyph``, via
@@ -42,7 +46,7 @@ from ...parser.models import (
 )
 from .controls.base import stored_rect
 from .controls.subpanel import subpanel_extent
-from .controls.tab import tab_row_rect
+from .controls.tab import PagePath, tab_row_rect
 
 # Thickness of the band drawn between the two panes of a splitter.
 _BAR_WIDTH = 2.0
@@ -83,13 +87,17 @@ class FPBox:
     """One placed object: ``bounds`` is its rect in window coordinates and
     ``clip`` the rect it is clipped to (None when unclipped). ``extent`` is the
     rect it paints in when that reaches outside ``bounds`` (a tab control's tab
-    row), None otherwise. A list of boxes is in drawing order, first drawn
-    first."""
+    row), None otherwise. ``path`` is the tab pages the object is inside, as
+    ``(tab control uid, page index)`` from the outermost; ``hidden`` marks an
+    object that starts hidden (itself or through its container). A list of boxes
+    is in drawing order, first drawn first."""
 
     obj: FPPlaced
     bounds: Rect  # (x1, y1, x2, y2)
     clip: Rect | None = None
     extent: Rect | None = None
+    path: PagePath = ()
+    hidden: bool = False
 
 
 def _shifted(bounds: tuple[int, int, int, int], shift: Offset) -> Rect:
@@ -101,6 +109,13 @@ def _intersect(a: Rect, b: Rect) -> Rect | None:
     x1, y1 = max(a[0], b[0]), max(a[1], b[1])
     x2, y2 = min(a[2], b[2]), min(a[3], b[3])
     return (x1, y1, x2, y2) if x1 <= x2 and y1 <= y2 else None
+
+
+def _starts_hidden(obj: ParsedFPObject) -> bool:
+    """Whether ``obj``'s own hidden bit is set."""
+    if isinstance(obj, (ParsedFPLabel, ParsedFPDecoration)):
+        return obj.hidden
+    return obj.starts_hidden
 
 
 def _tab_extent(ctrl: ParsedFPControl, rect: Rect) -> Rect | None:
@@ -176,32 +191,36 @@ class _Placer:
         objects: list[ParsedFPObject],
         shift: Offset,
         clip: Rect | None,
+        path: PagePath = (),
+        hidden: bool = False,
     ) -> None:
-        """``shift`` turns the objects' stored positions into window positions."""
+        """``shift`` turns the objects' stored positions into window positions;
+        ``path`` is the tab pages they are inside and ``hidden`` whether their
+        container starts hidden."""
         for obj in reversed(objects):
-            if isinstance(obj, (ParsedFPLabel, ParsedFPControl)) and obj.hidden:
-                continue
             rect = _shifted(obj.bounds, shift)
+            hide = hidden or _starts_hidden(obj)
             if isinstance(obj, ParsedFPGrouper):
-                self._place_objects(obj.objects, self._inner_shift(rect, shift), clip)
+                self._place_objects(
+                    obj.objects, self._inner_shift(rect, shift), clip, path, hide
+                )
                 continue
             if isinstance(obj, ParsedFPControl):
-                self.boxes.append(FPBox(obj, rect, clip, _tab_extent(obj, rect)))
-                if obj.tab_pages:
-                    self._place_tab_page(obj, rect, shift, clip)
+                extent = _tab_extent(obj, rect)
+                self.boxes.append(FPBox(obj, rect, clip, extent, path, hide))
+                for index, page in enumerate(obj.tab_pages):
+                    self._place_objects(
+                        page.objects,
+                        self._inner_shift(rect, shift),
+                        clip,
+                        (*path, (obj.uid, index)),
+                        hide,
+                    )
             elif isinstance(obj, ParsedFPSubPanel):
-                self.boxes.append(FPBox(obj, rect, clip, subpanel_extent(obj, rect)))
+                extent = subpanel_extent(obj, rect)
+                self.boxes.append(FPBox(obj, rect, clip, extent, path, hide))
             else:
-                self.boxes.append(FPBox(obj, rect, clip))
-
-    def _place_tab_page(
-        self, tab: ParsedFPControl, rect: Rect, shift: Offset, clip: Rect | None
-    ) -> None:
-        shown = tab.tab_selected if tab.tab_selected is not None else 0
-        if not 0 <= shown < len(tab.tab_pages):
-            return
-        page = tab.tab_pages[shown]
-        self._place_objects(page.objects, self._inner_shift(rect, shift), clip)
+                self.boxes.append(FPBox(obj, rect, clip, None, path, hide))
 
     def _inner_shift(self, container: Rect, outer: Offset) -> Offset:
         if self._container_local:
@@ -237,9 +256,8 @@ def build_boxes(
     layout = front_panel.layout
     if layout is None:
         return [
-            FPBox(ctrl, stored_rect(ctrl.bounds))
+            FPBox(ctrl, stored_rect(ctrl.bounds), hidden=ctrl.starts_hidden)
             for ctrl in front_panel.controls
-            if not ctrl.hidden
         ]
     placer = _Placer(front_panel.children_in_container_space)
     placer.place_node(layout, (0.0, 0.0), clipped=False)
@@ -250,11 +268,8 @@ def build_boxes(
     return boxes
 
 
-def content_bounds(boxes: list[FPBox], pad: float = 12.0) -> Rect:
-    """The bounding box over every placed object (cut to its clip) and the window
-    frame, padded -- the SVG viewBox. NOT ``ParsedFrontPanel.panel_bounds``
-    (zero-sized in 7% of files, and smaller than the controls' extent when the
-    panel is scrolled)."""
+def _extent(boxes: list[FPBox]) -> Rect | None:
+    """The bounding box over ``boxes`` (each cut to its clip), None for none."""
     rects = [
         (
             (box.extent or box.bounds)
@@ -265,7 +280,34 @@ def content_bounds(boxes: list[FPBox], pad: float = 12.0) -> Rect:
     ]
     placed = [r for r in rects if r is not None]
     if not placed:
-        return (0.0, 0.0, 100.0, 100.0)
+        return None
     xs = [x for r in placed for x in (r[0], r[2])]
     ys = [y for r in placed for y in (r[1], r[3])]
-    return (min(xs) - pad, min(ys) - pad, max(xs) + pad, max(ys) + pad)
+    return (min(xs), min(ys), max(xs), max(ys))
+
+
+def content_bounds(boxes: list[FPBox], pad: float = 12.0) -> Rect:
+    """The bounding box over every object the panel shows (cut to its clip) and the
+    window frame, padded -- the SVG viewBox. Hidden objects are not in it (see
+    :func:`extent_bounds`). NOT ``ParsedFrontPanel.panel_bounds`` (zero-sized in 7%
+    of files, and smaller than the controls' extent when the panel is scrolled)."""
+    shown = _extent([box for box in boxes if not box.hidden])
+    if shown is None:
+        return (0.0, 0.0, 100.0, 100.0)
+    return (shown[0] - pad, shown[1] - pad, shown[2] + pad, shown[3] + pad)
+
+
+def extent_bounds(boxes: list[FPBox], pad: float = 12.0) -> Rect | None:
+    """The bounding box over every object, hidden ones included (cut to its clip),
+    padded; None for a panel with no object."""
+    every = _extent(boxes)
+    if every is None:
+        return None
+    return (every[0] - pad, every[1] - pad, every[2] + pad, every[3] + pad)
+
+
+def window_rect(boxes: list[FPBox]) -> Rect | None:
+    """The saved window's frame box, None when the panel draws none."""
+    return next(
+        (box.bounds for box in boxes if isinstance(box.obj, FPWindowFrame)), None
+    )

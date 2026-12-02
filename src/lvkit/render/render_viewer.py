@@ -23,10 +23,19 @@ from .connector_pane_panel import (
     CONNECTOR_PANE_SCRIPT,
 )
 from .help_tip import HELP_TIP
+from .picture_tabs import (
+    HIDDEN_OBJECTS_BUTTON,
+    HIDDEN_OBJECTS_BUTTON_SHOWN,
+    PICTURE_BLOCK_DIAGRAM,
+    PICTURE_FRONT_PANEL,
+    PICTURE_TABS_BUTTONS,
+    PICTURE_TABS_CSS,
+    PICTURE_TABS_SCRIPT,
+)
 from .properties_panel import PROPERTIES_BUTTON, PROPERTIES_PANEL
 from .theme_control import THEME_CONTROL_BUTTON, THEME_CONTROL_SCRIPT
 
-__all__ = ["build_ctl_viewer", "build_render_viewer"]
+__all__ = ["build_ctl_viewer", "build_render_viewer", "build_tabbed_viewer"]
 
 
 def _viewer_page(
@@ -38,6 +47,10 @@ def _viewer_page(
     connector_button: str,
     connector_script: str,
     connector_css: str,
+    tabs_button: str = "",
+    tabs_css: str = "",
+    tabs_script: str = "",
+    hidden_button: str = "",
 ) -> str:
     template = (files("lvkit.render") / "templates" / "render_viewer.html").read_text(
         encoding="utf-8"
@@ -52,6 +65,10 @@ def _viewer_page(
         .replace("__CONNECTOR_PANE_SCRIPT__", connector_script)
         .replace("__CONNECTOR_PANE_CSS__", connector_css)
         .replace("__HELP_TIP__", HELP_TIP)
+        .replace("__PICTURE_TABS__", tabs_button)
+        .replace("__PICTURE_TABS_CSS__", tabs_css)
+        .replace("__PICTURE_TABS_SCRIPT__", tabs_script)
+        .replace("__HIDDEN_BTN__", hidden_button)
         .replace("__SVG__", svg)
     )
     return "<!doctype html>\n<meta charset='utf-8'>\n" + html
@@ -79,8 +96,8 @@ def build_render_viewer(svg: str, *, title: str) -> str:
 
 def build_ctl_viewer(svg: str, *, title: str) -> str:
     """The same zoom/pan viewer page for a ``.ctl`` control's front panel: title,
-    zoom and the theme toggle, without the VI-only Properties and connector-pane
-    panels (a control has neither)."""
+    zoom, the hidden-objects toggle and the theme toggle, without the VI-only
+    Properties and connector-pane panels (a control has neither)."""
     return _viewer_page(
         svg,
         title,
@@ -89,4 +106,32 @@ def build_ctl_viewer(svg: str, *, title: str) -> str:
         connector_button="",
         connector_script="",
         connector_css="",
+        hidden_button=HIDDEN_OBJECTS_BUTTON_SHOWN,
+    )
+
+
+def build_tabbed_viewer(bd_svg: str, fp_svg: str, *, title: str) -> str:
+    """The viewer page for a VI's two pictures: its block diagram (shown first)
+    and its front panel (``fp_svg``), switched by the Block Diagram / Front Panel
+    tab in the header. The Properties and connector-pane buttons belong to the
+    Block Diagram; the hidden-objects button to the Front Panel. Same document
+    contract as :func:`build_render_viewer`."""
+    pictures = (
+        f'<div class="lv-picture" data-lv-picture="{PICTURE_BLOCK_DIAGRAM}">'
+        f"{bd_svg}</div>"
+        f'<div class="lv-picture" data-lv-picture="{PICTURE_FRONT_PANEL}" hidden>'
+        f"{fp_svg}</div>"
+    )
+    return _viewer_page(
+        pictures,
+        title,
+        properties_button=PROPERTIES_BUTTON,
+        properties_panel=PROPERTIES_PANEL,
+        connector_button=CONNECTOR_PANE_BUTTON,
+        connector_script=CONNECTOR_PANE_SCRIPT,
+        connector_css=CONNECTOR_PANE_CSS,
+        tabs_button=PICTURE_TABS_BUTTONS,
+        tabs_css=PICTURE_TABS_CSS,
+        tabs_script=PICTURE_TABS_SCRIPT,
+        hidden_button=HIDDEN_OBJECTS_BUTTON,
     )

@@ -142,7 +142,7 @@ def test_stacked_nested_splitter_adds_each_pane_offset(tmp_path: Path) -> None:
     assert placed["frame"] == (0.0, 0.0, 477.0, 525.0)
 
 
-def test_tab_control_draws_only_the_shown_page_at_the_tab_top_left(
+def test_tab_control_places_every_page_at_the_tab_top_left(
     tmp_path: Path,
 ) -> None:
     tab = _tab(
@@ -152,11 +152,16 @@ def test_tab_control_draws_only_the_shown_page_at_the_tab_top_left(
         shown="Status",
     )
     panel = _plain(tmp_path, _tab_fpdco(50, tab))
-    placed = _placed(build_boxes(panel))
-    assert "61" not in placed
-    # the tab's box starts at (-12, -37)
+    boxes = build_boxes(panel)
+    placed = _placed(boxes)
+    # the tab's box starts at (-12, -37); every page's objects are placed from it
     assert placed["50"] == (-12.0, -37.0, 506.0, 384.0)
+    assert placed["61"] == (14.0, 15.0, 388.0, 55.0)
     assert placed["62"] == (18.0, 23.0, 78.0, 43.0)
+    paths = {
+        box.obj.uid: box.path for box in boxes if isinstance(box.obj, ParsedFPControl)
+    }
+    assert paths == {"50": (), "61": (("50", 0),), "62": (("50", 1),)}
 
 
 def test_page_children_of_a_vi_saved_before_labview_9_stay_where_stored(

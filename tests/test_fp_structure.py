@@ -421,7 +421,7 @@ def test_a_control_whose_ddo_has_the_hidden_bit_is_hidden(tmp_path: Path) -> Non
         "<bounds>(0, 0, 10, 10)</bounds></ddo></SL__arrayElement>"
     )
     controls = _plain(tmp_path, shown, hidden).controls
-    assert [(c.uid, c.hidden) for c in controls] == [("5", False), ("7", True)]
+    assert [(c.uid, c.starts_hidden) for c in controls] == [("5", False), ("7", True)]
 
 
 def test_layout_does_not_change_the_flat_controls(tmp_path: Path) -> None:

@@ -107,13 +107,13 @@
   /* VI connector-pane aside overlay (the ▦ toggle) -- SHARED with the diff viewer
      (CONNECTOR_PANE_CSS in connector_pane_panel.py); pinned + clamped to this
      .stage-wrap content area so it never scales with zoom or exceeds the view. */
-  __CONNECTOR_PANE_CSS__
+  __CONNECTOR_PANE_CSS____PICTURE_TABS_CSS__
 </style>
 
 <header>
-  <div class="titlerow"><b>__TITLE__</b><span class="titlebtns">__CONNECTOR_PANE_BTN____PROPERTIES_BTN__</span></div>
+  <div class="titlerow"><b>__TITLE__</b><span class="titlebtns">__CONNECTOR_PANE_BTN____PROPERTIES_BTN__</span></div>__PICTURE_TABS__
   <div class="controls">
-    <span class="zoomgrp" title="Zoom (+ / − / f, or Ctrl+wheel)"><button id="zoomOut">−</button><button id="zoomIn">+</button><button id="zoomFit" title="Fit to view" aria-label="Fit to view">⛶</button></span>
+    __HIDDEN_BTN__<span class="zoomgrp" title="Zoom (+ / − / f, or Ctrl+wheel)"><button id="zoomOut">−</button><button id="zoomIn">+</button><button id="zoomFit" title="Fit to view" aria-label="Fit to view">⛶</button></span>
     __THEME_BTN__
   </div>
 </header>
@@ -136,7 +136,12 @@ __THEME_SCRIPT__
 // container. zoom=1 == fit-to-width; zoom grows the svg's css width past the
 // stage so the stage scrolls.
 const stage=document.getElementById('stage');
-const svg=stage.querySelector('svg');
+// The picture on view: a page holding one picture has the stage's own svg; a page
+// holding two has a .lv-picture div for each and shows one (lvShowPicture).
+const pictures=Array.from(stage.querySelectorAll('.lv-picture'));
+function rootSvg(host){return host.querySelector('svg');}
+let current=pictures.find(p=>!p.hidden)||null;
+let svg=rootSvg(current||stage);
 const minimap=document.getElementById('minimap');
 const mmView=document.getElementById('mmView');
 const PAD=16;
@@ -177,7 +182,25 @@ function setZoom(z, ax, ay){
   zoom=z; applyZoom();
   stage.scrollLeft=cx*ratio-ax; stage.scrollTop=cy*ratio-ay;
 }
-function fit(){ setZoom(fitBothZoom()); stage.scrollLeft=0; stage.scrollTop=0; }  // whole diagram in view -- width-fit for a wide one, height-fit for a tall one (same value used for the initial framing and the zoom-out floor)
+// A picture may name the rectangle "fit" frames (data-lv-fit="x1 y1 x2 y2", in
+// its own user units): zoom so that rectangle fills the stage and scroll to it.
+function fitRect(r){
+  const vb=svg.viewBox.baseVal, w=(r[2]-r[0])||1, h=(r[3]-r[1])||1;
+  const sc=Math.min((stage.clientWidth-2*PAD)/w,(stage.clientHeight-2*PAD)/h);
+  setZoom(sc/fitScale());
+  const k=fitScale()*zoom;
+  stage.scrollLeft=(r[0]-vb.x)*k-Math.max(0,(stage.clientWidth-2*PAD-w*k)/2);
+  stage.scrollTop=(r[1]-vb.y)*k-Math.max(0,(stage.clientHeight-2*PAD-h*k)/2);
+}
+function fitRectOf(el){
+  const f=el&&el.getAttribute('data-lv-fit');
+  return f?f.split(' ').map(Number):null;
+}
+function fit(){
+  const r=fitRectOf(svg);
+  if(r){ fitRect(r); return; }
+  setZoom(fitBothZoom()); stage.scrollLeft=0; stage.scrollTop=0;
+}  // whole diagram in view -- width-fit for a wide one, height-fit for a tall one (same value used for the initial framing and the zoom-out floor)  // whole diagram in view -- width-fit for a wide one, height-fit for a tall one (same value used for the initial framing and the zoom-out floor)
 document.getElementById('zoomIn').onclick=()=>setZoom(zoom*1.3);
 document.getElementById('zoomOut').onclick=()=>setZoom(zoom/1.3);
 document.getElementById('zoomFit').onclick=fit;
@@ -262,15 +285,82 @@ if(minimap){
 stage.addEventListener('scroll',updateMinimap);
 
 addEventListener('resize',()=>{applyZoom();updateMinimap();});
-zoom=fitBothZoom();
-applyZoom();
+// ── Hidden objects (a front panel's) ─────────────────────────────────────────
+// A panel's root svg carries data-lv-extent (every object) and, when the panel
+// has a saved window, data-lv-window. Off: the viewBox as drawn and "fit" frames
+// the window (else the extent). On: hidden objects show faded, the viewBox grows
+// to take in the extent and "fit" frames the extent.
+const panelSvg=stage.querySelector('svg[data-lv-extent]');
+const hiddenBtn=document.getElementById('lvHiddenBtn');
+const baseViewBox=panelSvg?panelSvg.getAttribute('viewBox'):null;
+function rectOf(attr){
+  const f=panelSvg&&panelSvg.getAttribute(attr);
+  return f?f.split(' ').map(Number):null;
+}
+function showHidden(on){
+  if(!panelSvg)return;
+  const ext=rectOf('data-lv-extent'), win=rectOf('data-lv-window');
+  const b=baseViewBox.split(' ').map(Number);
+  panelSvg.classList.toggle('lv-show-hidden',on);
+  if(on){
+    const x1=Math.min(b[0],ext[0]), y1=Math.min(b[1],ext[1]);
+    const x2=Math.max(b[0]+b[2],ext[2]), y2=Math.max(b[1]+b[3],ext[3]);
+    panelSvg.setAttribute('viewBox',[x1,y1,x2-x1,y2-y1].join(' '));
+    panelSvg.setAttribute('data-lv-fit',ext.join(' '));
+  }else{
+    panelSvg.setAttribute('viewBox',baseViewBox);
+    panelSvg.setAttribute('data-lv-fit',(win||ext).join(' '));
+  }
+  if(hiddenBtn)hiddenBtn.setAttribute('aria-pressed',on?'true':'false');
+  if(svg===panelSvg){ applyZoom(); try{ buildMinimap(); }catch(_){} fit(); }
+}
+if(panelSvg){
+  showHidden(false);
+  if(hiddenBtn)hiddenBtn.addEventListener('click',()=>
+    showHidden(hiddenBtn.getAttribute('aria-pressed')!=='true'));
+}
+
+// ── Two pictures (the Block Diagram / Front Panel tab) ───────────────────────
+// Each picture keeps its own zoom and scroll; showing one saves the current
+// picture's, swaps the .lv-picture divs, and restores the shown picture's (the
+// first time, it is framed as fit() frames it). The Properties and connector-pane
+// buttons belong to the Block Diagram; the hidden-objects button to the Front Panel.
+const pictureState={};
+function pictureName(el){return el.getAttribute('data-lv-picture');}
+window.lvShowPicture=function(name){
+  const next=pictures.find(p=>pictureName(p)===name);
+  if(!next||next===current)return;
+  if(current)pictureState[pictureName(current)]={zoom:zoom,left:stage.scrollLeft,top:stage.scrollTop};
+  pictures.forEach(p=>{p.hidden=(p!==next);});
+  current=next; svg=rootSvg(next);
+  const onPanel=name==='front-panel';
+  const btns=document.querySelector('.titlebtns');
+  if(btns)btns.hidden=onPanel;
+  if(onPanel){
+    if(window.lvkitCloseProps)window.lvkitCloseProps();
+    if(window.lvkitCloseConnectorPanes)window.lvkitCloseConnectorPanes();
+  }
+  if(hiddenBtn)hiddenBtn.hidden=!onPanel;
+  watch(svg);
+  const saved=pictureState[name];
+  if(saved){ zoom=saved.zoom; applyZoom(); stage.scrollLeft=saved.left; stage.scrollTop=saved.top; }
+  else if(fitRectOf(svg)){ zoom=1; applyZoom(); fit(); }
+  else{ zoom=fitBothZoom(); applyZoom(); stage.scrollLeft=0; stage.scrollTop=0; }
+  try{ buildMinimap(); updateMinimap(); }catch(_){ /* minimap optional */ }
+  if(window.lvMarkPictureTab)window.lvMarkPictureTab(name);
+};
+
+if(fitRectOf(svg)){ zoom=1; applyZoom(); fit(); }
+else{ zoom=fitBothZoom(); applyZoom(); }
 try{ buildMinimap(); updateMinimap(); }catch(_){ /* minimap optional */ }
 // The inline clone re-themes on its own (it inherits <html>'s data-theme), so no
 // theme swap is needed. It IS a snapshot of the frame-visibility state, though —
 // re-clone (debounced) whenever the live diagram's structure/classes change
 // (a case-frame toggle flips lv-frame-hidden classes inside the svg).
-try{
-  let rb=null;
+let rb=null, observer=null;
+function watch(target){
+  try{
+  if(observer)observer.disconnect();
   const reclone=recs=>{
     // Ignore hover-help class flips (they don't affect the minimap picture — the
     // clone strips .lv-help) so a mere hover never triggers a full re-clone.
@@ -280,13 +370,16 @@ try{
       try{ buildMinimap(); updateMinimap(); }catch(_){}
     },80);
   };
-  new MutationObserver(reclone).observe(svg,
+  observer=new MutationObserver(reclone);
+  observer.observe(target,
     {subtree:true,attributes:true,attributeFilter:['class'],childList:true});
-}catch(_){ /* minimap optional */ }
+  }catch(_){ /* minimap optional */ }
+}
+watch(svg);
 </script>
 
 __PROPERTIES_PANEL__
 
 __CONNECTOR_PANE_SCRIPT__
 
-__HELP_TIP__
+__HELP_TIP____PICTURE_TABS_SCRIPT__

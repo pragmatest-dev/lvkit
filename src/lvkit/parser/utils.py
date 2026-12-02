@@ -314,9 +314,11 @@ def _first_text(label: ET.Element) -> str | None:
     return None
 
 
-# objFlags bit 0x8: the object (a control's own ddo, a part, a free label) is
-# hidden on the panel.
-HIDDEN_FLAG = 0x8
+# ``objFlags`` bit 3: the object (a control's own ddo, a part, a free label, a
+# decoration, a Subpanel, a grouper) is hidden on the panel; on a control it is how
+# the control starts (Visible False). ``parser/flags.py`` holds the other
+# front-panel flag bits.
+FP_HIDDEN = 0x8
 
 
 def heap_rect(elem: ET.Element | None) -> tuple[int, int, int, int] | None:
