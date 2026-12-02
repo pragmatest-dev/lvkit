@@ -18,7 +18,7 @@ EXPECTED: dict[str, dict[str, str]] = {
     out  error out : Error  recommended @3
   block-diagram :
     function Bundle/Unbundle_By_Name_112 : Bundle/Unbundle By Name
-      in   input cluster  : Error  = no error
+      in   input cluster  : Error  = {'status': False, 'code': 0, 'source': ''}
       in   status         : TF     = status
       in   code           : I32    = code
       in   source         : String = source
@@ -33,7 +33,7 @@ EXPECTED: dict[str, dict[str, str]] = {
     out  error out : Error  @3
   block-diagram :
     function Bundle/Unbundle_By_Name_112 : Bundle/Unbundle By Name
-      in   input cluster  : Error  = no error
+      in   input cluster  : Error  = {'status': False, 'code': 0, 'source': ''}
       in   status         : TF     = status
       in   code           : I32    = code
       in   source         : String = source
@@ -55,11 +55,11 @@ EXPECTED: dict[str, dict[str, str]] = {
   error out: Error
 
 ## Constants
-  (unnamed): Error = no error
+  (unnamed): Error = {'status': False, 'code': 0, 'source': ''}
 
 ## Operations
 Bundle/Unbundle By Name""",
-        "json": '[{"inputs":[{"net":{"bare":"no error","terminal":"no error"},"terminal":"input cluster"},{"net":{"bare":"status","terminal":"status"},"terminal":"status"},{"net":{"bare":"code","terminal":"code"},"terminal":"code"},{"net":{"bare":"source","terminal":"source"},"terminal":"source"}],"kind":"instance","name":"Bundle/Unbundle By Name","outputs":[{"bare":"output cluster","node":"Bundle/Unbundle By Name","terminal":"output cluster"}],"qualified_name":"Bundle/Unbundle By Name","uid":"112"}]',
+        "json": '[{"inputs":[{"net":{"bare":"{\'status\': False, \'code\': 0, \'source\': \'\'}","terminal":"{\'status\': False, \'code\': 0, \'source\': \'\'}"},"terminal":"input cluster"},{"net":{"bare":"status","terminal":"status"},"terminal":"status"},{"net":{"bare":"code","terminal":"code"},"terminal":"code"},{"net":{"bare":"source","terminal":"source"},"terminal":"source"}],"kind":"instance","name":"Bundle/Unbundle By Name","outputs":[{"bare":"output cluster","node":"Bundle/Unbundle By Name","terminal":"output cluster"}],"qualified_name":"Bundle/Unbundle By Name","uid":"112"}]',
     },
     "catalog_node_runs_despite_error": {
         "lvnet": r"""vi Err.vi :
@@ -190,7 +190,7 @@ Get File Size [prim 8063]""",
       out  r         : I32
       out  error out : Error
     subVI Clear_Errors_138 : Clear Errors.vi
-      in   specific error code to clear (0: all) : I32   default 0
+      in   specific error code to clear (0: all) : I32   unwired
       in   error in (no error)     : Error = Step_A_120::error out
       out  specific error cleared? : TF
       out  error out               : Error
@@ -219,7 +219,7 @@ Get File Size [prim 8063]""",
       out  r         : I32
       out  error out : Error
     subVI Clear_Errors_138 : Clear Errors.vi
-      in   specific error code to clear (0: all) : I32   default 0
+      in   specific error code to clear (0: all) : I32   unwired
       in   error in (no error)     : Error = Step_A_120::error out
       out  specific error cleared? : TF
       out  error out               : Error
@@ -373,6 +373,7 @@ Step B.vi(x, error in) -> r, error out""",
       out  r         : I32
       out  error out : Error
     case Step_A_120::error out (id 121) :
+      out  out0 : I32
       frame "No Error" :
         case_121::out0 = 1
       frame "Error 7" :
@@ -397,6 +398,7 @@ Step B.vi(x, error in) -> r, error out""",
       out  r         : I32
       out  error out : Error
     case Step_A_120::error out :
+      out  out0 : I32
       frame "No Error" :
         case_121::out0 = 1
       frame "Error 7" :
@@ -447,6 +449,7 @@ Case Structure (3 frames)
     out  error out : Error recommended @3
   block-diagram :
     case error in (id 112) :
+      out  out0 : I32
       frame "No Error" :
         function Increment_133 : Increment
           in   x   : I32 = x
@@ -465,6 +468,7 @@ Case Structure (3 frames)
     out  error out : Error @3
   block-diagram :
     case error in :
+      out  out0 : I32
       frame "No Error" :
         function Increment_133 : Increment
           in   x   : I32 = x
@@ -510,11 +514,11 @@ Case Structure (2 frames)
     out  error out : Error recommended @1
   block-diagram :
     subVI Error_Cluster_From_Error_Code_118 : Error Cluster From Error Code.vi
-      in   is warning? (False)      : TF     default False
-      in   show call chain? (False) : TF     default False
-      in   error message ("")       : String default ""
+      in   is warning? (False)      : TF     unwired
+      in   show call chain? (False) : TF     unwired
+      in   error message ("")       : String unwired
       in   error code (0)           : I32    = code
-      in   error in (no error)      : Error  default
+      in   error in (no error)      : Error  unwired
       out  error out                : Error
     error out = Error_Cluster_From_Error_Code_118::error out""",
         "terse": r"""vi Err.vi :
@@ -526,11 +530,11 @@ Case Structure (2 frames)
     out  error out : Error @1
   block-diagram :
     subVI Error_Cluster_From_Error_Code_118 : Error Cluster From Error Code.vi
-      in   is warning? (False)      : TF     default False
-      in   show call chain? (False) : TF     default False
-      in   error message ("")       : String default ""
+      in   is warning? (False)      : TF     unwired
+      in   show call chain? (False) : TF     unwired
+      in   error message ("")       : String unwired
       in   error code (0)           : I32    = code
-      in   error in (no error)      : Error  default
+      in   error in (no error)      : Error  unwired
       out  error out                : Error
     error out = Error_Cluster_From_Error_Code_118::error out""",
         "describe": r"""# Err.vi
@@ -564,10 +568,10 @@ Error Cluster From Error Code.vi""",
   block-diagram :
     subVI Error_Cluster_From_Error_Code_118 : Error Cluster From Error Code.vi
       in   is warning? (False)      : TF     = True
-      in   show call chain? (False) : TF     default False
-      in   error message ("")       : String default ""
+      in   show call chain? (False) : TF     unwired
+      in   error message ("")       : String unwired
       in   error code (0)           : I32    = code
-      in   error in (no error)      : Error  default
+      in   error in (no error)      : Error  unwired
       out  error out                : Error
     error out = Error_Cluster_From_Error_Code_118::error out""",
         "terse": r"""vi Err.vi :
@@ -580,10 +584,10 @@ Error Cluster From Error Code.vi""",
   block-diagram :
     subVI Error_Cluster_From_Error_Code_118 : Error Cluster From Error Code.vi
       in   is warning? (False)      : TF     = True
-      in   show call chain? (False) : TF     default False
-      in   error message ("")       : String default ""
+      in   show call chain? (False) : TF     unwired
+      in   error message ("")       : String unwired
       in   error code (0)           : I32    = code
-      in   error in (no error)      : Error  default
+      in   error in (no error)      : Error  unwired
       out  error out                : Error
     error out = Error_Cluster_From_Error_Code_118::error out""",
         "describe": r"""# Err.vi
@@ -615,13 +619,13 @@ Error Cluster From Error Code.vi""",
     pattern : 4800
     out  error out : Error recommended @0
   block-diagram :
-    error out = code 5""",
+    error out = {'status': True, 'code': 5, 'source': ''}""",
         "terse": r"""vi Err.vi :
   front-panel :
     pattern : 4800
     out  error out : Error @0
   block-diagram :
-    error out = code 5""",
+    error out = {'status': True, 'code': 5, 'source': ''}""",
         "describe": r"""# Err.vi
 
   err() -> error out: Error
@@ -636,7 +640,7 @@ Error Cluster From Error Code.vi""",
   error out: Error
 
 ## Constants
-  (unnamed): Error = code 5
+  (unnamed): Error = {'status': True, 'code': 5, 'source': ''}
 
 ## Operations""",
         "json": '[]',
@@ -647,13 +651,13 @@ Error Cluster From Error Code.vi""",
     pattern : 4800
     out  error out : Error recommended @0
   block-diagram :
-    error out = no error""",
+    error out = {'status': False, 'code': 0, 'source': ''}""",
         "terse": r"""vi Err.vi :
   front-panel :
     pattern : 4800
     out  error out : Error @0
   block-diagram :
-    error out = no error""",
+    error out = {'status': False, 'code': 0, 'source': ''}""",
         "describe": r"""# Err.vi
 
   err() -> error out: Error
@@ -668,7 +672,7 @@ Error Cluster From Error Code.vi""",
   error out: Error
 
 ## Constants
-  (unnamed): Error = no error
+  (unnamed): Error = {'status': False, 'code': 0, 'source': ''}
 
 ## Operations""",
         "json": '[]',
@@ -679,13 +683,13 @@ Error Cluster From Error Code.vi""",
     pattern : 4800
     out  error out : Error recommended @0
   block-diagram :
-    error out = code 5""",
+    error out = {'status': False, 'code': 5, 'source': ''}""",
         "terse": r"""vi Err.vi :
   front-panel :
     pattern : 4800
     out  error out : Error @0
   block-diagram :
-    error out = code 5""",
+    error out = {'status': False, 'code': 5, 'source': ''}""",
         "describe": r"""# Err.vi
 
   err() -> error out: Error
@@ -700,7 +704,7 @@ Error Cluster From Error Code.vi""",
   error out: Error
 
 ## Constants
-  (unnamed): Error = code 5
+  (unnamed): Error = {'status': False, 'code': 5, 'source': ''}
 
 ## Operations""",
         "json": '[]',
@@ -800,7 +804,7 @@ Step A.vi(x, error in) -> r, error out""",
         in   error in  : Error = error in
         out  r         : I32
         out  error out : Error
-      tunnel loop_112::out0 : last-value = Step_A_134::error out
+      tunnel loop_112::out0 : Error last-value = Step_A_134::error out
     result = x
     error out = loop_112::out0""",
         "terse": r"""vi Err.vi :
@@ -820,7 +824,7 @@ Step A.vi(x, error in) -> r, error out""",
         in   error in  : Error = error in
         out  r         : I32
         out  error out : Error
-      tunnel loop_112::out0 : last-value = Step_A_134::error out
+      tunnel loop_112::out0 : Error last-value = Step_A_134::error out
     result = x
     error out = loop_112::out0""",
         "describe": r"""# Err.vi
@@ -879,7 +883,7 @@ For Loop
         in   error in  : Error = loop_112::shift0
         out  r         : I32
         out  error out : Error
-      shift-register loop_112::shift0 :
+      shift-register loop_112::shift0 : Error :
         init = error in
         each = Step_A_134::error out
     result = x
@@ -901,7 +905,7 @@ For Loop
         in   error in  : Error = loop_112::shift0
         out  r         : I32
         out  error out : Error
-      shift-register loop_112::shift0 :
+      shift-register loop_112::shift0 : Error :
         init = error in
         each = Step_A_134::error out
     result = x
@@ -1047,11 +1051,11 @@ Step B.vi(x, error in) -> r, error out""",
     while-loop (stop=if-true) (id 112) :
       subVI Step_A_128 : Step A.vi
         in   x         : I32   = 1
-        in   error in  : Error default
+        in   error in  : Error unwired
         out  r         : I32
         out  error out : Error
       loop_112::condition = Step_A_128::error out
-      tunnel loop_112::out0 : last-value = Step_A_128::error out
+      tunnel loop_112::out0 : Error last-value = Step_A_128::error out
     result = x
     error out = loop_112::out0""",
         "terse": r"""vi Err.vi :
@@ -1067,11 +1071,11 @@ Step B.vi(x, error in) -> r, error out""",
     while-loop (stop=if-true) :
       subVI Step_A_128 : Step A.vi
         in   x         : I32   = 1
-        in   error in  : Error default
+        in   error in  : Error unwired
         out  r         : I32
         out  error out : Error
       loop_112::condition = Step_A_128::error out
-      tunnel loop_112::out0 : last-value = Step_A_128::error out
+      tunnel loop_112::out0 : Error last-value = Step_A_128::error out
     result = x
     error out = loop_112::out0""",
         "describe": r"""# Err.vi
@@ -1273,9 +1277,9 @@ Open/Create/Replace File [prim 8050]""",
     out  error out : Error recommended @3
   block-diagram :
     subVI Simple_Error_Handler_130 : Simple Error Handler.vi
-      in   error code (no error:0)   : I32    default 0
-      in   error source (" ")        : String default " "
-      in   type of dialog (OK msg:1) : I32    default 1
+      in   error code (no error:0)   : I32    unwired
+      in   error source (" ")        : String unwired ; default " "
+      in   type of dialog (OK msg:1) : I32    unwired ; default 1
       in   error in (no error)       : Error  = error in
       out  error?                    : TF
       out  code out                  : I32
@@ -1296,9 +1300,9 @@ Open/Create/Replace File [prim 8050]""",
     out  error out : Error @3
   block-diagram :
     subVI Simple_Error_Handler_130 : Simple Error Handler.vi
-      in   error code (no error:0)   : I32    default 0
-      in   error source (" ")        : String default " "
-      in   type of dialog (OK msg:1) : I32    default 1
+      in   error code (no error:0)   : I32    unwired
+      in   error source (" ")        : String unwired ; default " "
+      in   type of dialog (OK msg:1) : I32    unwired ; default 1
       in   error in (no error)       : Error  = error in
       out  error?                    : TF
       out  code out                  : I32
@@ -1341,6 +1345,7 @@ Simple Error Handler.vi""",
       in   input cluster : Error = error in
       out  status        : TF
     case Bundle/Unbundle_By_Name_106::status (id 111) :
+      out  out0 : I32
       frame "False" :
         case_111::out0 = 1
       frame "True" :
@@ -1356,6 +1361,7 @@ Simple Error Handler.vi""",
       in   input cluster : Error = error in
       out  status        : TF
     case Bundle/Unbundle_By_Name_106::status :
+      out  out0 : I32
       frame "False" :
         case_111::out0 = 1
       frame "True" :
@@ -1598,7 +1604,7 @@ Bundle/Unbundle By Name""",
       out  error out : Error
     subVI Step_B_129 : Step B.vi
       in   x         : I32   = Step_A_120::r
-      in   error in  : Error default
+      in   error in  : Error unwired
       out  r         : I32
       out  error out : Error
     result = Step_B_129::r
@@ -1621,7 +1627,7 @@ Bundle/Unbundle By Name""",
       out  error out : Error
     subVI Step_B_129 : Step B.vi
       in   x         : I32   = Step_A_120::r
-      in   error in  : Error default
+      in   error in  : Error unwired
       out  r         : I32
       out  error out : Error
     result = Step_B_129::r

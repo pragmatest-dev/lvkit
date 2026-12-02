@@ -19,7 +19,7 @@ class LvnetParseError(ValueError):
     """
 
 
-# The exact reverse of ``string_literal.STRING_ESCAPES`` (md §4/§10): every
+# The exact reverse of ``string_literal.STRING_ESCAPES`` (md §2.2/§10.3): every
 # two-char escape lvnet's string-literal renderer can emit, mapped back to
 # its real character. ``\xHH`` (any OTHER C0 control char) is handled
 # separately in ``unescape_lvnet_string`` since it's three chars wide, not
@@ -35,7 +35,7 @@ _LVNET_STRING_UNESCAPES: dict[str, str] = {
 
 def scan_quoted_literal(text: str, start: int) -> int:
     """Scan an lvnet double-quoted string literal beginning at
-    ``text[start] == '"'`` (render_lvnet's own §4/§10 escaping --
+    ``text[start] == '"'`` (render_lvnet's own §2.2/§10.3 escaping --
     ``render_lvnet.lvnet_literal_token``), honoring backslash escapes, and
     return the index ONE PAST its closing (real, unescaped) quote.
 

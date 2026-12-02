@@ -69,9 +69,9 @@ def _graph(tmp_path: Path, slots: list[tuple[int, str]]) -> tuple[InMemoryVIGrap
 
 LVNET_NODE = (
     "    function Variant_To_Data_10 : Variant To Data\n"
-    "      in   error in  : ? default\n"
-    "      in   Variant   : ? default\n"
-    "      in   type      : ? default\n"
+    "      in   error in  : ? unwired\n"
+    "      in   Variant   : ? unwired\n"
+    "      in   type      : ? unwired\n"
     "      out  error out : ?\n"
     "      out  data      : ?"
 )

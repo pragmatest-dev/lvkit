@@ -162,7 +162,7 @@ def test_every_view_shows_the_formula(tmp_path: Path) -> None:
     )
     assert render_lvnet(build_netlist_from_graph(graph, vi_name)).endswith(
         '    expression-node Expression_Node_10 : "2*x+3"\n'
-        "      in   0 : ? default\n"
+        "      in   0 : ? unwired\n"
         "      out  1 : ?"
     )
     svg = render_vi(graph, vi_name, interactive=False)
@@ -222,7 +222,7 @@ def test_formula_node_script_is_one_quoted_literal(
     assert _body_lines(text) == (
         "  block-diagram :\n"
         '    formula-node Formula_Node_10 : "a = \\"q\\";\\nb = x\\t;"\n'
-        "      in   0 : ? default\n"
+        "      in   0 : ? unwired\n"
         "      out  1 : ?"
     )
     _assert_round_trips(module, text, verbose)
@@ -237,7 +237,7 @@ def test_expression_node_formula_is_one_quoted_literal(
     assert _body_lines(text) == (
         "  block-diagram :\n"
         '    expression-node Expression_Node_10 : "2*x+3"\n'
-        "      in   0 : ? default\n"
+        "      in   0 : ? unwired\n"
         "      out  1 : ?"
     )
     _assert_round_trips(module, text, verbose)
@@ -252,7 +252,7 @@ def test_expression_node_without_text_has_no_component(
     assert _body_lines(text) == (
         "  block-diagram :\n"
         "    expression-node Expression_Node_10\n"
-        "      in   0 : ? default\n"
+        "      in   0 : ? unwired\n"
         "      out  1 : ?"
     )
     _assert_round_trips(module, text, verbose)

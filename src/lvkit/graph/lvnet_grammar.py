@@ -111,13 +111,18 @@ _LVNET_SEQUENCE_LOCAL_UNREADABLE = "sequence local unreadable"
 # a ``uses :`` ``assembly`` entry for a .NET assembly link record that could not be
 # read, a ``shared-variable`` header whose library link could not be read.
 _LVNET_UNREADABLE_MARK = "unreadable"
-_LVNET_DEFAULT_KEYWORD = "default"  # the §4 unwired-default keyword
-# The words a front-panel control name must not spell BARE (§4): each reads as
+_LVNET_DEFAULT_KEYWORD = "default"  # the §4.1 non-empty-value keyword
+_LVNET_UNWIRED_KEYWORD = "unwired"  # the §4 not-connected keyword
+# What introduces the value of an unwired input that is not the empty value.
+_LVNET_UNWIRED_NOTE_PREFIX = f"{_LVNET_UNWIRED_KEYWORD} ; {_LVNET_DEFAULT_KEYWORD} "
+# A named type's value with every field at its default: ``Type()`` (§10.3).
+_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX = "()"
+# The words a front-panel control name must not spell BARE (§2.2): each reads as
 # a literal or reserved form wherever a net name is read -- a Boolean literal,
 # the Not-a-Path literal, the unwired-driver mark, the unwired-default
 # keyword.
 _LVNET_RESERVED_CONTROL_NAMES = frozenset(
-    {"True", "False", "NotAPath", "default", "?"}
+    {"True", "False", "NotAPath", "default", "unwired", "?"}
 )
 # A control whose terminal sits inside a structure is read there: ``read <Control>``.
 _LVNET_READ_KEYWORD = "read"
@@ -151,12 +156,8 @@ _LVNET_MECH_ACTION_WORDS = {
     for value, name in enumerate(MECHANICAL_ACTION_NAMES)
     if value
 }
-# The drive-position `(default <Type>)` form's own prefix (§4) -- derived
-# from ``_LVNET_DEFAULT_KEYWORD`` rather than re-spelled, so the two can
-# never drift apart.
-_LVNET_DEFAULT_PAREN_PREFIX = f"({_LVNET_DEFAULT_KEYWORD} "
 # The OPTIONAL bottom-appendix `types :` footnote section header (§10) and
-# the OPTIONAL `uses :` dependency-manifest header (§2/§7) -- each its own
+# the OPTIONAL `uses :` dependency-manifest header (§7a) -- each its own
 # full line (2-space indent), matched verbatim by lvnet_parse.py.
 _TYPES_HEADER_LINE = f"{_LVNET_INDENT}types :"
 _USES_HEADER_LINE = f"{_LVNET_INDENT}uses :"
@@ -251,7 +252,7 @@ _LVNET_STRUCTURE_NET_TEXT_RE = re.compile(
     r"^(?:(?:case|loop|sequence|disabled|event|inplace)_\d+::|fb\d+$)"
 )
 
-# ``LOCAL_VARIABLE`` (now designed, §7 revised again): a read/write TAP on a
+# ``LOCAL_VARIABLE`` (§7): a read/write TAP on a
 # control's own net, not a generic `<keyword> <handle> : <component>` +
 # terminal-block declaration -- it carries no component identity of its own
 # (the tapped control's own `front-panel :` row already names the type) and
@@ -265,7 +266,7 @@ _LVNET_STRUCTURE_NET_TEXT_RE = re.compile(
 # ``VI_SERVER_REFERENCE``: a Control Reference constant, one line
 # ``vi-server-reference <handle> : <target>`` with no terminal block. The target is
 # ``This VI`` / ``This Application`` (the class its type records), ``?`` (neither
-# is decoded) or the control it references as a §4 control-name token (a control
+# is decoded) or the control it references as a §2.2 control-name token (a control
 # named like one of the three is quoted).
 _LVNET_REFERENCE_TARGET_WORDS: dict[ReferenceTargetKind, str] = {
     ReferenceTargetKind.THIS_VI: "This VI",
@@ -279,7 +280,7 @@ _LVNET_REFERENCE_TARGET_WORDS: dict[ReferenceTargetKind, str] = {
 # ``NetlistFeedback`` -- not a ``NetlistInstanceKind`` at all).
 #
 # ``IN_PLACE_ELEMENT`` is deliberately ABSENT: an In Place Element Structure
-# is no longer projected as a flat instance at all (the graph-native builder
+# is not projected as a flat instance (the graph builder
 # emits it as a ``NetlistScope`` of kind ``"inplace"`` -- see
 # ``netlist_build._build_inplace_scope_gn`` / ``render_lvnet.
 # _render_lvnet_inplace_scope``), so it never reaches the generic instance
@@ -302,7 +303,7 @@ _LVNET_INSTANCE_KEYWORDS: dict[NetlistInstanceKind, str] = {
 _LVNET_INPLACE_SCOPE_KEYWORD = "in-place-element"
 
 # The instance kinds whose header's component is the node's formula text as one
-# quoted literal (§4), or absent when the VI stores no text.
+# quoted literal (§2.2), or absent when the VI stores no text.
 _LVNET_SCRIPT_KINDS = frozenset(
     {NetlistInstanceKind.FORMULA_NODE, NetlistInstanceKind.EXPRESSION_NODE}
 )
@@ -332,7 +333,7 @@ _LVNET_DISABLE_KEYWORD: dict[DisableStructureKind, str] = {
     DisableStructureKind.TYPE_SPEC: "type-specialization",
 }
 
-# The lvnet §4/§10 string-literal escape table: standard backslash escapes
+# The lvnet §2.2/§10.3 string-literal escape table: standard backslash escapes
 # for the four control chars a real LabVIEW string constant is actually
 # observed to carry (CR, LF, TAB, plus the two syntactic chars the quoting
 # itself introduces -- a literal backslash and a literal double-quote).
@@ -386,3 +387,8 @@ def lvnet_net_separator(bare: str) -> str:
         return bare
     prefix, rest = m.groups()
     return f"{prefix}{_LVNET_TERMINAL_SEP}{rest}"
+
+# The name of a structure's plain input tunnel (``in0``), which a header declares.
+_TUNNEL_INPUT_NAME_RE = re.compile(r"^in\d+$")
+# The name of a structure's output tunnel (``out1``), which a header declares.
+_TUNNEL_OUTPUT_NAME_RE = re.compile(r"^out\d+$")

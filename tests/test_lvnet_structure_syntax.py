@@ -282,7 +282,7 @@ def test_an_uninitialized_shift_register_has_no_init_line() -> None:
         outputs=[_shift(DefaultValue("[]", "[String]"), _control_ref("x"))],
     )
     text, rebuilt = _identity_round_trip(_module(["x"], [loop]))
-    assert "shift-register loop_5::shift0 (initialized=False) :" in text
+    assert "shift-register loop_5::shift0 : ? (initialized=False) :" in text
     assert "init =" not in text
     assert "each = x" in text
     scope = rebuilt.body[0]
@@ -367,8 +367,8 @@ def _frames(*labels: str, values: list[str] | None = None) -> list[NetlistFrame]
     ]
 
 
-def test_every_unwired_drive_position_says_default_and_its_type() -> None:
-    """A case output left unwired in one frame is ``(default TF)``, never a bare
+def test_every_unwired_drive_position_says_unwired() -> None:
+    """A case output left unwired in one frame is ``unwired``, never a bare
     ``False`` that reads as a wired constant; the reconstruction keeps it
     unwired."""
     frames = _frames("A", "B")
@@ -395,7 +395,7 @@ def test_every_unwired_drive_position_says_default_and_its_type() -> None:
     )
     text, rebuilt = _identity_round_trip(_module(["sel"], [scope]))
     assert "case_5::out0 = False" in text
-    assert "case_5::out0 = (default TF)" in text
+    assert "case_5::out0 unwired" in text
     out = rebuilt.body[0].outputs[0]  # type: ignore[union-attr]
     assert isinstance(out, GammaMerge)
     assert isinstance(out.cases[0].source, NetRef)
@@ -431,7 +431,7 @@ def test_event_frames_drive_their_tunnels_and_the_dynamic_pair() -> None:
     assert 'frame "[1] \\"stop\\": Value Change" :' in text
     assert text.index("event_70::timeout = t") < text.index("frame ")
     assert "event_70::dynamic = d" in text
-    assert "event_70::out0 = (default TF)" in text
+    assert "event_70::out0 unwired" in text
     assert text.count("event_70::dynamic = ") == 2
     event = rebuilt.body[0]
     assert isinstance(event, NetlistScope)

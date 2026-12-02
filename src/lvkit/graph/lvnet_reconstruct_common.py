@@ -11,10 +11,11 @@ from dataclasses import dataclass
 from ..models import LVType, ScalarValue
 from ..path_value import is_path_text
 from .lvnet_grammar import (
-    _LVNET_DEFAULT_PAREN_PREFIX,
+    _LVNET_DEFAULT_CONSTRUCTOR_SUFFIX,
     _LVNET_NUMBER_ITEM_RE,
     _LVNET_STRUCTURE_NET_TEXT_RE,
     _LVNET_TERMINAL_SEP,
+    _LVNET_UNWIRED_KEYWORD,
     split_id_suffix,
 )
 from .lvnet_parse import (
@@ -157,10 +158,8 @@ def parse_source_token(
     # lose it on round-trip. The value is extracted raw (no alignment padding
     # trails a driver), so there is no spurious trailing whitespace to shed.
     text = text.lstrip()
-    if text.startswith(_LVNET_DEFAULT_PAREN_PREFIX) and text.endswith(")"):
-        return DefaultValue(
-            literal="?", type_descriptor=text[len(_LVNET_DEFAULT_PAREN_PREFIX) : -1]
-        )
+    if text == _LVNET_UNWIRED_KEYWORD:
+        return DefaultValue(literal="?", type_descriptor="?")
     named, uid = split_id_suffix(text)
     if uid is not None:
         # A control named by its terminal (its label is shared).
@@ -183,6 +182,20 @@ def parse_source_token(
     if text in ("True", "False") or is_numeric_literal(text) or is_path_text(text):
         return NetRef(
             node=None, terminal="", occurrence=None, bare=text, lvnet_value=text
+        )
+    if (
+        text.endswith(_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX)
+        and len(text) > len(_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX)
+        and _LVNET_TERMINAL_SEP not in text
+    ):
+        # A named type's value with every field at its default (``Type()``).
+        return NetRef(
+            node=None,
+            terminal="",
+            occurrence=None,
+            bare=text,
+            lvnet_value=text,
+            default_type=text[: -len(_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX)],
         )
     if _LVNET_TERMINAL_SEP in text:
         handle_part, _, terminal = text.partition(_LVNET_TERMINAL_SEP)
@@ -226,17 +239,11 @@ def parse_source_token(
 def require_netref(source: NetRef | DefaultValue) -> NetRef:
     """``source`` as a net reference, for a position that can only hold a wire or a
     constant (an input terminal's ``=``, a loop count, a shift register's ``init``).
-    A ``(default <Type>)`` there is a constant holding that named type's default
-    value, the way terse lvnet writes it; it reads back as that constant."""
+    An unwired tunnel there is an error."""
     if isinstance(source, DefaultValue):
-        text = f"{_LVNET_DEFAULT_PAREN_PREFIX}{source.type_descriptor})"
-        return NetRef(
-            node=None,
-            terminal="",
-            occurrence=None,
-            bare=text,
-            lvnet_value=text,
-            default_type=source.type_descriptor,
+        raise LvnetReconstructError(
+            f"an unwired {source.type_descriptor!r} stands where only a wire or a "
+            f"constant can"
         )
     return source
 

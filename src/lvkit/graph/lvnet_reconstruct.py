@@ -20,15 +20,15 @@ the fields that DO drive the text: ``NetlistInstance.uid``/
 ``<handle>`` too) are now recovered FROM the handle/net text (the node's real
 BD uid), not minted fresh -- see "Handles" below.
 
-See ``docs/_internal/design/netlist-language.md`` §7/§9 (handle/net
-derivation) and §10/§10.1 (types) for the grammar this reverses, and
+See ``docs/_internal/design/netlist-language.md`` §9 (handle/net
+derivation) and §10 (types) for the grammar this reverses, and
 ``netlist.py``'s ``render_lvnet``/``_assign_lvnet_handles``/
 ``_render_lvnet_types`` for exactly what must be re-derived:
 
 - **Handles**: Phase 3: ``render_lvnet`` derives an instance's HANDLE from
   its display ``name`` (extension stripped, despaced) plus the node's own
-  stable BD uid (``<base>_<uid>``, ``_assign_lvnet_handles``) -- no longer a
-  positional occurrence counter. We already HAVE the handle text in every
+  stable BD uid (``<base>_<uid>``, ``_assign_lvnet_handles``). We already
+  HAVE the handle text in every
   declaration (``ParsedNode.handle`` / ``ParsedConstant.handle``), so
   instead of trying to re-derive a name that happens to hash to the same
   handle, we go the other way: recover ``name``/``uid`` FROM the handle
@@ -59,7 +59,7 @@ derivation) and §10/§10.1 (types) for the grammar this reverses, and
   net-derived recovery (``_structure_uid_from_net``, which now works for
   any structure kind that drives an output tunnel/shift register --
   ``netlist_build._frame_net_name_gn`` extended the same ``<kind>_<uid>.
-  outK`` scheme case/loop already used to sequence/disabled/event's own
+  outK`` scheme case/loop use for sequence/disabled/event's own
   output tunnels -- but still nothing for a structure that drives NO such
   output at all) in every ``_reconstruct_*_scope`` branch below. This
   closes a real gap verified against the corpus: WITHOUT the header
@@ -107,6 +107,8 @@ from .lvnet_grammar import (
     _LVNET_TERMINAL_SEP,
     _LVNET_TUNNEL_MODE_WORD,
     _LVNET_TYPE_SEP,
+    _LVNET_UNWIRED_KEYWORD,
+    _LVNET_UNWIRED_NOTE_PREFIX,
     lvnet_id_suffix,
 )
 from .lvnet_parse import (
@@ -154,10 +156,12 @@ from .lvnet_reconstruct_front_panel import (
 from .lvnet_reconstruct_scopes import (
     LoopWires,
     case_outputs,
+    declared_tunnel_types,
     disabled_frame_value,
     event_outputs,
     sequence_outputs,
     structure_input,
+    with_declared_types,
 )
 from .netlist import (
     BoundaryOutput,
@@ -186,6 +190,7 @@ from .netlist_models import (
     ForLoopSettings,
     NetlistControlRead,
     NetlistIndicatorDrive,
+    TunnelType,
     WhileLoopSettings,
 )
 from .render_lvnet import _lvnet_type_inline, lvnet_control_name_token
@@ -196,7 +201,7 @@ from .render_lvnet import _lvnet_type_inline, lvnet_control_name_token
 
 
 def _handle_base_and_suffix(handle: str) -> tuple[str, str]:
-    """Split a rendered ``<base>_<uid>`` handle (lvnet §7/§9) into its base
+    """Split a rendered ``<base>_<uid>`` handle (lvnet §9) into its base
     and its trailing uid -- Phase 3: that suffix is the node's own stable BD
     uid (see ``uid_of``), not a positional occurrence counter. Every real
     uid is a decimal-digit string, so a non-digit (or missing) suffix is a
@@ -530,7 +535,7 @@ _REVERSE_DISABLE_KEYWORD: dict[str, DisableStructureKind] = {
 def _reconstruct_local_variable(
     item: ParsedLocalVariable, registry: dict[str, HandleTarget]
 ) -> NetlistInstance:
-    """The reverse of ``_render_lvnet_local_variable`` (§7, now designed): a
+    """The reverse of ``_render_lvnet_local_variable`` (§7): a
     ``read`` becomes a SOURCE (one output, no inputs) so a LATER
     ``<handle>::<port>`` reference elsewhere resolves through
     ``producer_uid`` exactly like any other node's; a ``write`` becomes a
@@ -710,7 +715,11 @@ def _reconstruct_instance(
                 default = None
             elif t.default is not None:
                 net = None
-                literal = "?" if t.default == _LVNET_DEFAULT_KEYWORD else t.default
+                literal = (
+                    "?"
+                    if t.default == _LVNET_UNWIRED_KEYWORD
+                    else t.default[len(_LVNET_UNWIRED_NOTE_PREFIX) :]
+                )
                 default = DefaultValue(literal=literal, type_descriptor=t.type)
             else:
                 raise LvnetReconstructError(
@@ -766,7 +775,10 @@ def _reconstruct_instance(
 
 
 def _reconstruct_constant(
-    item: ParsedConstant, registry: dict[str, HandleTarget]
+    item: ParsedConstant,
+    registry: dict[str, HandleTarget],
+    types_dict: dict[str, ParsedTypeDef],
+    memo: dict[str, LVType],
 ) -> NetlistConstant:
     target = registry[item.handle]
     return NetlistConstant(
@@ -776,6 +788,7 @@ def _reconstruct_constant(
         type=item.type,
         value=item.value,
         lvnet_value=item.value,
+        lv_type=_maybe_attach_lvtype(item.type, types_dict, memo),
     )
 
 
@@ -807,8 +820,20 @@ def _reconstruct_feedback(
     )
 
 
+def _declared_type(
+    text: str | None, types_dict: dict[str, ParsedTypeDef], memo: dict[str, LVType]
+) -> TunnelType:
+    """The type a register or tunnel header states (``?`` when it states none)."""
+    if text is None:
+        return TunnelType()
+    return TunnelType(text, _maybe_attach_lvtype(text, types_dict, memo))
+
+
 def _reconstruct_shift_register(
-    sr: ParsedShiftRegister, registry: dict[str, HandleTarget]
+    sr: ParsedShiftRegister,
+    registry: dict[str, HandleTarget],
+    types_dict: dict[str, ParsedTypeDef],
+    memo: dict[str, LVType],
 ) -> MuMerge:
     init = (
         _uninitialized_register()
@@ -820,10 +845,20 @@ def _reconstruct_shift_register(
         if sr.each is not None
         else None
     )
-    return MuMerge(net=sr.net, init=init, recur=recur)
+    return MuMerge(
+        net=sr.net,
+        init=init,
+        recur=recur,
+        tunnel_type=_declared_type(sr.type, types_dict, memo),
+    )
 
 
-def _reconstruct_tunnel(t: ParsedTunnel, registry: dict[str, HandleTarget]) -> EtaMerge:
+def _reconstruct_tunnel(
+    t: ParsedTunnel,
+    registry: dict[str, HandleTarget],
+    types_dict: dict[str, ParsedTypeDef],
+    memo: dict[str, LVType],
+) -> EtaMerge:
     mode_text = t.mode
     conditional = False
     if mode_text.endswith("+conditional"):
@@ -844,6 +879,7 @@ def _reconstruct_tunnel(t: ParsedTunnel, registry: dict[str, HandleTarget]) -> E
         conditional=conditional,
         value=value,
         condition=condition,
+        tunnel_type=_declared_type(t.type, types_dict, memo),
     )
 
 
@@ -857,11 +893,10 @@ def _structure_uid_from_net(net: str) -> str | None:
     Generic over the prefix -- it splits on the first ``_`` and takes
     whatever digit run follows, so a new structure-net prefix needs no
     change here. Returns ``None`` for a structure with NO such net anywhere
-    in the text -- Phase 4 closed the gap this used to leave open (a
-    structure that drives no output tunnel/shift register at all) via the
-    header's own ``(id <uid>)`` annotation (``ParsedScope.uid``, preferred by
-    every ``_reconstruct_*_scope`` branch below); this function now serves
-    only as a defensive fallback for text that predates that annotation."""
+    in the text. A structure that drives no output tunnel/shift register at
+    all is identified by the header's own ``(id <uid>)`` annotation
+    (``ParsedScope.uid``, preferred by every ``_reconstruct_*_scope`` branch
+    below); this function is the fallback for text without that annotation."""
     _, sep, rest = net.partition("_")
     if not sep:
         return None
@@ -869,7 +904,7 @@ def _structure_uid_from_net(net: str) -> str | None:
     return uid if uid.isdigit() else None
 
 
-def _reconstruct_scope(
+def _reconstruct_scope_untyped(
     item: ParsedScope,
     registry: dict[str, HandleTarget],
     types_dict: dict[str, ParsedTypeDef],
@@ -922,9 +957,12 @@ def _reconstruct_scope(
             label="", value="", is_default=False, body=body_of(item.body)
         )
         mu_list = [
-            _reconstruct_shift_register(sr, registry) for sr in item.shift_registers
+            _reconstruct_shift_register(sr, registry, types_dict, memo)
+            for sr in item.shift_registers
         ]
-        eta_list = [_reconstruct_tunnel(t, registry) for t in item.tunnels]
+        eta_list = [
+            _reconstruct_tunnel(t, registry, types_dict, memo) for t in item.tunnels
+        ]
         condition_mode = (
             item.settings.stop
             if isinstance(item.settings, ForLoopSettings | WhileLoopSettings)
@@ -1045,6 +1083,24 @@ def _reconstruct_scope(
     raise LvnetReconstructError(f"unrecognized scope kind: {item.kind!r}")
 
 
+def _reconstruct_scope(
+    item: ParsedScope,
+    registry: dict[str, HandleTarget],
+    types_dict: dict[str, ParsedTypeDef],
+    memo: dict[str, LVType],
+    fresh_uid: _UidSource,
+) -> NetlistScope:
+    """The structure ``item`` says, each tunnel typed as its header declares it."""
+    scope = _reconstruct_scope_untyped(item, registry, types_dict, memo, fresh_uid)
+    declared = declared_tunnel_types(
+        item, lambda text: _maybe_attach_lvtype(text, types_dict, memo)
+    )
+    scope.outputs, scope.inputs = with_declared_types(
+        scope.outputs, scope.inputs, declared
+    )
+    return scope
+
+
 def _sequence_frame_value(label: str) -> str:
     """A Sequence frame's value from its ``[i]`` header label."""
     if label.startswith("[") and label.endswith("]"):
@@ -1104,7 +1160,7 @@ def _reconstruct_items(
         elif isinstance(item, ParsedGlobalVariable):
             out.append(_reconstruct_global_variable(item, registry))
         elif isinstance(item, ParsedConstant):
-            out.append(_reconstruct_constant(item, registry))
+            out.append(_reconstruct_constant(item, registry, types_dict, memo))
         elif isinstance(item, ParsedFeedback):
             out.append(_reconstruct_feedback(item, registry, fresh_uid))
         elif isinstance(item, ParsedScope):

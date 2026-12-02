@@ -11,6 +11,7 @@ and the generated code so show and write one value.
 
 from __future__ import annotations
 
+import ast
 from dataclasses import dataclass
 from typing import Any
 
@@ -151,3 +152,80 @@ def _zero(lv_type: LVType) -> DefaultData:
     if is_string_type_name(underlying):
         return ""
     return None
+
+
+
+def is_empty_default(value: DefaultData, lv_type: LVType | None) -> bool:
+    """Whether ``value`` is the empty value of ``lv_type``: 0, 0.0, False, an empty
+    string, an empty array, a cluster of empty values, an empty Variant or Picture,
+    the first item of an enum or ring, the empty path (what LabVIEW holds when it
+    stores no value for a path, ``labview-binary-format.md``; Not a Path is a value
+    of its own). lvnet writes such a value nowhere. False for no value and for a
+    type with no empty value read here."""
+    if value is None or lv_type is None:
+        return False
+    if isinstance(value, list):
+        return _empty_list(value, lv_type)
+    if lv_type.kind in (LVTypeKind.ARRAY, LVTypeKind.CLUSTER):
+        return _empty_text(value)
+    if lv_type.kind in (LVTypeKind.ENUM, LVTypeKind.RING):
+        return _empty_scalar(value)
+    if lv_type.kind != LVTypeKind.PRIMITIVE:
+        return False
+    underlying = lv_type.underlying_type or ""
+    if underlying == "Path":
+        return value == DEFAULT_PATH_TEXT
+    if is_string_type_name(underlying):
+        return value in ("", "''")
+    if (
+        is_boolean_type_name(underlying)
+        or underlying in INTEGER_TYPE_NAMES
+        or underlying in REAL_FLOAT_TYPE_NAMES
+    ):
+        return _empty_scalar(value)
+    return False
+
+
+def _empty_scalar(value: ScalarValue) -> bool:
+    if isinstance(value, bool):
+        return value is False
+    if isinstance(value, (int, float)):
+        return value == 0
+    return value in ("0", "False", "0.0")
+
+
+def _empty_text(value: ScalarValue) -> bool:
+    """An array or cluster default held as its display text."""
+    if not isinstance(value, str):
+        return False
+    try:
+        data = ast.literal_eval(value)
+    except (ValueError, SyntaxError):
+        return False
+    return _empty_data(data)
+
+
+def _empty_data(data: object) -> bool:
+    if isinstance(data, dict):
+        return all(_empty_data(x) for x in data.values())
+    if isinstance(data, (list, tuple)):
+        return all(_empty_data(x) for x in data)
+    return data in (0, 0.0, False, "", None)
+
+
+def _empty_list(items: list[Any], lv_type: LVType) -> bool:
+    if lv_type.kind == LVTypeKind.ARRAY:
+        return not items
+    if lv_type.kind == LVTypeKind.CLUSTER:
+        fields = lv_type.fields
+        if not fields or len(items) > len(fields):
+            return False
+        return all(
+            f.type is not None
+            and (i >= len(items) or is_empty_default(items[i], f.type))
+            for i, f in enumerate(fields)
+        )
+    return not items and (
+        is_variant_type_name(lv_type.underlying_type)
+        or lv_type.underlying_type == "Picture"
+    )

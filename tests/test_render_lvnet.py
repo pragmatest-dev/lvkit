@@ -64,6 +64,9 @@ vi loadTestsFromTestCase.vi :
     out  error out           : Error              @0
   block-diagram :
     case error in (no error) :
+      out  out0 : Error
+      out  out1 : TestLoader.lvclass
+      out  out2 : TestSuite.lvclass
       frame "No Error" :
         subVI listAllTestMethods_359 : TestCase.lvclass:listAllTestMethods.vi
           in   TestCase in         : TestCase.lvclass = TestCase
@@ -75,19 +78,19 @@ vi loadTestsFromTestCase.vi :
           subVI TestCase_Init_772 : TestCase.lvclass:TestCase_Init.vi
             in   TestCase in            : TestCase.lvclass = listAllTestMethods_359::TestCase out
             in   methodName ("runTest") : String           = listAllTestMethods_359::test methods
-            in   GUID ("")              : String           default
+            in   GUID ("")              : String           unwired
             in   error in (no error)    : Error            = loop_879::shift0
             out  TestCase out           : TestCase.lvclass
             out  error out              : Error
-          shift-register loop_879::shift0 :
+          shift-register loop_879::shift0 : Error :
             init = listAllTestMethods_359::error out
             each = TestCase_Init_772::error out
-          tunnel loop_879::out0 : auto-indexing = TestCase_Init_772::TestCase out
+          tunnel loop_879::out0 : [TestCase.lvclass] auto-indexing = TestCase_Init_772::TestCase out
         subVI TestSuite_Init_115 : TestSuite.lvclass:TestSuite_Init.vi
-          in   TestSuite in                    : TestSuite.lvclass default
+          in   TestSuite in                    : TestSuite.lvclass unwired
           in   tests (none)                    : [LabVIEW Object]  = loop_879::out0
-          in   testSuiteStatusChanged EventRef : User Event refnum{suiteStatusChanged : suiteStatusChanged--Cluster} default
-          in   GUID ("")                       : String            default
+          in   testSuiteStatusChanged EventRef : User Event refnum{suiteStatusChanged : suiteStatusChanged--Cluster} unwired
+          in   GUID ("")                       : String            unwired
           in   error in (no error)             : Error             = loop_879::shift0
           out  TestSuite out                   : TestSuite.lvclass
           out  error out                       : Error
@@ -97,7 +100,7 @@ vi loadTestsFromTestCase.vi :
       frame "Error" :
         case_139::out0 = error in (no error)
         case_139::out1 = TestLoader in
-        case_139::out2 = (default TestSuite.lvclass)
+        case_139::out2 unwired
     TestLoader out = case_139::out1
     TestSuite = case_139::out2
     error out = case_139::out0\
@@ -108,14 +111,11 @@ vi loadTestsFromTestCase.vi :
 #
 # 1. Every node instance now declares `<keyword> <handle> : <component>` --
 #    `subVI listAllTestMethods_359 : TestCase.lvclass:listAllTestMethods.vi` --
-#    per the REVISED md's §7/§9 handle rule (strip `.vi`/`.ctl`, despace,
-#    suffix `_<uid>` with the node's own stable BD uid -- Phase 3, no longer
-#    a positional counter) and every net reference to that instance uses the
+#    per the §9 handle rule (strip `.vi`/`.ctl`, despace,
+#    suffix `_<uid>` with the node's own stable BD uid) and every net reference to that instance uses the
 #    SAME handle with the `::` scope-resolution separator (§9) -- e.g.
 #    `listAllTestMethods_359::TestCase out`, `loop_879::shift0`,
-#    `case_139::out1`. This supersedes §16's OLD `subVI
-#    listAllTestMethods.vi` / `listAllTestMethods.vi.TestCase out` /
-#    `loop0.shift0` forms, which predate the revision.
+#    `case_139::out1`; §16's golden text spells these differently.
 # 2. Port names on every subVI's OWN terminal lines ("error in (no error)",
 #    "methodName (\"runTest\")", "GUID (\"\")", "tests (none)") are shown
 #    VERBATIM -- these are the terminal's REAL, LabVIEW-authored FP-control
@@ -170,9 +170,9 @@ vi loadTestsFromTestCase.vi :
 # 8. Two terminals' defaults render the BARE word `default` with no
 #    parenthetical -- `TestSuite in` and `testSuiteStatusChanged EventRef`,
 #    both class/refnum types with no literal default
-#    (`DefaultValue.literal == "?"`) -- per §4's revised terminal-line rule:
+#    (`DefaultValue.literal == "?"`) -- per §4.1's terminal-line rule:
 #    the `: <Type>` column already names the type, so repeating it as
-#    `default (default TestSuite.lvclass)` (§16's OLD text, and a literal
+#    `default (default TestSuite.lvclass)` (a literal
 #    double "default") is redundant on a terminal line specifically. A
 #    DRIVE-POSITION default (`case0::out2 = (default TestSuite.lvclass)`,
 #    below) is UNCHANGED -- it has no type column of its own to lean on.
@@ -193,12 +193,10 @@ vi loadTestsFromTestCase.vi :
 #    VI (an unresolved dependency would render with no `; ./path` at all,
 #    never a fabricated one -- see `_build_dependency_manifest`'s docstring).
 #
-# NOTE: under the revised §9 rule every node-port net is ALWAYS fully
-# qualified as `<handle>::<port>` -- never a bare, ambiguity-gated form (the
-# OLD lvnet draft's `ambiguous_bares`-gated qualification, which this test
-# file's PRIOR revision flagged as a divergence at "test methods"/"TestSuite
-# out", no longer applies: those two ARE now qualified, like every other
-# node-port reference, consistent with §9's one uniform rule).
+# NOTE: under §9 every node-port net is ALWAYS fully qualified as
+# `<handle>::<port>` -- never a bare, ambiguity-gated form ("test methods"/
+# "TestSuite out" are qualified like every other node-port reference,
+# consistent with §9's one uniform rule).
 #
 # 10. Phase 2 (this pass): the LV-mirroring section layout. The header-less
 #     boundary block is now a `front-panel :` section (own 2-space-indent
@@ -320,7 +318,7 @@ def test_golden_verbose_boundary_shows_recommended_and_omits_unknown() -> None:
     text = render_lvnet(module, display_name="loadTestsFromTestCase.vi", verbose=True)
     # Everything up to (not including) the "block-diagram :" section --
     # Phase 2 dropped the blank-line separators, so slice on the next
-    # section header instead of the old "\n\n" boundary/body split.
+    # section header, not a blank-line split.
     boundary_block = text[: text.index("  block-diagram :")].rstrip("\n")
     assert boundary_block == _GOLDEN_LVNET_VERBOSE_BOUNDARY
 
@@ -386,7 +384,7 @@ def test_verbose_requirement_keyword_required_and_optional() -> None:
 
 
 # ============================================================
-# OPEN-invariant (md §7, revised): property-node/invoke-node/feedback-node/
+# OPEN-invariant (md §7): property-node/invoke-node/feedback-node/
 # local-variable are now FULLY designed -- never a TODO.
 # in-place-element/formula-node render a handle+terminal block but
 # still end with exactly one TODO for their one undesigned part.
@@ -413,7 +411,7 @@ _FULLY_DESIGNED_KEYWORDS = (
 )
 # A formula/expression node whose VI stores no text has no component.
 _SCRIPT_KEYWORDS = ("formula-node", "expression-node")
-# local-variable is fully designed too (§7, revised again), but its shape is
+# local-variable is fully designed too (§7), but its shape is
 # neither of the two above: a single line, no component, no terminal block --
 # `local-variable <handle> : read` (a source) or `local-variable <handle> :
 # write = <source>` (a sink). Counted/validated in its own branch below.
@@ -515,7 +513,7 @@ def _assert_no_invented_open_syntax(text: str) -> dict[str, int]:
 def test_property_and_invoke_nodes_render_handle_and_component_no_todo() -> None:
     """A real VI with both Property Nodes and Invoke Nodes: every one now
     renders `<keyword> <handle> : <ObjectClass[.Method]>` -- never a bare
-    keyword, never a TODO (md §7, revised)."""
+    keyword, never a TODO (md §7)."""
     if not _PROPERTY_NODE_VI.exists():
         pytest.skip("JKI-VI-Tester sample corpus not present")
     graph, vi_name = load_vi_by_path(
@@ -645,7 +643,7 @@ def test_local_variable_reads_and_writes_render_and_unalias_consumers() -> None:
 @pytest.mark.needs_samples
 def test_anonymous_cluster_spells_field_types_inline_and_recovers_named() -> None:
     """An ANONYMOUS cluster renders its field TYPES inline in the capital
-    lossless grammar (``Cluster{ f : <type> }``), never the old names-only
+    lossless grammar (``Cluster{ f : <type> }``), never a names-only
     ``cluster{f, ...}`` -- so a named type reachable ONLY through one of its
     fields is text-recoverable and lands in the ``types :`` footnote.
     ``WaveGen.vi``'s Event Data cluster is exactly this case: an anonymous
@@ -662,9 +660,9 @@ def test_anonymous_cluster_spells_field_types_inline_and_recovers_named() -> Non
     module = build_netlist_from_graph(graph, vi_name)
     text = render_lvnet(module, verbose=True)
 
-    # The old names-only anonymous form is gone everywhere.
+    # The names-only anonymous form never appears.
     assert not re.search(r"\bcluster\{", text), (
-        "no anonymous cluster should render the old names-only lowercase "
+        "no anonymous cluster should render a names-only lowercase "
         f"`cluster{{...}}` form:\n{text}"
     )
     # An anonymous Event Data cluster now spells its field types inline,
@@ -745,6 +743,6 @@ def test_render_lvnet_smoke_run_vis(vi_path: Path) -> None:
     text = render_lvnet(module)
     _assert_no_invented_open_syntax(text)
     assert text.startswith("vi ")
-    # Never leak the OLD renderer's gamma/mu/eta vocabulary into lvnet text.
+    # No gamma/mu/eta vocabulary in lvnet text.
     for banned in (":= gamma(", ":= mu(", ":= eta(", "not("):
         assert banned not in text

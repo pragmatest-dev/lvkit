@@ -321,7 +321,7 @@ def _compare_net(
     if a.lvnet_value is not None and b.lvnet_value is not None:
         # An INLINE literal recognized as one on BOTH sides (a quoted
         # string/``True``/``False``/number -- ``_parse_source_token``'s
-        # pattern-matched literal shapes): ``.bare`` is the OLD
+        # pattern-matched literal shapes): ``.bare`` is the
         # ``render_netlist``-parity display text (a different quoting
         # convention, e.g. ``'0'``), while ``.lvnet_value`` is the ACTUAL
         # already-escaped text ``render_lvnet`` emits and
@@ -497,8 +497,8 @@ def _compare_scope(
             # the TextTestRunner/run.vi bug (two frames both labeled "Error",
             # only one the default). Disabled: a diagram-disable's ``Enabled``
             # frame (or a conditional-disable/type-spec matched frame) is the
-            # ACTIVE one -- previously dropped by ``lvnet_reconstruct``, now
-            # recovered via the same ``, default`` marker. sequence/event/loop
+            # ACTIVE one, recovered by ``lvnet_reconstruct``
+            # via the same ``, default`` marker. sequence/event/loop
             # frames have no default concept (always ``is_default=False``).
             if a.kind == "event" and fa.label != fb.label:
                 errors.append(

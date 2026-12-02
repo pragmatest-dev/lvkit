@@ -214,15 +214,15 @@ def _views(tmp_path: Path, node_xml: str) -> Views:
 def test_move_shows_overwrite_and_prompt(tmp_path: Path) -> None:
     views = _views(tmp_path, primitive(10, 8068, [(9, BOOL), (7, STR)], out_type=BOOL))
     assert (
-        "      in   prompt (Choose or enter target path for move) : String default "
-        '"Choose or enter target path for move"' in views.lvnet
+        "      in   prompt (Choose or enter target path for move) : String unwired ; "
+        'default "Choose or enter target path for move"' in views.lvnet
     )
-    assert "      in   overwrite (F) : TF     default False\n" in views.lvnet
+    assert "      in   overwrite (F) : TF     unwired\n" in views.lvnet
 
 
 def test_obtain_queue_shows_the_unnamed_queue(tmp_path: Path) -> None:
     views = _views(tmp_path, primitive(10, 9108, [(0, STR)], out_type=I32))
-    assert '      in   0 : String default ""\n' in views.lvnet
+    assert '      in   0 : String unwired\n' in views.lvnet
 
 
 def test_set_file_position_shows_from_as_current_when_offset_is_unwired(
@@ -233,12 +233,12 @@ def test_set_file_position_shows_from_as_current_when_offset_is_unwired(
     )
     assert "      in   from (0:start)" in views.lvnet
     line = next(x for x in views.lvnet.splitlines() if "from (0:start)" in x)
-    assert line.endswith("default 2")
+    assert line.endswith("unwired ; default 2")
 
 
 def test_search_split_shows_offset_zero(tmp_path: Path) -> None:
     views = _views(tmp_path, primitive(10, 1538, [(3, I32)], out_type=I32))
-    assert "      in   offset (0)      : I32 default 0\n" in views.lvnet
+    assert "      in   offset (0)      : I32 unwired\n" in views.lvnet
 
 
 I32_T = scalar("NumInt32")

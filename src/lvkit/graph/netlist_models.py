@@ -60,8 +60,8 @@ class NetRef:
     constant_uid: str | None = None
     # Phase A, ``render_lvnet``-ONLY (like ``constant_uid`` above): the
     # ALREADY lvnet-escaped literal text (``_lvnet_const_value_str``, md
-    # §4/§10) for a constant-driven net -- set alongside ``constant_uid`` in
-    # ``_resolve_source_gn``'s constant branch. ``bare`` stays the OLD
+    # §2.2/§10.3) for a constant-driven net -- set alongside ``constant_uid`` in
+    # ``_resolve_source_gn``'s constant branch. ``bare`` stays the
     # ``op_walk._const_value_str`` text (unescaped strings, ``netlist_to_dict``
     # parity); ``render_lvnet`` prefers this field so a
     # control-char string constant escapes to one physical line instead of
@@ -110,7 +110,7 @@ class NetlistTerminalBinding:
     """One input PORT on an instance: its declared name, its own faithful
     type, and how it's bound -- wired to a driver (``net``) or, since Phase A
     (lvnet ``default <value>`` -- see ``docs/_internal/design/netlist-
-    language.md`` §4), genuinely unwired (``net is None``, ``default``
+    language.md`` §4.1), genuinely unwired (``net is None``, ``default``
     carries what the callee records for the input).
 
     Verilog ``.port(net)`` / VHDL ``port => signal`` / Python-kwargs named-
@@ -332,7 +332,7 @@ class NetlistInstanceKind(StrEnum):
     ``_build_instance_gn``). CLOSED (§2-§10, fully rendered): ``SUBVI``,
     ``FUNCTION``. A Formula Node and an Expression Node write their script as
     the header's quoted component (§7); every other member is an OPEN construct
-    (§17 item 7).
+    (§17).
     """
 
     SUBVI = "subvi"
@@ -501,9 +501,20 @@ class DefaultValue:
 
     literal: str
     type_descriptor: str
+    # True when ``literal`` is the type's empty value, which lvnet writes nowhere.
+    empty: bool = False
 
     def render(self) -> str:
         return f"{self.literal} ({self.type_descriptor} default)"
+
+
+@dataclass(frozen=True)
+class TunnelType:
+    """The type a structure's tunnel is declared with (lvnet §8.1): the label the
+    declaration line writes and the structured type behind it."""
+
+    label: str = "?"
+    lv_type: LVType | None = None
 
 
 @dataclass(frozen=True)
@@ -542,6 +553,7 @@ class GammaMerge:
     net: str
     selector: NetRef | None
     cases: list[GammaCase]
+    tunnel_type: TunnelType = TunnelType()
 
 
 @dataclass(frozen=True)
@@ -569,6 +581,7 @@ class MuMerge:
     net: str
     init: NetRef | DefaultValue
     recur: NetRef | None
+    tunnel_type: TunnelType = TunnelType()
 
     @property
     def settings(self) -> ShiftRegisterSettings:
@@ -599,6 +612,7 @@ class EtaMerge:
     conditional: bool  # LabVIEW's Conditional modifier, orthogonal to mode
     value: NetRef | DefaultValue
     condition: NetRef | None = None
+    tunnel_type: TunnelType = TunnelType()
 
 
 @dataclass(frozen=True)
@@ -660,6 +674,7 @@ class FrameOutputDrive:
     frame: str
     value: NetRef
     position: int
+    tunnel_type: TunnelType = TunnelType()
 
 
 @dataclass(frozen=True)
@@ -672,6 +687,7 @@ class StructureInput:
 
     net: str
     value: NetRef
+    tunnel_type: TunnelType = TunnelType()
 
 
 ScopeOutput = (
@@ -779,10 +795,10 @@ class NetlistFeedback:
 
 @dataclass(frozen=True)
 class NetlistConstant:
-    """A NAMED constant body item (lvnet §7: ``constant <name>#<n> : <Type>
+    """A NAMED constant body item (lvnet §10.1: ``constant <name>#<n> : <Type>
     = <value>``) -- Phase A promotes a ``ConstantNode`` to its OWN body item
     ONLY when it carries a real LabVIEW-authored ``label`` (a "shared/named"
-    constant per §7's rule); an unlabeled ("one-off") constant stays inlined
+    constant per §10.1's rule); an unlabeled ("one-off") constant stays inlined
     as a literal on the consuming terminal, exactly as ``_resolve_source_gn``
     already renders it -- see ``_labeled_constant_items_gn``.
 
@@ -794,7 +810,7 @@ class NetlistConstant:
     display text (``op_walk._const_value_str``), NEVER a Python literal --
     kept BYTE-IDENTICAL to before this pass for ``netlist_to_dict`` parity.
     ``lvnet_value`` is ``render_lvnet``-ONLY
-    (``_lvnet_const_value_str``, md §4/§10): the SAME faithful value, but
+    (``_lvnet_const_value_str``, md §2.2/§10.3): the SAME faithful value, but
     with a string escaped for lvnet's own grammar (a control char can't
     survive unescaped in a line-oriented text surface) -- see
     ``NetRef.lvnet_value``'s docstring for the sibling field on the
@@ -813,6 +829,8 @@ class NetlistConstant:
     # The type label with a named type by its name alone, which terse lvnet
     # writes in the type column (``None`` reads as ``type``).
     terse_type: str | None = None
+    # The structured type, whose named types the ``types :`` footnote lists.
+    lv_type: LVType | None = None
 
 
 @dataclass(frozen=True)
@@ -929,8 +947,7 @@ class ConnectorPaneTerminal:
     direction: str  # "input" | "output"
     index: int | None  # connector-pane slot index (None if unassigned)
     # lvnet §5's tri-state (+ unknown) connector requirement -- the LOSSLESS
-    # replacement for the old ``is_required: bool`` (kept below as a derived
-    # property so existing bool consumers keep working unchanged).
+    # form; ``is_required: bool`` is derived from it below.
     wiring_requirement: WiringRequirement
     default: ScalarValue  # terminal default value, None when it has none
     # Mirrors ``NetlistTerminalBinding.lv_type`` -- see there.
@@ -970,7 +987,7 @@ class ConnectorPane:
 
 
 class DependencyKind(StrEnum):
-    """The lvnet §7 `uses :` dependency-manifest kind -- DERIVED from a
+    """The lvnet §7a `uses :` dependency-manifest kind -- DERIVED from a
     dependency's qualified identity file extension (``.vi`` -> subVI,
     ``.ctl`` -> typedef, ``.lvclass`` -> class), never a separate guessed
     input; except ``global``, a Global VI that a global variable node refers
@@ -1024,7 +1041,7 @@ class TypeSpecialization:
 class NetlistDependency:
     """One external FILE this VI directly depends on -- a subVI call, a
     referenced class (``.lvclass``), or a referenced typedef (``.ctl``).
-    This is the lvnet §7 ``uses :`` dependency manifest (docs/_internal/
+    This is the lvnet §7a ``uses :`` dependency manifest (docs/_internal/
     design/netlist-language.md) -- the first "element" of the terse/verbose
     design, present in BOTH modes (a plain reference list; the dependency's
     own INTERFACE/type structure is a later, verbose-only element).
@@ -1112,7 +1129,7 @@ class NetlistModule:
     connector_pane: ConnectorPane = field(
         default_factory=lambda: ConnectorPane(pattern_id=None)
     )
-    # The lvnet §7 ``uses :`` dependency manifest -- see ``NetlistDependency``.
+    # The lvnet §7a ``uses :`` dependency manifest -- see ``NetlistDependency``.
     # Populated by ``build_netlist_from_graph`` (see
     # ``_build_dependency_manifest``); ``netlist_to_dict`` never reads it --
     # ``render_lvnet`` is its only consumer.

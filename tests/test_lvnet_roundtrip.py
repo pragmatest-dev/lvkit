@@ -9,7 +9,7 @@ Increment 1 built the harness on the boundary block only, and found Gap #1:
 a connector-pane terminal's authored DEFAULT value was never rendered on a
 boundary line at all, even in verbose mode. That gap is now CLOSED --
 ``render_lvnet``'s ``_lvnet_boundary_trailing`` composes the §5 requirement
-keyword AND the §4 ``default <value>`` clause on the same line -- see
+keyword AND the §3 ``; default <value>`` clause on the same line -- see
 ``test_golden_verbose_boundary_shows_recommended_and_omits_unknown`` in
 ``test_render_lvnet.py`` for the still-unchanged §16 golden (that VI's own
 boundary terminals all carry ``default=None``, so the golden is byte-
@@ -38,8 +38,8 @@ on ``Array To Spreadsheet String``'s ``delimiter`` input, and a 3-line
 UI-status literal driving a case output tunnel) rendered UNESCAPED,
 splitting one logical line across two physical lines and breaking this
 line-oriented parser. ``netlist.py``'s new ``lvnet_literal_token`` (the
-one lvnet string-literal renderer, replacing the old ``_lvnet_scalar_value_
-token``) now escapes a backslash/double-quote/newline/CR/tab (any other C0
+one lvnet string-literal renderer) escapes a backslash/double-quote/newline/CR/tab
+(any other C0
 control char as a hex escape), so the literal stays on ONE physical line;
 this VI now round-trips CLEANLY too, closing the former ``xfail`` below.
 """
@@ -303,7 +303,7 @@ def test_control_char_string_constant_round_trips_on_one_physical_line() -> None
         name="StatusText",
         occurrence=None,
         type="String",
-        # OLD render_netlist-parity text -- unused by render_lvnet.
+        # render_netlist-parity text -- unused by render_lvnet.
         value=f"'{control_char_value}'",
         lvnet_value=escaped,
     )
@@ -314,7 +314,7 @@ def test_control_char_string_constant_round_trips_on_one_physical_line() -> None
         line for line in text.split("\n") if line.strip().startswith("constant ")
     ]
     # Phase 2: body items now nest under "block-diagram :" -- one level (2
-    # spaces) deeper than the old top-level indent.
+    # spaces) deeper than the top level.
     assert const_lines == [f"    constant StatusText_const_1 : String = {escaped}"]
 
     parsed = parse_lvnet(text)
@@ -330,7 +330,9 @@ def test_an_error_constant_with_a_two_line_message_stays_on_one_line() -> None:
         lv_type=error_cluster_type(),
     )
     text_value = _lvnet_const_value_str(error)
-    assert text_value == 'code 5300: "first line\\nsecond line"'
+    assert text_value == (
+        "{'status': True, 'code': 5300, 'source': 'first line\\nsecond line'}"
+    )
     const = NetlistConstant(
         uid="const_1",
         name="Failure",
@@ -354,7 +356,9 @@ def test_an_error_constant_message_is_quoted_as_a_string_literal() -> None:
         value="{'status': True, 'code': 7, 'source': 'C:\\\\new \"x\"'}",
         lv_type=error_cluster_type(),
     )
-    assert _lvnet_const_value_str(error) == 'code 7: "C:\\\\new \\"x\\""'
+    assert _lvnet_const_value_str(error) == (
+        "{'status': True, 'code': 7, 'source': 'C:\\\\new \"x\"'}"
+    )
 
 
 @pytest.mark.parametrize(
@@ -372,7 +376,7 @@ def test_an_error_constant_message_is_quoted_as_a_string_literal() -> None:
 )
 def test_lvnet_string_literal_escape_unescape_round_trip(value: str) -> None:
     """``unescape_lvnet_string`` is the exact reverse of
-    ``lvnet_literal_token`` (md §4/§10) -- the "reverse the escapes
+    ``lvnet_literal_token`` (md §2.2/§10.3) -- the "reverse the escapes
     symmetrically" requirement -- for every control-char shape it's meant
     to cover, not just the corpus VI's own two literals."""
     token = lvnet_literal_token(value)

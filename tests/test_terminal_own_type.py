@@ -68,8 +68,11 @@ def _constant_outside_frame(proj: ProjectType) -> str:
 def test_cluster_constant_in_frame_is_the_cluster(project: ProjectType) -> None:  # noqa: F811
     _constant_in_frame(project)
     lvnet = project.views(NAME).lvnet
-    assert "      in   input cluster  : Error = no error\n" in lvnet
-    assert "''" not in lvnet
+    assert (
+        "      in   input cluster  : Error = "
+        "{'status': False, 'code': 0, 'source': ''}\n"
+    ) in lvnet
+    assert "= ''" not in lvnet
 
 
 def test_cluster_constant_in_frame_generates_the_error_cluster(
@@ -84,6 +87,9 @@ def test_cluster_constant_in_frame_generates_the_error_cluster(
 def test_neighbours_keep_their_types(project: ProjectType) -> None:  # noqa: F811
     _constant_outside_frame(project)
     lvnet = project.views(NAME).lvnet
-    assert "      in   input cluster  : Error = no error\n" in lvnet
+    assert (
+        "      in   input cluster  : Error = "
+        "{'status': False, 'code': 0, 'source': ''}\n"
+    ) in lvnet
     assert "      in   code           : I32   = 5\n" in lvnet
     assert "    code = 3\n" in lvnet
