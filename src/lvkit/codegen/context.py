@@ -30,6 +30,7 @@ from lvkit.graph.models import (
     VINode,
 )
 from lvkit.graph.operations import OperationsMixin, frame_key
+from lvkit.graph.typed_default import typed_default
 from lvkit.lv_type_codes import is_boolean_type_name
 from lvkit.models import (
     ClusterField,
@@ -52,6 +53,7 @@ from lvkit.path_value import NOT_A_PATH, parse_path, python_path
 from lvkit.picture_records import PictureData
 from lvkit.primitive_resolver import PrimitiveResolver
 from lvkit.string_literal import quote_string
+from lvkit.terminal_default import DefaultData
 from lvkit.vilib_resolver import VILibResolver
 
 from .ast_utils import (
@@ -959,6 +961,31 @@ class CodeGenContext:
         """The name this module spells a named class or typedef as, or None for
         one it cannot import; ``None`` when generated without import paths."""
         return type_namer(self.import_resolver)
+
+    def default_expression(
+        self, default: DefaultData, type_name: str | None, lv_type: LVType | None
+    ) -> str:
+        """The Python expression for the default a catalog terminal documents: a
+        scalar through ``terminal_default_expression``, a list as the constant of
+        ``lv_type``, the type the call records for the input, that holds it (a
+        default that is no value of the type is a ``ConversionGap``)."""
+        if not isinstance(default, list):
+            return terminal_default_expression(default, type_name)
+        typed = typed_default(default, lv_type)
+        if typed is None:
+            raise ConversionGap(
+                f"The documented default {default!r} is not a value of the "
+                f"input's type {lv_type.type_descriptor() if lv_type else '?'}"
+            )
+        return self.constant_expression(
+            Constant(
+                id="default",
+                value=typed.display,
+                lv_type=lv_type,
+                structured_value=typed.structured,
+                empty_variant=isinstance(typed.structured, VariantData),
+            )
+        )
 
     def constant_expression(self, const: Constant | ConstantNode) -> str:
         """The Python expression for a constant, importing the enum class when

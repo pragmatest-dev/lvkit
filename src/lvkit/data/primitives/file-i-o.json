@@ -362,7 +362,7 @@
           "direction": "input",
           "name": "count (1)",
           "type": "NumInt32",
-          "default_behavior": "one element"
+          "default": 1
         },
         {
           "index": 11,

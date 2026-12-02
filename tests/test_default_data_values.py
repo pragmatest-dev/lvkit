@@ -245,7 +245,7 @@ PATH_SLOT, VARIANT_SLOT, CLASS_SLOT, VISA_SLOT = 9, 10, 11, 12
             STR_SLOT,
             "String",
             repr(_STRING),
-            f'"{_STRING!r}"',
+            f'"{_STRING}"',
             _STRING,
         ),
         (I32, "stdNum", I32_SLOT, "I32", "0", "0", 0),

@@ -371,10 +371,11 @@ no component generates the empty `Path('')`, as Python has no such absolute path
 **What an unwired input of a call shows.** The `default` of an unwired input is read
 from the callee, never from the input's type. A function in the catalog (a primitive or a
 vi.lib VI) gives the value NI's public page documents, written as any value of the type
-is (`default "OK"`, `default False`, `default 2 (verify)`), or a documented behavior that
-is no value, in parentheses (`default (rest)`, `default (append)`,
-`default (one element)`, `default (last element)`, `default (no padding)`,
-`default (empty variant)`, `default (unchanged)`,
+is (`default "OK"`, `default False`, `default 2 (verify)`; an array, a cluster or the empty
+Variant is written as a constant of the input's recorded type: `default []`,
+`default {'Width': 1, 'Style': 0}`, `default "Variant()"`), or a documented behavior that is
+no value, in parentheses (`default (rest)`, `default (append)`,
+`default (last element)`, `default (unchanged)`,
 `default (application of the calling VI)`, `default (generic VI reference)`). An Index
 Array input that repeats shows what the code does for it: `default (previous index + 1)`
 in a later set, `default (entire row or column)` in a later dimension. A call of a

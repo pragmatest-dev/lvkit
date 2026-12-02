@@ -195,7 +195,7 @@ _FROM_IMAGE = (
 # clockwise.
 _TEXT_BOX = (
     "_size = {user_specified_font}[1] if {desired_font} == 0 and"
-    " {user_specified_font} and {user_specified_font}[1] > 0 else 13\n"
+    " {user_specified_font}[1] > 0 else 13\n"
     "_font = ImageFont.load_default(_size)\n"
     "_text = '\\n'.join({text}) if {text_orientation} == 1 else {text}\n"
     "_box = ImageDraw.Draw(Image.new('RGBA', (1, 1))).multiline_textbbox("

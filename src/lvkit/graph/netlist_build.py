@@ -60,6 +60,9 @@ from ..parser.node_types import get_display_name
 from .core import _OPERATION_KINDS, _graph_node_to_op_kind, _node_order_key, uid_of
 from .dependency_path import dependency_path
 from .interface_order import ordered_interface, requirement_state
+from .lvnet_scalar import (
+    string_text_of_literal,
+)
 from .models import (
     AnyGraphNode,
     CaseStructureNode,
@@ -1701,7 +1704,7 @@ def _build_constant_gn(
     lvnet_value = (
         _lvnet_const_value_str(const)
         if const is not None
-        else lvnet_literal_token(node.value)
+        else lvnet_literal_token(string_text_of_literal(node.value, node.lv_type))
     )
     occurrence = build_ctx.constant_occurrence_by_uid.get(node.id)
     return NetlistConstant(

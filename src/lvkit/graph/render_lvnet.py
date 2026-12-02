@@ -90,7 +90,12 @@ from .lvnet_grammar import (
     lvnet_net_separator,
     lvnet_type_specialization_line,
 )
-from .lvnet_scalar import lvnet_literal_token, lvnet_value_token
+from .lvnet_scalar import (
+    escape_control_chars,
+    lvnet_literal_token,
+    lvnet_value_token,
+    string_text_of_literal,
+)
 from .lvnet_settings import ends_in_settings_group, lvnet_settings_group
 from .models import Constant
 from .netlist_models import (
@@ -1856,16 +1861,16 @@ def _lvnet_const_value_str(c: Constant) -> str:
     OPEN, never invented here as a side effect of the scalar-string fix.
     """
     if c.lv_type and _is_error_cluster(c.lv_type):
-        return _lvnet_escape_controls(
+        return escape_control_chars(
             _format_error_cluster(c.value, quote=lvnet_literal_token)
         )
     formatted = format_numeric_const(c.lv_type, c.value, c.display_format)
     if formatted is not None:
         text = formatted
     elif c.lv_type is not None and c.lv_type.kind != LVTypeKind.PRIMITIVE:
-        text = _lvnet_escape_controls(str(c.value))
+        text = escape_control_chars(str(c.value))
     else:
-        return lvnet_value_token(c.value, c.lv_type)
+        return lvnet_value_token(string_text_of_literal(c.value, c.lv_type), c.lv_type)
     return text + lvnet_item_suffix(c.lv_type, c.value)
 
 
@@ -1874,32 +1879,6 @@ def lvnet_item_suffix(lv_type: LVType | None, value: ScalarValue) -> str:
     Shared by constants and by a front-panel control's `default`."""
     item = lv_type.item_for(value) if lv_type is not None else None
     return "" if item is None else f" ({lvnet_name_token(item)})"
-
-
-def _lvnet_escape_controls(text: str) -> str:
-    """Backslash-escape ONLY the control characters (LF/CR/TAB and any other
-    C0) in a complex constant's pre-stringified display value, so the value
-    stays on ONE physical line. A raw newline or NUL in a Path/array/cluster
-    literal (a real corpus case: a Path constant carrying embedded
-    ``menus\\nCategories`` and ``\\x00`` bytes) would otherwise split the
-    constant/driver line and break ``parse_lvnet``'s line-oriented grammar.
-    Quotes/backslashes/brackets pass through verbatim -- this only makes the
-    existing opaque ``str(value)`` form LINE-SAFE (lossless, round-trips as
-    text); the STRUCTURED §10 complex-literal grammar is still §17 item 5
-    OPEN, not invented here."""
-    out: list[str] = []
-    for ch in text:
-        if ch == "\n":
-            out.append("\\n")
-        elif ch == "\r":
-            out.append("\\r")
-        elif ch == "\t":
-            out.append("\\t")
-        elif ord(ch) < 0x20:
-            out.append(f"\\x{ord(ch):02X}")
-        else:
-            out.append(ch)
-    return "".join(out)
 
 
 def _lvnet_pane_index_suffix(pane: ConnectorPaneTerminal) -> str | None:
