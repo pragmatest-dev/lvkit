@@ -114,7 +114,6 @@ class VINode(GraphNode):
     """
 
     kind: Literal["vi"] = "vi"
-    library: str | None = None
     qualified_name: str | None = None
     # The connector-pane PATTERN number (FPHb ``<conPane><conId>``) — the key
     # into ``connector_pane_geometry`` for the cell grid. None when the

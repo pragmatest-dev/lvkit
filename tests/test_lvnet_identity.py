@@ -86,6 +86,7 @@ from lvkit.graph.netlist_models import (
     NetlistInstanceKind,
 )
 from tests.corpus_graphs import load_corpus_vi
+from tests.lvnet_lossless import assert_lossless
 
 _JKI_SOURCE_ROOT = Path(".lvkit/cache/samples/JKI-VI-Tester/source")
 _FLEX_ROOT = Path(".lvkit/cache/samples/lv-flex-channel-examples")
@@ -741,6 +742,8 @@ def _assert_graph_identity(
             zip(orig.off_pane_outputs, recon.off_pane_outputs)
         ):
             _compare_indicator(oa, ob, f"off_pane_outputs[{i}]", errors, ctx)
+
+    assert_lossless(orig, recon, vi_label)
 
     assert not errors, (
         f"lvnet graph-identity round-trip found {len(errors)} mismatch(es) "

@@ -646,6 +646,7 @@ So "lossless" has a stated boundary: everything else on the graph is carried, an
 | structure / frame background colour, free label colour, constant shown as icon | `graph/models.py:322`, `models.py:1417`, `graph/models.py:512-515`, `:531-536` | appearance |
 | free label attachment | `graph/models.py:531-536` | until its link to a node is decoded |
 | enum item descriptions, a type's description and descriptor label | `models.py:780`, `:430-438` | with VI properties |
+| a type's position in the VI's type table | `LVType.type_id`, `models.py:415-418` | where the file keeps the type descriptor; it ties a typedef instance to its file (`graph/type_records.py:139-140`), which lvnet names by its identity, `TypeDef{'<identity>'}`, and its `uses :` entry (§7a, §10.2) |
 | a node terminal's own uid | the terminal `id` in the graph | a node terminal is identified by its node's uid and its index (`@k`, or the previous line's index plus one, §3); the check in §18 compares terminals by (node uid, index). A front-panel terminal's uids are carried (§3) |
 | layout: bounds, positions, sizes, wire routes | `graph/models.py` bounds fields, render layout | appearance |
 | an unwired `Void` terminal of a subVI call | the call's terminal list | the callee's connector pane holds it (`graph/lvnet_drives.py:54-58`); when the callee is missing, lvkit has no type for it either |
@@ -807,6 +808,7 @@ Terse is the same, except `subvi 'Launch VI Tester.vi'#189 : '…'` has no label
 - The 5 rows reading a LabVIEW class through a Data Value Reference (`refvsrow.py`): no example traced in §7.
 - **Open: the type form of a DAQmx reference** (`RefType="UsrDefndTag"`, with `TypeName="NIDAQ"`, `Ident="Task"` / `"DAQmx Timing"` / …, `FirstClient`, a nested type or variant). §7's #1044 shows its two places as `<…, §17>`; the form needs NI's names for these references and a tally of the stored fields across the 23 DAQmx rows before it is proposed.
 - **Open: the form of a strict VI reference's connector pane** (`VIServerRefnum{VI : …}`, the `pane` slots of `models.py:399-401`: each slot's index, direction, type and name). It is proposed with the `uses :` interface lines (§7a), which state the same connector pane.
+- **Open: the setting words for a function's options stored in its object flags** (§18): Search and Replace String's regular-expression mode, Write to Text File's end-of-line conversion, In Range and Coerce's limits; the words come from NI's page for each function, and the full list from a tally of which functions' flags lvkit reads.
 - **Open: a Parallel For Loop's `P` terminal** (the instance count, which can be wired): lvkit keeps a static count only (`graph/models.py:351-352`); whether the corpus wires `P` is not tallied.
 - Not designed: VI properties, health and class-context lines (§11.3); a `+`/`-`/`~` gutter for lvnet text (§13); which remarks lvkit writes as `; note "…"` (§6; the candidates are an output nothing reads and a control nothing reads) and their text; constructs lvkit does not model yet (`timed-loop`, Call By Reference, MathScript); collapsing a tunnel whose subdiagrams are all identical to one plain wire versus showing it per subdiagram.
 
@@ -843,6 +845,7 @@ The implementation writes and reads the language above, and closes these gaps in
 - A reference kind lvkit cannot name keeps only its kind (`refnum_kinds.py:89-103`); a `UsrDefndTag` reference also stores `TypeName`, `Ident`, `FirstClient` and a nested type (`EX/3d6f5066/vi-6cb931c07ddb8e66/vi.xml:8953`, `:12574`), which are dropped (§17).
 - Waveform, Timestamp and Dynamic Data flavors print `MeasureData`; EXT values read into 64-bit floats (`parser/vi.py:2827-2841`); complex printed `(1+2j)` (`parser/vi.py:3148-3158`); fixed-point not decoded.
 - A label element with no text read (VI 21 Call Library Function Node #230).
+- A function's options that LabVIEW stores in the node's object flags are read by code generation and reach neither the model nor the text (`PrimitiveNode.obj_flags`; no read in `netlist_build.py` / `render_lvnet.py`, grep): Search and Replace String's regular-expression mode (`codegen/nodes/ops/search_and_replace.py:172`), Write to Text File's end-of-line conversion (`codegen/nodes/ops/write_to_text_file.py:64`) and In Range and Coerce's limits (`codegen/nodes/ops/in_range_and_coerce.py:167`). Their setting words are open (§17).
 - `NetlistInstanceKind` has no kind for call-library, express VI, Event Data / Filter Node, border node (`graph/netlist_models.py:338-348`).
 - The `control-file` module (§2.1) is emitted only: no parser or round-trip check reads it.
 - The VS Code text view highlights the first word of each line from a fixed word set (`editors/vscode/extension.js:447-470`); it follows §11.4's closed list.

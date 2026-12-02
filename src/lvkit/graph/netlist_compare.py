@@ -1,0 +1,479 @@
+"""Field-by-field comparison of two ``NetlistModule``s.
+
+The model built from the graph and the model rebuilt from its verbose lvnet text
+are walked together, dataclass field by dataclass field. A field the text does not
+carry yet, or never will, is named in ``FIELD_RULES`` with the reason; any other
+difference is unexplained. ``compare_models`` returns every difference and
+``unexplained`` keeps the ones no rule names.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import math
+from collections.abc import Iterable
+from dataclasses import dataclass
+from enum import Enum
+
+from ..models import ClusterField, LVType
+from .netlist_models import (
+    BoundaryOutput,
+    ConnectorPaneTerminal,
+    DefaultValue,
+    EtaMerge,
+    FrameOutputDrive,
+    GammaCase,
+    GammaMerge,
+    InPlaceBorderDrive,
+    MuMerge,
+    NetlistBoundaryInput,
+    NetlistConstant,
+    NetlistControlRead,
+    NetlistFeedback,
+    NetlistFrame,
+    NetlistInstance,
+    NetlistModule,
+    NetlistOutput,
+    NetlistScope,
+    NetlistTerminalBinding,
+    NetRef,
+    ReferenceTarget,
+    StructureInput,
+    TunnelType,
+)
+
+_REPR_LIMIT = 200
+
+
+class FieldKind(Enum):
+    CARRIED = "carried"  # reaches the model (the graph-to-model table)
+    NOT_CARRIED = "not carried"  # spec §11.3 lists it
+    DERIVED = "derived"  # a function of compared fields, or supplied from outside
+    KNOWN_LOSS = "known loss"  # lvnet should carry it and does not yet
+
+
+@dataclass(frozen=True)
+class FieldRule:
+    kind: FieldKind
+    reason: str  # one sentence, LabVIEW words
+    spec: str  # the spec section, e.g. "§11.3"
+    phase: str | None = None  # KNOWN_LOSS only: the phase that closes it
+    tiny: bool = False  # KNOWN_LOSS only: the tiny diagrams show it
+
+
+_Key = tuple[type, str]
+
+
+def _rules(
+    kind: FieldKind,
+    spec: str,
+    reason: str,
+    keys: list[_Key],
+    *,
+    phase: str | None = None,
+    tiny: list[_Key] | None = None,
+) -> dict[_Key, FieldRule]:
+    """One rule shared by ``keys`` and by ``tiny`` (the keys the tiny diagrams
+    show, which also get ``tiny=True``)."""
+    plain = FieldRule(kind, reason, spec, phase)
+    shown = dataclasses.replace(plain, tiny=True)
+    return {**{key: plain for key in keys}, **{key: shown for key in tiny or []}}
+
+
+_NC = FieldKind.NOT_CARRIED
+_DV = FieldKind.DERIVED
+_KL = FieldKind.KNOWN_LOSS
+
+FIELD_RULES: dict[_Key, FieldRule] = {
+    # --- not carried: spec §11.3 ---
+    **_rules(
+        _NC,
+        "§11.3",
+        "VI properties, health, tags and class context are deferred",
+        [
+            (NetlistModule, "properties"),
+            (NetlistModule, "health"),
+            (NetlistModule, "tags"),
+            (NetlistModule, "class_context"),
+        ],
+    ),
+    **_rules(
+        _NC,
+        "§11.3",
+        "a type's description and descriptor label are not written",
+        [(LVType, "descriptor_label"), (LVType, "description")],
+    ),
+    **_rules(
+        _NC,
+        "§11.3",
+        "a type's position in the VI's type table ties a typedef instance to its "
+        "file, which lvnet names by the typedef's identity and its uses entry",
+        [(LVType, "type_id")],
+    ),
+    # --- derived ---
+    **_rules(
+        _DV,
+        "§2",
+        "the display name is supplied by the caller; the graph's key is the path",
+        [(NetlistModule, "vi_name")],
+    ),
+    **_rules(
+        _DV,
+        "§7a",
+        "built from the body when the module is built",
+        [(NetlistModule, "components")],
+    ),
+    **_rules(
+        _DV,
+        "§8",
+        "whether the structure has an output tunnel, computed from the tunnels",
+        [(NetlistFrame, "passthrough")],
+    ),
+    **_rules(
+        _DV,
+        "§8.2",
+        "the display text of the frame's values",
+        [(NetlistFrame, "label")],
+    ),
+    **_rules(
+        _DV,
+        "§10.2",
+        "the text of the type, which is compared as lv_type",
+        [
+            (NetlistOutput, "type"),
+            (NetlistTerminalBinding, "type"),
+            (ConnectorPaneTerminal, "type"),
+            (BoundaryOutput, "type_descriptor"),
+            (NetlistBoundaryInput, "type_descriptor"),
+            (TunnelType, "label"),
+            (NetlistConstant, "terse_type"),
+        ],
+    ),
+    **_rules(
+        _DV,
+        "§10.2",
+        "filled from the class or typedef file when the graph loads, not from this VI",
+        [
+            (LVType, "file_key"),
+            (LVType, "strict_typedef"),
+            (LVType, "typedef_file"),
+            (LVType, "class_file"),
+            (LVType, "wire_style"),
+            (LVType, "class_levels"),
+        ],
+    ),
+    # --- known loss, phase B: net references, terminal index, values ---
+    **_rules(
+        _KL,
+        "§4",
+        "a net reference is display text, not a structured reference",
+        [
+            (NetRef, "node"),
+            (NetRef, "boundary_uid"),
+            (NetRef, "lvnet_value"),
+            (NetRef, "default_type"),
+            (NetlistConstant, "occurrence"),
+        ],
+        phase="B",
+        tiny=[
+            (NetRef, "bare"),
+            (NetRef, "terminal"),
+            (NetRef, "occurrence"),
+            (NetRef, "producer_uid"),
+            (NetRef, "constant_uid"),
+            (NetlistInstance, "occurrence"),
+        ],
+    ),
+    **_rules(
+        _KL,
+        "§8",
+        "a structure terminal's net is text",
+        [(EtaMerge, "net"), (MuMerge, "net"), (InPlaceBorderDrive, "net")],
+        phase="B",
+        tiny=[
+            (GammaMerge, "net"),
+            (StructureInput, "net"),
+            (FrameOutputDrive, "net"),
+        ],
+    ),
+    **_rules(
+        _KL,
+        "§3",
+        "a node terminal's index on the node is not in the model",
+        [(NetlistOutput, "pane_rank")],
+        phase="B",
+        tiny=[(NetlistTerminalBinding, "pane_rank")],
+    ),
+    **_rules(
+        _KL,
+        "§10.3",
+        "a value is pre-written text",
+        [(NetlistConstant, "value")],
+        phase="B",
+        tiny=[
+            (DefaultValue, "literal"),
+            (DefaultValue, "type_descriptor"),
+            (DefaultValue, "empty"),
+        ],
+    ),
+    **_rules(
+        _KL,
+        "§4.1",
+        "an unwired default and a wired literal read back the same",
+        [(NetlistTerminalBinding, "default"), (NetlistTerminalBinding, "net")],
+        phase="B",
+    ),
+    # --- known loss, phase D: text form and reader ---
+    **_rules(
+        _KL,
+        "§10.2",
+        "the reader does not rebuild the structured type",
+        [
+            (NetlistBoundaryInput, "lv_type"),
+            (NetlistConstant, "lv_type"),
+        ],
+        phase="D",
+        tiny=[
+            (ConnectorPaneTerminal, "lv_type"),
+            (BoundaryOutput, "lv_type"),
+            (NetlistOutput, "lv_type"),
+            (NetlistTerminalBinding, "lv_type"),
+            (TunnelType, "lv_type"),
+        ],
+    ),
+    **_rules(
+        _KL,
+        "§10.2",
+        "a type reads back different from the one written",
+        [
+            (LVType, "kind"),
+            (LVType, "underlying_type"),
+            (LVType, "classname"),
+            (LVType, "typedef_name"),
+            (LVType, "typedef_path"),
+            (LVType, "ref_type"),
+            (LVType, "fields"),
+            (LVType, "values"),
+            (LVType, "dimensions"),
+            (LVType, "element_type"),
+            (LVType, "server_class"),
+            (LVType, "measure_flavor"),
+            (LVType, "event_rows"),
+            (LVType, "value_type"),
+            (ClusterField, "labelled"),
+            (ClusterField, "name"),
+        ],
+        phase="D",
+    ),
+    **_rules(
+        _KL,
+        "§3",
+        "a front-panel terminal's uid is not read back",
+        [
+            (NetlistBoundaryInput, "terminal_uid"),
+            (ReferenceTarget, "control_uid"),
+        ],
+        phase="D",
+        tiny=[
+            (ConnectorPaneTerminal, "terminal_uid"),
+            (BoundaryOutput, "terminal_uid"),
+            (NetlistControlRead, "terminal_uid"),
+        ],
+    ),
+    **_rules(
+        _KL,
+        "§7a",
+        "a `uses :` connector-pane line does not carry it",
+        [
+            (ConnectorPaneTerminal, "index"),
+            (ConnectorPaneTerminal, "wiring_requirement"),
+            (ConnectorPaneTerminal, "default"),
+            (ConnectorPaneTerminal, "caption"),
+            (ConnectorPaneTerminal, "caption_visible"),
+            (ConnectorPaneTerminal, "mechanical_action"),
+        ],
+        phase="D",
+    ),
+    **_rules(
+        _KL,
+        "§4.1",
+        "a node's unwired terminals are not read back",
+        [(NetlistInstance, "inputs"), (NetlistInstance, "outputs")],
+        phase="D",
+    ),
+    **_rules(
+        _KL,
+        "§9",
+        "a node's or terminal's name reads back as its handle",
+        [
+            (NetlistInstance, "name"),
+            (NetlistConstant, "name"),
+            (NetlistTerminalBinding, "terminal"),
+        ],
+        phase="D",
+        tiny=[(NetlistInstance, "qualified_name")],
+    ),
+    **_rules(
+        _KL,
+        "§7",
+        "a Feedback Node's own uid, its handle feedback-node#u, is not written",
+        [(NetlistFeedback, "uid")],
+        phase="D",
+    ),
+    **_rules(
+        _KL,
+        "§7",
+        "a Property or Invoke Node's class and items are not read back",
+        [
+            (NetlistInstance, "object_name"),
+            (NetlistInstance, "method_name"),
+            (NetlistInstance, "properties"),
+        ],
+        phase="D",
+    ),
+    **_rules(
+        _KL,
+        "§8.2",
+        "a case value and its selector are not read back",
+        [],
+        phase="D",
+        tiny=[
+            (NetlistFrame, "value"),
+            (GammaCase, "frame_key"),
+            (GammaMerge, "selector"),
+        ],
+    ),
+    **_rules(
+        _KL,
+        "§8.1",
+        "a loop tunnel's declaration is not read back",
+        [],
+        phase="D",
+        tiny=[(NetlistScope, "tunnels")],
+    ),
+    **_rules(
+        _KL,
+        "§3",
+        "whether anything reads the output comes from the graph's wires; the "
+        "reader sets it only for the sources the text names",
+        [(NetlistOutput, "read")],
+        phase="D",
+    ),
+    **_rules(
+        _KL,
+        "§2",
+        "a front-panel control the text writes is rebuilt only when a wire reads it",
+        [(NetlistModule, "inputs")],
+        phase="D",
+    ),
+}
+
+
+@dataclass(frozen=True)
+class FieldMismatch:
+    """One difference between the two models.
+
+    ``owner`` and ``field`` name the nearest dataclass field the difference sits
+    in; ``detail`` is ``"value"``, ``"type"`` (the two sides are different Python
+    types), ``"length"`` (a list) or ``"keys"`` (a dict).
+    """
+
+    path: str
+    owner: type
+    field: str
+    detail: str
+    original: str
+    rebuilt: str
+
+    @property
+    def rule(self) -> FieldRule | None:
+        return FIELD_RULES.get((self.owner, self.field))
+
+    @property
+    def key(self) -> str:
+        """``Owner.field``, the name the table and the audit report use."""
+        return f"{self.owner.__name__}.{self.field}"
+
+
+def compare_models(
+    original: NetlistModule, rebuilt: NetlistModule
+) -> list[FieldMismatch]:
+    """Every field that differs between ``original`` and ``rebuilt``, in walk order
+    (dataclass field order, list index, sorted dict keys). A field the table marks
+    not carried or derived is not compared."""
+    found: list[FieldMismatch] = []
+    _walk(original, rebuilt, "module", NetlistModule, "", found)
+    return found
+
+
+def unexplained(mismatches: Iterable[FieldMismatch]) -> list[FieldMismatch]:
+    """The mismatches whose field has no rule."""
+    return [m for m in mismatches if m.rule is None]
+
+
+def _short(value: object) -> str:
+    text = repr(value)
+    return text if len(text) <= _REPR_LIMIT else text[:_REPR_LIMIT] + "..."
+
+
+def _note(
+    found: list[FieldMismatch],
+    path: str,
+    owner: type,
+    field: str,
+    detail: str,
+    a: object,
+    b: object,
+) -> None:
+    found.append(FieldMismatch(path, owner, field, detail, _short(a), _short(b)))
+
+
+def _walk(
+    a: object,
+    b: object,
+    path: str,
+    owner: type,
+    field: str,
+    found: list[FieldMismatch],
+) -> None:
+    if type(a) is not type(b):
+        _note(found, path, owner, field, "type", a, b)
+        return
+    if dataclasses.is_dataclass(a) and not isinstance(a, type):
+        cls = type(a)
+        for f in dataclasses.fields(a):
+            rule = FIELD_RULES.get((cls, f.name))
+            if rule is not None and rule.kind is not FieldKind.KNOWN_LOSS:
+                continue
+            _walk(
+                getattr(a, f.name),
+                getattr(b, f.name),
+                f"{path}.{f.name}",
+                cls,
+                f.name,
+                found,
+            )
+        return
+    if isinstance(a, list | tuple):
+        assert isinstance(b, list | tuple)
+        if len(a) != len(b):
+            _note(found, path, owner, field, "length", len(a), len(b))
+            return
+        for i, (x, y) in enumerate(zip(a, b, strict=True)):
+            _walk(x, y, f"{path}[{i}]", owner, field, found)
+        return
+    if isinstance(a, dict):
+        assert isinstance(b, dict)
+        if set(a) != set(b):
+            keys_a, keys_b = sorted(map(str, a)), sorted(map(str, b))
+            _note(found, path, owner, field, "keys", keys_a, keys_b)
+            return
+        for key in sorted(a, key=str):
+            _walk(a[key], b[key], f"{path}[{key!r}]", owner, field, found)
+        return
+    if isinstance(a, float) and math.isnan(a) and isinstance(b, float):
+        if not math.isnan(b):
+            _note(found, path, owner, field, "value", a, b)
+        return
+    if a != b:
+        _note(found, path, owner, field, "value", a, b)
