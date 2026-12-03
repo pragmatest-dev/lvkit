@@ -3,6 +3,7 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **`generate` warns when Python 3.12.0–3.12.8 wrote modules Python 3.11 cannot read** — those versions write a string inside an f-string's braces with the f-string's own quote (fixed in 3.12.9); the warning counts the modules and names the first.
 - **A partly pulled sample corpus skips the corpus tests it lacks samples for, and `scripts/pull_samples.sh` pulls `grpc-labview`** — the tests find the corpus from any working folder (`tests/samples.py`), a test whose own sample is missing is skipped instead of failing, and the NI gRPC LabVIEW sample listed in the test sources is now pulled (#330).
 - **lvnet writes a string value once in quotes and an array, cluster, Variant or empty Picture value as written inside a cluster** — `= "Macro: Exit"` (was `"'Macro: Exit'"`), `default []`, `default {...}`, `= None`, `= Timestamp(0.000000)` (were quoted); a cluster field name with an apostrophe is quoted (`{"Current VI's Refnum": None}`) in lvnet and in a generated default, and the text reads back to the same graph.
 - **An unwired input with a fixed default shows and generates that value in its type** — a width without padding is `default 0`, a length of one element `default 1`, a default pen `{'Width': 1, 'Style': 0}`, a point `{'x': 0, 'y': 0}`, an empty array `[]`, a user-specified font its fields' defaults, an empty Variant `Variant()`, an empty picture `None` (as the empty constants of those types print); each was `default (<words>)`, and the generated code writes the same value inline.
