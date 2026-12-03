@@ -6,8 +6,7 @@ or VI (the extracted ``vi_BDHb.xml``, ``vi_FPHb.xml`` and ``vi.xml``), ``owner``
 element that holds the tag (``tag[class]`` when it has a ``class`` attribute, else its
 tag), ``tag`` the element name, ``status`` READ (the parser reads it, ``cite`` is the
 ``file:line``), EXCLUDED (``reason`` says why the VI's facts do not lose anything)
-or GAP (a fact the parser drops, ``reason`` says what is known) or UNSURE (the evidence
-does not decide).
+or GAP (a fact the parser drops, ``reason`` says what is known about it).
 
 This script tallies the samples again, lists the rows the table does not name (the
 check fails on any) and the table rows no sample shows any more.
@@ -35,7 +34,7 @@ EVIDENCE = REPO / "docs" / "_internal" / "design" / "lvnet-evidence" / "README.m
 DEFAULT_SAMPLES = REPO / ".lvkit" / "cache" / "samples"
 DEFAULT_TABLE = REPO / "tests" / "data" / "xml_coverage.tsv"
 _EVIDENCE_ROW = re.compile(r"^\| \d+ \| `([^`]+)`")
-STATUSES = ("READ", "EXCLUDED", "GAP", "UNSURE")
+STATUSES = ("READ", "EXCLUDED", "GAP")
 
 Key = tuple[str, str, str]
 
