@@ -60,7 +60,7 @@ def glue(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     code = _glue_source()
     for fixed in ("/tmp/lvkitcache", '"/proj', '"/tmp/before"', '"/tmp/after"'):
         assert fixed.replace('"', "") in code, fixed
-    code = code.replace("/tmp/lvkitcache", str(tmp_path / "cache"))
+    code = code.replace("/tmp/lvkitcache", (tmp_path / "cache").as_posix())
     code = code.replace('"/proj', f'"{(tmp_path / "proj").as_posix()}')
     code = code.replace('"/tmp/before"', f'"{(tmp_path / "before").as_posix()}"')
     code = code.replace('"/tmp/after"', f'"{(tmp_path / "after").as_posix()}"')

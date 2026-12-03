@@ -208,7 +208,9 @@ def instance_default(
         value, name = default_for_wiring(entry, wired), getattr(entry, "name", name)
     elif isinstance(node, VINode):
         pane = _pane_terminal_at(graph, node, terminal.index)
-        if pane is not None:
+        if pane is not None and not pane.default_is_type_default:
+            # A callee input at its data type's default shows the bare default,
+            # which means that value.
             value, name = pane_default(pane), pane.name
     saved = instance_saved_default(node, terminal)
     if saved is not None:
