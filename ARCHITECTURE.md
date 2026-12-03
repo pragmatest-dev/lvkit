@@ -224,7 +224,7 @@ painted extent), in drawing order:
   offset). The leaves tile one window: a leaf's content is placed at its offset with the
   leaf's scroll applied and clipped to the leaf (a plain pane does not clip: the whole panel
   is drawn), the window is the root's rect `(0, 0, width, height)`, and a 2 px bar is placed
-  between the panes.
+  between the panes. A split panel is drawn as LabVIEW shows its window (maintainer, 2026-12-02: "I want it to look like LV. The North Star is 'true to LV'."): a leaf's scroll or a splitter move changes the picture, and the panel diff, which reads content-frame positions, stays quiet.
 - *Containers.* A grouper's children, and the objects of EVERY page of a tab control, sit at
   the container's top-left plus their stored position. An `FPBox` carries the tab pages it is
   inside (`path`: (tab uid, page index) pairs) and whether it starts hidden (`hidden`, set by
