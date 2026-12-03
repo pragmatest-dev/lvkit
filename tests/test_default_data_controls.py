@@ -62,7 +62,7 @@ def test_a_control_with_no_default_takes_it_from_the_default_data(
         f'<DefaultData>"{_data(bytes(4))}"</DefaultData>',
         [("empty array", _EMPTY_ARRAY)],
     )
-    assert '  indices: [I32] = "[]"' in from_fill.describe.splitlines()
+    assert "  indices: [I32]" in from_fill.describe.splitlines()
     assert from_fill.describe == from_default_data.describe
     assert from_fill.terse == from_default_data.terse
     assert from_fill.lvnet == from_default_data.lvnet
@@ -97,7 +97,9 @@ def test_a_control_of_a_vi_saved_before_8_6_takes_no_default_from_the_default_da
     saved_9_0 = _control_vi(tmp_path / "v90", offset, slots, version=(9, 0))
     assert "  indices: [I32]" in saved_8_5.describe.splitlines()
     assert saved_8_5.json["connector_pane"]["terminals"][0]["default"] is None
-    assert '  indices: [I32] = "[]"' in saved_8_6.describe.splitlines()
+    assert saved_8_6.json["connector_pane"]["terminals"][0]["default"] == "[]"
+    # describe writes no default equal to the type's
+    assert "  indices: [I32]" in saved_8_6.describe.splitlines()
     assert saved_8_6.describe == saved_9_0.describe
 
 
@@ -113,7 +115,7 @@ def test_an_indicator_with_no_heap_default_holds_its_types_default(
         f'<DefaultData>"{_data(bytes(4))}"</DefaultData>',
         [("empty array", _EMPTY_ARRAY)],
     )
-    assert '  indices: [I32] = "[]"' in bare.describe.splitlines()
+    assert "  indices: [I32]" in bare.describe.splitlines()
     assert bare.describe == saved.describe
     assert bare.lvnet == saved.lvnet
     assert {**bare.json, "vi": ""} == {**saved.json, "vi": ""}
@@ -154,7 +156,7 @@ def test_a_boolean_with_no_saved_default_reads_false_in_every_view(
     tmp_path: Path,
 ) -> None:
     bare = _flag_vi(tmp_path / "bare", "", (10, 0))
-    assert '  flag: TF = "False"' in bare.describe.splitlines()
+    assert "  flag: TF" in bare.describe.splitlines()
     assert bare.json["connector_pane"]["terminals"][0]["default"] is False
     # lvnet writes no default equal to the data type's default
     assert "    in   flag : TF @0" in bare.lvnet.splitlines()

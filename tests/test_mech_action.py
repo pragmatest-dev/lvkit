@@ -86,9 +86,9 @@ def test_the_parser_reads_the_action_and_describe_shows_it(
     assert actions == {"plain": 0, "stop": 4, "n": None}
     inputs = views.describe.split("## Inputs\n", 1)[1].split("\n\n")[0]
     assert inputs.splitlines() == [
-        '  plain: TF (required) = "False"',
-        '  stop: TF (required) (latch when released) = "False"',
-        '  n: I32 (required) = "0"',
+        "  plain: TF (required)",
+        "  stop: TF (required) (latch when released)",
+        "  n: I32 (required)",
     ]
 
 

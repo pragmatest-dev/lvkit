@@ -539,8 +539,8 @@ _DESCRIBE = """\
   (none)
 
 ## Outputs
-  Stop Seen: TF = "False"
-  Timed Out: TF = "False"
+  Stop Seen: TF
+  Timed Out: TF
 
 ## Constants
   (unnamed): TF = False

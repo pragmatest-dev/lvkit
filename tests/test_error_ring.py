@@ -129,8 +129,8 @@ def test_the_views_show_the_ring_as_one_node(project: Project) -> None:  # noqa:
     assert views.describe_body() == (
         "\n  ring(name 0: String) -> error out: Error\n\n"
         "## Properties\n  lock_state: unlocked\n\n"
-        "## Inputs\n  name 0: String (required) = \"''\"\n\n"
-        "## Outputs\n  error out: Error = no error\n\n"
+        "## Inputs\n  name 0: String (required)\n\n"
+        "## Outputs\n  error out: Error\n\n"
         "## Operations\nError Ring"
     )
     assert views.terse.endswith(
@@ -180,7 +180,7 @@ _TWO_INPUTS = _state(5000, "%s and %s", inputs=2)
             _WARNING_RING,
             (),
             "error = LabVIEWError(code=6005, message=\"Attributes don't match VI "
-            "prototype.\", status=False)",
+            'prototype.", status=False)',
             (False, 6005, "", "Attributes don't match VI prototype."),
         ),
         (

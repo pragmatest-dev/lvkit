@@ -47,12 +47,12 @@ EXPECTED: dict[str, dict[str, str]] = {
   lock_state: unlocked
 
 ## Inputs
-  status: TF (required) = "False"
-  code: I32 (required) = "0"
-  source: String (required) = "''"
+  status: TF (required)
+  code: I32 (required)
+  source: String (required)
 
 ## Outputs
-  error out: Error = no error
+  error out: Error
 
 ## Constants
   (unnamed): Error = no error
@@ -101,11 +101,11 @@ Bundle/Unbundle By Name""",
 
 ## Inputs
   file: Byte Stream File refnum (required)
-  error in: Error = no error
+  error in: Error
 
 ## Outputs
-  path: Path = Path("/")
-  error out: Error = no error
+  path: Path
+  error out: Error
 
 ## Operations
 Close File [prim 8052]""",
@@ -153,11 +153,11 @@ Close File [prim 8052]""",
 
 ## Inputs
   file: Byte Stream File refnum (required)
-  error in: Error = no error
+  error in: Error
 
 ## Outputs
-  size: I64 = "0"
-  error out: Error = no error
+  size: I64
+  error out: Error
 
 ## Operations
 Get File Size [prim 8063]""",
@@ -238,12 +238,12 @@ Get File Size [prim 8063]""",
   lock_state: unlocked
 
 ## Inputs
-  x: I32 (required) = "0"
-  error in: Error = no error
+  x: I32 (required)
+  error in: Error
 
 ## Outputs
-  result: I32 = "0"
-  error out: Error = no error
+  result: I32
+  error out: Error
 
 ## Dependencies
   Clear Errors.vi: (error in (no error): Error, specific error code to clear (0: all): I32) -> (error out: Error, specific error cleared?: TF) -- Resets the error status to no error, code to 0, and source to an empty string. Use this VI when y...
@@ -331,12 +331,12 @@ Step B.vi(x, error in) -> r, error out""",
   lock_state: unlocked
 
 ## Inputs
-  x: I32 (required) = "0"
-  error in: Error = no error
+  x: I32 (required)
+  error in: Error
 
 ## Outputs
-  result: I32 = "0"
-  error out: Error = no error
+  result: I32
+  error out: Error
 
 ## Constants
   (unnamed): I32 = 7
@@ -413,12 +413,12 @@ Step B.vi(x, error in) -> r, error out""",
   lock_state: unlocked
 
 ## Inputs
-  x: I32 (required) = "0"
-  error in: Error = no error
+  x: I32 (required)
+  error in: Error
 
 ## Outputs
-  result: I32 = "0"
-  error out: Error = no error
+  result: I32
+  error out: Error
 
 ## Dependencies
   Step A.vi: (x: I32, error in: Error) -> (r: I32, error out: Error)
@@ -482,12 +482,12 @@ Case Structure (3 frames)
   lock_state: unlocked
 
 ## Inputs
-  x: I32 (required) = "0"
-  error in: Error = no error
+  x: I32 (required)
+  error in: Error
 
 ## Outputs
-  result: I32 = "0"
-  error out: Error = no error
+  result: I32
+  error out: Error
 
 ## Control Flow
   Case structure (2 frames, gated on error in)
@@ -541,10 +541,10 @@ Case Structure (2 frames)
   lock_state: unlocked
 
 ## Inputs
-  code: I32 (required) = "0"
+  code: I32 (required)
 
 ## Outputs
-  error out: Error = no error
+  error out: Error
 
 ## Dependencies
   Error Cluster From Error Code.vi: (is warning? (False): TF, show call chain? (False): TF, error in (no error): Error, error message (""): String, error code (0): I32) -> (error out: Error) -- Converts an error or warning code to an error cluster. This VI is useful when you receive a retur...
@@ -594,10 +594,10 @@ Error Cluster From Error Code.vi""",
   lock_state: unlocked
 
 ## Inputs
-  code: I32 (required) = "0"
+  code: I32 (required)
 
 ## Outputs
-  error out: Error = no error
+  error out: Error
 
 ## Constants
   (unnamed): TF = True
@@ -633,13 +633,13 @@ Error Cluster From Error Code.vi""",
   (none)
 
 ## Outputs
-  error out: Error = no error
+  error out: Error
 
 ## Constants
   (unnamed): Error = code 5
 
 ## Operations""",
-        "json": '[]',
+        "json": "[]",
     },
     "error_constant_none": {
         "lvnet": r"""vi Err.vi :
@@ -665,13 +665,13 @@ Error Cluster From Error Code.vi""",
   (none)
 
 ## Outputs
-  error out: Error = no error
+  error out: Error
 
 ## Constants
   (unnamed): Error = no error
 
 ## Operations""",
-        "json": '[]',
+        "json": "[]",
     },
     "error_constant_warning": {
         "lvnet": r"""vi Err.vi :
@@ -697,13 +697,13 @@ Error Cluster From Error Code.vi""",
   (none)
 
 ## Outputs
-  error out: Error = no error
+  error out: Error
 
 ## Constants
   (unnamed): Error = code 5
 
 ## Operations""",
-        "json": '[]',
+        "json": "[]",
     },
     "error_local_variable": {
         "lvnet": r"""vi Err.vi :
@@ -760,16 +760,16 @@ Error Cluster From Error Code.vi""",
   lock_state: unlocked
 
 ## Inputs
-  x: I32 (required) = "0"
-  error in: Error = no error
+  x: I32 (required)
+  error in: Error
 
 ## Outputs
-  result: I32 = "0"
-  error out: Error = no error
+  result: I32
+  error out: Error
 
 ## Front Panel (not on the connector pane)
   Indicators
-    saved: Error = no error
+    saved: Error
 
 ## Dependencies
   Step A.vi: (x: I32, error in: Error) -> (r: I32, error out: Error)
@@ -831,12 +831,12 @@ Step A.vi(x, error in) -> r, error out""",
   lock_state: unlocked
 
 ## Inputs
-  x: I32 (required) = "0"
-  error in: Error = no error
+  x: I32 (required)
+  error in: Error
 
 ## Outputs
-  result: I32 = "0"
-  error out: Error = no error
+  result: I32
+  error out: Error
 
 ## Constants
   (unnamed): I32 = 1
@@ -914,12 +914,12 @@ For Loop
   lock_state: unlocked
 
 ## Inputs
-  x: I32 (required) = "0"
-  error in: Error = no error
+  x: I32 (required)
+  error in: Error
 
 ## Outputs
-  result: I32 = "0"
-  error out: Error = no error
+  result: I32
+  error out: Error
 
 ## Constants
   (unnamed): I32 = 3
@@ -1011,14 +1011,14 @@ For Loop
   lock_state: unlocked
 
 ## Inputs
-  x: I32 (required) = "0"
-  error in: Error = no error
+  x: I32 (required)
+  error in: Error
 
 ## Outputs
-  result a: I32 = "0"
-  result b: I32 = "0"
-  error out a: Error = no error
-  error out b: Error = no error
+  result a: I32
+  result b: I32
+  error out a: Error
+  error out b: Error
 
 ## Dependencies
   Step A.vi: (x: I32, error in: Error) -> (r: I32, error out: Error)
@@ -1082,12 +1082,12 @@ Step B.vi(x, error in) -> r, error out""",
   lock_state: unlocked
 
 ## Inputs
-  x: I32 (required) = "0"
-  error in: Error = no error
+  x: I32 (required)
+  error in: Error
 
 ## Outputs
-  result: I32 = "0"
-  error out: Error = no error
+  result: I32
+  error out: Error
 
 ## Dependencies
   Step A.vi: (x: I32, error in: Error) -> (r: I32, error out: Error)
@@ -1190,12 +1190,12 @@ While Loop
   lock_state: unlocked
 
 ## Inputs
-  x: I32 (required) = "0"
-  error in: Error = no error
+  x: I32 (required)
+  error in: Error
 
 ## Outputs
-  result: I32 = "0"
-  error out: Error = no error
+  result: I32
+  error out: Error
 
 ## Dependencies
   Step A.vi: (x: I32, error in: Error) -> (r: I32, error out: Error)
@@ -1250,12 +1250,12 @@ Step C.vi(x, error in) -> r, error out""",
   lock_state: unlocked
 
 ## Inputs
-  path: Path (required) = Path("/")
-  error in: Error = no error
+  path: Path (required)
+  error in: Error
 
 ## Outputs
   refnum: Byte Stream File refnum
-  error out: Error = no error
+  error out: Error
 
 ## Operations
 Open/Create/Replace File [prim 8050]""",
@@ -1316,12 +1316,12 @@ Open/Create/Replace File [prim 8050]""",
   lock_state: unlocked
 
 ## Inputs
-  error in: Error = no error
+  error in: Error
 
 ## Outputs
-  failed: TF = "False"
-  code: I32 = "0"
-  error out: Error = no error
+  failed: TF
+  code: I32
+  error out: Error
 
 ## Dependencies
   Simple Error Handler.vi: (error code (no error:0): I32, error source (" "): String, type of dialog (OK msg:1): I32, error in (no error): Error) -> (error?: TF, code out: I32, source out: String, error out: Error, message: String) -- Indicates whether an error occurred. If an error occurred, this VI returns a description of the e...
@@ -1369,10 +1369,10 @@ Simple Error Handler.vi""",
   lock_state: unlocked
 
 ## Inputs
-  error in: Error = no error
+  error in: Error
 
 ## Outputs
-  result: I32 = "0"
+  result: I32
 
 ## Control Flow
   Case structure (2 frames, gated on Bundle/Unbundle By Name.status)
@@ -1433,12 +1433,12 @@ Case Structure (2 frames)
   lock_state: unlocked
 
 ## Inputs
-  x: I32 (required) = "0"
-  error in: Error = no error
+  x: I32 (required)
+  error in: Error
 
 ## Outputs
-  result: I32 = "0"
-  error out: Error = no error
+  result: I32
+  error out: Error
 
 ## Dependencies
   Step A.vi: (x: I32, error in: Error) -> (r: I32, error out: Error)
@@ -1510,12 +1510,12 @@ Step A.vi(x, error in) -> r, error out""",
   lock_state: unlocked
 
 ## Inputs
-  x: I32 (required) = "0"
-  error in: Error = no error
+  x: I32 (required)
+  error in: Error
 
 ## Outputs
-  result: I32 = "0"
-  error out: Error = no error
+  result: I32
+  error out: Error
 
 ## Dependencies
   Step A.vi: (x: I32, error in: Error) -> (r: I32, error out: Error)
@@ -1561,11 +1561,11 @@ Step B.vi(x, error in) -> r, error out""",
   lock_state: unlocked
 
 ## Inputs
-  error in: Error = no error
+  error in: Error
 
 ## Outputs
-  failed: TF = "False"
-  code: I32 = "0"
+  failed: TF
+  code: I32
 
 ## Operations
 Bundle/Unbundle By Name""",
@@ -1634,12 +1634,12 @@ Bundle/Unbundle By Name""",
   lock_state: unlocked
 
 ## Inputs
-  x: I32 (required) = "0"
-  error in: Error = no error
+  x: I32 (required)
+  error in: Error
 
 ## Outputs
-  result: I32 = "0"
-  error out: Error = no error
+  result: I32
+  error out: Error
 
 ## Dependencies
   Step A.vi: (x: I32, error in: Error) -> (r: I32, error out: Error)
@@ -1685,12 +1685,12 @@ Step B.vi(x, error in) -> r, error out""",
   lock_state: unlocked
 
 ## Inputs
-  x: I32 (required) = "0"
-  error in: Error (required) = no error
+  x: I32 (required)
+  error in: Error (required)
 
 ## Outputs
-  result: I32 = "0"
-  error out: Error = no error
+  result: I32
+  error out: Error
 
 ## Operations
 Increment [prim 1057]""",
@@ -1731,12 +1731,12 @@ Increment [prim 1057]""",
   lock_state: unlocked
 
 ## Inputs
-  x: I32 (required) = "0"
-  error in: Error = no error
+  x: I32 (required)
+  error in: Error
 
 ## Outputs
-  result: I32 = "0"
-  error out: Error = no error
+  result: I32
+  error out: Error
 
 ## Operations
 Increment [prim 1057]""",

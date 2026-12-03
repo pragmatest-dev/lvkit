@@ -40,7 +40,7 @@ def test_a_match_regular_expression_xnode_is_named_by_its_library(
     block = (
         "    function Match_Regular_Expression_112 : Match Regular Expression\n"
         "      in   input string       : String = text\n"
-        "      in   regular expression : String = \"^\"\n"
+        '      in   regular expression : String = "^"\n'
         "      out  whole match        : String\n"
         "    whole = Match_Regular_Expression_112::whole match"
     )
@@ -56,8 +56,8 @@ def test_a_match_regular_expression_xnode_is_named_by_its_library(
     assert views.describe_body() == (
         "\n  regex(text: String) -> whole: String\n\n"
         "## Properties\n  lock_state: unlocked\n\n"
-        "## Inputs\n  text: String (required) = \"''\"\n\n"
-        "## Outputs\n  whole: String = \"''\"\n\n"
+        "## Inputs\n  text: String (required)\n\n"
+        "## Outputs\n  whole: String\n\n"
         "## Constants\n  (unnamed): String = '^'\n\n"
         "## Operations\nMatch Regular Expression"
     )
