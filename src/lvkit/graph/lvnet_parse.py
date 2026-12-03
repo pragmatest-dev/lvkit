@@ -90,11 +90,11 @@ from .lvnet_grammar import (
     _LVNET_UNREADABLE_MARK,
     _LVNET_UNWIRED_KEYWORD,
     _LVNET_UNWIRED_NOTE_PREFIX,
+    _STRUCTURE_WORDS_PATTERN,
     _TYPES_HEADER_LINE,
     _USES_HEADER_LINE,
     LVNET_SETTINGS_BY_KEYWORD,
     _lvnet_tunnel_mode_word,
-    lvnet_net_separator,
     split_id_suffix,
 )
 from .lvnet_quoted import (
@@ -136,7 +136,7 @@ from .netlist_models import (
     TypeSpecialization,
     WhileLoopSettings,
 )
-from .netref_text import ref_terminal
+from .netref_text import node_terminal_name
 from .render_lvnet import (
     _assign_lvnet_handles,
     _lv_type_comparison_shape,
@@ -697,8 +697,9 @@ class DriveKind(Enum):
     OUTPUT = "output"  # `::out<K>`, `::put<K>`: a value the structure passes out
 
 
-_DRIVE_NET_RE = re.compile(
-    rf"^[a-z]+_(?P<uid>\d+){re.escape(_LVNET_TERMINAL_SEP)}(?P<terminal>.+)$"
+DRIVE_NET_RE = re.compile(
+    rf"^(?P<word>{_STRUCTURE_WORDS_PATTERN})_(?P<uid>\d+)"
+    rf"{re.escape(_LVNET_TERMINAL_SEP)}(?P<terminal>.+)$"
 )
 _DRIVE_TERMINAL_KINDS: tuple[tuple[re.Pattern[str], DriveKind], ...] = (
     (re.compile(r"^(?:in\d+|timeout)$"), DriveKind.STRUCTURE_INPUT),
@@ -712,7 +713,7 @@ _DRIVE_TERMINAL_KINDS: tuple[tuple[re.Pattern[str], DriveKind], ...] = (
 def classify_drive(net: str) -> tuple[DriveKind, str | None]:
     """A structure net's drive kind and the structure's uid (``None`` when the
     net does not read as ``<structure>_<uid>::<terminal>``)."""
-    m = _DRIVE_NET_RE.match(net)
+    m = DRIVE_NET_RE.match(net)
     if m is None:
         return DriveKind.OUTPUT, None
     terminal = m.group("terminal")
@@ -1939,7 +1940,7 @@ def _parse_drive_line(
     unwired_suffix = f" {_LVNET_UNWIRED_KEYWORD}"
     if content.endswith(unwired_suffix):
         net = content[: -len(unwired_suffix)]
-        if _DRIVE_NET_RE.match(net) and _find_first_top_level(
+        if DRIVE_NET_RE.match(net) and _find_first_top_level(
             content, _LVNET_TYPE_SEP
         ) == -1:
             kind, structure_uid = classify_drive(net)
@@ -2865,7 +2866,8 @@ def _module_terminal_tuple(
             if o.lv_type is not None
             else ("leaf", o.type)
         )
-        entries.append(("out", ref_terminal(o.net), type_shape, None, None, False))
+        terminal = node_terminal_name(o.net)
+        entries.append(("out", terminal, type_shape, None, None, False))
     return tuple(entries)
 
 
@@ -2988,7 +2990,7 @@ def _module_loop_scope_signature(
     tunnels: list[tuple[str, str, str, str | None, str]] = []
     for merge in scope.outputs:
         if isinstance(merge, MuMerge):
-            net = lvnet_net_separator(merge.net)
+            net = _render_lvnet_source(merge.net, handles)
             init_str = (
                 None
                 if isinstance(merge.init, DefaultValue)
@@ -3012,7 +3014,7 @@ def _module_loop_scope_signature(
                 if merge.condition is not None
                 else None
             )
-            net = lvnet_net_separator(merge.net)
+            net = _render_lvnet_source(merge.net, handles)
             tunnels.append(
                 (
                     net,
@@ -3131,7 +3133,7 @@ def _module_inplace_scope_signature(
     body_sig = _module_body_signature(scope.frames[0].body, handles, ambiguous)
     drive_entries = tuple(
         (
-            lvnet_net_separator(drive.net),
+            _render_lvnet_source(drive.net, handles),
             _render_lvnet_source(drive.value, handles),
         )
         for drive in scope.outputs

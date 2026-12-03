@@ -27,6 +27,11 @@ from .netlist_models import (
     ShiftRegisterSettings,
     WhileLoopSettings,
 )
+from .netlist_structure_io import STRUCTURE_NET_WORDS
+
+# The structure words (``case``, ``loop``, ...) a structure-scoped net name
+# starts with: the net-vocabulary words of ``STRUCTURE_NET_PREFIX``.
+_STRUCTURE_WORDS_PATTERN = "|".join(sorted(STRUCTURE_NET_WORDS))
 
 # ------------------------------------------------------------------
 # Grammar delimiters -- the exact punctuation/keyword literals §2-§10 is
@@ -201,7 +206,7 @@ _LVNET_TYPE_CAP = 40
 # event-structure -- carries a real BD ``uid`` (``netlist_build.uid_of``),
 # but only a structure that also happens to drive an output tunnel (case/
 # loop's shift-register/output-tunnel merges, or a sequence/disabled/event
-# structure's own output tunnel -- see ``_frame_net_name_gn``) ever spells
+# structure's own output tunnel) ever spells
 # that uid into a net name (``case_UID::outK`` etc, below) -- a structure
 # with NO such output (e.g. a case/loop with no output tunnel/shift
 # register, or a sequence/disabled/event structure that drives nothing out)
@@ -233,23 +238,22 @@ def split_id_suffix(token: str) -> tuple[str, str | None]:
     return (token[: m.start()], m.group(1)) if m is not None else (token, None)
 
 
-# A structure-scoped net name (``case_UID.outK``/``loop_UID.shiftK``/
-# ``loop_UID.outK``/``sequence_UID.outK``/``disabled_UID.outK``/
-# ``event_UID.outK`` -- built by ``_gamma_net_name_gn``/``_eta_net_name_gn``/
-# ``_mu_net_name_gn``/``_frame_net_name_gn``; Phase 3: ``UID`` is the
-# structure's own stable BD uid, not a small per-structure counter) always
-# has this exact ``<prefix>_<uid>.<rest>`` shape -- ONE dot, never more. A
-# boundary control's bare name and a feedback net (``fbK``) have no dot at
-# all and never match.
+# A structure-scoped net name in its ``.`` form (``case_UID.outK``/
+# ``loop_UID.shiftK``/``loop_UID.outK``/``sequence_UID.outK``/
+# ``disabled_UID.outK``/``event_UID.outK``, as ``structure_terminal_text`` writes
+# it by default; ``UID`` is the structure's own stable BD uid) always has this
+# exact ``<prefix>_<uid>.<rest>`` shape -- ONE dot, never more. A boundary
+# control's bare name and a feedback net (``fbK``) have no dot at all and never
+# match.
 _LVNET_STRUCTURE_NET_RE = re.compile(
-    r"^((?:case|loop|sequence|disabled|event|inplace)_\d+)\.(.+)$"
+    rf"^((?:{_STRUCTURE_WORDS_PATTERN})_\d+)\.(.+)$"
 )
 
 # A front-panel control name that spells a RENDERED structure net
 # (``case_UID::outK``, ``loop_UID::i``, ...) or a Feedback Node net (``fbK``)
 # would be read back as that net, so it renders quoted.
 _LVNET_STRUCTURE_NET_TEXT_RE = re.compile(
-    r"^(?:(?:case|loop|sequence|disabled|event|inplace)_\d+::|fb\d+$)"
+    rf"^(?:(?:{_STRUCTURE_WORDS_PATTERN})_\d+::|fb\d+$)"
 )
 
 # ``LOCAL_VARIABLE`` (§7): a read/write TAP on a
@@ -372,16 +376,8 @@ def lvnet_type_specialization_line(frame: int, uid: str) -> str:
 
 
 def lvnet_net_separator(bare: str) -> str:
-    """Reformat a structure-scoped net name's separator from the model's
-    stored ``.`` to lvnet's ``::`` (§9) -- a RENDER-TIME-ONLY transform of a
-    string this same module deterministically constructs in exactly this
-    shape (``_tunnel_net_name_gn``/``_mu_net_name_gn``/``_frame_net_name_gn``);
-    the model's own
-    stored string is never mutated, so ``netlist_to_dict`` (which must keep
-    ``.``) is untouched. A boundary control's bare name or
-    an ``fbK`` feedback net (neither ever contains this shape) pass through
-    unchanged.
-    """
+    """Reformat the separator of a string in a structure-scoped net's ``.`` form
+    to lvnet's ``::`` (§9); any other text passes through unchanged."""
     m = _LVNET_STRUCTURE_NET_RE.match(bare)
     if m is None:
         return bare

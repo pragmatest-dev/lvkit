@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterator
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from functools import partial
 
 from ..library_folders import library_location
@@ -38,7 +38,6 @@ from .lvnet_drives import (
     loop_condition_drives,
     loop_count_drives,
     structure_input_drives,
-    tunnel_name,
 )
 from .lvnet_grammar import (
     _BLOCK_DIAGRAM_HEADER_LINE,
@@ -114,6 +113,7 @@ from .netlist_models import (
     ControlRef,
     DefaultValue,
     EtaMerge,
+    FeedbackRef,
     FrameOutputDrive,
     GammaMerge,
     InPlaceBorderDrive,
@@ -132,11 +132,19 @@ from .netlist_models import (
     NetRef,
     NodeTerminal,
     ReferenceTarget,
-    StructureNet,
+    StructureTerminal,
     TunnelType,
     UnresolvedRef,
 )
-from .netref_text import net_names, ref_node, ref_terminal
+from .netref_text import (
+    NetNames,
+    feedback_ref_text,
+    net_names,
+    node_terminal_name,
+    ref_node,
+    structure_terminal_text,
+    terminal_word_of,
+)
 from .selector_text import quote_selector_value
 from .typed_default import is_empty_default
 
@@ -608,11 +616,14 @@ def _carries_value(binding: NetlistTerminalBinding, handles: _LvnetHandles) -> b
         return binding.default is not None and (
             lvnet_unwired_trailing(binding.default) != _LVNET_UNWIRED_KEYWORD
         )
-    if isinstance(net, NodeTerminal | UnresolvedRef | ControlRef):
+    if isinstance(
+        net,
+        NodeTerminal | UnresolvedRef | ControlRef | StructureTerminal | FeedbackRef,
+    ):
         return False
-    if isinstance(net, ConstantRef) and net.constant_uid in handles.by_uid:
+    if net.constant_uid in handles.by_uid:
         return False
-    text = lvnet_net_separator(ref_terminal(net))
+    text = lvnet_net_separator(net.value_text)
     return _LVNET_STRUCTURE_NET_TEXT_RE.match(text) is None
 
 
@@ -930,9 +941,10 @@ class _LvnetHandles:
     """
 
     by_uid: dict[str, str]
-    # The display name of every instance, by uid: what a reference to a node
-    # with no handle is written under.
-    names_by_uid: dict[str, str] = field(default_factory=dict)
+    # The display name of every instance (what a reference to a node with no
+    # handle is written under), the word of every structure and the net of every
+    # Feedback Node, by uid.
+    names: NetNames = NetNames({}, {})
     # ``(direction, label)`` of every front-panel label two terminals share: the
     # ones whose rows, drive lines and ``read`` lines carry ` (id <uid>)`.
     shared_labels: frozenset[tuple[str, str]] = frozenset()
@@ -990,7 +1002,7 @@ def _assign_lvnet_handles(module: NetlistModule) -> _LvnetHandles:
     shared = _shared_labels(module)
     return _LvnetHandles(
         by_uid=by_uid,
-        names_by_uid=net_names(module).names_by_uid,
+        names=net_names(module),
         shared_labels=shared,
         shared_names=frozenset(
             name
@@ -1046,20 +1058,20 @@ def _render_lvnet_source(source: NetRef | DefaultValue, handles: _LvnetHandles) 
     - A reference to a producer the module does not hold (``UnresolvedRef``) has
       no handle: it renders under the raw name the wire carries, with the SAME
       ``::`` terminal separator.
-    - A control is its plain name, a structure's net (``case_UID.outK``/
-      ``loop_UID.shiftK``/``loop_UID.outK``/``sequence_UID.outK``/
-      ``disabled_UID.outK``/``event_UID.outK``/``fbK``) is written with
-      ``lvnet_net_separator``.
+    - A control is its plain name, a structure's border (``case_UID::outK``/
+      ``loop_UID::shiftK``/``loop_UID::outK``/``sequence_UID::outK``/
+      ``disabled_UID::outK``/``event_UID::outK``/``fbK``) is written by
+      ``structure_terminal_text`` with the ``::`` separator.
     """
     if isinstance(source, DefaultValue):
         return _LVNET_UNWIRED_KEYWORD
     match source:
         case NodeTerminal():
             handle = handles.by_uid.get(source.node_uid)
-            terminal = lvnet_name_token(ref_terminal(source))
+            terminal = lvnet_name_token(node_terminal_name(source))
             if handle is not None:
                 return f"{handle}{_LVNET_TERMINAL_SEP}{terminal}"
-            node = ref_node(source, handles.names_by_uid)
+            node = ref_node(source, handles.names.names_by_uid)
             return f"{node}{_LVNET_TERMINAL_SEP}{terminal}"
         case UnresolvedRef():
             terminal = lvnet_name_token(source.terminal)
@@ -1073,8 +1085,12 @@ def _render_lvnet_source(source: NetRef | DefaultValue, handles: _LvnetHandles) 
                 verbose=handles.show_ids,
             )
             return lvnet_control_name_token(source.name) + lvnet_id_suffix(uid)
-        case StructureNet():
-            return lvnet_net_separator(source.text)
+        case StructureTerminal():
+            return structure_terminal_text(
+                source, handles.names, _LVNET_TERMINAL_SEP
+            )
+        case FeedbackRef():
+            return feedback_ref_text(source, handles.names)
         case ConstantRef():
             if source.constant_uid is not None:
                 handle = handles.by_uid.get(source.constant_uid)
@@ -1205,7 +1221,7 @@ def _render_lvnet_instance(
         if is_dead_slot(o.type, o.read):
             continue
         type_label = _lvnet_type_label(o.type, o.lv_type)
-        entries.append(_TermLine("out", ref_terminal(o.net), type_label, None))
+        entries.append(_TermLine("out", node_terminal_name(o.net), type_label, None))
     lines.extend(_render_term_group(entries, indent + _LVNET_INDENT))
 
 
@@ -1434,10 +1450,8 @@ def _render_lvnet_loop_scope(
     (``stop=if-true`` / ``stop=if-false``, absent on a For Loop with no conditional
     terminal) and, on a For Loop, its parallel options.
 
-    ``merge.net`` (``MuMerge``/``EtaMerge``) is the model's OWN stored
-    string (shared verbatim with other consumers, e.g. ``netlist_to_dict``,
-    which must keep its ``.`` separator) -- ``lvnet_net_separator`` reformats
-    it to ``::`` for THIS render only, never mutating the stored field (§9).
+    ``merge.net`` (``MuMerge``/``EtaMerge``) is a ``StructureTerminal``, written
+    with lvnet's ``::`` separator by ``_render_lvnet_source`` (§9).
     """
     id_suffix = _lvnet_scope_id_suffix(scope.uid, verbose=verbose)
     header = _lvnet_loop_keyword(scope) + lvnet_settings_group(scope.settings)
@@ -1454,7 +1468,7 @@ def _render_lvnet_loop_scope(
         lines.append(f"{body_indent}{net}{_LVNET_DRIVER_OP}{source}")
     for merge in scope.outputs:
         if isinstance(merge, MuMerge):
-            net = lvnet_net_separator(merge.net)
+            net = _render_lvnet_source(merge.net, handles)
             attribute = lvnet_settings_group(merge.settings)
             lines.append(
                 f"{body_indent}shift-register {net}"
@@ -1471,7 +1485,7 @@ def _render_lvnet_loop_scope(
         elif isinstance(merge, EtaMerge):
             mode_word = _lvnet_tunnel_mode_word(merge.mode)
             value_str = _render_lvnet_source(merge.value, handles)
-            net = lvnet_net_separator(merge.net)
+            net = _render_lvnet_source(merge.net, handles)
             header = (
                 f"{body_indent}tunnel {net}{_LVNET_TYPE_SEP}"
                 f"{_tunnel_type_label(merge.tunnel_type)} {mode_word}"
@@ -1514,9 +1528,8 @@ def _render_lvnet_case_scope(
     REDISTRIBUTED from the ``GammaMerge``/``GammaCase`` model built once per
     scope into per-frame ``case_UID::outK = <source>`` lines (§8's "each frame
     declares what it drives onto the structure's output nets, INSIDE the
-    frame", not in one line at the bottom of the scope). ``gamma.net`` is
-    reformatted to ``::`` the same render-time-only
-    way as the loop scope's ``merge.net`` above.
+    frame", not in one line at the bottom of the scope). ``gamma.net`` is written
+    with ``::`` the same way as the loop scope's ``merge.net`` above.
 
     A case frame's header is the comma list of its selector values, each a
     quoted literal (``frame "0", "43" :``). ``is_default`` is encoded IN that
@@ -1569,11 +1582,11 @@ def structure_tunnel_declarations(
         for out in scope.outputs:
             if not isinstance(out, GammaMerge | FrameOutputDrive):
                 continue
-            name = tunnel_name(lvnet_net_separator(out.net))
+            name = terminal_word_of(out.net)
             if _TUNNEL_OUTPUT_NAME_RE.match(name):
                 declared.setdefault(("out", name), out.tunnel_type)
     for entry in scope.inputs:
-        name = tunnel_name(lvnet_net_separator(entry.net))
+        name = terminal_word_of(entry.net)
         if _TUNNEL_INPUT_NAME_RE.match(name):
             declared.setdefault(("in", name), entry.tunnel_type)
     return [(d, n, tt) for (d, n), tt in declared.items()]
@@ -1733,7 +1746,7 @@ def _render_lvnet_inplace_scope(
     )
     for drive in scope.outputs:
         if isinstance(drive, InPlaceBorderDrive):
-            net = lvnet_net_separator(drive.net)
+            net = _render_lvnet_source(drive.net, handles)
             source_str = _render_lvnet_source(drive.value, handles)
             lines.append(f"{body_indent}{net}{_LVNET_DRIVER_OP}{source_str}")
 
@@ -1771,11 +1784,8 @@ def _render_lvnet_feedback(
     The handle IS the Feedback Node's own ``net`` (e.g. ``fb0``) -- already
     a globally-unique id assigned elsewhere (``_assign_sequential_ids_gn``),
     so unlike every other kind this needs NO lookup in ``_LvnetHandles`` at
-    all: every downstream reference to this net already resolves via the
-    bare ``fbK`` string directly (``_resolve_source_gn`` builds it with
-    ``node=None``, so ``_render_lvnet_source`` takes the plain
-    ``lvnet_net_separator`` path, which is a no-op here -- ``fbK`` has no
-    ``.`` to reformat).
+    all: every downstream reference to it is a ``StructureTerminal`` of kind
+    ``FEEDBACK``, which ``structure_terminal_text`` writes as this same ``net``.
 
     A Feedback Node is a state REGISTER, not a computation, so (like a
     ``shift-register``) it has NO more-specific-type after the keyword -- the

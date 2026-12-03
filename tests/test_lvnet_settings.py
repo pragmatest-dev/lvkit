@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import pytest
 
+from lvkit.graph.border_kind import BorderKind
 from lvkit.graph.lvnet_grammar import LVNET_SETTINGS_BY_KEYWORD
 from lvkit.graph.lvnet_parse import LvnetParseError, parse_lvnet
 from lvkit.graph.lvnet_settings import (
@@ -46,6 +47,7 @@ from lvkit.graph.netlist_models import (
     NodeTerminal,
     SharedVariableSettings,
     ShiftRegisterSettings,
+    StructureTerminal,
     WhileLoopSettings,
 )
 from lvkit.graph.netref_text import net_names
@@ -445,7 +447,11 @@ def test_a_feedback_node_whose_initializer_disagrees_with_its_setting_is_refused
 @pytest.mark.parametrize("initialized", [True, False])
 def test_shift_register_initialized_round_trips(initialized: bool) -> None:
     init = _control_ref("seed") if initialized else DefaultValue("0", "TF")
-    register = MuMerge(net="loop_5.shift0", init=init, recur=_control_ref("x"))
+    register = MuMerge(
+        net=StructureTerminal("5", BorderKind.SHIFT_REGISTER, 0),
+        init=init,
+        recur=_control_ref("x"),
+    )
     loop = _loop(
         "5",
         "while",
@@ -551,7 +557,9 @@ def test_json_carries_every_setting_by_its_lvnet_name() -> None:
 
 def test_a_shift_register_in_json_carries_its_settings() -> None:
     register = MuMerge(
-        net="loop_5.shift0", init=DefaultValue("0", "TF"), recur=_control_ref("x")
+        net=StructureTerminal("5", BorderKind.SHIFT_REGISTER, 0),
+        init=DefaultValue("0", "TF"),
+        recur=_control_ref("x"),
     )
     loop = _loop(
         "5", "while", WhileLoopSettings(LoopCondition.STOP_IF_TRUE), [register]

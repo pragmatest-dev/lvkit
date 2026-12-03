@@ -327,3 +327,36 @@ def flat_sequence_hand_over_xml(*, read_in_frame: bool = True) -> str:
     if read_in_frame:
         wires.append(wire(903, 1021, 823))
     return root_diagram([flat_sequence(1000, [f0, f1])], [_root()], wires)
+
+
+def loop_iteration_xml() -> str:
+    """A For Loop (400, count 5) whose body adds one (Increment 20) to its iteration
+    terminal (431) and drives output tunnel 420 with the sum; Increment_810 outside
+    reads the tunnel."""
+    border = [
+        tunnel("lMax", 410, 411, [412]),
+        tunnel("lpTun", 420, 421, [422], output=True),
+    ]
+    iteration = (
+        '<loopIndexDCO class="lCnt" uid="430"><objFlags>0</objFlags>'
+        '<termList elements="1"><SL__arrayElement uid="431"/></termList>'
+        "</loopIndexDCO>"
+    )
+    inner = diag(
+        450,
+        nodes=[
+            srn(460, [face(412, 411), face(422, 421), term(431, '<dco uid="430"/>')]),
+            '<SL__arrayElement uid="20" />',
+        ],
+        structures=[increment(20)],
+    )
+    return root_diagram(
+        [loop("forLoop", 400, border, inner, iteration), increment(READER)],
+        [_root(constant(701, I32, 5))],
+        [
+            wire(901, 701, 410),
+            wire(902, 431, 23),
+            wire(903, 21, 422),
+            wire(904, 420, READER + 3),
+        ],
+    )

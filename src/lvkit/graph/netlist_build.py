@@ -57,6 +57,7 @@ from ..parser.constants import (
     TUNNEL_CLASS_LMAX,
 )
 from ..parser.node_types import get_display_name
+from .border_kind import BorderKind
 from .core import _OPERATION_KINDS, _graph_node_to_op_kind, _node_order_key, uid_of
 from .dependency_path import dependency_path
 from .interface_order import ordered_interface, requirement_state
@@ -101,6 +102,7 @@ from .netlist_models import (
     DefaultValue,
     DependencyKind,
     EtaMerge,
+    FeedbackRef,
     FeedbackSettings,
     ForLoopSettings,
     FunctionSettings,
@@ -132,7 +134,7 @@ from .netlist_models import (
     SequenceLocalDrive,
     SequenceLocalUnreadable,
     SharedVariableSettings,
-    StructureNet,
+    StructureTerminal,
     UnresolvedRef,
     WhileLoopSettings,
 )
@@ -401,7 +403,7 @@ class _GraphBuildCtx:
     No ``case_id_by_uid``/``loop_id_by_uid`` here -- a case/loop's own stable
     BD uid (``uid_of(node.id)``, the SAME id ``NetlistScope.uid`` already
     carries) names its merge nets directly (see
-    ``_tunnel_net_name_gn``/``_mu_net_name_gn``), so no separate per-structure
+    ``StructureTerminal``), so no separate per-structure
     sequential counter is needed.
 
     ``constant_occurrence_by_uid`` is Phase A's own id space (lvnet
@@ -584,32 +586,24 @@ def _paired_tunnel_id_gn(term: Terminal) -> str | None:
     return term.paired_id
 
 
-def _tunnel_net_name_gn(
+def _tunnel_terminal_gn(
     node: AnyGraphNode,
     term: Terminal,
     outers_fn: Callable[[AnyGraphNode], list[Terminal]],
-    prefix: str,
-) -> str:
-    """A tunnel merge's net name (``<prefix>_<uid>.out<k>``) -- the
-    structure's own stable BD uid (``uid_of``, the SAME id
-    ``NetlistScope.uid`` already uses) names the net directly."""
-    uid = uid_of(node.id)
+    kind: BorderKind,
+) -> StructureTerminal:
+    """A structure's output tunnel as a net: the structure's own stable BD uid
+    (``uid_of``, the SAME id ``NetlistScope.uid`` already uses) and the tunnel's
+    position among ``outers_fn(node)``."""
     outers = outers_fn(node)
     k = next(i for i, t in enumerate(outers) if t.id == term.id)
-    return f"{prefix}_{uid}.out{k}"
+    return StructureTerminal(uid_of(node.id), kind, k)
 
 
-def _gamma_net_name_gn(node: AnyGraphNode, term: Terminal) -> str:
-    return _tunnel_net_name_gn(node, term, _case_output_tunnel_outers_gn, "case")
-
-
-def _eta_net_name_gn(node: AnyGraphNode, term: Terminal) -> str:
-    return _tunnel_net_name_gn(node, term, _loop_output_tunnel_outers_gn, "loop")
-
-
-def _mu_net_name_gn(node: AnyGraphNode, term: Terminal) -> str:
-    """Phase 3: ``loop_<uid>.shift<k>`` -- see ``_tunnel_net_name_gn``."""
-    loop_uid = uid_of(node.id)
+def _shift_register_terminal_gn(
+    node: AnyGraphNode, term: Terminal
+) -> StructureTerminal:
+    """A loop's shift register as a net: its position among the loop's pairs."""
     pairs = _loop_shift_register_pairs_gn(node)
     k = next(
         i
@@ -617,7 +611,7 @@ def _mu_net_name_gn(node: AnyGraphNode, term: Terminal) -> str:
         if lsr.inner_terminal_uid == term.id
         or (rsr is not None and rsr.outer_terminal_uid == term.id)
     )
-    return f"loop_{loop_uid}.shift{k}"
+    return StructureTerminal(uid_of(node.id), BorderKind.SHIFT_REGISTER, k)
 
 
 def _is_loop_iteration_terminal_gn(node: AnyGraphNode, term: Terminal) -> bool:
@@ -631,22 +625,12 @@ def _is_loop_iteration_terminal_gn(node: AnyGraphNode, term: Terminal) -> bool:
     )
 
 
-def _loop_iteration_net_name_gn(node: AnyGraphNode) -> str:
-    """``loop_<uid>.i`` -- a loop's iteration count, read inside its body."""
-    return f"loop_{uid_of(node.id)}.i"
-
-
 # Frame-only structures (sequence/disabled/event, ``_FRAME_STRUCTURE_TYPES``
 # minus ``CaseStructureNode``) never carry their own ``GammaMerge``/
 # ``EtaMerge`` model (``NetlistScope.outputs`` stays empty for these kinds --
 # see its own docstring) -- but a consumer downstream of one of their output
-# tunnels still needs a net name that recovers the STRUCTURE's identity, the
-# same way ``case_<uid>.out<k>``/``loop_<uid>.out<k>`` do. The prefix is the
-# structure's own ``NetlistScope.kind`` string verbatim (``sequence``/
-# ``disabled``/``event``) -- unlike loop, which generalizes its two kinds
-# (``for``/``while``) to one net-vocabulary word (``loop``), each of these
-# three kinds already IS its own net-vocabulary word, so no such mapping is
-# needed beyond the node-type -> kind-string lookup below.
+# tunnels still needs a net that recovers the STRUCTURE's identity, the same
+# way a case's or a loop's output tunnel does (``BorderKind.FRAME_OUTPUT``).
 def _is_event_dynamic_gn(node: AnyGraphNode, term: Terminal) -> bool:
     """True for a terminal that reads the Event Structure's dynamic-event value:
     the inside left terminal (read in a frame) or the outside right terminal. Both
@@ -670,9 +654,8 @@ def _is_frame_output_tunnel_gn(node: AnyGraphNode, term: Terminal) -> bool:
     qualifies), a frame-only structure's output tunnel is claimed
     UNCONDITIONALLY here -- the same "this net's identity belongs to the
     STRUCTURE, not to whichever frame happens to drive it" rule case/loop
-    already apply uniformly to their own output tunnels (§ ``_tunnel_net_
-    name_gn``), extended to the frame-only kinds that never got a merge
-    model to carry it."""
+    already apply uniformly to their own output tunnels (``_tunnel_terminal_gn``),
+    extended to the frame-only kinds that never got a merge model to carry it."""
     if type(node) not in FRAME_ONLY_NET_PREFIX:
         return False
     return (
@@ -681,14 +664,6 @@ def _is_frame_output_tunnel_gn(node: AnyGraphNode, term: Terminal) -> bool:
         and term.direction == "output"
         and term.tunnel_type != TUNNEL_CLASS_EVENT_DYNAMIC
     )
-
-
-def _frame_net_name_gn(node: AnyGraphNode, term: Terminal) -> str:
-    """``<prefix>_<uid>.out<k>`` for a frame-only structure's output tunnel
-    -- see ``_tunnel_net_name_gn``; ``prefix`` is ``FRAME_ONLY_NET_PREFIX``'s
-    lookup for ``node``'s own type."""
-    prefix = FRAME_ONLY_NET_PREFIX[type(node)]
-    return _tunnel_net_name_gn(node, term, frame_output_tunnel_outers, prefix)
 
 
 def sequence_local_read_gn(
@@ -703,16 +678,6 @@ def sequence_local_read_gn(
         if terminal_id in link.read_terminals:
             return k, link
     return None
-
-
-def _sequence_local_net_name_gn(node: AnyGraphNode, terminal_id: str) -> str | None:
-    """``sequence_<uid>.local<K>`` when ``terminal_id`` reads a sequence local
-    (see :func:`sequence_local_read_gn`), else ``None``. The net's identity
-    belongs to the structure, not to the frame that writes the value."""
-    hit = sequence_local_read_gn(node, terminal_id)
-    if hit is None:
-        return None
-    return f"sequence_{uid_of(node.id)}.local{hit[0]}"
 
 
 def _inplace_output_outers_gn(node: AnyGraphNode) -> list[Terminal]:
@@ -738,18 +703,11 @@ def _inplace_output_outers_gn(node: AnyGraphNode) -> list[Terminal]:
 def _is_inplace_output_gn(node: AnyGraphNode, term: Terminal) -> bool:
     """True for an external OUTPUT port on an In Place Element Structure --
     the IPES analogue of ``_is_frame_output_tunnel_gn`` (the value's identity
-    belongs to the STRUCTURE, named ``inplace_<uid>.out<k>``, not to whatever
+    belongs to the STRUCTURE (``BorderKind.IN_PLACE_OUTPUT``), not to whatever
     border element drives it)."""
     if not isinstance(node, InPlaceNode):
         return False
     return any(o.id == term.id for o in _inplace_output_outers_gn(node))
-
-
-def _inplace_net_name_gn(node: AnyGraphNode, term: Terminal) -> str:
-    """``inplace_<uid>.out<k>`` for an IPES external output port -- see
-    ``_tunnel_net_name_gn`` (the SAME ``<prefix>_<uid>.out<k>`` shape
-    case/loop/sequence use)."""
-    return _tunnel_net_name_gn(node, term, _inplace_output_outers_gn, "inplace")
 
 
 def _ipes_border_nodes_gn(
@@ -780,8 +738,8 @@ def _ipes_border_terminals_gn(
     ``direction`` -- ``"output"`` for the values the border nodes supply to
     the body, ``"input"`` for the values the body feeds back into them --
     ordered by border pair, then node, then terminal index. The position in
-    this list is the ``k`` of the ``inplace_<uid>.get<k>`` /
-    ``inplace_<uid>.put<k>`` net names, so a name depends only on the
+    this list is the ``k`` of the ``IN_PLACE_GET`` / ``IN_PLACE_PUT`` nets, so
+    a net depends only on the
     structure's border layout, never on which terminals are wired."""
     terminals: list[Terminal] = []
     for border in _ipes_border_nodes_gn(graph, node):
@@ -796,11 +754,10 @@ def _ipes_border_terminals_gn(
 
 def _inplace_border_read_net_gn(
     graph: InMemoryVIGraph, node_id: str, terminal_id: str
-) -> str | None:
-    """``inplace_<uid>.get<k>`` when ``terminal_id`` is an output of a border
+) -> StructureTerminal | None:
+    """The ``IN_PLACE_GET`` net when ``terminal_id`` is an output of a border
     node (an Unbundle Elements element, an Array Index element), else
-    ``None`` -- the structure-scoped net a reader inside the body resolves to
-    (same ``<prefix>_<uid>.<name>`` shape as ``_inplace_net_name_gn``)."""
+    ``None`` -- the structure-scoped net a reader inside the body resolves to."""
     border = graph.get_graph_node(node_id)
     if border is None or border.parent is None:
         return None
@@ -813,7 +770,7 @@ def _inplace_border_read_net_gn(
     k = next((i for i, t in enumerate(outputs) if t.id == terminal_id), None)
     if k is None:
         return None
-    return f"inplace_{uid_of(ipes.id)}.get{k}"
+    return StructureTerminal(uid_of(ipes.id), BorderKind.IN_PLACE_GET, k)
 
 
 def _is_feedback_output_read_gn(
@@ -927,7 +884,7 @@ class TracedSource:
     owner: AnyGraphNode | None = None
     term: Terminal | None = None
     border: StructureBorder | None = None
-    element_net: str | None = None
+    element_net: StructureTerminal | None = None
     boundary: Terminal | None = None
 
 
@@ -957,34 +914,41 @@ def _border_of_gn(
     return None
 
 
-def _border_net_name_gn(
-    border: StructureBorder,
-    owner: AnyGraphNode,
-    term: Terminal,
-    build_ctx: _GraphBuildCtx,
-) -> str:
-    """The net name of a structure-border value."""
+def _border_terminal_gn(
+    border: StructureBorder, owner: AnyGraphNode, term: Terminal
+) -> StructureTerminal | FeedbackRef:
+    """The reference to a structure-border value (a Feedback Node is named by its own
+    uid; its ``fb<k>`` text comes from its ``NetlistFeedback``)."""
+    uid = uid_of(owner.id)
     match border:
         case StructureBorder.CASE_OUTPUT_TUNNEL:
-            return _gamma_net_name_gn(owner, term)
+            return _tunnel_terminal_gn(
+                owner, term, _case_output_tunnel_outers_gn, BorderKind.CASE_OUTPUT
+            )
         case StructureBorder.LOOP_OUTPUT_TUNNEL:
-            return _eta_net_name_gn(owner, term)
+            return _tunnel_terminal_gn(
+                owner, term, _loop_output_tunnel_outers_gn, BorderKind.LOOP_OUTPUT
+            )
         case StructureBorder.SHIFT_REGISTER:
-            return _mu_net_name_gn(owner, term)
+            return _shift_register_terminal_gn(owner, term)
         case StructureBorder.ITERATION_TERMINAL:
-            return _loop_iteration_net_name_gn(owner)
+            return StructureTerminal(uid, BorderKind.ITERATION, None)
         case StructureBorder.FRAME_OUTPUT_TUNNEL:
-            return _frame_net_name_gn(owner, term)
+            return _tunnel_terminal_gn(
+                owner, term, frame_output_tunnel_outers, BorderKind.FRAME_OUTPUT
+            )
         case StructureBorder.EVENT_DYNAMIC:
-            return f"event_{uid_of(owner.id)}.dynamic"
+            return StructureTerminal(uid, BorderKind.EVENT_DYNAMIC, None)
         case StructureBorder.SEQUENCE_LOCAL:
-            local_net = _sequence_local_net_name_gn(owner, term.id)
-            assert local_net is not None
-            return local_net
+            hit = sequence_local_read_gn(owner, term.id)
+            assert hit is not None
+            return StructureTerminal(uid, BorderKind.SEQUENCE_LOCAL, hit[0])
         case StructureBorder.IN_PLACE_OUTPUT:
-            return _inplace_net_name_gn(owner, term)
+            return _tunnel_terminal_gn(
+                owner, term, _inplace_output_outers_gn, BorderKind.IN_PLACE_OUTPUT
+            )
         case StructureBorder.FEEDBACK_NODE:
-            return f"fb{build_ctx.feedback_id_by_uid[uid_of(owner.id)]}"
+            return FeedbackRef(uid)
 
 
 def trace_source_gn(
@@ -1058,13 +1022,11 @@ def _resolve_source_gn(
 
     if traced.owner is not None and traced.term is not None:
         if traced.border is not None:
-            return StructureNet(
-                _border_net_name_gn(traced.border, traced.owner, traced.term, build_ctx)
-            )
+            return _border_terminal_gn(traced.border, traced.owner, traced.term)
         return _term_ref(uid_of(traced.owner.id), traced.term)
 
     if traced.element_net is not None:
-        return StructureNet(traced.element_net)
+        return traced.element_net
 
     if traced.boundary is not None:
         # An unnamed control reads under the name its front-panel row gives it.
@@ -1750,7 +1712,7 @@ def _build_case_outputs_gn(
             cases.append(GammaCase(frame_key=label, source=source, position=i))
         gammas.append(
             GammaMerge(
-                net=f"case_{case_uid}.out{k}",
+                net=StructureTerminal(case_uid, BorderKind.CASE_OUTPUT, k),
                 selector=selector,
                 cases=cases,
                 tunnel_type=tunnel_type_of(outer, *inner_faces(node, outer)),
@@ -1958,7 +1920,7 @@ def _build_sequence_scope_gn(
         if link.unreadable is not None and link.unreadable_frame is not None:
             drives.append(
                 SequenceLocalUnreadable(
-                    net=f"sequence_{seq_uid}.local{k}",
+                    net=StructureTerminal(seq_uid, BorderKind.SEQUENCE_LOCAL, k),
                     frame=frames[link.unreadable_frame].value,
                     reason=link.unreadable,
                     position=link.unreadable_frame,
@@ -1971,7 +1933,7 @@ def _build_sequence_scope_gn(
         if value is not None:
             drives.append(
                 SequenceLocalDrive(
-                    net=f"sequence_{seq_uid}.local{k}",
+                    net=StructureTerminal(seq_uid, BorderKind.SEQUENCE_LOCAL, k),
                     frame=frames[link.write_frame].value,
                     value=value,
                     position=link.write_frame,
@@ -2020,7 +1982,7 @@ def _build_loop_shift_registers_gn(
         )
         merges.append(
             MuMerge(
-                net=f"loop_{loop_uid}.shift{k}",
+                net=StructureTerminal(loop_uid, BorderKind.SHIFT_REGISTER, k),
                 init=init,
                 recur=recur,
                 tunnel_type=tunnel_type_of(outer_t, inner_t),
@@ -2053,7 +2015,7 @@ def _build_loop_outputs_gn(
         )
         merges.append(
             EtaMerge(
-                net=f"loop_{loop_uid}.out{k}",
+                net=StructureTerminal(loop_uid, BorderKind.LOOP_OUTPUT, k),
                 mode=tunnel.mode,
                 conditional=tunnel.conditional,
                 value=value,
@@ -2219,7 +2181,8 @@ def _build_inplace_border_drives_gn(
                 None,
             )
         if value is not None:
-            drives.append(InPlaceBorderDrive(net=f"inplace_{uid}.put{k}", value=value))
+            net = StructureTerminal(uid, BorderKind.IN_PLACE_PUT, k)
+            drives.append(InPlaceBorderDrive(net=net, value=value))
     return drives
 
 

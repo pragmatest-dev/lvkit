@@ -22,12 +22,9 @@ from .netlist_models import (
     ConstantRef,
     ControlRef,
     DefaultValue,
-    EtaMerge,
-    FrameOutputDrive,
+    FeedbackRef,
     GammaCase,
     GammaMerge,
-    InPlaceBorderDrive,
-    MuMerge,
     NetlistBoundaryInput,
     NetlistConstant,
     NetlistControlRead,
@@ -39,8 +36,6 @@ from .netlist_models import (
     NetlistScope,
     NetlistTerminalBinding,
     NodeTerminal,
-    StructureInput,
-    StructureNet,
     TunnelType,
 )
 
@@ -172,19 +167,6 @@ FIELD_RULES: dict[_Key, FieldRule] = {
         [(NetlistConstant, "occurrence")],
         phase="B",
         tiny=[(NetlistInstance, "occurrence")],
-    ),
-    **_rules(
-        _KL,
-        "§8",
-        "a structure terminal's net is text",
-        [(EtaMerge, "net"), (MuMerge, "net"), (InPlaceBorderDrive, "net")],
-        phase="B",
-        tiny=[
-            (StructureNet, "text"),
-            (GammaMerge, "net"),
-            (StructureInput, "net"),
-            (FrameOutputDrive, "net"),
-        ],
     ),
     **_rules(
         _KL,
@@ -341,6 +323,13 @@ FIELD_RULES: dict[_Key, FieldRule] = {
         "§7",
         "a Feedback Node's own uid, its handle feedback-node#u, is not written",
         [(NetlistFeedback, "uid")],
+        phase="D",
+    ),
+    **_rules(
+        _KL,
+        "§7",
+        "a Feedback Node's own uid, its handle feedback-node#u, is not written",
+        [(FeedbackRef, "feedback_uid")],
         phase="D",
     ),
     **_rules(

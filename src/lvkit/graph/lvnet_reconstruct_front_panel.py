@@ -28,7 +28,7 @@ from .netlist_models import (
     NetlistItem,
     NetlistScope,
 )
-from .netref_text import ref_terminal
+from .netref_text import node_terminal_name
 
 
 def indicator_drive_output(
@@ -145,6 +145,6 @@ def mark_read_outputs(
     for item in walk_items(body):
         if isinstance(item, NetlistInstance):
             item.outputs = [
-                replace(o, read=(item.uid, ref_terminal(o.net)) in referenced)
+                replace(o, read=(item.uid, node_terminal_name(o.net)) in referenced)
                 for o in item.outputs
             ]

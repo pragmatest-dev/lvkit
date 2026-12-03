@@ -96,9 +96,9 @@ def ambiguous_bares(module: NetlistModule) -> set[str]:
         identity = (
             ref_node(ref, names.names_by_uid),
             ref_occurrence(ref, names.occurrence_by_uid),
-            ref_terminal(ref),
+            ref_terminal(ref, names),
         )
-        bare = ref_bare(ref, names.names_by_uid, names.occurrence_by_uid)
+        bare = ref_bare(ref, names)
         bare_to_identities.setdefault(bare, set()).add(identity)
     return {bare for bare, ids in bare_to_identities.items() if len(ids) > 1}
 
@@ -153,11 +153,10 @@ def _instance_name_display(instance: NetlistInstance) -> str:
 def _ref_text(ref: NetRef, names: NetNames, ambiguous: set[str] | None) -> str:
     """``ref`` as the netlist shows it: qualified when its short name is in
     ``ambiguous`` (``None``: never qualified)."""
-    bare = ref_bare(ref, names.names_by_uid, names.occurrence_by_uid)
+    bare = ref_bare(ref, names)
     return ref_render(
         ref,
-        names.names_by_uid,
-        names.occurrence_by_uid,
+        names,
         qualified=ambiguous is not None and bare in ambiguous,
     )
 

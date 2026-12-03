@@ -20,7 +20,6 @@ from .lvnet_grammar import (
     _LVNET_TERMINAL_SEP,
     _LVNET_UNWIRED,
     _LVNET_UNWIRED_KEYWORD,
-    lvnet_net_separator,
 )
 from .lvnet_scalar import lvnet_literal_token
 from .netlist_models import (
@@ -36,11 +35,6 @@ from .netlist_models import (
 )
 
 SourceText = Callable[[NetRef | DefaultValue], str]
-
-
-def tunnel_name(net: str) -> str:
-    """A structure net's own name (``out1``): the net minus its structure prefix."""
-    return net.rpartition(_LVNET_TERMINAL_SEP)[2]
 
 
 def drive_line(net: str, source: str) -> str:
@@ -103,10 +97,7 @@ def structure_input_drives(
     into it that no frame reads (``sequence_<uid>::in0 = <source>``), an Event
     Structure's ``timeout`` and the wire into the left terminal of its
     ``dynamic`` pair."""
-    return [
-        (lvnet_net_separator(i.net), render_source(i.value))
-        for i in scope.inputs
-    ]
+    return [(render_source(i.net), render_source(i.value)) for i in scope.inputs]
 
 
 def frame_drives(
@@ -125,7 +116,7 @@ def frame_drives(
             if entry is not None:
                 lines.append(
                     (
-                        lvnet_net_separator(merge.net),
+                        render_source(merge.net),
                         _LVNET_UNWIRED_KEYWORD
                         if isinstance(entry.source, DefaultValue)
                         else render_source(entry.source),
@@ -133,16 +124,11 @@ def frame_drives(
                 )
         elif isinstance(merge, SequenceLocalDrive | FrameOutputDrive):
             if merge.position == position:
-                lines.append(
-                    (
-                        lvnet_net_separator(merge.net),
-                        render_source(merge.value),
-                    )
-                )
+                lines.append((render_source(merge.net), render_source(merge.value)))
         elif isinstance(merge, SequenceLocalUnreadable) and merge.position == position:
             attribute = (
                 f"({_LVNET_SEQUENCE_LOCAL_UNREADABLE} "
                 f"{lvnet_literal_token(merge.reason)})"
             )
-            lines.append((lvnet_net_separator(merge.net), attribute))
+            lines.append((render_source(merge.net), attribute))
     return lines

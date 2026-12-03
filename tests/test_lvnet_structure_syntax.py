@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import pytest
 
+from lvkit.graph.border_kind import BorderKind
 from lvkit.graph.interface_order import WiringRequirement
 from lvkit.graph.lvnet_parse import LvnetParseError, parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
@@ -40,6 +41,7 @@ from lvkit.graph.netlist_models import (
     LoopCondition,
     ScopeOutput,
     StructureInput,
+    StructureTerminal,
     WhileLoopSettings,
 )
 from lvkit.graph.render_lvnet import _lvnet_const_value_str, lvnet_literal_token
@@ -273,7 +275,8 @@ def test_loop_header_errors_are_loud() -> None:
 
 
 def _shift(init: NetRef | DefaultValue, each: NetRef | None) -> MuMerge:
-    return MuMerge(net="loop_5.shift0", init=init, recur=each)
+    net = StructureTerminal("5", BorderKind.SHIFT_REGISTER, 0)
+    return MuMerge(net=net, init=init, recur=each)
 
 
 def test_an_uninitialized_shift_register_has_no_init_line() -> None:
@@ -378,7 +381,7 @@ def test_every_unwired_drive_position_says_unwired() -> None:
         constant_uid=None, value_text="False", lvnet_value="False", default_type=None
     )
     merge = GammaMerge(
-        net="case_5.out0",
+        net=StructureTerminal("5", BorderKind.CASE_OUTPUT, 0),
         selector=None,
         cases=[
             GammaCase("A", wired_false, 0),
@@ -406,7 +409,7 @@ def test_event_frames_drive_their_tunnels_and_the_dynamic_pair() -> None:
     labels = ["[0] Timeout", '[1] "stop": Value Change']
     frames = _frames(*labels)
     out0 = GammaMerge(
-        net="event_70.out0",
+        net=StructureTerminal("70", BorderKind.FRAME_OUTPUT, 0),
         selector=None,
         cases=[
             GammaCase(labels[0], DefaultValue("False", "TF"), 0),
@@ -414,7 +417,10 @@ def test_event_frames_drive_their_tunnels_and_the_dynamic_pair() -> None:
         ],
     )
     dynamic = FrameOutputDrive(
-        net="event_70.dynamic", frame=labels[1], value=_control_ref("w"), position=1
+        net=StructureTerminal("70", BorderKind.EVENT_DYNAMIC, None),
+        frame=labels[1],
+        value=_control_ref("w"),
+        position=1,
     )
     scope = NetlistScope(
         uid="70",
@@ -423,8 +429,14 @@ def test_event_frames_drive_their_tunnels_and_the_dynamic_pair() -> None:
         frames=frames,
         outputs=[out0, dynamic],
         inputs=[
-            StructureInput("event_70.timeout", _control_ref("t")),
-            StructureInput("event_70.dynamic", _control_ref("d")),
+            StructureInput(
+                StructureTerminal("70", BorderKind.EVENT_TIMEOUT, None),
+                _control_ref("t"),
+            ),
+            StructureInput(
+                StructureTerminal("70", BorderKind.EVENT_DYNAMIC, None),
+                _control_ref("d"),
+            ),
         ],
     )
     text, rebuilt = _identity_round_trip(_module(["v", "w", "t", "d"], [scope]))
@@ -437,7 +449,8 @@ def test_event_frames_drive_their_tunnels_and_the_dynamic_pair() -> None:
     assert isinstance(event, NetlistScope)
     assert [f.label for f in event.frames] == labels
     assert not any(
-        isinstance(o, GammaMerge) and o.net.endswith("dynamic") for o in event.outputs
+        isinstance(o, GammaMerge) and o.net.kind is BorderKind.EVENT_DYNAMIC
+        for o in event.outputs
     )
 
 
@@ -448,8 +461,19 @@ def test_a_sequence_drives_a_tunnel_only_in_the_frame_that_wires_it() -> None:
         kind="sequence",
         selector=None,
         frames=frames,
-        outputs=[FrameOutputDrive("sequence_9.out0", "1", _control_ref("v"), 1)],
-        inputs=[StructureInput("sequence_9.in0", _control_ref("u"))],
+        outputs=[
+            FrameOutputDrive(
+                StructureTerminal("9", BorderKind.FRAME_OUTPUT, 0),
+                "1",
+                _control_ref("v"),
+                1,
+            )
+        ],
+        inputs=[
+            StructureInput(
+                StructureTerminal("9", BorderKind.STRUCTURE_INPUT, 0), _control_ref("u")
+            )
+        ],
         sequence_is_flat=True,
     )
     text, rebuilt = _identity_round_trip(_module(["u", "v"], [scope]))

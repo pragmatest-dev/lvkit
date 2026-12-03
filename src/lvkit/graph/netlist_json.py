@@ -64,6 +64,7 @@ from .netref_text import (
     ref_node,
     ref_occurrence,
     ref_terminal,
+    structure_terminal_text,
 )
 from .typedef import TypedefField, TypedefInfo, TypedefRef
 
@@ -71,9 +72,9 @@ from .typedef import TypedefField, TypedefInfo, TypedefRef
 def _netref_to_dict(ref: NetRef, names: NetNames) -> dict[str, Any]:
     return {
         "node": ref_node(ref, names.names_by_uid),
-        "terminal": ref_terminal(ref),
+        "terminal": ref_terminal(ref, names),
         "occurrence": ref_occurrence(ref, names.occurrence_by_uid),
-        "bare": ref_bare(ref, names.names_by_uid, names.occurrence_by_uid),
+        "bare": ref_bare(ref, names),
     }
 
 
@@ -134,7 +135,7 @@ _LOOP_BORDER_KIND: dict[str, str] = {
 
 def _gamma_to_dict(gamma: GammaMerge, names: NetNames) -> dict[str, Any]:
     return {
-        "net": gamma.net,
+        "net": structure_terminal_text(gamma.net, names),
         "kind": "tunnel",
         "selector": (
             _netref_to_dict(gamma.selector, names) if gamma.selector else None
@@ -145,7 +146,7 @@ def _gamma_to_dict(gamma: GammaMerge, names: NetNames) -> dict[str, Any]:
 
 def _mu_to_dict(mu: MuMerge, names: NetNames) -> dict[str, Any]:
     return {
-        "net": mu.net,
+        "net": structure_terminal_text(mu.net, names),
         "kind": "shift_register",
         "settings": settings_to_json(mu.settings),
         "initial_value": _merge_source_to_dict(mu.init, names),
@@ -157,7 +158,7 @@ def _mu_to_dict(mu: MuMerge, names: NetNames) -> dict[str, Any]:
 
 def _eta_to_dict(eta: EtaMerge, names: NetNames) -> dict[str, Any]:
     return {
-        "net": eta.net,
+        "net": structure_terminal_text(eta.net, names),
         "kind": "tunnel",
         "mode": _mode_to_json(eta.mode),
         "conditional": eta.conditional,
@@ -170,7 +171,7 @@ def _eta_to_dict(eta: EtaMerge, names: NetNames) -> dict[str, Any]:
 
 def _border_drive_to_dict(drive: InPlaceBorderDrive, names: NetNames) -> dict[str, Any]:
     return {
-        "net": drive.net,
+        "net": structure_terminal_text(drive.net, names),
         "kind": "border_input",
         "value": _netref_to_dict(drive.value, names),
     }
@@ -180,7 +181,7 @@ def _sequence_local_drive_to_dict(
     drive: SequenceLocalDrive, names: NetNames
 ) -> dict[str, Any]:
     return {
-        "net": drive.net,
+        "net": structure_terminal_text(drive.net, names),
         "kind": "sequence_local",
         "frame": drive.frame,
         "value": _netref_to_dict(drive.value, names),
@@ -188,10 +189,10 @@ def _sequence_local_drive_to_dict(
 
 
 def _sequence_local_unreadable_to_dict(
-    unreadable: SequenceLocalUnreadable,
+    unreadable: SequenceLocalUnreadable, names: NetNames
 ) -> dict[str, Any]:
     return {
-        "net": unreadable.net,
+        "net": structure_terminal_text(unreadable.net, names),
         "kind": "sequence_local",
         "frame": unreadable.frame,
         "unreadable": unreadable.reason,
@@ -202,7 +203,7 @@ def _frame_output_drive_to_dict(
     drive: FrameOutputDrive, names: NetNames
 ) -> dict[str, Any]:
     return {
-        "net": drive.net,
+        "net": structure_terminal_text(drive.net, names),
         "kind": "frame_output",
         "frame": drive.frame,
         "value": _netref_to_dict(drive.value, names),
@@ -210,7 +211,10 @@ def _frame_output_drive_to_dict(
 
 
 def _structure_input_to_dict(item: StructureInput, names: NetNames) -> dict[str, Any]:
-    return {"net": item.net, "value": _netref_to_dict(item.value, names)}
+    return {
+        "net": structure_terminal_text(item.net, names),
+        "value": _netref_to_dict(item.value, names),
+    }
 
 
 def _merge_to_dict(merge: ScopeOutput, names: NetNames) -> dict[str, Any]:
@@ -223,7 +227,7 @@ def _merge_to_dict(merge: ScopeOutput, names: NetNames) -> dict[str, Any]:
     if isinstance(merge, SequenceLocalDrive):
         return _sequence_local_drive_to_dict(merge, names)
     if isinstance(merge, SequenceLocalUnreadable):
-        return _sequence_local_unreadable_to_dict(merge)
+        return _sequence_local_unreadable_to_dict(merge, names)
     if isinstance(merge, FrameOutputDrive):
         return _frame_output_drive_to_dict(merge, names)
     return _eta_to_dict(merge, names)

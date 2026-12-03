@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from lvkit.graph.border_kind import BorderKind
 from lvkit.graph.lvnet_parse import netlist_signature, parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import (
@@ -26,7 +27,7 @@ from lvkit.graph.netlist import (
     build_netlist_from_graph,
     netlist_to_dict,
 )
-from lvkit.graph.netlist_models import NodeTerminal, StructureNet
+from lvkit.graph.netlist_models import NodeTerminal, StructureTerminal
 from lvkit.graph.render_lvnet import render_lvnet
 from tests.test_lvnet_identity import _assert_graph_identity, _load
 
@@ -40,7 +41,7 @@ def _module() -> NetlistModule:
     """One In Place Element structure whose body reads the first border-node
     output (``get0``) and writes the result back into the first border-node
     input (``put0``)."""
-    read_net = StructureNet(f"inplace_{_IPES_UID}.get0")
+    read_net = StructureTerminal(_IPES_UID, BorderKind.IN_PLACE_GET, 0)
     result = NodeTerminal(node_uid=_READER_UID, name="out")
     reader = NetlistInstance(
         uid=_READER_UID,
@@ -57,7 +58,9 @@ def _module() -> NetlistModule:
         kind="inplace",
         selector=None,
         frames=[frame],
-        outputs=[InPlaceBorderDrive(net=f"inplace_{_IPES_UID}.put0", value=result)],
+        outputs=[InPlaceBorderDrive(
+            net=StructureTerminal(_IPES_UID, BorderKind.IN_PLACE_PUT, 0), value=result
+        )],
     )
     return NetlistModule(vi_name="Synthetic.vi", inputs=[], outputs=[], body=[scope])
 

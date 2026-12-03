@@ -59,7 +59,6 @@ import pytest
 
 from lvkit.graph.core import InMemoryVIGraph
 from lvkit.graph.lvnet_drives import is_dead_slot
-from lvkit.graph.lvnet_grammar import lvnet_net_separator
 from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import (
@@ -81,14 +80,22 @@ from lvkit.graph.netlist_models import (
     ControlRef,
     DefaultValue,
     EtaMerge,
+    FeedbackRef,
     FrameOutputDrive,
     GammaMerge,
     InPlaceBorderDrive,
     MuMerge,
     NetlistInstanceKind,
     NodeTerminal,
+    StructureTerminal,
 )
-from lvkit.graph.netref_text import ref_bare, ref_terminal
+from lvkit.graph.netref_text import (
+    NetNames,
+    feedback_ref_text,
+    net_names,
+    node_terminal_name,
+    ref_bare,
+)
 from tests.corpus_graphs import load_corpus_vi
 from tests.lvnet_lossless import assert_lossless
 
@@ -237,6 +244,10 @@ class _IdentityCtx:
     # The labels more than one terminal has in either direction (a reference to a
     # control names it by uid then).
     shared_names: frozenset[str] = frozenset()
+    # What each module says about the structures and Feedback Nodes its
+    # references name, to write a structure border as its net text.
+    names_original: NetNames = NetNames({}, {})
+    names_rebuilt: NetNames = NetNames({}, {})
 
     def shown_uid(self, direction: str, name: str, uid: str | None) -> str | None:
         """A front-panel terminal's uid as the text keeps it."""
@@ -275,8 +286,10 @@ def _bare(ref: NetRef) -> str:
     """A reference's text for a message: a node's terminal is named by the node's
     uid, since the node may have no instance in the module."""
     if isinstance(ref, NodeTerminal):
-        return f"{ref.node_uid}.{ref_terminal(ref)}"
-    return ref_bare(ref, {}, {})
+        return f"{ref.node_uid}.{node_terminal_name(ref)}"
+    if isinstance(ref, StructureTerminal):
+        return f"{ref.structure_uid}.{ref.kind.name}{ref.ordinal}"
+    return ref_bare(ref, NetNames({}, {}))
 
 
 def _compare_net(
@@ -310,6 +323,19 @@ def _compare_net(
         return
     if a is None or b is None:
         errors.append(f"{path}: net presence mismatch: {a!r} vs {b!r}")
+        return
+    if isinstance(a, StructureTerminal) and isinstance(b, StructureTerminal):
+        # A structure's border: the same structure, border kind and ordinal.
+        if a != b:
+            errors.append(f"{path}: structure net mismatch: {a!r} vs {b!r}")
+        return
+    if isinstance(a, FeedbackRef) and isinstance(b, FeedbackRef):
+        # A Feedback Node's uid is not written; its net text (``fb<k>``) says
+        # which one it is.
+        if feedback_ref_text(a, ctx.names_original) != feedback_ref_text(
+            b, ctx.names_rebuilt
+        ):
+            errors.append(f"{path}: feedback net mismatch: {a!r} vs {b!r}")
         return
     a_bare = _bare(a)
     b_bare = _bare(b)
@@ -379,7 +405,7 @@ def _compare_net(
     # never mutating the stored field -- see its docstring), while
     # RECONSTRUCTED text captures the ALREADY-``::``-reformed form verbatim
     # -- a real difference in stored representation, not an identity bug.
-    if lvnet_net_separator(a_bare) != lvnet_net_separator(b_bare):
+    if a_bare != b_bare:
         errors.append(f"{path}: bare net-text mismatch: {a_bare!r} vs {b_bare!r}")
 
 
@@ -508,7 +534,7 @@ def _compare_scope(
         )
     else:
         for i, (ia, ib) in enumerate(zip(a.inputs, b.inputs)):
-            if lvnet_net_separator(ia.net) != lvnet_net_separator(ib.net):
+            if ia.net != ib.net:
                 errors.append(
                     f"{path}.inputs[{i}]: net mismatch: {ia.net!r} vs {ib.net!r}"
                 )
@@ -579,15 +605,15 @@ def _compare_scope(
             )
         elif isinstance(ma, InPlaceBorderDrive):
             assert isinstance(mb, InPlaceBorderDrive)
-            if lvnet_net_separator(ma.net) != lvnet_net_separator(mb.net):
+            if ma.net != mb.net:
                 errors.append(
                     f"{merge_path}: drive net mismatch: {ma.net!r} vs {mb.net!r}"
                 )
             _compare_net(ma.value, mb.value, f"{merge_path}.value", errors, ctx)
         elif isinstance(ma, FrameOutputDrive):
             assert isinstance(mb, FrameOutputDrive)
-            if (lvnet_net_separator(ma.net), ma.frame) != (
-                lvnet_net_separator(mb.net),
+            if (ma.net, ma.frame) != (
+                mb.net,
                 mb.frame,
             ):
                 errors.append(f"{merge_path}: frame output mismatch: {ma!r} vs {mb!r}")
@@ -704,6 +730,8 @@ def _assert_graph_identity(
             ).items()
             if n > 1
         ),
+        names_original=net_names(orig),
+        names_rebuilt=net_names(recon),
         shared_names=frozenset(
             name
             for name, n in Counter(

@@ -8,6 +8,7 @@ frames' bodies recursively (the parts `dataclasses.asdict` would get wrong).
 
 from __future__ import annotations
 
+from lvkit.graph.border_kind import BorderKind
 from lvkit.graph.interface_order import WiringRequirement
 from lvkit.graph.netlist import (
     BoundaryOutput,
@@ -38,6 +39,7 @@ from lvkit.graph.netlist_models import (
     FeedbackSettings,
     FunctionSettings,
     NodeTerminal,
+    StructureTerminal,
 )
 from lvkit.graph.op_walk import ComponentPort
 from lvkit.models import ClusterField, EnumValue, LVType, LVTypeKind, TunnelMode
@@ -244,7 +246,7 @@ def test_case_scope_outputs_carries_output_tunnel_shape():
         ],
         outputs=[
             GammaMerge(
-                net="case0.out0",
+                net=StructureTerminal("9", BorderKind.CASE_OUTPUT, 0),
                 selector=_ref("Sel2", "sel2"),
                 cases=[
                     GammaCase(
@@ -274,7 +276,7 @@ def test_case_scope_outputs_carries_output_tunnel_shape():
     assert len(sc["outputs"]) == 1
 
     tunnel = sc["outputs"][0]
-    assert tunnel["net"] == "case0.out0"
+    assert tunnel["net"] == "case_9.out0"
     assert tunnel["kind"] == "tunnel"
     assert tunnel["selector"]["bare"] == "sel2"
     assert len(tunnel["cases"]) == 2
@@ -301,23 +303,23 @@ def test_loop_scope_outputs_carries_shift_register_and_tunnel_shape():
         frames=[NetlistFrame(label="", value="", is_default=False, body=[])],
         outputs=[
             MuMerge(
-                net="loop0.shift0",
+                net=StructureTerminal("12", BorderKind.SHIFT_REGISTER, 0),
                 init=DefaultValue(literal="0", type_descriptor="I32"),
                 recur=_ref("Increment", "result"),
             ),
             MuMerge(
-                net="loop0.shift1",
+                net=StructureTerminal("12", BorderKind.SHIFT_REGISTER, 1),
                 init=_ref("Seed", "seed_net"),
                 recur=None,
             ),
             EtaMerge(
-                net="loop0.out0",
+                net=StructureTerminal("12", BorderKind.LOOP_OUTPUT, 0),
                 mode=TunnelMode.INDEXING,
                 conditional=False,
                 value=_ref("Accumulate", "result"),
             ),
             EtaMerge(
-                net="loop0.out1",
+                net=StructureTerminal("12", BorderKind.LOOP_OUTPUT, 1),
                 mode=TunnelMode.LAST_VALUE,
                 conditional=True,
                 value=_ref("Accumulate", "result"),
@@ -339,7 +341,7 @@ def test_loop_scope_outputs_carries_shift_register_and_tunnel_shape():
     assert len(sc["outputs"]) == 4
 
     sr0 = sc["outputs"][0]
-    assert sr0["net"] == "loop0.shift0"
+    assert sr0["net"] == "loop_12.shift0"
     assert sr0["kind"] == "shift_register"
     assert sr0["initial_value"] == {"kind": "default", "type": "I32", "literal": "0"}
     assert sr0["next_value"]["bare"] == "result"
@@ -354,7 +356,7 @@ def test_loop_scope_outputs_carries_shift_register_and_tunnel_shape():
     assert sr1["next_value"] is None
 
     out0 = sc["outputs"][2]
-    assert out0["net"] == "loop0.out0"
+    assert out0["net"] == "loop_12.out0"
     assert out0["kind"] == "tunnel"
     assert out0["mode"] == "indexing"
     assert out0["conditional"] is False

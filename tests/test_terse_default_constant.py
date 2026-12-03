@@ -7,7 +7,6 @@ diagram per case."""
 from __future__ import annotations
 
 import json
-import re
 from dataclasses import fields, is_dataclass
 from pathlib import Path
 
@@ -22,7 +21,7 @@ from lvkit.graph.netlist_models import (
     DefaultValue,
     NetlistModule,
     NodeTerminal,
-    StructureNet,
+    StructureTerminal,
     UnresolvedRef,
 )
 from tests.error_diagrams import (  # noqa: F401
@@ -45,9 +44,6 @@ DEFAULT_PAIR = "0000000000000000"
 FILLED_PAIR = "0000000500000000"
 FILLED_TEXT = "000000000000000141"
 FULL_PAIR = "{'code': 0, 'source': ''}"
-_STRUCTURE_NET = re.compile(
-    r"^(?:(?:case|loop|sequence|disabled|event|inplace)_\d+[.:]|fb\d+$)"
-)
 
 
 def _vi(type_desc: str, hex_value: str, *, label: str | None = None) -> Vi:
@@ -68,9 +64,9 @@ def _drive_kinds(node: object, path: str = "") -> list[tuple[str, str]]:
         return [(path, "control")]
     if isinstance(node, NodeTerminal | UnresolvedRef):
         return [(path, "net")]
-    if isinstance(node, StructureNet) and _STRUCTURE_NET.match(node.text):
+    if isinstance(node, StructureTerminal):
         return [(path, "structure net")]
-    if isinstance(node, StructureNet | ConstantRef):
+    if isinstance(node, ConstantRef):
         return [(path, "constant")]
     if isinstance(node, list | tuple):
         return [

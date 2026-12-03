@@ -9,12 +9,10 @@ structure family's share, in the order the structure's builder makes it.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 
 from ..models import DisableStructureKind, LVType
-from .lvnet_drives import tunnel_name
 from .lvnet_grammar import (
     _LVNET_SEQUENCE_LOCAL_UNREADABLE,
     _LVNET_UNWIRED,
@@ -33,6 +31,7 @@ from .lvnet_reconstruct_common import (
     LvnetReconstructError,
     parse_source_token,
     require_netref,
+    structure_terminal,
 )
 from .netlist_models import (
     FrameOutputDrive,
@@ -43,12 +42,13 @@ from .netlist_models import (
     SequenceLocalDrive,
     SequenceLocalUnreadable,
     StructureInput,
+    StructureTerminal,
     TunnelType,
 )
+from .netref_text import terminal_word_of
 
 Registry = dict[str, HandleTarget]
 FrameDrive = SequenceLocalDrive | SequenceLocalUnreadable | FrameOutputDrive
-_TRAILING_NUMBER_RE = re.compile(r"(\d+)$")
 
 
 def declared_tunnel_types(
@@ -70,11 +70,13 @@ def with_declared_types(
     """``outputs`` and ``inputs`` with the type their tunnel is declared with. A
     tunnel the text drives but does not declare is an error."""
 
-    def declared_type(direction: str, net: str) -> TunnelType:
-        key = (direction, tunnel_name(net))
+    def declared_type(direction: str, net: StructureTerminal) -> TunnelType:
+        name = terminal_word_of(net)
+        key = (direction, name)
         if key not in declared:
             raise LvnetReconstructError(
-                f"the {direction} tunnel {net!r} is not declared under its "
+                f"the {direction} tunnel {name!r} of structure "
+                f"{net.structure_uid!r} is not declared under its "
                 f"structure's header (§8)"
             )
         return declared[key]
@@ -82,13 +84,13 @@ def with_declared_types(
     typed: list[ScopeOutput] = [
         replace(o, tunnel_type=declared_type("out", o.net))
         if isinstance(o, GammaMerge | FrameOutputDrive)
-        and _TUNNEL_OUTPUT_NAME_RE.match(tunnel_name(o.net))
+        and _TUNNEL_OUTPUT_NAME_RE.match(terminal_word_of(o.net))
         else o
         for o in outputs
     ]
     return typed, [
         replace(i, tunnel_type=declared_type("in", i.net))
-        if _TUNNEL_INPUT_NAME_RE.match(tunnel_name(i.net))
+        if _TUNNEL_INPUT_NAME_RE.match(terminal_word_of(i.net))
         else i
         for i in inputs
     ]
@@ -98,7 +100,7 @@ def structure_input(drive: ParsedDrive, registry: Registry) -> StructureInput:
     """A structure's opening ``<kind>_<uid>::in<K>`` / ``::timeout`` /
     ``::dynamic`` line."""
     return StructureInput(
-        net=drive.net,
+        net=structure_terminal(drive.net),
         value=require_netref(parse_source_token(drive.source, registry)),
     )
 
@@ -115,7 +117,7 @@ def _frame_output_drive(
     drive: ParsedDrive, frame: str, position: int, registry: Registry
 ) -> FrameOutputDrive:
     return FrameOutputDrive(
-        net=drive.net,
+        net=structure_terminal(drive.net),
         frame=frame,
         value=require_netref(parse_source_token(drive.source, registry)),
         position=position,
@@ -128,10 +130,9 @@ def _in_tunnel_order(drives: Sequence[FrameDrive]) -> list[ScopeOutput]:
     then by frame position. The text lists them frame by frame."""
 
     def key(drive: FrameDrive) -> tuple[int, int, int]:
-        m = _TRAILING_NUMBER_RE.search(drive.net)
         return (
             int(isinstance(drive, FrameOutputDrive)),
-            int(m.group(1)) if m else 0,
+            drive.net.ordinal or 0,
             drive.position,
         )
 
@@ -160,13 +161,16 @@ def sequence_outputs(
             if reason is not None:
                 drives.append(
                     SequenceLocalUnreadable(
-                        net=d.net, frame=value, reason=reason, position=position
+                        net=structure_terminal(d.net),
+                        frame=value,
+                        reason=reason,
+                        position=position,
                     )
                 )
             elif d.kind is DriveKind.SEQUENCE_LOCAL:
                 drives.append(
                     SequenceLocalDrive(
-                        net=d.net,
+                        net=structure_terminal(d.net),
                         frame=value,
                         value=require_netref(parse_source_token(d.source, registry)),
                         position=position,
@@ -182,10 +186,10 @@ def case_outputs(
 ) -> list[ScopeOutput]:
     """A Case structure's output tunnels: one ``GammaMerge`` per net, with the
     source each frame (keyed by ``keys``) drives onto it."""
-    cases_by_net: dict[str, list[GammaCase]] = {}
+    cases_by_net: dict[StructureTerminal, list[GammaCase]] = {}
     for position, (frame, key) in enumerate(zip(frames, keys, strict=True)):
         for d in frame.drives:
-            cases_by_net.setdefault(d.net, []).append(
+            cases_by_net.setdefault(structure_terminal(d.net), []).append(
                 GammaCase(
                     frame_key=key,
                     source=parse_source_token(d.source, registry),

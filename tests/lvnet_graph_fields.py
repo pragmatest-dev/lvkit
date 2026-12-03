@@ -464,8 +464,8 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         write_terminal=carried("SequenceLocalDrive.value", f"{_BUILD}:2014-2025"),
         write_frame=carried("SequenceLocalDrive.frame", f"{_BUILD}:2014-2025"),
         read_terminals=carried(
-            "StructureNet.text",
-            f"{_BUILD}:703-724,989-992",
+            "StructureTerminal.ordinal",
+            f"{_BUILD}:935-945",
             "a reading terminal resolves to the net sequence_<uid>.local<K>",
         ),
         unreadable=carried("SequenceLocalUnreadable.reason", f"{_BUILD}:2004-2012"),

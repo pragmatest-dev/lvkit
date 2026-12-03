@@ -44,28 +44,22 @@ derivation) and §10 (types) for the grammar this reverses, and
   uid the original graph carried, not a fresh mint.
 - **Structural nets** (``case_UID::outK``, ``loop_UID::shiftK``,
   ``loop_UID::outK``, ``sequence_UID::outK``, ``disabled_UID::outK``,
-  ``event_UID::outK``, ``fbK``): kept EXACTLY as captured from the text
-  (``::`` and all) -- ``netlist._lvnet_net_separator`` is a no-op on a
-  string that already contains ``::`` (its regex only rewrites a literal
-  ``.`` separator), so round-tripping the already-final text through
-  unchanged reproduces it byte-for-byte with no ``.``/``::`` bookkeeping
-  needed on this side.
+  ``event_UID::outK``, ``fbK``): read into a ``StructureTerminal`` (the
+  structure's uid, the kind of border and its ordinal); a Feedback Node's
+  ``fbK`` is its handle, resolved through ``HandleTarget.is_feedback``.
 - **Structure identity** (Phase 4, the graph-IDENTITY round-trip gate,
   stronger still than Phase 3's byte-identity re-render): a case/loop/
   sequence/disabled/event structure's own real BD ``uid``
   (``NetlistScope.uid``) is recovered from its header's own OPTIONAL
   trailing ``(id <uid>)`` annotation (``ParsedScope.uid``, set by
-  ``lvnet_parse._split_scope_header_id``) -- preferred over the OLDER
-  net-derived recovery (``_structure_uid_from_net``, which now works for
-  any structure kind that drives an output tunnel/shift register --
-  ``netlist_build._frame_net_name_gn`` extended the same ``<kind>_<uid>.
-  outK`` scheme case/loop use for sequence/disabled/event's own
-  output tunnels -- but still nothing for a structure that drives NO such
-  output at all) in every ``_reconstruct_*_scope`` branch below. This
-  closes a real gap verified against the corpus: WITHOUT the header
-  annotation, a case/loop with no such output net, and a sequence/disabled/
-  event structure that likewise drives no output tunnel, reconstructed with
-  a freshly-minted uid instead of the original's.
+  ``lvnet_parse._split_scope_header_id``) -- preferred over the uid its
+  first output net names (``_first_structure_uid``; a structure that drives
+  NO output tunnel or shift register has no such net) in every
+  ``_reconstruct_*_scope`` branch below. This closes a real gap verified
+  against the corpus: WITHOUT the header annotation, a case/loop with no such
+  output net, and a sequence/disabled/event structure that likewise drives no
+  output tunnel, reconstructed with a freshly-minted uid instead of the
+  original's.
 - **Types**: a real ``LVType`` is reconstructed for a terminal's type text
   ONLY when doing so is both possible (the text is a bare name resolvable
   through the ``types :`` footnote, an array/refnum wrapper around one, or an
@@ -104,7 +98,6 @@ from .lvnet_grammar import (
     _LVNET_LOOP_CONDITION_TERMINAL,
     _LVNET_RING_OPEN,
     _LVNET_SCRIPT_KINDS,
-    _LVNET_TERMINAL_SEP,
     _LVNET_TUNNEL_MODE_WORD,
     _LVNET_TYPE_SEP,
     _LVNET_UNWIRED_KEYWORD,
@@ -145,6 +138,7 @@ from .lvnet_reconstruct_common import (
     parse_source_token,
     referenced_terminals,
     require_netref,
+    structure_terminal,
 )
 from .lvnet_reconstruct_front_panel import (
     check_control_reads,
@@ -191,6 +185,8 @@ from .netlist_models import (
     ForLoopSettings,
     NetlistControlRead,
     NetlistIndicatorDrive,
+    ScopeOutput,
+    StructureInput,
     TunnelType,
     WhileLoopSettings,
 )
@@ -297,7 +293,13 @@ def _index_handles(
             base, uid = _handle_base_and_suffix(item.handle)
             registry[item.handle] = HandleTarget(name=base, uid=uid, is_constant=True)
         elif isinstance(item, ParsedFeedback):
-            pass  # referenced by its own bare `fbK` net text, never a handle
+            # Its handle is its own `fbK` net; the text writes no uid for it.
+            registry[item.net] = HandleTarget(
+                name=item.net,
+                uid=f"fb_{item.net}",
+                is_constant=False,
+                is_feedback=True,
+            )
         elif isinstance(item, ParsedScope):
             if item.kind == "case" or item.kind in _FRAME_ONLY_SCOPE_KINDS:
                 for frame in item.frames:
@@ -776,7 +778,7 @@ def _uninitialized_register() -> DefaultValue:
 
 
 def _reconstruct_feedback(
-    item: ParsedFeedback, registry: dict[str, HandleTarget], fresh_uid: _UidSource
+    item: ParsedFeedback, registry: dict[str, HandleTarget]
 ) -> NetlistFeedback:
     init = (
         _uninitialized_register()
@@ -789,7 +791,7 @@ def _reconstruct_feedback(
         else None
     )
     return NetlistFeedback(
-        uid=fresh_uid.next(f"fb_{item.net}"),
+        uid=registry[item.net].uid,
         net=item.net,
         init=init,
         recur=recur,
@@ -823,7 +825,7 @@ def _reconstruct_shift_register(
         else None
     )
     return MuMerge(
-        net=sr.net,
+        net=structure_terminal(sr.net),
         init=init,
         recur=recur,
         tunnel_type=_declared_type(sr.type, types_dict, memo),
@@ -851,34 +853,13 @@ def _reconstruct_tunnel(
         else None
     )
     return EtaMerge(
-        net=t.net,
+        net=structure_terminal(t.net),
         mode=mode,
         conditional=conditional,
         value=value,
         condition=condition,
         tunnel_type=_declared_type(t.type, types_dict, memo),
     )
-
-
-def _structure_uid_from_net(net: str) -> str | None:
-    """Recover a structure's own real BD uid from one of its
-    ``case_UID::outK``/``loop_UID::shiftK``/``loop_UID::outK``/
-    ``sequence_UID::outK``/``disabled_UID::outK``/``event_UID::outK``
-    structural net strings (the ``_render_lvnet_source``/
-    ``_lvnet_net_separator``-reformed text ``_reconstruct_scope`` already has
-    in hand, unchanged -- see the module docstring's "Structural nets" note).
-    Generic over the prefix -- it splits on the first ``_`` and takes
-    whatever digit run follows, so a new structure-net prefix needs no
-    change here. Returns ``None`` for a structure with NO such net anywhere
-    in the text. A structure that drives no output tunnel/shift register at
-    all is identified by the header's own ``(id <uid>)`` annotation
-    (``ParsedScope.uid``, preferred by every ``_reconstruct_*_scope`` branch
-    below); this function is the fallback for text without that annotation."""
-    _, sep, rest = net.partition("_")
-    if not sep:
-        return None
-    uid, _, _ = rest.partition(_LVNET_TERMINAL_SEP)
-    return uid if uid.isdigit() else None
 
 
 def _reconstruct_scope_untyped(
@@ -974,7 +955,7 @@ def _reconstruct_scope_untyped(
             for f, v in zip(item.frames, values, strict=True)
         ]
         outputs = sequence_outputs(item.frames, values, registry)
-        sequence_uid = item.uid or _first_structure_uid(outputs)
+        sequence_uid = item.uid or _first_structure_uid([*outputs, *inputs])
         return NetlistScope(
             uid=sequence_uid
             if sequence_uid is not None
@@ -1001,17 +982,21 @@ def _reconstruct_scope_untyped(
             )
             for f, label in zip(item.frames, labels, strict=True)
         ]
+        disabled_outputs = case_outputs(
+            item.frames,
+            ["default" if f.is_default else f.label for f in frames],
+            registry,
+        )
+        disabled_uid = item.uid or _first_structure_uid([*disabled_outputs, *inputs])
         return NetlistScope(
-            uid=item.uid if item.uid is not None else fresh_uid.next("disabled"),
+            uid=disabled_uid
+            if disabled_uid is not None
+            else fresh_uid.next("disabled"),
             kind="disabled",
             selector=None,
             frames=frames,
             disable_kind=disable_kind,
-            outputs=case_outputs(
-                item.frames,
-                ["default" if f.is_default else f.label for f in frames],
-                registry,
-            ),
+            outputs=disabled_outputs,
             inputs=inputs,
         )
 
@@ -1023,12 +1008,14 @@ def _reconstruct_scope_untyped(
             )
             for f, label in zip(item.frames, labels, strict=True)
         ]
+        event_outs = event_outputs(item.frames, labels, registry)
+        event_uid = item.uid or _first_structure_uid([*event_outs, *inputs])
         return NetlistScope(
-            uid=item.uid if item.uid is not None else fresh_uid.next("event"),
+            uid=event_uid if event_uid is not None else fresh_uid.next("event"),
             kind="event",
             selector=None,
             frames=frames,
-            outputs=event_outputs(item.frames, labels, registry),
+            outputs=event_outs,
             inputs=inputs,
         )
 
@@ -1043,7 +1030,7 @@ def _reconstruct_scope_untyped(
         )
         border_drives = [
             InPlaceBorderDrive(
-                net=d.net,
+                net=structure_terminal(d.net),
                 value=require_netref(parse_source_token(d.source, registry)),
             )
             for d in item.drives
@@ -1085,14 +1072,13 @@ def _sequence_frame_value(label: str) -> str:
     return label
 
 
-def _first_structure_uid(nets: Sequence[object]) -> str | None:
-    """The structure uid the first net with one spells (a defensive fallback for
-    text that predates the header's ``(id <uid>)``)."""
-    for entry in nets:
-        net = getattr(entry, "net", None)
-        if isinstance(net, str) and (uid := _structure_uid_from_net(net)) is not None:
-            return uid
-    return None
+def _first_structure_uid(
+    nets: Sequence[ScopeOutput | StructureInput],
+) -> str | None:
+    """The structure uid the first of a structure's own nets names: terse text
+    writes no ``(id <uid>)`` on the header, but every net of the structure
+    (``event_<uid>::out0``, ``sequence_<uid>::in1``) spells it."""
+    return nets[0].net.structure_uid if nets else None
 
 
 def _check_terminal_line_order(items: tuple[ParsedBodyItem, ...]) -> None:
@@ -1139,7 +1125,7 @@ def _reconstruct_items(
         elif isinstance(item, ParsedConstant):
             out.append(_reconstruct_constant(item, registry, types_dict, memo))
         elif isinstance(item, ParsedFeedback):
-            out.append(_reconstruct_feedback(item, registry, fresh_uid))
+            out.append(_reconstruct_feedback(item, registry))
         elif isinstance(item, ParsedScope):
             out.append(_reconstruct_scope(item, registry, types_dict, memo, fresh_uid))
         elif isinstance(item, ParsedIndicatorDrive):

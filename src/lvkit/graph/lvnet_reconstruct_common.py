@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from ..models import LVType, ScalarValue
 from ..path_value import is_path_text
+from .border_kind import parse_terminal_word
 from .lvnet_grammar import (
     _LVNET_DEFAULT_CONSTRUCTOR_SUFFIX,
     _LVNET_NUMBER_ITEM_RE,
@@ -19,6 +20,7 @@ from .lvnet_grammar import (
     split_id_suffix,
 )
 from .lvnet_parse import (
+    DRIVE_NET_RE,
     ParsedBodyItem,
     ParsedFeedback,
     ParsedGlobalVariable,
@@ -35,12 +37,13 @@ from .netlist_models import (
     ConstantRef,
     ControlRef,
     DefaultValue,
+    FeedbackRef,
     NetRef,
     NodeTerminal,
-    StructureNet,
+    StructureTerminal,
     UnresolvedRef,
 )
-from .netref_text import ref_terminal
+from .netref_text import node_terminal_name
 
 
 class LvnetReconstructError(ValueError):
@@ -71,6 +74,25 @@ class HandleTarget:
     is_constant: bool
     # A front-panel control's quoted name (see ``reconstruct_module``).
     is_boundary: bool = False
+    # A Feedback Node: its handle is its own net (``fb<k>``) and ``uid`` is the
+    # uid its references name.
+    is_feedback: bool = False
+
+
+def structure_terminal(text: str) -> StructureTerminal:
+    """The reference a structure net's text names (``case_7::out0``,
+    ``loop_3::shift0``): the reverse of ``structure_terminal_text``. A Feedback
+    Node's ``fb<k>`` is named by its handle, not read here."""
+    m = DRIVE_NET_RE.match(text)
+    parsed = parse_terminal_word(m["terminal"], m["word"]) if m is not None else None
+    if m is None or parsed is None:
+        raise LvnetReconstructError(
+            f"{text!r} is not a structure's net: expected <structure>_<uid>"
+            f"{_LVNET_TERMINAL_SEP}<out<K> | shift<K> | i | local<K> | get<K> | "
+            f"put<K> | in<K> | timeout | dynamic>"
+        )
+    kind, ordinal = parsed
+    return StructureTerminal(m["uid"], kind, ordinal)
 
 
 def parse_lvnet_literal(token: str) -> ScalarValue:
@@ -219,7 +241,7 @@ def parse_source_token(
             return node_terminal(target.uid, terminal)
         if _LVNET_STRUCTURE_NET_TEXT_RE.match(text):
             # A structure-scoped net (`case_UID::outK`, `loop_UID::shiftK`, ...).
-            return StructureNet(text)
+            return structure_terminal(text)
         # A producer the diagram does not name (a wire from a node that is not
         # there): the model keeps it as `<node>.<terminal>`.
         return UnresolvedRef(node_name=handle_part, terminal=terminal)
@@ -233,9 +255,10 @@ def parse_source_token(
         )
     if target is not None and target.is_boundary:
         return _control_ref(target, None)
+    if target is not None and target.is_feedback:
+        return FeedbackRef(target.uid)
     if _LVNET_STRUCTURE_NET_TEXT_RE.match(text):
-        # A feedback node's net (`fbK`).
-        return StructureNet(text)
+        raise LvnetReconstructError(f"{text!r} names no Feedback Node")
     # A value the grammar has no literal form for (a cluster or array shown as
     # text): the constant's text.
     return _literal_ref(text)
@@ -298,7 +321,7 @@ def referenced_terminals(
     for text in sources:
         ref = parse_source_token(text, registry)
         if isinstance(ref, NodeTerminal):
-            found.add((ref.node_uid, ref_terminal(ref)))
+            found.add((ref.node_uid, node_terminal_name(ref)))
     return found
 
 

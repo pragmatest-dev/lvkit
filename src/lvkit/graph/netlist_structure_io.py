@@ -21,12 +21,14 @@ from ..parser.constants import (
     TUNNEL_CLASS_LEFT_SR,
     TUNNEL_CLASS_LMAX,
 )
+from .border_kind import BorderKind
 from .core import uid_of
 from .models import (
     AnyGraphNode,
     CaseStructureNode,
     DisableStructureNode,
     EventStructureNode,
+    InPlaceNode,
     LoopNode,
     SequenceNode,
 )
@@ -39,6 +41,7 @@ from .netlist_models import (
     NetRef,
     ScopeOutput,
     StructureInput,
+    StructureTerminal,
     TunnelType,
 )
 from .operations import frame_key
@@ -53,7 +56,15 @@ STRUCTURE_NET_PREFIX: dict[type, str] = {
     **FRAME_ONLY_NET_PREFIX,
     CaseStructureNode: "case",
     LoopNode: "loop",
+    InPlaceNode: "inplace",
 }
+STRUCTURE_NET_WORDS = frozenset(STRUCTURE_NET_PREFIX.values())
+
+
+def net_word(scope_kind: str) -> str:
+    """The net-vocabulary word of a ``NetlistScope`` of ``scope_kind``: a For Loop
+    and a While Loop are both ``loop``, every other kind is its own word."""
+    return "loop" if scope_kind in ("for", "while") else scope_kind
 
 # Tunnel classes that are not plain input tunnels: a loop's shift register and
 # count, a Feedback Node initializer, an Event Structure's timeout and dynamic
@@ -154,7 +165,6 @@ def build_structure_inputs(
     hands a value from one frame to the next is not an input: it is wired from the
     structure's own output (`out<K>`), which the producing frame writes and later
     frames read."""
-    prefix = STRUCTURE_NET_PREFIX[type(node)]
     uid = uid_of(node.id)
     inputs: list[StructureInput] = []
     for k, outer in enumerate(_input_tunnel_outers(node)):
@@ -164,7 +174,7 @@ def build_structure_inputs(
         if value is not None and wires.source_node(outer.id) != node.id:
             inputs.append(
                 StructureInput(
-                    net=f"{prefix}_{uid}.in{k}",
+                    net=StructureTerminal(uid, BorderKind.STRUCTURE_INPUT, k),
                     value=value,
                     tunnel_type=tunnel_type_of(
                         outer, *inner_faces(node, outer)
@@ -172,14 +182,14 @@ def build_structure_inputs(
                 )
             )
     if isinstance(node, EventStructureNode):
-        for tunnel_class, name in (
-            (TUNNEL_CLASS_EVENT_TIMEOUT, "timeout"),
-            (TUNNEL_CLASS_EVENT_DYNAMIC, "dynamic"),
+        for tunnel_class, kind in (
+            (TUNNEL_CLASS_EVENT_TIMEOUT, BorderKind.EVENT_TIMEOUT),
+            (TUNNEL_CLASS_EVENT_DYNAMIC, BorderKind.EVENT_DYNAMIC),
         ):
             for outer in _event_outers(node, tunnel_class, "input"):
                 value = wires.wire(outer.id)
                 if value is not None:
-                    net = f"event_{uid}.{name}"
+                    net = StructureTerminal(uid, kind, None)
                     inputs.append(StructureInput(net=net, value=value))
     return inputs
 
@@ -203,7 +213,6 @@ def build_frame_output_drives(
 ) -> list[FrameOutputDrive]:
     """For each output tunnel of a Sequence, the value each frame that WIRES it
     passes out (no line for a frame that leaves it unwired: every frame runs)."""
-    prefix = STRUCTURE_NET_PREFIX[type(node)]
     uid = uid_of(node.id)
     drives: list[FrameOutputDrive] = []
     for k, outer in enumerate(frame_output_tunnel_outers(node)):
@@ -213,7 +222,7 @@ def build_frame_output_drives(
             if value is not None:
                 drives.append(
                     FrameOutputDrive(
-                        net=f"{prefix}_{uid}.out{k}",
+                        net=StructureTerminal(uid, BorderKind.FRAME_OUTPUT, k),
                         frame=frame.value,
                         value=value,
                         position=i,
@@ -230,7 +239,6 @@ def build_gamma_outputs(
     or Disable structure): each frame drives its tunnel like a case frame, and an
     unwired frame takes the type default. The text keys the frame that is the
     structure's default as ``default``."""
-    prefix = STRUCTURE_NET_PREFIX[type(node)]
     uid = uid_of(node.id)
     outputs: list[ScopeOutput] = []
     for k, outer in enumerate(frame_output_tunnel_outers(node)):
@@ -244,7 +252,7 @@ def build_gamma_outputs(
             cases.append(GammaCase(frame_key=key, source=source, position=i))
         outputs.append(
             GammaMerge(
-                net=f"{prefix}_{uid}.out{k}",
+                net=StructureTerminal(uid, BorderKind.FRAME_OUTPUT, k),
                 selector=None,
                 cases=cases,
                 tunnel_type=tunnel_type_of(outer, *inner_faces(node, outer)),
@@ -269,7 +277,7 @@ def build_event_outputs(
             if value is not None:
                 outputs.append(
                     FrameOutputDrive(
-                        net=f"event_{uid}.dynamic",
+                        net=StructureTerminal(uid, BorderKind.EVENT_DYNAMIC, None),
                         frame=frame.value,
                         value=value,
                         position=i,

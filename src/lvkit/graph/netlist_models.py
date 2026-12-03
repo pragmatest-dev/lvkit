@@ -19,6 +19,7 @@ from ..models import (
     ScalarValue,
     TunnelMode,
 )
+from .border_kind import BorderKind
 from .interface_order import WiringRequirement
 from .models import VIHealth, VIProperties
 from .node_kinds import NodeType
@@ -45,12 +46,26 @@ class NodeTerminal:
 
 
 @dataclass(frozen=True)
-class StructureNet:
-    """A wire whose source is a structure's own terminal or a feedback node:
-    ``text`` is the net's name (``case_<uid>.out<k>``, ``loop_<uid>.shift<k>``,
-    ``inplace_<uid>.get<k>``, ``fb<k>``, ...)."""
+class StructureTerminal:
+    """A wire whose source is a structure's own border: ``structure_uid`` is the
+    structure's own uid (``NetlistScope.uid``), ``kind`` which border it is and
+    ``ordinal``
+    the border's number among its kind (``None`` for a kind that has one only).
+    The structure's word (``case``, ``loop``, ...) and the text are computed by
+    ``netref_text``."""
 
-    text: str
+    structure_uid: str
+    kind: BorderKind
+    ordinal: int | None
+
+
+@dataclass(frozen=True)
+class FeedbackRef:
+    """A wire whose source is a Feedback Node's output: ``feedback_uid`` is the
+    node's own uid (``NetlistFeedback.uid``). The text is the node's net
+    (``fb<k>``), computed by ``netref_text``."""
+
+    feedback_uid: str
 
 
 @dataclass(frozen=True)
@@ -88,7 +103,14 @@ class UnresolvedRef:
 
 
 # One net reference: the closed set of things a wire's source can be.
-NetRef = NodeTerminal | StructureNet | ControlRef | ConstantRef | UnresolvedRef
+NetRef = (
+    NodeTerminal
+    | StructureTerminal
+    | FeedbackRef
+    | ControlRef
+    | ConstantRef
+    | UnresolvedRef
+)
 
 
 @dataclass(frozen=True)
@@ -528,12 +550,11 @@ class GammaMerge:
     hop-through producer (netlist.py's finding #1: which frame actually
     supplies the value is selector-dependent at runtime, so a case output
     tunnel is a genuine multi-producer merge, not a single wire). ``net`` is
-    the SAME string a downstream consumer's ``NetlistTerminalBinding``/
-    ``BoundaryOutput`` resolves to via ``_resolve_source_gn`` -- see
-    ``_gamma_net_name_gn``, the one place that name is assembled.
+    the SAME reference a downstream consumer's ``NetlistTerminalBinding``/
+    ``BoundaryOutput`` resolves to via ``_resolve_source_gn``.
     """
 
-    net: str
+    net: StructureTerminal
     selector: NetRef | None
     cases: list[GammaCase]
     tunnel_type: TunnelType = TunnelType()
@@ -545,7 +566,7 @@ class MuMerge:
     named net (``loop{id}.shift{k}``) carrying the recurrence across
     iterations -- ``init`` (the value before the first iteration) and
     ``recur`` (the value fed back for the NEXT iteration). ``net`` is the
-    SAME string a downstream reference resolves to via ``_resolve_source_gn``
+    SAME reference a downstream reference resolves to via ``_resolve_source_gn``
     -- a node INSIDE the loop reading the LEFT (``lSR``) terminal, or --
     rarer -- a consumer OUTSIDE the loop reading the RIGHT (``rSR``)
     terminal directly (see ``_is_mu_shift_register_read_gn``).
@@ -561,7 +582,7 @@ class MuMerge:
     so it is never defaulted the way ``init`` is.
     """
 
-    net: str
+    net: StructureTerminal
     init: NetRef | DefaultValue
     recur: NetRef | None
     tunnel_type: TunnelType = TunnelType()
@@ -590,7 +611,7 @@ class EtaMerge:
     the rare unwired/broken-wire case, never omitted.
     """
 
-    net: str
+    net: StructureTerminal
     mode: TunnelMode | None
     conditional: bool  # LabVIEW's Conditional modifier, orthogonal to mode
     value: NetRef | DefaultValue
@@ -610,7 +631,7 @@ class InPlaceBorderDrive:
     _inplace_border_read_net_gn`` / ``_build_inplace_border_drives_gn``).
     """
 
-    net: str
+    net: StructureTerminal
     value: NetRef
 
 
@@ -620,10 +641,10 @@ class SequenceLocalDrive:
     named net (``sequence_<uid>.local<K>``, ``K`` the local's position in the
     structure's list) driven by ``value`` inside frame ``frame`` (the frame's
     ``NetlistFrame.value``). A reader in a later frame references the same
-    net (see ``netlist_build._sequence_local_net_name_gn``). ``position`` is
+    net, a ``StructureTerminal`` of kind ``SEQUENCE_LOCAL``. ``position`` is
     that frame's place in the scope's ``frames``."""
 
-    net: str
+    net: StructureTerminal
     frame: str
     value: NetRef
     position: int
@@ -637,7 +658,7 @@ class SequenceLocalUnreadable:
     reference the net. ``position`` is that frame's place in the scope's
     ``frames``."""
 
-    net: str
+    net: StructureTerminal
     frame: str
     reason: str
     position: int
@@ -653,7 +674,7 @@ class FrameOutputDrive:
     that frame's place in the scope's ``frames``: it, not ``frame``, says which
     frame drives the net, since two frames can carry one value."""
 
-    net: str
+    net: StructureTerminal
     frame: str
     value: NetRef
     position: int
@@ -668,7 +689,7 @@ class StructureInput:
     (``event_<uid>.timeout``) and the wire into the left terminal of its dynamic
     pair (``event_<uid>.dynamic``)."""
 
-    net: str
+    net: StructureTerminal
     value: NetRef
     tunnel_type: TunnelType = TunnelType()
 
