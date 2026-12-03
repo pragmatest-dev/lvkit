@@ -111,13 +111,6 @@ def _intersect(a: Rect, b: Rect) -> Rect | None:
     return (x1, y1, x2, y2) if x1 <= x2 and y1 <= y2 else None
 
 
-def _starts_hidden(obj: ParsedFPObject) -> bool:
-    """Whether ``obj``'s own hidden bit is set."""
-    if isinstance(obj, (ParsedFPLabel, ParsedFPDecoration)):
-        return obj.hidden
-    return obj.starts_hidden
-
-
 def _tab_extent(ctrl: ParsedFPControl, rect: Rect) -> Rect | None:
     """The rect a tab control paints in: its box and its tab row, which can lie
     outside the box. None for any other control."""
@@ -199,7 +192,7 @@ class _Placer:
         container starts hidden."""
         for obj in reversed(objects):
             rect = _shifted(obj.bounds, shift)
-            hide = hidden or _starts_hidden(obj)
+            hide = hidden or obj.starts_hidden
             if isinstance(obj, ParsedFPGrouper):
                 self._place_objects(
                     obj.objects, self._inner_shift(rect, shift), clip, path, hide

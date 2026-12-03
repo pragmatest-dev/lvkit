@@ -217,7 +217,7 @@ class _ObjectReader:
             text=clean_labview_string(elem.findtext("textRec/text")),
             fg_color=heap_color(elem.findtext("fgColor")),
             bg_color=heap_color(elem.findtext("bgColor")),
-            hidden=bool(_int(elem.findtext("objFlags")) & FP_HIDDEN),
+            starts_hidden=bool(_int(elem.findtext("objFlags")) & FP_HIDDEN),
             font_runs=runs,
             font=font_of_run(self._fonts, runs[0]) if runs else None,
         )
@@ -235,7 +235,7 @@ class _ObjectReader:
             image_res_id=image_res_id,
             fg_color=heap_color(elem.findtext("fgColor")),
             bg_color=heap_color(elem.findtext("bgColor")),
-            hidden=bool(_int(elem.findtext("objFlags")) & FP_HIDDEN),
+            starts_hidden=bool(_int(elem.findtext("objFlags")) & FP_HIDDEN),
         )
 
     def _read_grouper(

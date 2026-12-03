@@ -145,7 +145,7 @@ def test_a_free_label_is_drawn_in_its_runs_font() -> None:
         text="Heading",
         fg_color=None,
         bg_color=None,
-        hidden=False,
+        starts_hidden=False,
         font_runs=[ParsedFPFontRun(0, 4, "#FFFFFF")],
         font=_table()[4],
     )

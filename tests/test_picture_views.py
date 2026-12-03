@@ -151,6 +151,14 @@ def test_the_combined_svg_has_no_tab_strip_in_its_markup_but_a_script() -> None:
     assert "root.__lvInit" in svg
 
 
+def test_the_combined_svg_strip_takes_its_colours_from_the_theme_variables() -> None:
+    svg = render_combined_svg(_inner(300, 200), _inner(120, 90), title="T")
+    assert "fill:var(--lv-loop-term," in svg
+    assert "fill:var(--lv-canvas," in svg
+    assert "fill:var(--lv-text," in svg
+    assert re.search(r'"#[0-9a-fA-F]{6}"', svg) is None
+
+
 def test_the_tabbed_page_holds_both_pictures_and_the_tab_buttons() -> None:
     page = build_tabbed_viewer(_inner(300, 200), _inner(120, 90), title="Name")
     assert page.startswith("<!doctype html>\n<meta charset='utf-8'>\n")

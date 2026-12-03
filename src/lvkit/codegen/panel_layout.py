@@ -57,7 +57,7 @@ def _moved(bounds: Rect, by: tuple[int, int]) -> Rect:
 
 
 def _decoration(obj: ParsedFPDecoration | ParsedFPLabel, by: tuple[int, int]) -> Any:
-    return ("d", *_moved(obj.bounds, by), obj.hidden)
+    return ("d", *_moved(obj.bounds, by), obj.starts_hidden)
 
 
 class _Items:

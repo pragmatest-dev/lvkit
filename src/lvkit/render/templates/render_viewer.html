@@ -200,7 +200,7 @@ function fit(){
   const r=fitRectOf(svg);
   if(r){ fitRect(r); return; }
   setZoom(fitBothZoom()); stage.scrollLeft=0; stage.scrollTop=0;
-}  // whole diagram in view -- width-fit for a wide one, height-fit for a tall one (same value used for the initial framing and the zoom-out floor)  // whole diagram in view -- width-fit for a wide one, height-fit for a tall one (same value used for the initial framing and the zoom-out floor)
+}
 document.getElementById('zoomIn').onclick=()=>setZoom(zoom*1.3);
 document.getElementById('zoomOut').onclick=()=>setZoom(zoom/1.3);
 document.getElementById('zoomFit').onclick=fit;

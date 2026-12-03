@@ -184,7 +184,7 @@ def test_plain_pane_keeps_order_origin_and_the_same_control_objects(
         text="Hello",
         fg_color="#112233",
         bg_color=None,
-        hidden=True,
+        starts_hidden=True,
         font_runs=[
             ParsedFPFontRun(offset=0, font_id=1, color=None),
             ParsedFPFontRun(offset=10, font_id=3, color="#1400DC"),

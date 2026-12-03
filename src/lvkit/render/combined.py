@@ -29,6 +29,16 @@ _ATTR_RE = re.compile(r"""([\w:-]+)=("[^"]*"|'[^']*')""")
 # ``<svg>`` carries them so a host that reads the file sees them as before.
 _CARRIED = ("data-lv-properties", "data-lv-health")
 
+# The strip's colours are the pictures' own theme variables (the fallbacks are the
+# light theme's values), so it follows light and dark with them.
+_TAB_CSS = (
+    ".lv-view-tab rect{fill:var(--lv-case-bar-fill,#ffffff);"
+    "stroke:var(--lv-struct-border,#1e1e1e)}"
+    ".lv-view-tab text{fill:var(--lv-text,#1a1a1a)}"
+    ".lv-view-tab.lv-on rect{fill:var(--lv-loop-term,#1f3fbf)}"
+    ".lv-view-tab.lv-on text{fill:var(--lv-canvas,#ffffff)}"
+)
+
 _SWAP_JS = """(function() {
   var root = document.getElementById(__ROOT_ID__);
   if (!root || root.__lvInit) return;
@@ -48,8 +58,7 @@ _SWAP_JS = """(function() {
       views[i].style.display = on ? "" : "none";
       if (on) shown = views[i];
       var t = tabs[views[i].getAttribute("data-lv-view")];
-      t.rect.setAttribute("fill", on ? "#2a6fdb" : "#d8d8d8");
-      t.text.setAttribute("fill", on ? "#ffffff" : "#222222");
+      t.group.setAttribute("class", on ? "lv-view-tab lv-on" : "lv-view-tab");
     }
     var vb = shown.viewBox.baseVal;
     var box = [vb.x, vb.y - STRIP, vb.width, vb.height + STRIP];
@@ -73,7 +82,6 @@ _SWAP_JS = """(function() {
       g.style.cursor = "pointer";
       var rect = document.createElementNS(NS, "rect");
       rect.setAttribute("width", TAB); rect.setAttribute("height", STRIP);
-      rect.setAttribute("stroke", "#888888");
       var text = document.createElementNS(NS, "text");
       text.setAttribute("text-anchor", "middle");
       text.setAttribute("font-size", "13");
@@ -82,7 +90,7 @@ _SWAP_JS = """(function() {
       g.appendChild(rect); g.appendChild(text);
       g.addEventListener("click", function() { show(name); });
       strip.appendChild(g);
-      tabs[name] = { rect: rect, text: text, index: index };
+      tabs[name] = { group: g, rect: rect, text: text, index: index };
     })(views[i].getAttribute("data-lv-view"), i);
   }
   root.appendChild(strip);
@@ -130,6 +138,7 @@ def render_combined_svg(bd_svg: str, fp_svg: str, *, title: str) -> str:
     return "\n".join(
         [
             head,
+            f"<style>{_TAB_CSS}</style>",
             _nested(bd_svg, PICTURE_BLOCK_DIAGRAM, hidden=False),
             _nested(fp_svg, PICTURE_FRONT_PANEL, hidden=True),
             f"<script>/*<![CDATA[*/\n{script}\n/*]]>*/</script>",

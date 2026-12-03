@@ -863,7 +863,7 @@ class ParsedFPLabel:
     text: str
     fg_color: str | None
     bg_color: str | None
-    hidden: bool
+    starts_hidden: bool
     font_runs: list[ParsedFPFontRun]
     # The font of the first run (a label with several runs is drawn in it); None
     # for a label with no run.
@@ -882,7 +882,7 @@ class ParsedFPDecoration:
     fg_color: str | None
     bg_color: str | None
     # The decoration's own ``objFlags`` hidden bit: its Visible property starts False.
-    hidden: bool = False
+    starts_hidden: bool = False
 
 
 @dataclass
