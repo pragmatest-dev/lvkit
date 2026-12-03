@@ -78,7 +78,7 @@ const CDN_WHEELS = [
 ];
 
 // The file kinds that hold a VI (matches package.json's selectors).
-const VI_FILE_RE = /\.vi[mt]?$/i;
+const VI_FILE_RE = /\.(vi[mt]?|ctl)$/i;
 
 // The web extension runs ONLY in hosted editors (vscode.dev, GitLab Web IDE,
 // Cursor, Gitpod, Codespaces) — all online — so we load Pyodide + wheels straight
@@ -718,25 +718,33 @@ except ImportError:
     # The wheel this extension pins (LVKIT_WHEEL) can predate the size cap.
     def trim_cache():
         return 0
+from lvkit.cache_paths import LibraryRoots
 from lvkit.graph import InMemoryVIGraph
 from lvkit.load_mode import LoadMode
 from lvkit.output_cache import (
     cached_diff, cached_render, diff_options_tag, lookup_render, render_options_tag,
 )
+from lvkit.render_view import views_for
 
 # Same shared cached cores the CLI/MCP use: look up first, build + refresh the
 # slot on a miss. The cache lives in MEMFS (LVKIT_CACHE_DIR above), so repeat
 # opens of a VI in this session are instant hits. theme_mode="auto" lets the
 # viewer's light/dark toggle work live; SubVIs are staged next to the caller so
-# caller-relative resolution still emits data-lv-vi-rel.
+# caller-relative resolution still emits data-lv-vi-rel. The web build has no
+# library folders (LibraryRoots()). A VI's page is its tabbed page, a control's
+# its front panel (views_for); _probe asks for the same view.
 def _render(vi_path):
-    return cached_render(
+    view = views_for(Path(vi_path), None, "html")[0]
+    result = cached_render(
         Path(vi_path),
         fmt="html",
-        options=render_options_tag("html", "auto", None),
+        options=render_options_tag("html", "auto", None, view=view),
         version=__version__,
+        roots=LibraryRoots(),
+        view=view,
         theme_mode="auto",
-    ) or ""
+    )
+    return result.body if result else ""
 
 # Cache probe (VI path -> output), checked BEFORE any dependency staging: a
 # repeat open is an instant MEMFS hit that needs no deps at all, so the host
@@ -744,11 +752,14 @@ def _render(vi_path):
 # hit. Keyed identically to _render's cached_render, so a hit here guarantees
 # the same slot _render would return.
 def _probe(vi_path):
+    view = views_for(Path(vi_path), None, "html")[0]
     return lookup_render(
         Path(vi_path),
         "html",
-        render_options_tag("html", "auto", None),
+        render_options_tag("html", "auto", None, view=view),
         __version__,
+        LibraryRoots(),
+        view=view,
     ) or ""
 
 # Both sides are copies (in /tmp) of the opened VI's /proj path: their recorded
@@ -760,7 +771,7 @@ def _diff(before, after, before_ref, after_ref, ext, original_rel):
     a.write_bytes(bytes(after.to_py()))
     original = Path("/proj/" + original_rel)
     original.parent.mkdir(parents=True, exist_ok=True)
-    return cached_diff(
+    result = cached_diff(
         b, a,
         fmt="html",
         options=diff_options_tag(
@@ -768,11 +779,13 @@ def _diff(before, after, before_ref, after_ref, ext, original_rel):
             before_original=original, after_original=original,
         ),
         version=__version__,
+        roots=LibraryRoots(),
         before_ref=(before_ref or None),
         after_ref=(after_ref or None),
         before_original=original,
         after_original=original,
-    ) or ""
+    )
+    return result.body if result else ""
 
 # Progressive dependency staging (stageDependencyClosure below calls this each
 # pass): MINIMAL-load the opened VI against whatever is currently in /proj and

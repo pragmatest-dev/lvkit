@@ -3,6 +3,11 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **VS Code shows a VI's front panel on a tab next to its block diagram** — the viewer's page (and `lvkit render --format html`, MCP `render`) holds both pictures from one load, each with its own zoom; `--view combined` names it, and as SVG it is one file whose tab strip swaps the pictures.
+- **`.ctl` controls open in VS Code** — the preview editor, the diff command and the web extension take `.ctl` files like VIs.
+- **Hidden panel objects show on a toggle** — a control, free label, decoration, sub-panel, cluster field or label that the VI saved hidden is drawn invisible and a "Show hidden" button shows it faded and fits the view to it; a hidden decoration was drawn shown before.
+- **A tab control's pages switch on a click** — every page is drawn, not only the one saved shown; a click on a tab shows that page's objects, and objects on a page that is not shown now count toward the panel's size.
+- **The VS Code web extension renders again** — it passed the render cache's arguments the cache no longer accepted and returned its result object instead of the page.
 - **lvnet writes a string value once in quotes and an array, cluster, Variant or empty Picture value as written inside a cluster** — `= "Macro: Exit"` (was `"'Macro: Exit'"`), `default []`, `default {...}`, `= None`, `= Timestamp(0.000000)` (were quoted); a cluster field name with an apostrophe is quoted (`{"Current VI's Refnum": None}`) in lvnet and in a generated default, and the text reads back to the same graph.
 - **An unwired input with a fixed default shows and generates that value in its type** — a width without padding is `default 0`, a length of one element `default 1`, a default pen `{'Width': 1, 'Style': 0}`, a point `{'x': 0, 'y': 0}`, an empty array `[]`, a user-specified font its fields' defaults, an empty Variant `Variant()`, an empty picture `None` (as the empty constants of those types print); each was `default (<words>)`, and the generated code writes the same value inline.
 - **Two lvkit processes indexing one project wait for each other instead of failing** — a write to the index waits up to 60 s for another's write (it failed with "database is locked" after SQLite's 5 s when a large save ran long on a busy machine).

@@ -203,8 +203,9 @@ tree. `layout` is None when the heap has no `paneHierarchy`. Format facts:
 
 **Drawing a front panel.** `render_vi_front_panel` / `render_ctl_front_panel`
 (`render/front_panel/__init__.py`) draw the tree; `render --view block-diagram|front-panel|both`
-chooses the picture of a VI (`render_view.py` `views_for`: a `.ctl` has only its front panel,
-`both` is two files). `build_boxes` (`render/front_panel/geometry.py`) is the one place that
+chooses the picture of a VI (`render_view.py` `views_for(path, requested, fmt)`: a `.ctl` has
+only its front panel; a VI's default is `combined` as HTML and `block-diagram` as SVG; `both`
+is two files). `build_boxes` (`render/front_panel/geometry.py`) is the one place that
 places objects, each as an `FPBox` (object, rect in window coordinates, clip rect, painted
 extent), in drawing order:
 - *Window coordinates.* A plain pane's object is at its stored position plus the pane's scroll
@@ -214,17 +215,27 @@ extent), in drawing order:
   its parent splitter's space, so a leaf pane's offset is the sum of the pane `bounds`
   top-lefts down the tree. A leaf pane of a splitter clips its objects to the pane (a plain
   pane does not: the whole panel is drawn); a 2 px bar is placed between the panes.
-- *Containers.* A grouper's children, and the shown page of a tab control (`tab_selected`,
-  else the first), sit at the container's top-left plus their stored position. A VI saved
+- *Containers.* A grouper's children, and the objects of EVERY page of a tab control, sit at
+  the container's top-left plus their stored position. An `FPBox` carries the tab pages it is
+  inside (`path`: (tab uid, page index) pairs) and whether it starts hidden (`hidden`, set by
+  its own `starts_hidden` or its container's). A VI saved
   before LabVIEW 9.0 stores them in the space of the pane that holds the container
   (`ParsedFrontPanel.lv_version`, read from the file's version in `parse_vi`); with no version
   recorded they are container-local.
 - *Order and canvas.* Every list is placed last to first, the window frame last; the viewBox is
-  the union of every placed object (cut to its clip) and the window frame, padded. A `.ctl`
+  the union of every placed object that does not start hidden (cut to its clip) and the window
+  frame, padded (`content_bounds`); `extent_bounds` is the union of all of them. The root
+  carries `data-lv-window` and `data-lv-extent`. A `.ctl`
   draws no window frame (`window_frame=False`).
 - *Drawing.* `compose.draw_front_panel` draws a control by its resolved glyph (a tab control:
   `controls/tab.py`, from its own frame and tab-row parts), a free label (`free_label.py`), a
   decoration by its `ImageResID` (`decoration.py`), and wraps a clipped object in a clip group.
+  A box inside tab pages is drawn in a `lv-frame` group with `data-path="<tab uid>:<page>"`
+  (nested pages `;`-joined) and the tab control's tabs are click targets of the same frame
+  contract the block diagram's structures use (`data-lv-struct` / `data-lv-frames`, driven by
+  `_FRAME_CONTROLLER_JS`, added by `render_front_panel_svg` when interactive). A hidden box, a
+  hidden cluster field and a hidden label are drawn in an `lv-hidden` group: `display:none`,
+  or faded when the root has `lv-show-hidden`.
 - *A control's look.* `ParsedFPPart` keeps each part's picture ids, flags, `bigMultiCosm`
   states and `multiLabel` texts, and `ParsedFPControl.shows_as_indicator` the control's own
   indicator bit (`parser/vi.py` `_parse_fp_parts_list`). `controls/style.py` decides the look
@@ -237,6 +248,13 @@ extent), in drawing order:
   color (`ParsedFPPane.background`, `geometry.panel_background`). Gradients are the backend's
   `gradient_rect`. Part ids and measured colors:
   `docs/_internal/design/labview-binary-format.md` "Front panel structure".
+*The tabbed page and `combined`.* `render_vi_file_report` draws the block diagram and the
+front panel from the one loaded graph for `RenderView.COMBINED`. As HTML,
+`render_viewer.build_tabbed_viewer` puts both SVGs in `.lv-picture` divs (block diagram first)
+under the `picture_tabs.py` buttons; `render_viewer.html`'s script keeps zoom and scroll per
+picture, and the "Show hidden" button (Front Panel tab only) adds `lv-show-hidden`, widens the
+viewBox to `data-lv-extent` and fits to it. As SVG, `combined.render_combined_svg` nests both
+at their own viewBox origins and its script draws the tab strip.
 The output cache keys the picture twice: the slot name (`vi.front-panel.html` beside
 `vi.html`, `_render_paths` in `output_cache.py`) and the options tag (`view=`,
 `render_options_tag`).
