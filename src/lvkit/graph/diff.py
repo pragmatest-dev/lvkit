@@ -7,6 +7,14 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from ..diff.correlate import correlate_by_keys
+from ..diff.panel import PANEL_KINDS, PanelChange, PanelDiff, diff_panels
+from ..diff.text import (
+    default_change,
+    identity_details,
+    transition,
+    value_disp,
+)
 from ..models import (
     FPTerminal,
     Terminal,
@@ -14,10 +22,9 @@ from ..models import (
 )
 from ..parser.models import ParsedWiringRule
 from ..parser.node_types import get_display_name
-from ..render_view import RenderView
+from ..render_view import Picture
 from .core import uid_of
 from .describe import _body_child_nodes, _frame_child_nodes
-from .diff_correlate import correlate_by_keys
 from .diff_frames import (
     FrameMatching,
     FramePairs,
@@ -34,13 +41,6 @@ from .diff_frames import (
     uid_sort,
 )
 from .diff_settings import holders_by_uid, settings_change_text
-from .fp_diff import (
-    PANEL_KINDS,
-    PanelChange,
-    PanelDiff,
-    diff_panels,
-    identity_details,
-)
 from .models import (
     CURATED_KIND_FLAGS,
     CURATED_PROPERTY_FLAGS,
@@ -181,7 +181,7 @@ class ElementChange:
     # The pictures this change is in: the block diagram's (every change but a
     # panel-only one) and/or the front panel's. A control's ``terminal`` change
     # whose terminal and panel object both changed is in both.
-    pictures: tuple[RenderView, ...] = (RenderView.BLOCK_DIAGRAM,)
+    pictures: tuple[Picture, ...] = (Picture.BLOCK_DIAGRAM,)
     # The panel object's own uid (a control's, a free label's, ...): the
     # ``data-fp-uid`` of its group in the panel picture. None when the change has
     # no panel object.
@@ -700,15 +700,6 @@ def _node_bounds(layout: Layout | None, uid: str) -> Rect | None:
     draws from. None when the graph was loaded without layout. (Terminals are in
     ``node_bounds`` too, keyed by their BD terminal uid — see render/scene.py.)"""
     return layout.node_bounds.get(uid) if layout is not None else None
-
-
-def _transition(old: object, new: object) -> str:
-    """Canonical ``old → new`` detail for any MODIFIED change — a constant value
-    edit, a terminal retype/rename, a frame's selector value change. One arrow
-    convention so every ``detail`` reads alike (and the netlist text renderer's
-    ``_ascii_arrows`` has a single form to map). Wire changes keep their own
-    deliberate ``← src (was …)`` idiom and don't use this."""
-    return f"{old} → {new}"
 
 
 # ── Change-kind registry ─────────────────────────────────────────────────────
@@ -1332,7 +1323,7 @@ def _struct_frame_changes(
             "modified",
             location_after=location_b(pb),
             location_before=location_a(pa),
-            detail=_transition(
+            detail=transition(
                 frame_display(frames_a[pa], op_a), frame_display(frames_b[pb], op_b)
             ),
         )
@@ -1691,7 +1682,7 @@ def _constant_changes(
             "added",
             _const_label(cb),
             _node_bounds(layout_b, uid),
-            detail=_value_disp(cb.value),
+            detail=value_disp(cb.value),
             chain_paths=_chain_paths(layout_b, wires_b, _node_incident(uid)),
             container_uid=cu,
             location_after=location,
@@ -1707,7 +1698,7 @@ def _constant_changes(
             "removed",
             _const_label(ca),
             _node_bounds(layout_a, uid),
-            detail=_value_disp(ca.value),
+            detail=value_disp(ca.value),
             chain_paths=_chain_paths(layout_a, wires_a, _node_incident(uid)),
             container_uid=cu,
             location_before=location,
@@ -1724,7 +1715,7 @@ def _constant_changes(
             _const_label(cb),
             _node_bounds(layout_b, uid),
             bounds_before=_node_bounds(layout_a, uid),
-            detail=_transition(_value_disp(ca.value), _value_disp(cb.value)),
+            detail=transition(value_disp(ca.value), value_disp(cb.value)),
             container_uid=cu,
             location_after=location,
             location_before=_constant_locality(ca, a)[1],
@@ -1883,10 +1874,35 @@ def _panel_diff(
         preset=preset,
         terminals_a=terminals_a,
         terminals_b=terminals_b,
+        default_pairs=_pane_default_pairs(graph_a, graph_b, va, vb),
     )
 
 
-def _panel_element_change(pc: PanelChange) -> ElementChange:
+def _pane_default_pairs(
+    graph_a: InMemoryVIGraph, graph_b: InMemoryVIGraph, va: str, vb: str
+) -> frozenset[tuple[str, str]]:
+    """The control pairs whose default value the connector-pane change compares:
+    connector-pane terminals of the same name in both versions
+    (``_diff_connector_pane``), as ``(uid before, uid after)``."""
+    pairs: set[tuple[str, str]] = set()
+    for get_a, get_b in (
+        (graph_a.get_inputs, graph_b.get_inputs),
+        (graph_a.get_outputs, graph_b.get_outputs),
+    ):
+        map_a, map_b = _terminal_map(get_a(va)), _terminal_map(get_b(vb))
+        for name in map_a.keys() & map_b.keys():
+            ta, tb = map_a[name], map_b[name]
+            if (
+                isinstance(ta, FPTerminal)
+                and isinstance(tb, FPTerminal)
+                and ta.fp_dco_uid
+                and tb.fp_dco_uid
+            ):
+                pairs.add((ta.fp_dco_uid, tb.fp_dco_uid))
+    return frozenset(pairs)
+
+
+def panel_element_change(pc: PanelChange) -> ElementChange:
     """A panel-only change as an ``ElementChange``: it is in the front panel's
     picture alone, so it has no block-diagram geometry."""
     return ElementChange(
@@ -1897,7 +1913,7 @@ def _panel_element_change(pc: PanelChange) -> ElementChange:
         pc.label,
         detail=pc.detail,
         element=pc.element,
-        pictures=(RenderView.FRONT_PANEL,),
+        pictures=(Picture.FRONT_PANEL,),
         fp_uid=pc.fp_uid,
         fp_bounds=pc.bounds,
         fp_bounds_before=pc.bounds_before,
@@ -1907,11 +1923,11 @@ def _panel_element_change(pc: PanelChange) -> ElementChange:
 
 
 def _in_front_panel(c: ElementChange) -> bool:
-    return RenderView.FRONT_PANEL in c.pictures
+    return Picture.FRONT_PANEL in c.pictures
 
 
 def _in_block_diagram(c: ElementChange) -> bool:
-    return RenderView.BLOCK_DIAGRAM in c.pictures
+    return Picture.BLOCK_DIAGRAM in c.pictures
 
 
 def _with_panel(c: ElementChange, pc: PanelChange | None) -> ElementChange:
@@ -1920,7 +1936,7 @@ def _with_panel(c: ElementChange, pc: PanelChange | None) -> ElementChange:
     no panel change."""
     if pc is None:
         return c
-    c.pictures = (RenderView.BLOCK_DIAGRAM, RenderView.FRONT_PANEL)
+    c.pictures = (Picture.BLOCK_DIAGRAM, Picture.FRONT_PANEL)
     c.fp_uid = pc.fp_uid
     c.fp_bounds = pc.bounds
     c.fp_bounds_before = pc.bounds_before
@@ -2176,7 +2192,7 @@ def _variable_node_changes(
                 _elem_label(eb.op, "node"),
                 _node_bounds(layout_b, uid_h),
                 bounds_before=_node_bounds(layout_a, uid_b),
-                detail=_transition(before, after),
+                detail=transition(before, after),
                 container_uid=eb.container_uid,
                 location_after=eb.location,
                 location_before=ea.location,
@@ -2392,7 +2408,7 @@ def diff_uid(
     )
     # What the panel changed that no terminal's change carries: the panel
     # picture's own changes.
-    cmap.changes.extend(_panel_element_change(pc) for pc in panel.remaining())
+    cmap.changes.extend(panel_element_change(pc) for pc in panel.remaining())
     cmap.fp_frame_pairs = panel.frame_pairs
 
     # Node terminal-SET changes: a matched node (Bundle/Unbundle-By-Name, an
@@ -2648,7 +2664,7 @@ def _segments(c: ElementChange, matching: FrameMatching) -> tuple[Segment, ...]:
 class NetlistDiffRow:
     """One line of the netlist-form diff tree, STRUCTURED instead of a
     pre-formatted string -- the shared IR ``_netlist_diff`` now returns, so
-    text (``_rows_to_text``) and non-text consumers (the HTML viewer's Tree
+    text (``rows_to_text``) and non-text consumers (the HTML viewer's Tree
     view -- ``netlist_diff_rows``/``rows_to_json``) project the SAME rows
     instead of the text renderer and the viewer maintaining two parallel
     tree-builders (see ``.tmp/netlist-spec.md`` Phase 3)."""
@@ -2661,7 +2677,7 @@ class NetlistDiffRow:
     # | "terminal" | "property" | "health"
 
 
-def _rows_to_text(rows: list[NetlistDiffRow]) -> list[str]:
+def rows_to_text(rows: list[NetlistDiffRow]) -> list[str]:
     """Render structured rows back to the exact gutter+indent strings the
     text report has always emitted -- ``format_diff``'s output must stay
     byte-identical across this refactor (Phase 2's text is the contract)."""
@@ -2755,19 +2771,19 @@ def _panel_leaf_text(c: ElementChange, *, detailed: bool) -> str:
     return f"{head}: {_ascii_arrows(c.detail)}" if c.detail else head
 
 
-def _panel_order(c: ElementChange) -> tuple[float, float, str]:
+def panel_order(c: ElementChange) -> tuple[float, float, str]:
     """A panel change's place in the list: top-left first (row, then column) in
     the panel picture, the uid breaking ties."""
     rect = c.fp_bounds or c.fp_bounds_before
     return (rect[1], rect[0], c.uid) if rect is not None else (0.0, 0.0, c.uid)
 
 
-def _front_panel_rows(changes: list[ElementChange], depth: int) -> list[NetlistDiffRow]:
+def front_panel_rows(changes: list[ElementChange], depth: int) -> list[NetlistDiffRow]:
     """The ``Front panel:`` group of the diff tree: its heading and one leaf per
     panel-only change, in panel order. Empty when there is none."""
     own = sorted(
         (c for c in changes if _in_front_panel(c) and not _in_block_diagram(c)),
-        key=_panel_order,
+        key=panel_order,
     )
     if not own:
         return []
@@ -2777,7 +2793,7 @@ def _front_panel_rows(changes: list[ElementChange], depth: int) -> list[NetlistD
             depth=depth,
             text="Front panel:",
             uid="group:front_panel",
-            kind="group",
+            kind="folder",
         )
     ]
     rows.extend(
@@ -2805,7 +2821,7 @@ _LEAF_TEXT: dict[str, Callable[..., str]] = {
     "property": _metadata_leaf_text,
     "connector_pane": _metadata_leaf_text,
     "tunnel": _tunnel_leaf_text,
-    **{kind: _panel_leaf_text for kind in PANEL_KINDS - {"terminal"}},
+    **{kind: _panel_leaf_text for kind in PANEL_KINDS},
 }
 
 
@@ -2866,7 +2882,7 @@ def _netlist_diff(
     structure's full instance/scope (its real inputs/outputs/selector) can be
     rendered as netlist syntax, not just the change-map's own label/detail.
 
-    ``format_diff`` renders these rows to text via ``_rows_to_text`` (byte-
+    ``format_diff`` renders these rows to text via ``rows_to_text`` (byte-
     identical to Phase 2); ``netlist_diff_rows`` exposes them unrendered for
     the HTML viewer's Tree view (Phase 3).
 
@@ -2916,7 +2932,7 @@ def _netlist_diff(
         return (source_order.get(uid, _past_every_uid), rank, tie)
 
     elems = [c for c in cmap.changes if c.kind in _TREE_KINDS and _in_block_diagram(c)]
-    front_panel_rows = _front_panel_rows(cmap.changes, 0)
+    panel_rows = front_panel_rows(cmap.changes, 0)
     frame_elems = [c for c in cmap.changes if c.kind in _FRAME_KINDS]
     matching = FrameMatching(cmap.frame_pairs)
     by_path: dict[tuple[Segment, ...], list[ElementChange]] = {}
@@ -3064,7 +3080,7 @@ def _netlist_diff(
         here = by_path.get(path, [])
         # VI-level authored changes render at the ROOT under their own group
         # FOLDER ("Connector pane", then "Properties"), LEADING the diagram
-        # changes. The folders are glyph-less ``kind="group"`` rows (NOT the
+        # changes. The folders are glyph-less ``kind="folder"`` rows (NOT the
         # ``scope`` structure kind, which would wear the case/loop ⬚ glyph in
         # the viewer). Their location is always None, so they only ever land
         # at ``path == ()``. Each group's leaves keep their own uid
@@ -3089,7 +3105,7 @@ def _netlist_diff(
                         depth=depth,
                         text=f"{gtitle}:",
                         uid=f"group:{gkind}",
-                        kind="group",
+                        kind="folder",
                     )
                 )
                 for gc in gleaves:
@@ -3151,14 +3167,14 @@ def _netlist_diff(
         # diff (no VI-level groups) stays ungrouped -- rows render flush as
         # before.
         content_depth = depth
-        if not path and (vi_group_present or front_panel_rows) and siblings:
+        if not path and (vi_group_present or panel_rows) and siblings:
             rows.append(
                 NetlistDiffRow(
                     change=None,
                     depth=depth,
                     text="Block Diagram:",
                     uid="group:block_diagram",
-                    kind="group",
+                    kind="folder",
                 )
             )
             content_depth = depth + 1
@@ -3226,7 +3242,7 @@ def _netlist_diff(
                     )
                 )
         if not path:
-            rows.extend(front_panel_rows)
+            rows.extend(panel_rows)
         return rows
 
     return render((), 0)
@@ -3271,7 +3287,7 @@ def format_diff(
 
     sections: list[str] = []
     if rows:
-        sections.append("\n".join(_rows_to_text(rows)))
+        sections.append("\n".join(rows_to_text(rows)))
 
     if verbose and sections and cmap.common_node_uids:
         # #26: a pure reposition (same/re-keyed wiring) is already collapsed
@@ -3282,66 +3298,6 @@ def format_diff(
         sections.append(f"({len(cmap.common_node_uids)} unchanged nodes)")
 
     return "\n\n".join(sections)
-
-
-def ctl_diff_uid(
-    graph_a: InMemoryVIGraph,
-    graph_b: InMemoryVIGraph,
-    key_a: str,
-    key_b: str,
-) -> ChangeMap:
-    """The change-map of two versions of a ``.ctl`` control: its front panel's
-    changes alone (a control has no block diagram, connector pane or VI
-    properties), every one in the panel picture, in panel order."""
-    panel = diff_panels(
-        graph_a.get_typedef_front_panel(key_a),
-        graph_b.get_typedef_front_panel(key_b),
-        window=False,
-    )
-    cmap = ChangeMap(
-        changes=[_panel_element_change(pc) for pc in panel.remaining()],
-        fp_frame_pairs=panel.frame_pairs,
-    )
-    cmap.changes.sort(key=_panel_order)
-    return cmap
-
-
-def format_ctl_diff(
-    graph_a: InMemoryVIGraph,
-    graph_b: InMemoryVIGraph,
-    key_a: str,
-    key_b: str,
-) -> str:
-    """The ``lvkit diff`` TEXT report of two ``.ctl`` controls: the ``Front
-    panel:`` group of their changes, field by field. Empty string means none."""
-    cmap = ctl_diff_uid(graph_a, graph_b, key_a, key_b)
-    return "\n".join(_rows_to_text(_front_panel_rows(cmap.changes, 0)))
-
-
-def ctl_diff_rows(
-    graph_a: InMemoryVIGraph,
-    graph_b: InMemoryVIGraph,
-    key_a: str,
-    key_b: str,
-) -> list[NetlistDiffRow]:
-    """The structured rows :func:`format_ctl_diff` renders, for the viewer's
-    tree."""
-    cmap = ctl_diff_uid(graph_a, graph_b, key_a, key_b)
-    return _front_panel_rows(cmap.changes, 0)
-
-
-def ctl_diff_to_dict(
-    graph_a: InMemoryVIGraph,
-    graph_b: InMemoryVIGraph,
-    key_a: str,
-    key_b: str,
-) -> dict[str, Any]:
-    """The full ``.ctl`` diff as a JSON-ready dict: the change-map plus the
-    ``"before"`` / ``"after"`` identification pair :func:`diff_to_dict` gives."""
-    result = ctl_diff_uid(graph_a, graph_b, key_a, key_b).to_dict()
-    result["before"] = {"name": graph_a.get_typedef(key_a).name, "path": key_a}
-    result["after"] = {"name": graph_b.get_typedef(key_b).name, "path": key_b}
-    return result
 
 
 def diff_to_dict(
@@ -3474,7 +3430,7 @@ def _diff_connector_pane(
                 "connector_pane",
                 "modified",
                 "connector pattern",
-                detail=_transition(pat_a, pat_b),
+                detail=transition(pat_a, pat_b),
             )
         )
     return changes
@@ -3500,7 +3456,7 @@ def _pane_terminal_detail(a: Terminal, b: Terminal) -> str | None:
     type_a = a.type_label()
     type_b = b.type_label()
     if type_a != type_b:
-        facets.append(_transition(type_a, type_b))
+        facets.append(transition(type_a, type_b))
 
     # Full disposition (requirement level) is an authored contract change, so a
     # diff surfaces EVERY transition -- including Recommended<->Optional, which
@@ -3508,22 +3464,17 @@ def _pane_terminal_detail(a: Terminal, b: Terminal) -> str | None:
     # marks Required). The diff is finer-grained than describe here, on purpose.
     if a.wiring_rule != b.wiring_rule:
         facets.append(
-            _transition(
+            transition(
                 _DISPOSITION_NAME.get(a.wiring_rule, "unknown"),
                 _DISPOSITION_NAME.get(b.wiring_rule, "unknown"),
             )
         )
 
     if a.default_value != b.default_value:
-        facets.append(
-            _transition(
-                f"default {_value_disp(a.default_value)}",
-                f"default {_value_disp(b.default_value)}",
-            )
-        )
+        facets.append(default_change(a.default_value, b.default_value))
 
     if a.index != b.index:
-        facets.append(_transition(f"slot {a.index}", f"slot {b.index}"))
+        facets.append(transition(f"slot {a.index}", f"slot {b.index}"))
 
     return "; ".join(facets) if facets else None
 
@@ -3567,7 +3518,7 @@ def _mk_metadata_change(
     name shown in the diff row (curated, e.g. ``lock``). Geometry/locality are
     always None (see ``diff_uid``, which renders these at the tree's ROOT)."""
     uid = f"{kind}:{field}"
-    detail = _transition(old, new)
+    detail = transition(old, new)
     return ElementChange(uid, uid, kind, "modified", label, detail=detail)
 
 
@@ -3652,16 +3603,6 @@ def _diff_vi_properties(pa: VIProperties, pb: VIProperties) -> list[ElementChang
 def _terminal_map(terminals: list[Terminal]) -> dict[str, Terminal]:
     """Map terminals by name."""
     return {t.name: t for t in terminals if t.name}
-
-
-def _value_disp(value: object) -> str:
-    """Readable one-line display of a constant's value for a change detail.
-    A plain string shows as-is (no repr quote noise); anything else falls back to
-    repr. Newlines/tabs are flattened so the detail stays one line. Carried in
-    ``ElementChange.detail`` (JSON + ``--verbose`` text); the viewer LIST omits
-    it (a string value can be arbitrarily long)."""
-    s = value if isinstance(value, str) else repr(value)
-    return " ".join(s.split())
 
 
 def _const_label(c: Constant) -> str:

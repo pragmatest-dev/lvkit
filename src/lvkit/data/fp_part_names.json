@@ -1,0 +1,28 @@
+{
+  "_about": "LabVIEW's word for a front-panel control's part, by the part's partID (ParsedFPPart.part_id). Every id is named in labview-binary-format.md 'Front panel structure' or by a PART_ID constant of render/front_panel/controls/; an id that is not here reads as 'part <n>'.",
+  "parts": {
+    "2": "up arrow",
+    "3": "down arrow",
+    "9": "frame",
+    "10": "readout",
+    "11": "string field",
+    "12": "item text",
+    "16": "label",
+    "17": "scale",
+    "21": "body",
+    "22": "Boolean text",
+    "23": "slider",
+    "28": "content area",
+    "39": "scrollbar",
+    "40": "major tick",
+    "45": "minor tick",
+    "82": "caption",
+    "86": "thumb",
+    "87": "bezel",
+    "93": "tab row",
+    "100": "grid",
+    "119": "bevel",
+    "8001": "digital display",
+    "8002": "array index"
+  }
+}

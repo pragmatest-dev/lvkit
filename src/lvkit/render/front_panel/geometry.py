@@ -151,7 +151,6 @@ class _Placer:
         self._root_offset = root_offset
         self.boxes: list[FPBox] = []
         self.groupers: list[FPGrouperBox] = []
-        self.panes: list[tuple[ParsedFPPane, Rect]] = []
 
     def place_node(
         self, node: ParsedFPPane | ParsedFPSplitter, offset: Offset, clipped: bool
@@ -170,7 +169,6 @@ class _Placer:
         )
         if clipped and node.background is not None:
             self.boxes.append(FPBox(FPPaneBackground(node.background), pane_rect))
-        self.panes.append((node, pane_rect))
         shift = (offset[0] + node.origin[0], offset[1] + node.origin[1])
         self._place_objects(
             node.objects, shift, pane_rect if clipped else None, extra=self._root_offset
@@ -293,55 +291,56 @@ def _root_offset(layout: ParsedFPPane | ParsedFPSplitter) -> Offset:
     return (float(left), float(top))
 
 
-def _placer(
-    front_panel: ParsedFrontPanel, layout: ParsedFPPane | ParsedFPSplitter
-) -> _Placer:
+@dataclass(frozen=True)
+class Placement:
+    """One placement pass over a panel: every object's box in drawing order (no
+    window frame), the groupers (outer first) and the saved window's rect (None
+    when the panel has none)."""
+
+    boxes: list[FPBox]
+    groupers: list[FPGrouperBox]
+    window: Rect | None
+
+
+def place_panel(front_panel: ParsedFrontPanel) -> Placement:
+    """Place ``front_panel`` once. A panel with no object tree draws its controls
+    at their stored bounds."""
+    layout = front_panel.layout
+    if layout is None:
+        return Placement(
+            [
+                FPBox(
+                    ctrl,
+                    stored_rect(ctrl.bounds),
+                    hidden=ctrl.starts_hidden,
+                    local=stored_rect(ctrl.bounds),
+                )
+                for ctrl in front_panel.controls
+            ],
+            [],
+            None,
+        )
     placer = _Placer(front_panel.children_in_container_space, _root_offset(layout))
     placer.place_node(layout, (0.0, 0.0), clipped=False)
-    return placer
+    return Placement(placer.boxes, placer.groupers, _window(front_panel))
 
 
 def build_boxes(
     front_panel: ParsedFrontPanel, window_frame: bool = True
 ) -> list[FPBox]:
     """Every object of ``front_panel`` at its box in window coordinates, in
-    drawing order, ending with the saved window's frame when ``window_frame``. A
-    panel with no object tree draws its controls at their stored bounds."""
-    layout = front_panel.layout
-    if layout is None:
-        return [
-            FPBox(
-                ctrl,
-                stored_rect(ctrl.bounds),
-                hidden=ctrl.starts_hidden,
-                local=stored_rect(ctrl.bounds),
-            )
-            for ctrl in front_panel.controls
-        ]
-    placer = _placer(front_panel, layout)
-    boxes = placer.boxes
-    window = _window(front_panel) if window_frame else None
-    if window is not None:
-        boxes.append(FPBox(FPWindowFrame(), window))
+    drawing order, ending with the saved window's frame when ``window_frame``."""
+    placement = place_panel(front_panel)
+    boxes = list(placement.boxes)
+    if window_frame and placement.window is not None:
+        boxes.append(FPBox(FPWindowFrame(), placement.window))
     return boxes
 
 
 def build_groupers(front_panel: ParsedFrontPanel) -> list[FPGrouperBox]:
     """Every grouper of ``front_panel`` at its rect in window coordinates (the
     placement :func:`build_boxes` uses), outer groupers first."""
-    layout = front_panel.layout
-    if layout is None:
-        return []
-    return _placer(front_panel, layout).groupers
-
-
-def build_panes(front_panel: ParsedFrontPanel) -> list[tuple[ParsedFPPane, Rect]]:
-    """Every leaf pane of ``front_panel`` with its rect in window coordinates, in
-    the tree's order (first side first)."""
-    layout = front_panel.layout
-    if layout is None:
-        return []
-    return _placer(front_panel, layout).panes
+    return place_panel(front_panel).groupers
 
 
 def _extent(boxes: list[FPBox]) -> Rect | None:
@@ -365,8 +364,9 @@ def _extent(boxes: list[FPBox]) -> Rect | None:
 def content_bounds(boxes: list[FPBox], pad: float = 12.0) -> Rect:
     """The bounding box over every object the panel shows (cut to its clip) and the
     window frame, padded -- the SVG viewBox. Hidden objects are not in it (see
-    :func:`extent_bounds`). NOT ``ParsedFrontPanel.panel_bounds`` (zero-sized in 7%
-    of files, and smaller than the controls' extent when the panel is scrolled)."""
+    :func:`extent_bounds`). NOT ``ParsedFrontPanel.panel_bounds`` (zero-sized in 4.3% of
+    7,239 distinct panels, and smaller than the controls' extent when the panel is
+    scrolled)."""
     shown = _extent([box for box in boxes if not box.hidden])
     if shown is None:
         return (0.0, 0.0, 100.0, 100.0)

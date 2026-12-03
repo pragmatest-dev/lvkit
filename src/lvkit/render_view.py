@@ -12,11 +12,18 @@ from enum import StrEnum
 from pathlib import Path
 
 
-class RenderView(StrEnum):
-    """One picture of a file."""
+class Picture(StrEnum):
+    """One of a VI's two pictures: what a change is in, what a tab shows."""
 
     BLOCK_DIAGRAM = "block-diagram"
     FRONT_PANEL = "front-panel"
+
+
+class RenderView(StrEnum):
+    """What ``render`` draws of a file: one picture, or both in one tabbed file."""
+
+    BLOCK_DIAGRAM = Picture.BLOCK_DIAGRAM.value
+    FRONT_PANEL = Picture.FRONT_PANEL.value
     COMBINED = "combined"
 
 
@@ -36,9 +43,7 @@ def is_control(path: Path) -> bool:
     return path.suffix.lower() == ".ctl"
 
 
-def views_for(
-    path: Path, requested: str | None, fmt: str
-) -> tuple[RenderView, ...]:
+def views_for(path: Path, requested: str | None, fmt: str) -> tuple[RenderView, ...]:
     """The pictures ``requested`` (``None`` for the default) asks of ``path`` drawn
     to ``fmt`` (``"html"`` or ``"svg"``), in the order they are drawn. A VI's
     default is its tabbed page (``combined``) as HTML and its block diagram as

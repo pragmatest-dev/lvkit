@@ -50,8 +50,9 @@ FP_IS_INDICATOR = 0x1
 
 # The same ``objFlags`` record a control's starting state (labview-binary-format.md
 # "A control's starting Visible and Disabled state is in its ddo objFlags"): bit 3
-# is set on a control hidden when the VI starts; bit 9 on a disabled one, and
-# bits 9 and 7 together on one disabled and greyed out.
+# (``FP_HIDDEN``, ``parser/utils.py``, read by :func:`starts_hidden`) is set on a
+# control hidden when the VI starts; bit 9 on a disabled one, and bits 9 and 7
+# together on one disabled and greyed out.
 FP_DISABLED = 0x200
 FP_GREYED_OUT = 0x80
 

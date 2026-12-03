@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from importlib.resources import files
 
 from ..graph.diff import ChangeMap
+from ..render_view import Picture
 from .connector_pane_panel import (
     CONNECTOR_PANE_CSS,
     DIFF_CONNECTOR_PANE_BUTTON,
@@ -36,8 +37,8 @@ from .connector_pane_panel import (
 from .help_tip import HELP_TIP
 from .picture_tabs import (
     HIDDEN_OBJECTS_BUTTON_SHOWN,
-    PICTURE_BLOCK_DIAGRAM,
-    PICTURE_FRONT_PANEL,
+    HIDDEN_OBJECTS_SCRIPT,
+    PICTURE_LABELS,
     PICTURE_TABS_BUTTONS,
     PICTURE_TABS_CSS,
     PICTURE_TABS_SCRIPT,
@@ -67,7 +68,7 @@ def build_diff_viewer(
     after_label: str,
     netlist_rows: list[dict] | None = None,
     panels: DiffPanels | None = None,
-    first_picture: str = PICTURE_BLOCK_DIAGRAM,
+    first_picture: Picture = Picture.BLOCK_DIAGRAM,
 ) -> str:
     """Render the two-pane diff viewer page for one VI pair.
 
@@ -110,7 +111,7 @@ def build_diff_viewer(
     removed = sum(1 for c in changes if c["change"] == "removed")
     modified = sum(1 for c in changes if c["change"] == "modified")
 
-    control = first_picture == PICTURE_FRONT_PANEL
+    control = first_picture is Picture.FRONT_PANEL
     tabbed = panels is not None
     panel_wraps = (
         _panel_wraps(panels, before_label, after_label) if panels is not None else ""
@@ -145,13 +146,21 @@ def build_diff_viewer(
             "" if control else DIFF_CONNECTOR_PANE_SCRIPT,
         )
         .replace("__CONNECTOR_PANE_CSS__", CONNECTOR_PANE_CSS)
-        .replace("__FIRST_PICTURE__", first_picture)
+        .replace("__FIRST_PICTURE__", first_picture.value)
+        .replace(
+            "__PICTURE_LABELS__",
+            json.dumps({pic.value: label for pic, label in PICTURE_LABELS.items()}),
+        )
         .replace("__PICTURE_TABS__", PICTURE_TABS_BUTTONS if tabbed else "")
         .replace("__PICTURE_TABS_CSS__", PICTURE_TABS_CSS if tabbed else "")
         .replace("__PICTURE_TABS_SCRIPT__", PICTURE_TABS_SCRIPT if tabbed else "")
         .replace(
             "__HIDDEN_BTN__",
             HIDDEN_OBJECTS_BUTTON_SHOWN if (tabbed or control) else "",
+        )
+        .replace(
+            "__HIDDEN_OBJECTS_SCRIPT__",
+            HIDDEN_OBJECTS_SCRIPT if (tabbed or control) else "",
         )
         .replace("__FP_WRAPS__", panel_wraps)
         .replace("__FP_FRAME_PAIRS__", json.dumps(data.get("fp_frame_pairs", [])))

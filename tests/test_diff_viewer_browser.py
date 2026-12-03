@@ -396,3 +396,44 @@ def test_a_deep_link_to_a_tab_opens_it_with_no_change_selected(
     assert deep["picture"] == "front-panel"
     assert deep["fpPage"] == {"before": "0", "after": "0"}
     assert deep["sel"] < 0
+
+
+# ── Fit on the Front Panel tab ───────────────────────────────────────────────
+
+_PANEL_FIT_JS = """
+(function(){
+  const btn=document.getElementById('lvHiddenBtn');
+  window.lvShowPicture('front-panel');
+  const svg=SECOND.beforePane.querySelector('svg');
+  const frame=()=>{
+    const vp=scrollTargets()[0], r=panelFitRect(), k=fitScale()*zoom;
+    return {rect:r, w:k*(r[2]-r[0]), h:k*(r[3]-r[1]),
+            vpW:vp.clientWidth-2*PADPANE, vpH:vp.clientHeight-2*PADPANE,
+            viewBox:svg.getAttribute('viewBox')};
+  };
+  const out={window:svg.getAttribute('data-lv-window'),
+             extent:svg.getAttribute('data-lv-extent')};
+  fit(); out.off=frame();
+  btn.click(); out.on=frame();
+  btn.click(); out.offAgain=frame();
+  window.lvShowPicture('block-diagram'); fit(); out.bdZoom=zoom;
+  lvkitReport(out);
+})();
+"""
+
+
+def test_fit_on_the_front_panel_frames_the_window_or_every_object(
+    tmp_path: Path,
+) -> None:
+    out = _run(_panel_viewer(tmp_path, _PANEL_FIT_JS))
+    window = [float(v) for v in out["window"].split()]
+    extent = [float(v) for v in out["extent"].split()]
+    assert out["off"]["rect"] == window and out["offAgain"]["rect"] == window
+    assert out["on"]["rect"] == extent
+    assert extent != window
+    for step in (out["off"], out["on"], out["offAgain"]):
+        # the rectangle fills the viewport on its tighter side and fits on the other
+        assert step["w"] <= step["vpW"] + 1 and step["h"] <= step["vpH"] + 1
+        assert max(step["w"] / step["vpW"], step["h"] / step["vpH"]) > 0.95
+    assert out["offAgain"]["viewBox"] == out["off"]["viewBox"]
+    assert out["bdZoom"] == 1

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from importlib.resources import files
 
+from ..render_view import Picture
 from .connector_pane_panel import (
     CONNECTOR_PANE_BUTTON,
     CONNECTOR_PANE_CSS,
@@ -26,8 +27,7 @@ from .help_tip import HELP_TIP
 from .picture_tabs import (
     HIDDEN_OBJECTS_BUTTON,
     HIDDEN_OBJECTS_BUTTON_SHOWN,
-    PICTURE_BLOCK_DIAGRAM,
-    PICTURE_FRONT_PANEL,
+    HIDDEN_OBJECTS_SCRIPT,
     PICTURE_TABS_BUTTONS,
     PICTURE_TABS_CSS,
     PICTURE_TABS_SCRIPT,
@@ -69,6 +69,9 @@ def _viewer_page(
         .replace("__PICTURE_TABS_CSS__", tabs_css)
         .replace("__PICTURE_TABS_SCRIPT__", tabs_script)
         .replace("__HIDDEN_BTN__", hidden_button)
+        .replace(
+            "__HIDDEN_OBJECTS_SCRIPT__", HIDDEN_OBJECTS_SCRIPT if hidden_button else ""
+        )
         .replace("__SVG__", svg)
     )
     return "<!doctype html>\n<meta charset='utf-8'>\n" + html
@@ -117,9 +120,9 @@ def build_tabbed_viewer(bd_svg: str, fp_svg: str, *, title: str) -> str:
     Block Diagram; the hidden-objects button to the Front Panel. Same document
     contract as :func:`build_render_viewer`."""
     pictures = (
-        f'<div class="lv-picture" data-lv-picture="{PICTURE_BLOCK_DIAGRAM}">'
+        f'<div class="lv-picture" data-lv-picture="{Picture.BLOCK_DIAGRAM.value}">'
         f"{bd_svg}</div>"
-        f'<div class="lv-picture" data-lv-picture="{PICTURE_FRONT_PANEL}" hidden>'
+        f'<div class="lv-picture" data-lv-picture="{Picture.FRONT_PANEL.value}" hidden>'
         f"{fp_svg}</div>"
     )
     return _viewer_page(

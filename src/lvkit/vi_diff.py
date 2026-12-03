@@ -6,7 +6,7 @@ surface. It ORCHESTRATES two layers: the diff ENGINE (``graph.diff`` — the
 change set over two graphs, render-agnostic) and, for ``html``, the RENDERER
 (``render_vi`` + ``build_diff_viewer``). It sits ABOVE both — which is why it
 can't live in ``graph.diff``: the engine must never import render (that would be
-an import cycle). ``text``/``json`` never touch the renderer.
+an import cycle). ``text``/``json`` never call the renderer.
 """
 
 from __future__ import annotations
@@ -17,9 +17,23 @@ from typing import NamedTuple
 
 from lvkit.library_folders import Folders, SearchEntries
 
+from .catalog_keys import catalog_keys
 from .catalog_stamp import CatalogKey
+from .diff.ctl import ctl_diff_rows, ctl_diff_to_dict, ctl_diff_uid, format_ctl_diff
+from .graph import load_ctl_by_path, load_vi_by_path
+from .graph.diff import (
+    diff_to_dict,
+    diff_uid,
+    format_diff,
+    netlist_diff_rows,
+    rows_to_json,
+)
+from .index.build import warm_index_for_vi
 from .load_mode import LoadMode
-from .render_view import is_control
+from .render import render_vi
+from .render.diff_viewer import DiffPanels, build_diff_viewer
+from .render.front_panel import render_ctl_front_panel, render_vi_front_panel
+from .render_view import Picture, is_control
 from .run_report import Problem, RunSettings
 
 
@@ -94,16 +108,6 @@ def diff_vi_files(
             before_original=before_original,
             after_original=after_original,
         )
-    from .catalog_keys import catalog_keys
-    from .graph import load_vi_by_path
-    from .graph.diff import (
-        diff_to_dict,
-        diff_uid,
-        format_diff,
-        netlist_diff_rows,
-        rows_to_json,
-    )
-
     layout = fmt != "text"
 
     # Path IS a VI's identity: load_vi_by_path returns load_vi's OWN key for
@@ -135,8 +139,6 @@ def diff_vi_files(
     )
 
     if warm_index:
-        from .index.build import warm_index_for_vi
-
         warm_index_for_vi(graph_a, name_a, before_path)
         warm_index_for_vi(graph_b, name_b, after_path)
 
@@ -165,10 +167,6 @@ def diff_vi_files(
 
     # html — both diagrams render "auto" so the viewer's light/dark toggle can
     # re-theme them (a baked palette couldn't respond to the data-theme flip).
-    from .render import render_vi
-    from .render.diff_viewer import DiffPanels, build_diff_viewer
-    from .render.front_panel import render_vi_front_panel
-
     before_svg = render_vi(graph_a, name_a, interactive=False, theme_mode="auto")
     after_svg = render_vi(graph_b, name_b, interactive=False, theme_mode="auto")
     if before_svg is None or after_svg is None:
@@ -237,25 +235,19 @@ def _diff_controls(
     """Diff two versions of a ``.ctl`` control: the changes of its front panel,
     field by field (``text`` | ``json``), or the two panels in the viewer
     (``html``), with no tab."""
-    from .graph import load_ctl_by_path
-    from .graph.diff import (
-        ctl_diff_rows,
-        ctl_diff_to_dict,
-        ctl_diff_uid,
-        format_ctl_diff,
-        rows_to_json,
-    )
 
-    roots = {
-        "vilib_root": vilib_root,
-        "userlib_root": userlib_root,
-        "instrlib_root": instrlib_root,
-        "search_path": search_path,
-    }
-    graph_a, key_a = load_ctl_by_path(
-        before_path, original_path=before_original, **roots
-    )
-    graph_b, key_b = load_ctl_by_path(after_path, original_path=after_original, **roots)
+    def load(path: Path, original: Path | None):
+        return load_ctl_by_path(
+            path,
+            original_path=original,
+            vilib_root=vilib_root,
+            userlib_root=userlib_root,
+            instrlib_root=instrlib_root,
+            search_path=search_path,
+        )
+
+    graph_a, key_a = load(before_path, before_original)
+    graph_b, key_b = load(after_path, after_original)
     display_a = graph_a.get_typedef(key_a).name
     display_b = graph_b.get_typedef(key_b).name
     problems = tuple(graph_a.problems() + graph_b.problems())
@@ -275,10 +267,6 @@ def _diff_controls(
         return body(
             json.dumps(ctl_diff_to_dict(graph_a, graph_b, key_a, key_b), indent=2)
         )
-
-    from .render.diff_viewer import build_diff_viewer
-    from .render.front_panel import render_ctl_front_panel
-    from .render.picture_tabs import PICTURE_FRONT_PANEL
 
     before_svg = render_ctl_front_panel(
         graph_a, key_a, interactive=False, theme_mode="auto"
@@ -305,6 +293,6 @@ def _diff_controls(
             before_label=before_label,
             after_label=after_label,
             netlist_rows=rows_to_json(ctl_diff_rows(graph_a, graph_b, key_a, key_b)),
-            first_picture=PICTURE_FRONT_PANEL,
+            first_picture=Picture.FRONT_PANEL,
         )
     )

@@ -16,6 +16,7 @@ import subprocess
 import pytest
 
 from lvkit.parser.models import ParsedFPControl, ParsedFrontPanel
+from lvkit.render.combined import render_combined_svg
 from lvkit.render.front_panel import render_front_panel_svg
 from lvkit.render.render_viewer import build_tabbed_viewer
 from tests.browser import find_chrome
@@ -191,3 +192,99 @@ def test_the_button_off_again_restores_the_drawn_size(steps: dict) -> None:
     assert (again["pressed"], again["shown"]) == ("false", False)
     assert again["viewBox"] == steps["off"]["viewBox"]
     assert again["fit"] == steps["off"]["window"]
+
+
+# ── The combined SVG ─────────────────────────────────────────────────────────
+
+_COMBINED_STEPS_JS = """
+(function(){
+  const root=document.querySelector('svg[id^="lv-view-"]');
+  const tab=n=>root.querySelector('[data-lv-view-tab="'+n+'"]');
+  const click=el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+  const panel=root.querySelector('svg[data-lv-view="front-panel"]');
+  const state=()=>({root:root.getAttribute('viewBox'),
+    panel:panel.getAttribute('viewBox'), fit:panel.getAttribute('data-lv-fit'),
+    window:panel.getAttribute('data-lv-window'),
+    extent:panel.getAttribute('data-lv-extent'),
+    shown:panel.classList.contains('lv-show-hidden'),
+    toggle:tab('hidden-objects').style.display,
+    pressed:tab('hidden-objects').getAttribute('class')});
+  const out={onDiagram:state()};
+  click(tab('front-panel')); out.panelOff=state();
+  click(tab('hidden-objects')); out.panelOn=state();
+  click(tab('block-diagram')); out.backOnDiagram=state();
+  click(tab('front-panel')); out.panelAgain=state();
+  click(tab('hidden-objects')); out.panelOffAgain=state();
+  const pre=document.createElement('pre'); pre.id='lvkit-result';
+  pre.textContent=JSON.stringify(out); document.body.appendChild(pre);
+})();
+"""
+
+
+@pytest.fixture(scope="module")
+def combined_steps(tmp_path_factory: pytest.TempPathFactory) -> dict:
+    if _CHROME is None:
+        pytest.fail("LVKIT_REQUIRE_CHROME is set but no Chrome was found")
+    page = tmp_path_factory.mktemp("combined") / "combined.html"
+    svg = render_combined_svg(_BLOCK_DIAGRAM, _panel_svg(), title="Tabs")
+    page.write_text(
+        f"<html><body>{svg}<script>{_COMBINED_STEPS_JS}</script></body></html>",
+        encoding="utf-8",
+    )
+    done = subprocess.run(
+        [
+            _CHROME,
+            "--headless=new",
+            "--no-sandbox",
+            "--disable-gpu",
+            "--window-size=1600,1200",
+            "--virtual-time-budget=10000",
+            "--dump-dom",
+            page.as_uri(),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=180,
+        check=False,
+        encoding="utf-8",
+    )
+    found = re.search(r'<pre id="lvkit-result">(.*?)</pre>', done.stdout, re.S)
+    assert found, done.stderr[-2000:]
+    return json.loads(html.unescape(found.group(1)))
+
+
+def _box(viewbox: str) -> list[float]:
+    return [float(v) for v in viewbox.split()]
+
+
+def test_the_combined_svg_shows_hidden_only_with_the_panel(
+    combined_steps: dict,
+) -> None:
+    assert combined_steps["onDiagram"]["toggle"] == "none"
+    assert combined_steps["panelOff"]["toggle"] == ""
+    assert combined_steps["backOnDiagram"]["toggle"] == "none"
+
+
+def test_the_combined_svg_toggle_grows_the_panel_to_its_extent(
+    combined_steps: dict,
+) -> None:
+    off, on = combined_steps["panelOff"], combined_steps["panelOn"]
+    assert (off["shown"], on["shown"]) == (False, True)
+    assert off["fit"] == off["window"] and on["fit"] == off["extent"]
+    base, grown, ext = _box(off["panel"]), _box(on["panel"]), _box(off["extent"])
+    assert grown[0] <= min(base[0], ext[0]) and grown[1] <= min(base[1], ext[1])
+    assert grown[0] + grown[2] >= ext[2] and grown[1] + grown[3] >= ext[3]
+    assert grown[2] > base[2] or grown[3] > base[3]
+    # the outer viewBox follows the picture shown, plus the tab strip above it
+    assert _box(on["root"])[2] == grown[2] and _box(on["root"])[3] == grown[3] + 24
+
+
+def test_the_combined_svg_toggle_off_restores_the_drawn_panel(
+    combined_steps: dict,
+) -> None:
+    assert (
+        combined_steps["panelOffAgain"]["panel"] == combined_steps["panelOff"]["panel"]
+    )
+    again, off = combined_steps["panelOffAgain"], combined_steps["panelOff"]
+    assert again["fit"] == off["window"]
+    assert combined_steps["panelAgain"]["shown"] is True

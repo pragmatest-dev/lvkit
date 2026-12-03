@@ -15,6 +15,7 @@ import xml.etree.ElementTree as ET
 from collections.abc import Sequence
 
 from ..text_encoding import decode_labview_text
+from .flags import starts_hidden
 from .fp_fonts import font_of_run, read_font_run
 from .fp_parts import parse_fp_parts_list
 from .layout import cluster_shape
@@ -31,7 +32,6 @@ from .models import (
     ParsedFPTabPage,
 )
 from .utils import (
-    FP_HIDDEN,
     clean_labview_string,
     decode_xml_entities_to_bytes,
     heap_color,
@@ -217,7 +217,7 @@ class _ObjectReader:
             text=clean_labview_string(elem.findtext("textRec/text")),
             fg_color=heap_color(elem.findtext("fgColor")),
             bg_color=heap_color(elem.findtext("bgColor")),
-            starts_hidden=bool(_int(elem.findtext("objFlags")) & FP_HIDDEN),
+            starts_hidden=starts_hidden(_int(elem.findtext("objFlags"))),
             font_runs=runs,
             font=font_of_run(self._fonts, runs[0]) if runs else None,
         )
@@ -235,7 +235,7 @@ class _ObjectReader:
             image_res_id=image_res_id,
             fg_color=heap_color(elem.findtext("fgColor")),
             bg_color=heap_color(elem.findtext("bgColor")),
-            starts_hidden=bool(_int(elem.findtext("objFlags")) & FP_HIDDEN),
+            starts_hidden=starts_hidden(_int(elem.findtext("objFlags"))),
         )
 
     def _read_grouper(
@@ -245,7 +245,7 @@ class _ObjectReader:
             uid=elem.get("uid", ""),
             bounds=bounds,
             objects=self._read_objects(elem.find("partsList")),
-            starts_hidden=bool(_int(elem.findtext("objFlags")) & FP_HIDDEN),
+            starts_hidden=starts_hidden(_int(elem.findtext("objFlags"))),
         )
 
     def _read_subpanel(
@@ -269,7 +269,7 @@ class _ObjectReader:
                 else None
             ),
             parts=parse_fp_parts_list(elem, self._fonts),
-            starts_hidden=bool(_int(elem.findtext("objFlags")) & FP_HIDDEN),
+            starts_hidden=starts_hidden(_int(elem.findtext("objFlags"))),
         )
 
     # --- tab controls --------------------------------------------------

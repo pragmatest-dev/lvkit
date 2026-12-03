@@ -265,9 +265,6 @@
     border-radius:3px;padding:0 3px;margin-left:4px;color:var(--fg-muted);
     vertical-align:middle}
   __PICTURE_TABS_CSS__
-  /* A hidden object shows faded when the toggle is on (the panel's root svg). */
-  .lv-hidden{display:none}
-  .lv-show-hidden .lv-hidden{display:inline;opacity:.35}
   /* Region fill is a SELECTION-ONLY affordance (req #3) — the add/remove/modify
      border/outline always shows (stroke-opacity:1 below), but the translucent
      region wash only appears once a change is picked (see .hl.sel further down). */
@@ -291,9 +288,9 @@
   .hl.tunnel.modified{fill:var(--mod);stroke:var(--mod);stroke-width:2}
   /* A front-panel object (a cluster field, free label, decoration, grouper, tab
      page or Subpanel) is a box on the panel like a terminal is on the diagram. */
-  .hl:is(.field,.free_label,.decoration,.grouper,.tab_page,.subpanel,.pane,.window).added{fill:var(--add);stroke:var(--add);stroke-width:2}
-  .hl:is(.field,.free_label,.decoration,.grouper,.tab_page,.subpanel,.pane,.window).removed{fill:var(--del);stroke:var(--del);stroke-width:2}
-  .hl:is(.field,.free_label,.decoration,.grouper,.tab_page,.subpanel,.pane,.window).modified{fill:var(--mod);stroke:var(--mod);stroke-width:2}
+  .hl:is(.fp-control,.fp-indicator,.fp-field,.fp-free-label,.fp-decoration,.fp-group,.fp-tab-page,.fp-subpanel).added{fill:var(--add);stroke:var(--add);stroke-width:2}
+  .hl:is(.fp-control,.fp-indicator,.fp-field,.fp-free-label,.fp-decoration,.fp-group,.fp-tab-page,.fp-subpanel).removed{fill:var(--del);stroke:var(--del);stroke-width:2}
+  .hl:is(.fp-control,.fp-indicator,.fp-field,.fp-free-label,.fp-decoration,.fp-group,.fp-tab-page,.fp-subpanel).modified{fill:var(--mod);stroke:var(--mod);stroke-width:2}
   .hl.structure{fill:none;stroke-width:3;stroke-dasharray:7 4}
   .hl.structure.added{stroke:var(--add)}.hl.structure.removed{stroke:var(--del)}
   .hl.structure.modified{stroke:var(--mod)}
@@ -359,7 +356,7 @@
      selected fill LIGHTER than the calm .24 overlay so the node/text stays legible
      underneath, and use a single soft glow instead of a stacked halo. */
   .hl.node.sel,.hl.structure.sel,.hl.constant.sel,.hl.terminal.sel,.hl.tunnel.sel,
-  .hl:is(.field,.free_label,.decoration,.grouper,.tab_page,.subpanel,.pane,.window).sel{stroke-width:4;stroke-dasharray:none;stroke-opacity:1;
+  .hl:is(.fp-control,.fp-indicator,.fp-field,.fp-free-label,.fp-decoration,.fp-group,.fp-tab-page,.fp-subpanel).sel{stroke-width:4;stroke-dasharray:none;stroke-opacity:1;
           fill-opacity:.2;paint-order:stroke;animation:selpulse 1.25s ease-in-out infinite}
   .hl.wire.sel{stroke:#fff;stroke-width:2.5;fill-opacity:1;animation:selpulse 1.25s ease-in-out infinite}
   .hl.added.sel{filter:drop-shadow(0 0 4px var(--add))}
@@ -433,6 +430,7 @@
 
 __THEME_SCRIPT__
 __PICTURE_TABS_SCRIPT__
+__HIDDEN_OBJECTS_SCRIPT__
 
 <div class="body">
   <aside>
@@ -494,6 +492,8 @@ const FP_FRAME_PAIRS = __FP_FRAME_PAIRS__;
 // The picture the main panes hold: the block diagram, or -- for a .ctl control,
 // which has no block diagram -- the front panel.
 const FIRST_PICTURE = '__FIRST_PICTURE__';
+// The pictures' names as the tab spells them.
+const PICTURE_LABELS = __PICTURE_LABELS__;
 // Structured netlist-diff rows (diff.py's NetlistDiffRow, JSON via
 // rows_to_json()) -- the SAME rows format_diff renders to text, so the Tree
 // view (below) can render the identical diff instead of regrouping CHANGES
@@ -637,7 +637,7 @@ let frameNumCol=FIRST.frameNumCol;   // per-(pane,structure) column counter for 
 function drawHighlights(){
 CHANGES.forEach((c,i)=>{
   if(!inPicture(c)) return;
-  const cls=c.kind+' '+c.change;
+  const cls=hlKind(c)+' '+c.change;
   const pane=paneFor(c);
   parts[i]=[];
   if(c.kind==='frame'||c.kind==='value'){
@@ -728,19 +728,27 @@ const trunc=(s,n)=>{s=String(s); return s.length>n ? s.slice(0,n-1)+'…' : s;};
 // the same kind of thing a control/indicator change is.
 const KIND_GLYPH={node:'◻', wire:'↔', structure:'⬚', constant:'○', frame:'⬚', value:'⬚',
   terminal:'▭', property:'▤', health:'▤', signature:'▭', tunnel:'▪',
-  field:'▭', free_label:'▭', decoration:'▭', grouper:'▭', tab_page:'▭', subpanel:'▭', pane:'▭', window:'▭'};
+  control:'▭', indicator:'▭', field:'▭', free_label:'▭', decoration:'▭', group:'▭',
+  tab_page:'▭', subpanel:'▭'};
 const CHANGE_TAG={added:'+', removed:'−', modified:'~'};
 // The change spelled out in words, after the element — redundant with the +/−/~
 // tag by design (the user asked for the explicit text form), coloured to match.
 const CHANGE_WORD={added:'added', removed:'removed', modified:'modified'};
 function kindPrefix(kind){ return KIND_GLYPH[kind] ? KIND_GLYPH[kind]+' ' : ''; }
-// Which picture(s) a change is in: BD (block diagram) and/or FP (front panel). Shown
-// only when the diff has both pictures.
+// The CSS class of a change's highlight. A panel-only change's kind is a LabVIEW
+// word (group, ...) that could meet a class of the page, so it gets a
+// token of its own: fp- plus the kind with its underscores as dashes.
+function hlKind(c){
+  return (c.pictures||['block-diagram']).includes('block-diagram')
+    ? c.kind : 'fp-'+c.kind.replace(/_/g,'-');
+}
+// Which picture(s) a change is in: BD (Block Diagram) and/or FP (Front Panel). Shown
+// only when the diff has both pictures; the title spells the pictures' names.
 function picTag(c){
   if(!HAS_FP) return '';
-  const ps=(c.pictures||['block-diagram']).map(p=>p==='front-panel'?'FP':'BD').join('/');
-  return ' <span class="pic" title="in the '+
-    (c.pictures||['block-diagram']).map(p=>p==='front-panel'?'front panel':'block diagram').join(' and ')+'">'+ps+'</span>';
+  const pics=c.pictures||['block-diagram'];
+  const ps=pics.map(p=>p==='front-panel'?'FP':'BD').join('/');
+  return ' <span class="pic" title="'+pics.map(p=>PICTURE_LABELS[p]).join(' and ')+'">'+ps+'</span>';
 }
 function changeRowHtml(i){
   const c=CHANGES[i];
@@ -828,10 +836,10 @@ const TREE_GLYPH={node:'◻ ', wire:'↔ ', scope:'⬚ ', frame:'', constant:'',
 // container) iff its kind is scope/frame -- the netlist tree is already
 // pruned server-side so every scope/frame row leads to a change somewhere
 // under it. node/wire/constant rows are always LEAVES.
-// 'group' = a VI-level group folder (Connector pane / Properties / Block
+// 'folder' = a VI-level folder (Connector pane / Properties / Block
 // Diagram) -- a folder like scope/frame (collapsible, renders its children),
 // but glyph-less (no TREE_GLYPH entry) so it doesn't wear the case/loop ⬚.
-function isFolderRow(row){ return row.kind==='scope' || row.kind==='frame' || row.kind==='group'; }
+function isFolderRow(row){ return row.kind==='scope' || row.kind==='frame' || row.kind==='folder'; }
 // Shared row content (number badge / +-~ tag / kind glyph / mono netlist
 // text) -- IDENTICAL for a folder header and a leaf, so switching Flat<->Tree
 // (or folder<->leaf) never drops an annotation (#31 regression this rebuild
@@ -1302,7 +1310,33 @@ function clearSel(){
   Object.values(parts).flat().forEach(el=>el.classList.remove('sel'));
   Object.values(ghosts).forEach(g=>{if(!g)return;g.r.classList.remove('sel');if(g.t)g.t.classList.remove('sel');});
 }
-function fit(){ clearSel(); setZoom(1); }  // Fit = width-fit; zoom-out still reaches fit-both via zMin()
+// Fit: the Block Diagram fits its width (zoom-out still reaches fit-both via
+// zMin()); the Front Panel frames its window, or every object with Show hidden on
+// (the rectangle its root svg names in data-lv-fit), as the viewer page does.
+function fit(){
+  clearSel();
+  const r=isFp() ? panelFitRect() : null;
+  if(r) fitFrame(r); else setZoom(1);
+}
+function panelFitRect(){
+  const rs=[beforePane,afterPane].map(p=>{
+    const svg=p.querySelector('svg'), f=svg&&svg.getAttribute('data-lv-fit');
+    return f ? f.split(' ').map(Number) : null;
+  }).filter(Boolean);
+  if(!rs.length) return null;
+  return [Math.min(...rs.map(r=>r[0])), Math.min(...rs.map(r=>r[1])),
+          Math.max(...rs.map(r=>r[2])), Math.max(...rs.map(r=>r[3]))];
+}
+function fitFrame(r){
+  const u=vbUnion(), vp=scrollTargets()[0];
+  const w=(r[2]-r[0])||1, h=(r[3]-r[1])||1;
+  const sc=Math.min((vp.clientWidth-2*PADPANE)/w,(vp.clientHeight-2*PADPANE)/h);
+  setZoom(sc/fitScale());
+  const k=fitScale()*zoom;
+  const left=(r[0]-u.minX)*k-Math.max(0,(vp.clientWidth-2*PADPANE-w*k)/2);
+  const top=(r[1]-u.minY)*k-Math.max(0,(vp.clientHeight-2*PADPANE-h*k)/2);
+  scrollTargets().forEach(el=>{ el.scrollLeft=left; el.scrollTop=top; });
+}
 document.getElementById('next').onclick=()=>jump(Math.min(CHANGES.length-1,sel+1));
 document.getElementById('prev').onclick=()=>jump(Math.max(0,sel-1));
 document.getElementById('zoomIn').onclick=()=>setZoom(zoom*1.3);
@@ -2117,28 +2151,24 @@ let showingHidden=false;
 function panelPictures(){
   return [SECOND || (FIRST_PICTURE==='front-panel' ? FIRST : null)].filter(Boolean);
 }
-function setShowHidden(on){
-  showingHidden=on;
+function drawHidden(on){
   panelPictures().forEach(P=>[P.beforePane,P.afterPane].forEach(pane=>{
-    const svg=pane.querySelector('svg'); if(!svg) return;
-    if(!svg.dataset.baseViewBox) svg.dataset.baseViewBox=svg.getAttribute('viewBox');
-    const b=svg.dataset.baseViewBox.split(' ').map(Number);
-    const ext=(svg.getAttribute('data-lv-extent')||'').split(' ').map(Number);
-    svg.classList.toggle('lv-show-hidden', on);
-    if(on && ext.length===4 && !ext.some(isNaN)){
-      const x1=Math.min(b[0],ext[0]), y1=Math.min(b[1],ext[1]);
-      const x2=Math.max(b[0]+b[2],ext[2]), y2=Math.max(b[1]+b[3],ext[3]);
-      svg.setAttribute('viewBox',[x1,y1,x2-x1,y2-y1].join(' '));
-    }else{
-      svg.setAttribute('viewBox',svg.dataset.baseViewBox);
-    }
+    const svg=pane.querySelector('svg'); if(svg) window.lvSetHiddenObjects(svg, on);
   }));
-  if(hiddenBtn) hiddenBtn.setAttribute('aria-pressed', on?'true':'false');
-  if(isFp()){ applyZoom(); try{ buildMinimap(); updateMinimap(); }catch(_){} }
 }
+function setShowHidden(on, refit){
+  showingHidden=on;
+  drawHidden(on);
+  if(hiddenBtn) hiddenBtn.setAttribute('aria-pressed', on?'true':'false');
+  if(isFp()){
+    applyZoom(); try{ buildMinimap(); updateMinimap(); }catch(_){}
+    if(refit) fit();
+  }
+}
+drawHidden(false);   // names the rectangle "fit" frames (the window)
 if(hiddenBtn){
   hiddenBtn.hidden = HAS_FP;      // with a block diagram beside it, only on its tab
-  hiddenBtn.addEventListener('click',()=>setShowHidden(!showingHidden));
+  hiddenBtn.addEventListener('click',()=>setShowHidden(!showingHidden, true));
 }
 // A change on an object that starts hidden turns the toggle on.
 function revealHiddenObject(c){

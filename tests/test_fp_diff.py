@@ -1,4 +1,4 @@
-"""The front-panel diff (``graph/fp_diff.py``): two tiny panels per case, built
+"""The front-panel diff (``diff/panel.py``): two tiny panels per case, built
 from the parser's own dataclasses, and the VI diff that merges a control's panel
 facts into its terminal's change (a VI built from tiny heaps)."""
 
@@ -7,13 +7,13 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
+from lvkit.diff.panel import PanelChange, diff_panels
 from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.diff import (
     diff_to_dict,
     diff_uid,
     format_diff,
 )
-from lvkit.graph.fp_diff import PanelChange, diff_panels
 from lvkit.models import LVType, LVTypeKind
 from lvkit.parser.models import (
     ParsedFPControl,
@@ -25,6 +25,11 @@ from lvkit.parser.models import (
     ParsedFPPartState,
     ParsedFPTabPage,
     ParsedFrontPanel,
+)
+from lvkit.render.front_panel.geometry import (
+    build_boxes,
+    build_groupers,
+    place_panel,
 )
 from tests.structure_diagrams import (
     I32,
@@ -105,7 +110,7 @@ def test_a_moved_control() -> None:
     a = _panel(_ctrl("5", "x", (883, 365, 903, 465)))
     b = _panel(_ctrl("5", "x", (883, 317, 903, 417)))
     assert _lines(a, b) == [
-        ("terminal", "modified", "x", "moved (365, 883) → (317, 883)")
+        ("control", "modified", "x", "moved (365, 883) → (317, 883)")
     ]
 
 
@@ -113,7 +118,7 @@ def test_a_resized_control() -> None:
     a = _panel(_ctrl("5", "x", (10, 20, 30, 120)))
     b = _panel(_ctrl("5", "x", (10, 20, 50, 160)))
     assert _lines(a, b) == [
-        ("terminal", "modified", "x", "resized (100, 20) → (140, 40)")
+        ("control", "modified", "x", "resized (100, 20) → (140, 40)")
     ]
 
 
@@ -123,7 +128,7 @@ def test_a_recoloured_control() -> None:
     a = _panel(_ctrl("5", "x", parts=[part_a]))
     b = _panel(_ctrl("5", "x", parts=[part_b]))
     assert _lines(a, b) == [
-        ("terminal", "modified", "x", "part 1 foreground colour #112233 → #445566")
+        ("control", "modified", "x", "part 1 foreground colour #112233 → #445566")
     ]
 
 
@@ -138,11 +143,11 @@ def test_two_parts_of_one_control_recoloured_are_two_named_facts() -> None:
     b = _panel(_ctrl("5", "x", parts=parts("#64FF00", "#64FF00")))
     assert _lines(a, b) == [
         (
-            "terminal",
+            "control",
             "modified",
             "x",
             "frame foreground colour #FF0000 → #64FF00; "
-            "numeric text foreground colour default → #64FF00",
+            "readout foreground colour default → #64FF00",
         )
     ]
 
@@ -157,7 +162,7 @@ def test_a_states_colour_that_changes_with_its_part_is_said_once() -> None:
     a = _panel(_ctrl("5", "x", parts=[pointer("#FF0000")]))
     b = _panel(_ctrl("5", "x", parts=[pointer("#64FF00")]))
     assert _lines(a, b) == [
-        ("terminal", "modified", "x", "pointer foreground colour #FF0000 → #64FF00")
+        ("control", "modified", "x", "slider foreground colour #FF0000 → #64FF00")
     ]
 
 
@@ -166,10 +171,10 @@ def test_a_part_colour_only_the_after_side_records_is_default_to_colour() -> Non
     a = _panel(_ctrl("5", "x", parts=[]))
     b = _panel(_ctrl("5", "x", parts=[part_b]))
     assert _lines(a, b) == [
-        ("terminal", "modified", "x", "label background colour default → #010203")
+        ("control", "modified", "x", "label background colour default → #010203")
     ]
     assert _lines(b, a) == [
-        ("terminal", "modified", "x", "label background colour #010203 → default")
+        ("control", "modified", "x", "label background colour #010203 → default")
     ]
 
 
@@ -192,15 +197,13 @@ def test_a_window_that_only_moved_gives_no_change() -> None:
     assert _lines(a, b) == []
 
 
-def test_a_pane_that_only_scrolled_is_one_pane_change() -> None:
+def test_a_pane_that_only_scrolled_gives_no_change() -> None:
     a = _offset_panel(0, (0, 0), _ctrl("5", "x"), _deco("7"))
     b = _offset_panel(0, (14, 30), _ctrl("5", "x"), _deco("7"))
-    assert _lines(a, b) == [
-        ("pane", "modified", "at (0, 0)", "scrolled (0, 0) → (14, 30)")
-    ]
+    assert _lines(a, b) == []
 
 
-def test_a_resized_window_is_one_change() -> None:
+def test_a_window_that_only_resized_gives_no_change() -> None:
     a = _panel(_ctrl("5", "x"))
     b = ParsedFrontPanel(
         controls=[_ctrl("5", "x")],
@@ -209,9 +212,7 @@ def test_a_resized_window_is_one_change() -> None:
             bounds=(0, 0, 700, 800), origin=(0, 0), objects=[_ctrl("5", "x")]
         ),
     )
-    assert _lines(a, b) == [
-        ("window", "modified", "", "resized (800, 600) → (800, 700)")
-    ]
+    assert _lines(a, b) == []
 
 
 def test_two_decorations_of_one_shape_also_name_their_place() -> None:
@@ -225,8 +226,8 @@ def test_two_decorations_of_one_shape_also_name_their_place() -> None:
 def test_a_control_whose_hidden_bit_flips() -> None:
     a = _panel(_ctrl("5", "x"))
     b = _panel(_ctrl("5", "x", starts_hidden=True))
-    assert _lines(a, b) == [("terminal", "modified", "x", "starts hidden")]
-    assert _lines(b, a) == [("terminal", "modified", "x", "no longer starts hidden")]
+    assert _lines(a, b) == [("control", "modified", "x", "starts hidden")]
+    assert _lines(b, a) == [("control", "modified", "x", "no longer starts hidden")]
 
 
 def test_a_control_moved_to_another_tab_page() -> None:
@@ -246,21 +247,21 @@ def test_a_control_moved_to_another_tab_page() -> None:
 def test_a_control_recreated_with_a_new_uid_is_matched_by_its_name() -> None:
     a = _panel(_ctrl("5", "x", (10, 20, 30, 120)))
     b = _panel(_ctrl("77", "x", (10, 30, 30, 130)))
-    assert _lines(a, b) == [("terminal", "modified", "x", "moved (20, 10) → (30, 10)")]
+    assert _lines(a, b) == [("control", "modified", "x", "moved (20, 10) → (30, 10)")]
 
 
 def test_a_renamed_and_retyped_control_without_a_terminal() -> None:
     a = _panel(_ctrl("5", "x", lv_type=_NUM))
     b = _panel(_ctrl("5", "y", lv_type=_STRING))
-    assert _lines(a, b) == [("terminal", "modified", "y", "x : I32 → y : String")]
+    assert _lines(a, b) == [("control", "modified", "y", "x : I32 → y : String")]
 
 
 def test_added_and_removed_controls() -> None:
     a = _panel(_ctrl("5", "x"))
     b = _panel(_ctrl("6", "y"))
     assert _lines(a, b) == [
-        ("terminal", "added", "y", ""),
-        ("terminal", "removed", "x", ""),
+        ("control", "added", "y", ""),
+        ("control", "removed", "x", ""),
     ]
 
 
@@ -320,7 +321,7 @@ def test_a_moved_grouper_is_one_change_not_one_per_object() -> None:
     a = _panel(ParsedFPGrouper("20", (100, 100, 200, 300), [inner]))
     b = _panel(ParsedFPGrouper("20", (150, 100, 250, 300), [inner]))
     assert _lines(a, b) == [
-        ("grouper", "modified", "of 1 objects", "moved (100, 100) → (100, 150)")
+        ("group", "modified", "of 1 objects", "moved (100, 100) → (100, 150)")
     ]
 
 
@@ -365,7 +366,22 @@ def test_a_control_with_a_terminal_leaves_its_name_to_the_terminal() -> None:
 _BOUNDS = {"x": "(10, 20, 30, 120)", "y": "(50, 20, 70, 120)"}
 
 
-def _control(uid: int, label: str, type_id: int, bounds: str, flags: int = 0) -> str:
+def _control(
+    uid: int,
+    label: str,
+    type_id: int,
+    bounds: str,
+    flags: int = 0,
+    readout: str | None = None,
+) -> str:
+    """A control's heap; ``flags`` 1 makes it an indicator and ``readout`` is the
+    foreground colour (``00RRGGBB``) of its readout part."""
+    readout_part = (
+        f'<SL__arrayElement class="numLabel" uid="{uid}3"><partID>10</partID>'
+        f"<fgColor>{readout}</fgColor></SL__arrayElement>"
+        if readout
+        else ""
+    )
     return (
         f'<SL__arrayElement class="fPDCO" uid="{uid}">'
         f"<objFlags>{flags}</objFlags>"
@@ -374,6 +390,7 @@ def _control(uid: int, label: str, type_id: int, bounds: str, flags: int = 0) ->
         f"<bounds>{bounds}</bounds><partsList>"
         f'<SL__arrayElement class="label" uid="{uid}2"><textRec class="textHair">'
         f'<text>"{label}"</text></textRec></SL__arrayElement>'
+        f"{readout_part}"
         "</partsList></ddo></SL__arrayElement>"
     )
 
@@ -391,7 +408,7 @@ def _fp_xml(*controls: str) -> str:
     )
 
 
-def _load(tmp_path: Path, name: str, *controls: tuple[int, str, int, str]):
+def _load(tmp_path: Path, name: str, *controls: tuple):
     folder = tmp_path / name
     folder.mkdir()
     (folder / "T.xml").write_text(
@@ -405,9 +422,9 @@ def _load(tmp_path: Path, name: str, *controls: tuple[int, str, int, str]):
         encoding="utf-8",
     )
     (folder / "T_FPHb.xml").write_text(
-        _fp_xml(*(_control(u, n, t, b) for u, n, t, b in controls)), encoding="utf-8"
+        _fp_xml(*(_control(*c) for c in controls)), encoding="utf-8"
     )
-    terminals = [fp_terminal(5000 + u, u) for u, *_ in controls]
+    terminals = [fp_terminal(5000 + c[0], c[0]) for c in controls]
     bd = folder / "T_BDHb.xml"
     bd.write_text(root_diagram([], [srn(800, terminals)], []), encoding="utf-8")
     graph = InMemoryVIGraph()
@@ -439,7 +456,7 @@ def test_a_moved_control_with_a_terminal_is_in_the_front_panel_only(
     )
     cmap = diff_uid(ga, gb, na, nb)
     (change,) = cmap.changes
-    assert (change.kind, change.change, change.label) == ("terminal", "modified", "x")
+    assert (change.kind, change.change, change.label) == ("control", "modified", "x")
     assert [p.value for p in change.pictures] == ["front-panel"]
     assert change.detail == "moved (20, 10) → (60, 10)"
     assert change.uid == "fp:30"
@@ -452,7 +469,7 @@ def test_a_moved_control_with_a_terminal_is_in_the_front_panel_only(
     assert entry["pictures"] == ["front-panel"]
     assert (entry["uid"], entry["kind"], entry["change"]) == (
         "fp:30",
-        "terminal",
+        "control",
         "modified",
     )
     assert entry["detail"] == "moved (20, 10) → (60, 10)"
@@ -507,3 +524,67 @@ def test_a_control_added_with_its_terminal_is_one_change_in_both_pictures(
     assert (change.change, change.label) == ("added", "y")
     assert [p.value for p in change.pictures] == ["block-diagram", "front-panel"]
     assert change.fp_bounds == (20.0, 50.0, 120.0, 70.0)
+
+
+def test_a_control_turned_into_an_indicator_is_two_changes_not_three(
+    tmp_path: Path,
+) -> None:
+    """The terminal pass removes the input and adds the output; the panel pass
+    never matches those two again, so the readout colour change is not a third
+    change: it joins the added one."""
+    ga, gb, na, nb = _diff(
+        tmp_path,
+        [(30, "x", I32, _BOUNDS["x"], 0, "00FF0000")],
+        [(30, "x", I32, _BOUNDS["x"], 1, "0064FF00")],
+    )
+    changes = [
+        c for c in diff_uid(ga, gb, na, nb).changes if c.kind != "connector_pane"
+    ]
+    assert sorted((c.kind, c.change, c.label) for c in changes) == [
+        ("terminal", "added", "x"),
+        ("terminal", "removed", "x"),
+    ]
+    added = next(c for c in changes if c.change == "added")
+    removed = next(c for c in changes if c.change == "removed")
+    assert [p.value for p in added.pictures] == ["block-diagram", "front-panel"]
+    assert added.fp_uid == "30" and added.fp_bounds == (20.0, 10.0, 120.0, 30.0)
+    assert [p.value for p in removed.pictures] == ["block-diagram", "front-panel"]
+    assert removed.fp_bounds_before == (20.0, 10.0, 120.0, 30.0)
+
+
+# ── default values ────────────────────────────────────────────────────────
+
+
+def test_an_internal_controls_default_changed() -> None:
+    a = _panel(_ctrl("5", "x", default_value="1"))
+    b = _panel(_ctrl("5", "x", default_value="7"))
+    assert _lines(a, b) == [("control", "modified", "x", "default 1 → default 7")]
+
+
+def test_a_ctl_fields_default_changed() -> None:
+    def cluster(default: str) -> ParsedFrontPanel:
+        field = _ctrl("6", "n", default_value=default)
+        return _panel(_ctrl("5", "Cluster", children=[field]))
+
+    assert _lines(cluster("0"), cluster("3")) == [
+        ("field", "modified", "Cluster.n", "default 0 → default 3")
+    ]
+
+
+def test_a_control_whose_default_the_connector_pane_compares_is_not_repeated() -> None:
+    a = _panel(_ctrl("5", "x", default_value="1"))
+    b = _panel(_ctrl("5", "x", default_value="7"))
+    found = diff_panels(a, b, default_pairs=frozenset({("5", "5")})).remaining()
+    assert found == []
+
+
+def test_one_placement_pass_gives_the_boxes_groupers_and_window() -> None:
+    """``place_panel`` is the one pass the diff and the picture both read."""
+    panel = _panel(_ctrl("5", "x"), _deco("7"))
+    placement = place_panel(panel)
+    assert sorted(box.obj.uid for box in placement.boxes) == ["5", "7"]
+    assert placement.groupers == build_groupers(panel)
+    assert placement.window is not None
+    assert [box.obj for box in build_boxes(panel)][:2] == [
+        box.obj for box in placement.boxes
+    ]

@@ -31,7 +31,7 @@ from .style import BOOLEAN_BODY_PART_ID, BooleanKind, boolean_kind
 
 _BEZEL_PART_ID = 87
 _THUMB_PART_ID = 86
-_CAPTION_PART_ID = 22
+_BOOLEAN_TEXT_PART_ID = 22
 
 
 @dataclass(frozen=True)
@@ -136,7 +136,7 @@ def _state_color(part: ParsedFPPart | None, on: bool) -> str | None:
 def _caption(ctrl: ParsedFPControl, on: bool) -> tuple[str, TextStyle]:
     """The button text of the current state and its font and stored color. A
     part with one text shows it in both states."""
-    part = find_part(ctrl, _CAPTION_PART_ID)
+    part = find_part(ctrl, _BOOLEAN_TEXT_PART_ID)
     if part is None or part.hidden or not part.texts:
         return "", TextStyle(kinds.CAPTION_SIZE)
     text = part.texts[min(1 if on else 0, len(part.texts) - 1)]

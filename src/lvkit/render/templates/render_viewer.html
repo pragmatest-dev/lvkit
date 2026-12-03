@@ -127,6 +127,7 @@
 </div>
 
 __THEME_SCRIPT__
+__HIDDEN_OBJECTS_SCRIPT__
 
 <script>
 // ── Single-pane zoom/pan ─────────────────────────────────────────────────────
@@ -286,31 +287,13 @@ stage.addEventListener('scroll',updateMinimap);
 
 addEventListener('resize',()=>{applyZoom();updateMinimap();});
 // ── Hidden objects (a front panel's) ─────────────────────────────────────────
-// A panel's root svg carries data-lv-extent (every object) and, when the panel
-// has a saved window, data-lv-window. Off: the viewBox as drawn and "fit" frames
-// the window (else the extent). On: hidden objects show faded, the viewBox grows
-// to take in the extent and "fit" frames the extent.
+// window.lvSetHiddenObjects (picture_tabs.py) turns them on and off on the panel's
+// root svg and names the rectangle "fit" frames; this page then re-measures.
 const panelSvg=stage.querySelector('svg[data-lv-extent]');
 const hiddenBtn=document.getElementById('lvHiddenBtn');
-const baseViewBox=panelSvg?panelSvg.getAttribute('viewBox'):null;
-function rectOf(attr){
-  const f=panelSvg&&panelSvg.getAttribute(attr);
-  return f?f.split(' ').map(Number):null;
-}
 function showHidden(on){
   if(!panelSvg)return;
-  const ext=rectOf('data-lv-extent'), win=rectOf('data-lv-window');
-  const b=baseViewBox.split(' ').map(Number);
-  panelSvg.classList.toggle('lv-show-hidden',on);
-  if(on){
-    const x1=Math.min(b[0],ext[0]), y1=Math.min(b[1],ext[1]);
-    const x2=Math.max(b[0]+b[2],ext[2]), y2=Math.max(b[1]+b[3],ext[3]);
-    panelSvg.setAttribute('viewBox',[x1,y1,x2-x1,y2-y1].join(' '));
-    panelSvg.setAttribute('data-lv-fit',ext.join(' '));
-  }else{
-    panelSvg.setAttribute('viewBox',baseViewBox);
-    panelSvg.setAttribute('data-lv-fit',(win||ext).join(' '));
-  }
+  window.lvSetHiddenObjects(panelSvg,on);
   if(hiddenBtn)hiddenBtn.setAttribute('aria-pressed',on?'true':'false');
   if(svg===panelSvg){ applyZoom(); try{ buildMinimap(); }catch(_){} fit(); }
 }
