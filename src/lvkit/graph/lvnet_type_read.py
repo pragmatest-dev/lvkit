@@ -14,7 +14,15 @@ from collections.abc import Mapping
 
 from ..dotnet_types import DotNetType
 from ..measure_flavors import flavor_of
-from ..models import ClusterField, EnumValue, EventRegRow, LVType, LVTypeKind
+from ..models import (
+    ClusterField,
+    EnumValue,
+    EventRegRow,
+    FixedPointFormat,
+    LVType,
+    LVTypeKind,
+)
+from ..parser.fixed_point import FIXED_POINT_TYPE_NAME
 from ..refnum_kinds import (
     GENERIC_BINARY,
     GENERIC_TYPE_WORD,
@@ -36,6 +44,9 @@ from .lvnet_type_write import (
     ENUM_UNDERLYING_BY_REPRESENTATION,
     ENUM_WORD,
     ERROR_WORD,
+    FIXED_POINT_SIGNED,
+    FIXED_POINT_UNSIGNED,
+    FIXED_POINT_WORD,
     MAP_WORD,
     MEASURE_WORD,
     RING_WORD,
@@ -51,7 +62,6 @@ _TYPE_QUOTES = "'\""
 _POSITION_LABEL = re.compile(r"^@(\d+)$")
 _EVENT_CODE = re.compile(r"^\?0x([0-9A-Fa-f]{8})$")
 _REASON_PREFIX = "reason="
-_FIXED_POINT_WORD = "FixedPoint"
 _TYPED_SEP = " : "
 
 
@@ -65,6 +75,25 @@ def _measure(flavor: str | None) -> LVType:
 
 def _primitive(underlying: str) -> LVType:
     return LVType(kind=LVTypeKind.PRIMITIVE, underlying_type=underlying)
+
+
+def _read_fixed_point(parts: list[str], text: str) -> LVType:
+    """``FixedPoint{signed|unsigned, <word bits>, <integer bits>}``."""
+    signs = {FIXED_POINT_SIGNED: True, FIXED_POINT_UNSIGNED: False}
+    if len(parts) != 3 or parts[0].strip() not in signs:
+        raise LvnetParseError(
+            f"a fixed-point type is FixedPoint{{signed|unsigned, word bits, "
+            f"integer bits}}: {text!r}"
+        )
+    try:
+        word_bits, integer_bits = int(parts[1]), int(parts[2])
+    except ValueError:
+        raise LvnetParseError(f"fixed-point bits are integers: {text!r}") from None
+    return LVType(
+        kind=LVTypeKind.PRIMITIVE,
+        underlying_type=FIXED_POINT_TYPE_NAME,
+        fixed_point=FixedPointFormat(signs[parts[0].strip()], word_bits, integer_bits),
+    )
 
 
 def _error_cluster() -> LVType:
@@ -130,6 +159,8 @@ class TypeTable:
             return _primitive(UNDERLYING_BY_WORD[word])
         if word == MEASURE_WORD:
             return _measure(parts[0] if parts else None)
+        if word == FIXED_POINT_WORD:
+            return _read_fixed_point(parts, text)
         if word == ERROR_WORD and not parts:
             return _error_cluster()
         if word == ARRAY_WORD:
@@ -168,11 +199,6 @@ class TypeTable:
         flavor = self._measure_flavor(word, parts)
         if flavor is not None:
             return _measure(flavor)
-        if word == _FIXED_POINT_WORD:
-            raise LvnetParseError(
-                f"{text!r}: the model keeps no sign, word or integer bits for a "
-                "fixed-point type"
-            )
         raise LvnetParseError(f"not a type word: {word!r} in {text!r}")
 
     def _measure_flavor(self, word: str, parts: list[str]) -> str | None:

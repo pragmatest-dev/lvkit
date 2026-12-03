@@ -34,6 +34,7 @@ from lvkit.graph.typed_default import typed_default
 from lvkit.lv_type_codes import is_boolean_type_name
 from lvkit.models import (
     ClusterField,
+    ComplexValue,
     Frame,
     LVType,
     LVTypeKind,
@@ -1028,7 +1029,10 @@ class CodeGenContext:
                 lv_type.underlying_type == "MeasureData"
                 and const.structured_value is not None
             )
-            or isinstance(const.structured_value, (VariantData, PictureData))
+            or isinstance(
+                const.structured_value, (VariantData, PictureData, ComplexValue)
+            )
+            or lv_type.fixed_point is not None
             or (
                 const.structured_value is not None
                 and lv_type.kind in (LVTypeKind.CLUSTER, LVTypeKind.ARRAY)

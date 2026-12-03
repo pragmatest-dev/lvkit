@@ -13,6 +13,7 @@ from lvkit.parser.nodes.constant import extract_constants
 from lvkit.parser.vi import _parse_front_panel
 
 _FLAG = "<kSLHDefaultValueMatchesCtlVI>True</kSLHDefaultValueMatchesCtlVI>"
+_EMPTY_FLAG = "<kSLHDefaultValueMatchesCtlVI />"
 
 
 def _typedef_control(flag: str) -> str:
@@ -45,35 +46,32 @@ def test_a_typedef_control_with_the_flag_keeps_it(tmp_path: Path) -> None:
     assert control.default_matches_typedef is True
 
 
-def test_a_typedef_control_without_the_flag_is_false(tmp_path: Path) -> None:
-    (control,) = _panel(tmp_path, _typedef_control("")).controls
+def test_a_typedef_control_with_an_empty_flag_is_false(tmp_path: Path) -> None:
+    (control,) = _panel(tmp_path, _typedef_control(_EMPTY_FLAG)).controls
     assert control.default_matches_typedef is False
 
 
-def test_a_control_that_is_not_a_typedef_is_false(tmp_path: Path) -> None:
+def test_a_typedef_control_without_the_flag_is_none(tmp_path: Path) -> None:
+    (control,) = _panel(tmp_path, _typedef_control("")).controls
+    assert control.default_matches_typedef is None
+
+
+def test_a_control_that_is_not_a_typedef_is_none(tmp_path: Path) -> None:
     plain = (
         '<SL__arrayElement class="fPDCO" uid="10">'
         '<ddo class="stdBool" uid="12"><objFlags>0</objFlags>'
         f"<bounds>(0, 0, 20, 20)</bounds>{_FLAG}</ddo></SL__arrayElement>"
     )
     (control,) = _panel(tmp_path, plain).controls
-    assert control.default_matches_typedef is False
+    assert control.default_matches_typedef is None
 
 
 def test_the_front_panel_terminal_carries_it(tmp_path: Path) -> None:
     graph = InMemoryVIGraph()
-    flagged = _panel(tmp_path, _typedef_control(_FLAG)).controls[0]
-    other = _panel(tmp_path, _typedef_control("")).controls[0]
-    assert (
-        graph._front_panel_only_terminal(
-            "v", flagged, None, None
-        ).default_matches_typedef  # noqa: SLF001
-        is True
-    )
-    assert (
-        graph._front_panel_only_terminal("v", other, None, None).default_matches_typedef  # noqa: SLF001
-        is False
-    )
+    for flag, expected in ((_FLAG, True), (_EMPTY_FLAG, False), ("", None)):
+        control = _panel(tmp_path, _typedef_control(flag)).controls[0]
+        terminal = graph._front_panel_only_terminal("v", control, None, None)  # noqa: SLF001
+        assert terminal.default_matches_typedef is expected
 
 
 def _constant_root(display: str) -> ET.Element:
@@ -92,9 +90,16 @@ def test_a_typedef_constant_keeps_the_flag() -> None:
     )
     unflagged = '<ddo class="typeDef" uid="52"><ddo class="stdBool" uid="53" /></ddo>'
     plain = f'<ddo class="stdBool" uid="52">{_FLAG}</ddo>'
-    assert extract_constants(_constant_root(flagged))[0].default_matches_typedef
-    assert not extract_constants(_constant_root(unflagged))[0].default_matches_typedef
-    assert not extract_constants(_constant_root(plain))[0].default_matches_typedef
+    empty = (
+        '<ddo class="typeDef" uid="52"><ddo class="stdBool" uid="53" />'
+        f"{_EMPTY_FLAG}</ddo>"
+    )
+    assert extract_constants(_constant_root(flagged))[0].default_matches_typedef is True
+    assert extract_constants(_constant_root(empty))[0].default_matches_typedef is False
+    assert (
+        extract_constants(_constant_root(unflagged))[0].default_matches_typedef is None
+    )
+    assert extract_constants(_constant_root(plain))[0].default_matches_typedef is None
 
 
 def test_an_array_constant_takes_its_typedef_elements_flag() -> None:
@@ -122,8 +127,8 @@ _BD = """<?xml version='1.0' encoding='utf-8'?>
 
 
 def test_the_constant_node_and_the_queried_constant_carry_it(tmp_path: Path) -> None:
-    for flag, expected in ((_FLAG, True), ("", False)):
-        bd = tmp_path / f"C{int(expected)}_BDHb.xml"
+    for flag, expected in ((_FLAG, True), (_EMPTY_FLAG, False), ("", None)):
+        bd = tmp_path / f"C{expected}_BDHb.xml"
         bd.write_text(_BD.format(flag=flag), encoding="utf-8")
         graph = InMemoryVIGraph()
         graph.load_vi(bd)

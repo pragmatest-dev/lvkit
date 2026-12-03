@@ -18,21 +18,13 @@ waveform's error cluster at 3-6) that aren't user-extractable components.
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 
 import pylabview.LVdatatype as _lv_datatype  # type: ignore[import-untyped]
 
-from ._data import data_dir as _bundled_data_dir
+from .measure_flavors import VALID_FLAVORS as _VALID_FLAVORS
+from .measure_flavors import measure_json
 from .models import ClusterField, LVType, LVTypeKind
-
-# The closed set of flavor names pylabview can emit as <Flavor> (it writes the
-# enum MEMBER NAME via enumOrIntToName(td.dtFlavor())). Every key in the data
-# file's "flavors" map must be one of these -- a mismatch is a typo, caught loud
-# at load time rather than silently never matching.
-_VALID_FLAVORS: frozenset[str] = frozenset(
-    m.name for m in _lv_datatype.MEASURE_DATA_FLAVOR
-)
 
 # The primitive type names a value layout may use (pylabview's type codes).
 _VALID_PRIMITIVES: frozenset[str] = frozenset(m.name for m in _lv_datatype.TD_FULL_TYPE)
@@ -182,22 +174,10 @@ def _load_table() -> dict[str, MeasureFlavor]:
     if _TABLE is not None:
         return _TABLE
 
-    data_path = _bundled_data_dir() / "measure_data.json"
-    if not data_path.exists():
+    raw = measure_json()
+    if not raw:
         _TABLE = {}
         return _TABLE
-
-    raw = json.loads(data_path.read_text(encoding="utf-8"))
-    if (
-        not isinstance(raw, dict)
-        or not isinstance(raw.get("layouts"), dict)
-        or not isinstance(raw.get("value_layouts"), dict)
-        or not isinstance(raw.get("flavors"), dict)
-    ):
-        raise ValueError(
-            "measure_data.json: expected a top-level object with 'layouts', "
-            "'value_layouts' and 'flavors' objects"
-        )
     layouts = {
         name: _components(fields, name) for name, fields in raw["layouts"].items()
     }

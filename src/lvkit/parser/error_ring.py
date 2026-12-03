@@ -5,22 +5,29 @@ An Error Ring (an XNode whose recorded library, ``parser/xnode_links.py``, is
 (``docs/_internal/design/labview-binary-format.md``, "Error Ring"):
 
     string  the ring's short label         ("6005: Attributes don't match ...")
-    string  the ring's full label          ("6005: Attributes don't match ...")
+    string  the ring's full label          ("6005: Attributes don't match VI ...")
     int32   error code
     string  the code's range               ("LabVIEW", "Custom", "No Error")
     string  the description typed for it  ("" for a code with NI's own text)
     uint8   1 = error, 0 = warning
     uint32  how many format inputs the description takes
-    ...     one record per format input (not decoded)
+    ...     format-input records, in stored order (a ring can store more
+            records than it has format inputs)
     uint8   1 = include the call chain
-    uint8   (not read)
+    uint8   1 = show the error explanation text in the ring's label
 
-A string is a uint32 byte count and that many bytes. The format-input records
-are not decoded (their layout is not known from the corpus samples), so the two
-closing bytes are read from the end of a ring that has format inputs; a ring
-without them must end right after its count and two closing bytes. A blob that
-does not read as these fields gives no configuration; the code generator
-reports that ring as a gap.
+A string is a uint32 byte count and that many bytes. A format-input record is:
+
+    uint32  a head word                    (0x14008000 or 0x20008000)
+    ...     a type descriptor list         (uint32 count, then that many
+            descriptors: ``td_pool.read_td_list``)
+    11 B    bytes that are ``00 01`` then nine zeros in every sample
+    uint8   1 = a string follows
+    string  (only when the flag is 1)      ("wired")
+
+A ring without format inputs must end right after its count and two closing
+bytes. A blob that does not read as these fields gives no configuration; the code
+generator reports that ring as a gap.
 """
 
 from __future__ import annotations
@@ -28,9 +35,32 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..text_encoding import decode_labview_text
+from .td_pool import RawTD, TdPool, read_td_list
 
 # The recorded path of the Error Ring's XNode library.
 ERROR_RING_PATH = "<vilib>/ErrorRing/Error Ring.xnode"
+
+
+@dataclass(frozen=True)
+class ErrorRingFormatInput:
+    """One stored format-input record. ``descriptor`` is the type of the input
+    (a String; its label names the input: ``class name``). ``head`` (0x14008000
+    or 0x20008000), ``unsettled`` (the 11 bytes between the descriptor and the
+    string flag) and ``string`` (the text after a set flag: ``wired``) are kept as
+    stored; their meaning is not settled by the samples or NI's pages."""
+
+    head: int
+    descriptor: RawTD
+    unsettled: bytes
+    string: str | None
+
+    @property
+    def name(self) -> str | None:
+        """The descriptor's label (the input's name), read by the one descriptor
+        decoder (``TdPool``), so any descriptor kind reads its label from its own
+        layout; None when it has none or does not decode."""
+        pool = TdPool([self.descriptor], class_refnum_old_field=False)
+        return None if pool.failures else pool.names[0]
 
 
 @dataclass(frozen=True)
@@ -48,6 +78,19 @@ class ErrorRing:
     # The text the ring shows, as LabVIEW stores it (cut with "..." when long):
     # "6005: Attributes don't match VI prototy...".
     label: str = ""
+    # The same text uncut: "6005: Attributes don't match VI prototype." (the
+    # only stored copy of a code's own message when ``description`` is "").
+    full_label: str = ""
+    # The Error Code Range the code was chosen from: "Custom", "LabVIEW",
+    # "LabVIEW FPGA", "No Error" ("" on a code-0 ring that never chose one).
+    code_range: str = ""
+    # Every stored format-input record, in stored order.
+    format_input_records: tuple[ErrorRingFormatInput, ...] = ()
+    # The flag after ``include_call_chain``: NI's "Visible Items » Error
+    # Explanation Text" (shown or hidden). Stored 0 on exactly the 5 of 33
+    # distinct rings whose short label is the bare code ("20"), 1 on the 28
+    # whose label reads "code: text"; the inside diagram is the same either way.
+    shows_explanation: bool = True
 
 
 class _Reader:
@@ -74,6 +117,20 @@ class _Reader:
     def string(self) -> str:
         return decode_labview_text(self.take(self.uint(4)))
 
+    def remaining(self) -> int:
+        return len(self.data) - self.pos
+
+
+def _format_input(reader: _Reader) -> ErrorRingFormatInput:
+    head = reader.uint(4)
+    listed = read_td_list(reader.data, reader.pos)
+    if listed.failure or len(listed.tds) != 1:
+        raise ValueError("format input type descriptor")
+    reader.pos = listed.end
+    unsettled = reader.take(11)
+    string = reader.string() if reader.flag() else None
+    return ErrorRingFormatInput(head, listed.tds[0], unsettled, string)
+
 
 def decode_error_ring(state_data_hex: str | None) -> ErrorRing | None:
     """The configuration in an Error Ring's ``<StateData>``, or ``None`` when the
@@ -83,19 +140,24 @@ def decode_error_ring(state_data_hex: str | None) -> ErrorRing | None:
     try:
         reader = _Reader(bytes.fromhex(state_data_hex))
         label = reader.string()
-        reader.string()
+        full_label = reader.string()
         code = int.from_bytes(reader.take(4), "big", signed=True)
-        reader.string()
+        code_range = reader.string()
         description = reader.string()
         is_error = reader.flag()
         format_inputs = reader.uint(4)
-        trailer = _Reader(reader.data[-2:])
-        include_call_chain = trailer.flag()
-        trailer.flag()
-    except ValueError:
+        records: list[ErrorRingFormatInput] = []
+        while reader.remaining() > 2:
+            records.append(_format_input(reader))
+        include_call_chain = reader.flag()
+        shows_explanation = reader.flag()
+    except (ValueError, IndexError):
         return None
-    # With no format inputs the two trailing flags follow the count directly.
-    if format_inputs == 0 and reader.pos + 2 != len(reader.data):
+    # Each format input has a record; with none, the two closing flags follow
+    # the count directly.
+    if len(records) < format_inputs or (format_inputs == 0 and records):
+        return None
+    if reader.remaining():
         return None
     return ErrorRing(
         code=code,
@@ -104,4 +166,8 @@ def decode_error_ring(state_data_hex: str | None) -> ErrorRing | None:
         include_call_chain=include_call_chain,
         format_inputs=format_inputs,
         label=label,
+        full_label=full_label,
+        code_range=code_range,
+        format_input_records=tuple(records),
+        shows_explanation=shows_explanation,
     )

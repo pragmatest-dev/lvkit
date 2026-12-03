@@ -8,7 +8,7 @@ import json
 import pylabview.LVdatatype as lv_datatype
 import pytest
 
-from lvkit import measure_data
+from lvkit import measure_data, measure_flavors
 from lvkit.measure_data import (
     measure_data_field_name,
     measure_data_value_type,
@@ -46,7 +46,7 @@ def _waveform_bytes(sample: bytes, count: int) -> bytes:
 
 def test_every_flavor_in_the_data_file_is_a_pylabview_flavor():
     raw = json.loads(
-        (measure_data._bundled_data_dir() / "measure_data.json").read_text("utf-8")
+        (measure_flavors._bundled_data_dir() / "measure_data.json").read_text("utf-8")
     )
     names = {m.name for m in lv_datatype.MEASURE_DATA_FLAVOR}
     assert set(raw["flavors"]) <= names
@@ -110,7 +110,8 @@ def test_an_invalid_data_file_raises(tmp_path, monkeypatch):
         "flavors": {"Int8Waveform": {"value": {"layout": "missing"}}},
     }
     (tmp_path / "measure_data.json").write_text(json.dumps(bad), encoding="utf-8")
-    monkeypatch.setattr(measure_data, "_bundled_data_dir", lambda: tmp_path)
+    monkeypatch.setattr(measure_flavors, "_bundled_data_dir", lambda: tmp_path)
+    monkeypatch.setattr(measure_flavors, "_RAW", None)
     monkeypatch.setattr(measure_data, "_TABLE", None)
     with pytest.raises(ValueError, match="undefined layout"):
         measure_data.measure_data_value_type("Int8Waveform")

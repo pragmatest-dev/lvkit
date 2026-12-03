@@ -16,6 +16,7 @@ from ..models import (
     DisableStructureKind,
     EventFrame,
     EventRegRow,
+    FixedPointFormat,
     LVType,
     PaneSlot,
     ServerClass,
@@ -65,6 +66,9 @@ class ParsedType:
     element_type: ParsedType | None = None  # Array element type (recursive)
     value_type: ParsedType | None = None  # Map value type (recursive)
     dimensions: int | None = None  # Array dimension count
+    # Array size per dimension (None: variable)
+    dimension_sizes: tuple[int | None, ...] | None = None
+    fixed_point: FixedPointFormat | None = None  # FixedPoint: its format
     measure_flavor: str | None = None  # MeasureData flavor (waveform/digital data)
     user_event_name: str | None = None  # User Event refnum: its data type label
     event_rows: tuple[EventRegRow, ...] | None = None  # Event Registration rows
@@ -124,10 +128,10 @@ class ParsedConstant:
     ring_values: list[int] = field(default_factory=list)
     # The ring's disabled item numbers (``ringDisabledIndicies``); empty for none.
     ring_disabled: list[int] = field(default_factory=list)
-    # True when the constant's ``typeDef`` ddo (for an array, its element's)
-    # carries the flag that its default value matches the type definition's;
-    # False for any other constant.
-    default_matches_typedef: bool = False
+    # The flag on the constant's ``typeDef`` ddo (for an array, its element's)
+    # that its default value matches the type definition's: True, False, or None
+    # when the file stores none (also for any other constant).
+    default_matches_typedef: bool | None = None
     # The tag parts of a reference constant, an array of them or a cluster with
     # reference fields (``stdTag``); None when it holds none.
     refnum_tags: RefnumTagNode | None = None
@@ -776,10 +780,10 @@ class ParsedFPControl:
     # positions in ``enum_values``); empty for none and for every non-ring
     # control.
     ring_disabled: list[int] = field(default_factory=list)
-    # True when this is a ``typeDef`` control whose instance default value
-    # matches the type definition's (the ddo's
-    # ``kSLHDefaultValueMatchesCtlVI``); False for any other control.
-    default_matches_typedef: bool = False
+    # The ``typeDef`` ddo's ``kSLHDefaultValueMatchesCtlVI``: whether the
+    # instance default value matches the type definition's: True, False, or None
+    # when the file stores none (also for any other control).
+    default_matches_typedef: bool | None = None
     # The tag part of a reference control (``stdTag``; for an array, of its
     # element); None for any other control.
     refnum_tag: RefnumTag | None = None

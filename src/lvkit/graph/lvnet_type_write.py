@@ -14,6 +14,7 @@ from ..measure_flavors import flavor_type_word
 from ..models import (
     SCALAR_TYPE_DESCRIPTOR,
     EventRegRow,
+    FixedPointFormat,
     LVType,
     LVTypeKind,
     _is_error_cluster,
@@ -62,6 +63,9 @@ MAP_WORD = "Map"
 ERROR_WORD = "Error"
 TYPEDEF_WORD = "TypeDef"
 CLASS_WORD = "Class"
+FIXED_POINT_WORD = "FixedPoint"
+FIXED_POINT_SIGNED = "signed"
+FIXED_POINT_UNSIGNED = "unsigned"
 UNKNOWN = "?"
 
 
@@ -172,8 +176,18 @@ def _primitive_text(lv_type: LVType) -> str:
         )
     if underlying == MEASURE_WORD:
         return _measure_text(lv_type.measure_flavor)
+    if lv_type.fixed_point is not None:
+        return fixed_point_text(lv_type.fixed_point)
     word = SCALAR_WORDS.get(underlying)
     return word if word is not None else quote_name(underlying)
+
+
+def fixed_point_text(fixed: FixedPointFormat) -> str:
+    """``FixedPoint{signed, 32, 16}``: sign, word bits, integer bits."""
+    sign = FIXED_POINT_SIGNED if fixed.signed else FIXED_POINT_UNSIGNED
+    return _braced(
+        FIXED_POINT_WORD, sign, str(fixed.word_bits), str(fixed.integer_bits)
+    )
 
 
 def _measure_text(flavor: str | None) -> str:

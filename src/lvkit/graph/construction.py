@@ -643,7 +643,7 @@ class ConstructionMixin:
                 enable_state=ctrl.starting_enable_state if ctrl else None,
                 mechanical_action=ctrl.mechanical_action if ctrl else None,
                 default_matches_typedef=(
-                    ctrl.default_matches_typedef if ctrl else False
+                    ctrl.default_matches_typedef if ctrl else None
                 ),
                 key_bindings=ctrl.key_bindings if ctrl else (),
                 element_control_type=ctrl.element_control_type if ctrl else None,

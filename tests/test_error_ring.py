@@ -19,7 +19,13 @@ import pytest
 from lvkit.graph import load_vi_by_path
 from lvkit.graph.models import PrimitiveNode
 from lvkit.load_mode import LoadMode
-from lvkit.parser.error_ring import ERROR_RING_PATH, ErrorRing, decode_error_ring
+from lvkit.parser.error_ring import (
+    ERROR_RING_PATH,
+    ErrorRing,
+    ErrorRingFormatInput,
+    decode_error_ring,
+)
+from lvkit.parser.td_pool import RawTD
 from lvkit.render import render_vi
 from tests.error_diagrams import (
     I32,
@@ -280,7 +286,39 @@ def test_a_ring_that_cannot_be_converted_is_a_gap(
         package.function()
 
 
+_RECORDS_1639 = (
+    "200080000000000100144030FFFFFFFF0A636C617373206E616D65000001000000000000"
+    "00000001000000057769726564200080000000000100144030FFFFFFFF0A636C61737320"
+    "6E616D65000001000000000000000000002000800000000001001A4030FFFFFFFF104465"
+    "62756720416C696173202822222900000100000000000000000001000000057769726564"
+    "2000800000000001001A4030FFFFFFFF10446562756720416C6961732028222229000001"
+    "00000000000000000000"
+)
+
+
+def _ring_with_records(records: str, count: int, *, shows: bool = True) -> str:
+    """A custom ring (code 1639) whose format-input region is ``records``."""
+    blob = (
+        _string("1639: x")
+        + _string("1639: x")
+        + (1639).to_bytes(4, "big")
+        + _string("Custom")
+        + _string("%s %s")
+        + bytes([1])
+        + count.to_bytes(4, "big")
+        + bytes.fromhex(records)
+        + bytes([1, shows])
+    )
+    return blob.hex().upper()
+
+
 def test_the_format_records_decode() -> None:
+    plain = ErrorRingFormatInput(
+        head=0x14008000,
+        descriptor=RawTD(0x30, 0, bytes.fromhex("FFFFFFFF")),
+        unsettled=bytes.fromhex("0001") + bytes(9),
+        string=None,
+    )
     assert decode_error_ring(_FORMAT_RING) == ErrorRing(
         code=5002,
         description="%s Module was unable to synchronize events.",
@@ -288,6 +326,10 @@ def test_the_format_records_decode() -> None:
         include_call_chain=True,
         format_inputs=1,
         label="5002: %s Module was unable to synchr...",
+        full_label="5002: %s Module was unable to synchronize events.",
+        code_range="Custom",
+        format_input_records=(plain,),
+        shows_explanation=True,
     )
     assert decode_error_ring(_WARNING_RING) == ErrorRing(
         code=6005,
@@ -296,10 +338,48 @@ def test_the_format_records_decode() -> None:
         include_call_chain=True,
         format_inputs=0,
         label="6005: Attributes don't match VI prototy...",
+        full_label="6005: Attributes don't match VI prototype.",
+        code_range="Custom",
+        shows_explanation=True,
     )
     # Bytes left over after the fields do not decode.
     assert decode_error_ring(_state(1, "x") + "00") is None
     assert decode_error_ring(None) is None
+
+
+def test_the_records_of_a_ring_with_a_wired_string_decode() -> None:
+    """Code 1639 (actor-framework ``Test Launch For Nested Actor Without
+    Caller.vi``): two inputs stored as four records, a ``wired`` string after a
+    set flag."""
+    ring = decode_error_ring(_ring_with_records(_RECORDS_1639, 2))
+    assert ring is not None
+    assert ring.format_inputs == 2
+    assert [
+        (r.head, r.name, r.string) for r in ring.format_input_records
+    ] == [
+        (0x20008000, "class name", "wired"),
+        (0x20008000, "class name", None),
+        (0x20008000, 'Debug Alias ("")', "wired"),
+        (0x20008000, 'Debug Alias ("")', None),
+    ]
+    assert ring.format_input_records[0].descriptor.type_code == 0x30
+    assert ring.format_input_records[0].unsettled == bytes.fromhex("0001") + bytes(9)
+
+
+def test_a_hidden_explanation_is_the_last_flag() -> None:
+    """Rings stored with a bare-code label ("20") have the flag clear."""
+    shown = decode_error_ring(_state(20, "x", category="LabVIEW"))
+    assert shown is not None and shown.shows_explanation is True
+    hidden = decode_error_ring(_ring_with_records("", 0, shows=False))
+    assert hidden is not None and hidden.shows_explanation is False
+    assert hidden.format_input_records == ()
+
+
+def test_records_that_do_not_read_are_no_configuration() -> None:
+    # Fewer records than the stored count.
+    assert decode_error_ring(_ring_with_records(_RECORDS_1639[:64], 2)) is None
+    # Records with a count of zero.
+    assert decode_error_ring(_ring_with_records(_RECORDS_1639, 0)) is None
 
 
 _MAKE_VI = Path(

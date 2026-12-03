@@ -16,7 +16,6 @@ import warnings
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
-from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +34,8 @@ from lvkit.lv_type_codes import (
 from lvkit.measure_data import measure_data_value_type
 from lvkit.models import (
     ClusterField,
+    ComplexValue,
+    EmptyArray,
     LVType,
     LVTypeKind,
     UndecodedPicture,
@@ -75,8 +76,10 @@ from .constants import (
 )
 from .data_fill import DefaultDataSpace, read_default_data_space
 from .expression_text import resolve_expression_texts
+from .extended_float import format_extended
 from .extfunc import NODE_CLASS_EXT_FUNC, extfunc_terminal_roles
 from .extfunc_resolve import resolve_ext_func_calls
+from .fixed_point import decode_fixed_point
 from .flags import (
     is_indexing_disabled,
     is_indicator,
@@ -2853,27 +2856,17 @@ _UNIT_INTEGER_BYTE_WIDTHS: dict[str, int] = {
 _UNIT_INTEGER_TYPES = frozenset(_UNIT_INTEGER_BYTE_WIDTHS)
 
 
-def _quad_to_float(raw: bytes | memoryview) -> float:
-    """A flattened extended-precision number -- 16 bytes, IEEE 754 binary128
-    (1 sign bit, 15 exponent bits, 112 fraction bits, big-endian) -- as the
-    nearest Python float. NI's "Flattened Data" page: "stores flattened
-    extended-precision, floating-point numbers as 16-byte quantities"."""
-    bits = int.from_bytes(raw, "big")
-    sign = -1.0 if bits >> 127 else 1.0
-    exponent = (bits >> 112) & 0x7FFF
-    fraction = bits & ((1 << 112) - 1)
-    if exponent == 0x7FFF:
-        return sign * math.inf if fraction == 0 else math.nan
-    if exponent == 0:
-        magnitude = Fraction(fraction, 1 << 112) * Fraction(2) ** -16382
-    else:
-        magnitude = (1 + Fraction(fraction, 1 << 112)) * Fraction(2) ** (
-            exponent - 16383
-        )
-    try:
-        return sign * float(magnitude)
-    except OverflowError:
-        return sign * math.inf
+def _decode_complex(underlying: str, data: bytes | memoryview) -> ComplexValue:
+    """The complex number a flattened ``underlying`` (``NumComplex64``,
+    ``NumComplex128`` or ``NumComplexExt``) at the start of ``data`` holds: its two
+    components, real first, each as text."""
+    if underlying == "NumComplex64":
+        real, imag = struct.unpack(">ff", data[:8])
+        return ComplexValue(str(real), str(imag))
+    if underlying == "NumComplex128":
+        real, imag = struct.unpack(">dd", data[:16])
+        return ComplexValue(str(real), str(imag))
+    return ComplexValue(format_extended(data[:16]), format_extended(data[16:32]))
 
 
 def _read_string(data: bytes | memoryview, idx: int) -> int | None:
@@ -3018,15 +3011,23 @@ def _padded_to_4(size: int) -> int:
     return (size + 3) & ~3
 
 
-def _nest_by_dimension(flat: list[Any], sizes: list[int]) -> list[Any]:
+def _nest_by_dimension(
+    flat: list[Any], sizes: list[int], *, keep_shape: bool = False
+) -> list[Any] | EmptyArray:
     """``flat`` (row-major, one entry per element) as lists nested by ``sizes``,
     slowest-varying dimension outermost: ``[3, 4]`` gives 3 rows of 4. A
-    one-dimension array is ``flat`` itself."""
+    one-dimension array is ``flat`` itself. With ``keep_shape``, a part with no rows
+    whose dimensions after the first are not all zero (a 0 x 3 array) is an
+    ``EmptyArray`` that keeps those sizes, which an empty list would lose."""
     if len(sizes) == 1:
         return flat
+    if keep_shape and sizes[0] == 0 and any(sizes[1:]):
+        return EmptyArray(tuple(sizes))
     row_len = math.prod(sizes[1:])
     return [
-        _nest_by_dimension(flat[row * row_len : (row + 1) * row_len], sizes[1:])
+        _nest_by_dimension(
+            flat[row * row_len : (row + 1) * row_len], sizes[1:], keep_shape=keep_shape
+        )
         for row in range(sizes[0])
     ]
 
@@ -3174,21 +3175,18 @@ def _decode_element(
                 val = str(struct.unpack(">f", data[:4])[0])
             elif underlying == "NumFloat64":
                 val = str(struct.unpack(">d", data[:8])[0])
-            elif underlying == "NumComplex64":
-                re, im = struct.unpack(">ff", data[:8])
-                val = str(complex(re, im))
-            elif underlying == "NumComplex128":
-                re, im = struct.unpack(">dd", data[:16])
-                val = str(complex(re, im))
             elif underlying == "NumFloatExt":
-                val = str(_quad_to_float(data[:16]))
-            else:  # NumComplexExt: two quad-precision components
-                val = str(
-                    complex(_quad_to_float(data[:16]), _quad_to_float(data[16:32]))
-                )
+                val = format_extended(data[:16])
+            else:
+                number = _decode_complex(underlying, data)
+                return str(number), width, number
         except struct.error:
             return None, 0, None
         return val, width, val
+
+    # Fixed-point: one 8-byte integer scaled by the type's format.
+    if elem_type.fixed_point is not None:
+        return decode_fixed_point(data, elem_type.fixed_point)
 
     # Path: PTH0 prefix — one walk yields both the value and the byte count.
     if underlying == "Path":
@@ -3272,10 +3270,12 @@ def _decode_element(
         if len(elements) < array_len:
             # Truncated: the elements read so far, flat.
             return _list_display(elements), idx, elements_structured
+        rows = _nest_by_dimension(elements, sizes)
+        assert isinstance(rows, list)  # no ``keep_shape``: never an EmptyArray
         return (
-            _list_display(_nest_by_dimension(elements, sizes)),
+            _list_display(rows),
             idx,
-            _nest_by_dimension(elements_structured, sizes),
+            _nest_by_dimension(elements_structured, sizes, keep_shape=True),
         )
 
     # Cluster: sequential fields

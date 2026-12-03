@@ -118,6 +118,10 @@ NOT_GRAPH_DATA: dict[type, str] = {
     gm.DestinationInfo: "query result of an outgoing edge",
     gm.StubTerminalInfo: "query result describing a stub VI",
     gm.StubVIInfo: "query result describing a stub VI",
+    m.ComplexValue: "a decoded value held in a constant's `structured_value: object`; "
+    "its text is str(value)",
+    m.EmptyArray: "a decoded value held in a constant's `structured_value: object`; "
+    "its text is str(value)",
 }
 
 
@@ -175,6 +179,8 @@ def _lv_type_rows() -> dict[tuple[type, str], GraphFieldRule]:
         "pane",
         "value_type",
         "dimensions",
+        "dimension_sizes",
+        "fixed_point",
         "typedef_path",
         "typedef_name",
         "typedef_file",
@@ -1397,6 +1403,11 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         m.UnreadPath,
         path_type=derived("models.py:145-146", "the display text names the type code"),
     ),
+    **_rows(
+        m.UnreadFixedPoint,
+        detail=derived("models.py:190-191", "the display text names the detail"),
+    ),
+    **_same(m.FixedPointFormat, ["signed", "word_bits", "integer_bits"], _LV_TYPE),
     **_rows(
         m.VariantData,
         value_type=known_loss(

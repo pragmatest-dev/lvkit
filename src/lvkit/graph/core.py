@@ -418,6 +418,8 @@ class InMemoryVIGraph(
             element_type=self._enrich_type(parsed_type.element_type, file_key),
             value_type=self._enrich_type(parsed_type.value_type, file_key),
             dimensions=parsed_type.dimensions,
+            dimension_sizes=parsed_type.dimension_sizes,
+            fixed_point=parsed_type.fixed_point,
             measure_flavor=parsed_type.measure_flavor,
             user_event_name=parsed_type.user_event_name,
             event_rows=parsed_type.event_rows,

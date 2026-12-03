@@ -29,6 +29,7 @@ from lvkit.models import (
     ClusterField,
     EnumValue,
     EventRegRow,
+    FixedPointFormat,
     LVType,
     LVTypeKind,
 )
@@ -280,13 +281,42 @@ def test_a_typedef_array_and_a_typedef_error_cluster_are_named() -> None:
     assert definition_text(error) == "Error"
 
 
-def test_a_type_with_text_after_it_or_a_fixed_point_is_refused() -> None:
+def test_a_type_with_text_after_it_is_refused() -> None:
     with pytest.raises(LvnetParseError):
         TypeTable().read("I32 extra")
     with pytest.raises(LvnetParseError):
-        TypeTable().read("FixedPoint{signed, 16, 8}")
-    with pytest.raises(LvnetParseError):
         TypeTable().read("Nonsense")
+
+
+@pytest.mark.parametrize(
+    ("text", "fixed"),
+    [
+        ("FixedPoint{signed, 32, 16}", FixedPointFormat(True, 32, 16)),
+        ("FixedPoint{unsigned, 8, 8}", FixedPointFormat(False, 8, 8)),
+        ("FixedPoint{signed, 16, -2}", FixedPointFormat(True, 16, -2)),
+    ],
+)
+def test_a_fixed_point_type_reads_back_to_its_format(
+    text: str, fixed: FixedPointFormat
+) -> None:
+    lv_type = TypeTable().read(text)
+    assert lv_type is not None
+    assert lv_type.fixed_point == fixed
+    assert type_text(lv_type) == text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "FixedPoint",
+        "FixedPoint{signed, 16}",
+        "FixedPoint{big, 16, 8}",
+        "FixedPoint{signed, x, 8}",
+    ],
+)
+def test_a_malformed_fixed_point_type_is_refused(text: str) -> None:
+    with pytest.raises(LvnetParseError):
+        TypeTable().read(text)
 
 
 def _module(constant_type: LVType, pane_type: LVType | None) -> NetlistModule:
@@ -367,17 +397,23 @@ def test_a_void_terminal_and_an_untyped_one_keep_their_text() -> None:
 
 
 def test_every_measure_flavor_reads_back_to_itself() -> None:
-    from lvkit.measure_flavors import _entries
+    from lvkit.measure_flavors import measure_json
 
-    for flavor in sorted(_entries()):
+    for flavor in sorted(measure_json()["flavors"]):
         lv_type = _measure(flavor)
         assert TypeTable().read(type_text(lv_type)) == lv_type, flavor
 
 
-def test_a_flavor_with_no_type_word_is_measure_data_with_its_code() -> None:
+def test_an_old_waveform_is_a_waveform_with_no_sample_type() -> None:
     lv_type = _measure("OldFloat64Waveform")
-    assert type_text(lv_type) == "MeasureData{OldFloat64Waveform}"
-    assert TypeTable().read("MeasureData{OldFloat64Waveform}") == lv_type
+    assert type_text(lv_type) == "Waveform"
+    assert TypeTable().read("Waveform") == lv_type
+
+
+def test_a_flavor_code_the_table_does_not_name_is_measure_data_with_its_code() -> None:
+    lv_type = _measure("99")
+    assert type_text(lv_type) == "MeasureData{99}"
+    assert TypeTable().read("MeasureData{99}") == lv_type
     bare = LVType(LVTypeKind.PRIMITIVE, underlying_type="MeasureData")
     assert type_text(bare) == "MeasureData"
     assert TypeTable().read("MeasureData") == bare

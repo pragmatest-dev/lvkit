@@ -40,6 +40,7 @@ from .lv_type_codes import (
     is_int32_type_name,
     is_string_type_name,
 )
+from .measure_flavors import flavor_type_word
 from .picture_records import PictureData
 from .refnum_kinds import (
     REFNUM_WORD,
@@ -84,6 +85,32 @@ class ValuesNotKept:
             f"an array of {self.element_count} elements ({shape}) whose values "
             "are not kept"
         )
+
+
+@dataclass(frozen=True)
+class ComplexValue:
+    """A decoded complex number: its two components as text (``real`` first), each
+    the shortest decimal that reads back to the stored number. ``str`` is the
+    Python literal of the pair (``(1+2j)``), the display text every scalar value
+    has."""
+
+    real: str
+    imag: str
+
+    def __str__(self) -> str:
+        return str(complex(float(self.real), float(self.imag)))
+
+
+@dataclass(frozen=True)
+class EmptyArray:
+    """A multi-dimensional array with no elements whose dimension sizes are not
+    all zero (a 0 x 3 array holds nothing but is not a 3 x 0 array):
+    ``dimension_sizes`` are the sizes the value stores, slowest-varying first."""
+
+    dimension_sizes: tuple[int, ...]
+
+    def __str__(self) -> str:
+        return "[]"
 
 
 @dataclass(frozen=True)
@@ -152,6 +179,21 @@ class UnreadPath:
         return f"a path of unknown type {self.path_type}"
 
 
+@dataclass(frozen=True)
+class UnreadFixedPoint:
+    """A fixed-point value whose stored number cannot be told apart from another
+    reading of its bytes (it is outside the range its type holds), so it is read
+    past but not turned into a number. ``detail`` says why."""
+
+    detail: str
+
+    def __str__(self) -> str:
+        return f"<fixed-point value not decoded: {self.detail}>"
+
+    def reason(self) -> str:
+        return f"a fixed-point value that is not decoded ({self.detail})"
+
+
 UnwritableValue = (
     ValuesNotKept
     | UndecodedPicture
@@ -159,6 +201,7 @@ UnwritableValue = (
     | UnreadPrivateData
     | ValueNotStored
     | UnreadPath
+    | UnreadFixedPoint
 )
 
 
@@ -224,6 +267,7 @@ _UNWRITABLE_TYPES = (
     UnreadPrivateData,
     ValueNotStored,
     UnreadPath,
+    UnreadFixedPoint,
 )
 
 
@@ -376,6 +420,33 @@ class EventRegRow:
     type: LVType | None = field(default=None, compare=False, repr=False)
 
 
+# The bits of a Python float's significand (an IEEE binary64).
+FLOAT_SIGNIFICAND_BITS = 53
+
+
+@dataclass(frozen=True)
+class FixedPointFormat:
+    """The format of a fixed-point number: whether it is signed, its word length
+    in bits and its integer word length (the bits left of the binary point; may
+    exceed the word or be negative). A stored number ``n`` is ``n * 2**-(word_bits
+    - integer_bits)``."""
+
+    signed: bool
+    word_bits: int
+    integer_bits: int
+
+    @property
+    def fits_float(self) -> bool:
+        """Whether every number of this format is exactly a Python ``float``: its
+        word is no wider than a double's 53-bit significand."""
+        return self.word_bits <= FLOAT_SIGNIFICAND_BITS
+
+    @property
+    def fraction_bits(self) -> int:
+        """The bits right of the binary point."""
+        return self.word_bits - self.integer_bits
+
+
 @dataclass
 class LVType:
     """LabVIEW type structure - unified representation for all types."""
@@ -401,6 +472,8 @@ class LVType:
     # the terminal as a DotNet refnum (or, for a .NET enum, an I32); this is the
     # type the node actually passes.
     dotnet_type: DotNetType | None = None
+    # A fixed-point number's format (``FixedPoint``); None for every other type.
+    fixed_point: FixedPointFormat | None = None
 
     values: dict[str, EnumValue] | None = None
     fields: list[ClusterField] | None = None
@@ -414,6 +487,10 @@ class LVType:
     # other type.
     value_type: LVType | None = None
     dimensions: int | None = None
+    # An array's size in each dimension, slowest-varying first: None for a
+    # dimension of variable size, the fixed size otherwise. None for every other
+    # type, and for an array whose file stores no dimension.
+    dimension_sizes: tuple[int | None, ...] | None = None
     typedef_path: str | None = None
     typedef_name: str | None = None
     # The typedef's ``.ctl`` file name and the class's ``.lvclass`` file name,
@@ -550,14 +627,14 @@ class LVType:
             if self.kind in (LVTypeKind.ENUM, LVTypeKind.RING):
                 return "int"
             if self.is_named_scalar():
-                return _LV_TO_PYTHON_TYPE.get(self.underlying_type or "", "Any")
+                return self._scalar_python_type()
             return "Any"
         if self.kind == LVTypeKind.PRIMITIVE:
             if self.is_timestamp:
                 return "hightime.datetime"
             if self.is_dynamic_data:
                 return DYNAMIC_DATA_ANNOTATION
-            return _LV_TO_PYTHON_TYPE.get(self.underlying_type or "", "Any")
+            return self._scalar_python_type()
         elif self.kind == LVTypeKind.ARRAY:
             inner = self.element_type.to_python(names) if self.element_type else "Any"
             result = f"list[{inner}]"
@@ -572,6 +649,13 @@ class LVType:
         elif self.kind in (LVTypeKind.ENUM, LVTypeKind.RING):
             return "int"
         return "Any"
+
+    def _scalar_python_type(self) -> str:
+        """The Python type of a primitive that is one value: a fixed-point number
+        is a ``float`` while its word fits a float exactly."""
+        if self.fixed_point is not None and self.fixed_point.fits_float:
+            return "float"
+        return _LV_TO_PYTHON_TYPE.get(self.underlying_type or "", "Any")
 
     def enum_member_ref(
         self, ordinal: int, names: TypeNamer | None = None
@@ -733,10 +817,31 @@ class LVType:
                 key = _member_descriptor(self.element_type, expand_named)
                 value = _member_descriptor(self.value_type, expand_named)
                 return f"map{{{key}: {value}}}"
+            if self.underlying_type == "MeasureData" and self.measure_flavor:
+                return _measure_data_descriptor(self.measure_flavor)
+            if self.fixed_point is not None:
+                sign = "signed" if self.fixed_point.signed else "unsigned"
+                return (
+                    f"FixedPoint{{{sign}, {self.fixed_point.word_bits}, "
+                    f"{self.fixed_point.integer_bits}}}"
+                )
             return SCALAR_TYPE_DESCRIPTOR.get(
                 self.underlying_type or "", self.underlying_type or "?"
             )
         return "?"
+
+
+def _measure_data_descriptor(flavor: str) -> str:
+    """A MeasureData type's label: its type word with the sample type of an
+    analog waveform in braces (``Waveform{DBL}``, ``DigitalWaveform``,
+    ``TimeStamp``); ``MeasureData{<code>}`` for a flavor the table does not name."""
+    try:
+        word, sample = flavor_type_word(flavor)
+    except KeyError:
+        return f"MeasureData{{{flavor}}}"
+    if sample is None:
+        return word
+    return f"{word}{{{SCALAR_TYPE_DESCRIPTOR.get(sample, sample)}}}"
 
 
 def _member_descriptor(member: LVType | None, expand_named: bool) -> str:
@@ -1164,9 +1269,10 @@ class FPTerminal(Terminal):
     # A Boolean control's Mechanical Action (0-5, NI's order); None for any other
     # control, or when the flags name none.
     mechanical_action: int | None = None
-    # A ``typeDef`` control whose instance default value matches the type
-    # definition's (the ddo's ``kSLHDefaultValueMatchesCtlVI``).
-    default_matches_typedef: bool = False
+    # A ``typeDef`` control's stored flag that its instance default value matches
+    # the type definition's (the ddo's ``kSLHDefaultValueMatchesCtlVI``): True,
+    # False, or None when the file stores none.
+    default_matches_typedef: bool | None = None
     # The keys bound to the control, in file order; empty for none.
     key_bindings: tuple[KeyBinding, ...] = ()
     control_type: str | None = None
