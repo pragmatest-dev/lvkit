@@ -196,6 +196,12 @@ def _lv_type_rows() -> dict[tuple[type, str], GraphFieldRule]:
                 f"{_OBJECT_COPY}; §11.3 'a type's position in the VI's type table' "
                 "keeps it out of the text",
             ),
+            refnum_tag=carried(
+                "NetlistTerminalBinding.lv_type",
+                f"{_BUILD}:1372",
+                f"{_OBJECT_COPY}; the lvnet text does not show a reference "
+                "control's tag yet (phase D)",
+            ),
             description=carried(
                 "NetlistTerminalBinding.lv_type",
                 f"{_BUILD}:1372",
@@ -662,6 +668,20 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         collapsed=not_carried(
             ROW_BG, "graph/models.py:516-519", "a constant shown as icon"
         ),
+        default_matches_typedef=known_loss(
+            "graph/models.py:529-531",
+            "a type-defined constant's default matching its type definition; "
+            + _PHASE_D,
+        ),
+        value_class=known_loss(
+            "graph/models.py:532-535",
+            "a class constant's class; " + _PHASE_D,
+        ),
+        value_class_version=known_loss(
+            "graph/models.py:532-535",
+            "the version text stored beside a class constant's class; "
+            + _PHASE_D,
+        ),
     ),
     **_rows(
         gm.LabelNode,
@@ -921,6 +941,15 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         mechanical_action=carried(
             "ConnectorPaneTerminal.mechanical_action", f"{_BUILD}:349-351"
         ),
+        default_matches_typedef=known_loss(
+            "models.py:1167-1169",
+            "a type-defined control's default matching its type definition; "
+            + _PHASE_D,
+        ),
+        key_bindings=known_loss(
+            "models.py:1170-1171",
+            "the keys bound to a control; " + _PHASE_D,
+        ),
         control_type=known_loss(
             "graph/operations.py:223",
             "no netlist read (spec §11.1 writes `class=` / `stored-class=`)",
@@ -1089,6 +1118,16 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             f"{_BUILD}:182", "see ConstantNode.structured_value"
         ),
         label=carried("NetlistConstant.name", f"{_BUILD}:1704"),
+        default_matches_typedef=known_loss(
+            "graph/models.py:793",
+            "see ConstantNode.default_matches_typedef",
+        ),
+        value_class=known_loss(
+            "graph/models.py:797", "see ConstantNode.value_class"
+        ),
+        value_class_version=known_loss(
+            "graph/models.py:798", "see ConstantNode.value_class_version"
+        ),
         parent=derived(
             _PLACEMENT, "placement is read from ConstantNode.parent / frame"
         ),
@@ -1301,6 +1340,15 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "NetlistTerminalBinding.lv_type",
             f"{_BUILD}:1372",
             f"inside LVType.pane; {_OBJECT_COPY}",
+        ),
+    ),
+    **_rows(
+        m.PaneSlot,
+        follows=carried(
+            "NetlistTerminalBinding.lv_type",
+            f"{_BUILD}:1372",
+            f"inside LVType.pane; {_OBJECT_COPY}; the lvnet text does not show "
+            "which slots a slot follows yet (phase D)",
         ),
     ),
     **_same(

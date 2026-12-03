@@ -25,6 +25,7 @@ from .constants import CORRUPT_STUB_FORMAT
 from .flags import CONPANE_FLAG_DYNAMIC_DISPATCH, CONPANE_FLAG_OUTPUT
 from .heap_types import HeapTypes, decode_heap_types, heap_sidecar_path
 from .naming import build_qualified_name, build_relative_path
+from .pane_thrall import thrall_sources
 from .utils import clean_labview_string
 from .xml_trees import parsed_xml
 
@@ -529,6 +530,7 @@ def parse_vctp_types(xml_path: Path | str) -> dict[int, LVType]:
                         slot_type,
                         label or None,
                         bool(flags & CONPANE_FLAG_DYNAMIC_DISPATCH),
+                        thrall_sources(child),
                     )
                 )
             lv_type = LVType(

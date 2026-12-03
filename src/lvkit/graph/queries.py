@@ -1092,6 +1092,9 @@ class QueryMixin:
                     empty_variant=gnode.empty_variant,
                     structured_value=gnode.structured_value,
                     label=gnode.label,
+                    default_matches_typedef=gnode.default_matches_typedef,
+                    value_class=gnode.value_class,
+                    value_class_version=gnode.value_class_version,
                     parent=gnode.parent,
                     frame=gnode.frame,
                 )

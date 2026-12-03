@@ -5,6 +5,7 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 
 from ...models import LVType
+from ..class_default import class_default
 from ..constants import CONSTANT_DCO_CLASS, TERMINAL_CLASS
 from ..data_fill import DefaultDataSpace
 from ..fp_heap_type import (
@@ -12,8 +13,10 @@ from ..fp_heap_type import (
     _wrapped_control,
     ring_disabled_items,
     ring_item_values,
+    typedef_default_matches,
 )
 from ..models import ParsedConstant
+from ..refnum_tag_reader import read_refnum_tag_node
 from ..type_resolution import resolve_type_rich
 from ..utils import (
     clean_labview_string,
@@ -128,6 +131,19 @@ def _extract_ring(
 _COLLAPSED_FLAG = 0x10000000  # DDO objFlags bit: "View As Icon" (collapsed)
 
 
+def _extract_default_matches_typedef(dco: ET.Element) -> bool:
+    """Whether the constant's own ``typeDef`` ddo (for an array, its element's)
+    carries the flag that its default value matches the type definition's."""
+    ddo = dco.find("ddo")
+    if ddo is not None and ddo.get("class") == "indArr":
+        ddo = ddo.find("ddo")
+    return (
+        ddo is not None
+        and ddo.get("class") == "typeDef"
+        and typedef_default_matches(ddo)
+    )
+
+
 def _extract_collapsed(dco: ET.Element) -> bool:
     """Whether a cluster/array constant is drawn COLLAPSED (View As Icon / the
     smaller collapsed form) — its display DDO's ``objFlags`` bit ``0x10000000``.
@@ -197,6 +213,7 @@ def extract_constants(
                 else None,
             )
             value_hex, value_gap = stored.value_hex, stored.gap
+        stored_class = class_default(default_space, dco.findtext("tdOffset"))
         label = _extract_caption(dco)
         ring_labels, ring_values, ring_disabled = _extract_ring(dco, default_space)
 
@@ -216,6 +233,10 @@ def extract_constants(
                 ring_labels=ring_labels,
                 ring_values=ring_values,
                 ring_disabled=ring_disabled,
+                default_matches_typedef=_extract_default_matches_typedef(dco),
+                refnum_tags=read_refnum_tag_node(dco.find("ddo")),
+                value_class=stored_class.value_class if stored_class else None,
+                value_class_version=stored_class.version if stored_class else None,
             )
         )
 

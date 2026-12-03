@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ..dotnet_types import DotNetAssembly, DotNetType
+from ..key_binding import KeyBinding
 from ..library_folders import is_symbolic_root
 from ..models import (
     ClusterField,
@@ -21,6 +22,7 @@ from ..models import (
     Tunnel,
     UnwritableValue,
 )
+from ..refnum_tag import RefnumTag, RefnumTagNode
 from .layout import ClusterGeom
 from .link_table import (
     DotNetAssemblyRecordFailure,
@@ -122,6 +124,18 @@ class ParsedConstant:
     ring_values: list[int] = field(default_factory=list)
     # The ring's disabled item numbers (``ringDisabledIndicies``); empty for none.
     ring_disabled: list[int] = field(default_factory=list)
+    # True when the constant's ``typeDef`` ddo (for an array, its element's)
+    # carries the flag that its default value matches the type definition's;
+    # False for any other constant.
+    default_matches_typedef: bool = False
+    # The tag parts of a reference constant, an array of them or a cluster with
+    # reference fields (``stdTag``); None when it holds none.
+    refnum_tags: RefnumTagNode | None = None
+    # A class constant's class (``Lib.lvlib:Class.lvclass``, from its default
+    # data's ``LibName``) and the ``LibVersion`` text stored beside it; None for
+    # any other constant.
+    value_class: str | None = None
+    value_class_version: str | None = None
 
 
 @dataclass
@@ -762,6 +776,16 @@ class ParsedFPControl:
     # positions in ``enum_values``); empty for none and for every non-ring
     # control.
     ring_disabled: list[int] = field(default_factory=list)
+    # True when this is a ``typeDef`` control whose instance default value
+    # matches the type definition's (the ddo's
+    # ``kSLHDefaultValueMatchesCtlVI``); False for any other control.
+    default_matches_typedef: bool = False
+    # The tag part of a reference control (``stdTag``; for an array, of its
+    # element); None for any other control.
+    refnum_tag: RefnumTag | None = None
+    # The keys bound to this control, in file order (the panel's
+    # ``keyMappingList``); empty for none.
+    key_bindings: tuple[KeyBinding, ...] = ()
     ddo_uid: str | None = None  # UID of the inner ddo element (for ctlRefConst lookup)
     children: list[ParsedFPControl] = field(default_factory=list)  # For clusters
     # Constituent parts with control-local geometry (array index display /

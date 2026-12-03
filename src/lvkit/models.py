@@ -30,6 +30,7 @@ from .conversion_gap import ConversionGap
 from .dotnet_types import DotNetType
 from .dynamic_data import DYNAMIC_DATA_ANNOTATION, DYNAMIC_DATA_FLAVOR
 from .event_source import EventSourceKind, event_source_kind
+from .key_binding import KeyBinding
 from .lv_type_codes import (
     BOOLEAN_TYPE_NAMES,
     COMPLEX_TYPE_NAMES,
@@ -46,6 +47,7 @@ from .refnum_kinds import (
     refnum_head,
     refnum_kind_words,
 )
+from .refnum_tag import RefnumTag
 from .string_literal import quote_string
 from .timestamp_value import TIMESTAMP_FLAVOR, timestamp_value_text
 from .type_names import derive_python_name, is_enum_member_name
@@ -349,13 +351,16 @@ class PaneSlot:
     """One used terminal of a connector pane: its slot ``index``, whether it is an
     output, the type of the value it carries and, when its descriptor is labelled,
     the terminal's ``name``; ``dynamic_dispatch`` for a Dynamic Dispatch terminal
-    (the pane is a dynamic-dispatch member VI's)."""
+    (the pane is a dynamic-dispatch member VI's); ``follows`` the slot indexes of
+    this pane the slot's ``ThrallSources`` lists, in file order (the type of this
+    slot follows the types of those slots)."""
 
     index: int
     is_output: bool
     type: LVType
     name: str | None = None
     dynamic_dispatch: bool = False
+    follows: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -387,6 +392,9 @@ class LVType:
     # constant's own instance of it, not the .ctl file name). None for every
     # other refnum and for an unlabeled data type.
     user_event_name: str | None = None
+    # The tag part of a reference control that names a resource (a VISA resource
+    # name, a DAQmx task, ...); None for every other type.
+    refnum_tag: RefnumTag | None = None
     # An Event Registration refnum's rows, in row order; None for every other type.
     event_rows: tuple[EventRegRow, ...] | None = None
     # The .NET type of a .NET node's terminal, as the VI records it. The VI types
@@ -1156,6 +1164,11 @@ class FPTerminal(Terminal):
     # A Boolean control's Mechanical Action (0-5, NI's order); None for any other
     # control, or when the flags name none.
     mechanical_action: int | None = None
+    # A ``typeDef`` control whose instance default value matches the type
+    # definition's (the ddo's ``kSLHDefaultValueMatchesCtlVI``).
+    default_matches_typedef: bool = False
+    # The keys bound to the control, in file order; empty for none.
+    key_bindings: tuple[KeyBinding, ...] = ()
     control_type: str | None = None
     # For an array control: the front-panel class of its element control and a
     # Boolean element's Mechanical Action (what the Array Element property's

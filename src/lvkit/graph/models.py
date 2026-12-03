@@ -526,6 +526,13 @@ class ConstantNode(GraphNode):
     # ``ParsedConstant.collapsed``): render shows a compact icon, not its
     # members/elements (LabVIEW never shrinks a value's natural height).
     collapsed: bool = False
+    # True when the constant is a type-defined one whose default value matches
+    # the type definition's (``ParsedConstant.default_matches_typedef``).
+    default_matches_typedef: bool = False
+    # A class constant's class and stored version text
+    # (``ParsedConstant.value_class``, ``value_class_version``).
+    value_class: str | None = None
+    value_class_version: str | None = None
 
 
 class LabelNode(GraphNode):
@@ -787,6 +794,9 @@ class Constant(BaseModel):
     empty_variant: bool = False
     structured_value: object = None
     label: str | None = None  # LabVIEW label (partID 16), the author's caption
+    default_matches_typedef: bool = False
+    value_class: str | None = None
+    value_class_version: str | None = None
     # Structure containment (None = top-level diagram). Mirrors GraphNode:
     # parent = containing structure's node id, frame = that frame's frame_key.
     parent: str | None = None

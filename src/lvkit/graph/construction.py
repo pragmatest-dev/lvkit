@@ -58,6 +58,7 @@ from ..parser.node_types import (
     PrimitiveNode as ParserPrimitiveNode,
 )
 from ..parser.vi import _decode_element, variant_is_empty
+from ..refnum_tag import RefnumTag, RefnumTagNode
 from ..run_report import Problem, ProblemKind, ProblemStage
 from ..text_encoding import decode_labview_text
 from ..type_defaults import get_default_for_type
@@ -160,6 +161,36 @@ def _ring_type(
     )
 
 
+def _with_refnum_tag(lv_type: LVType | None, tag: RefnumTag | None) -> LVType | None:
+    """``lv_type`` carrying the tag part of its reference control; for an array,
+    its element carries it. Unchanged when there is no tag."""
+    return _with_refnum_tags(lv_type, RefnumTagNode(tag=tag) if tag else None)
+
+
+def _with_refnum_tags(
+    lv_type: LVType | None, node: RefnumTagNode | None
+) -> LVType | None:
+    """``lv_type`` carrying the tags ``node`` holds: a reference's own, an array's
+    element's, a cluster's per field (only when the counts agree, else the
+    cluster is left as it is rather than paired wrongly)."""
+    if lv_type is None or node is None:
+        return lv_type
+    if lv_type.kind == LVTypeKind.ARRAY and lv_type.element_type is not None:
+        element = _with_refnum_tags(lv_type.element_type, node)
+        return dataclasses.replace(lv_type, element_type=element)
+    if node.tag is not None:
+        return dataclasses.replace(lv_type, refnum_tag=node.tag)
+    if lv_type.kind == LVTypeKind.CLUSTER and lv_type.fields:
+        if len(lv_type.fields) != len(node.fields):
+            return lv_type
+        fields = [
+            dataclasses.replace(f, type=_with_refnum_tags(f.type, sub))
+            for f, sub in zip(lv_type.fields, node.fields)
+        ]
+        return dataclasses.replace(lv_type, fields=fields)
+    return lv_type
+
+
 def _control_ring_type(lv_type: LVType | None, ctrl: Any) -> LVType | None:
     """``_ring_type`` for a front-panel control, reaching into its cluster
     fields too: a cluster (or an array of clusters) gets each field's ring
@@ -189,8 +220,9 @@ def _control_ring_type(lv_type: LVType | None, ctrl: Any) -> LVType | None:
         if all(new.type is old.type for new, old in zip(fields, lv_type.fields)):
             return lv_type
         return dataclasses.replace(lv_type, fields=fields)
-    return _ring_type(
-        lv_type, ctrl.enum_values, ctrl.ring_values, ctrl.ring_disabled
+    return _with_refnum_tag(
+        _ring_type(lv_type, ctrl.enum_values, ctrl.ring_values, ctrl.ring_disabled),
+        ctrl.refnum_tag,
     )
 
 
@@ -610,6 +642,10 @@ class ConstructionMixin:
                 starts_hidden=ctrl.starts_hidden if ctrl else None,
                 enable_state=ctrl.starting_enable_state if ctrl else None,
                 mechanical_action=ctrl.mechanical_action if ctrl else None,
+                default_matches_typedef=(
+                    ctrl.default_matches_typedef if ctrl else False
+                ),
+                key_bindings=ctrl.key_bindings if ctrl else (),
                 element_control_type=ctrl.element_control_type if ctrl else None,
                 element_mechanical_action=(
                     ctrl.element_mechanical_action if ctrl else None
@@ -699,6 +735,7 @@ class ConstructionMixin:
             lv_type = _ring_type(
                 lv_type, const.ring_labels, const.ring_values, const.ring_disabled
             )
+            lv_type = _with_refnum_tags(lv_type, const.refnum_tags)
             lv_type = self.with_class_levels(lv_type)
 
             decoded = decode_constant(const, lv_type=lv_type)
@@ -728,6 +765,9 @@ class ConstructionMixin:
                 label=const.label,
                 display_format=const.display_format,
                 collapsed=const.collapsed,
+                default_matches_typedef=const.default_matches_typedef,
+                value_class=const.value_class,
+                value_class_version=const.value_class_version,
                 terminals=[const_terminal],
             )
             g.add_node(q_const_uid, node=const_node)
@@ -1399,6 +1439,8 @@ class ConstructionMixin:
             starts_hidden=ctrl.starts_hidden,
             enable_state=ctrl.starting_enable_state,
             mechanical_action=ctrl.mechanical_action,
+            default_matches_typedef=ctrl.default_matches_typedef,
+            key_bindings=ctrl.key_bindings,
             element_control_type=ctrl.element_control_type,
             element_mechanical_action=ctrl.element_mechanical_action,
             fp_dco_uid=ctrl.uid,

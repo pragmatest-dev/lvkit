@@ -277,7 +277,7 @@ def _flatten(el: ET.Element, encoding: str) -> bytes:
     if tag == "Boolean":
         return b"\x01" if text not in ("", "0") else b"\x00"
     if tag == "String":
-        raw = _string_bytes(el.text or "", encoding)
+        raw = string_bytes(el.text or "", encoding)
         return struct.pack(">I", len(raw)) + raw
     if tag == "EB":
         return _pack_enum(el, ">B")
@@ -360,14 +360,14 @@ def _path_bytes(el: ET.Element, encoding: str) -> bytes:
         path_type = int(el.get("TpVal", ""))
         body = struct.pack(">HH", path_type, len(el.findall("String")))
         for component in el.findall("String"):
-            raw = _string_bytes(component.text or "", encoding)
+            raw = string_bytes(component.text or "", encoding)
             body += struct.pack(">B", len(raw)) + raw
     except (ValueError, struct.error):
         raise _UnsupportedTag("Path") from None
     return b"PTH0" + struct.pack(">I", len(body)) + body
 
 
-def _string_bytes(text: str, encoding: str) -> bytes:
+def string_bytes(text: str, encoding: str) -> bytes:
     """A DataFill string as bytes: a character reference is the byte it names,
     any other character is encoded with the VI's text encoding."""
     out = bytearray()

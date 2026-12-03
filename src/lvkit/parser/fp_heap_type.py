@@ -112,6 +112,13 @@ def ring_item_values(
     return default_space.ring_item_values(ctrl.findtext("ringTdOffset"))
 
 
+def typedef_default_matches(typedef: ET.Element) -> bool:
+    """Whether a ``typeDef`` ddo's instance default value equals the type
+    definition's: its ``<kSLHDefaultValueMatchesCtlVI>`` flag (``True`` on every
+    flagged element in the corpus, absent otherwise)."""
+    return (typedef.findtext("kSLHDefaultValueMatchesCtlVI") or "").strip() == "True"
+
+
 def _wrapped_control(typedef: ET.Element) -> ET.Element | None:
     """The single control a ``typeDef`` DDO wraps — the first known-class control
     in document order (the wrapped type precedes its own children). A nested

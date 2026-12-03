@@ -225,6 +225,7 @@ def _ctrl(**kw: object) -> SimpleNamespace:
         enum_values=kw.get("enum_values", []),
         ring_values=kw.get("ring_values", []),
         ring_disabled=kw.get("ring_disabled", []),
+        refnum_tag=kw.get("refnum_tag"),
         children=kw.get("children", []),
     )
 

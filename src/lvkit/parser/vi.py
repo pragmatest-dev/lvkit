@@ -95,6 +95,7 @@ from .fp_heap_type import (
     reconstruct_control_lvtype,
     ring_disabled_items,
     ring_item_values,
+    typedef_default_matches,
 )
 from .fp_listbox import read_listbox
 from .fp_parts import (
@@ -114,6 +115,7 @@ from .front_panel import (
     parse_connector_pane_types,
 )
 from .image_resources import resource_sections, resources_for_heap
+from .key_bindings import attach_key_bindings
 from .layout import (
     Layout,
     _cluster_field_geoms,
@@ -189,8 +191,10 @@ from .nodes import (
     is_disable_structure,
     parse_selector_tables,
 )
+from .refnum_tag_reader import read_refnum_tag
 from .refnum_value import TAG_FLATTENED_REFNUM_TYPE, TAG_REFNUM_TYPES, handle_text
 from .scanf_dcos import mark_paired_output
+from .session_class import attach_session_classes
 from .signal_sources import declared_outputs, source_first
 from .type_mapping import parse_type_map_rich
 from .type_resolution import resolve_type_rich, type_id_number
@@ -392,6 +396,7 @@ def parse_vi(
     file_metadata = None
     if main_path is not None and main_path.exists():
         file_metadata = parse_vi_metadata(main_path)
+        attach_session_classes(parsed_xml(main_path), front_panel, block_diagram)
         front_panel.lv_version = file_metadata.get("lv_version")
         file_metadata.setdefault("window", {})[
             "window_bounds"
@@ -804,6 +809,7 @@ def _parse_front_panel(
     layout, unread_objects = read_panel_layout(
         root, {c.uid: c for c in controls}, fonts
     )
+    unread_objects += attach_key_bindings(root, controls)
     attach_panel_pictures(fp_xml_path, controls)
     return ParsedFrontPanel(
         controls=controls,
@@ -2279,6 +2285,7 @@ def _parse_ddo(
                         wrapper[1] + right,
                     )
                 inner_control.hidden = _is_hidden(ddo)
+                inner_control.default_matches_typedef = typedef_default_matches(ddo)
                 inner_control.name = name
                 inner_control.caption = extract_caption(ddo)
                 if ddo.find("description") is not None:
@@ -2319,6 +2326,7 @@ def _parse_ddo(
     enum_values: list[str] = []
     ring_values: list[int] = []
     ring_disabled: list[int] = []
+    refnum_tag = read_refnum_tag(ddo)
     if control_type in ("stdEnum", "stdRing", "stdComboBox"):
         enum_values = _enum_labels_of(ddo)
     undecoded_strings = (
@@ -2472,6 +2480,7 @@ def _parse_ddo(
                 if element_class == "stdRing":
                     ring_values = ring_item_values(element, default_space)
                     ring_disabled = ring_disabled_items(element)
+                refnum_tag = read_refnum_tag(element)
                 element_default_value = (
                     elem_defaults if isinstance(elem_defaults, str) else None
                 )
@@ -2505,6 +2514,7 @@ def _parse_ddo(
         starting_properties=read_starting_properties(ddo, control_type),
         ring_values=ring_values,
         ring_disabled=ring_disabled,
+        refnum_tag=refnum_tag,
         cluster_geom=cluster_geom,
         element_default_value=element_default_value,
         element_lv_type=element_lv_type,
