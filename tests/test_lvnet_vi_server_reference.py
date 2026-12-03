@@ -111,7 +111,7 @@ def test_a_control_named_like_a_built_in_target_is_quoted(tmp_path: Path) -> Non
     assert views.diagram == '    vi-server-reference Ref_80 : "This VI"'
     _round_trips(views)
     instance = reconstruct_module(parse_lvnet(views.lvnet)).body[0]
-    assert instance.reference.control == "This VI"  # type: ignore[union-attr]
+    assert instance.reference.control.name == "This VI"  # type: ignore[union-attr]
 
 
 def test_json_tags_the_instance_with_its_target(tmp_path: Path) -> None:
@@ -162,4 +162,4 @@ def test_two_controls_with_one_label_say_which_is_referenced(tmp_path: Path) -> 
     assert views.json["body"][0]["control_uid"] == "5020"
     _round_trips(views)
     instance = reconstruct_module(parse_lvnet(views.lvnet)).body[0]
-    assert instance.reference.control_uid == "5020"  # type: ignore[union-attr]
+    assert instance.reference.control.terminal_uid == "5020"  # type: ignore[union-attr]

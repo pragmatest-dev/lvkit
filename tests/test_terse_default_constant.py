@@ -16,7 +16,15 @@ import pytest
 from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
-from lvkit.graph.netlist_models import DefaultValue, NetlistModule, NetRef
+from lvkit.graph.netlist_models import (
+    ConstantRef,
+    ControlRef,
+    DefaultValue,
+    NetlistModule,
+    NodeTerminal,
+    StructureNet,
+    UnresolvedRef,
+)
 from tests.error_diagrams import (  # noqa: F401
     I32,
     REQUIRED,
@@ -56,13 +64,13 @@ def _drive_kinds(node: object, path: str = "") -> list[tuple[str, str]]:
     type text, so two netlists with the same nodes and wires give the same list."""
     if isinstance(node, DefaultValue):
         return [(path, "default")]
-    if isinstance(node, NetRef):
-        if node.boundary:
-            return [(path, "control")]
-        if node.node is not None or node.producer_uid is not None:
-            return [(path, "net")]
-        if _STRUCTURE_NET.match(node.bare):
-            return [(path, "structure net")]
+    if isinstance(node, ControlRef):
+        return [(path, "control")]
+    if isinstance(node, NodeTerminal | UnresolvedRef):
+        return [(path, "net")]
+    if isinstance(node, StructureNet) and _STRUCTURE_NET.match(node.text):
+        return [(path, "structure net")]
+    if isinstance(node, StructureNet | ConstantRef):
         return [(path, "constant")]
     if isinstance(node, list | tuple):
         return [

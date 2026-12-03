@@ -27,6 +27,15 @@ from .netlist_models import (
     NetlistTerminalBinding,
     NetRef,
 )
+from .netref_text import (
+    NetNames,
+    net_names,
+    ref_bare,
+    ref_node,
+    ref_occurrence,
+    ref_render,
+    ref_terminal,
+)
 
 
 def _collect_refs(items: list[NetlistItem]) -> list[NetRef]:
@@ -81,10 +90,16 @@ def ambiguous_bares(module: NetlistModule) -> set[str]:
     ``startTest.TestCase`` vs ``defaultTestResult.TestCase`` instead of two
     ambiguous ``TestCase``).
     """
+    names = net_names(module)
     bare_to_identities: dict[str, set[tuple[str | None, int | None, str]]] = {}
     for ref in _collect_refs(module.body):
-        identity = (ref.node, ref.occurrence, ref.terminal)
-        bare_to_identities.setdefault(ref.bare, set()).add(identity)
+        identity = (
+            ref_node(ref, names.names_by_uid),
+            ref_occurrence(ref, names.occurrence_by_uid),
+            ref_terminal(ref),
+        )
+        bare = ref_bare(ref, names.names_by_uid, names.occurrence_by_uid)
+        bare_to_identities.setdefault(bare, set()).add(identity)
     return {bare for bare, ids in bare_to_identities.items() if len(ids) > 1}
 
 
@@ -135,7 +150,21 @@ def _instance_name_display(instance: NetlistInstance) -> str:
     return f"{instance.name}{tag}{op_suffix}{obj_suffix}"
 
 
-def instance_line(instance: NetlistInstance, ambiguous: set[str]) -> str:
+def _ref_text(ref: NetRef, names: NetNames, ambiguous: set[str] | None) -> str:
+    """``ref`` as the netlist shows it: qualified when its short name is in
+    ``ambiguous`` (``None``: never qualified)."""
+    bare = ref_bare(ref, names.names_by_uid, names.occurrence_by_uid)
+    return ref_render(
+        ref,
+        names.names_by_uid,
+        names.occurrence_by_uid,
+        qualified=ambiguous is not None and bare in ambiguous,
+    )
+
+
+def instance_line(
+    instance: NetlistInstance, ambiguous: set[str], names: NetNames
+) -> str:
     """NODE-FIRST netlist line: ``"name(ins) -> outs"`` (``"name(ins)"`` when no
     outputs) -- NO indent or gutter; callers own that.
 
@@ -175,7 +204,7 @@ def instance_line(instance: NetlistInstance, ambiguous: set[str]) -> str:
 
     def _bind(b: NetlistTerminalBinding) -> str:
         assert b.net is not None
-        net = b.net.render(qualified=b.net.bare in ambiguous)
+        net = _ref_text(b.net, names, ambiguous)
         # An inverted input wraps the net in `not(...)` -- a function form that
         # reads clearly and can't be mistaken for the primitive "Not Equal?"
         # the way a bare `NOT `/`!` prefix glued to the name would.
@@ -188,17 +217,17 @@ def instance_line(instance: NetlistInstance, ambiguous: set[str]) -> str:
     ins = ", ".join(_bind(b) for b in wired_inputs)
     base = f"{name_disp}({ins})"
     if instance.outputs:
-        outs = ", ".join(o.net.render(qualified=False) for o in instance.outputs)
+        outs = ", ".join(_ref_text(o.net, names, None) for o in instance.outputs)
         return f"{base} -> {outs}"
     return base
 
 
-def scope_header(scope: NetlistScope, ambiguous: set[str]) -> str:
+def scope_header(scope: NetlistScope, ambiguous: set[str], names: NetNames) -> str:
     """``"case (sel):"`` / ``"while (sel):"`` / ``"for (sel):"`` /
     ``"sequence:"`` / ``"disabled:"`` -- NO indent, no frames."""
     if scope.kind == "sequence":
         return "sequence:"
     sel_str = None
     if scope.selector is not None:
-        sel_str = scope.selector.render(qualified=scope.selector.bare in ambiguous)
+        sel_str = _ref_text(scope.selector, names, ambiguous)
     return f"{scope.kind} ({sel_str}):" if sel_str else f"{scope.kind}:"

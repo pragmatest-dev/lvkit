@@ -25,7 +25,7 @@ from lvkit.graph.netlist_models import (
     NetlistInstance,
     NetlistModule,
     NetlistOutput,
-    NetRef,
+    NodeTerminal,
 )
 from lvkit.models import LVType, LVTypeKind
 from tests import placement_cases as placement
@@ -54,7 +54,7 @@ def test_every_rule_names_a_dataclass_field() -> None:
 
 def _output(lv_type: LVType | None = None) -> NetlistOutput:
     return NetlistOutput(
-        net=NetRef("Increment", "x+1", None, "x+1"), type="I32", lv_type=lv_type
+        net=NodeTerminal(node_uid="5", name="x+1"), type="I32", lv_type=lv_type
     )
 
 

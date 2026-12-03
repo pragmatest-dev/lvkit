@@ -464,7 +464,7 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         write_terminal=carried("SequenceLocalDrive.value", f"{_BUILD}:2014-2025"),
         write_frame=carried("SequenceLocalDrive.frame", f"{_BUILD}:2014-2025"),
         read_terminals=carried(
-            "NetRef.bare",
+            "StructureNet.text",
             f"{_BUILD}:703-724,989-992",
             "a reading terminal resolves to the net sequence_<uid>.local<K>",
         ),
@@ -593,19 +593,20 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         gm.ConstantNode,
         kind=derived(
             f"{_BUILD}:1124,1715",
-            "a constant is a NetlistConstant item or a NetRef whose constant_uid "
-            "is set",
+            "a constant is a NetlistConstant item or a ConstantRef whose "
+            "constant_uid is set",
         ),
         value=carried(
             "NetlistConstant.value",
             f"{_BUILD}:1707-1712,1118-1125",
-            "as display text (NetRef.bare / lvnet_value for an unlabeled one)",
+            "as display text (ConstantRef.value_text / lvnet_value for an "
+            "unlabeled one)",
         ),
         lv_type=carried(
             "NetlistConstant.lv_type",
             f"{_BUILD}:1725",
             "labeled constants only; an unlabeled constant's type is not stored "
-            "(its text is inlined, NetRef.default_type only for a named default)",
+            "(its text is inlined, ConstantRef.default_type only for a named default)",
         ),
         raw_value=known_loss("graph/queries.py:978", "describe only; no netlist read"),
         referenced_vi_key=known_loss(
@@ -757,19 +758,19 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         terminal_id=not_carried(
             _NODE_TERM_UID,
             f"{_BUILD}:1022-1034",
-            "it picks the producing terminal, whose name is NetRef.terminal",
+            "it picks the producing terminal, whose name is NodeTerminal.name",
         ),
-        node_id=carried("NetRef.producer_uid", f"{_BUILD}:1085"),
+        node_id=carried("NodeTerminal.node_uid", f"{_BUILD}:1066"),
         index=known_loss(
             f"{_BUILD}:1130",
-            "kept only as NetRef.terminal text when the terminal has no name "
-            "(:231-254); a named terminal's index is lost",
+            "kept only as UnresolvedRef.terminal text (a producer the module does "
+            "not hold); a node terminal's index is NodeTerminal.index",
             "Repeated terminal names collapse in the netlist model",
         ),
         name=derived(
             f"{_BUILD}:1074-1075",
             "the producing node's display name, found from the node itself "
-            "(NetRef.node)",
+            "(computed from NodeTerminal.node_uid by netref_text.ref_node)",
         ),
         parent_kind=derived(
             f"{_BUILD}:1021",
@@ -785,12 +786,11 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "a front-panel terminal's uid is carried (ConnectorPaneTerminal."
             "terminal_uid, :352)",
         ),
-        index=known_loss(
-            f"{_BUILD}:231-254, :1371",
-            "a terminal with a name is written by name and its index is not "
-            "stored (pane_rank is a reading order, not the index); a "
+        index=carried(
+            "NodeTerminal.index",
+            f"{_BUILD}:236-248",
+            "a node terminal's own index (None when read back from text); a "
             "front-panel terminal's index is ConnectorPaneTerminal.index (:341)",
-            "Repeated terminal names collapse in the netlist model",
         ),
         direction=carried(
             "NetlistInstance.inputs", f"{_BUILD}:1364-1387", "inputs / outputs lists"
@@ -983,7 +983,7 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "NetlistModule.body",
             f"{_BUILD}:1729-1751",
             "a labeled constant is a NetlistConstant item; an unlabeled one is "
-            "inlined in the NetRef of its wire",
+            "inlined in the ConstantRef of its wire",
         ),
         labels=known_loss(f"{_BUILD}:2349-2386", "see LabelNode.text"),
         terminals=derived(

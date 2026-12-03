@@ -193,38 +193,38 @@ def build_graph(vi_context, vi_name: str, nodes: list, graph=None):
     derives each parent's forward ``children`` list from those back-links).
     """
     from lvkit.graph import InMemoryVIGraph
-    from lvkit.graph.models import ConstantNode, PrimitiveNode, WireEnd
+    from lvkit.graph.models import ConstantNode, VINode, WireEnd
 
     if graph is None:
         graph = InMemoryVIGraph()
     graph._vi_nodes.setdefault(vi_name, set())
 
-    def _stub(tid: str, direction: str, control: Terminal | None = None) -> None:
-        nid = f"_fp_{tid}"
-        if nid in graph._graph:
-            return
-        stub_terminal = (
+    # The VI's controls and indicators are terminals of the VI's own node, as the
+    # loader builds them (``graph/construction.py``): a wire from a control starts
+    # at that node.
+    pane_terminals: list[Terminal] = []
+
+    def _pane_terminal(tid: str, direction: str, control: Terminal) -> None:
+        pane_terminals.append(
             control.model_copy(update={"direction": direction})
             if isinstance(control, FPTerminal)
             else Terminal(id=tid, index=0, direction=direction)
         )
-        graph._graph.add_node(
-            nid,
-            node=PrimitiveNode(
-                id=nid,
-                vi_path=vi_name,
-                name=nid,
-                terminals=[stub_terminal],
-            ),
-        )
-        graph._term_to_node[tid] = nid
+        graph._term_to_node[tid] = vi_name
 
     for inp in [*vi_context.inputs, *vi_context.off_pane_inputs]:
         if inp.id:
-            _stub(inp.id, "output", inp)
+            _pane_terminal(inp.id, "output", inp)
     for out in [*vi_context.outputs, *vi_context.off_pane_outputs]:
         if out.id:
-            _stub(out.id, "input", out)
+            _pane_terminal(out.id, "input", out)
+    if vi_name not in graph._graph:
+        graph._graph.add_node(
+            vi_name,
+            node=VINode(
+                id=vi_name, vi_path=vi_name, name=vi_name, terminals=pane_terminals
+            ),
+        )
     # A constant's node and its one output terminal share its id, as the loader
     # builds them (``graph/construction.py``).
     for const in vi_context.constants:

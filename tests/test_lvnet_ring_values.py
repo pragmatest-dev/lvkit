@@ -15,6 +15,7 @@ from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.lvnet_reconstruct_common import parse_source_token
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
+from lvkit.graph.netlist_models import ConstantRef
 from lvkit.graph.render_lvnet import lvnet_control_name_token
 from tests.structure_diagrams import (
     Views,
@@ -79,9 +80,8 @@ def test_an_item_that_needs_quotes_is_quoted(tmp_path: Path) -> None:
 
 def test_a_source_of_number_and_item_reads_as_a_literal() -> None:
     ref = parse_source_token("2 (verify)", {})
-    assert not isinstance(ref, type(None))
-    assert getattr(ref, "lvnet_value", None) == "2 (verify)"
-    assert getattr(ref, "boundary", True) is False
+    assert isinstance(ref, ConstantRef)
+    assert ref.lvnet_value == "2 (verify)"
 
 
 def test_a_control_named_like_a_number_and_item_is_quoted() -> None:

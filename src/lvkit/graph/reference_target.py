@@ -16,7 +16,7 @@ from ..models import ServerClass
 from ..parser.constants import NODE_CLASS_CTL_REF_CONST
 from .core import uid_of
 from .models import AnyGraphNode, LocalVariableNode
-from .netlist_models import ReferenceTarget, ReferenceTargetKind
+from .netlist_models import ControlRef, ReferenceTarget, ReferenceTargetKind
 
 if TYPE_CHECKING:
     from .core import InMemoryVIGraph
@@ -40,7 +40,8 @@ def reference_target(
         control = graph.get_terminal(node.control_terminal_id)
         if control is not None and control.name:
             return ReferenceTarget(
-                ReferenceTargetKind.CONTROL, control.name, uid_of(control.id)
+                ReferenceTargetKind.CONTROL,
+                ControlRef(name=control.name, terminal_uid=uid_of(control.id)),
             )
         return ReferenceTarget(ReferenceTargetKind.UNKNOWN)
     server_class = next(
@@ -57,7 +58,8 @@ def reference_phrase(target: ReferenceTarget) -> str:
     """A reference constant in LabVIEW's words, for text that names the wire's
     source: ``This VI reference``, ``Tree control reference``."""
     if target.kind is ReferenceTargetKind.CONTROL:
-        return f"{target.control} control reference"
+        assert target.control is not None
+        return f"{target.control.name} control reference"
     if target.kind is ReferenceTargetKind.UNKNOWN:
         return "reference constant"
     return f"{target.kind.value} reference"

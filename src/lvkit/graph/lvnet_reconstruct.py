@@ -37,7 +37,7 @@ derivation) and §10 (types) for the grammar this reverses, and
   built by ``_index_handles`` in one pass over the WHOLE body before any
   terminal is resolved) so every ``<handle>::<terminal>`` reference
   elsewhere resolves to the identical ``uid`` the declaration itself
-  carries (via ``NetRef.producer_uid``) -- which is all
+  carries (via ``NodeTerminal.node_uid``) -- which is all
   ``_assign_lvnet_handles``/``_render_lvnet_source`` need to re-derive the
   SAME handle string on the way back out. This also recovers the node's
   REAL identity: the reconstructed ``NetlistInstance.uid`` is the same BD
@@ -140,6 +140,7 @@ from .lvnet_reconstruct_common import (
     HandleTarget,
     LvnetReconstructError,
     check_shared_references,
+    node_terminal,
     parse_lvnet_value,
     parse_source_token,
     referenced_terminals,
@@ -538,7 +539,7 @@ def _reconstruct_local_variable(
     """The reverse of ``_render_lvnet_local_variable`` (§7): a
     ``read`` becomes a SOURCE (one output, no inputs) so a LATER
     ``<handle>::<port>`` reference elsewhere resolves through
-    ``producer_uid`` exactly like any other node's; a ``write`` becomes a
+    ``node_uid`` exactly like any other node's; a ``write`` becomes a
     SINK (one input driven by the parsed ``source``, no outputs). Neither
     shape carries a real terminal name or type (§7's local-variable syntax
     renders none) -- ``target.name`` (the tapped control's own display name,
@@ -569,13 +570,7 @@ def _reconstruct_local_variable(
             outputs=[],
             kind=NetlistInstanceKind.LOCAL_VARIABLE,
         )
-    ref = NetRef(
-        node=target.name,
-        terminal=target.name,
-        occurrence=None,
-        bare=f"{item.handle}{_LVNET_TERMINAL_SEP}{target.name}",
-        producer_uid=target.uid,
-    )
+    ref = node_terminal(target.uid, target.name)
     return NetlistInstance(
         uid=target.uid,
         name=target.name,
@@ -591,15 +586,9 @@ def _reconstruct_vi_server_reference(
 ) -> NetlistInstance:
     """The reverse of ``_render_lvnet_vi_server_reference``: a SOURCE with one
     output, like a local-variable read, that a later ``<handle>::<port>``
-    reference resolves through ``producer_uid``."""
+    reference resolves through ``node_uid``."""
     target = registry[item.handle]
-    ref = NetRef(
-        node=target.name,
-        terminal=target.name,
-        occurrence=None,
-        bare=f"{item.handle}{_LVNET_TERMINAL_SEP}{target.name}",
-        producer_uid=target.uid,
-    )
+    ref = node_terminal(target.uid, target.name)
     return NetlistInstance(
         uid=target.uid,
         name=target.name,
@@ -644,13 +633,7 @@ def _reconstruct_global_variable(
             global_vi=item.global_vi,
             access="write",
         )
-    ref = NetRef(
-        node=item.control,
-        terminal=item.control,
-        occurrence=None,
-        bare=f"{item.handle}{_LVNET_TERMINAL_SEP}{item.control}",
-        producer_uid=target.uid,
-    )
+    ref = node_terminal(target.uid, item.control)
     return NetlistInstance(
         uid=target.uid,
         name=item.control,
@@ -739,13 +722,7 @@ def _reconstruct_instance(
             )
             in_rank += 1
         else:
-            ref = NetRef(
-                node=target.name,
-                terminal=t.name,
-                occurrence=None,
-                bare=f"{item.handle}::{t.name}",
-                producer_uid=target.uid,
-            )
+            ref = node_terminal(target.uid, t.name)
             outputs.append(
                 NetlistOutput(
                     net=ref,

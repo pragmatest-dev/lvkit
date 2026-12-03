@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterator
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import partial
 
 from ..library_folders import library_location
@@ -110,6 +110,8 @@ from .models import Constant
 from .netlist_models import (
     BoundaryOutput,
     ConnectorPaneTerminal,
+    ConstantRef,
+    ControlRef,
     DefaultValue,
     EtaMerge,
     FrameOutputDrive,
@@ -128,9 +130,13 @@ from .netlist_models import (
     NetlistScope,
     NetlistTerminalBinding,
     NetRef,
+    NodeTerminal,
     ReferenceTarget,
+    StructureNet,
     TunnelType,
+    UnresolvedRef,
 )
+from .netref_text import net_names, ref_node, ref_terminal
 from .selector_text import quote_selector_value
 from .typed_default import is_empty_default
 
@@ -602,13 +608,12 @@ def _carries_value(binding: NetlistTerminalBinding, handles: _LvnetHandles) -> b
         return binding.default is not None and (
             lvnet_unwired_trailing(binding.default) != _LVNET_UNWIRED_KEYWORD
         )
-    return (
-        net.node is None
-        and net.producer_uid is None
-        and not net.boundary
-        and net.constant_uid not in handles.by_uid
-        and _LVNET_STRUCTURE_NET_TEXT_RE.match(lvnet_net_separator(net.bare)) is None
-    )
+    if isinstance(net, NodeTerminal | UnresolvedRef | ControlRef):
+        return False
+    if isinstance(net, ConstantRef) and net.constant_uid in handles.by_uid:
+        return False
+    text = lvnet_net_separator(ref_terminal(net))
+    return _LVNET_STRUCTURE_NET_TEXT_RE.match(text) is None
 
 
 def _spelled_named_types(lv_type: LVType, label: str) -> Iterator[LVType]:
@@ -916,16 +921,18 @@ class _LvnetHandles:
     ``by_uid`` (keyed by ``NetlistInstance.uid``/``NetlistConstant.uid`` --
     the node's own stable BD uid) serves BOTH a declaration line directly
     AND every net reference back to it: a labeled-constant reference
-    (``NetRef.constant_uid``) and, Phase 3, a node-terminal reference
-    (``NetRef.producer_uid``) -- the SAME id, see ``NetlistConstant``'s and
-    ``NetRef.producer_uid``'s docstrings. A ``constant_uid``/``producer_uid``
-    NOT present here is a one-off/unlabeled constant, rendered as its
-    inlined literal instead (see ``_render_lvnet_source``) -- every
-    PRODUCING node, including a local-variable READ, gets an entry (see
-    ``_collect_lvnet_handle_targets``).
+    (``ConstantRef.constant_uid``) and a node-terminal reference
+    (``NodeTerminal.node_uid``) -- the SAME id, see ``NetlistConstant``'s and
+    ``NetlistInstance``'s docstrings. A ``constant_uid`` NOT present here is a
+    one-off/unlabeled constant, rendered as its inlined literal instead (see
+    ``_render_lvnet_source``) -- every PRODUCING node, including a
+    local-variable READ, gets an entry (see ``_collect_lvnet_handle_targets``).
     """
 
     by_uid: dict[str, str]
+    # The display name of every instance, by uid: what a reference to a node
+    # with no handle is written under.
+    names_by_uid: dict[str, str] = field(default_factory=dict)
     # ``(direction, label)`` of every front-panel label two terminals share: the
     # ones whose rows, drive lines and ``read`` lines carry ` (id <uid>)`.
     shared_labels: frozenset[tuple[str, str]] = frozenset()
@@ -983,6 +990,7 @@ def _assign_lvnet_handles(module: NetlistModule) -> _LvnetHandles:
     shared = _shared_labels(module)
     return _LvnetHandles(
         by_uid=by_uid,
+        names_by_uid=net_names(module).names_by_uid,
         shared_labels=shared,
         shared_names=frozenset(
             name
@@ -1024,72 +1032,66 @@ def _render_lvnet_source(source: NetRef | DefaultValue, handles: _LvnetHandles) 
     (lvnet §4, §9).
 
     - An unwired tunnel's ``DefaultValue`` renders as the word ``unwired``.
-    - A reference that traces to a LABELED constant (``NetRef.constant_uid``
-      resolves in ``handles.by_uid``) renders that constant's own ``<handle>``
-      (e.g. ``GUID_1``) -- lvnet §10.1's "a shared/named constant becomes a
-      constant node referenced by net". A constant_uid that does NOT resolve
-      is a one-off/unlabeled constant -- falls through to its inlined literal
-      value below (``source.lvnet_value``, the lvnet-escaped text, since
-      ``source.node`` is ``None`` for every constant reference).
-    - A node-terminal reference (``source.node is not None``) ALWAYS renders
-      fully qualified as ``<handle>::<terminal>`` (never a bare, unqualified
-      form, regardless of ambiguity -- lvnet §9 names every node-terminal
-      net this one way). Phase 3:
-      ``source.producer_uid`` resolves straight to the producer's handle via
-      ``handles.by_uid`` -- the SAME mechanism a labeled constant uses via
-      ``constant_uid`` -- rather than re-deriving it from ``(node,
-      occurrence)``.
-    - Everything else (``source.node is None``, no constant) is a boundary
-      control's plain name or a structure-scoped net (``case_UID.outK``/
+    - A constant (``ConstantRef.constant_uid`` resolves in ``handles.by_uid``) that
+      is LABELED renders its own ``<handle>`` (e.g. ``GUID_1``) -- lvnet §10.1's
+      "a shared/named constant becomes a constant node referenced by net". A
+      ``constant_uid`` that does NOT resolve is a one-off/unlabeled constant --
+      it renders as its inlined literal value (``lvnet_value``, the
+      lvnet-escaped text).
+    - A node terminal (``NodeTerminal``) ALWAYS renders fully qualified as
+      ``<handle>::<terminal>`` (never a bare, unqualified form, regardless of
+      ambiguity -- lvnet §9 names every node-terminal net this one way):
+      ``node_uid`` resolves straight to the producer's handle via
+      ``handles.by_uid``.
+    - A reference to a producer the module does not hold (``UnresolvedRef``) has
+      no handle: it renders under the raw name the wire carries, with the SAME
+      ``::`` terminal separator.
+    - A control is its plain name, a structure's net (``case_UID.outK``/
       ``loop_UID.shiftK``/``loop_UID.outK``/``sequence_UID.outK``/
-      ``disabled_UID.outK``/``event_UID.outK``/``fbK``) -- ``_lvnet_net_
-      separator`` reformats only the latter; ``source.lvnet_value`` is
-      ``None`` here, so the fallback is ``source.bare`` unchanged.
+      ``disabled_UID.outK``/``event_UID.outK``/``fbK``) is written with
+      ``lvnet_net_separator``.
     """
     if isinstance(source, DefaultValue):
         return _LVNET_UNWIRED_KEYWORD
-    if source.constant_uid is not None:
-        handle = handles.by_uid.get(source.constant_uid)
-        if handle is not None:
-            return handle
-    if source.node is not None:
-        handle = (
-            handles.by_uid.get(source.producer_uid)
-            if source.producer_uid is not None
-            else None
-        )
-        terminal = lvnet_name_token(source.terminal)
-        if handle is not None:
-            return f"{handle}{_LVNET_TERMINAL_SEP}{terminal}"
-        # A genuinely unresolved producer -- ``_resolve_source_gn`` fell all
-        # the way through to its raw structural fallback (the wire's own
-        # carried ``name``/``index``, no owning graph node found at all), so
-        # there is no designed handle to reuse here (every KNOWN producer
-        # kind, local-variable included, now resolves via ``producer_uid``
-        # above). Falling back to the raw display name (with the SAME ``::``
-        # terminal separator lvnet §9 mandates) keeps the render from
-        # crashing without fabricating a handle scheme for a node this
-        # module never identified.
-        return f"{source.node}{_LVNET_TERMINAL_SEP}{terminal}"
-    # An inlined (unlabeled) constant's literal value: ``lvnet_value`` is
-    # the lvnet-escaped text (md §2.2/§10.3) -- ``lvnet_net_separator`` is a
-    # no-op on it (a quoted/``True``/``False``/numeric token never matches
-    # the ``case_UID.outK``-shaped structure-net regex), so routing it
-    # through unconditionally is safe and keeps one call site for every
-    # ``bare`` shape (net name, structure net, or literal).
-    if source.boundary:
-        uid = _shared_terminal_uid(
-            handles.shared_labels,
-            "input",
-            source.bare,
-            source.boundary_uid,
-            verbose=handles.show_ids,
-        )
-        return lvnet_control_name_token(source.bare) + lvnet_id_suffix(uid)
-    if source.default_type is not None and not handles.show_ids:
-        return f"{source.default_type}{_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX}"
-    literal = source.lvnet_value if source.lvnet_value is not None else source.bare
-    return lvnet_net_separator(literal)
+    match source:
+        case NodeTerminal():
+            handle = handles.by_uid.get(source.node_uid)
+            terminal = lvnet_name_token(ref_terminal(source))
+            if handle is not None:
+                return f"{handle}{_LVNET_TERMINAL_SEP}{terminal}"
+            node = ref_node(source, handles.names_by_uid)
+            return f"{node}{_LVNET_TERMINAL_SEP}{terminal}"
+        case UnresolvedRef():
+            terminal = lvnet_name_token(source.terminal)
+            return f"{source.node_name}{_LVNET_TERMINAL_SEP}{terminal}"
+        case ControlRef():
+            uid = _shared_terminal_uid(
+                handles.shared_labels,
+                "input",
+                source.name,
+                source.terminal_uid,
+                verbose=handles.show_ids,
+            )
+            return lvnet_control_name_token(source.name) + lvnet_id_suffix(uid)
+        case StructureNet():
+            return lvnet_net_separator(source.text)
+        case ConstantRef():
+            if source.constant_uid is not None:
+                handle = handles.by_uid.get(source.constant_uid)
+                if handle is not None:
+                    return handle
+            if source.default_type is not None and not handles.show_ids:
+                return f"{source.default_type}{_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX}"
+            # An inlined (unlabeled) constant's literal value: ``lvnet_value``
+            # is the lvnet-escaped text (md §2.2/§10.3) -- ``lvnet_net_separator``
+            # is a no-op on it (a quoted/``True``/``False``/numeric token never
+            # matches the ``case_UID.outK``-shaped structure-net regex).
+            literal = (
+                source.lvnet_value
+                if source.lvnet_value is not None
+                else source.value_text
+            )
+            return lvnet_net_separator(literal)
 
 
 def _lvnet_component(instance: NetlistInstance) -> str | None:
@@ -1203,7 +1205,7 @@ def _render_lvnet_instance(
         if is_dead_slot(o.type, o.read):
             continue
         type_label = _lvnet_type_label(o.type, o.lv_type)
-        entries.append(_TermLine("out", o.net.terminal, type_label, None))
+        entries.append(_TermLine("out", ref_terminal(o.net), type_label, None))
     lines.extend(_render_term_group(entries, indent + _LVNET_INDENT))
 
 
@@ -1284,7 +1286,7 @@ def _render_lvnet_local_variable(
     control/indicator's own net, not a computation: a **read** is a SOURCE
     (the control's current value flows OUT; a downstream node references it
     as ``<handle>::<port>``, resolved the SAME way as any other node-terminal
-    reference -- see ``_render_lvnet_source``'s ``producer_uid`` branch), a
+    reference -- see ``_render_lvnet_source``'s ``NodeTerminal`` branch), a
     **write** is a SINK (terminates its one driven source INTO the control,
     no output of its own). The netlist does not resolve which write a given
     read observes (that is stateful/runtime) -- reads and writes are
@@ -1328,12 +1330,13 @@ def lvnet_reference_target_token(
     word = _LVNET_REFERENCE_TARGET_WORDS.get(target.kind)
     if word is not None:
         return word
-    assert target.control is not None
-    if target.control in _LVNET_REFERENCE_TARGET_WORDS.values():
-        token = lvnet_literal_token(target.control)
+    control = target.control
+    assert control is not None
+    if control.name in _LVNET_REFERENCE_TARGET_WORDS.values():
+        token = lvnet_literal_token(control.name)
     else:
-        token = lvnet_control_name_token(target.control)
-    return token + lvnet_id_suffix(target.control_uid if show_uid else None)
+        token = lvnet_control_name_token(control.name)
+    return token + lvnet_id_suffix(control.terminal_uid if show_uid else None)
 
 
 def _render_lvnet_vi_server_reference(
@@ -1352,7 +1355,9 @@ def _render_lvnet_vi_server_reference(
     assert instance.reference is not None
     target = lvnet_reference_target_token(
         instance.reference,
-        show_uid=verbose and instance.reference.control in handles.shared_names,
+        show_uid=verbose
+        and instance.reference.control is not None
+        and instance.reference.control.name in handles.shared_names,
     )
     lines.append(
         f"{indent}{_LVNET_REFERENCE_KEYWORD} {handles.by_uid[instance.uid]}"
@@ -1622,9 +1627,7 @@ def _render_lvnet_sequence_scope(
             frame.body, body_indent + _LVNET_INDENT, lines, handles, verbose=verbose
         )
         for net, source_str in frame_drives(scope, pos, lvnet_source_text(handles)):
-            lines.append(
-                f"{body_indent + _LVNET_INDENT}{drive_line(net, source_str)}"
-            )
+            lines.append(f"{body_indent + _LVNET_INDENT}{drive_line(net, source_str)}")
 
 
 def _render_lvnet_disabled_scope(
@@ -1668,9 +1671,7 @@ def _render_lvnet_disabled_scope(
             frame.body, body_indent + _LVNET_INDENT, lines, handles, verbose=verbose
         )
         for net, source_str in frame_drives(scope, pos, lvnet_source_text(handles)):
-            lines.append(
-                f"{body_indent + _LVNET_INDENT}{drive_line(net, source_str)}"
-            )
+            lines.append(f"{body_indent + _LVNET_INDENT}{drive_line(net, source_str)}")
 
 
 def _render_lvnet_event_scope(
@@ -1698,9 +1699,7 @@ def _render_lvnet_event_scope(
             frame.body, body_indent + _LVNET_INDENT, lines, handles, verbose=verbose
         )
         for net, source_str in frame_drives(scope, pos, lvnet_source_text(handles)):
-            lines.append(
-                f"{body_indent + _LVNET_INDENT}{drive_line(net, source_str)}"
-            )
+            lines.append(f"{body_indent + _LVNET_INDENT}{drive_line(net, source_str)}")
 
 
 def _render_lvnet_inplace_scope(
@@ -2287,8 +2286,7 @@ def render_lvnet_uses(
                 dep.qualified, qualified_width, _LVNET_DEP_QUALIFIED_CAP
             )
             lines.append(
-                f"    {kind_part}{qualified_part}{_LVNET_DEP_PATH_SEP}{dep.path}"
-                f"{marks}"
+                f"    {kind_part}{qualified_part}{_LVNET_DEP_PATH_SEP}{dep.path}{marks}"
             )
         else:
             lines.append(f"    {kind_part}{dep.qualified}{marks}")

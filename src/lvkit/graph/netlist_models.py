@@ -31,78 +31,64 @@ from .queries import ClassContext
 
 
 @dataclass(frozen=True)
-class NetRef:
-    """A reference to one net (wire) in the netlist.
+class NodeTerminal:
+    """A wire whose source is a terminal of a node (EDA ``refdes.pin``):
+    ``node_uid`` is the node's own uid (``NetlistInstance.uid``), ``name`` the
+    terminal's resolved name (``None`` when it has none) and ``index`` its index
+    on the node (``None`` when the reader rebuilt the reference from the text of
+    a named terminal, which does not carry it). The node's name and its ``#n``
+    count are computed by ``netref_text``."""
 
-    ``node``/``terminal`` identify the PRODUCING terminal (EDA ``refdes.pin``):
-    ``node`` is the producing operation's display name, or ``None`` when the
-    net is a VI-boundary control. ``terminal`` is the terminal NAME when known,
-    else its index. ``occurrence`` is the ``#n`` disambiguator for repeated
-    node display names (``None`` when the name is unique in the VI).
-    ``bare`` is the net's short display name -- see the naming rule in
-    ``.tmp/netlist-spec.md``.
-    """
+    node_uid: str
+    name: str | None
+    index: int | None = None
 
-    node: str | None
+
+@dataclass(frozen=True)
+class StructureNet:
+    """A wire whose source is a structure's own terminal or a feedback node:
+    ``text`` is the net's name (``case_<uid>.out<k>``, ``loop_<uid>.shift<k>``,
+    ``inplace_<uid>.get<k>``, ``fb<k>``, ...)."""
+
+    text: str
+
+
+@dataclass(frozen=True)
+class ControlRef:
+    """A wire whose source is a front-panel control: ``name`` is its label and
+    ``terminal_uid`` its terminal on the block diagram, which tells two controls
+    with one label apart (written ` (id <uid>)` then)."""
+
+    name: str
+    terminal_uid: str | None
+
+
+@dataclass(frozen=True)
+class ConstantRef:
+    """A wire whose source is a constant. ``constant_uid`` is the constant's own
+    uid (``NetlistConstant.uid``), which a labeled constant's handle is found by
+    (``None`` for a literal read from text). ``value_text`` is the value as
+    ``netlist_to_dict`` shows it. ``lvnet_value`` is the same value escaped for
+    lvnet's grammar, and ``default_type`` the type label when the value is a named
+    type's default (terse lvnet writes ``(default <label>)`` then)."""
+
+    constant_uid: str | None
+    value_text: str
+    lvnet_value: str | None
+    default_type: str | None
+
+
+@dataclass(frozen=True)
+class UnresolvedRef:
+    """A wire from a producer the diagram names but this module does not hold:
+    the node's name and the terminal as the wire carries them."""
+
+    node_name: str
     terminal: str
-    occurrence: int | None
-    bare: str
-    # Phase A, ``render_lvnet``-ONLY: set (to the producing ``ConstantNode``'s
-    # TRAILING uid -- the SAME id ``NetlistConstant.uid`` uses) when this
-    # net's driver is a constant -- labeled or not. ``bare``/``node``/
-    # ``terminal`` stay the literal VALUE text either way
-    # (unchanged, so ``NetRef.render``/``netlist_to_dict`` are completely
-    # unaffected).
-    # Only ``render_lvnet`` reads this, to decide whether a LABELED
-    # ("shared/named", see ``NetlistConstant``) constant should render as
-    # ``= <name>#<n>`` instead of the inlined literal -- see
-    # ``_render_lvnet_source``.
-    constant_uid: str | None = None
-    # Phase A, ``render_lvnet``-ONLY (like ``constant_uid`` above): the
-    # ALREADY lvnet-escaped literal text (``_lvnet_const_value_str``, md
-    # §2.2/§10.3) for a constant-driven net -- set alongside ``constant_uid`` in
-    # ``_resolve_source_gn``'s constant branch. ``bare`` stays the
-    # ``op_walk._const_value_str`` text (unescaped strings, ``netlist_to_dict``
-    # parity); ``render_lvnet`` prefers this field so a
-    # control-char string constant escapes to one physical line instead of
-    # breaking ``parse_lvnet``'s line-oriented grammar (closes the
-    # ``Graphical Test Runner - Main UI - .vi`` round-trip xfail). ``None``
-    # for every non-constant ``NetRef`` (a net name is never escaped).
-    lvnet_value: str | None = None
-    # ``render_lvnet``-ONLY: this net is a VI front-panel control's own net
-    # (``bare`` is its label), so it renders as a NAME (quoted when the label
-    # needs it), never as a literal.
-    boundary: bool = False
-    # A control's net: the control's terminal on the block diagram, which tells two
-    # controls with one label apart (written ` (id <uid>)` then).
-    boundary_uid: str | None = None
-    # Phase 3, ``render_lvnet``-ONLY (mirrors ``constant_uid`` above): the
-    # producing NODE's own uid (the SAME id ``NetlistInstance.uid`` uses) for
-    # a genuine node-terminal reference -- lets ``render_lvnet`` resolve the
-    # reference straight to its producer's ``<base>_<uid>`` handle via
-    # ``_LvnetHandles.by_uid`` (the identical mechanism a labeled constant
-    # already uses via ``constant_uid``), instead of re-deriving it from
-    # ``node``/``occurrence``. ``None`` for a boundary control, a structure-
-    # scoped net, a constant, or a literal. ``node``/``occurrence``
-    # stay populated exactly as before (``netlist_to_dict`` parity is
-    # unaffected -- it never reads this field).
-    producer_uid: str | None = None
-    # ``render_lvnet``-ONLY: the type label when this constant-driven net holds
-    # its named type's default; terse lvnet writes ``(default <label>)`` in place
-    # of the value (``None`` for every other net).
-    default_type: str | None = None
 
-    def render(self, *, qualified: bool) -> str:
-        """Render this net reference.
 
-        ``qualified`` -> ``"CallTestMethod.execTime"`` / ``"Not#2.0"``;
-        unqualified (or boundary, ``node is None``) -> ``bare`` (e.g.
-        ``"execTime"``).
-        """
-        if not qualified or self.node is None:
-            return self.bare
-        tag = f"#{self.occurrence}" if self.occurrence else ""
-        return f"{self.node}{tag}.{self.terminal}"
+# One net reference: the closed set of things a wire's source can be.
+NetRef = NodeTerminal | StructureNet | ControlRef | ConstantRef | UnresolvedRef
 
 
 @dataclass(frozen=True)
@@ -207,7 +193,7 @@ class NetlistOutput:
     ``pane_rank`` mirrors ``NetlistTerminalBinding.pane_rank`` -- see there.
     """
 
-    net: NetRef
+    net: NodeTerminal
     type: str
     pane_rank: int = 0
     # Mirrors ``NetlistTerminalBinding.lv_type`` -- see there.
@@ -361,13 +347,10 @@ class ReferenceTargetKind(Enum):
 @dataclass(frozen=True)
 class ReferenceTarget:
     """What a VI Server reference constant references: the VI or the application
-    (the class its type records), or the front-panel control named ``control``."""
+    (the class its type records), or the front-panel ``control``."""
 
     kind: ReferenceTargetKind
-    control: str | None = None
-    # The control's terminal on the block diagram: tells two controls with one
-    # label apart.
-    control_uid: str | None = None
+    control: ControlRef | None = None
 
 
 @dataclass
@@ -813,7 +796,7 @@ class NetlistConstant:
     (``_lvnet_const_value_str``, md §2.2/§10.3): the SAME faithful value, but
     with a string escaped for lvnet's own grammar (a control char can't
     survive unescaped in a line-oriented text surface) -- see
-    ``NetRef.lvnet_value``'s docstring for the sibling field on the
+    ``ConstantRef.lvnet_value``'s docstring for the sibling field on the
     inline-literal side.
     """
 
@@ -1014,9 +997,7 @@ class DependencyKind(StrEnum):
         try:
             return _DEPENDENCY_KIND_OF_NODE_TYPE[node_type]
         except KeyError:
-            raise ValueError(
-                f"a {node_type.value} is not a dependency kind"
-            ) from None
+            raise ValueError(f"a {node_type.value} is not a dependency kind") from None
 
 
 _DEPENDENCY_KIND_OF_NODE_TYPE = {

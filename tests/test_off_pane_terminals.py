@@ -22,7 +22,6 @@ from lvkit.graph.lvnet_reconstruct import LvnetReconstructError, reconstruct_mod
 from lvkit.graph.models import VIContext
 from lvkit.graph.netlist import (
     NetlistModule,
-    NetRef,
     build_netlist_from_graph,
     render_lvnet,
 )
@@ -31,6 +30,7 @@ from lvkit.graph.netlist_models import (
     BoundaryOutput,
     ConnectorPane,
     ConnectorPaneTerminal,
+    ControlRef,
     NetlistBoundaryInput,
     WiringRequirement,
 )
@@ -356,7 +356,7 @@ def test_colliding_control_names_get_distinct_parameters_and_fields() -> None:
 def _duplicate_indicator_module(wired: tuple[bool, bool]) -> NetlistModule:
     """Two off-pane indicators sharing the label `Result`, optionally driven."""
     string = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="String")
-    source = NetRef(node=None, terminal="seed", occurrence=None, bare="seed")
+    source = ControlRef(name="seed", terminal_uid=None)
     return NetlistModule(
         vi_name="Dup.vi",
         inputs=[],
@@ -461,9 +461,7 @@ def _label_module(label: str, *, on_pane: bool) -> NetlistModule:
             lv_type=string,
         )
 
-    source = NetRef(
-        node=None, terminal=label, occurrence=None, bare=label, boundary=True
-    )
+    source = ControlRef(name=label, terminal_uid=None)
     indicator = BoundaryOutput(
         name=label, type_descriptor="String", source=source, lv_type=string
     )
@@ -498,8 +496,8 @@ def test_front_panel_labels_with_delimiters_round_trip(
     _assert_graph_identity(module, rebuilt, "Names.vi")
     drive = (rebuilt.outputs + rebuilt.off_pane_outputs)[0]
     assert drive.name == label
-    assert drive.source is not None
-    assert drive.source.bare == label
+    assert isinstance(drive.source, ControlRef)
+    assert drive.source.name == label
 
 
 @pytest.mark.needs_samples

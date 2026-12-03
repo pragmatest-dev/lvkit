@@ -23,10 +23,10 @@ from lvkit.graph.netlist import (
     NetlistOutput,
     NetlistScope,
     NetlistTerminalBinding,
-    NetRef,
     build_netlist_from_graph,
     netlist_to_dict,
 )
+from lvkit.graph.netlist_models import NodeTerminal, StructureNet
 from lvkit.graph.render_lvnet import render_lvnet
 from tests.test_lvnet_identity import _assert_graph_identity, _load
 
@@ -40,19 +40,8 @@ def _module() -> NetlistModule:
     """One In Place Element structure whose body reads the first border-node
     output (``get0``) and writes the result back into the first border-node
     input (``put0``)."""
-    read_net = NetRef(
-        node=None,
-        terminal=f"inplace_{_IPES_UID}.get0",
-        occurrence=None,
-        bare=f"inplace_{_IPES_UID}.get0",
-    )
-    result = NetRef(
-        node="Increment",
-        terminal="out",
-        occurrence=None,
-        bare="Increment.out",
-        producer_uid=_READER_UID,
-    )
+    read_net = StructureNet(f"inplace_{_IPES_UID}.get0")
+    result = NodeTerminal(node_uid=_READER_UID, name="out")
     reader = NetlistInstance(
         uid=_READER_UID,
         name="Increment",
@@ -106,7 +95,7 @@ def test_json_carries_the_drive_as_a_border_input() -> None:
     [drive] = scope["outputs"]
     assert drive["net"] == f"inplace_{_IPES_UID}.put0"
     assert drive["kind"] == "border_input"
-    assert drive["value"]["bare"] == "Increment.out"
+    assert drive["value"]["bare"] == "out"
 
 
 @pytest.mark.needs_samples

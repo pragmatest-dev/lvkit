@@ -280,7 +280,8 @@ def test_an_unknown_primitive_in_a_loop_raises_in_the_loop() -> None:
                 index=0,
                 direction="output",
                 boundary="outer",
-                tunnel_type="lMax",
+                tunnel_type="lpTun",
+                mode=TunnelMode.LAST_VALUE,
                 paired_id="lp_in",
                 lv_type=_lv("NumInt32"),
             ),
@@ -289,7 +290,8 @@ def test_an_unknown_primitive_in_a_loop_raises_in_the_loop() -> None:
                 index=1,
                 direction="input",
                 boundary="inner",
-                tunnel_type="lMax",
+                tunnel_type="lpTun",
+                mode=TunnelMode.LAST_VALUE,
                 paired_id="lp_out",
                 lv_type=_lv("NumInt32"),
             ),
@@ -312,7 +314,7 @@ def test_an_unknown_primitive_in_a_loop_raises_in_the_loop() -> None:
         "        result = None",
         "        <raise>",
         "        break",
-        "    return GapResult(y=None)",
+        "    return GapResult(y=result)",
     ]
     assert [g.node_name for g in gaps] == ["Mystery"]
     with pytest.raises(NotImplementedError, match="Mystery"):

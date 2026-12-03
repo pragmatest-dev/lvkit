@@ -19,6 +19,8 @@ from ..models import ClusterField, LVType
 from .netlist_models import (
     BoundaryOutput,
     ConnectorPaneTerminal,
+    ConstantRef,
+    ControlRef,
     DefaultValue,
     EtaMerge,
     FrameOutputDrive,
@@ -36,9 +38,9 @@ from .netlist_models import (
     NetlistOutput,
     NetlistScope,
     NetlistTerminalBinding,
-    NetRef,
-    ReferenceTarget,
+    NodeTerminal,
     StructureInput,
+    StructureNet,
     TunnelType,
 )
 
@@ -162,27 +164,14 @@ FIELD_RULES: dict[_Key, FieldRule] = {
             (LVType, "class_levels"),
         ],
     ),
-    # --- known loss, phase B: net references, terminal index, values ---
+    # --- known loss, phase B: the #n count, structure nets, values ---
     **_rules(
         _KL,
-        "§4",
-        "a net reference is display text, not a structured reference",
-        [
-            (NetRef, "node"),
-            (NetRef, "boundary_uid"),
-            (NetRef, "lvnet_value"),
-            (NetRef, "default_type"),
-            (NetlistConstant, "occurrence"),
-        ],
+        "§9",
+        "a node's #n count is not in the text",
+        [(NetlistConstant, "occurrence")],
         phase="B",
-        tiny=[
-            (NetRef, "bare"),
-            (NetRef, "terminal"),
-            (NetRef, "occurrence"),
-            (NetRef, "producer_uid"),
-            (NetRef, "constant_uid"),
-            (NetlistInstance, "occurrence"),
-        ],
+        tiny=[(NetlistInstance, "occurrence")],
     ),
     **_rules(
         _KL,
@@ -191,6 +180,7 @@ FIELD_RULES: dict[_Key, FieldRule] = {
         [(EtaMerge, "net"), (MuMerge, "net"), (InPlaceBorderDrive, "net")],
         phase="B",
         tiny=[
+            (StructureNet, "text"),
             (GammaMerge, "net"),
             (StructureInput, "net"),
             (FrameOutputDrive, "net"),
@@ -200,7 +190,7 @@ FIELD_RULES: dict[_Key, FieldRule] = {
         _KL,
         "§3",
         "a node terminal's index on the node is not in the model",
-        [(NetlistOutput, "pane_rank")],
+        [(NetlistOutput, "pane_rank"), (NodeTerminal, "name")],
         phase="B",
         tiny=[(NetlistTerminalBinding, "pane_rank")],
     ),
@@ -224,6 +214,40 @@ FIELD_RULES: dict[_Key, FieldRule] = {
         phase="B",
     ),
     # --- known loss, phase D: text form and reader ---
+    **_rules(
+        _KL,
+        "§3",
+        "a node terminal's index is not in the text",
+        [],
+        phase="D",
+        tiny=[(NodeTerminal, "index")],
+    ),
+    **_rules(
+        _KL,
+        "§9",
+        "a control's uid is written only when its label is shared",
+        [(ControlRef, "terminal_uid")],
+        phase="D",
+    ),
+    **_rules(
+        _KL,
+        "§9",
+        "an inline constant has no handle",
+        [],
+        phase="D",
+        tiny=[(ConstantRef, "constant_uid")],
+    ),
+    **_rules(
+        _KL,
+        "§10.3",
+        "a value is text",
+        [
+            (ConstantRef, "value_text"),
+            (ConstantRef, "lvnet_value"),
+            (ConstantRef, "default_type"),
+        ],
+        phase="D",
+    ),
     **_rules(
         _KL,
         "§10.2",
@@ -271,7 +295,6 @@ FIELD_RULES: dict[_Key, FieldRule] = {
         "a front-panel terminal's uid is not read back",
         [
             (NetlistBoundaryInput, "terminal_uid"),
-            (ReferenceTarget, "control_uid"),
         ],
         phase="D",
         tiny=[

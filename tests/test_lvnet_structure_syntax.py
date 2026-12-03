@@ -32,6 +32,8 @@ from lvkit.graph.netlist import (
 )
 from lvkit.graph.netlist_models import (
     CaseSettings,
+    ConstantRef,
+    ControlRef,
     FeedbackSettings,
     ForLoopSettings,
     FrameOutputDrive,
@@ -49,8 +51,8 @@ _BOOLEAN = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="Boolean")
 _I32 = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumInt32")
 
 
-def _control_ref(name: str) -> NetRef:
-    return NetRef(node=None, terminal=name, occurrence=None, bare=name, boundary=True)
+def _control_ref(name: str) -> ControlRef:
+    return ControlRef(name=name, terminal_uid=None)
 
 
 def _pane(name: str, direction: str, index: int) -> ConnectorPaneTerminal:
@@ -139,14 +141,14 @@ def test_a_control_named_like_a_reserved_form_is_its_own_net(name: str) -> None:
         assert f"= {lvnet_literal_token(name)}" in text
     source = rebuilt.outputs[0].source
     assert source is not None
-    assert source.boundary and source.bare == name
+    assert isinstance(source, ControlRef) and source.name == name
     assert rebuilt.inputs[0].name == name
 
 
 def test_all_reserved_names_together_keep_their_own_indicator() -> None:
     module = _module(_RESERVED_CONTROL_NAMES)
     _, rebuilt = _round_trip(module)
-    assert [o.source.bare for o in rebuilt.outputs if o.source] == (
+    assert [o.source.name for o in rebuilt.outputs if o.source] == (  # type: ignore[union-attr]
         _RESERVED_CONTROL_NAMES
     )
 
@@ -212,7 +214,7 @@ def test_a_while_loop_header_says_how_its_condition_reads(mode: LoopCondition) -
     scope = rebuilt.body[0]
     assert isinstance(scope, NetlistScope)
     assert scope.settings == WhileLoopSettings(stop=mode)
-    assert scope.selector is not None and scope.selector.bare == "stop"
+    assert isinstance(scope.selector, ControlRef) and scope.selector.name == "stop"
 
 
 def test_a_for_loop_without_a_conditional_terminal_has_no_setting() -> None:
@@ -224,7 +226,7 @@ def test_a_for_loop_without_a_conditional_terminal_has_no_setting() -> None:
     scope = rebuilt.body[0]
     assert isinstance(scope, NetlistScope)
     assert scope.settings == ForLoopSettings() and scope.selector is None
-    assert scope.count is not None and scope.count.bare == "n"
+    assert isinstance(scope.count, ControlRef) and scope.count.name == "n"
 
 
 def test_a_for_loop_with_a_conditional_terminal_carries_the_setting() -> None:
@@ -304,7 +306,7 @@ def test_an_initialized_shift_register_keeps_its_init_line() -> None:
     scope = rebuilt.body[0]
     assert isinstance(scope, NetlistScope)
     register = scope.outputs[0]
-    assert isinstance(register, MuMerge) and isinstance(register.init, NetRef)
+    assert isinstance(register, MuMerge) and isinstance(register.init, ControlRef)
 
 
 def test_an_uninitialized_register_with_an_init_line_is_a_parse_error() -> None:
@@ -336,9 +338,7 @@ def test_a_feedback_node_marks_an_unwired_initializer(uninitialized: bool) -> No
     feedback = NetlistFeedback(
         uid="12",
         net="fb0",
-        init=(
-            DefaultValue("0.0", "DBL") if uninitialized else _control_ref("seed")
-        ),
+        init=(DefaultValue("0.0", "DBL") if uninitialized else _control_ref("seed")),
         recur=_control_ref("x"),
         settings=FeedbackSettings(delay=1, initialized=not uninitialized),
     )
@@ -374,8 +374,8 @@ def test_every_unwired_drive_position_says_unwired() -> None:
     frames = _frames("A", "B")
     for frame in frames:
         frame.values = (frame.label,)
-    wired_false = NetRef(
-        node=None, terminal="", occurrence=None, bare="False", lvnet_value="False"
+    wired_false = ConstantRef(
+        constant_uid=None, value_text="False", lvnet_value="False", default_type=None
     )
     merge = GammaMerge(
         net="case_5.out0",
@@ -398,12 +398,12 @@ def test_every_unwired_drive_position_says_unwired() -> None:
     assert "case_5::out0 unwired" in text
     out = rebuilt.body[0].outputs[0]  # type: ignore[union-attr]
     assert isinstance(out, GammaMerge)
-    assert isinstance(out.cases[0].source, NetRef)
+    assert isinstance(out.cases[0].source, ConstantRef)
     assert isinstance(out.cases[1].source, DefaultValue)
 
 
 def test_event_frames_drive_their_tunnels_and_the_dynamic_pair() -> None:
-    labels = ['[0] Timeout', '[1] "stop": Value Change']
+    labels = ["[0] Timeout", '[1] "stop": Value Change']
     frames = _frames(*labels)
     out0 = GammaMerge(
         net="event_70.out0",

@@ -31,7 +31,16 @@ from .lvnet_parse import (
 )
 from .lvnet_quoted import scan_quoted_literal, unescape_lvnet_string
 from .lvnet_scalar import DisplayText, is_display_text_type
-from .netlist_models import DefaultValue, NetRef
+from .netlist_models import (
+    ConstantRef,
+    ControlRef,
+    DefaultValue,
+    NetRef,
+    NodeTerminal,
+    StructureNet,
+    UnresolvedRef,
+)
+from .netref_text import ref_terminal
 
 
 class LvnetReconstructError(ValueError):
@@ -53,7 +62,7 @@ class HandleTarget:
     the handle's own ``_<uid>`` suffix (``_handle_base_and_suffix``), not
     minted. ``uid`` serves both as the reconstructed instance/constant's own
     ``NetlistInstance.uid``/``NetlistConstant.uid`` and, for a later node-
-    terminal reference, as ``NetRef.producer_uid`` -- the SAME identity
+    terminal reference, as ``NodeTerminal.node_uid`` -- the SAME identity
     ``_assign_lvnet_handles``/``_render_lvnet_source`` resolve through
     ``handles.by_uid`` on the way back out."""
 
@@ -126,14 +135,21 @@ def is_numeric_literal(text: str) -> bool:
         return False
 
 
-def _control_ref(control: HandleTarget, uid: str | None) -> NetRef:
-    return NetRef(
-        node=None,
-        terminal=control.name,
-        occurrence=None,
-        bare=control.name,
-        boundary=True,
-        boundary_uid=uid,
+def _control_ref(control: HandleTarget, uid: str | None) -> ControlRef:
+    return ControlRef(name=control.name, terminal_uid=uid)
+
+
+def node_terminal(node_uid: str, token: str) -> NodeTerminal:
+    """The reference to the terminal the text names ``token``: an unnamed
+    terminal is written as its index, so a token of ASCII digits is that index."""
+    if token.isascii() and token.isdigit():
+        return NodeTerminal(node_uid=node_uid, name=None, index=int(token))
+    return NodeTerminal(node_uid=node_uid, name=token)
+
+
+def _literal_ref(text: str) -> ConstantRef:
+    return ConstantRef(
+        constant_uid=None, value_text=text, lvnet_value=text, default_type=None
     )
 
 
@@ -147,7 +163,7 @@ def parse_source_token(
     form -- an unwired case-output tunnel/shift-register/feedback init).
 
     A plain literal token (quoted string / ``True``/``False``/number) is
-    reconstructed as a ``NetRef`` with ``node=None`` and ``lvnet_value`` set
+    reconstructed as a ``ConstantRef`` with no uid and ``lvnet_value`` set
     to the SAME text. A drive-position ``(default <Type>)`` is always an
     unwired default, never a wired constant.
     """
@@ -176,24 +192,18 @@ def parse_source_token(
         control = registry.get(text)
         if control is not None and control.is_boundary:
             return _control_ref(control, None)
-        return NetRef(
-            node=None, terminal="", occurrence=None, bare=text, lvnet_value=text
-        )
+        return _literal_ref(text)
     if text in ("True", "False") or is_numeric_literal(text) or is_path_text(text):
-        return NetRef(
-            node=None, terminal="", occurrence=None, bare=text, lvnet_value=text
-        )
+        return _literal_ref(text)
     if (
         text.endswith(_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX)
         and len(text) > len(_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX)
         and _LVNET_TERMINAL_SEP not in text
     ):
         # A named type's value with every field at its default (``Type()``).
-        return NetRef(
-            node=None,
-            terminal="",
-            occurrence=None,
-            bare=text,
+        return ConstantRef(
+            constant_uid=None,
+            value_text=text,
             lvnet_value=text,
             default_type=text[: -len(_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX)],
         )
@@ -203,37 +213,32 @@ def parse_source_token(
             terminal = _unquote_name_token(terminal)
         target = registry.get(handle_part)
         if target is not None and not target.is_constant:
-            # ``producer_uid`` is the recovered identity:
-            # ``_render_lvnet_source`` resolves it straight through
-            # ``handles.by_uid`` on the way back out (as it does a labeled
-            # constant's ``constant_uid``); ``occurrence`` takes no part in it.
-            return NetRef(
-                node=target.name,
-                terminal=terminal,
-                occurrence=None,
-                bare=text,
-                producer_uid=target.uid,
-            )
+            # ``node_uid`` is the recovered identity: ``_render_lvnet_source``
+            # resolves it straight through ``handles.by_uid`` on the way back
+            # out (as it does a labeled constant's ``constant_uid``).
+            return node_terminal(target.uid, terminal)
         if _LVNET_STRUCTURE_NET_TEXT_RE.match(text):
             # A structure-scoped net (`case_UID::outK`, `loop_UID::shiftK`, ...).
-            return NetRef(node=None, terminal="", occurrence=None, bare=text)
+            return StructureNet(text)
         # A producer the diagram does not name (a wire from a node that is not
         # there): the model keeps it as `<node>.<terminal>`.
-        return NetRef(
-            node=handle_part,
-            terminal=terminal,
-            occurrence=None,
-            bare=f"{handle_part}.{terminal}",
-        )
+        return UnresolvedRef(node_name=handle_part, terminal=terminal)
     target = registry.get(text)
     if target is not None and target.is_constant:
-        return NetRef(
-            node=None, terminal="", occurrence=None, bare=text, constant_uid=target.uid
+        return ConstantRef(
+            constant_uid=target.uid,
+            value_text=text,
+            lvnet_value=None,
+            default_type=None,
         )
     if target is not None and target.is_boundary:
         return _control_ref(target, None)
-    # A bare structural net (`fbK`) renders via the "node is None" fallback.
-    return NetRef(node=None, terminal="", occurrence=None, bare=text)
+    if _LVNET_STRUCTURE_NET_TEXT_RE.match(text):
+        # A feedback node's net (`fbK`).
+        return StructureNet(text)
+    # A value the grammar has no literal form for (a cluster or array shown as
+    # text): the constant's text.
+    return _literal_ref(text)
 
 
 def require_netref(source: NetRef | DefaultValue) -> NetRef:
@@ -292,8 +297,8 @@ def referenced_terminals(
     found: set[tuple[str, str]] = set()
     for text in sources:
         ref = parse_source_token(text, registry)
-        if isinstance(ref, NetRef) and ref.producer_uid is not None:
-            found.add((ref.producer_uid, ref.terminal))
+        if isinstance(ref, NodeTerminal):
+            found.add((ref.node_uid, ref_terminal(ref)))
     return found
 
 
@@ -311,13 +316,12 @@ def check_shared_references(
     for text in sources:
         ref = parse_source_token(text, registry)
         if (
-            isinstance(ref, NetRef)
-            and ref.boundary
-            and ref.boundary_uid is None
-            and ref.terminal in shared
+            isinstance(ref, ControlRef)
+            and ref.terminal_uid is None
+            and ref.name in shared
         ):
             raise LvnetReconstructError(
-                f"{ref.terminal!r} labels several controls and a wire reads it: "
+                f"{ref.name!r} labels several controls and a wire reads it: "
                 f"terse text cannot say which; use verbose text, which gives "
                 f"each its terminal id"
             )

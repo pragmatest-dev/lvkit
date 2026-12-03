@@ -124,6 +124,7 @@ from .netlist import (
 )
 from .netlist_models import (
     CaseSettings,
+    ControlRef,
     FeedbackSettings,
     ForLoopSettings,
     FunctionSettings,
@@ -135,6 +136,7 @@ from .netlist_models import (
     TypeSpecialization,
     WhileLoopSettings,
 )
+from .netref_text import ref_terminal
 from .render_lvnet import (
     _assign_lvnet_handles,
     _lv_type_comparison_shape,
@@ -1190,7 +1192,10 @@ def _parse_vi_server_reference(content: str, line_no: int) -> ParsedVIServerRefe
             f"line {line_no}: a vi-server-reference needs a target (§7): {content!r}"
         )
     return ParsedVIServerReference(
-        handle, ReferenceTarget(ReferenceTargetKind.CONTROL, name, uid)
+        handle,
+        ReferenceTarget(
+            ReferenceTargetKind.CONTROL, ControlRef(name=name, terminal_uid=uid)
+        ),
     )
 
 
@@ -2860,7 +2865,7 @@ def _module_terminal_tuple(
             if o.lv_type is not None
             else ("leaf", o.type)
         )
-        entries.append(("out", o.net.terminal, type_shape, None, None, False))
+        entries.append(("out", ref_terminal(o.net), type_shape, None, None, False))
     return tuple(entries)
 
 

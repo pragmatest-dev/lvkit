@@ -57,19 +57,29 @@ from .netlist_models import (
     SequenceLocalUnreadable,
     StructureInput,
 )
+from .netref_text import (
+    NetNames,
+    net_names,
+    ref_bare,
+    ref_node,
+    ref_occurrence,
+    ref_terminal,
+)
 from .typedef import TypedefField, TypedefInfo, TypedefRef
 
 
-def _netref_to_dict(ref: NetRef) -> dict[str, Any]:
+def _netref_to_dict(ref: NetRef, names: NetNames) -> dict[str, Any]:
     return {
-        "node": ref.node,
-        "terminal": ref.terminal,
-        "occurrence": ref.occurrence,
-        "bare": ref.bare,
+        "node": ref_node(ref, names.names_by_uid),
+        "terminal": ref_terminal(ref),
+        "occurrence": ref_occurrence(ref, names.occurrence_by_uid),
+        "bare": ref_bare(ref, names.names_by_uid, names.occurrence_by_uid),
     }
 
 
-def _frame_to_dict(frame: NetlistFrame, *, verbose: bool = False) -> dict[str, Any]:
+def _frame_to_dict(
+    frame: NetlistFrame, names: NetNames, *, verbose: bool = False
+) -> dict[str, Any]:
     return {
         "label": frame.label,
         "value": frame.value,
@@ -82,23 +92,28 @@ def _frame_to_dict(frame: NetlistFrame, *, verbose: bool = False) -> dict[str, A
         "body": [
             d
             for i in frame.body
-            if (d := _item_to_dict(i, verbose=verbose)) is not None
+            if (d := _item_to_dict(i, names, verbose=verbose)) is not None
         ],
     }
 
 
-def _merge_source_to_dict(source: NetRef | DefaultValue) -> dict[str, Any]:
+def _merge_source_to_dict(
+    source: NetRef | DefaultValue, names: NetNames
+) -> dict[str, Any]:
     if isinstance(source, DefaultValue):
         return {
             "kind": "default",
             "type": source.type_descriptor,
             "literal": source.literal,
         }
-    return _netref_to_dict(source)
+    return _netref_to_dict(source, names)
 
 
-def _gamma_case_to_dict(case: GammaCase) -> dict[str, Any]:
-    return {"frame": case.frame_key, "source": _merge_source_to_dict(case.source)}
+def _gamma_case_to_dict(case: GammaCase, names: NetNames) -> dict[str, Any]:
+    return {
+        "frame": case.frame_key,
+        "source": _merge_source_to_dict(case.source, names),
+    }
 
 
 def _mode_to_json(mode: TunnelMode | None) -> str | None:
@@ -117,52 +132,58 @@ _LOOP_BORDER_KIND: dict[str, str] = {
 }
 
 
-def _gamma_to_dict(gamma: GammaMerge) -> dict[str, Any]:
+def _gamma_to_dict(gamma: GammaMerge, names: NetNames) -> dict[str, Any]:
     return {
         "net": gamma.net,
         "kind": "tunnel",
-        "selector": _netref_to_dict(gamma.selector) if gamma.selector else None,
-        "cases": [_gamma_case_to_dict(c) for c in gamma.cases],
+        "selector": (
+            _netref_to_dict(gamma.selector, names) if gamma.selector else None
+        ),
+        "cases": [_gamma_case_to_dict(c, names) for c in gamma.cases],
     }
 
 
-def _mu_to_dict(mu: MuMerge) -> dict[str, Any]:
+def _mu_to_dict(mu: MuMerge, names: NetNames) -> dict[str, Any]:
     return {
         "net": mu.net,
         "kind": "shift_register",
         "settings": settings_to_json(mu.settings),
-        "initial_value": _merge_source_to_dict(mu.init),
-        "next_value": _netref_to_dict(mu.recur) if mu.recur is not None else None,
+        "initial_value": _merge_source_to_dict(mu.init, names),
+        "next_value": (
+            _netref_to_dict(mu.recur, names) if mu.recur is not None else None
+        ),
     }
 
 
-def _eta_to_dict(eta: EtaMerge) -> dict[str, Any]:
+def _eta_to_dict(eta: EtaMerge, names: NetNames) -> dict[str, Any]:
     return {
         "net": eta.net,
         "kind": "tunnel",
         "mode": _mode_to_json(eta.mode),
         "conditional": eta.conditional,
         "condition": (
-            _netref_to_dict(eta.condition) if eta.condition is not None else None
+            _netref_to_dict(eta.condition, names) if eta.condition is not None else None
         ),
-        "value": _merge_source_to_dict(eta.value),
+        "value": _merge_source_to_dict(eta.value, names),
     }
 
 
-def _border_drive_to_dict(drive: InPlaceBorderDrive) -> dict[str, Any]:
+def _border_drive_to_dict(drive: InPlaceBorderDrive, names: NetNames) -> dict[str, Any]:
     return {
         "net": drive.net,
         "kind": "border_input",
-        "value": _netref_to_dict(drive.value),
+        "value": _netref_to_dict(drive.value, names),
     }
 
 
-def _sequence_local_drive_to_dict(drive: SequenceLocalDrive) -> dict[str, Any]:
+def _sequence_local_drive_to_dict(
+    drive: SequenceLocalDrive, names: NetNames
+) -> dict[str, Any]:
     return {
         "net": drive.net,
         "kind": "sequence_local",
         "frame": drive.frame,
-        "value": _netref_to_dict(drive.value),
+        "value": _netref_to_dict(drive.value, names),
     }
 
 
@@ -177,33 +198,35 @@ def _sequence_local_unreadable_to_dict(
     }
 
 
-def _frame_output_drive_to_dict(drive: FrameOutputDrive) -> dict[str, Any]:
+def _frame_output_drive_to_dict(
+    drive: FrameOutputDrive, names: NetNames
+) -> dict[str, Any]:
     return {
         "net": drive.net,
         "kind": "frame_output",
         "frame": drive.frame,
-        "value": _netref_to_dict(drive.value),
+        "value": _netref_to_dict(drive.value, names),
     }
 
 
-def _structure_input_to_dict(item: StructureInput) -> dict[str, Any]:
-    return {"net": item.net, "value": _netref_to_dict(item.value)}
+def _structure_input_to_dict(item: StructureInput, names: NetNames) -> dict[str, Any]:
+    return {"net": item.net, "value": _netref_to_dict(item.value, names)}
 
 
-def _merge_to_dict(merge: ScopeOutput) -> dict[str, Any]:
+def _merge_to_dict(merge: ScopeOutput, names: NetNames) -> dict[str, Any]:
     if isinstance(merge, GammaMerge):
-        return _gamma_to_dict(merge)
+        return _gamma_to_dict(merge, names)
     if isinstance(merge, MuMerge):
-        return _mu_to_dict(merge)
+        return _mu_to_dict(merge, names)
     if isinstance(merge, InPlaceBorderDrive):
-        return _border_drive_to_dict(merge)
+        return _border_drive_to_dict(merge, names)
     if isinstance(merge, SequenceLocalDrive):
-        return _sequence_local_drive_to_dict(merge)
+        return _sequence_local_drive_to_dict(merge, names)
     if isinstance(merge, SequenceLocalUnreadable):
         return _sequence_local_unreadable_to_dict(merge)
     if isinstance(merge, FrameOutputDrive):
-        return _frame_output_drive_to_dict(merge)
-    return _eta_to_dict(merge)
+        return _frame_output_drive_to_dict(merge, names)
+    return _eta_to_dict(merge, names)
 
 
 def _component_to_dict(comp: NetlistComponent) -> dict[str, Any]:
@@ -214,15 +237,17 @@ def _component_to_dict(comp: NetlistComponent) -> dict[str, Any]:
     }
 
 
-def _property_access_to_dict(access: NetlistPropertyAccess) -> dict[str, Any]:
+def _property_access_to_dict(
+    access: NetlistPropertyAccess, names: NetNames
+) -> dict[str, Any]:
     return {
         "name": access.name,
         "direction": access.direction,
-        "net": _netref_to_dict(access.net) if access.net is not None else None,
+        "net": (_netref_to_dict(access.net, names) if access.net is not None else None),
     }
 
 
-def _feedback_to_dict(fb: NetlistFeedback) -> dict[str, Any]:
+def _feedback_to_dict(fb: NetlistFeedback, names: NetNames) -> dict[str, Any]:
     """A standalone Feedback Node body item -- the JSON counterpart of
     ``render_lvnet``'s ``feedback-node <handle> (delay=<N>) :`` text
     (see ``_render_lvnet_feedback``). ``net``
@@ -236,8 +261,10 @@ def _feedback_to_dict(fb: NetlistFeedback) -> dict[str, Any]:
         "kind": "feedback",
         "uid": fb.uid,
         "settings": settings_to_json(fb.settings),
-        "initial_value": _merge_source_to_dict(fb.init),
-        "next_value": _netref_to_dict(fb.recur) if fb.recur is not None else None,
+        "initial_value": _merge_source_to_dict(fb.init, names),
+        "next_value": (
+            _netref_to_dict(fb.recur, names) if fb.recur is not None else None
+        ),
     }
 
 
@@ -361,11 +388,11 @@ def _dependency_to_dict(dep: NetlistDependency) -> dict[str, Any]:
 
 
 def _instance_input_to_dict(
-    b: NetlistTerminalBinding, *, verbose: bool
+    b: NetlistTerminalBinding, names: NetNames, *, verbose: bool
 ) -> dict[str, Any]:
     d: dict[str, Any] = {
         "terminal": b.terminal,
-        "net": _netref_to_dict(b.net),  # type: ignore[arg-type]
+        "net": _netref_to_dict(b.net, names),  # type: ignore[arg-type]
         "inverted": b.inverted,
     }
     if verbose and b.lv_type is not None:
@@ -373,14 +400,18 @@ def _instance_input_to_dict(
     return d
 
 
-def _instance_output_to_dict(o: NetlistOutput, *, verbose: bool) -> dict[str, Any]:
-    d = _netref_to_dict(o.net)
+def _instance_output_to_dict(
+    o: NetlistOutput, names: NetNames, *, verbose: bool
+) -> dict[str, Any]:
+    d = _netref_to_dict(o.net, names)
     if verbose and o.lv_type is not None:
         d["lv_type"] = _lv_type_to_dict(o.lv_type)
     return d
 
 
-def _item_to_dict(item: NetlistItem, *, verbose: bool = False) -> dict[str, Any] | None:
+def _item_to_dict(
+    item: NetlistItem, names: NetNames, *, verbose: bool = False
+) -> dict[str, Any] | None:
     """One body item, tagged with a ``kind`` discriminator so the
     ``instance``/``scope``/``feedback`` union survives JSON (``asdict`` would
     erase it). Returns ``None`` for a Phase A ``NetlistConstant`` -- the JSON
@@ -416,12 +447,13 @@ def _item_to_dict(item: NetlistItem, *, verbose: bool = False) -> dict[str, Any]
             "object": item.object_name,
             # Invoke Node only -- the method it calls. ``None`` otherwise.
             "method": item.method_name,
-            "properties": [_property_access_to_dict(p) for p in item.properties],
+            "properties": [_property_access_to_dict(p, names) for p in item.properties],
             "inputs": [
-                _instance_input_to_dict(b, verbose=verbose) for b in wired_inputs
+                _instance_input_to_dict(b, names, verbose=verbose) for b in wired_inputs
             ],
             "outputs": [
-                _instance_output_to_dict(o, verbose=verbose) for o in item.outputs
+                _instance_output_to_dict(o, names, verbose=verbose)
+                for o in item.outputs
             ],
         }
         if item.kind in _LVNET_SCRIPT_KINDS:
@@ -446,8 +478,9 @@ def _item_to_dict(item: NetlistItem, *, verbose: bool = False) -> dict[str, Any]
                 if item.reference.kind is ReferenceTargetKind.UNKNOWN
                 else item.reference.kind.value
             )
-            instance["control"] = item.reference.control
-            instance["control_uid"] = item.reference.control_uid
+            control = item.reference.control
+            instance["control"] = control.name if control else None
+            instance["control_uid"] = control.terminal_uid if control else None
         elif item.kind == NetlistInstanceKind.SHARED_VARIABLE:
             instance["kind"] = "shared_variable"
             instance["library"] = item.library
@@ -456,27 +489,27 @@ def _item_to_dict(item: NetlistItem, *, verbose: bool = False) -> dict[str, Any]
             instance["library_unreadable"] = item.library_unreadable
         return instance
     if isinstance(item, NetlistFeedback):
-        return _feedback_to_dict(item)
+        return _feedback_to_dict(item, names)
     d: dict[str, Any] = {
         "kind": "scope",
         "uid": item.uid,
         "scope_kind": item.kind,
         "settings": settings_to_json(item.settings),
-        "selector": _netref_to_dict(item.selector) if item.selector else None,
-        "frames": [_frame_to_dict(f, verbose=verbose) for f in item.frames],
+        "selector": (_netref_to_dict(item.selector, names) if item.selector else None),
+        "frames": [_frame_to_dict(f, names, verbose=verbose) for f in item.frames],
         # Always present (empty for sequence/disabled/event scopes) -- see
         # NetlistScope.outputs docstring: a case scope's GammaMerge, or a
         # loop scope's MuMerge/EtaMerge, or an In Place Element scope's
         # InPlaceBorderDrive, tagged-union by "kind".
-        "outputs": [_merge_to_dict(m) for m in item.outputs],
+        "outputs": [_merge_to_dict(m, names) for m in item.outputs],
     }
     # Loop-only facts (see NetlistScope docstring) -- omitted for non-loop
     # scope kinds rather than always-present-but-empty, to keep the JSON
     # shape for case/sequence/disabled/event scopes unchanged.
     if item.inputs:
-        d["inputs"] = [_structure_input_to_dict(i) for i in item.inputs]
+        d["inputs"] = [_structure_input_to_dict(i, names) for i in item.inputs]
     if item.kind in ("for", "while"):
-        d["count"] = _netref_to_dict(item.count) if item.count else None
+        d["count"] = _netref_to_dict(item.count, names) if item.count else None
         d["tunnels"] = [
             {
                 "kind": _LOOP_BORDER_KIND[t.tunnel_type],
@@ -531,6 +564,7 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
     output) is byte/JSON-identical to pre-verbose output.
     """
     placed = placed_scopes(module)
+    names = net_names(module)
     result: dict[str, Any] = {
         "vi": module.vi_name,
         # Authored connector pane (pattern + canonically-ordered terminals), a
@@ -584,7 +618,7 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
             {
                 "name": o.name,
                 "type": o.type_descriptor,
-                "source": _netref_to_dict(o.source) if o.source else None,
+                "source": _netref_to_dict(o.source, names) if o.source else None,
                 "caption": o.caption,
                 "caption_visible": o.caption_visible,
                 **_scope_entry(placed.drives_by_output.get(id(o))),
@@ -602,7 +636,7 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
         "body": [
             item_d
             for i in module.body
-            if (item_d := _item_to_dict(i, verbose=verbose)) is not None
+            if (item_d := _item_to_dict(i, names, verbose=verbose)) is not None
         ],
         "properties": vi_properties_to_dict(module.properties),
         "health": vi_health_to_dict(module.health),

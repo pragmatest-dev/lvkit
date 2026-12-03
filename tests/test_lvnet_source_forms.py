@@ -84,7 +84,7 @@ def test_a_wire_from_a_control_with_a_shared_label_names_its_terminal(
     )
     _round_trips(views)
     rebuilt = reconstruct_module(parse_lvnet(views.lvnet))
-    reads = [i.inputs[0].net.boundary_uid for i in rebuilt.body]  # type: ignore[union-attr]
+    reads = [i.inputs[0].net.terminal_uid for i in rebuilt.body]  # type: ignore[union-attr]
     assert reads == ["5020", "5030"]
 
 

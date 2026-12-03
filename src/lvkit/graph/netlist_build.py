@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -96,6 +96,8 @@ from .netlist_models import (
     CompoundMode,
     ConnectorPane,
     ConnectorPaneTerminal,
+    ConstantRef,
+    ControlRef,
     DefaultValue,
     DependencyKind,
     EtaMerge,
@@ -125,10 +127,13 @@ from .netlist_models import (
     NetlistTerminalBinding,
     NetlistTunnelInfo,
     NetRef,
+    NodeTerminal,
     ScopeOutput,
     SequenceLocalDrive,
     SequenceLocalUnreadable,
     SharedVariableSettings,
+    StructureNet,
+    UnresolvedRef,
     WhileLoopSettings,
 )
 from .netlist_structure_io import (
@@ -228,30 +233,16 @@ def _type_default(lv_type: LVType | None) -> DefaultValue:
     )
 
 
-def _term_ref(
-    node_name: str,
-    occurrence: int | None,
-    term: Terminal,
-) -> NetRef:
-    """Build a NetRef for a terminal OWNED by (produced at) ``node_name``.
-
-    Naming rule: a terminal with a resolved display name uses that name as
-    ``bare`` -- preferring ``display_name`` (the resolved-def terminal name;
-    for an nMux/decompose LIST terminal this is the real LabVIEW field name,
-    stamped once graph-wide by ``op_walk.stamp_nmux_lane_names`` at load time
-    -- see ``construction.py``) over the codegen ``name``, over a meaningless
-    numeric index. An unnamed terminal's ``bare`` is the only place a
-    number-terminal shows (``Node[#n].idx``), fully qualified up front since a
-    bare index alone would be meaningless.
-    """
+def _term_ref(node_uid: str, term: Terminal) -> NodeTerminal:
+    """The reference to a terminal OWNED by (produced at) the node ``node_uid``:
+    the terminal's name when it has a resolved one -- preferring ``display_name``
+    (the resolved-def terminal name; for an nMux/decompose LIST terminal this is
+    the real LabVIEW field name, stamped once graph-wide by
+    ``op_walk.stamp_nmux_lane_names`` at load time -- see ``construction.py``)
+    over the codegen ``name`` -- else ``None``, with ``index`` the terminal's
+    index on the node."""
     label = _terminal_display_name(term)
-    terminal = label or str(term.index)
-    if label:
-        bare = label
-    else:
-        tag = f"#{occurrence}" if occurrence else ""
-        bare = f"{node_name}{tag}.{term.index}"
-    return NetRef(node=node_name, terminal=terminal, occurrence=occurrence, bare=bare)
+    return NodeTerminal(node_uid=node_uid, name=label or None, index=term.index)
 
 
 def _component_terminal_name(term: Terminal) -> str:
@@ -1067,72 +1058,39 @@ def _resolve_source_gn(
 
     if traced.owner is not None and traced.term is not None:
         if traced.border is not None:
-            name = _border_net_name_gn(
-                traced.border, traced.owner, traced.term, build_ctx
+            return StructureNet(
+                _border_net_name_gn(traced.border, traced.owner, traced.term, build_ctx)
             )
-            return NetRef(node=None, terminal=name, occurrence=None, bare=name)
-        node_name = _display_name_gn(traced.owner)
-        occurrence = build_ctx.occurrence_by_uid.get(uid_of(traced.owner.id))
-        # Tag this reference with its producer's own uid
-        # (``NetRef.producer_uid``) so ``render_lvnet`` can resolve it
-        # straight to the producer's ``<base>_<uid>`` handle via
-        # ``_LvnetHandles.by_uid`` -- the SAME mechanism a labeled
-        # constant already uses via ``constant_uid``. ``occurrence`` is the
-        # producer's occurrence number; ``netlist_to_dict`` never reads
-        # ``producer_uid``.
-        return replace(
-            _term_ref(node_name, occurrence, traced.term),
-            producer_uid=uid_of(traced.owner.id),
-        )
+        return _term_ref(uid_of(traced.owner.id), traced.term)
 
     if traced.element_net is not None:
-        net = traced.element_net
-        return NetRef(node=None, terminal=net, occurrence=None, bare=net)
+        return StructureNet(traced.element_net)
 
     if traced.boundary is not None:
         # An unnamed control reads under the name its front-panel row gives it.
-        bare = traced.boundary.name or traced.boundary.direction
-        return NetRef(
-            node=None,
-            terminal=bare,
-            occurrence=None,
-            bare=bare,
-            boundary=True,
-            boundary_uid=uid_of(traced.boundary.id),
+        return ControlRef(
+            name=traced.boundary.name or str(traced.boundary.direction),
+            terminal_uid=uid_of(traced.boundary.id),
         )
 
     const = build_ctx.const_by_id.get(src.node_id)
     if const is not None:
-        # ``bare``/``node``/``terminal`` hold the inlined literal VALUE,
-        # which is what ``netlist_to_dict`` shows. ``constant_uid`` tags the
-        # PRODUCER (the SAME trailing uid ``NetlistConstant.uid`` uses, not the full
-        # qualified id -- see ``_build_constant_gn``) for
-        # ``render_lvnet`` alone, which looks it up directly against its
-        # own handle map (see ``_LvnetHandles.by_uid``/
-        # ``_assign_lvnet_handles``) to decide whether to show the
-        # inlined literal or the LABELED constant's own ``<handle>``
-        # net name -- lvnet §10.1. ``lvnet_value`` is the SAME value,
-        # escaped for lvnet's own grammar (``NetRef.lvnet_value``'s
-        # docstring) -- ``render_lvnet`` prefers it; ``netlist_to_dict``
-        # never reads it, so ``bare`` stays untouched.
-        value_str = _const_value_str(const)
-        return NetRef(
-            node=None,
-            terminal=value_str,
-            occurrence=None,
-            bare=value_str,
+        # ``constant_uid`` is the constant's own trailing uid (the SAME one
+        # ``NetlistConstant.uid`` uses, not the full qualified id -- see
+        # ``_build_constant_gn``): ``render_lvnet`` looks it up against its own
+        # handle map (``_LvnetHandles.by_uid``) to decide whether to show the
+        # inlined literal or the LABELED constant's handle -- lvnet §10.1.
+        # ``lvnet_value`` is the value escaped for lvnet's own grammar.
+        return ConstantRef(
             constant_uid=uid_of(const.id),
+            value_text=_const_value_str(const),
             lvnet_value=_lvnet_const_value_str(const),
             default_type=_default_type_label(const),
         )
 
-    node_name = src.name or uid_of(src.node_id)
-    terminal = str(src.index) if src.index is not None else uid_of(src.terminal_id)
-    return NetRef(
-        node=node_name,
-        terminal=terminal,
-        occurrence=None,
-        bare=f"{node_name}.{terminal}",
+    return UnresolvedRef(
+        node_name=src.name or uid_of(src.node_id),
+        terminal=(str(src.index) if src.index is not None else uid_of(src.terminal_id)),
     )
 
 
@@ -1194,8 +1152,6 @@ def _build_property_accesses_gn(
     vi_name: str,
     build_ctx: _GraphBuildCtx,
     node: GraphPrimitiveNode,
-    name: str,
-    occurrence: int | None,
 ) -> list[NetlistPropertyAccess]:
     """Every accessed property on a Property Node, built straight off
     ``node.properties``/``node.property_value_terminal_ids``, so
@@ -1213,7 +1169,7 @@ def _build_property_accesses_gn(
         if not prop_name:
             continue
         if term.direction == "output":
-            net = _term_ref(name, occurrence, term)
+            net = _term_ref(uid_of(node.id), term)
             accesses.append(
                 NetlistPropertyAccess(name=prop_name, direction="read", net=net)
             )
@@ -1376,7 +1332,7 @@ def _build_instance_gn(
     ]
     outputs = [
         NetlistOutput(
-            net=_term_ref(name, occurrence, t),
+            net=_term_ref(uid, t),
             type=t.type_descriptor() or "?",
             pane_rank=pane_rank_by_id.get(t.id, t.index),
             lv_type=t.lv_type,
@@ -1398,9 +1354,7 @@ def _build_instance_gn(
     if is_property:
         assert isinstance(node, GraphPrimitiveNode)
         object_name = (node.object_name or "").strip() or None
-        properties = _build_property_accesses_gn(
-            graph, ctx, vi_name, build_ctx, node, name, occurrence
-        )
+        properties = _build_property_accesses_gn(graph, ctx, vi_name, build_ctx, node)
     elif is_invoke:
         assert isinstance(node, GraphPrimitiveNode)
         object_name = (node.object_name or "").strip() or None

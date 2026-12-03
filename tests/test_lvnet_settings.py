@@ -26,10 +26,10 @@ from lvkit.graph.netlist import (
     NetlistFrame,
     NetlistInstance,
     NetlistInstanceKind,
+    NetlistModule,
     NetlistOutput,
     NetlistScope,
     NetlistTerminalBinding,
-    NetRef,
     netlist_to_dict,
     render_lvnet,
 )
@@ -43,10 +43,12 @@ from lvkit.graph.netlist_models import (
     LoopCondition,
     MuMerge,
     NodeSettings,
+    NodeTerminal,
     SharedVariableSettings,
     ShiftRegisterSettings,
     WhileLoopSettings,
 )
+from lvkit.graph.netref_text import net_names
 
 from .test_lvnet_identity import _assert_graph_identity
 from .test_lvnet_structure_syntax import (
@@ -245,9 +247,7 @@ def test_a_path_with_parentheses_in_its_quotes_is_one_value() -> None:
 
 
 def _function(name: str, settings: FunctionSettings | None, uid: str = "12"):
-    ref = NetRef(
-        node=name, terminal="0", occurrence=None, bare=f"{name}.0", producer_uid=uid
-    )
+    ref = NodeTerminal(node_uid=uid, name=None, index=0)
     return NetlistInstance(
         uid=uid,
         name=name,
@@ -466,9 +466,7 @@ def test_shift_register_initialized_round_trips(initialized: bool) -> None:
 
 
 def _shared_variable(settings: SharedVariableSettings, unreadable: str | None = None):
-    ref = NetRef(
-        node="Value", terminal="Variable", occurrence=None, bare="v", producer_uid="9"
-    )
+    ref = NodeTerminal(node_uid="9", name="Variable")
     return NetlistInstance(
         uid="9",
         name="Value",
@@ -566,7 +564,10 @@ def test_a_shift_register_in_json_carries_its_settings() -> None:
 def test_the_diff_shows_the_settings_and_what_changed() -> None:
     before = FunctionSettings(CompoundMode.AND)
     after = FunctionSettings(CompoundMode.OR)
-    line = instance_line(_function("Compound Arithmetic", after), set())
+    instance = _function("Compound Arithmetic", after)
+    module = NetlistModule(vi_name="m.vi", inputs=[], outputs=[], body=[instance])
+    names = net_names(module)
+    line = instance_line(instance, set(), names)
     assert line.startswith("Compound Arithmetic [mode: or](1=a)")
     assert settings_changes(before, after) == ["mode: and -> or"]
     assert settings_changes(after, after) == []
