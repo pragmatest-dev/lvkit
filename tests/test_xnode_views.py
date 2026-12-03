@@ -39,10 +39,10 @@ def test_a_match_regular_expression_xnode_is_named_by_its_library(
     views = project.views(NAME)
     block = (
         "    function Match_Regular_Expression_112 : Match Regular Expression\n"
-        "      in   input string       : String = text\n"
-        "      in   regular expression : String = \"^\"\n"
-        "      out  whole match        : String\n"
-        "    whole = Match_Regular_Expression_112::whole match"
+        "      in 'input string' : String = text\n"
+        "      in 'regular expression' : String = \"^\"\n"
+        "      out 'whole match' : String\n"
+        "    whole = Match_Regular_Expression_112::'whole match'"
     )
     assert views.diagram == block
     assert views.terse == (

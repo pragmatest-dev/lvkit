@@ -84,7 +84,12 @@ from .lvnet_grammar import (
     LVNET_SETTINGS_BY_KEYWORD,
     split_id_suffix,
 )
-from .lvnet_lex import find_top_level, read_name, split_type_prefix
+from .lvnet_lex import (
+    find_top_level,
+    mask_terminal_names,
+    read_name,
+    split_type_prefix,
+)
 from .lvnet_quoted import (
     LvnetParseError,
     scan_quoted_literal,
@@ -96,6 +101,7 @@ from .lvnet_settings import (
     settings_absent,
     settings_after_value,
 )
+from .lvnet_terminal_line_read import read_terminal_token
 from .netlist import (
     DependencyKind,
 )
@@ -484,19 +490,24 @@ def _split_node_terminal_tail(
 @dataclass(frozen=True)
 class ParsedTerminalLine:
     """One ``in ``/``out`` terminal line inside a node's own block (§3, the
-    node-call form): ``name : type`` plus EXACTLY one of ``driver``
+    node-call form): ``<terminal> : type`` plus EXACTLY one of ``driver``
     (`` = <net-or-literal>``) or ``default`` (the unwired clause as written:
     ``unwired`` or ``unwired ; default <value>``), or neither for an OUTPUT
     line. ``inverted`` is the `` ; inverted`` annotation (the spec's form
-    is the §3 setting ``inverted=True``).
+    is the §3 setting ``inverted=True``). ``name`` is ``None`` for an unnamed
+    terminal, ``path`` the cluster-level names of a nested element and ``index``
+    the ``@k`` when the line writes one. A structure's tunnel declaration is
+    named by its bare id and has neither a path nor an index.
     """
 
-    name: str
+    name: str | None
     type: str
     direction: str  # "in" | "out"
     driver: str | None
     default: str | None
     inverted: bool = False
+    path: tuple[str, ...] = ()
+    index: int | None = None
 
 
 @dataclass(frozen=True)
@@ -896,9 +907,13 @@ def _expect_kv_line(
     return content[len(prefix) :]
 
 
-def _parse_terminal_line(cursor: _Cursor, indent: int) -> ParsedTerminalLine:
-    """Read one ``in ``/``out`` terminal line at EXACTLY ``indent`` spaces. Any
-    other line is a genuine grammar violation -- raised, never silently skipped."""
+def _parse_terminal_line(
+    cursor: _Cursor, indent: int, *, node: bool
+) -> ParsedTerminalLine:
+    """Read one ``in ``/``out`` terminal line at EXACTLY ``indent`` spaces: a
+    node's (``'name'@k``, §3) or, with ``node`` false, a structure's tunnel
+    declaration (a bare id). Any other line is a genuine grammar violation --
+    raised, never silently skipped."""
     line = cursor.peek()
     assert line is not None
     content = line[indent:]
@@ -911,18 +926,30 @@ def _parse_terminal_line(cursor: _Cursor, indent: int) -> ParsedTerminalLine:
     line_no = cursor.line_no
     cursor.take()
     direction, rest = m.group(1), m.group(2)
-    # Quote-aware ` : ` split: a terminal NAME may be quoted (a control
-    # named ``"Image Parameters : Image Type"``), so find the name/type
-    # separator OUTSIDE the quoted name, then unquote it.
-    sep_idx = find_top_level(rest, _LVNET_TYPE_SEP)
-    if sep_idx == -1:
-        raise LvnetParseError(
-            f"line {line_no}: missing ' : <Type>' clause (§3): {line!r}"
-        )
-    name = _unquote_name_token(rest[:sep_idx])
-    tail = rest[sep_idx + len(_LVNET_TYPE_SEP) :]
-    if not name:
-        raise LvnetParseError(f"line {line_no}: empty terminal name: {line!r}")
+    name: str | None
+    path: tuple[str, ...] = ()
+    index: int | None = None
+    if node:
+        try:
+            token, end = read_terminal_token(rest)
+        except LvnetParseError as error:
+            raise LvnetParseError(f"line {line_no}: {error}: {line!r}") from error
+        name, path, index = token.name, token.path, token.index
+        if not rest[end:].startswith(_LVNET_TYPE_SEP):
+            raise LvnetParseError(
+                f"line {line_no}: missing ' : <Type>' clause (§3): {line!r}"
+            )
+        tail = rest[end + len(_LVNET_TYPE_SEP) :]
+    else:
+        sep_idx = find_top_level(rest, _LVNET_TYPE_SEP)
+        if sep_idx == -1:
+            raise LvnetParseError(
+                f"line {line_no}: missing ' : <Type>' clause (§3): {line!r}"
+            )
+        name = _unquote_name_token(rest[:sep_idx])
+        tail = rest[sep_idx + len(_LVNET_TYPE_SEP) :]
+        if not name:
+            raise LvnetParseError(f"line {line_no}: empty terminal name: {line!r}")
     type_str, driver, default, inverted = _split_node_terminal_tail(tail, line_no, line)
     return ParsedTerminalLine(
         name=name,
@@ -931,6 +958,8 @@ def _parse_terminal_line(cursor: _Cursor, indent: int) -> ParsedTerminalLine:
         driver=driver,
         default=default,
         inverted=inverted,
+        path=path,
+        index=index,
     )
 
 
@@ -943,7 +972,7 @@ def _parse_terminal_block(cursor: _Cursor, indent: int) -> list[ParsedTerminalLi
         line = cursor.peek()
         if line is None or line.strip() == "" or _indent_len(line) != indent:
             break
-        terminals.append(_parse_terminal_line(cursor, indent))
+        terminals.append(_parse_terminal_line(cursor, indent, node=True))
     return terminals
 
 
@@ -962,7 +991,7 @@ def _parse_tunnel_declarations(
             or _TERMINAL_CONTENT_RE.match(line[indent:]) is None
         ):
             break
-        declared.append(_parse_terminal_line(cursor, indent))
+        declared.append(_parse_terminal_line(cursor, indent, node=False))
     return tuple(declared)
 
 
@@ -1832,9 +1861,10 @@ def _parse_drive_line(
     always carries its `` : `` first, and a net name is bare or quoted, so a
     control named ``case x`` still drives as ``case x = <source>``."""
     unwired_suffix = f" {_LVNET_UNWIRED_KEYWORD}"
+    masked = mask_terminal_names(content)
     if content.endswith(unwired_suffix):
         net = content[: -len(unwired_suffix)]
-        if DRIVE_NET_RE.match(net) and find_top_level(content, _LVNET_TYPE_SEP) == -1:
+        if DRIVE_NET_RE.match(net) and find_top_level(masked, _LVNET_TYPE_SEP) == -1:
             kind, structure_uid = classify_drive(net)
             return ParsedDrive(
                 net=net,
@@ -1842,10 +1872,10 @@ def _parse_drive_line(
                 kind=kind,
                 structure_uid=structure_uid,
             )
-    sep = find_top_level(content, _LVNET_DRIVER_OP)
+    sep = find_top_level(masked, _LVNET_DRIVER_OP)
     if sep == -1:
         return None
-    type_sep = find_top_level(content, _LVNET_TYPE_SEP)
+    type_sep = find_top_level(masked, _LVNET_TYPE_SEP)
     if type_sep != -1 and type_sep < sep:
         return None
     source = content[sep + len(_LVNET_DRIVER_OP) :]

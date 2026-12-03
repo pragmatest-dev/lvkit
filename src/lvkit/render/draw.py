@@ -584,7 +584,7 @@ def _terminal_help_lines(node: AnyGraphNode) -> list[str]:
         # A nested Bundle/Unbundle-By-Name field shows its FULL dotted path here
         # (the tooltip never truncates), while the glyph row + connector panel
         # keep the terse leaf ``display_name``.
-        label = t.field_path or _terminal_label(t)
+        label = ".".join(t.field_path) or _terminal_label(t)
         return f"  {label}: {ty}"
 
     ins = sorted((t for t in terms if t.direction == "input"), key=lambda t: t.index)

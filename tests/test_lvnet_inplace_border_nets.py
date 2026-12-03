@@ -43,12 +43,12 @@ def _module() -> NetlistModule:
     output (``get0``) and writes the result back into the first border-node
     input (``put0``)."""
     read_net = StructureTerminal(_IPES_UID, BorderKind.IN_PLACE_GET, 0)
-    result = NodeTerminal(node_uid=_READER_UID, name="out")
+    result = NodeTerminal(node_uid=_READER_UID, name="out", index=0)
     reader = NetlistInstance(
         uid=_READER_UID,
         name="Increment",
         occurrence=None,
-        inputs=[NetlistTerminalBinding(terminal="x", type="I32", net=read_net)],
+        inputs=[NetlistTerminalBinding(name="x", type="I32", net=read_net, index=1)],
         outputs=[NetlistOutput(net=result, type="I32")],
     )
     frame = NetlistFrame(
@@ -70,7 +70,7 @@ def test_both_faces_render_as_structure_scoped_nets() -> None:
     text = render_lvnet(_module(), display_name="Synthetic.vi", verbose=True)
     assert f"in-place-element (id {_IPES_UID}) :" in text
     assert f"= inplace_{_IPES_UID}::get0" in text
-    assert f"inplace_{_IPES_UID}::put0 = Increment_{_READER_UID}::out" in text
+    assert f"inplace_{_IPES_UID}::put0 = Increment_{_READER_UID}::'out'" in text
 
 
 def test_both_faces_round_trip_with_graph_identity() -> None:

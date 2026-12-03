@@ -164,3 +164,38 @@ def split_type_prefix(text: str) -> tuple[str, str]:
     stripped = text.lstrip()
     end = scan_type(stripped)
     return stripped[:end], stripped[end:]
+
+
+_MASK = "_"
+
+
+def mask_terminal_names(text: str) -> str:
+    """``text`` with every quoted name a ``::`` introduces (a node terminal's
+    token, ``H::'x = 0?'.'y'@2``) blanked out to ``_``, character for character,
+    so a scan for a separator reads the line's own text only. Other names are bare
+    in a line and may hold an apostrophe, so only these are read as quoted."""
+    out: list[str] = []
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch == _STRING_QUOTE:
+            end = scan_quoted_literal(text, i)
+            out.append(text[i:end])
+            i = end
+            continue
+        out.append(ch)
+        i += 1
+        if ch == ":" and text[i : i + 1] == ":":
+            out.append(":")
+            i += 1
+            while text[i : i + 1] == _NAME_QUOTE:
+                end = scan_name(text, i)
+                out.append(_MASK * (end - i))
+                i = end
+                if text[i : i + 1] == "." and text[i + 1 : i + 2] == _NAME_QUOTE:
+                    out.append(".")
+                    i += 1
+                else:
+                    break
+    return "".join(out)

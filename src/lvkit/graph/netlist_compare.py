@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from ..models import ClusterField, EnumValue, LVType
+from .lvnet_drives import is_dead_slot
 from .lvnet_named_types import named_identity
 from .netlist_models import (
     BoundaryOutput,
@@ -161,23 +162,13 @@ FIELD_RULES: dict[_Key, FieldRule] = {
             (LVType, "class_levels"),
         ],
     ),
-    # --- known loss, phase B: the #n count, structure nets, values ---
     **_rules(
-        _KL,
+        _DV,
         "§9",
-        "a node's #n count is not in the text",
-        [(NetlistConstant, "occurrence")],
-        phase="B",
-        tiny=[(NetlistInstance, "occurrence")],
+        "a node's #n count is computed from the module's nodes (``netref_text``)",
+        [(NetlistConstant, "occurrence"), (NetlistInstance, "occurrence")],
     ),
-    **_rules(
-        _KL,
-        "§3",
-        "a node terminal's index on the node is not in the model",
-        [(NetlistOutput, "pane_rank"), (NodeTerminal, "name")],
-        phase="B",
-        tiny=[(NetlistTerminalBinding, "pane_rank")],
-    ),
+    # --- known loss, phase B: structure nets, values ---
     **_rules(
         _KL,
         "§4.1",
@@ -193,10 +184,19 @@ FIELD_RULES: dict[_Key, FieldRule] = {
     **_rules(
         _KL,
         "§3",
-        "a node terminal's index is not in the text",
-        [],
+        "an unnamed Bundle / Unbundle element is written `@k`, as is the node's "
+        "unnamed cluster terminal; which of them is an element is the node's "
+        "field-terminal list in the file, not in the text",
+        [(NodeTerminal, "element"), (NetlistTerminalBinding, "element")],
         phase="D",
-        tiny=[(NodeTerminal, "index"), (NetlistTerminalBinding, "index")],
+    ),
+    **_rules(
+        _KL,
+        "§7",
+        "a variable's or VI Server reference's one terminal has no line: its index "
+        "is not in the text",
+        [(NodeTerminal, "index"), (NetlistTerminalBinding, "index")],
+        phase="D",
     ),
     **_rules(
         _KL,
@@ -281,19 +281,13 @@ FIELD_RULES: dict[_Key, FieldRule] = {
     ),
     **_rules(
         _KL,
-        "§4.1",
-        "a node's unwired terminals are not read back",
-        [(NetlistInstance, "inputs"), (NetlistInstance, "outputs")],
-        phase="D",
-    ),
-    **_rules(
-        _KL,
         "§9",
         "a node's or terminal's name reads back as its handle",
         [
             (NetlistInstance, "name"),
             (NetlistConstant, "name"),
-            (NetlistTerminalBinding, "terminal"),
+            (NetlistTerminalBinding, "name"),
+            (NodeTerminal, "name"),
         ],
         phase="D",
         tiny=[(NetlistInstance, "qualified_name")],
@@ -428,13 +422,15 @@ def _note(
     found.append(FieldMismatch(path, owner, field, detail, _short(a), _short(b)))
 
 
-def _in_text_order(owner: type, field: str, value: object) -> object:
-    """A node's terminals in the order the text lists them (``pane_rank``); the
-    model lists them by stored index, which the text does not carry, so the two
-    lists are paired in text order."""
-    if owner is NetlistInstance and field in ("inputs", "outputs"):
+def _written_terminals(owner: type, field: str, value: object) -> object:
+    """A node's terminals as the text lists them: an unwired ``Void`` slot has no
+    line (``is_dead_slot``), so it is left out of the comparison."""
+    if owner is NetlistInstance and field == "inputs":
         assert isinstance(value, list)
-        return sorted(value, key=lambda terminal: terminal.pane_rank)
+        return [b for b in value if not is_dead_slot(b.type, b.net is not None)]
+    if owner is NetlistInstance and field == "outputs":
+        assert isinstance(value, list)
+        return [o for o in value if not is_dead_slot(o.type, o.read)]
     return value
 
 
@@ -464,8 +460,8 @@ def _walk(
             if rule is not None and rule.kind is not FieldKind.KNOWN_LOSS:
                 continue
             _walk(
-                _in_text_order(cls, f.name, getattr(a, f.name)),
-                _in_text_order(cls, f.name, getattr(b, f.name)),
+                _written_terminals(cls, f.name, getattr(a, f.name)),
+                _written_terminals(cls, f.name, getattr(b, f.name)),
                 f"{path}.{f.name}",
                 cls,
                 f.name,

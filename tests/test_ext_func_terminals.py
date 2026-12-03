@@ -243,19 +243,19 @@ def test_lvnet_verbose(tmp_path: Path) -> None:
     text = render_lvnet(build_netlist_from_graph(graph, vi_name), verbose=True)
     assert text.endswith(
         "    function String_To_IP_10 : String To IP\n"
-        "      out  net address : String\n"
+        "      out 'net address' : String\n"
         "    function lib.dll:DoWork_20 : lib.dll:DoWork\n"
-        "      in   path in             : Path   unwired\n"
-        "      in   error in (no error) : I32    unwired\n"
-        "      in   name                : String = String_To_IP_10::net address\n"
-        "      in   retries             : I32    unwired\n"
-        "      out  path out            : Path\n"
-        "      out  error out           : I32\n"
-        "      out  return value        : I32\n"
-        "      out  name output         : String\n"
-        "      out  retries output      : I32\n"
+        "      in 'path in' : Path unwired\n"
+        "      out 'path out' : Path\n"
+        "      in 'error in (no error)' : I32 unwired\n"
+        "      out 'error out' : I32\n"
+        "      out 'return value'@5 : I32\n"
+        "      in 'name' : String = String_To_IP_10::'net address'\n"
+        "      out 'name output' : String\n"
+        "      in 'retries' : I32 unwired\n"
+        "      out 'retries output' : I32\n"
         "    function IP_To_String_50 : IP To String\n"
-        "      in   net address : String = lib.dll:DoWork_20::name output"
+        "      in 'net address'@2 : String = lib.dll:DoWork_20::'name output'"
     )
 
 

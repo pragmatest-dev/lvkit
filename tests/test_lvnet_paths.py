@@ -76,7 +76,7 @@ def test_a_path_constant_is_written_by_its_type(
     tmp_path: Path, name: str, saved: bytes, text: str
 ) -> None:
     views = _constant_views(tmp_path, saved)
-    assert views.diagram.splitlines()[1] == f"      in   x   : Path = {text}", name
+    assert views.diagram.splitlines()[2] == f"      in 'x' : Path = {text}", name
     assert f"(unnamed): Path = {text}" in views.describe
     _round_trips(views)
 
@@ -106,8 +106,8 @@ def test_a_path_control_default_is_written_by_its_type(
 
 def test_a_path_of_an_unknown_type_is_unreadable(tmp_path: Path) -> None:
     views = _constant_views(tmp_path, path_bytes(3, [b"x"]))
-    line = views.diagram.splitlines()[1]
-    assert line.startswith("      in   x   : Path = ")
+    line = views.diagram.splitlines()[2]
+    assert line.startswith("      in 'x' : Path = ")
     assert "unknown type 3" in line
 
 

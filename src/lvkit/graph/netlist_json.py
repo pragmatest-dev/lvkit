@@ -60,6 +60,7 @@ from .netlist_models import (
 from .netlist_value import default_value_text
 from .netref_text import (
     NetNames,
+    binding_terminal_name,
     net_names,
     ref_bare,
     ref_node,
@@ -396,7 +397,7 @@ def _instance_input_to_dict(
     b: NetlistTerminalBinding, names: NetNames, *, verbose: bool
 ) -> dict[str, Any]:
     d: dict[str, Any] = {
-        "terminal": b.terminal,
+        "terminal": binding_terminal_name(b),
         "net": _netref_to_dict(b.net, names),  # type: ignore[arg-type]
         "inverted": b.inverted,
     }

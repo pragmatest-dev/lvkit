@@ -18,12 +18,12 @@ from tests.event_diagrams import registration_of
 from tests.user_event_diagrams import register_node, user_event_of
 
 _ROWS = [
-    "in   event registration refnum",
-    "in   error in (no error)",
-    "in   event source (set 1)",
-    "in   event source (set 2)",
-    "out  event registration refnum",
-    "out  error out",
+    "in 'event registration refnum'",
+    "in 'error in (no error)'",
+    "in 'event source (set 1)'",
+    "in 'event source (set 2)'",
+    "out 'event registration refnum'",
+    "out 'error out'",
 ]
 
 
@@ -53,7 +53,7 @@ def test_every_terminal_carries_ni_s_label(project: Project) -> None:  # noqa: F
 def test_one_event_source_is_not_numbered(project: Project) -> None:  # noqa: F811
     project.add(_vi(1))
     views = project.views("Reg.vi")
-    assert "in   event source " in views.diagram
+    assert "in 'event source'" in views.diagram
     assert "(set 1)" not in views.diagram
 
 
@@ -70,8 +70,8 @@ def test_wires_from_the_named_terminals_round_trip(project: Project) -> None:  #
 
     project.add(lifecycle_vi())
     views = project.views("Stopper.vi")
-    assert "= Reg_Events_128::event registration refnum" in views.lvnet
-    assert "= Reg_Events_128::error out" in views.lvnet
+    assert "= Reg_Events_128::'event registration refnum'" in views.lvnet
+    assert "= Reg_Events_128::'error out'" in views.lvnet
     for verbose, text in ((True, views.lvnet), (False, views.terse)):
         rebuilt = reconstruct_module(parse_lvnet(text))
         assert render_lvnet(rebuilt, display_name="Stopper.vi", verbose=verbose) == text
@@ -89,7 +89,7 @@ def test_corpus_register_for_events_is_named() -> None:
     graph, key = load_corpus_vi(path)
     module = build_netlist_from_graph(graph, key)
     text = render_lvnet(module, display_name=path.name, verbose=True)
-    assert "in   event registration refnum" in text
-    assert "in   event source (set 5)" in text
-    assert "in   2 " not in text
+    assert "in 'event registration refnum'" in text
+    assert "in 'event source (set 5)'" in text
+    assert "in @2 " not in text
     assert describe_vi(graph, key)

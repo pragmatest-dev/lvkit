@@ -852,26 +852,28 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         index=carried(
             "NodeTerminal.index",
             f"{_BUILD}:236-248",
-            "a node terminal's own index (None when read back from text; an input "
-            "also in NetlistTerminalBinding.index); a "
+            "a node terminal's own index (None only for a variable or VI Server "
+            "reference, which has no line; an input also in "
+            "NetlistTerminalBinding.index); a "
             "front-panel terminal's index is ConnectorPaneTerminal.index (:341)",
         ),
         direction=carried(
             "NetlistInstance.inputs", f"{_BUILD}:1364-1387", "inputs / outputs lists"
         ),
         name=carried(
-            "NetlistTerminalBinding.terminal",
-            f"{_BUILD}:1366",
+            "NetlistTerminalBinding.name",
+            f"{_BUILD}:1187",
             "display_name wins when set (op_walk.py:384-391); a front-panel "
             "terminal's name is ConnectorPaneTerminal.name (:336)",
         ),
         display_name=carried(
-            "NetlistTerminalBinding.terminal", f"{_BUILD}:1366", "wins over name"
+            "NetlistTerminalBinding.name", f"{_BUILD}:1187", "wins over name"
         ),
-        field_path=known_loss(
-            "graph/op_walk.py:214",
-            "tooltip-only dotted path; only the leaf is the terminal's name",
-            "A Bundle / Unbundle By Name element's cluster path is kept as one",
+        field_path=carried(
+            "NetlistTerminalBinding.path",
+            f"{_BUILD}:1194",
+            "the cluster-level names down to a nested Bundle / Unbundle By Name "
+            "element (an output's is NodeTerminal.path, :191)",
         ),
         lv_type=carried(
             "NetlistTerminalBinding.lv_type", f"{_BUILD}:1372", _OBJECT_COPY
@@ -880,10 +882,12 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "graph/core.py:658-668",
             "the Python name code generation gives the terminal; not a fact of the VI",
         ),
-        nmux_role=known_loss(
-            f"{_BUILD}:859-862",
-            "read to find border nodes and to name lanes (op_walk.py:258-272); "
-            "the role itself is not a model field",
+        nmux_role=carried(
+            "NetlistTerminalBinding.element",
+            f"{_BUILD}:1195",
+            "a list terminal is an element (an output's is NodeTerminal.element, "
+            ":192); the role is also read to find border nodes and to name lanes "
+            "(op_walk.py:258-272)",
         ),
         nmux_field_index=known_loss(
             "graph/op_walk.py:205-215",

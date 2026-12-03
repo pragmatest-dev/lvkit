@@ -27,7 +27,6 @@ from .lvnet_drives import (
     SourceText,
     drive_line,
     frame_drives,
-    is_dead_slot,
     loop_condition_drives,
     loop_count_drives,
     structure_input_drives,
@@ -91,6 +90,13 @@ from .lvnet_settings import (
     lvnet_settings_group,
     settings_before_operator,
 )
+from .lvnet_terminal_line import (
+    PlannedTerminal,
+    TerminalLine,
+    plan_terminals,
+    terminal_line_text,
+    terminal_token,
+)
 from .lvnet_type_write import definition_text, type_text
 from .lvnet_value_read import is_scalar_value_text
 from .lvnet_value_write import opens_value_constructor, pane_default_text, value_text
@@ -116,6 +122,7 @@ from .netlist_models import (
     NetlistItem,
     NetlistModule,
     NetlistScope,
+    NetlistTerminalBinding,
     NetRef,
     NodeTerminal,
     ReferenceTarget,
@@ -324,6 +331,10 @@ class _LvnetHandles:
     # The definition the ``types :`` section of verbose text holds under each
     # named type's identity.
     named_definitions: dict[str, str] = field(default_factory=dict)
+    # For every node written with Terminal lines, by uid: the indices of its
+    # output terminals whose token carries ``@k``. A node not in it has no
+    # Terminal lines, and a reference to it names the terminal by its name.
+    output_indices: dict[str, frozenset[int]] = field(default_factory=dict)
 
 
 def _collect_lvnet_handle_targets(items: list[NetlistItem]) -> list[tuple[str, str]]:
@@ -360,6 +371,35 @@ def _collect_lvnet_handle_targets(items: list[NetlistItem]) -> list[tuple[str, s
     return found
 
 
+# The kinds written on one line, with no Terminal lines.
+_SINGLE_LINE_KINDS = frozenset(
+    {
+        NetlistInstanceKind.LOCAL_VARIABLE,
+        NetlistInstanceKind.GLOBAL_VARIABLE,
+        NetlistInstanceKind.VI_SERVER_REFERENCE,
+    }
+)
+
+
+def _collect_output_indices(items: list[NetlistItem]) -> dict[str, frozenset[int]]:
+    """``_LvnetHandles.output_indices`` of every node under ``items``."""
+    found: dict[str, frozenset[int]] = {}
+    for item in items:
+        match item:
+            case NetlistInstance() if item.kind not in _SINGLE_LINE_KINDS:
+                found[item.uid] = frozenset(
+                    t.index
+                    for t in plan_terminals(item)
+                    if t.direction == "out" and t.at_index
+                )
+            case NetlistScope():
+                for frame in item.frames:
+                    found.update(_collect_output_indices(frame.body))
+            case _:
+                pass
+    return found
+
+
 def _assign_lvnet_handles(module: NetlistModule) -> _LvnetHandles:
     """Build the ONE handle map for this module (lvnet §7/§9): every CLOSED
     instance/constant gets ``<base>_<uid>`` -- Phase 3: ``uid`` is the
@@ -374,6 +414,7 @@ def _assign_lvnet_handles(module: NetlistModule) -> _LvnetHandles:
     return _LvnetHandles(
         by_uid=by_uid,
         names=net_names(module),
+        output_indices=_collect_output_indices(module.body),
         named_definitions={
             identity: definition_text(named)
             for identity, named in collect_named_types(module, verbose=True).items()
@@ -451,7 +492,7 @@ def _render_lvnet_source(
     match source:
         case NodeTerminal():
             handle = handles.by_uid.get(source.node_uid)
-            terminal = lvnet_name_token(node_terminal_name(source))
+            terminal = _node_terminal_token(source, handles)
             if handle is not None:
                 return f"{handle}{_LVNET_TERMINAL_SEP}{terminal}"
             node = ref_node(source, handles.names.names_by_uid)
@@ -574,30 +615,43 @@ def _render_lvnet_instance(
         header += f"{_LVNET_TYPE_SEP}{component}"
     lines.append(header + lvnet_settings_group(instance.settings))
 
-    entries: list[_TermLine] = []
-    for b in sorted(instance.inputs, key=lambda b: b.pane_rank):
-        if is_dead_slot(b.type, b.net is not None):
-            continue
-        if b.net is not None:
-            net_str = _render_lvnet_source(b.net, handles, b.lv_type)
-            trailing = f"= {net_str}"
-            # A Boolean input wired through inversion: this code emits a
-            # trailing ``; inverted`` annotation (never a ``not(...)``
-            # wrapper, which is not part of the lvnet grammar). The spec's
-            # form is the terminal setting ``inverted=True`` (§3, §6).
-            if b.inverted:
-                trailing += f"{_LVNET_ANNOTATION_SEP}inverted"
+    inputs = {b.index: b for b in instance.inputs}
+    outputs = {o.net.index: o for o in instance.outputs}
+    for planned in plan_terminals(instance):
+        if planned.direction == "in":
+            b = inputs[planned.index]
+            line = _node_input_line(b, planned, handles)
         else:
-            assert b.default is not None
-            trailing = lvnet_unwired_trailing(b.default)
-        type_label = type_text(b.lv_type)
-        entries.append(_TermLine("in ", b.terminal, type_label, trailing))
-    for o in sorted(instance.outputs, key=lambda o: o.pane_rank):
-        if is_dead_slot(o.type, o.read):
-            continue
-        type_label = type_text(o.lv_type)
-        entries.append(_TermLine("out", node_terminal_name(o.net), type_label, None))
-    lines.extend(_render_term_group(entries, indent + _LVNET_INDENT))
+            o = outputs[planned.index]
+            line = TerminalLine(planned, type_text(o.lv_type))
+        lines.append(
+            f"{indent}{_LVNET_INDENT}{terminal_line_text(line, _LVNET_ANNOTATION_SEP)}"
+        )
+
+
+def _node_input_line(
+    b: NetlistTerminalBinding, planned: PlannedTerminal, handles: _LvnetHandles
+) -> TerminalLine:
+    """The Terminal line of an input: wired (``= <source>``, with ``; inverted``
+    for a Boolean wired through inversion, §3) or unwired (§4.1)."""
+    type_label = type_text(b.lv_type)
+    if b.net is not None:
+        net_str = _render_lvnet_source(b.net, handles, b.lv_type)
+        return TerminalLine(planned, type_label, source=net_str, inverted=b.inverted)
+    assert b.default is not None
+    return TerminalLine(planned, type_label, unwired=lvnet_unwired_trailing(b.default))
+
+
+def _node_terminal_token(source: NodeTerminal, handles: _LvnetHandles) -> str:
+    """The text after ``::`` of a reference to a node's terminal: the token its
+    Terminal line declares it with, else (a node written without Terminal lines)
+    its name, or its index when it has none."""
+    indices = handles.output_indices.get(source.node_uid)
+    if indices is None or source.index is None:
+        return lvnet_name_token(node_terminal_name(source))
+    return terminal_token(
+        source.name, source.path, source.index, source.index in indices
+    )
 
 
 def _lvnet_global_part_token(name: str, *, may_hold_separator: bool) -> str:

@@ -205,8 +205,8 @@ def test_lvnet_renders_and_round_trips(tmp_path: Path) -> None:
     text = render_lvnet(module, display_name="Shared.vi", verbose=True)
     assert "shared-variable TC-32_Out_100 : TC-32_Out : read" in text
     assert 'shared-variable TC-32_:_Out_=_1_200 : "TC-32 : Out = 1" : write' in text
-    assert "out  Variable" in text and "out  error out" in text
-    assert "out  5 " in text  # the unconfirmed terminal ID keeps its number
+    assert "out 'Variable'" in text and "out 'error out'" in text
+    assert "out @5 " in text  # the unconfirmed terminal ID keeps its number
 
     rebuilt = reconstruct_module(parse_lvnet(text))
     assert_lossless(module, rebuilt, "Shared.vi")

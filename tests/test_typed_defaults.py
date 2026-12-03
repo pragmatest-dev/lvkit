@@ -63,7 +63,7 @@ def _round_trips(views) -> None:  # noqa: ANN001
 
 def _line(text: str, label: str) -> str:
     """The lvnet line of the input labelled ``label``, from its type on."""
-    rows = [ln for ln in text.splitlines() if f"in   {label}" in ln]
+    rows = [ln for ln in text.splitlines() if f"in '{label}" in ln]
     assert rows, f"no input {label!r} in\n{text}"
     return " ".join(rows[0].split())
 
@@ -165,7 +165,7 @@ def test_an_unwired_point_is_the_cluster_of_zeros_and_a_font_the_cluster_of_defa
     project.add(_text_rect_vi())
     views = project.views("Draw.vi")
     assert _line(views.lvnet, "origin(0,0)").endswith("unwired")
-    assert _line(views.lvnet, '"alignment(left, top)"').endswith("unwired")
+    assert _line(views.lvnet, "alignment(left, top)").endswith("unwired")
     assert _line(views.lvnet, "[user-specified font]").endswith("unwired")
     for words in ("(0, 0)", "(ignored)"):
         assert words not in views.lvnet
@@ -212,7 +212,7 @@ def test_an_unwired_array_input_is_the_empty_array(
 ) -> None:
     project.add(_flatten_vi())
     views = project.views("Draw.vi")
-    for label in ("mask", "colors", '"1-bit pixmap  "', "4-bit pixmap"):
+    for label in ("mask", "colors", "1-bit pixmap  ", "4-bit pixmap"):
         assert _line(views.lvnet, label).endswith("unwired"), label
     assert "(empty array)" not in views.lvnet
     _round_trips(views)

@@ -138,15 +138,15 @@ def _resolve_nmux_field_name(
 def _resolve_nmux_field_path(
     field_index: int | None,
     *field_sources: list[ClusterField],
-) -> str | None:
-    """The full dotted navigation PATH to a NESTED field for a resolved nmux
-    index (e.g. ``Strain Config.strain gage information.poisson ratio``), or
-    None for a top-level field or when nothing resolves. Same flatten/source
+) -> tuple[str, ...]:
+    """The names down to a NESTED field for a resolved nmux index (e.g.
+    ``("Strain Config", "strain gage information", "poisson ratio")``), or
+    ``()`` for a top-level field or when nothing resolves. Same flatten/source
     order as :func:`_resolve_nmux_field_name` (which returns only the leaf) — the
-    flatten already carries the path per slot; this just keeps it for the
-    tooltip. Only a genuinely nested path (more than one segment) is returned."""
+    flatten already carries the path per slot. Only a genuinely nested path (more
+    than one segment) is returned."""
     if field_index is None:
-        return None
+        return ()
     for fields in field_sources:
         if not fields:
             continue
@@ -154,8 +154,8 @@ def _resolve_nmux_field_path(
         if 0 <= field_index < len(flat):
             path, field = flat[field_index]
             if field.name and len(path) > 1:
-                return ".".join(path)
-    return None
+                return tuple(path)
+    return ()
 
 
 def _nmux_field_sources(

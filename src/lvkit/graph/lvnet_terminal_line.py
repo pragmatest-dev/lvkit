@@ -1,0 +1,143 @@
+"""A node's Terminal lines (spec §3): ``in|out <terminal> : <type> [= <source> |
+unwired]``, one terminal per line, in index order across both directions.
+
+``<terminal>`` is ``'<name>'``, ``@k`` or ``'<name>'@k``; a Bundle / Unbundle By
+Name element inside a nested cluster is named by its path, ``'Support'.'Action'@4``.
+``@k``, the terminal's index on its node, is written when the name is empty or
+repeats among the node's terminals in its direction, on every element and every
+Property / Invoke Node row, and after a gap the node's unwired ``Void`` slots leave
+(they have no line). A line without ``@k`` has the previous line's index plus one,
+and the first line index 0, so every index is recoverable from the text.
+
+The writer (``plan_terminals``, ``terminal_token``, ``terminal_line_text``) and the
+reader (``lvnet_terminal_line_read``) share ``needs_index``: what the writer needs
+``@k`` for, the reader reads back as that terminal's facts.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from dataclasses import dataclass
+
+from ..string_literal import quote_name
+from .lvnet_drives import is_dead_slot
+from .netlist_models import NetlistInstance, NetlistInstanceKind
+
+_ROW_KINDS = frozenset(
+    {NetlistInstanceKind.PROPERTY_NODE, NetlistInstanceKind.INVOKE_NODE}
+)
+
+
+def is_row_kind(kind: NetlistInstanceKind) -> bool:
+    """Whether every terminal of the node is a Property / Invoke row, which always
+    carries ``@k``."""
+    return kind in _ROW_KINDS
+
+
+def terminal_names(name: str | None, path: tuple[str, ...]) -> tuple[str, ...]:
+    """The quoted-name segments of a terminal token: its path, else its name, else
+    none."""
+    if path:
+        return path
+    return () if name is None else (name,)
+
+
+def needs_index(
+    *,
+    names: tuple[str, ...],
+    repeated: bool,
+    gap: bool,
+    element: bool,
+    row: bool,
+) -> bool:
+    """Whether a terminal's token carries ``@k``: the name is empty or repeats in
+    its direction, a gap precedes it, or it is an element or a Property / Invoke
+    row."""
+    return not names or repeated or gap or element or row
+
+
+def terminal_token(
+    name: str | None, path: tuple[str, ...], index: int, at_index: bool
+) -> str:
+    """``'name'``, ``@k`` or ``'name'@k``; ``'a'.'b'@k`` for a nested element."""
+    names = terminal_names(name, path)
+    text = ".".join(quote_name(segment) for segment in names)
+    if at_index or not names:
+        text += f"@{index}"
+    return text
+
+
+@dataclass(frozen=True)
+class PlannedTerminal:
+    """One written terminal of a node: where it sits and how its token reads."""
+
+    direction: str  # "in" | "out"
+    index: int
+    name: str | None
+    path: tuple[str, ...]
+    at_index: bool
+
+    @property
+    def token(self) -> str:
+        return terminal_token(self.name, self.path, self.index, self.at_index)
+
+
+def plan_terminals(instance: NetlistInstance) -> list[PlannedTerminal]:
+    """The terminals ``instance`` writes, in index order across both directions: an
+    unwired ``Void`` slot (``is_dead_slot``) has no line."""
+    row = is_row_kind(instance.kind)
+    # (index, direction, name, path, element)
+    facts: list[tuple[int, str, str | None, tuple[str, ...], bool]] = []
+    for b in instance.inputs:
+        if is_dead_slot(b.type, b.net is not None):
+            continue
+        assert b.index is not None
+        facts.append((b.index, "in", b.name, b.path, b.element))
+    for o in instance.outputs:
+        if is_dead_slot(o.type, o.read):
+            continue
+        n = o.net
+        assert n.index is not None
+        facts.append((n.index, "out", n.name, n.path, n.element))
+    facts.sort(key=lambda f: f[0])
+    counts = Counter((f[1], terminal_names(f[2], f[3])) for f in facts)
+    planned: list[PlannedTerminal] = []
+    previous = -1
+    for index, direction, name, path, element in facts:
+        names = terminal_names(name, path)
+        at_index = needs_index(
+            names=names,
+            repeated=counts[(direction, names)] > 1,
+            gap=index != previous + 1,
+            element=element,
+            row=row,
+        )
+        planned.append(PlannedTerminal(direction, index, name, path, at_index))
+        previous = index
+    return planned
+
+
+@dataclass(frozen=True)
+class TerminalLine:
+    """One node terminal line's parts, ready to write."""
+
+    terminal: PlannedTerminal
+    type_text: str
+    # ``= <source>`` text after the ``=``, for a wired input.
+    source: str | None = None
+    # The unwired clause (``unwired`` or ``unwired ; default <value>``), for an
+    # unwired input.
+    unwired: str | None = None
+    inverted: bool = False
+
+
+def terminal_line_text(line: TerminalLine, annotation_sep: str) -> str:
+    """``in|out <terminal> : <type>[ = <source> | <unwired>][ ; inverted]``."""
+    text = f"{line.terminal.direction} {line.terminal.token} : {line.type_text}"
+    if line.source is not None:
+        text += f" = {line.source}"
+    elif line.unwired is not None:
+        text += f" {line.unwired}"
+    if line.inverted:
+        text += f"{annotation_sep}inverted"
+    return text

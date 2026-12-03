@@ -575,38 +575,38 @@ vi Stopper.vi :
     out  Timed Out : Boolean @1
   block-diagram :
     function Create_User_Event_114 : Create User Event
-      in   user event datatype : Boolean                  = False
-      in   error in (no error) : Error                    unwired
-      out  user event          : UserEventRefnum{Boolean}
-      out  error out           : Error
+      in 'user event datatype' : Boolean = False
+      in 'error in (no error)'@3 : Error unwired
+      out 'user event'@8 : UserEventRefnum{Boolean}
+      out 'error out'@11 : Error
     function Reg_Events_128 : Reg Events
-      in   event registration refnum : EventRegistrationRefnum{'Stop' 'User Event' : UserEventRefnum{Boolean}} unwired
-      in   error in (no error)       : Error                    = Create_User_Event_114::error out
-      in   event source              : UserEventRefnum{Boolean} = Create_User_Event_114::user event
-      out  event registration refnum : EventRegistrationRefnum{'Stop' 'User Event' : UserEventRefnum{Boolean}}
-      out  error out                 : Error
+      in 'event registration refnum' : EventRegistrationRefnum{'Stop' 'User Event' : UserEventRefnum{Boolean}} unwired
+      out 'event registration refnum' : EventRegistrationRefnum{'Stop' 'User Event' : UserEventRefnum{Boolean}}
+      in 'error in (no error)' : Error = Create_User_Event_114::'error out'@11
+      out 'error out' : Error
+      in 'event source' : UserEventRefnum{Boolean} = Create_User_Event_114::'user event'@8
     function Generate_User_Event_141 : Generate User Event
-      in   user event     : UserEventRefnum{Boolean} = Create_User_Event_114::user event
-      in   event data     : Boolean                  = True
-      in   error in       : Error                    = Reg_Events_128::error out
-      out  user event out : UserEventRefnum{Boolean}
-      out  error out      : Error
+      in 'user event' : UserEventRefnum{Boolean} = Create_User_Event_114::'user event'@8
+      in 'event data' : Boolean = True
+      in 'error in'@3 : Error = Reg_Events_128::'error out'
+      out 'user event out'@8 : UserEventRefnum{Boolean}
+      out 'error out'@11 : Error
     while-loop (stop=if-true) :
       in   in1 : Error
-      loop_147::in1 = Generate_User_Event_141::error out
+      loop_147::in1 = Generate_User_Event_141::'error out'@11
       event-structure :
         out  out0 : Boolean
-        event_158::dynamic = Reg_Events_128::event registration refnum
+        event_158::dynamic = Reg_Events_128::'event registration refnum'
         frame "[0] Timeout" :
           function Event_Data_Node_175 : Event Data Node
-            in   0 : Cluster{'Source' : U32, 'Type' : U32, 'Time' : U32} unwired
+            in @0 : Cluster{'Source' : U32, 'Type' : U32, 'Time' : U32} unwired
           Timed Out = True
           event_158::out0 = True
         frame "[1] <Stop>: User Event" :
           function Event_Data_Node_178 : Event Data Node
-            in   0    : Cluster{'Source' : U32, 'Type' : U32, 'Time' : U32, 'UsrEvtRef' : UserEventRefnum, 'Stop' : Boolean} unwired
-            out  Stop : Boolean
-          Stop Seen = Event_Data_Node_178::Stop
+            in @0 : Cluster{'Source' : U32, 'Type' : U32, 'Time' : U32, 'UsrEvtRef' : UserEventRefnum, 'Stop' : Boolean} unwired
+            out 'Stop'@1 : Boolean
+          Stop Seen = Event_Data_Node_178::'Stop'@1
           event_158::out0 = True
       loop_147::condition = event_158::out0"""  # noqa: E501
 

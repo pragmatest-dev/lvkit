@@ -79,7 +79,7 @@ def test_instance_and_scope_are_kind_tagged_and_nested():
         uid="7",
         name="Increment",
         occurrence=None,
-        inputs=[NetlistTerminalBinding(terminal="x", type="I32", net=_control("n"))],
+        inputs=[NetlistTerminalBinding(name="x", type="I32", net=_control("n"))],
         outputs=[_out("7", "out")],
     )
     scope = NetlistScope(
@@ -386,10 +386,10 @@ def test_instance_carries_cpdarith_operation():
         occurrence=1,
         inputs=[
             NetlistTerminalBinding(
-                terminal="1", type="Boolean", net=_ref("Not Equal?", "result")
+                name="1", type="Boolean", net=_ref("Not Equal?", "result")
             ),
             NetlistTerminalBinding(
-                terminal="2", type="Boolean", net=_ref("Not Equal?", "result")
+                name="2", type="Boolean", net=_ref("Not Equal?", "result")
             ),
         ],
         outputs=[_out("12", "0")],
@@ -425,12 +425,12 @@ def test_input_binding_carries_inverted_flag():
         occurrence=2,
         inputs=[
             NetlistTerminalBinding(
-                terminal="1",
+                name="1",
                 type="Boolean",
                 net=_ref("Less?", "result"),
             ),
             NetlistTerminalBinding(
-                terminal="2",
+                name="2",
                 type="Boolean",
                 net=_ref("20", "equal"),
                 inverted=True,
@@ -479,12 +479,12 @@ def test_property_node_instance_carries_structured_properties_and_object():
         occurrence=1,
         inputs=[
             NetlistTerminalBinding(
-                terminal="0",
+                name="0",
                 type="refnum",
                 net=_ref("Bundle/Unbundle By Name", "ref"),
             ),
             NetlistTerminalBinding(
-                terminal="Disabled", type="Boolean", net=_control("True")
+                name="Disabled", type="Boolean", net=_control("True")
             ),
         ],
         outputs=[
@@ -569,7 +569,7 @@ def test_non_property_instance_has_no_object_and_empty_properties():
         uid="1",
         name="Not Equal?",
         occurrence=None,
-        inputs=[NetlistTerminalBinding(terminal="x", type="I32", net=_control("n"))],
+        inputs=[NetlistTerminalBinding(name="x", type="I32", net=_control("n"))],
         outputs=[_out("1", "result")],
     )
     module = NetlistModule(vi_name="p.vi", inputs=[], outputs=[], body=[inst])
@@ -597,12 +597,12 @@ def test_invoke_node_instance_carries_method_and_object():
         occurrence=1,
         inputs=[
             NetlistTerminalBinding(
-                terminal="0",
+                name="0",
                 type="refnum",
                 net=_ref("30", "3"),
             ),
             NetlistTerminalBinding(
-                terminal="6",
+                name="6",
                 type="refnum",
                 net=_ref("30", "4"),
             ),
@@ -653,7 +653,7 @@ def test_non_invoke_instance_has_no_method():
         uid="1",
         name="Not Equal?",
         occurrence=None,
-        inputs=[NetlistTerminalBinding(terminal="x", type="I32", net=_control("n"))],
+        inputs=[NetlistTerminalBinding(name="x", type="I32", net=_control("n"))],
         outputs=[_out("1", "result")],
     )
     module = NetlistModule(vi_name="p.vi", inputs=[], outputs=[], body=[inst])
@@ -761,7 +761,7 @@ def _verbose_fixture_module() -> NetlistModule:
         occurrence=None,
         inputs=[
             NetlistTerminalBinding(
-                terminal="cfg",
+                name="cfg",
                 type="Config",
                 net=ControlRef(name="cfg", terminal_uid=None),
                 lv_type=config_cluster,

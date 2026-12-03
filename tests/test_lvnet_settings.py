@@ -257,7 +257,7 @@ def _function(name: str, settings: FunctionSettings | None, uid: str = "12"):
         occurrence=None,
         inputs=[
             NetlistTerminalBinding(
-                terminal="1", type="TF", net=_control_ref("a"), lv_type=_BOOLEAN
+                name=None, type="TF", net=_control_ref("a"), lv_type=_BOOLEAN, index=1
             )
         ],
         outputs=[NetlistOutput(net=ref, type="TF", lv_type=_BOOLEAN)],
@@ -473,7 +473,7 @@ def test_shift_register_initialized_round_trips(initialized: bool) -> None:
 
 
 def _shared_variable(settings: SharedVariableSettings, unreadable: str | None = None):
-    ref = NodeTerminal(node_uid="9", name="Variable")
+    ref = NodeTerminal(node_uid="9", name="Variable", index=0)
     return NetlistInstance(
         uid="9",
         name="Value",

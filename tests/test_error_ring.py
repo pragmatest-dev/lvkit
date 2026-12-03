@@ -128,9 +128,9 @@ def test_the_views_show_the_ring_as_one_node(project: Project) -> None:  # noqa:
     views, _, _ = _views_and_run(project, _FORMAT_RING, "Mod")
     assert views.diagram == (
         "    function Error_Ring_110 : Error Ring\n"
-        "      in   parameter 0 : String = name 0\n"
-        "      out  error out   : Error\n"
-        "    error out = Error_Ring_110::error out"
+        "      out 'error out' : Error\n"
+        "      in 'parameter 0' : String = name 0\n"
+        "    error out = Error_Ring_110::'error out'"
     )
     assert views.describe_body() == (
         "\n  ring(name 0: String) -> error out: Error\n\n"
@@ -142,9 +142,9 @@ def test_the_views_show_the_ring_as_one_node(project: Project) -> None:  # noqa:
     assert views.terse.endswith(
         "  block-diagram :\n"
         "    function Error_Ring_110 : Error Ring\n"
-        "      in   parameter 0 : String = name 0\n"
-        "      out  error out   : Error\n"
-        "    error out = Error_Ring_110::error out"
+        "      out 'error out' : Error\n"
+        "      in 'parameter 0' : String = name 0\n"
+        "    error out = Error_Ring_110::'error out'"
     )
     assert json_body(views) == (
         '[{"inputs":[{"net":{"bare":"name 0","terminal":"name 0"},'

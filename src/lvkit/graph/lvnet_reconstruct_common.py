@@ -32,9 +32,10 @@ from .lvnet_parse import (
     ParsedScope,
     _unquote_name_token,
 )
-from .lvnet_quoted import scan_quoted_literal
+from .lvnet_quoted import LvnetParseError, scan_quoted_literal
 from .lvnet_scalar import DisplayText, is_display_text_type
 from .lvnet_settings import read_trailing_settings
+from .lvnet_terminal_line_read import read_terminal_token
 from .lvnet_type_read import TypeTable
 from .lvnet_type_write import UNKNOWN
 from .lvnet_value_read import is_scalar_value_text, read_scalar, read_value
@@ -52,7 +53,7 @@ from .netlist_models import (
     UnknownDefault,
     UnresolvedRef,
 )
-from .netref_text import node_terminal_name
+from .netref_text import terminal_key
 from .type_default_value import default_structured_value
 
 
@@ -94,6 +95,9 @@ class HandleTarget:
     display_format: str | None = None
     # The document's type reader, held by the entry named ``TYPES_KEY``.
     types: TypeTable | None = None
+    # A node written with Terminal lines: its output terminals, which a reference
+    # names by their token.
+    outputs: tuple[NodeTerminal, ...] | None = None
 
 
 # The registry key of the entry that holds the document's type reader; no handle
@@ -143,6 +147,33 @@ def node_terminal(node_uid: str, token: str) -> NodeTerminal:
     if token.isascii() and token.isdigit():
         return NodeTerminal(node_uid=node_uid, name=None, index=int(token))
     return NodeTerminal(node_uid=node_uid, name=token)
+
+
+def output_terminal(target: HandleTarget, text: str) -> NodeTerminal:
+    """The output terminal of the node ``target`` that the token ``text`` names
+    (``'x'``, ``@2``, ``'x'@2``, ``'a'.'b'@4``): the one its Terminal line
+    declares, found by its index, else by its name."""
+    assert target.outputs is not None
+    try:
+        token, end = read_terminal_token(text)
+    except LvnetParseError as error:
+        raise LvnetReconstructError(
+            f"{error}: a reference to a terminal of {target.name!r}"
+        ) from error
+    if end != len(text):
+        raise LvnetReconstructError(
+            f"unexpected text after the terminal {text[:end]!r}: {text[end:]!r}"
+        )
+    for declared in target.outputs:
+        if token.index is not None:
+            matches = declared.index == token.index
+        else:
+            matches = declared.name == token.name and declared.path == token.path
+        if matches:
+            return declared
+    raise LvnetReconstructError(
+        f"{target.name!r} has no output terminal {text!r} among its Terminal lines"
+    )
 
 
 @dataclass(frozen=True)
@@ -224,6 +255,7 @@ def source_reference(
         return LiteralToken(text)
     if _LVNET_TERMINAL_SEP in text:
         handle_part, _, terminal = text.partition(_LVNET_TERMINAL_SEP)
+        terminal_text = terminal
         if terminal.startswith('"'):
             terminal = _unquote_name_token(terminal)
         target = registry.get(handle_part)
@@ -231,6 +263,8 @@ def source_reference(
             # ``node_uid`` is the recovered identity: ``_render_lvnet_source``
             # resolves it straight through ``handles.by_uid`` on the way back
             # out (as it does a labeled constant's ``constant_uid``).
+            if target.outputs is not None:
+                return output_terminal(target, terminal_text)
             return node_terminal(target.uid, terminal)
         if _LVNET_STRUCTURE_NET_TEXT_RE.match(text):
             # A structure-scoped net (`case_UID::outK`, `loop_UID::shiftK`, ...).
@@ -327,16 +361,16 @@ def _item_sources(item: ParsedBodyItem) -> Iterator[str]:
 
 def referenced_terminals(
     parsed: ParsedLvnet, registry: dict[str, HandleTarget]
-) -> set[tuple[str, str]]:
-    """The ``(producer uid, terminal)`` of every node output the document names
-    as a source: the outputs a wire leaves."""
+) -> set[tuple[str, int | str]]:
+    """The ``terminal_key`` of every node output the document names as a source:
+    the outputs a wire leaves."""
     sources = [s for item in parsed.body for s in _item_sources(item)]
     sources.extend(d.source for d in parsed.output_drives)
-    found: set[tuple[str, str]] = set()
+    found: set[tuple[str, int | str]] = set()
     for text in sources:
         ref = source_reference(text, registry)
         if isinstance(ref, NodeTerminal):
-            found.add((ref.node_uid, node_terminal_name(ref)))
+            found.add(terminal_key(ref))
     return found
 
 

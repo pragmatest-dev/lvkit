@@ -466,18 +466,8 @@ def _compare_instance(
     # that must drop a dead pane slot") -- never rendered, so never present
     # to recover on reconstruction. Filtering the ORIGINAL side the same
     # way before comparing puts both sides back in the SAME domain: what
-    # actually reached the text. ``render_lvnet`` ALSO reorders a node's own
-    # terminal lines by ``pane_rank`` (``_render_lvnet_instance``: ``sorted(
-    # instance.inputs, key=lambda b: b.pane_rank)``, ditto outputs) -- the
-    # connector-pane READING order, distinct from ``.inputs``/``.outputs``'s
-    # own stored (render_netlist-parity) list order -- so
-    # ``lvnet_reconstruct`` rebuilds them in THAT rank order; sort the
-    # ORIGINAL side the same way before zipping, or position ``i`` names two
-    # entirely different terminals on the two sides.
-    a_inputs = sorted(
-        (ia for ia in a.inputs if not is_dead_slot(ia.type, ia.net is not None)),
-        key=lambda ia: ia.pane_rank,
-    )
+    # actually reached the text. Both sides list a node's terminals by index.
+    a_inputs = [ia for ia in a.inputs if not is_dead_slot(ia.type, ia.net is not None)]
     if len(a_inputs) != len(b.inputs):
         errors.append(
             f"{path}: input count mismatch: {len(a_inputs)} vs {len(b.inputs)}"
@@ -485,7 +475,7 @@ def _compare_instance(
     else:
         for i, (ia, ib) in enumerate(zip(a_inputs, b.inputs)):
             _compare_net(
-                ia.net, ib.net, f"{path}.in[{i}]({ia.terminal!r})", errors, ctx
+                ia.net, ib.net, f"{path}.in[{i}]({ia.name!r})", errors, ctx
             )
     # NOTE: an instance's OWN outputs are deliberately NOT compared here --
     # each output's net is the instance declaring ITSELF as producer (its

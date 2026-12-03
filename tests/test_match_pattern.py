@@ -407,11 +407,11 @@ def test_describe_and_lvnet_show_the_node_terminals(tmp_path) -> None:
     )
     assert render_lvnet(build_netlist_from_graph(graph, vi_name)).endswith(
         "    function Match_Pattern_10 : Match Pattern\n"
-        "      in   string             : ? unwired\n"
-        "      in   regular expression : ? unwired\n"
-        "      in   offset (0)         : ? unwired\n"
-        "      out  before substring   : ?\n"
-        "      out  match substring    : ?\n"
-        "      out  after substring    : ?\n"
-        "      out  offset past match  : ?"
+        "      in 'string' : ? unwired\n"
+        "      in 'regular expression' : ? unwired\n"
+        "      in 'offset (0)' : ? unwired\n"
+        "      out 'before substring' : ?\n"
+        "      out 'match substring' : ?\n"
+        "      out 'after substring' : ?\n"
+        "      out 'offset past match' : ?"
     )

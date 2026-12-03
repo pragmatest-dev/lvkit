@@ -52,7 +52,7 @@ from ..parser.node_types import get_display_name
 from .border_kind import BorderKind
 from .core import _OPERATION_KINDS, _graph_node_to_op_kind, _node_order_key, uid_of
 from .dependency_path import dependency_path
-from .interface_order import ordered_interface, requirement_state
+from .interface_order import requirement_state
 from .models import (
     AnyGraphNode,
     CaseStructureNode,
@@ -181,9 +181,16 @@ def _term_ref(node_uid: str, term: Terminal) -> NodeTerminal:
     the real LabVIEW field name, stamped once graph-wide by
     ``op_walk.stamp_nmux_lane_names`` at load time -- see ``construction.py``)
     over the codegen ``name`` -- else ``None``, with ``index`` the terminal's
-    index on the node."""
+    index on the node. ``path`` and ``element`` say it is a Bundle / Unbundle By
+    Name element and under which cluster levels."""
     label = _terminal_display_name(term)
-    return NodeTerminal(node_uid=node_uid, name=label or None, index=term.index)
+    return NodeTerminal(
+        node_uid=node_uid,
+        name=label or None,
+        index=term.index,
+        path=term.field_path,
+        element=term.nmux_role == "list",
+    )
 
 
 def _component_terminal_name(term: Terminal) -> str:
@@ -1098,45 +1105,6 @@ def _is_real_terminal(t: Terminal) -> bool:
     return not is_void_slot(t.lv_type)
 
 
-def _ordered_real_terminals_gn(
-    graph: InMemoryVIGraph, vi_name: str, node: AnyGraphNode
-) -> list[Terminal]:
-    """``graph.enriched_terminals``'s terminals, Void-filtered (see
-    ``_is_real_terminal``) and reordered into the LabVIEW connector-pane's
-    canonical reading order (``graph.interface_order.ordered_interface``) --
-    inputs first, then outputs, each in its own canonical order.
-
-    Required for a SubVI CALL: ``enriched_terminals`` carries the CALLEE's
-    real parameter NAMES but stays in the CALL NODE's own raw physical
-    pane-slot order, and a call node never carries its own
-    ``connector_pattern_id`` (verified empirically -- always ``None``), so
-    the CALLEE's own top-level VI definition's pattern must be fetched and
-    applied instead. For every other node kind (primitive, constant, ...
-    -- no connector-pane pattern), the existing terminal order already is
-    the reading order and is returned unchanged.
-
-    This is a PRESENTATION-only helper -- ``render_lvnet`` uses it to sort
-    by ``NetlistTerminalBinding``/``NetlistOutput.pane_rank``; the STORED
-    ``NetlistInstance.inputs``/``.outputs`` order (built from
-    ``enriched_terminals`` directly, unreordered) never changes.
-    """
-    real = [t for t in graph.enriched_terminals(node, vi_name) if _is_real_terminal(t)]
-    if not (isinstance(node, VINode) and node.id != node.vi_path and node.name):
-        return real
-    # The CALLEE is the VI the caller recorded for this call (``callee_key``),
-    # never found by name: the bare filename ("run.vi") collides across every
-    # same-named override in a dynamic-dispatch class hierarchy
-    # (``node.vi_path`` is the CALLER's key, not the callee's).
-    callee_key = graph.loaded_callee_key(node)
-    callee = graph.get_graph_node(callee_key) if callee_key is not None else None
-    pattern_id = callee.connector_pattern_id if isinstance(callee, VINode) else None
-    ins = [t for t in real if t.direction == "input"]
-    outs = [t for t in real if t.direction == "output"]
-    return ordered_interface(ins, "input", pattern_id) + ordered_interface(
-        outs, "output", pattern_id
-    )
-
-
 _NETLIST_INSTANCE_KIND_BY_NODE_TYPE: dict[type, NetlistInstanceKind] = {
     InPlaceNode: NetlistInstanceKind.IN_PLACE_ELEMENT,
     FormulaNode: NetlistInstanceKind.FORMULA_NODE,
@@ -1203,9 +1171,8 @@ def _build_instance_gn(
 
     Phase A: keeps EVERY terminal -- wired or not -- per lvnet §3/§4 (an
     unwired input carries its type's faithful ``default`` instead of a
-    driver; see ``NetlistTerminalBinding``). Deliberately does NOT drop a dead
-    ``Void`` pane slot HERE (unlike ``_ordered_real_terminals_gn``, a
-    presentation-only helper) -- ``netlist_to_dict`` filters back down to
+    driver; see ``NetlistTerminalBinding``), in index order. Deliberately does
+    NOT drop a dead ``Void`` pane slot HERE -- ``netlist_to_dict`` filters back down to
     wired-only input bindings at its own read site (see the module's
     Phase A docstring note there); ``render_lvnet`` is the one consumer
     that drops a Void binding (by its own ``type`` field, at render
@@ -1214,20 +1181,18 @@ def _build_instance_gn(
     uid = uid_of(node.id)
     name = _display_name_gn(node)
     occurrence = build_ctx.occurrence_by_uid.get(uid)
-    terminals = graph.enriched_terminals(node, vi_name)
-    pane_rank_by_id = {
-        t.id: i for i, t in enumerate(_ordered_real_terminals_gn(graph, vi_name, node))
-    }
+    terminals = sorted(graph.enriched_terminals(node, vi_name), key=lambda t: t.index)
     inputs = [
         NetlistTerminalBinding(
-            terminal=_component_terminal_name(t),
+            name=_terminal_display_name(t) or None,
             type=t.type_descriptor() or "?",
             net=(net := _input_ref_gn(graph, ctx, vi_name, build_ctx, t)),
             default=None if net is not None else instance_default(graph, node, t, name),
             inverted=t.inverted,
-            pane_rank=pane_rank_by_id.get(t.id, t.index),
             lv_type=t.lv_type,
             index=t.index,
+            path=t.field_path,
+            element=t.nmux_role == "list",
         )
         for t in terminals
         if t.direction == "input"
@@ -1236,7 +1201,6 @@ def _build_instance_gn(
         NetlistOutput(
             net=_term_ref(uid, t),
             type=t.type_descriptor() or "?",
-            pane_rank=pane_rank_by_id.get(t.id, t.index),
             lv_type=t.lv_type,
             read=bool(graph.outgoing_edges(t.id)),
         )

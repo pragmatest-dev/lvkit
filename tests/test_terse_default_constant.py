@@ -237,10 +237,10 @@ def test_corpus_class_default_is_one_short_line_and_reads_back() -> None:
     terse = render_lvnet(module, display_name=path.name)
     verbose = render_lvnet(module, display_name=path.name, verbose=True)
     assert (
-        "in   input cluster  : TypeDef{'Item_Interface.ctl'}"
+        "in 'input cluster' : TypeDef{'Item_Interface.ctl'}"
         " = Item_Interface()"
     ) in terse
-    assert "input cluster  : TypeDef{'Item_Interface.ctl'} = Cluster()" in verbose
+    assert "in 'input cluster' : TypeDef{'Item_Interface.ctl'} = Cluster()" in verbose
     # The value is one short line; the type's own definition is in the footnote.
     diagram, _, footnote = terse.partition("\n  types :")
     assert max(len(line) for line in diagram.splitlines()) < 200

@@ -39,13 +39,17 @@ class NodeTerminal:
     """A wire whose source is a terminal of a node (EDA ``refdes.pin``):
     ``node_uid`` is the node's own uid (``NetlistInstance.uid``), ``name`` the
     terminal's resolved name (``None`` when it has none) and ``index`` its index
-    on the node (``None`` when the reader rebuilt the reference from the text of
-    a named terminal, which does not carry it). The node's name and its ``#n``
-    count are computed by ``netref_text``."""
+    on the node (``None`` for a node written without terminal lines, a local
+    variable, whose text does not carry it). ``path`` is the cluster-level names
+    down to a nested Bundle / Unbundle By Name element (empty for any other
+    terminal) and ``element`` whether the terminal is one of those elements.
+    The node's name and its ``#n`` count are computed by ``netref_text``."""
 
     node_uid: str
     name: str | None
     index: int | None = None
+    path: tuple[str, ...] = ()
+    element: bool = False
 
 
 @dataclass(frozen=True)
@@ -129,13 +133,15 @@ class NetlistTerminalBinding:
     ``instance_line``, which only ever sees a wired binding -- ``net is not
     None`` -- since that helper/``netlist_to_dict`` filter to those;
     ``render_lvnet`` renders every binding, wired or not, per §3/§4).
-    ``terminal`` is the input terminal's own name (the same naming rule as
-    everywhere else in this module: ``display_name or name or str(index)`` --
-    for an nMux/decompose LIST terminal ``display_name`` IS the real field
-    name, stamped once at load time; see ``_component_terminal_name``), NOT the
-    source net's name. ``type`` is this terminal's OWN faithful
-    ``LVType.type_descriptor()`` (never a Python type), present on every
-    binding wired or not (lvnet §3: "never dropped").
+    ``name`` is the input terminal's own name (``display_name or name``, ``None``
+    when it has none -- for an nMux/decompose LIST terminal ``display_name`` IS
+    the real field name, stamped once at load time; see
+    ``_component_terminal_name``), NOT the source net's name. ``type`` is this
+    terminal's OWN faithful ``LVType.type_descriptor()`` (never a Python type),
+    present on every binding wired or not (lvnet §3: "never dropped"). ``index``
+    is the terminal's index on its node, ``path`` the cluster-level names down to
+    a nested Bundle / Unbundle By Name element (empty for any other terminal) and
+    ``element`` whether it is one of those elements.
 
     ``default`` is populated ONLY when ``net is None`` -- the value or documented
     behaviour the callee records for the input (``instance_default``), the bare
@@ -148,25 +154,13 @@ class NetlistTerminalBinding:
     ``netlist_to_dict`` DISPLAY this binding, never the net's identity --
     ``net`` (and its ``bare``/``occurrence``) stays exactly what it would be
     uninverted, so net-name disambiguation and diffing are untouched.
-
-    ``pane_rank`` is a ``render_lvnet``-ONLY presentation hint -- this
-    terminal's 0-based position in the LabVIEW connector-pane's canonical
-    reading order (``graph.interface_order.ordered_interface``), which for a
-    SubVI CALL differs from ``graph.enriched_terminals``'s raw
-    physical-pane-index order (the call node itself never carries its own
-    ``connector_pattern_id`` -- verified empirically -- so the CALLEE's own
-    top-level definition's pattern must be used; see
-    ``_ordered_real_terminals_gn``). Stored SEPARATELY from list order (never
-    reorders ``inputs`` itself) -- only ``render_lvnet`` sorts by it;
-    ``netlist_to_dict`` never reads this field.
     """
 
-    terminal: str
+    name: str | None
     type: str
     net: NetRef | None
     default: DefaultValue | None = None
     inverted: bool = False
-    pane_rank: int = 0
     # The STRUCTURED type this terminal's ``type`` string was flattened
     # from -- ``render_lvnet``-ONLY (lvnet §10/§11): lets it tell a NAMED
     # enum/cluster/typedef from an anonymous one (``LVType.type_descriptor(
@@ -176,9 +170,11 @@ class NetlistTerminalBinding:
     # output, which always sets it; ``netlist_to_dict`` never reads this
     # field.
     lv_type: LVType | None = None
-    # The input terminal's own index on its node (``Terminal.index``). The
-    # builder fills it; the reader leaves ``None`` (the text does not write it).
+    # ``None`` for a node written without terminal lines (a local or global
+    # variable), whose text does not carry it.
     index: int | None = None
+    path: tuple[str, ...] = ()
+    element: bool = False
 
 
 @dataclass(frozen=True)
@@ -217,13 +213,10 @@ class NetlistOutput:
     input terminal line does; ``netlist_to_dict`` keeps reading only ``.net``
     (see ``_collect_refs``/``instance_line``/``netlist_to_dict``), so its
     output is untouched.
-
-    ``pane_rank`` mirrors ``NetlistTerminalBinding.pane_rank`` -- see there.
     """
 
     net: NodeTerminal
     type: str
-    pane_rank: int = 0
     # Mirrors ``NetlistTerminalBinding.lv_type`` -- see there.
     lv_type: LVType | None = None
     # Whether a wire leaves this output. A ``Void`` output nothing reads is a

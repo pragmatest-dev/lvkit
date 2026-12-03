@@ -325,9 +325,9 @@ def test_a_dotnet_array_terminal_reads_like_a_dotnet_refnum(tmp_path: Path) -> N
     text = render_lvnet(build_netlist_from_graph(graph, vi), display_name="DotNet.vi")
     assert (
         "    function Call_Library_10 : Call Library\n"
-        f"      in   error info : NETRefnum{{'{ERROR_INFO_TYPE}'}} unwired\n"
-        f"      out  inventory  : NETRefnum{{'{INVENTORY_TYPE}'}}\n"
-        "      out  counts     : Array{I32}"
+        f"      in 'error info' : NETRefnum{{'{ERROR_INFO_TYPE}'}} unwired\n"
+        f"      out 'inventory' : NETRefnum{{'{INVENTORY_TYPE}'}}\n"
+        "      out 'counts' : Array{I32}"
     ) in text
 
 

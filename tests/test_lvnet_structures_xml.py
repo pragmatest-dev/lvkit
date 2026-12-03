@@ -33,8 +33,8 @@ def _round_trips(views: Views) -> None:
 
 _INCREMENT = (
     "    function Increment_810 : Increment\n"
-    "      in   x   : I32 = {net}\n"
-    "      out  x+1 : I32"
+    "      out 'x+1' : I32\n"
+    "      in 'x' : I32 = {net}"
 )
 
 
@@ -71,7 +71,7 @@ def test_an_unwired_selector_changes_nothing_else(tmp_path: Path) -> None:
 def test_an_input_tunnel_a_frame_reads_has_no_line_of_its_own(tmp_path: Path) -> None:
     views = load(tmp_path, cases.case_xml(read_input=True))
     assert "case_600::in0" not in views.diagram
-    assert "      in   x   : I32 = 7\n" in views.diagram
+    assert "      in 'x' : I32 = 7\n" in views.diagram
     _round_trips(views)
 
 
@@ -190,8 +190,8 @@ def test_a_stacked_sequence_counts_every_input_tunnel_read_or_not(
         "      sequence_2000::in1 = 9\n"
         "      frame [0] :\n"
         "        function Increment_820 : Increment\n"
-        "          in   x   : I32 = 7\n"
-        "          out  x+1 : I32\n"
+        "          out 'x+1' : I32\n"
+        "          in 'x' : I32 = 7\n"
         "      frame [1] :\n"
         "        sequence_2000::out0 = 3\n"
         + _INCREMENT.format(net="sequence_2000::out0")
@@ -231,8 +231,8 @@ def test_an_event_structure_has_a_timeout_and_one_dynamic_net(tmp_path: Path) ->
         "        event_4000::dynamic (constant-type=I32) = 9\n"
         + _INCREMENT.format(net="event_4000::out0")
         + "\n    function Increment_820 : Increment\n"
-        "      in   x   : I32 = event_4000::dynamic\n"
-        "      out  x+1 : I32"
+        "      out 'x+1' : I32\n"
+        "      in 'x' : I32 = event_4000::dynamic"
     )
     inputs = views.json["body"][0]["inputs"]
     assert [i["net"] for i in inputs] == ["event_4000.timeout", "event_4000.dynamic"]
@@ -429,8 +429,8 @@ def test_a_value_handed_from_one_flat_sequence_frame_to_the_next_is_one_net(
         "        sequence_1000::out0 = 3\n"
         "      frame [1] :\n"
         "        function Increment_820 : Increment\n"
-        "          in   x   : I32 = sequence_1000::out0\n"
-        "          out  x+1 : I32"
+        "          out 'x+1' : I32\n"
+        "          in 'x' : I32 = sequence_1000::out0"
     )
     _round_trips(read)
     (tmp_path / "unread").mkdir()

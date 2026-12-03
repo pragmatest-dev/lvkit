@@ -18,8 +18,8 @@ _STRING = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="String")
 _TEXT = """vi T.vi :
   block-diagram :
     function Add_1 : Add
-      in   x : I32 {clause}
-      out  sum : I32
+      in 'x' : I32 {clause}
+      out 'sum' : I32
 """
 
 

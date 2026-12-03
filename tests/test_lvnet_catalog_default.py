@@ -64,7 +64,7 @@ def test_a_documented_value_is_shown(tmp_path: Path) -> None:
         tmp_path, one_input_primitive(10, ONE_BUTTON_DIALOG, STR, out_type=BOOL)
     )
     assert (
-        '      in   button name ("OK") : String  unwired ; default "OK"'
+        '      in \'button name ("OK")\' : String unwired ; default "OK"'
     ) in views.lvnet
     _round_trips(views)
 
@@ -75,7 +75,7 @@ def test_a_value_that_is_not_of_the_inputs_type_is_reported_and_shown_bare(
     node = one_input_primitive(10, ARRAY_OF_STRINGS_TO_PATH, I32, out_type=BOOL)
     with caplog.at_level(logging.WARNING):
         views = _views(tmp_path, node)
-    assert "      in   1 : I32     unwired\n" in views.lvnet + "\n"
+    assert "      in @1 : I32 unwired\n" in views.lvnet + "\n"
     assert "not a value of its type I32" in caplog.text
     _round_trips(views)
 
@@ -90,8 +90,8 @@ def test_a_documented_behaviour_is_shown_in_parentheses(tmp_path: Path) -> None:
 def test_an_unwired_width_without_padding_is_the_value_zero(tmp_path: Path) -> None:
     node = primitive(10, NUMBER_TO_DECIMAL_STRING, [(1, I32), (2, I32)], out_type=STR)
     views = _views(tmp_path, node)
-    width = next(ln for ln in views.lvnet.splitlines() if "in   width" in ln)
-    assert width.endswith(": I32    unwired")
+    width = next(ln for ln in views.lvnet.splitlines() if "in 'width" in ln)
+    assert width.endswith(": I32 unwired")
     assert "(no padding)" not in views.lvnet
     _round_trips(views)
 
@@ -99,7 +99,7 @@ def test_an_unwired_width_without_padding_is_the_value_zero(tmp_path: Path) -> N
 def test_an_unwired_delete_length_is_the_value_one(tmp_path: Path) -> None:
     node = primitive(10, DELETE_FROM_ARRAY, [(1, I32), (2, I32)], out_type=I32)
     views = _views(tmp_path, node)
-    length = next(ln for ln in views.lvnet.splitlines() if "in   length" in ln)
+    length = next(ln for ln in views.lvnet.splitlines() if "in 'length'" in ln)
     assert length.endswith(": I32 unwired ; default 1")
     assert "(one element)" not in views.lvnet
     _round_trips(views)
@@ -107,8 +107,8 @@ def test_an_unwired_delete_length_is_the_value_one(tmp_path: Path) -> None:
 
 def test_an_input_nothing_documents_is_the_bare_default(tmp_path: Path) -> None:
     views = _views(tmp_path, primitive(10, MULTIPLY, [(2, I32)], out_type=I32))
-    assert "\n      in   x" in views.lvnet
-    assert views.lvnet.rstrip().splitlines()[-2].endswith(" unwired")
+    assert "\n      in 'x'" in views.lvnet
+    assert views.lvnet.rstrip().splitlines()[-1].endswith(" unwired")
     _round_trips(views)
 
 
@@ -227,9 +227,9 @@ def test_a_project_vi_call_shows_the_default_its_uses_entry_shows(
     for terminal in call.terminals:
         graph._term_to_node[terminal.id] = call.id  # noqa: SLF001
     text = render_lvnet(build_netlist_from_graph(graph, caller), verbose=True)
-    assert "      in   x : I32 unwired ; default 7\n" in text + "\n"
-    assert "      in   z : I32 unwired\n" in text + "\n"
-    assert "    in   x : I32 unwired ; default 7" in text
+    assert "      in 'x' : I32 unwired ; default 7\n" in text + "\n"
+    assert "      in 'z' : I32 unwired\n" in text + "\n"
+    assert "    in 'x' : I32 unwired ; default 7" in text
 
 
 def test_simple_error_handler_inputs_sit_at_the_slots_its_calls_wire() -> None:
@@ -372,10 +372,10 @@ VILIB_CALL_DEFAULTS = [
         ["Platform", "system.llb"],
         [(5, "NumUInt32"), (6, "Boolean"), (7, "Boolean"), (11, "String")],
         [
-            "in expected output size (4096) : U32 unwired ; default 4096",
-            "in run minimized? (F) : Boolean unwired",
-            "in wait until completion? (T) : Boolean unwired ; default True",
-            "in command line : String unwired",
+            "in 'expected output size (4096)'@5 : U32 unwired ; default 4096",
+            "in 'run minimized? (F)' : Boolean unwired",
+            "in 'wait until completion? (T)' : Boolean unwired ; default True",
+            "in 'command line'@11 : String unwired",
         ],
         id="System Exec",
     ),
@@ -384,11 +384,12 @@ VILIB_CALL_DEFAULTS = [
         ["Utility", "error.llb"],
         [(4, "Boolean"), (7, "String"), (8, "String"), (9, "String"), (10, "String")],
         [
-            "in Allow user to close window? (TRUE) : Boolean unwired ; default True",
-            'in Window Title ("") : String unwired',
-            'in Right Button Text ("Cancel") : String unwired ; default "Cancel"',
-            'in Center Button Text ("No") : String unwired ; default "No"',
-            'in Left Button Text ("Yes") : String unwired ; default "Yes"',
+            "in 'Allow user to close window? (TRUE)'@4 : Boolean unwired"
+            " ; default True",
+            "in 'Window Title (\"\")'@7 : String unwired",
+            "in 'Right Button Text (\"Cancel\")' : String unwired ; default \"Cancel\"",
+            "in 'Center Button Text (\"No\")' : String unwired ; default \"No\"",
+            "in 'Left Button Text (\"Yes\")' : String unwired ; default \"Yes\"",
         ],
         id="Three Button Dialog",
     ),
@@ -396,14 +397,14 @@ VILIB_CALL_DEFAULTS = [
         "Picture to Pixmap.vi",
         ["picture", "pictutil.llb"],
         [(9, "NumInt32")],
-        ["in depth : I32 unwired ; default 24"],
+        ["in 'depth'@9 : I32 unwired ; default 24"],
         id="Picture to Pixmap",
     ),
     pytest.param(
         "Write to System Log.vi",
         ["Utility", "SystemLogging"],
         [(10, "NumInt32")],
-        ["in severity : I32 unwired"],
+        ["in 'severity'@10 : I32 unwired"],
         id="Write to System Log",
     ),
     pytest.param(
@@ -411,9 +412,9 @@ VILIB_CALL_DEFAULTS = [
         ["Analysis", "3filter.llb"],
         [(0, "Boolean"), (4, "NumInt32"), (8, "NumFloat64")],
         [
-            "in init/cont (init:F) : Boolean unwired",
-            "in order : I32 unwired ; default 2",
-            "in sampling freq: fs : DBL unwired ; default 1.0",
+            "in 'init/cont (init:F)' : Boolean unwired",
+            "in 'order'@4 : I32 unwired ; default 2",
+            "in 'sampling freq: fs'@8 : DBL unwired ; default 1.0",
         ],
         id="Butterworth Filter",
     ),

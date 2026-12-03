@@ -69,34 +69,34 @@ vi loadTestsFromTestCase.vi :
       out  out2 : Class{'TestSuite.lvclass'}
       frame "No Error" :
         subVI listAllTestMethods_359 : TestCase.lvclass:listAllTestMethods.vi
-          in   TestCase in         : Class{'TestCase.lvclass'} = TestCase
-          in   error in (no error) : Error                     = error in (no error)
-          out  TestCase out        : Class{'TestCase.lvclass'}
-          out  test methods        : Array{String}
-          out  error out           : Error
+          out 'error out' : Error
+          out 'test methods'@2 : Array{String}
+          out 'TestCase out' : Class{'TestCase.lvclass'}
+          in 'error in (no error)'@8 : Error = error in (no error)
+          in 'TestCase in'@11 : Class{'TestCase.lvclass'} = TestCase
         for-loop :
           subVI TestCase_Init_772 : TestCase.lvclass:TestCase_Init.vi
-            in   TestCase in            : Class{'TestCase.lvclass'} = listAllTestMethods_359::TestCase out
-            in   methodName ("runTest") : String                    = listAllTestMethods_359::test methods
-            in   GUID ("")              : String                    unwired
-            in   error in (no error)    : Error                     = loop_879::shift0
-            out  TestCase out           : Class{'TestCase.lvclass'}
-            out  error out              : Error
+            out 'error out' : Error
+            out 'TestCase out'@3 : Class{'TestCase.lvclass'}
+            in 'GUID ("")'@7 : String unwired
+            in 'error in (no error)' : Error = loop_879::shift0
+            in 'methodName ("runTest")'@10 : String = listAllTestMethods_359::'test methods'@2
+            in 'TestCase in' : Class{'TestCase.lvclass'} = listAllTestMethods_359::'TestCase out'
           shift-register loop_879::shift0 : Error :
-            init = listAllTestMethods_359::error out
-            each = TestCase_Init_772::error out
-          tunnel loop_879::out0 : Array{Class{'TestCase.lvclass'}} auto-indexing = TestCase_Init_772::TestCase out
+            init = listAllTestMethods_359::'error out'
+            each = TestCase_Init_772::'error out'
+          tunnel loop_879::out0 : Array{Class{'TestCase.lvclass'}} auto-indexing = TestCase_Init_772::'TestCase out'@3
         subVI TestSuite_Init_115 : TestSuite.lvclass:TestSuite_Init.vi
-          in   TestSuite in                    : Class{'TestSuite.lvclass'}     unwired
-          in   tests (none)                    : Array{Class{'LabVIEW Object'}} = loop_879::out0
-          in   testSuiteStatusChanged EventRef : UserEventRefnum{'suiteStatusChanged' : TypeDef{'TestSuite.lvclass:suiteStatusChanged--Cluster.ctl'}} unwired
-          in   GUID ("")                       : String                         unwired
-          in   error in (no error)             : Error                          = loop_879::shift0
-          out  TestSuite out                   : Class{'TestSuite.lvclass'}
-          out  error out                       : Error
-        case_139::out0 = TestSuite_Init_115::error out
+          out 'error out' : Error
+          out 'TestSuite out'@3 : Class{'TestSuite.lvclass'}
+          in 'GUID ("")'@7 : String unwired
+          in 'error in (no error)' : Error = loop_879::shift0
+          in 'testSuiteStatusChanged EventRef' : UserEventRefnum{'suiteStatusChanged' : TypeDef{'TestSuite.lvclass:suiteStatusChanged--Cluster.ctl'}} unwired
+          in 'tests (none)' : Array{Class{'LabVIEW Object'}} = loop_879::out0
+          in 'TestSuite in' : Class{'TestSuite.lvclass'} unwired
+        case_139::out0 = TestSuite_Init_115::'error out'
         case_139::out1 = TestLoader in
-        case_139::out2 = TestSuite_Init_115::TestSuite out
+        case_139::out2 = TestSuite_Init_115::'TestSuite out'@3
       frame "Error" :
         case_139::out0 = error in (no error)
         case_139::out1 = TestLoader in
@@ -592,7 +592,7 @@ def test_feedback_node_renders_handle_component_init_each() -> None:
     )
     assert (
         lines[idx + 1].strip()
-        == "each = High_Resolution_Relative_Seconds_3710::relative seconds"
+        == "each = High_Resolution_Relative_Seconds_3710::'relative seconds'"
     )
 
 

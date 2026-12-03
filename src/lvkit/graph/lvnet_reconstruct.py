@@ -108,6 +108,7 @@ from .lvnet_parse import (
     ParsedNode,
     ParsedScope,
     ParsedShiftRegister,
+    ParsedTerminalLine,
     ParsedTunnel,
     ParsedVIServerReference,
     split_shared_variable_component,
@@ -146,6 +147,12 @@ from .lvnet_reconstruct_scopes import (
     structure_input,
     with_declared_types,
 )
+from .lvnet_terminal_line import is_row_kind
+from .lvnet_terminal_line_read import (
+    TerminalToken,
+    WrittenTerminal,
+    written_terminals,
+)
 from .lvnet_type_read import TypeTable
 from .netlist import (
     BoundaryOutput,
@@ -174,6 +181,7 @@ from .netlist_models import (
     ForLoopSettings,
     NetlistControlRead,
     NetlistIndicatorDrive,
+    NodeTerminal,
     ScopeOutput,
     StructureInput,
     TunnelType,
@@ -261,7 +269,22 @@ def _index_handles(
             assert item.handle is not None
             name = _derive_instance_name(item.kind, item.handle, item.component)
             _, uid = _handle_base_and_suffix(item.handle)
-            registry[item.handle] = HandleTarget(name=name, uid=uid, is_constant=False)
+            registry[item.handle] = HandleTarget(
+                name=name,
+                uid=uid,
+                is_constant=False,
+                outputs=tuple(
+                    NodeTerminal(
+                        node_uid=uid,
+                        name=line.name,
+                        index=written.index,
+                        path=line.path,
+                        element=written.element,
+                    )
+                    for line, written in _written_lines(item)
+                    if line.direction == "out"
+                ),
+            )
         elif isinstance(item, ParsedVIServerReference):
             base, uid = _handle_base_and_suffix(item.handle)
             registry[item.handle] = HandleTarget(name=base, uid=uid, is_constant=False)
@@ -349,12 +372,11 @@ def _reconstruct_local_variable(
         net = source if isinstance(source, NetRef) else None
         default = source if isinstance(source, DefaultValue) else None
         binding = NetlistTerminalBinding(
-            terminal=target.name,
+            name=target.name,
             type="?",
             net=net,
             default=default,
             inverted=False,
-            pane_rank=0,
             lv_type=None,
         )
         return NetlistInstance(
@@ -371,7 +393,7 @@ def _reconstruct_local_variable(
         name=target.name,
         occurrence=None,
         inputs=[],
-        outputs=[NetlistOutput(net=ref, type="?", pane_rank=0, lv_type=None)],
+        outputs=[NetlistOutput(net=ref, type="?", lv_type=None)],
         kind=NetlistInstanceKind.LOCAL_VARIABLE,
     )
 
@@ -389,7 +411,7 @@ def _reconstruct_vi_server_reference(
         name=target.name,
         occurrence=None,
         inputs=[],
-        outputs=[NetlistOutput(net=ref, type="?", pane_rank=0, lv_type=None)],
+        outputs=[NetlistOutput(net=ref, type="?", lv_type=None)],
         kind=NetlistInstanceKind.VI_SERVER_REFERENCE,
         reference=item.target,
     )
@@ -410,12 +432,11 @@ def _reconstruct_global_variable(
         net = source if isinstance(source, NetRef) else None
         default = source if isinstance(source, DefaultValue) else None
         binding = NetlistTerminalBinding(
-            terminal=item.control,
+            name=item.control,
             type="?",
             net=net,
             default=default,
             inverted=False,
-            pane_rank=0,
             lv_type=None,
         )
         return NetlistInstance(
@@ -434,11 +455,25 @@ def _reconstruct_global_variable(
         name=item.control,
         occurrence=None,
         inputs=[],
-        outputs=[NetlistOutput(net=ref, type="?", pane_rank=0, lv_type=None)],
+        outputs=[NetlistOutput(net=ref, type="?", lv_type=None)],
         kind=NetlistInstanceKind.GLOBAL_VARIABLE,
         global_vi=item.global_vi,
         access="read",
     )
+
+
+def _written_lines(
+    item: ParsedNode,
+) -> list[tuple[ParsedTerminalLine, WrittenTerminal]]:
+    """Each Terminal line of ``item`` with the index and element flag the text
+    gives it."""
+    kind = _REVERSE_INSTANCE_KEYWORDS.get(item.kind)
+    row = kind is not None and is_row_kind(kind)
+    written = written_terminals(
+        [(t.direction, TerminalToken(t.name, t.path, t.index)) for t in item.terminals],
+        row=row,
+    )
+    return list(zip(item.terminals, written, strict=True))
 
 
 def _reconstruct_instance(
@@ -482,9 +517,7 @@ def _reconstruct_instance(
 
     inputs: list[NetlistTerminalBinding] = []
     outputs: list[NetlistOutput] = []
-    in_rank = 0
-    out_rank = 0
-    for t in item.terminals:
+    for t, written in _written_lines(item):
         lv_type = types.read(t.type)
         if t.direction == "in":
             if t.driver is not None:
@@ -500,27 +533,26 @@ def _reconstruct_instance(
                 )
             inputs.append(
                 NetlistTerminalBinding(
-                    terminal=t.name,
+                    name=t.name,
                     type=t.type,
                     net=net,
                     default=default,
                     inverted=t.inverted,
-                    pane_rank=in_rank,
                     lv_type=lv_type,
+                    index=written.index,
+                    path=t.path,
+                    element=written.element,
                 )
             )
-            in_rank += 1
         else:
-            ref = node_terminal(target.uid, t.name)
-            outputs.append(
-                NetlistOutput(
-                    net=ref,
-                    type=t.type,
-                    pane_rank=out_rank,
-                    lv_type=lv_type,
-                )
+            ref = NodeTerminal(
+                node_uid=target.uid,
+                name=t.name,
+                index=written.index,
+                path=t.path,
+                element=written.element,
             )
-            out_rank += 1
+            outputs.append(NetlistOutput(net=ref, type=t.type, lv_type=lv_type))
 
     return NetlistInstance(
         uid=target.uid,

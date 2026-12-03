@@ -113,9 +113,9 @@ def test_timeout_and_value_change_frames_name_their_fields() -> None:
     assert ["Type", "Time"] in outputs  # Timeout: Source's index is not stored
     assert ["Source", "Type", "Time", "CtlRef", "OldVal", "NewVal"] in outputs
     lvnet = render_lvnet(build_netlist_from_graph(graph, name))
-    assert "out  Type : TypeDef{'lveventtype.ctl'}" in lvnet
-    assert "out  NewVal : Boolean" in lvnet
-    assert "out  1 :" not in lvnet
+    assert "out 'Type'@1 : TypeDef{'lveventtype.ctl'}" in lvnet
+    assert "out 'NewVal'@6 : Boolean" in lvnet
+    assert "out @1 :" not in lvnet
 
 
 @pytest.mark.needs_samples
@@ -140,6 +140,6 @@ def test_selector_from_an_event_data_node_names_the_field_in_every_view() -> Non
     assert "gated on Event Data Node.Continuous" in text
     assert "Event Data Node output" not in text
     lvnet = render_lvnet(build_netlist_from_graph(graph, name))
-    assert "case Event_Data_Node_3146::Closed" in lvnet
+    assert "case Event_Data_Node_3146::'Closed'@2" in lvnet
     as_json = str(netlist_to_dict(build_netlist_from_graph(graph, name)))
     assert "'Continuous'" in as_json

@@ -60,10 +60,11 @@ def declared_tunnel_types(
 ) -> dict[tuple[str, str], TunnelType]:
     """The type each tunnel the structure's header declares (``out1``, ``in0``) is
     declared with, by ``(direction, name)``."""
-    return {
-        (d.direction, d.name): TunnelType(d.type, attach(d.type))
-        for d in scope.declared
-    }
+    declared: dict[tuple[str, str], TunnelType] = {}
+    for d in scope.declared:
+        assert d.name is not None  # a tunnel declaration is named by its id
+        declared[(d.direction, d.name)] = TunnelType(d.type, attach(d.type))
+    return declared
 
 
 def with_declared_types(

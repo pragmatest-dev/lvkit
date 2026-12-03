@@ -29,6 +29,7 @@ from .netlist_models import (
 )
 from .netref_text import (
     NetNames,
+    binding_terminal_name,
     net_names,
     ref_bare,
     ref_node,
@@ -207,7 +208,8 @@ def instance_line(
         # An inverted input wraps the net in `not(...)` -- a function form that
         # reads clearly and can't be mistaken for the primitive "Not Equal?"
         # the way a bare `NOT `/`!` prefix glued to the name would.
-        return f"{b.terminal}={f'not({net})' if b.inverted else net}"
+        terminal = binding_terminal_name(b)
+        return f"{terminal}={f'not({net})' if b.inverted else net}"
 
     # Phase A: ``instance.inputs`` now carries EVERY real terminal, wired or
     # not (see ``NetlistTerminalBinding``) -- this renderer only ever shows

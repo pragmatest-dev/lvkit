@@ -109,15 +109,16 @@ def test_a_node_output_is_a_node_terminal(tmp_path: Path) -> None:
         ref_render(ref, names, qualified=True)
         == "Increment#1.x+1"
     )
-    assert "      in   x   : I32 = Increment_10::x+1\n" in views.lvnet
+    assert "      in 'x' : I32 = Increment_10::'x+1'" in views.lvnet
     back = _input_net(rebuilt, "20")
     assert isinstance(back, NodeTerminal)
-    assert (back.node_uid, back.name, back.index) == ("10", "x+1", None)
+    assert (back.node_uid, back.name, back.index) == ("10", "x+1", 0)
 
 
 def test_an_input_binding_holds_its_terminals_index(tmp_path: Path) -> None:
     """The builder fills the binding's index from the terminal (terminal 23 of
-    Increment_20 is its input, index 1; its output is 0); the reader leaves it None."""
+    Increment_20 is its input, index 1; its output is 0); the reader recovers the
+    same index from the order of the lines."""
     xml = root_diagram(
         [increment(10), increment(20)],
         [srn(800, [constant(701, I32, 7)])],
@@ -126,7 +127,7 @@ def test_an_input_binding_holds_its_terminals_index(tmp_path: Path) -> None:
     views = load(tmp_path, xml)
     built, rebuilt = _modules(views)
     assert _instance(built, "20").inputs[0].index == 1
-    assert _instance(rebuilt, "20").inputs[0].index is None
+    assert _instance(rebuilt, "20").inputs[0].index == 1
 
 
 def test_a_constant_is_a_constant_reference(tmp_path: Path) -> None:
@@ -145,7 +146,7 @@ def test_a_constant_is_a_constant_reference(tmp_path: Path) -> None:
     names = net_names(built)
     assert ref_node(ref, names.names_by_uid) is None
     assert ref_bare(ref, names) == "7"
-    assert "      in   x   : I32 = 7\n" in views.lvnet
+    assert "      in 'x' : I32 = 7" in views.lvnet
     back = _input_net(rebuilt, "10")
     assert isinstance(back, ConstantRef)
     assert (back.constant_uid, back.value) == (None, "7")
@@ -165,7 +166,7 @@ def test_a_front_panel_control_is_a_control_reference(tmp_path: Path) -> None:
     names = net_names(built)
     assert ref_node(ref, names.names_by_uid) is None
     assert ref_bare(ref, names) == "gain"
-    assert "      in   x   : I32 = gain\n" in views.lvnet
+    assert "      in 'x' : I32 = gain" in views.lvnet
     back = _input_net(rebuilt, "10")
     assert isinstance(back, ControlRef)
     assert (back.name, back.terminal_uid) == ("gain", None)
@@ -182,7 +183,7 @@ def test_a_structure_terminal_is_a_structure_net(tmp_path: Path) -> None:
     assert ref_node(ref, names.names_by_uid) is None
     assert ref_bare(ref, names) == "case_600.out0"
     assert structure_terminal_text(ref, names, "::") == "case_600::out0"
-    assert "      in   x   : I32 = case_600::out0\n" in views.lvnet
+    assert "      in 'x' : I32 = case_600::out0" in views.lvnet
     back = _input_net(rebuilt, "810")
     assert back == ref
 
@@ -198,7 +199,7 @@ def test_a_source_the_diagram_does_not_have_is_an_unresolved_reference(
     names = net_names(built)
     assert ref_node(ref, names.names_by_uid) == "999"
     assert ref_bare(ref, names) == "999.999"
-    assert "      in   x   : I32 = 999::999\n" in views.lvnet
+    assert "      in 'x' : I32 = 999::999" in views.lvnet
     assert _input_net(rebuilt, "10") == ref
 
 

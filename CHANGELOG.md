@@ -3,7 +3,9 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **lvnet writes a node's terminals one per line in terminal order** — `in 'error in (no error)'@8 : Error = …`: names quoted, `@k` where a name is empty or repeats, after an unwired slot, on Bundle/Unbundle By Name elements and Property/Invoke rows; connections read `<node>::'<terminal>'`.
 - **lvnet writes every constant and default value exactly as stored and reads it back** — clusters, arrays, errors, classes, time stamps and complex numbers (`TimeStamp("1904-01-01T00:00:00Z")`, `CXT(0.0, 0.0)`, `Error()`); a constant of another type than its position states it (`constant-type=Ring{…}`).
+- **lvnet writes a node's terminals one per line in index order, with `@k` where the name does not say the index, and reads them back** — `out 'error out'`, `out 'Opened UI?'@2`, `in 'error in (no error)'@8`, a reference `Launch_VI_Tester_189::'Opened UI?'@2`, a nested element `'Support'.'Action'@4`, an unnamed terminal `@0` (were pane order, padded columns and bare names); an unwired `Void` slot has no line.
 - **lvnet writes a Variant that holds a value and reads it back** — `Variant(I32=5)`, `Variant(I32=5, 'a'=Variant(String="x"))` (was `?(reason=…)`).
 - **Map and Set controls are named** — generated panels and gap messages say Map and Set (were an unknown `Class0186` / `Class0185`), and keep their row display's index values.
 - **A control inside a type definition instance is read whatever its kind** — a Combo Box, tag or radio-button typedef instance now has its label, default, description and tip strip (a Combo Box input showed as `input` with no default).

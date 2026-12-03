@@ -23,6 +23,7 @@ from .netlist_models import (
     NetlistItem,
     NetlistModule,
     NetlistScope,
+    NetlistTerminalBinding,
     NetRef,
     NodeTerminal,
     StructureTerminal,
@@ -122,6 +123,22 @@ def ref_node(ref: NetRef, names_by_uid: dict[str, str]) -> str | None:
 def node_terminal_name(ref: NodeTerminal) -> str:
     """A node terminal's name, or its index when it has none."""
     return ref.name if ref.name is not None else str(ref.index)
+
+
+def terminal_key(ref: NodeTerminal) -> tuple[str, int | str]:
+    """What tells a node's terminals apart: its uid and the terminal's index, or
+    its name when the node has no terminal lines (a variable's one terminal)."""
+    return (
+        ref.node_uid,
+        ref.index if ref.index is not None else node_terminal_name(ref),
+    )
+
+
+def binding_terminal_name(binding: NetlistTerminalBinding) -> str:
+    """An input terminal's name, or its index when it has none."""
+    if binding.name is not None:
+        return binding.name
+    return str(binding.index)
 
 
 def ref_terminal(ref: NetRef, names: NetNames) -> str:

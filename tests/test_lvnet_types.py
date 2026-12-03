@@ -418,21 +418,21 @@ def test_a_flavor_code_the_table_does_not_name_is_measure_data_with_its_code() -
     assert TypeTable().read("MeasureData") == bare
 
 
-def test_a_nodes_terminals_are_compared_in_the_order_the_text_lists_them() -> None:
-    """The model lists a node's outputs by stored index and the text by pane
-    order, so the same two outputs in either list order are the same node."""
+def test_an_unwired_void_slot_is_not_compared() -> None:
+    """The text has no line for a node's unwired ``Void`` slot, so the model that
+    holds one and the model rebuilt without it are the same node; a ``Void``
+    output something reads has its line and is compared."""
     error = NetlistOutput(
         net=NodeTerminal(node_uid="5", name="error out", index=0),
         type="Error",
-        pane_rank=3,
         lv_type=_prim("Boolean"),
     )
-    stamp = NetlistOutput(
-        net=NodeTerminal(node_uid="5", name="Time Stamp", index=2),
-        type="TimeStamp",
-        pane_rank=2,
-        lv_type=_measure("TimeStamp"),
+    spare = NetlistOutput(
+        net=NodeTerminal(node_uid="5", name=None, index=1),
+        type="Void",
+        read=False,
     )
+    read_void = dataclasses.replace(spare, read=True)
 
     def module(*outputs: NetlistOutput) -> NetlistModule:
         node = NetlistInstance(
@@ -440,8 +440,8 @@ def test_a_nodes_terminals_are_compared_in_the_order_the_text_lists_them() -> No
         )
         return NetlistModule(vi_name="T.vi", inputs=[], outputs=[], body=[node])
 
-    stored = module(error, stamp)
-    in_text_order = module(
-        dataclasses.replace(stamp, pane_rank=0), dataclasses.replace(error, pane_rank=1)
-    )
-    assert [m for m in compare_models(stored, in_text_order) if m.rule is None] == []
+    with_spare = module(error, spare)
+    without = module(error)
+    assert [m for m in compare_models(with_spare, without) if m.rule is None] == []
+    kept = [m for m in compare_models(module(error, read_void), without)]
+    assert [m.detail for m in kept] == ["length"]

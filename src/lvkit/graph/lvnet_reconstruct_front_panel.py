@@ -30,7 +30,7 @@ from .netlist_models import (
     NetlistItem,
     NetlistScope,
 )
-from .netref_text import node_terminal_name
+from .netref_text import terminal_key
 from .render_lvnet import lvnet_control_name_token
 
 
@@ -152,13 +152,12 @@ def check_control_reads(
 
 
 def mark_read_outputs(
-    body: list[NetlistItem], referenced: set[tuple[str, str]]
+    body: list[NetlistItem], referenced: set[tuple[str, int | str]]
 ) -> None:
     """Set ``NetlistOutput.read`` on every instance output the document names as a
-    source (``referenced``: producer uid and terminal)."""
+    source (``referenced``: the ``terminal_key`` of each)."""
     for item in walk_items(body):
         if isinstance(item, NetlistInstance):
             item.outputs = [
-                replace(o, read=(item.uid, node_terminal_name(o.net)) in referenced)
-                for o in item.outputs
+                replace(o, read=terminal_key(o.net) in referenced) for o in item.outputs
             ]
