@@ -35,6 +35,7 @@ from ..parser.models import (
     ParsedFPSubPanel,
     ParsedFrontPanel,
 )
+from ..render.front_panel.controls.base import stored_rect
 from ..render.front_panel.controls.decoration import decoration_shape
 from ..render.front_panel.controls.tab import PagePath
 from ..render.front_panel.geometry import Placement, place_panel
@@ -124,17 +125,20 @@ class PanelDiff:
 
 @dataclass(frozen=True)
 class _Placed:
-    """One object of a panel: what it is, where it is placed (window
-    coordinates), the tab pages it is inside and its rect in its holder's stored
-    space (``FPBox.local``): what a move is read from, so a pane's scroll or the
-    window's place moves nothing. ``kind`` is CONTROL for a control and an
-    indicator alike."""
+    """One object of a panel: what it is, where it is placed (the picture's
+    coordinates) and the tab pages it is inside. ``local`` is its rect as stored
+    (in its pane's content frame, or its container's): what a move is read from,
+    so a window's move or size and a pane's scroll move nothing. ``kind`` is
+    CONTROL for a control and an indicator alike."""
 
     kind: PanelKind
     obj: ParsedFPObject
     rect: Rect
     path: PagePath
-    local: Rect
+
+    @property
+    def local(self) -> Rect:
+        return stored_rect(self.obj.bounds)
 
     @property
     def uid(self) -> str:
@@ -154,9 +158,7 @@ def _placed(placement: Placement) -> list[_Placed]:
         obj = box.obj
         for cls, kind in _OBJECT_KINDS:
             if isinstance(obj, cls):
-                out.append(
-                    _Placed(kind, obj, box.bounds, box.path, box.local or box.bounds)
-                )
+                out.append(_Placed(kind, obj, box.bounds, box.path))
                 break
     for grouper in placement.groupers:
         out.append(
@@ -165,7 +167,6 @@ def _placed(placement: Placement) -> list[_Placed]:
                 grouper.grouper,
                 grouper.bounds,
                 grouper.path,
-                grouper.local or grouper.bounds,
             )
         )
     return out

@@ -1,25 +1,23 @@
-"""Front-panel placement: every object of the panel's tree at its box in the
-saved window's coordinates.
+"""Front-panel placement: every object of the panel's tree at its box.
 
-The parser keeps every position as stored (``ParsedFrontPanel.layout``); this
-module is the one place that turns them into window positions:
+The parser reads every object of a pane in the pane's content frame
+(``ParsedFrontPanel.layout``, ``ParsedFPPane.window_offset``); this module turns
+that into the picture, whose coordinates are the content frame:
 
-* a plain pane's object sits at its stored position shifted by the pane's scroll
-  ``origin``; the saved window is the rect ``(0, 0, pane width, pane height)``
-  (the pane's own top-left is the window's place on the screen, not part of the
-  mapping);
-* the root splitter's top-left is its screen position too, so its local space
-  starts at ``(0, 0)``; each child's ``bounds`` is in its parent splitter's local
-  space, and a leaf pane's objects are clipped to the pane;
+* a plain pane's objects sit at their content position, with no scroll shift;
+  the saved window is the box ``(-origin, pane size)`` over the content, so a
+  window that moves, resizes or scrolls moves only that box;
+* a leaf pane of a splitter is placed at its offset down the splitter tree (a
+  child's ``bounds`` is in its parent splitter's local space, the root's own
+  top-left is its screen position), with its own scroll applied (the leaves tile
+  one window) and its objects clipped to the pane; the window is the root's
+  rect ``(0, 0, root width, root height)``;
 * a grouper's children, and the objects of every page of a tab control, are
   stored relative to the container's top-left, except in a VI saved before
-  LabVIEW 9.0, where they are stored in the space of the pane that holds the
+  LabVIEW 9.0, where they are in the space of the pane that holds the
   container;
 * a pane's own colour fills the canvas when it is the panel's first pane, and
   its own rect when it is a pane of a splitter;
-* the root's own top-left is added to the position of every object that is not a
-  control (free labels, decorations, groupers, Subpanels), whose stored positions
-  are that far off the window's (a grouper's children relative to it follow it);
 * every object list is stored front first, so it is placed last to first;
 * an object whose hidden bit is set is placed like any other and marked hidden,
   as is everything inside a hidden grouper or tab control; a box inside a tab
@@ -87,16 +85,12 @@ FPPlaced = (
 
 @dataclass(frozen=True)
 class FPBox:
-    """One placed object: ``bounds`` is its rect in window coordinates and
+    """One placed object: ``bounds`` is its rect in the picture's coordinates and
     ``clip`` the rect it is clipped to (None when unclipped). ``extent`` is the
     rect it paints in when that reaches outside ``bounds`` (a tab control's tab
     row), None otherwise. ``path`` is the tab pages the object is inside, as
     ``(tab control uid, page index)`` from the outermost; ``hidden`` marks an
-    object that starts hidden (itself or through its container). ``local`` is the
-    object's rect in the space of the holder it is stored in (the pane, or the
-    group or tab control when its children are stored relative to it), as stored
-    but with the root's top-left added for an object that is not a control: the
-    place the window's position and the pane's scroll do not move. A list of boxes
+    object that starts hidden (itself or through its container). A list of boxes
     is in drawing order, first drawn first."""
 
     obj: FPPlaced
@@ -105,19 +99,16 @@ class FPBox:
     extent: Rect | None = None
     path: PagePath = ()
     hidden: bool = False
-    local: Rect | None = None
 
 
 @dataclass(frozen=True)
 class FPGrouperBox:
-    """A grouper's own rect in window coordinates and the tab pages it is inside
-    (it has no box of its own: its objects are boxes); ``local`` as in
-    :class:`FPBox`."""
+    """A grouper's own rect in the picture's coordinates and the tab pages it is
+    inside (it has no box of its own: its objects are boxes)."""
 
     grouper: ParsedFPGrouper
     bounds: Rect
     path: PagePath = ()
-    local: Rect | None = None
 
 
 def _shifted(bounds: tuple[int, int, int, int], shift: Offset) -> Rect:
@@ -146,17 +137,17 @@ def _tab_extent(ctrl: ParsedFPControl, rect: Rect) -> Rect | None:
 
 
 class _Placer:
-    def __init__(self, container_local: bool, root_offset: Offset = (0.0, 0.0)) -> None:
+    def __init__(self, container_local: bool) -> None:
         self._container_local = container_local
-        self._root_offset = root_offset
         self.boxes: list[FPBox] = []
         self.groupers: list[FPGrouperBox] = []
 
     def place_node(
         self, node: ParsedFPPane | ParsedFPSplitter, offset: Offset, clipped: bool
     ) -> None:
-        """Place a pane or splitter whose local space starts at ``offset`` in
-        window coordinates. ``clipped`` is True for a pane of a splitter."""
+        """Place a pane or splitter whose local space starts at ``offset`` in the
+        picture. ``clipped`` is True for a pane of a splitter, whose scroll is
+        applied and whose objects are clipped to it."""
         if isinstance(node, ParsedFPSplitter):
             self._place_splitter(node, offset)
             return
@@ -169,10 +160,12 @@ class _Placer:
         )
         if clipped and node.background is not None:
             self.boxes.append(FPBox(FPPaneBackground(node.background), pane_rect))
-        shift = (offset[0] + node.origin[0], offset[1] + node.origin[1])
-        self._place_objects(
-            node.objects, shift, pane_rect if clipped else None, extra=self._root_offset
+        shift = (
+            (offset[0] + node.origin[0], offset[1] + node.origin[1])
+            if clipped
+            else offset
         )
+        self._place_objects(node.objects, shift, pane_rect if clipped else None)
 
     def _place_splitter(self, node: ParsedFPSplitter, offset: Offset) -> None:
         for child in (node.first, node.second):
@@ -210,34 +203,22 @@ class _Placer:
         clip: Rect | None,
         path: PagePath = (),
         hidden: bool = False,
-        extra: Offset = (0.0, 0.0),
     ) -> None:
-        """``shift`` turns the objects' stored positions into window positions;
-        ``extra`` is added to it for every object that is not a control (the
-        root's top-left, see :func:`_root_offset`); ``path`` is the tab pages they
-        are inside and ``hidden`` whether their container starts hidden."""
+        """``shift`` turns the objects' content positions into picture positions;
+        ``path`` is the tab pages they are inside and ``hidden`` whether their
+        container starts hidden."""
         for obj in reversed(objects):
-            is_control = isinstance(obj, ParsedFPControl)
-            rect = _shifted(
-                obj.bounds,
-                shift if is_control else (shift[0] + extra[0], shift[1] + extra[1]),
-            )
+            rect = _shifted(obj.bounds, shift)
             hide = hidden or obj.starts_hidden
-            local = _shifted(obj.bounds, (0.0, 0.0) if is_control else extra)
             if isinstance(obj, ParsedFPGrouper):
-                self.groupers.append(FPGrouperBox(obj, rect, path, local))
+                self.groupers.append(FPGrouperBox(obj, rect, path))
                 self._place_objects(
-                    obj.objects,
-                    self._inner_shift(rect, shift),
-                    clip,
-                    path,
-                    hide,
-                    self._inner_extra(extra),
+                    obj.objects, self._inner_shift(rect, shift), clip, path, hide
                 )
                 continue
             if isinstance(obj, ParsedFPControl):
                 extent = _tab_extent(obj, rect)
-                self.boxes.append(FPBox(obj, rect, clip, extent, path, hide, local))
+                self.boxes.append(FPBox(obj, rect, clip, extent, path, hide))
                 for index, page in enumerate(obj.tab_pages):
                     self._place_objects(
                         page.objects,
@@ -245,18 +226,12 @@ class _Placer:
                         clip,
                         (*path, (obj.uid, index)),
                         hide,
-                        self._inner_extra(extra),
                     )
             elif isinstance(obj, ParsedFPSubPanel):
                 extent = subpanel_extent(obj, rect)
-                self.boxes.append(FPBox(obj, rect, clip, extent, path, hide, local))
+                self.boxes.append(FPBox(obj, rect, clip, extent, path, hide))
             else:
-                self.boxes.append(FPBox(obj, rect, clip, None, path, hide, local))
-
-    def _inner_extra(self, outer: Offset) -> Offset:
-        """The ``extra`` of a container's children: none when they are stored
-        relative to the container (which carries it), else the pane's."""
-        return (0.0, 0.0) if self._container_local else outer
+                self.boxes.append(FPBox(obj, rect, clip, None, path, hide))
 
     def _inner_shift(self, container: Rect, outer: Offset) -> Offset:
         if self._container_local:
@@ -274,27 +249,25 @@ def panel_background(front_panel: ParsedFrontPanel) -> str | None:
 
 
 def _window(front_panel: ParsedFrontPanel) -> Rect | None:
+    """The saved window's box in the picture: the pane's size at ``-origin`` over
+    the content of a plain pane, the root's rect when the panel is split."""
     layout = front_panel.layout
     if layout is None:
         return None
     top, left, bottom, right = layout.bounds
     if right <= left or bottom <= top:
         return None
-    return (0.0, 0.0, float(right - left), float(bottom - top))
-
-
-def _root_offset(layout: ParsedFPPane | ParsedFPSplitter) -> Offset:
-    """The root's top-left in its own bounds. A pane's free labels, decorations,
-    groups and Subpanels (every object that is not a control) are stored that far
-    off the position the window shows them at, and its controls are not."""
-    top, left = layout.bounds[0], layout.bounds[1]
-    return (float(left), float(top))
+    width, height = float(right - left), float(bottom - top)
+    if isinstance(layout, ParsedFPSplitter):
+        return (0.0, 0.0, width, height)
+    x, y = 0.0 - layout.origin[0], 0.0 - layout.origin[1]
+    return (x, y, x + width, y + height)
 
 
 @dataclass(frozen=True)
 class Placement:
     """One placement pass over a panel: every object's box in drawing order (no
-    window frame), the groupers (outer first) and the saved window's rect (None
+    window frame), the groupers (outer first) and the saved window's box (None
     when the panel has none)."""
 
     boxes: list[FPBox]
@@ -313,14 +286,13 @@ def place_panel(front_panel: ParsedFrontPanel) -> Placement:
                     ctrl,
                     stored_rect(ctrl.bounds),
                     hidden=ctrl.starts_hidden,
-                    local=stored_rect(ctrl.bounds),
                 )
                 for ctrl in front_panel.controls
             ],
             [],
             None,
         )
-    placer = _Placer(front_panel.children_in_container_space, _root_offset(layout))
+    placer = _Placer(front_panel.children_in_container_space)
     placer.place_node(layout, (0.0, 0.0), clipped=False)
     return Placement(placer.boxes, placer.groupers, _window(front_panel))
 
@@ -328,7 +300,7 @@ def place_panel(front_panel: ParsedFrontPanel) -> Placement:
 def build_boxes(
     front_panel: ParsedFrontPanel, window_frame: bool = True
 ) -> list[FPBox]:
-    """Every object of ``front_panel`` at its box in window coordinates, in
+    """Every object of ``front_panel`` at its box in the picture's coordinates, in
     drawing order, ending with the saved window's frame when ``window_frame``."""
     placement = place_panel(front_panel)
     boxes = list(placement.boxes)
@@ -338,7 +310,7 @@ def build_boxes(
 
 
 def build_groupers(front_panel: ParsedFrontPanel) -> list[FPGrouperBox]:
-    """Every grouper of ``front_panel`` at its rect in window coordinates (the
+    """Every grouper of ``front_panel`` at its rect in the picture (the
     placement :func:`build_boxes` uses), outer groupers first."""
     return place_panel(front_panel).groupers
 

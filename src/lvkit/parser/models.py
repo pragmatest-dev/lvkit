@@ -37,6 +37,17 @@ if TYPE_CHECKING:
 CONTAINER_SPACE_FROM_MAJOR = 9
 
 
+def children_in_container_space(lv_version: str | None) -> bool:
+    """Whether a container's children (a grouper's, a tab control's page's) are
+    stored relative to the container: from LabVIEW 9.0, and when the file records
+    no version; before it they are in the space of the pane that holds the
+    container."""
+    if lv_version is None:
+        return True
+    major = lv_version.split(".")[0]
+    return not major.isdigit() or int(major) >= CONTAINER_SPACE_FROM_MAJOR
+
+
 @dataclass
 class ParsedType:
     """Type info extracted from XML - clean, no TypeID strings.
@@ -937,9 +948,13 @@ class ParsedFPPane:
     """A pane of the front panel: the whole panel, or one leaf of a splitter.
 
     ``bounds`` is ``(top, left, bottom, right)`` in the parent splitter's
-    space; its size is the size of the saved window. ``origin`` is the pane's
-    scroll offset ``(x, y)``: the saved window shows the stored positions
-    shifted by it; ``(0, 0)`` when the file stores none. ``doc_bounds`` is the
+    space; its size is the size of the saved window. ``window_offset`` is the
+    pane's top-left ``(x, y)`` in the window's frame: the root's top-left, plus
+    for a leaf of a splitter its offset down the splitter tree. Every object of
+    the pane is in the pane's content frame (a free label, decoration, grouper
+    or Subpanel is read with ``window_offset`` added to its stored position).
+    ``origin`` is the pane's scroll offset ``(x, y)``: the saved window shows the
+    content shifted by it; ``(0, 0)`` when the file stores none. ``doc_bounds`` is the
     scroll extent in stored space (``docBounds``), None when absent
     (``docs/_internal/design/labview-binary-format.md`` "Front panel
     structure"). ``objects`` keep the stored order: the first object is the
@@ -949,6 +964,7 @@ class ParsedFPPane:
     origin: tuple[int, int]
     objects: list[ParsedFPObject]
     doc_bounds: tuple[int, int, int, int] | None = None
+    window_offset: tuple[int, int] = (0, 0)
     # The pane's own colour (``#RRGGBB``): the ``fgColor`` of its ``partID`` 28
     # background cosm; None when it records none or a system colour.
     background: str | None = None
@@ -1007,14 +1023,9 @@ class ParsedFrontPanel:
 
     @property
     def children_in_container_space(self) -> bool:
-        """Whether a container's children (a grouper's, a tab control's page's) are
-        stored relative to the container: from LabVIEW 9.0, and when the file
-        records no version; before it they are in the space of the pane that holds
-        the container."""
-        if self.lv_version is None:
-            return True
-        major = self.lv_version.split(".")[0]
-        return not major.isdigit() or int(major) >= CONTAINER_SPACE_FROM_MAJOR
+        """Whether a container's children are stored relative to it
+        (:func:`children_in_container_space`)."""
+        return children_in_container_space(self.lv_version)
 
     def tab_index(self, uid: str) -> int | None:
         """The position of the control ``uid`` in the panel's tabbing order (its

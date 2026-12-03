@@ -201,10 +201,11 @@ differ: name, type, caption, default value, hidden at start, the tab page it is 
 position, size and the colour of each named part (`slider foreground colour`,
 `scale > major tick foreground colour`). A control that is also a Connector pane
 terminal is one change, not two: its panel facts join the terminal's change, and
-its default value is the Connector pane's. A position is compared inside the
-object's holder (the pane, group or tab page that holds it), so a group that moved
-is one change, not one per object in it. A window's size and a pane's scroll are
-not changes.
+its default value is the Connector pane's. A position is compared in the
+frame the object is stored in (the pane's content, or the group or tab page that
+holds it), so a group that moved is one change, not one per object in it. A
+window's place or size and a pane's scroll are not changes: the pictures draw the
+content in one frame and the window as a box over it.
 
 A `.ctl` has only a front panel, so its diff is this group alone; a `.vi` and a
 `.ctl` cannot be compared with each other (exit 2).

@@ -173,6 +173,7 @@ from .models import (
     ParsedVIMetadata,
     ParsedWire,
     SelectorTable,
+    children_in_container_space,
 )
 from .node_types import (
     InvokeNode,
@@ -357,6 +358,11 @@ def parse_vi(
         if main_xml is not None and Path(main_xml).exists()
         else ()
     )
+    main_path = Path(main_xml) if main_xml is not None else None
+    file_metadata = None
+    if main_path is not None and main_path.exists():
+        file_metadata = parse_vi_metadata(main_path)
+    lv_version = file_metadata.get("lv_version") if file_metadata else None
     front_panel = _parse_front_panel(
         fp_xml,
         block_diagram,
@@ -364,6 +370,7 @@ def parse_vi(
         unresolved_uids=unresolved_uids,
         default_space=default_space,
         fonts=fonts,
+        container_local=children_in_container_space(lv_version),
     )
 
     # Parse connector pane
@@ -388,15 +395,12 @@ def parse_vi(
         )
 
     # Both read the main XML this scope already holds.
-    main_path = Path(main_xml) if main_xml is not None else None
     wiring_rules: dict[int, int] = {}
-    file_metadata = None
-    if main_path is not None and main_path.exists():
-        file_metadata = parse_vi_metadata(main_path)
-        front_panel.lv_version = file_metadata.get("lv_version")
-        file_metadata.setdefault("window", {})[
-            "window_bounds"
-        ] = front_panel.window_bounds
+    if main_path is not None and main_path.exists() and file_metadata is not None:
+        front_panel.lv_version = lv_version
+        file_metadata.setdefault("window", {})["window_bounds"] = (
+            front_panel.window_bounds
+        )
         if connector_pane:
             wiring_rules = parse_connector_pane_types(main_path, connector_pane)
     return ParsedVI(
@@ -658,6 +662,7 @@ def _parse_front_panel(
     unresolved_uids: set[str] | None = None,
     default_space: DefaultDataSpace | None = None,
     fonts: Sequence[ParsedFPFont] = (),
+    container_local: bool = True,
 ) -> ParsedFrontPanel:
     """Parse front panel from FP XML.
 
@@ -803,7 +808,7 @@ def _parse_front_panel(
     ]
 
     layout, unread_objects = read_panel_layout(
-        root, {c.uid: c for c in controls}, fonts
+        root, {c.uid: c for c in controls}, fonts, container_local
     )
     attach_panel_pictures(fp_xml_path, controls)
     return ParsedFrontPanel(

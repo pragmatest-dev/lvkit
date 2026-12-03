@@ -437,3 +437,49 @@ def test_fit_on_the_front_panel_frames_the_window_or_every_object(
         assert max(step["w"] / step["vpW"], step["h"] / step["vpH"]) > 0.95
     assert out["offAgain"]["viewBox"] == out["off"]["viewBox"]
     assert out["bdZoom"] == 1
+
+
+# ── Two saves whose windows differ ───────────────────────────────────────────
+
+_WINDOW_ALIGN_JS = """
+(function(){
+  window.lvShowPicture('front-panel');
+  const at=pane=>{
+    const svg=pane.querySelector('svg'), o=pane.getBoundingClientRect(),
+          r=svg.querySelector('[data-fp-uid="100"]').getBoundingClientRect();
+    return {x:r.left-o.left+pane.scrollLeft, y:r.top-o.top+pane.scrollTop,
+            w:r.width, h:r.height,
+            window:svg.getAttribute('data-lv-window')};
+  };
+  lvkitReport({before:at(SECOND.beforePane), after:at(SECOND.afterPane)});
+})();
+"""
+
+
+def test_two_saves_with_different_windows_line_up_by_content(
+    tmp_path: Path,
+) -> None:
+    """The after save has the window moved, resized and scrolled: a control it did
+    not change is at the same place in both panes, and the window boxes differ."""
+    paths = write_panel_versions(tmp_path)
+    after_panel = tmp_path / "after" / "Panel_FPHb.xml"
+    after_panel.write_text(
+        after_panel.read_text(encoding="utf-8").replace(
+            "<bounds>(0, 0, 500, 500)</bounds>",
+            "<bounds>(46, 0, 496, 430)</bounds><origin>(20, 10)</origin>",
+            1,
+        ),
+        encoding="utf-8",
+    )
+    body = diff_vi_files(*paths, fmt="html", warm_index=False)
+    assert body is not None
+    page = tmp_path / "windows.html"
+    page.write_text(
+        f"{body.body}<script>{_REPORT_JS}{_WINDOW_ALIGN_JS}</script>",
+        encoding="utf-8",
+    )
+    out = _run(page)
+    before, after = out["before"], out["after"]
+    assert before["window"] != after["window"]
+    assert abs(before["x"] - after["x"]) < 1 and abs(before["y"] - after["y"]) < 1
+    assert abs(before["w"] - after["w"]) < 1 and abs(before["h"] - after["h"]) < 1

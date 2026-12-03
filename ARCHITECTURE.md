@@ -207,15 +207,23 @@ tree. `layout` is None when the heap has no `paneHierarchy`. Format facts:
 chooses the picture of a VI (`render_view.py` `views_for(path, requested, fmt)`: a `.ctl` has
 only its front panel; a VI's default is `combined` as HTML and `block-diagram` as SVG; `both`
 is two files). `build_boxes` (`render/front_panel/geometry.py`) is the one place that
-places objects, each as an `FPBox` (object, rect in window coordinates, clip rect, painted
-extent), in drawing order:
-- *Window coordinates.* A plain pane's object is at its stored position plus the pane's scroll
-  `origin`; the saved window is `(0, 0, pane width, pane height)`. The pane's own top-left is
-  the window's place on the screen and is not added.
+places objects, each as an `FPBox` (object, rect in the picture's coordinates, clip rect,
+painted extent), in drawing order:
+- *Content frame.* Every object of a pane is read in the pane's content frame
+  (`parser/fp_structure.py`: a control is stored in it, a free label, decoration, grouper or
+  Subpanel is stored in it minus the pane's top-left, `ParsedFPPane.window_offset`, which the
+  parser adds). The picture is drawn in that frame: a plain pane's objects sit at their content
+  position, with no scroll shift. The saved window is the `FPWindowFrame` box
+  `(-origin, pane size)` over the content, so a window that moves, resizes or scrolls moves only
+  that box and two saves line up by content (`diff_viewer.html` registers the two pictures by
+  their viewBox union). `data-lv-window` is that box.
 - *Splitters.* The root splitter's local space starts at `(0, 0)`; each child's `bounds` is in
   its parent splitter's space, so a leaf pane's offset is the sum of the pane `bounds`
-  top-lefts down the tree. A leaf pane of a splitter clips its objects to the pane (a plain
-  pane does not: the whole panel is drawn); a 2 px bar is placed between the panes.
+  top-lefts down the tree (and a leaf's `window_offset` is the root's top-left plus that
+  offset). The leaves tile one window: a leaf's content is placed at its offset with the
+  leaf's scroll applied and clipped to the leaf (a plain pane does not clip: the whole panel
+  is drawn), the window is the root's rect `(0, 0, width, height)`, and a 2 px bar is placed
+  between the panes.
 - *Containers.* A grouper's children, and the objects of EVERY page of a tab control, sit at
   the container's top-left plus their stored position. An `FPBox` carries the tab pages it is
   inside (`path`: (tab uid, page index) pairs) and whether it starts hidden (`hidden`, set by

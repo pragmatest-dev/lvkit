@@ -18,11 +18,12 @@ An item is, in stored order (first = topmost), ``("c", name, top, left, bottom,
 right)`` for a control or indicator (by its name in the panel), ``("f", position,
 top, left, bottom, right)`` for the field of a cluster (its position in cluster
 order), or ``("d", top, left, bottom, right, hidden)`` for a decoration (a free
-decoration or a free label). A rectangle is the stored one in the space of the
-pane that holds the object, which is where NI's Position is measured ("relative to
-the origin of the owning pane", ``generic/gobject/left.html``): the children of a
-group or of a tab control's pages are stored relative to the container
-(``children_in_container_space``) and are moved by its top-left.
+decoration or a free label). A rectangle is in the pane's content frame (the
+parser reads every object of a pane in it), which is where NI's Position is
+measured ("relative to the origin of the owning pane",
+``generic/gobject/left.html``): the children of a group or of a tab control's
+pages are stored relative to the container (``children_in_container_space``) and
+are moved by its top-left.
 
 A free label is a decoration (NI's class hierarchy lists Text under Decoration,
 ``class-hierarchy.html``, and its Text property under ``decoration/text``). An

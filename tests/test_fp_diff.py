@@ -189,11 +189,10 @@ def _offset_panel(top: int, origin: tuple[int, int], *objects) -> ParsedFrontPan
 
 
 def test_a_window_that_only_moved_gives_no_change() -> None:
-    """The window's place moves the root's top and the stored positions of the
-    objects that are not controls by minus the same amount; controls are stored
-    as they were."""
+    """Every object is read in the pane's content frame, so the window's place
+    moves only the pane's top."""
     a = _offset_panel(0, (0, 0), _ctrl("5", "x"), _deco("7", (10, 20, 60, 24)))
-    b = _offset_panel(48, (0, 0), _ctrl("5", "x"), _deco("7", (-38, 20, 12, 24)))
+    b = _offset_panel(48, (0, 0), _ctrl("5", "x"), _deco("7", (10, 20, 60, 24)))
     assert _lines(a, b) == []
 
 
