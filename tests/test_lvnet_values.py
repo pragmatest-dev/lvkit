@@ -334,6 +334,22 @@ _I32_TYPE = _prim_type("NumInt32")
 _STRING_TYPE = _prim_type("String")
 _AB = _cluster_type(ClusterField("a", _I32_TYPE), ClusterField("b", _STRING_TYPE))
 
+_DBL_TYPE = _prim_type("NumFloat64")
+_SET_TYPE = LVType(
+    kind=LVTypeKind.PRIMITIVE, underlying_type="Set", element_type=_I32_TYPE
+)
+_MAP_TYPE = LVType(
+    kind=LVTypeKind.PRIMITIVE,
+    underlying_type="Map",
+    element_type=_STRING_TYPE,
+    value_type=_STRING_TYPE,
+)
+_WAVEFORM_TYPE = LVType(
+    kind=LVTypeKind.PRIMITIVE,
+    underlying_type="MeasureData",
+    measure_flavor="Float64Waveform",
+)
+
 _COMPOSITES = [
     pytest.param(
         _AB, {"a": "3", "b": "'x'"}, "Cluster('a'=3, 'b'=\"x\")", id="cluster"
@@ -399,6 +415,95 @@ _COMPOSITES = [
     ),
     pytest.param(
         _prim_type("Variant"), VariantData(None, None), "Variant()", id="variant"
+    ),
+    pytest.param(
+        _prim_type("Variant"),
+        VariantData(_I32_TYPE, "5"),
+        "Variant(I32=5)",
+        id="variant-with-a-value",
+    ),
+    pytest.param(
+        _prim_type("Variant"),
+        VariantData(_STRING_TYPE, "'x'"),
+        'Variant(String="x")',
+        id="variant-with-a-string",
+    ),
+    pytest.param(
+        _prim_type("Variant"),
+        VariantData(_array_type(_I32_TYPE), ["1", "2"]),
+        "Variant(Array{I32}=[1, 2])",
+        id="variant-with-an-array",
+    ),
+    pytest.param(
+        _prim_type("Variant"),
+        VariantData(_AB, {"a": "3", "b": "'x'"}),
+        "Variant(Cluster{'a' : I32, 'b' : String}=Cluster('a'=3, 'b'=\"x\"))",
+        id="variant-with-a-cluster",
+    ),
+    pytest.param(
+        _prim_type("Variant"),
+        VariantData(_I32_TYPE, "5", (("a", VariantData(_STRING_TYPE, "'x'")),)),
+        "Variant(I32=5, 'a'=Variant(String=\"x\"))",
+        id="variant-with-an-attribute",
+    ),
+    pytest.param(
+        _prim_type("Variant"),
+        VariantData(
+            None,
+            None,
+            (
+                ("a", VariantData(_STRING_TYPE, "'x'")),
+                ("b", VariantData(_DBL_TYPE, "1.5")),
+            ),
+        ),
+        "Variant('a'=Variant(String=\"x\"), 'b'=Variant(DBL=1.5))",
+        id="variant-lookup-table",
+    ),
+    pytest.param(
+        _prim_type("Variant"),
+        VariantData(
+            _I32_TYPE,
+            "5",
+            (
+                (
+                    "a",
+                    VariantData(
+                        _I32_TYPE, "1", (("b", VariantData(_DBL_TYPE, "1.5")),)
+                    ),
+                ),
+            ),
+        ),
+        "Variant(I32=5, 'a'=Variant(I32=1, 'b'=Variant(DBL=1.5)))",
+        id="variant-attribute-with-an-attribute",
+    ),
+    pytest.param(_SET_TYPE, ["1", "2"], "Set(1, 2)", id="set"),
+    pytest.param(_SET_TYPE, [], "Set()", id="empty-set"),
+    pytest.param(_MAP_TYPE, [["'a'", "'b'"]], 'Map("a"="b")', id="map"),
+    pytest.param(_MAP_TYPE, [], "Map()", id="empty-map"),
+    pytest.param(
+        _WAVEFORM_TYPE,
+        {
+            "t0": hightime.datetime(2020, 1, 2, 3, 4, 5, tzinfo=datetime.UTC),
+            "dt": "1.1",
+            "Y": ["1.0", "2.0"],
+            "error": {"status": "False", "code": "0", "source": "''"},
+            "attributes": VariantData(None, None),
+        },
+        "Waveform{DBL}('t0'=TimeStamp(\"2020-01-02T03:04:05Z\"), 'dt'=1.1, "
+        "'Y'=[1.0, 2.0])",
+        id="waveform",
+    ),
+    pytest.param(
+        _WAVEFORM_TYPE,
+        {
+            "t0": hightime.datetime(1904, 1, 1, tzinfo=datetime.UTC),
+            "dt": "1.1",
+            "Y": ["1.0", "2.0"],
+            "error": {"status": "False", "code": "0", "source": "''"},
+            "attributes": VariantData(None, None),
+        },
+        "Waveform{DBL}('dt'=1.1, 'Y'=[1.0, 2.0])",
+        id="waveform-start-time-at-its-default",
     ),
     pytest.param(
         _I32_TYPE,

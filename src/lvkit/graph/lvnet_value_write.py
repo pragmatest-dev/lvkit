@@ -56,6 +56,7 @@ from .lvnet_type_write import (
     type_text,
 )
 from .lvnet_value_kind import ValueKind, value_kind
+from .lvnet_value_special import VARIANT_WORD, variant_text
 from .type_default_value import (
     EMPTY_PICTURE_TEXT,
     holds_default_value,
@@ -63,7 +64,6 @@ from .type_default_value import (
 
 NOT_A_REFNUM = "NotARefnum"
 TIMESTAMP_WORD = "TimeStamp"
-VARIANT_WORD = "Variant"
 PICTURE_WORD = "Picture"
 REASON_KEY = "reason"
 ITEM_SEP = ", "
@@ -326,14 +326,9 @@ def _complex_constructor(word: str, value: ComplexValue, underlying: str) -> str
 
 
 def _variant_text(value: object, lv_type: LVType) -> str:
-    if value == VariantData(None, None):
-        return _constructor(VARIANT_WORD, [])
-    reason = "a Variant that holds a value or attributes"
-    return (
-        undecoded_text(reason)
-        if isinstance(value, VariantData)
-        else _untyped_text(value)
-    )
+    if not isinstance(value, VariantData):
+        return _untyped_text(value)
+    return variant_text(value, value_text)
 
 
 def _picture_text(value: object, lv_type: LVType) -> str:

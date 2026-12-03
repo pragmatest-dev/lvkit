@@ -4,6 +4,7 @@ lvkit follows semantic versioning.
 
 ## [Unreleased]
 - **lvnet writes every constant and default value exactly as stored and reads it back** — clusters, arrays, errors, classes, time stamps and complex numbers (`TimeStamp("1904-01-01T00:00:00Z")`, `CXT(0.0, 0.0)`, `Error()`); a constant of another type than its position states it (`constant-type=Ring{…}`).
+- **lvnet writes a Variant that holds a value and reads it back** — `Variant(I32=5)`, `Variant(I32=5, 'a'=Variant(String="x"))` (was `?(reason=…)`).
 - **Map and Set controls are named** — generated panels and gap messages say Map and Set (were an unknown `Class0186` / `Class0185`), and keep their row display's index values.
 - **A control inside a type definition instance is read whatever its kind** — a Combo Box, tag or radio-button typedef instance now has its label, default, description and tip strip (a Combo Box input showed as `input` with no default).
 - **An event names a typedef-instance control by its own label** — `"Refresh": Value Change` (was `Value Change`).

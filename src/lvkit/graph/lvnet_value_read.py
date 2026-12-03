@@ -23,7 +23,6 @@ from ..models import (
     StructuredValue,
     UndecodedValue,
     UntypedValue,
-    VariantData,
     unique_names,
 )
 from ..parser.refnum_value import NULL_REFNUM, holds_handle
@@ -45,6 +44,7 @@ from .lvnet_type_write import (
     type_text,
 )
 from .lvnet_value_kind import ValueKind, value_kind
+from .lvnet_value_special import read_variant
 from .lvnet_value_write import (
     COMPONENT_TYPE_NAMES,
     KEY_ASSIGN,
@@ -53,7 +53,6 @@ from .lvnet_value_write import (
     POSITION_MARK,
     REASON_KEY,
     TIMESTAMP_WORD,
-    VARIANT_WORD,
 )
 from .type_default_value import EMPTY_PICTURE_TEXT, default_structured_value
 
@@ -317,8 +316,7 @@ def _read_complex(token: str, lv_type: LVType) -> StructuredValue:
 
 
 def _read_variant(token: str, lv_type: LVType) -> StructuredValue:
-    _arguments(token, VARIANT_WORD)
-    return VariantData(None, None)
+    return read_variant(token, read_value)
 
 
 def _read_picture(token: str, lv_type: LVType) -> StructuredValue:
