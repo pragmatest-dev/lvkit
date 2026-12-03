@@ -93,7 +93,7 @@ def _refnum_arguments(lv_type: LVType) -> str:
         return ""
     text = f", refnum_kind={lv_type.ref_type!r}"
     if lv_type.server_class is not None:
-        text += f", server_class={lv_type.server_class.value!r}"
+        text += f", server_class={str(lv_type.server_class)!r}"
     element = lv_type.element_type
     if element is not None:
         try:
@@ -205,8 +205,9 @@ class LVType:
     what they record: the type string where there is one, the ``name`` only for a
     type that has none. A refnum also records
     what its code does not: its kind (``refnum_kind``, ``Queue``, ``LVObjCtl``,
-    ...), the VI Server class of a generic reference (``server_class``, ``VI`` or
-    ``Application``) and the type of what a typed refnum refers to (``strict``).
+    ...), the VI Server class of a generic reference (``server_class``, its class
+    name: ``VI``, ``Application``, ``Boolean``, or ``?0x00000042`` for a number no
+    row names) and the type of what a typed refnum refers to (``strict``).
     An instance of a type definition records the definition's name
     (``typedef_name``) and whether that definition is a strict one
     (``strict_typedef``); every other type has none."""

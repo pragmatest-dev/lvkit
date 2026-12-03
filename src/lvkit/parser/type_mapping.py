@@ -19,8 +19,8 @@ from ..models import (
     LVType,
     LVTypeKind,
     PaneSlot,
-    ServerClass,
 )
+from ..vi_server_classes import class_of
 from .constants import CORRUPT_STUB_FORMAT
 from .fixed_point import FIXED_POINT_TYPE_NAME, fixed_point_type
 from .flags import CONPANE_FLAG_DYNAMIC_DISPATCH, CONPANE_FLAG_OUTPUT
@@ -30,13 +30,6 @@ from .pane_thrall import thrall_sources
 from .td_pool import dimension_size
 from .utils import clean_labview_string
 from .xml_trees import parsed_xml
-
-# The VI Server class a generic reference's ``CtlFlags`` names
-# (docs/_internal/design/labview-binary-format.md).
-_SERVER_CLASSES = {
-    "0x0001": ServerClass.APPLICATION,
-    "0x0002": ServerClass.VI,
-}
 
 
 class TypeMap(dict[int, LVType]):
@@ -502,7 +495,7 @@ def parse_vctp_types(xml_path: Path | str) -> dict[int, LVType]:
                 underlying_type="Refnum",
                 ref_type=ref_type,
                 server_class=(
-                    _SERVER_CLASSES.get(td.get("CtlFlags", ""))
+                    class_of(td.get("CtlFlags"))
                     if ref_type == "LVObjCtl"
                     else None
                 ),

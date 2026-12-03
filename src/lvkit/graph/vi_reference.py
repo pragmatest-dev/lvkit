@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..models import ServerClass
+from ..refnum_kinds import ServerClass
 from .models import AnyGraphNode, ConstantNode, LocalVariableNode, PrimitiveNode
 from .node_kinds import NodeType
 from .op_walk import correlate_property_terminals
@@ -448,7 +448,7 @@ def is_this_vi(node: AnyGraphNode) -> bool:
         and not node.is_write
         and node.control_terminal_id is None
         and any(
-            t.lv_type and t.lv_type.server_class is ServerClass.VI
+            t.lv_type and t.lv_type.server_class == ServerClass.VI
             for t in node.terminals
         )
     )
@@ -463,7 +463,7 @@ def is_this_application(node: AnyGraphNode) -> bool:
         and not node.is_write
         and node.control_terminal_id is None
         and any(
-            t.lv_type and t.lv_type.server_class is ServerClass.APPLICATION
+            t.lv_type and t.lv_type.server_class == ServerClass.APPLICATION
             for t in node.terminals
         )
     )
@@ -528,7 +528,7 @@ def is_on_application_reference(node: PrimitiveNode) -> bool:
     return (
         reference is not None
         and reference.lv_type is not None
-        and reference.lv_type.server_class is ServerClass.APPLICATION
+        and reference.lv_type.server_class == ServerClass.APPLICATION
     )
 
 
@@ -543,7 +543,7 @@ def is_on_vi_reference(node: PrimitiveNode) -> bool:
     return (
         reference is not None
         and reference.lv_type is not None
-        and reference.lv_type.server_class is ServerClass.VI
+        and reference.lv_type.server_class == ServerClass.VI
     )
 
 

@@ -1,0 +1,81 @@
+{
+  "source": "A generic VI Server reference stores its class as a number (CtlFlags). Rows here: 1 Application, 2 VI, and each number outside NI's Class ID table (control_classes.json class_ids, 3-56, merged by vi_server_classes.py) whose stored node class names equal exactly one class name in NI's VI Server Class Hierarchy (docs-be.ni.com/api/bundle/labview-api-ref/page/properties-and-methods/vi-server/class-hierarchy.html), by docs/_internal/design/lvnet-evidence/exact_classes.py. A number in no row is unknown, never expanded by guess.",
+  "classes": {
+    "0x0001": {
+      "class": "Application",
+      "source": "labview-binary-format.md: 'This Application' 109 of 109"
+    },
+    "0x0002": {
+      "class": "VI",
+      "source": "labview-binary-format.md: 'This VI' 217 of 217"
+    },
+    "0x0039": {
+      "class": "DAQmxName",
+      "source": "exact_classes.py: stored node class names 'DAQmxName' 3 of 3 rows; 'DAQmxName' is the one NI's class hierarchy spells"
+    },
+    "0x0041": {
+      "class": "SubPanel",
+      "source": "exact_classes.py: stored node class names 'SubPanel' 5, 'SubPnl' 2 of 7 rows; 'SubPanel' is the one NI's class hierarchy spells"
+    },
+    "0x0049": {
+      "class": "Project",
+      "source": "exact_classes.py: stored node class names 'Project' 71 of 71 rows; 'Project' is the one NI's class hierarchy spells"
+    },
+    "0x004A": {
+      "class": "ProjectItem",
+      "source": "exact_classes.py: stored node class names 'ProjectItem' 195 of 195 rows; 'ProjectItem' is the one NI's class hierarchy spells"
+    },
+    "0x004B": {
+      "class": "Pane",
+      "source": "exact_classes.py: stored node class names 'Pane' 10 of 10 rows; 'Pane' is the one NI's class hierarchy spells"
+    },
+    "0x0050": {
+      "class": "Library",
+      "source": "exact_classes.py: stored node class names 'Library' 84 of 84 rows; 'Library' is the one NI's class hierarchy spells"
+    },
+    "0x0053": {
+      "class": "XYGraph",
+      "source": "exact_classes.py: stored node class names 'XYGraph' 1 of 1 rows; 'XYGraph' is the one NI's class hierarchy spells"
+    },
+    "0x0055": {
+      "class": "LVClassLibrary",
+      "source": "exact_classes.py: stored node class names 'LVClassLibrary' 93 of 93 rows; 'LVClassLibrary' is the one NI's class hierarchy spells"
+    },
+    "0x005F": {
+      "class": "TargetItem",
+      "source": "exact_classes.py: stored node class names 'TargetItem' 41 of 41 rows; 'TargetItem' is the one NI's class hierarchy spells"
+    },
+    "0x4005": {
+      "class": "NumericConstant",
+      "source": "exact_classes.py: stored node class names 'NumericConstant' 4 of 4 rows; 'NumericConstant' is the one NI's class hierarchy spells"
+    },
+    "0x4011": {
+      "class": "SubVI",
+      "source": "exact_classes.py: stored node class names 'SubVI' 29 of 29 rows; 'SubVI' is the one NI's class hierarchy spells"
+    },
+    "0x4018": {
+      "class": "CaseStructure",
+      "source": "exact_classes.py: stored node class names 'CaseSel' 36, 'CaseStructure' 2 of 38 rows; 'CaseStructure' is the one NI's class hierarchy spells"
+    },
+    "0x4025": {
+      "class": "Node",
+      "source": "exact_classes.py: stored node class names 'Node' 1 of 1 rows; 'Node' is the one NI's class hierarchy spells"
+    },
+    "0x4037": {
+      "class": "Wire",
+      "source": "exact_classes.py: stored node class names 'Wire' 5 of 5 rows; 'Wire' is the one NI's class hierarchy spells"
+    },
+    "0x405C": {
+      "class": "Bundler",
+      "source": "exact_classes.py: stored node class names 'Bundler' 10 of 10 rows; 'Bundler' is the one NI's class hierarchy spells"
+    },
+    "0x405D": {
+      "class": "Unbundler",
+      "source": "exact_classes.py: stored node class names 'Unbundler' 10 of 10 rows; 'Unbundler' is the one NI's class hierarchy spells"
+    },
+    "0x4067": {
+      "class": "DisableStructure",
+      "source": "exact_classes.py: stored node class names 'DisableStructure' 2 of 2 rows; 'DisableStructure' is the one NI's class hierarchy spells"
+    }
+  }
+}
