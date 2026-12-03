@@ -658,6 +658,7 @@ class ConstructionMixin:
                 unwritable=ctrl.unwritable if ctrl else None,
                 enum_values=ctrl.enum_values if ctrl else [],
                 undecoded_strings=ctrl.undecoded_strings if ctrl else 0,
+                description=ctrl.description if ctrl else "",
                 starting_properties=ctrl.starting_properties if ctrl else {},
             )
             vi_terminals.append(terminal)
@@ -969,6 +970,7 @@ class ConstructionMixin:
                     inverted=t_info.inverted,
                     indexing_disabled=t_info.indexing_disabled,
                     dco_uid=t_info.dco_uid,
+                    hidden=t_info.hidden,
                 )
                 node_terminals.append(terminal)
 
@@ -1451,6 +1453,7 @@ class ConstructionMixin:
             unwritable=ctrl.unwritable,
             enum_values=ctrl.enum_values,
             undecoded_strings=ctrl.undecoded_strings,
+            description=ctrl.description,
             starting_properties=ctrl.starting_properties,
         )
 
@@ -2034,6 +2037,7 @@ class ConstructionMixin:
                         direction=TerminalDirection.of(ti.is_output),
                         name=ti.name,
                         lv_type=lv_type,
+                        hidden=ti.hidden,
                     )
                 )
 

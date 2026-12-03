@@ -5,6 +5,13 @@ from .models import ParsedWiringRule
 # Terminal flags (from objFlags/termFlags)
 TERMINAL_IS_OUTPUT = 0x1  # Bit 0: terminal is output (vs input)
 
+# A node's ``<term>`` ``objFlags`` bit 0x800000 marks the terminal hidden: the
+# developer turned it off in Visible Items, or the node never draws it (the
+# reference terminals of a Property Node linked to a control, an Event Data Node's
+# event cluster). ``docs/_internal/design/labview-binary-format.md``, "A node
+# terminal's hidden bit".
+TERMINAL_HIDDEN = 0x800000
+
 # Terminal DCO flags (from <dco><objFlags>)
 # Compound Arithmetic (and similar) nodes: bit 16 set on a terminal's DCO
 # means "invert this terminal" (Not before an input, Not after the output).
@@ -18,6 +25,11 @@ TERMINAL_DCO_INDEXING_DISABLED = 0x00010000
 # return value). LabVIEW stores that row as an output DCO and an input DCO; only
 # the output is a terminal on the node.
 INVOKE_ITEM_METHOD_ROW = 0x00010000  # Bit 16 on an invokeItem DCO
+
+
+def is_hidden_terminal(flags: int) -> bool:
+    """Whether a node's ``<term>`` ``objFlags`` mark the terminal hidden."""
+    return bool(flags & TERMINAL_HIDDEN)
 
 
 def is_method_row_input(dco_class: str | None, flags: int) -> bool:

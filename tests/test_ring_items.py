@@ -138,9 +138,11 @@ def test_typedef_wrapped_ring_constant_is_unwrapped() -> None:
         "<root><nodeList>"
         '<SL__arrayElement class="term" uid="50">'
         '<dco class="bDConstDCO" uid="51"><typeDesc>TypeID(1)</typeDesc>'
-        '<ddo class="typeDef" uid="52">'
-        + _ring_ddo("53", '(2)"Off""On"')
-        + "</ddo><ConstValue>0001</ConstValue>"
+        '<ddo class="typeDef" uid="52"><partsList>'
+        + _ring_ddo("53", '(2)"Off""On"').replace(
+            ">", "><typeDesc>TypeID(1)</typeDesc>", 1
+        )
+        + "</partsList></ddo><ConstValue>0001</ConstValue>"
         "</dco></SL__arrayElement>"
         "</nodeList></root>"
     )

@@ -12,18 +12,24 @@ from lvkit.parser.models import ParsedBlockDiagram
 from lvkit.parser.nodes.constant import extract_constants
 from lvkit.parser.vi import _parse_front_panel
 
+TD = "<typeDesc>TypeID(1)</typeDesc>"
+
 _FLAG = "<kSLHDefaultValueMatchesCtlVI>True</kSLHDefaultValueMatchesCtlVI>"
 _EMPTY_FLAG = "<kSLHDefaultValueMatchesCtlVI />"
 
 
-def _typedef_control(flag: str) -> str:
+def _typedef_control(flag: str, inner_class: str = "stdBool", extra: str = "") -> str:
+    """A type definition instance: the ``typeDef`` element's ``partsList`` holds the
+    wrapped control, which has a ``<typeDesc>`` (its label and annex parts have
+    none)."""
     return (
         '<SL__arrayElement class="fPDCO" uid="10">'
         '<ddo class="typeDef" uid="11"><objFlags>0</objFlags>'
-        "<bounds>(0, 0, 20, 20)</bounds>"
-        '<ddo class="stdBool" uid="12"><objFlags>0</objFlags>'
-        "<bounds>(0, 0, 20, 20)</bounds></ddo>"
-        f"{flag}</ddo></SL__arrayElement>"
+        "<bounds>(0, 0, 20, 20)</bounds><partsList>"
+        f'<ddo class="{inner_class}" uid="12"><typeDesc>TypeID(1)</typeDesc>'
+        "<objFlags>0</objFlags>"
+        "<bounds>(0, 0, 20, 20)</bounds></ddo></partsList>"
+        f"{extra}{flag}</ddo></SL__arrayElement>"
     )
 
 
@@ -84,16 +90,19 @@ def _constant_root(display: str) -> ET.Element:
     )
 
 
+def _td_constant(flag: str) -> str:
+    return (
+        '<ddo class="typeDef" uid="52"><partsList>'
+        '<ddo class="stdBool" uid="53">' + TD + "</ddo>"
+        f"</partsList>{flag}</ddo>"
+    )
+
+
 def test_a_typedef_constant_keeps_the_flag() -> None:
-    flagged = '<ddo class="typeDef" uid="52"><ddo class="stdBool" uid="53" />' + (
-        _FLAG + "</ddo>"
-    )
-    unflagged = '<ddo class="typeDef" uid="52"><ddo class="stdBool" uid="53" /></ddo>'
+    flagged = _td_constant(_FLAG)
+    unflagged = _td_constant("")
     plain = f'<ddo class="stdBool" uid="52">{_FLAG}</ddo>'
-    empty = (
-        '<ddo class="typeDef" uid="52"><ddo class="stdBool" uid="53" />'
-        f"{_EMPTY_FLAG}</ddo>"
-    )
+    empty = _td_constant(_EMPTY_FLAG)
     assert extract_constants(_constant_root(flagged))[0].default_matches_typedef is True
     assert extract_constants(_constant_root(empty))[0].default_matches_typedef is False
     assert (
@@ -104,8 +113,10 @@ def test_a_typedef_constant_keeps_the_flag() -> None:
 
 def test_an_array_constant_takes_its_typedef_elements_flag() -> None:
     array = (
-        '<ddo class="indArr" uid="52"><ddo class="typeDef" uid="54">'
-        f'<ddo class="stdBool" uid="53" />{_FLAG}</ddo></ddo>'
+        '<ddo class="indArr" uid="52">'
+        '<ddo class="typeDef" uid="54"><partsList>'
+        '<ddo class="stdBool" uid="53">' + TD + "</ddo>"
+        f"</partsList>{_FLAG}</ddo></ddo>"
     )
     assert extract_constants(_constant_root(array))[0].default_matches_typedef
 
@@ -116,7 +127,9 @@ _BD = """<?xml version='1.0' encoding='utf-8'?>
     <nodeList>
       <SL__arrayElement class="term" uid="50">
         <dco class="bDConstDCO" uid="51"><typeDesc>TypeID(1)</typeDesc>
-          <ddo class="typeDef" uid="52"><ddo class="stdBool" uid="53" />{flag}</ddo>
+          <ddo class="typeDef" uid="52"><partsList>
+            <ddo class="stdBool" uid="53"><typeDesc>TypeID(1)</typeDesc></ddo>
+          </partsList>{flag}</ddo>
           <ConstValue>00</ConstValue>
         </dco>
       </SL__arrayElement>
@@ -138,3 +151,26 @@ def test_the_constant_node_and_the_queried_constant_carry_it(tmp_path: Path) -> 
         assert node.default_matches_typedef is expected
         (const,) = graph.get_constants(vi_name)
         assert const.default_matches_typedef is expected
+
+
+_DESCRIPTION = (
+    '<description class="cLStrObj" uid="9"><strings elements="2">'
+    '<SL__arrayElement>"Pick one"</SL__arrayElement>'
+    '<SL__arrayElement>"Tip text"</SL__arrayElement>'
+    "</strings></description>"
+)
+
+
+def test_a_combo_box_typedef_instance_keeps_its_description_tip_and_flag(
+    tmp_path: Path,
+) -> None:
+    """The wrapped control is the ``partsList`` child with a ``typeDesc``, a Combo
+    Box or a class lvkit does not model as much as a Boolean."""
+    for inner_class in ("stdComboBox", "Class0186"):
+        control = _panel(
+            tmp_path, _typedef_control(_FLAG, inner_class, extra=_DESCRIPTION)
+        ).controls[0]
+        assert control.control_type == inner_class
+        assert control.description == "Pick one"
+        assert control.starting_properties["tip_strip"] == "Tip text"
+        assert control.default_matches_typedef is True

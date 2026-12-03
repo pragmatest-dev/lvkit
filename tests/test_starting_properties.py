@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 
 from lvkit.codegen.gaps import Gap
+from lvkit.graph.describe import describe_vi
 from lvkit.models import FPTerminal, LVType, LVTypeKind
 from tests.class_graphs import INT
 from tests.error_diagrams import REQUIRED, Vi
@@ -85,6 +86,57 @@ def test_the_tip_strip_is_the_second_string_of_the_description(
         if isinstance(t, FPTerminal)
     }
     assert found == {"c": "Save the report", "d": "", "e": ""}
+
+
+BOTH_HEAP = (
+    '<description class="cLStrObj" uid="9"><strings elements="2">'
+    '<SL__arrayElement>"Line one\nLine two"</SL__arrayElement>'
+    '<SL__arrayElement>"Save the report"</SL__arrayElement>'
+    "</strings></description>"
+)
+
+
+def test_the_description_is_the_first_string_of_the_description(
+    xml_project: XmlProject,  # noqa: F811
+) -> None:
+    vi = Vi("Description.vi")
+    for name, heap in (
+        ("c", TIP_HEAP),
+        ("d", DESCRIPTION_ONLY_HEAP),
+        ("e", ""),
+        ("f", BOTH_HEAP),
+    ):
+        vi.control(
+            name, vi.add_type('<TypeDesc Type="String" />'), REQUIRED, inner=heap
+        )
+    xml_project.add(vi)
+    views = xml_project.views("Description.vi")
+    terminals = [
+        t
+        for t in views.graph.get_vi_context(views.graph.list_vis()[0]).inputs
+        if isinstance(t, FPTerminal)
+    ]
+    assert {
+        t.name: (t.description, t.starting_properties["tip_strip"]) for t in terminals
+    } == {
+        "c": ("", "Save the report"),
+        "d": ("Only a description", ""),
+        "e": ("", ""),
+        "f": ("Line one\nLine two", "Save the report"),
+    }
+    text = describe_vi(views.graph, views.graph.list_vis()[0], verbose=True)
+    lines = text.splitlines()
+    inputs = lines[[n for n, x in enumerate(lines) if x.startswith("## Inputs")][0] :]
+    assert [line for line in inputs if "description" in line] == [
+        '    description "Only a description"',
+        '    description "Line one\\nLine two"',
+    ]
+    assert '    description "Only a description"' in inputs
+    assert inputs[inputs.index('    description "Only a description"') - 1].startswith(
+        "  d: "
+    )
+    terse = describe_vi(views.graph, views.graph.list_vis()[0])
+    assert "    description " not in terse and "Only a description" not in terse
 
 
 def test_a_scrollbar_starts_at_its_doc_max(xml_project: XmlProject) -> None:  # noqa: F811

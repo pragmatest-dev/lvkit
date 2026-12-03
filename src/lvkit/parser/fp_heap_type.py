@@ -124,16 +124,32 @@ def typedef_default_matches(typedef: ET.Element) -> bool | None:
 
 
 def _wrapped_control(typedef: ET.Element) -> ET.Element | None:
-    """The single control a ``typeDef`` DDO wraps — the first known-class control
-    in document order (the wrapped type precedes its own children). A nested
-    typedef or reference control also counts; a reference's payload is not
-    the wrapped control, and its type comes from the saved descriptor."""
-    for e in typedef.iter():
-        if e is typedef:
-            continue
-        cls = e.get("class")
-        if cls in _KNOWN_CLASSES or cls in {"typeDef", "stdRefNum"}:
-            return e
+    """The single control a ``typeDef`` DDO wraps: the one child of its
+    ``partsList`` that holds a ``<typeDesc>``, whatever its class (the other
+    children are the instance's ``label`` parts and its ``annex`` part, which
+    have none). A nested typedef or reference control is the wrapped control when
+    it is that child; a reference's payload is not the wrapped control, and its
+    type comes from the saved descriptor. None when no child holds a
+    ``<typeDesc>``. Over 2,500 cached front-panel files every one of 3,889
+    typedefs with a ``partsList`` has exactly one such child
+    (``labview-binary-format.md``, "A type definition instance's partsList")."""
+    parts = typedef.find("partsList")
+    if parts is None:
+        return None
+    for part in parts:
+        if part.find("typeDesc") is not None:
+            return part
+    return None
+
+
+def typedef_instance_of(fp_root: ET.Element, control: ET.Element) -> ET.Element | None:
+    """The ``typeDef`` element ``control`` is the wrapped control of (the inverse of
+    ``_wrapped_control``), or None when the control is not wrapped. The instance's
+    label (``extract_label``) is on the returned element, the control's own label
+    is the type definition's."""
+    for typedef in fp_root.iter():
+        if typedef.get("class") == "typeDef" and _wrapped_control(typedef) is control:
+            return typedef
     return None
 
 
@@ -147,9 +163,9 @@ def _direct_fields(clust: ET.Element) -> list[ET.Element]:
     leaking up into its parent.
 
     Every uid in ``ddoList`` is a real field regardless of its heap ``class``
-    — unlike :func:`_wrapped_control`/:func:`_array_element` (which scan an
-    unordered subtree and need ``_KNOWN_CLASSES`` to tell a real control from
-    other XML children), this is a closed, already-ordered list of field uids,
+    — unlike :func:`_array_element` (which scans an unordered subtree and needs
+    ``_KNOWN_CLASSES`` to tell a real control from other XML children), this is
+    a closed, already-ordered list of field uids,
     so no class filter is needed to identify one. A caller that cannot model a
     field's class on its own (:func:`reconstruct_control_lvtype`) handles that
     per field, by returning ``None`` for that field's type.

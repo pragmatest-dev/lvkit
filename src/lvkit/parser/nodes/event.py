@@ -58,6 +58,7 @@ from lvkit.event_source import REG_FLAG_LOCK_PANEL, REG_FLAGS_MASK
 from lvkit.models import EventFrame, FrameEvent, Tunnel
 
 from ..constants import TUNNEL_CLASS_EVENT_DYNAMIC, TUNNEL_CLASS_EVENT_TIMEOUT
+from ..fp_heap_type import typedef_instance_of
 from ..models import ParsedEventStructure
 from ..utils import clean_labview_string, extract_label, heap_color
 from ..xml_trees import parsed_xml
@@ -317,17 +318,21 @@ def _resolve_control_caption(
     ddo_uid: str,
 ) -> str | None:
     """The source control's caption, read from the FRONT-PANEL heap's own
-    ``ddo`` element (keyed by ``EventSpec.ddoUID``) — the same
-    ``extract_label``-on-a-``ddo`` lookup ``vi.py``'s ``_parse_ddo`` already
-    uses for front-panel control names. None if the FP heap is unavailable,
-    the uid isn't found, or the ddo carries no label text (clean-room:
-    degrade rather than guess)."""
+    control element (keyed by ``EventSpec.ddoUID``) — the same
+    ``extract_label``-on-a-control lookup ``vi.py``'s ``_parse_ddo`` already
+    uses for front-panel control names. A control that is a type definition
+    instance is recorded as a ``typeDef`` wrapper around the type definition's own
+    control, and the event names that inner control; the instance's label is the
+    wrapper's (``typedef_instance_of``). None if the FP heap is unavailable, the
+    uid isn't found, or the control carries no label text (clean-room: degrade
+    rather than guess)."""
     if fp_root is None:
         return None
-    ddo = fp_root.find(f".//ddo[@uid='{ddo_uid}']")
-    if ddo is None:
+    control = fp_root.find(f".//*[@uid='{ddo_uid}'][@class]")
+    if control is None:
         return None
-    return extract_label(ddo)
+    typedef = typedef_instance_of(fp_root, control)
+    return extract_label(control if typedef is None else typedef)
 
 
 def frame_label(idx: int, parts: list[str]) -> str:
