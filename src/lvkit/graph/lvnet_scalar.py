@@ -17,7 +17,6 @@ from ..lv_type_codes import (
     is_string_type_name,
 )
 from ..models import LVType, LVTypeKind, ScalarValue
-from ..path_value import is_path_text
 from ..string_literal import quote_string
 
 
@@ -151,21 +150,3 @@ def lvnet_literal_token(value: ScalarValue) -> str:
     if isinstance(value, str):
         return quote_string(value)
     return str(value)
-
-
-def lvnet_value_token(value: ScalarValue, lv_type: LVType | None) -> str:
-    """The lvnet literal for ``value`` of ``lv_type``: its typed scalar, a
-    Path's text (``Path("/C/Users")``, ``NotAPath``) bare, and the display text of
-    an array, cluster or other non-scalar value bare (``is_display_text_type``)."""
-    if (
-        lv_type is not None
-        and lv_type.underlying_type == "Path"
-        and isinstance(value, str)
-        and is_path_text(value)
-    ):
-        return value
-    if isinstance(value, str) and (
-        isinstance(value, DisplayText) or is_display_text_type(lv_type)
-    ):
-        return escape_control_chars(value)
-    return lvnet_literal_token(lvnet_typed_scalar(value, lv_type))

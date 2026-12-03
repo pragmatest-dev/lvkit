@@ -59,7 +59,6 @@ from .lvnet_grammar import (
     _LVNET_INSTANCE_KEYWORDS,
     _LVNET_MECH_ACTION_WORDS,
     _LVNET_NAME_CAP,
-    _LVNET_NUMBER_ITEM_RE,
     _LVNET_PANE_INDEX_PREFIX,
     _LVNET_PATTERN_KEYWORD,
     _LVNET_READ_KEYWORD,
@@ -92,11 +91,12 @@ from .lvnet_object_values import (
 from .lvnet_scalar import (
     escape_control_chars,
     lvnet_literal_token,
-    lvnet_value_token,
     string_text_of_literal,
 )
 from .lvnet_settings import ends_in_settings_group, lvnet_settings_group
 from .lvnet_type_write import type_text
+from .lvnet_value_read import is_scalar_value_text
+from .lvnet_value_write import enum_item_suffix, ordinal_text, value_text
 from .models import Constant
 from .netlist_models import (
     BoundaryOutput,
@@ -1296,7 +1296,7 @@ def _lvnet_name_reads_as_literal(name: str) -> bool:
         return True
     if name.endswith(_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX):
         return True
-    if _LVNET_NUMBER_ITEM_RE.match(name):
+    if is_scalar_value_text(name):
         return True
     if _LVNET_TERMINAL_SEP in name:
         return True
@@ -1343,25 +1343,17 @@ def _lvnet_const_value_str(c: Constant) -> str:
         return class_object_text(c.value, c.lv_type)
     formatted = format_numeric_const(c.lv_type, c.value, c.display_format)
     if formatted is not None:
-        text = formatted
-    elif c.lv_type is not None and c.lv_type.kind != LVTypeKind.PRIMITIVE:
-        text = escape_control_chars(str(c.value))
-    else:
-        return lvnet_value_token(string_text_of_literal(c.value, c.lv_type), c.lv_type)
-    return text + lvnet_item_suffix(c.lv_type, c.value)
+        return formatted + enum_item_suffix(c.value, c.lv_type)
+    if c.lv_type is not None and c.lv_type.kind != LVTypeKind.PRIMITIVE:
+        ordinal = ordinal_text(c.value, c.lv_type)
+        return ordinal if ordinal is not None else escape_control_chars(str(c.value))
+    return value_text(string_text_of_literal(c.value, c.lv_type), c.lv_type)
 
 
 def pane_default_is_written(default: ScalarValue, lv_type: LVType | None) -> bool:
     """Whether a front-panel control's saved default is written: only a value that
     is not the type's empty value."""
     return default is not None and not is_empty_default(default, lv_type)
-
-
-def lvnet_item_suffix(lv_type: LVType | None, value: ScalarValue) -> str:
-    """` (verify)` after an enum or ring value that names an item, else ``""``.
-    Shared by constants and by a front-panel control's `default`."""
-    item = lv_type.item_for(value) if lv_type is not None else None
-    return "" if item is None else f" ({lvnet_name_token(item)})"
 
 
 def _lvnet_pane_index_suffix(pane: ConnectorPaneTerminal) -> str | None:
@@ -1432,9 +1424,7 @@ def _lvnet_boundary_trailing(
             parts.append(_LVNET_MECH_ACTION_WORDS[pane.mechanical_action])
         if pane_default_is_written(pane.default, pane.lv_type):
             parts.append(
-                f"{_LVNET_DEFAULT_KEYWORD} "
-                f"{lvnet_value_token(pane.default, pane.lv_type)}"
-                f"{lvnet_item_suffix(pane.lv_type, pane.default)}"
+                f"{_LVNET_DEFAULT_KEYWORD} {value_text(pane.default, pane.lv_type)}"
             )
         caption = _lvnet_caption_trailing(pane)
         if caption is not None:

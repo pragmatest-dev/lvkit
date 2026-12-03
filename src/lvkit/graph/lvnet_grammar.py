@@ -222,8 +222,6 @@ _LVNET_TYPE_CAP = 40
 _LVNET_SCOPE_ID_PREFIX = " (id "
 # The same suffix names a front-panel terminal on its ``front-panel :`` row and on
 # its drive / ``read`` line, when its label is shared: ``Rate (id 5020) = 3``.
-# A number followed by the enum or ring item it names: `2 (verify)`.
-_LVNET_NUMBER_ITEM_RE = re.compile(r"^(-?\d+) \((.+)\)$")
 _LVNET_ID_SUFFIX_RE = re.compile(r" \(id (\d+)\)$")
 
 

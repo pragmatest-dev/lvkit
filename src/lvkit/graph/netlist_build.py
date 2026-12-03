@@ -65,6 +65,7 @@ from .lvnet_named_types import lvnet_named_stem
 from .lvnet_scalar import (
     string_text_of_literal,
 )
+from .lvnet_value_write import value_text
 from .models import (
     AnyGraphNode,
     CaseStructureNode,
@@ -214,12 +215,7 @@ def _default_literal(lv_type: LVType | None) -> str:
             return '""'
         return "?"
     if lv_type.kind in (LVTypeKind.ENUM, LVTypeKind.RING):
-        if lv_type.values:
-            return next(
-                (name for name, ev in lv_type.values.items() if ev.value == 0),
-                "0",
-            )
-        return "0"
+        return value_text(0, lv_type)
     if lv_type.kind == LVTypeKind.ARRAY:
         return "[]"
     return "?"

@@ -37,11 +37,8 @@ from ..terminal_default import (
 from ..vilib_resolver import VILibResolver
 from .core import InMemoryVIGraph
 from .index_array_plan import IndexUse, plan_index_array
-from .lvnet_scalar import (
-    lvnet_typed_scalar,
-    lvnet_value_token,
-    string_text_of_literal,
-)
+from .lvnet_scalar import lvnet_typed_scalar, string_text_of_literal
+from .lvnet_value_write import value_text
 from .models import AnyGraphNode, Constant, PrimitiveNode, VINode
 from .netlist_models import DefaultValue
 from .terminal_layout import LaidOutTerminal, lay_out_node
@@ -221,9 +218,7 @@ def instance_default(
             typed_default(value, terminal.lv_type), terminal.lv_type
         )
     elif default_fits(value, terminal.lv_type):
-        shown = lvnet_value_token(value, terminal.lv_type) + _item_suffix(
-            value, terminal.lv_type
-        )
+        shown = value_text(value, terminal.lv_type)
     if shown is None:
         if catalog is not None or _is_scalar_type(terminal.lv_type):
             _logger.warning(
@@ -301,9 +296,3 @@ def _is_scalar_type(lv_type: LVType | None) -> bool:
         LVTypeKind.ENUM,
         LVTypeKind.RING,
     )
-
-
-def _item_suffix(value: ScalarValue, lv_type: LVType | None) -> str:
-    from .render_lvnet import lvnet_item_suffix
-
-    return lvnet_item_suffix(lv_type, value)
