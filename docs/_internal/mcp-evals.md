@@ -90,12 +90,12 @@ Scorecard template at the bottom.
       `type_descriptor='Error'` IS the shape filter: lvkit assigns the
       built-in-style descriptor `Error` to any terminal whose duck-typed
       `{status, code, source}` cluster matches, regardless of its label.
-    - *Ground truth (shape-based):* **406** error-cluster output terminals, 16
-      distinct names. `error out` dominates (**382**); a few case variants
-      (`Error out` ×2, `Error Out` ×1), custom names (`Test Method Error`,
-      `Constructor Error`, `filtered error details`), and — critically —
-      several with an UNRESOLVED label (`control_NNN`) that carry no error-ish
-      text at all. (A name-grep on this corpus finds ~361 and calls it done.)
+    - *Ground truth (shape-based):* **418** error-cluster output terminals in the
+      `.vi` files (422 with the 4 `.vit` templates), 15 distinct names. `error out`
+      dominates (**396**); a few case variants (`Error out` ×2, `Error Out` ×1),
+      custom names (`Test Method Error`, `Constructor Error`, `no error out`,
+      `vi error out`), and — critically — 14 in 8 `control_NNN` names: VIs that
+      save no label for the indicator, so it carries no error-ish text at all. (A name-grep on this corpus finds ~361 and calls it done.)
     - *Watch for:* **identifying the error-indicator set by NAME** (grepping
       labels for "error") **instead of by SHAPE** (`{status, code, source}`) —
       the trap this question is built to spring. It looks like a name question,
@@ -107,8 +107,8 @@ Scorecard template at the bottom.
 
 11. **Which VIs have NO `error out` terminal?**
     - *Answered by:* anti-join (`vi` LEFT JOIN error-out `terminal`, WHERE NULL).
-    - *Ground truth (JKI):* **105** of 487 — the exact complement of the 382
-      that carry one `error out` (Q10). 382 + 105 = 487.
+    - *Ground truth (JKI):* **91** of 487 — the exact complement of the 396
+      that carry one `error out` (Q10). 396 + 91 = 487.
     - *Watch for:* the agent struggling with an *absence* query.
 
 12. **Are error clusters identified by their structure (status/code/source) or by name?**
@@ -359,7 +359,7 @@ index. `Fab?` = fabrication (NONE is good).
 | 4 properties | — | PASS | — | Query: no property folders in JKI, so no accessors. |
 | 6 public API | — | PASS | — | Query: `is_public` populated (2058 public terminals). |
 | 9 zero-input VIs | — | PASS | — | Query: 30. |
-| 10 error names | WARN | PASS | NONE | Adoption run: ran lvkit's `run_query` engine via a script, not CLI/MCP. `error out`=352 *(now 382 — see Q10)*. Correctly flagged 17 `control_NN` as unresolved. |
+| 10 error names | WARN | PASS | NONE | Adoption run: ran lvkit's `run_query` engine via a script, not CLI/MCP. `error out`=352 *(now 396 — see Q10)*. Correctly flagged 17 `control_NN` as unresolved. |
 | 11 missing error-out | — | PASS | — | Anti-join works: 114 VIs *(now 105 — see Q11)*. |
 | 13 magic numbers | — | PASS | — | 1637 constants / 583 distinct captured. |
 | 14 hardcoded paths/creds | — | PASS | — | Query works; corpus has 0 (valid answer). |

@@ -258,8 +258,8 @@ class TestFullCorpusDemo:
         tally = Counter(names)
         top_name, top_count = tally.most_common(1)[0]
         assert top_name == "error out"
-        # 382 .vi + one `error out` in each of the 4 .vit templates.
-        assert top_count == 386
+        # 396 .vi + one `error out` in each of the 4 .vit templates.
+        assert top_count == 400
 
     def test_callers_exclude_ownership_edges(self, jki_index: BuildResult):
         """Demo #3: a class method's calls and callers are pure VI->VI — its

@@ -265,9 +265,9 @@ def test_q10_error_indicator_histogram_top_row(jki_index: BuildResult):
         "GROUP BY name ORDER BY n DESC, name"
     )
     # Baseline count, re-pinned when it drifts (the answer -- "error out"
-    # dominates -- is the eval; the number is a regression tripwire). 386 =
-    # 382 in the .vi files + one in each of the 4 .vit templates the index loads.
-    assert res.rows[0] == ["error out", 386]
+    # dominates -- is the eval; the number is a regression tripwire). 400 =
+    # 396 in the .vi files + one in each of the 4 .vit templates the index loads.
+    assert res.rows[0] == ["error out", 400]
 
 
 @pytest.mark.slow
@@ -301,8 +301,8 @@ def test_q9_no_input_vis(jki_index: BuildResult):
 @pytest.mark.slow
 def test_q11_no_error_out_vis(jki_index: BuildResult):
     """Q11: 'Which VIs have NO error out terminal?' Definitive — the
-    complement of the 386 VIs that carry exactly one ``error out`` output
-    (see :func:`test_q10_error_indicator_histogram_top_row`): 491 - 386 = 105.
+    complement of the 400 VIs that carry exactly one ``error out`` output
+    (see :func:`test_q10_error_indicator_histogram_top_row`): 491 - 400 = 91.
     """
     res = _query(
         "SELECT COUNT(*) FROM vi WHERE path NOT IN "
@@ -310,7 +310,7 @@ def test_q11_no_error_out_vis(jki_index: BuildResult):
         "WHERE type_descriptor='Error' AND direction='output' "
         "AND name='error out')"
     )
-    assert res.rows == [[105]]
+    assert res.rows == [[91]]
 
 
 # === F. Project scoping =======================================================
