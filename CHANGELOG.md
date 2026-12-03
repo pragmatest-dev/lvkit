@@ -3,6 +3,7 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **Map and Set controls are named** — generated panels and gap messages say Map and Set (were an unknown `Class0186` / `Class0185`), and keep their row display's index values.
 - **A control inside a type definition instance is read whatever its kind** — a Combo Box, tag or radio-button typedef instance now has its label, default, description and tip strip (a Combo Box input showed as `input` with no default).
 - **An event names a typedef-instance control by its own label** — `"Refresh": Value Change` (was `Value Change`).
 - **Verbose describe shows a control's description**; a hidden node terminal is no longer listed in the diagram's terminal hover.
