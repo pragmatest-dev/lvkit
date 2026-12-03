@@ -29,6 +29,7 @@ from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from lvkit.graph.netlist_compare import FIELD_RULES, FieldKind, compare_models
+from lvkit.graph.render_lvnet import lvnet_ambiguous_named_types
 from lvkit.load_mode import LoadMode
 
 REPO = Path(__file__).resolve().parent.parent
@@ -66,7 +67,7 @@ def run_one(vi_path: Path, samples: Path) -> None:
     module = build_netlist_from_graph(graph, vi)
     text = render_lvnet(module, display_name=vi_path.name, verbose=True)
     rebuilt = reconstruct_module(parse_lvnet(text))
-    for m in compare_models(module, rebuilt):
+    for m in compare_models(module, rebuilt, lvnet_ambiguous_named_types(module)):
         rule = m.rule
         print(
             json.dumps(

@@ -12,16 +12,16 @@ from pathlib import Path
 import pytest
 
 from lvkit.graph import load_vi_by_path
-from lvkit.graph.lvnet_parse import netlist_signature, parse_lvnet
+from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import build_netlist_from_graph
 from lvkit.graph.render_lvnet import (
-    _lvnet_ambiguous_named_types,
     _lvnet_type_inline,
     render_lvnet,
 )
 from lvkit.load_mode import LoadMode
 from lvkit.models import LVType, LVTypeKind
+from tests.lvnet_lossless import assert_lossless
 from tests.test_lvnet_identity import _assert_graph_identity
 
 _SAMPLES = Path(".lvkit/cache/samples")
@@ -60,12 +60,10 @@ def _dbl() -> LVType:
 )
 def test_lvnet_inline_name_reads_back_exactly(name: str) -> None:
     inline = _lvnet_type_inline(_user_event(name, _dbl()))
-    from lvkit.graph.lvnet_parse import _parsed_type_ref_shape
     from lvkit.graph.lvnet_reconstruct import _reconstruct_type_ref
 
-    shape = _parsed_type_ref_shape(inline, {})
-    assert shape[0] == "refnum" and shape[3] == name
     rebuilt = _reconstruct_type_ref(inline, {}, {})
+    assert rebuilt.ref_type == "UserEvent"
     assert rebuilt.user_event_name == name
 
 
@@ -105,9 +103,7 @@ def test_strict_lvnet_round_trip(vi_path: Path, expected: str) -> None:
     module = build_netlist_from_graph(graph, vi_name)
     text = render_lvnet(module, display_name=vi_path.name, verbose=True)
     assert "User Event refnum{" in text
-    parsed = parse_lvnet(text)
-    ambiguous = _lvnet_ambiguous_named_types(module)
-    assert netlist_signature(module, ambiguous) == netlist_signature(parsed, ambiguous)
-    reconstructed = reconstruct_module(parsed)
+    reconstructed = reconstruct_module(parse_lvnet(text))
+    assert_lossless(module, reconstructed, vi_path.name)
     _assert_graph_identity(module, reconstructed, vi_path.name)
     assert render_lvnet(reconstructed, display_name=vi_path.name, verbose=True) == text

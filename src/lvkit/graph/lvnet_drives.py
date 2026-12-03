@@ -2,10 +2,9 @@
 
 A structure opens its block with the wires into it that no frame reads, closes
 each frame with the values the frame drives onto the structure's output nets,
-and a loop writes its count and conditional-terminal wires. Render writes these
-lines and the signature that gates the round trip compares them, so both read
-them from here. Each function takes ``render_source``, the one function that
-spells a source (``render_lvnet._render_lvnet_source`` bound to its handle map).
+and a loop writes its count and conditional-terminal wires. Each function takes
+``render_source``, the one function that spells a source
+(``render_lvnet._render_lvnet_source`` bound to its handle map).
 """
 
 from __future__ import annotations

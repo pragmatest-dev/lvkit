@@ -13,9 +13,9 @@ prove identity survives the round trip.
 This module is the stronger, missing gate: build a real corpus VI's
 ``NetlistModule`` straight from the graph, render it verbose, parse it back,
 reconstruct a second ``NetlistModule``, and assert the two are equal BY
-IDENTITY -- not by ``netlist_signature`` (the textual/structural projection
-``test_lvnet_roundtrip.py`` already checks) but by a focused recursive
-comparator that walks both trees positionally and asserts:
+IDENTITY -- by a focused recursive comparator that walks both trees
+positionally (beside the field-by-field ``compare_models`` of
+``test_lvnet_roundtrip.py``) and asserts:
 
 - every ``NetlistInstance``/``NetlistConstant`` (a plain node, a labeled
   constant, and a local-variable read/write tap alike -- all three are
@@ -213,7 +213,7 @@ def _load(vi_path: Path) -> tuple[InMemoryVIGraph, str] | None:
 
 
 # ============================================================
-# The focused identity comparator (NOT netlist_signature)
+# The focused identity comparator
 # ============================================================
 
 
@@ -299,9 +299,8 @@ def _compare_net(
     errors: list[str],
     ctx: _IdentityCtx,
 ) -> None:
-    """Compare two net references by PRODUCER IDENTITY, not display text --
-    the reverse of what ``netlist_signature`` does (it compares the
-    rendered text/shape). A ``DefaultValue`` (an unwired terminal's type
+    """Compare two net references by PRODUCER IDENTITY, not display text. A
+    ``DefaultValue`` (an unwired terminal's type
     default) has no producer to identify; its own text is already covered
     by the byte-identity gate (``test_lvnet_reconstruct.py``), so only its
     presence/absence is checked here -- EXCEPT for the one already-

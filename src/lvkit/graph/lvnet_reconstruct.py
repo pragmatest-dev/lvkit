@@ -8,10 +8,9 @@ losslessness gate:
 
     render_lvnet(reconstruct_module(parse_lvnet(T)), verbose=True) == T
 
-This is a stronger proof than ``lvnet_parse.netlist_signature`` equality
-(the existing round-trip gate): it proves the verbose text is enough to
-rebuild a full, RENDER-EQUIVALENT model, not just a model whose comparable
-projection matches. Fields ``render_lvnet`` never reads (a scope's
+The model rebuilt this way is compared with the original field by field
+(``netlist_compare.compare_models``): the verbose text must be enough to
+rebuild a full, RENDER-EQUIVALENT model. Fields ``render_lvnet`` never reads (a scope's
 ``NetlistFeedback.uid``, ...) do NOT need to match the original model --
 this module is free to invent any value for those. Phase 3 changes this for
 the fields that DO drive the text: ``NetlistInstance.uid``/

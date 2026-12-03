@@ -24,7 +24,6 @@ from ..models import (
     LVTypeKind,
     ScalarValue,
     _is_error_cluster,
-    _strip_typedef_stem,
 )
 from ..num_format import format_numeric_const
 from ..refnum_kinds import REFNUM_WORD, refnum_head, refnum_kind_words
@@ -93,6 +92,7 @@ from .lvnet_grammar import (
     lvnet_net_separator,
     lvnet_type_specialization_line,
 )
+from .lvnet_named_types import iter_named_subtypes, lvnet_named_stem
 from .lvnet_object_values import (
     class_object_text,
     error_cluster_text,
@@ -281,8 +281,7 @@ def _lvnet_type_label(type_str: str, lv_type: LVType | None) -> str:
     into containers (an array's element, a parametrized refnum's element),
     so ``[NamedThing]`` / ``refnum{NamedThing}`` collapse the same way one
     level down, and ``[cluster{a, b}]`` expands its element. See
-    ``_lvnet_type_inline`` for the exact leaf/structural split (which mirrors
-    ``_lv_type_comparison_shape``'s so the round-trip compares equal).
+    ``_lvnet_type_inline`` for the exact leaf/structural split.
 
     Falls back to the already-flattened ``type_str`` untouched when
     ``lv_type`` isn't available (``render_lvnet`` only ever consumes
@@ -304,44 +303,19 @@ def _lvnet_type_label(type_str: str, lv_type: LVType | None) -> str:
 # appendix. A scalar ``.ctl`` typedef gets an entry too (``IEColor = U32``);
 # an unwrapped primitive and class IDENTITIES never do: a primitive has no
 # structure beyond its own faithful token, and a class is identified by
-# ``classname``, never ``typedef_name`` -- see ``lvnet_named_stem``, the
-# single source of truth both this section and ``netlist_signature``'s
-# strengthened type comparison (``lvnet_parse.py``) key off, so the two can
-# never disagree about what counts as "named".
+# ``classname``, never ``typedef_name`` -- see ``lvnet_named_stem``
+# (``lvnet_named_types.py``), the single source of truth for what counts as
+# "named".
 # ============================================================
-
-
-def lvnet_named_stem(lv_type: LVType) -> str | None:
-    """This type's own bare stripped display name IFF it is one of §10's
-    NAMED kinds (enum/ring/cluster/typedef_ref/scalar) with a real ``typedef_name``
-    -- the SAME check ``LVType.type_descriptor(expand_named=False)`` already
-    applies to decide when to collapse to a bare name (mirrored here rather
-    than re-derived from that method's return value, since a bare "cluster"
-    fallback for an UNNAMED-but-fieldless cluster would otherwise be
-    ambiguous with a genuinely named one).
-
-    A typedef of a single value (``LVType.is_named_scalar``) is named too.
-    ``None`` for: an anonymous type; an unwrapped PRIMITIVE; a CLASS identity
-    (uses ``classname``, never ``typedef_name``);
-    and an error cluster (``type_descriptor`` renders ``"Error"`` for one
-    unconditionally, never falling through to its ``typedef_name`` either).
-    """
-    if lv_type.kind in (LVTypeKind.ENUM, LVTypeKind.RING):
-        if not lv_type.typedef_name:
-            return None
-        return _strip_typedef_stem(lv_type.typedef_name)
-    if lv_type.kind in (LVTypeKind.CLUSTER, LVTypeKind.TYPEDEF_REF):
-        if not lv_type.typedef_name or _is_error_cluster(lv_type):
-            return None
-        return _strip_typedef_stem(lv_type.typedef_name)
-    if lv_type.is_named_scalar():
-        return _strip_typedef_stem(lv_type.typedef_name or "")
-    return None
 
 
 def _dotnet_array_type(lv_type: LVType) -> str | None:
     """An array of .NET objects names its .NET type (its element type is the
     generic refnum); ``None`` for every other type."""
+    if lv_type.kind == LVTypeKind.ARRAY and lv_type.dotnet_type is not None:
+        return lv_type.type_descriptor(expand_named=False)
+    return None
+
     if lv_type.kind == LVTypeKind.ARRAY and lv_type.dotnet_type is not None:
         return lv_type.type_descriptor(expand_named=False)
     return None
@@ -454,18 +428,12 @@ def _lvnet_type_inline(lv_type: LVType) -> str:
     INLINE in the capital lossless grammar (``Cluster{ f : <ref> }`` /
     ``enum{m = 2}``).
 
-    The leaf-vs-structural split here mirrors ``_lv_type_comparison_shape``'s
-    EXACTLY, so ``_parsed_type_ref_shape`` of this text reconstructs the same
-    ``TypeShape`` the module builds -- the round-trip's only correctness bar.
-    Crucially, an anonymous cluster's FIELDS render via ``lvnet_type_ref``
-    (the §10 "past the name boundary / full=True" reference form: a named
-    field by name, an anonymous field structurally, a nested error cluster
-    EXPANDED) -- matching how a NAMED cluster's own footnote already renders
-    its fields, and how the comparison shape recurses fields with
-    ``full=True``. A refnum/array WRAPPER's element instead recurses through
-    ``_lvnet_type_inline`` (still the top-level ``full=False`` context, so a
-    ``refnum{Error}`` element stays ``"Error"``), matching the comparison
-    shape's ``full=full`` on those two containers.
+    An anonymous cluster's FIELDS render via ``lvnet_type_ref`` (a named field by
+    name, an anonymous field structurally, a nested error cluster EXPANDED),
+    matching how a NAMED cluster's own footnote renders its fields. A
+    refnum/array WRAPPER's element instead recurses through ``_lvnet_type_inline``
+    (still the top-level context, so a ``refnum{Error}`` element stays
+    ``"Error"``).
     """
     if (dotnet_array := _dotnet_array_type(lv_type)) is not None:
         return dotnet_array
@@ -521,10 +489,9 @@ def _iter_lv_types_in_items(items: list[NetlistItem]) -> Iterator[LVType]:
                     yield o.lv_type
         elif isinstance(item, NetlistScope):
             # Every scope kind's contents live in ``frames`` -- a loop's
-            # single implicit body is ``frames[0].body`` (see
-            # ``lvnet_parse._module_loop_scope_signature`` for the same
-            # convention), a case/sequence/disabled/event scope has one
-            # frame per branch/event.
+            # single implicit body is ``frames[0].body`` (the
+            # same convention in every reader), a case/sequence/disabled/event
+            # scope has one frame per branch/event.
             for frame in item.frames:
                 yield from _iter_lv_types_in_items(frame.body)
             # The types the structure's header, its registers and its tunnels state.
@@ -536,65 +503,6 @@ def _iter_lv_types_in_items(items: list[NetlistItem]) -> Iterator[LVType]:
                     out.tunnel_type.lv_type is not None
                 ):
                     yield out.tunnel_type.lv_type
-
-
-def iter_named_subtypes(
-    lv_type: LVType,
-    _visited: set[int] | None = None,
-    *,
-    claimed: dict[str, LVType] | None = None,
-) -> Iterator[tuple[str, LVType]]:
-    """Every NAMED type (§10) reachable from ``lv_type`` -- itself (if
-    named) plus every named type nested inside it (an array's element, a
-    cluster's field, a parametrized refnum's inner type) -- regardless of
-    whether ``lv_type`` ITSELF is named, so a named type nested inside an
-    anonymous container is still found. A cluster/typedef_ref's fields are
-    descended into whenever the cluster's own field types are TEXT-RECOVERABLE
-    -- i.e. any non-error cluster with fields: a NAMED cluster spells them in
-    its footnote def, and an ANONYMOUS cluster now spells them INLINE
-    (``_lvnet_type_inline`` -> ``Cluster{ f : <type> }``), so a named type
-    reachable only through an anonymous cluster's field IS recoverable and is
-    correctly collected. Only an ERROR cluster is skipped: it renders as the
-    opaque ``"Error"`` token (fields never spelled), so a named type reachable
-    only through one would not be re-derivable from the text -- collecting it
-    would break render(reconstruct(parse(T))) == T. ``_visited`` (keyed by
-    ``id()``, not name) guards a genuinely self-referential ``LVType`` graph
-    from infinite recursion; a real cycle already bottoms out at a
-    ``Recursive`` PRIMITIVE placeholder in practice (``type_mapping.py``), so
-    this is a defensive belt only.
-
-    ``claimed`` (name -> the occurrence the caller keeps for that name) makes the
-    walk follow only what the footnote actually spells: a named type another
-    occurrence already holds is neither yielded nor descended into, since its own
-    def is not what the footnote prints. The caller records each yielded name in
-    ``claimed`` before the walk resumes.
-    """
-    if _visited is None:
-        _visited = set()
-    if id(lv_type) in _visited:
-        return
-    _visited.add(id(lv_type))
-    name = lvnet_named_stem(lv_type)
-    if name is not None:
-        if claimed is not None and claimed.get(name, lv_type) is not lv_type:
-            return
-        yield name, lv_type
-    if lv_type.kind == LVTypeKind.ARRAY and lv_type.element_type is not None:
-        yield from iter_named_subtypes(lv_type.element_type, _visited, claimed=claimed)
-    elif (
-        lv_type.kind == LVTypeKind.PRIMITIVE
-        and lv_type.underlying_type == "Refnum"
-        and lv_type.element_type is not None
-    ):
-        yield from iter_named_subtypes(lv_type.element_type, _visited, claimed=claimed)
-    elif (
-        lv_type.kind in (LVTypeKind.CLUSTER, LVTypeKind.TYPEDEF_REF)
-        and lv_type.fields
-        and not _is_error_cluster(lv_type)
-    ):
-        for f in lv_type.fields:
-            if f.type is not None:
-                yield from iter_named_subtypes(f.type, _visited, claimed=claimed)
 
 
 # The node kinds that write no ``in``/``out`` terminal lines (a variable's write is
@@ -732,7 +640,7 @@ def _render_lvnet_types(
     render_lvnet_named_types(_collect_lvnet_named_types(module, handles), lines)
 
 
-def _lvnet_ambiguous_named_types(module: NetlistModule) -> frozenset[str]:
+def lvnet_ambiguous_named_types(module: NetlistModule) -> frozenset[str]:
     """Every §10 NAMED type name that resolves to MORE THAN ONE DISTINCT
     structure somewhere in ``module`` -- the SAME nominal typedef (e.g. a
     User Event's Variant-typed data field) genuinely carrying a different
@@ -740,17 +648,11 @@ def _lvnet_ambiguous_named_types(module: NetlistModule) -> frozenset[str]:
     VI (``WaveGen.vi``'s ``Event Data.ctl``, whose ``Value`` field resolves
     to ``Gen Action`` at one occurrence and ``Gen Params`` at another).
 
-    The ``types :`` footnote still emits exactly ONE entry per name (§10's
-    decided "flat, one entry per name" rule -- see ``_collect_lvnet_named_
-    types``, which keeps the first-seen occurrence) -- so for one of these
-    names, that single footnote entry is NECESSARILY unfaithful to at
-    least one occurrence. ``netlist_signature``'s strengthened type
-    comparison excludes exactly this set from full structural resolution
-    (falls back to comparing by bare name, same as before this pass, for
-    every terminal typed with one of these names) -- claiming full
-    structural equality for an ambiguous name would be unverifiable from
-    the flat one-entry-per-name text, never fabricated as a round-trip
-    proof it can't actually make.
+    The ``types :`` footnote emits exactly ONE entry per name (§10's "flat, one
+    entry per name" rule -- see ``_collect_lvnet_named_types``, which keeps the
+    first-seen occurrence), so for one of these names that single entry cannot be
+    faithful to every occurrence. ``compare_models`` takes this set and compares
+    such a name by name alone (spec §10.2, "A known lossy corner").
     """
     seen_defs: dict[str, str] = {}
     ambiguous: set[str] = set()
@@ -769,133 +671,6 @@ def _lvnet_ambiguous_named_types(module: NetlistModule) -> frozenset[str]:
             elif prior != def_text:
                 ambiguous.add(name)
     return frozenset(ambiguous)
-
-
-def _lv_type_comparison_shape(
-    lv_type: LVType | None,
-    seen: frozenset[str] = frozenset(),
-    *,
-    full: bool = False,
-    ambiguous: frozenset[str] = frozenset(),
-) -> tuple:
-    """The canonical, comparable projection of one type reference for
-    ``lvnet_parse.netlist_signature``'s STRENGTHENED type check (§10.2's
-    lossless ``types :`` footnotes) -- the MODULE-side half; the PARSED-side
-    counterpart is ``lvnet_parse._parsed_type_ref_shape``, built
-    independently from TEXT but producing the identical tuple shape so the
-    two are directly comparable.
-
-    Below a NAMED enum/ring/cluster (not yet reached, ``full=False``): an
-    array/refnum wrapper still decomposes (``("array", dims, inner)`` /
-    ``("refnum", ref_type, inner, event_name)`` -- this is NOT new depth, it mirrors
-    ``type_descriptor``'s own pre-existing recursion into those two
-    containers); anything else is an opaque ``("leaf", <the SAME
-    ``type_descriptor(expand_named=False)`` string ``_lvnet_type_label``
-    already renders>)`` -- i.e. "compares by its inline structural form as
-    today" for anything with no footnote to rehydrate from.
-
-    The MOMENT a named enum/ring/cluster is reached (top-level, or nested
-    through an array/refnum wrapper) -- UNLESS its name is in ``ambiguous``
-    (``_lvnet_ambiguous_named_types``: the SAME name genuinely resolves to
-    different structures at different occurrences elsewhere in the module,
-    so the single ``types :`` footnote entry can't be trusted for this
-    particular one -- treated as if unnamed, an opaque leaf) -- ``full``
-    flips ``True`` and STAYS true for the rest of that subtree: every
-    enum/cluster reached from there on (named or anonymous) decomposes
-    FULLY -- ordinals, field types -- matching exactly what
-    ``lvnet_type_lossless_def``/``lvnet_type_ref`` render into that
-    type's footnote text (an anonymous nested composite is fully expanded
-    there too, never left opaque, since there's nothing else faithful to
-    show once the wrapper commits to structural detail).
-
-    ``seen`` cycle-guards a genuinely self-referential named type: re-
-    entering an in-progress name renders ``("named", name)`` instead of
-    recursing again -- both sides apply the identical rule, so a real cycle
-    still compares equal rather than diverging or infinite-looping.
-    """
-    if lv_type is None:
-        return ("leaf", "?")
-    if lv_type.kind == LVTypeKind.ARRAY:
-        dims = lv_type.dimensions or 1
-        return (
-            "array",
-            dims,
-            _lv_type_comparison_shape(
-                lv_type.element_type, seen, full=full, ambiguous=ambiguous
-            ),
-        )
-    if (
-        lv_type.kind == LVTypeKind.PRIMITIVE
-        and lv_type.underlying_type == "Refnum"
-        and lv_type.classname is None
-        and refnum_kind_words(lv_type.ref_type, lv_type.server_class) is not None
-        and lv_type.element_type is not None
-    ):
-        return (
-            "refnum",
-            refnum_kind_words(lv_type.ref_type, lv_type.server_class),
-            _lv_type_comparison_shape(
-                lv_type.element_type, seen, full=full, ambiguous=ambiguous
-            ),
-            lv_type.user_event_name or None,
-        )
-
-    name = lvnet_named_stem(lv_type)
-    if name is not None and name in ambiguous:
-        # Ambiguous named type: ``_lvnet_type_inline``/``lvnet_type_ref``
-        # still render it by its bare NAME (a leaf), and ``_parsed_type_ref_
-        # shape`` skips ``types_dict`` for an ambiguous name (also a leaf by
-        # name). So it must compare as ``("leaf", name)`` -- NEVER descend
-        # structurally, even though it has fields (that is exactly the
-        # unfaithful-flat-footnote case the ambiguous set exists to exclude).
-        return ("leaf", name)
-    if name is not None:
-        if name in seen:
-            return ("named", name)
-        seen = seen | {name}
-        full = True
-    elif not full:
-        # Anonymous. A non-error cluster/enum/ring with real content now
-        # expands INLINE (``_lvnet_type_inline``), so it is text-recoverable
-        # and must decompose structurally here too -- else the module shape
-        # would leaf while ``_parsed_type_ref_shape`` decomposes the same
-        # ``Cluster{...}``/``Enum{...}`` text, a FALSE round-trip mismatch.
-        # Everything else anonymous -- a scalar, an error cluster
-        # (``"Error"``), an empty/unresolved composite, a class -- stays an
-        # opaque leaf, exactly as ``_lvnet_type_inline`` leaves it.
-        expands = (
-            lv_type.kind in (LVTypeKind.ENUM, LVTypeKind.RING) and bool(lv_type.values)
-        ) or (
-            lv_type.kind in (LVTypeKind.CLUSTER, LVTypeKind.TYPEDEF_REF)
-            and bool(lv_type.fields)
-            and not _is_error_cluster(lv_type)
-        )
-        if not expands:
-            return ("leaf", lv_type.type_descriptor(expand_named=False))
-
-    if lv_type.kind in (LVTypeKind.ENUM, LVTypeKind.RING):
-        members = tuple((n, ev.value) for n, ev in (lv_type.values or {}).items())
-        return ("enum" if lv_type.kind == LVTypeKind.ENUM else "ring", members)
-    if lv_type.kind in (LVTypeKind.CLUSTER, LVTypeKind.TYPEDEF_REF):
-        if lv_type.fields:
-            fields = tuple(
-                (
-                    f.name,
-                    _lv_type_comparison_shape(
-                        f.type, seen, full=True, ambiguous=ambiguous
-                    ),
-                )
-                for f in lv_type.fields
-            )
-            return ("cluster", fields)
-        return ("cluster", None)
-    # PRIMITIVE / CLASS reached while full=True (e.g. a named cluster's own
-    # field typed as a scalar or a class) -- still just its own faithful
-    # label, the SAME as ``_lvnet_type_label`` already renders. A scalar
-    # typedef compares by what its footnote entry defines it as.
-    if lv_type.is_named_scalar():
-        return ("leaf", lv_type.scalar_descriptor())
-    return ("leaf", lv_type.type_descriptor(expand_named=False))
 
 
 def _lvnet_handle_base(name: str) -> str:

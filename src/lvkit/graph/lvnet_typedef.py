@@ -25,12 +25,11 @@ from .lvnet_grammar import (
     _TYPE_KEYWORD,
     _TYPEDEF_KEYWORD,
 )
+from .lvnet_named_types import iter_named_subtypes, lvnet_named_stem
 from .netlist_models import DependencyKind, NetlistDependency
 from .render_lvnet import (
-    iter_named_subtypes,
     lvnet_literal_token,
     lvnet_name_token,
-    lvnet_named_stem,
     lvnet_type_lossless_def,
     lvnet_type_ref,
     render_lvnet_named_types,

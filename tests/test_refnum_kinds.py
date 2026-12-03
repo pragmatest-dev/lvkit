@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import pytest
 
-from lvkit.graph.lvnet_parse import _parsed_type_ref_shape
 from lvkit.graph.lvnet_reconstruct import _reconstruct_type_ref
 from lvkit.graph.render_lvnet import _lvnet_type_inline, lvnet_type_ref
 from lvkit.models import LVType, LVTypeKind
@@ -148,10 +147,9 @@ def test_every_row_reads_back_to_the_same_type(
         assert rebuilt.server_class == server_class
         assert (rebuilt.element_type is not None) == (element is not None)
         assert lvnet_type_ref(rebuilt) == lvnet_type_ref(original)
-        shape = _parsed_type_ref_shape(text, {})
-        if element is not None:
-            assert shape[0] == "refnum"
-            assert shape[1] == refnum_kind_words(binary, server_class)
+        assert refnum_kind_words(
+            rebuilt.ref_type, rebuilt.server_class
+        ) == refnum_kind_words(binary, server_class)
 
 
 def test_unknown_kind_words_read_back_unchanged() -> None:

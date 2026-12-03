@@ -28,7 +28,6 @@ from lvkit.graph.describe import describe_vi
 from lvkit.graph.lvnet_parse import (
     LvnetParseError,
     SharedVariableComponent,
-    netlist_signature,
     parse_lvnet,
     split_shared_variable_component,
 )
@@ -54,9 +53,9 @@ from lvkit.pipeline import create_import_resolver
 from lvkit.timestamp_value import EPOCH_1904
 from tests.helpers import write_support_modules
 
+from .lvnet_lossless import assert_lossless
 from .test_link_table import build_hpvl_record
 from .test_lvnet_identity import _assert_graph_identity
-from .test_lvnet_roundtrip import _first_mismatch
 
 SV_SAMPLE = Path(__file__).parent / "corpus" / "issues" / "149" / "SV Sample.vi"
 SV_NETWORK_SAMPLE = SV_SAMPLE.parent / "network" / "SV Sample.vi"
@@ -193,9 +192,8 @@ def test_lvnet_names_the_library_and_lists_it_under_uses() -> None:
 
 
 def _assert_strict_round_trip(text: str, module: NetlistModule) -> None:
-    parsed = parse_lvnet(text)
-    assert _first_mismatch(netlist_signature(module), netlist_signature(parsed)) is None
-    rebuilt = reconstruct_module(parsed)
+    rebuilt = reconstruct_module(parse_lvnet(text))
+    assert_lossless(module, rebuilt, "SV Sample.vi")
     _assert_graph_identity(module, rebuilt, "SV Sample.vi")
     assert render_lvnet(rebuilt, display_name="SV Sample.vi", verbose=True) == text
 

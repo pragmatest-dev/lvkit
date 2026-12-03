@@ -6,13 +6,16 @@ from __future__ import annotations
 
 from lvkit.graph.netlist_compare import compare_models, unexplained
 from lvkit.graph.netlist_models import NetlistModule
+from lvkit.graph.render_lvnet import lvnet_ambiguous_named_types
 
 
 def assert_lossless(
     original: NetlistModule, rebuilt: NetlistModule, vi_label: str
 ) -> None:
     """Fail listing every difference no rule in ``FIELD_RULES`` explains."""
-    errors = unexplained(compare_models(original, rebuilt))
+    errors = unexplained(
+        compare_models(original, rebuilt, lvnet_ambiguous_named_types(original))
+    )
     assert not errors, (
         f"lvnet round-trip found {len(errors)} unexplained field mismatch(es) "
         f"for {vi_label!r}:\n"

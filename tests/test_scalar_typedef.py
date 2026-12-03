@@ -8,7 +8,7 @@ import json
 
 from lvkit.codegen.builder import build_module
 from lvkit.codegen.import_resolver import ImportResolver, NameImport
-from lvkit.graph.lvnet_parse import netlist_signature, parse_lvnet
+from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.models import VIContext, Wire
 from lvkit.graph.netlist import render_lvnet
@@ -23,6 +23,7 @@ from lvkit.graph.netlist_models import (
 )
 from lvkit.models import ClusterField, EnumValue, FPTerminal, LVType, LVTypeKind
 from tests.helpers import build_graph, exec_generated, without_panel_attributes
+from tests.lvnet_lossless import assert_lossless
 from tests.test_lvnet_identity import _assert_graph_identity
 
 U32 = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumUInt32")
@@ -122,12 +123,11 @@ def test_plain_u32_has_no_footnote() -> None:
 def test_lvnet_round_trips_by_bytes_and_graph_identity() -> None:
     module = _module(COLOR)
     text = render_lvnet(module, display_name="Check Color.vi", verbose=True)
-    parsed = parse_lvnet(text)
-    rebuilt = reconstruct_module(parsed)
+    rebuilt = reconstruct_module(parse_lvnet(text))
     again = render_lvnet(rebuilt, display_name="Check Color.vi", verbose=True)
     assert again == text
     _assert_graph_identity(module, rebuilt, "Check Color.vi")
-    assert netlist_signature(module) == netlist_signature(parsed)
+    assert_lossless(module, rebuilt, "Check Color.vi")
 
 
 def test_json_carries_the_typedef_name() -> None:

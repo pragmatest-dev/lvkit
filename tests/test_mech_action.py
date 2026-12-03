@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 from lvkit.codegen.gaps import Gap
-from lvkit.graph.lvnet_parse import ParsedLvnet, netlist_signature, parse_lvnet
+from lvkit.graph.lvnet_parse import ParsedLvnet, parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.models import GraphNode, VIContext
 from lvkit.graph.netlist import render_lvnet
@@ -27,6 +27,7 @@ from tests.error_diagrams import (
 )
 from tests.error_diagrams import Project as XmlProject
 from tests.error_diagrams import project as xml_project  # noqa: F401
+from tests.lvnet_lossless import assert_lossless
 from tests.panel_diagrams import value_property
 from tests.test_control_references import REFNUM, property_node
 from tests.test_front_panel_reference import ERROR
@@ -135,7 +136,7 @@ def test_json_and_lvnet_carry_the_action_and_the_round_trip_keeps_it(
     }
     rebuilt = reconstruct_module(parsed)
     assert render_lvnet(rebuilt, display_name=NAME, verbose=True) == views.lvnet
-    assert netlist_signature(rebuilt) == netlist_signature(parsed)
+    assert_lossless(views.module, rebuilt, NAME)
 
 
 def test_a_read_of_the_vis_own_boolean_gives_its_action(

@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from ..models import ClusterField, EnumValue, LVType
+from .lvnet_named_types import lvnet_named_stem
 from .netlist_models import (
     BoundaryOutput,
     ConnectorPaneTerminal,
@@ -418,13 +419,21 @@ class FieldMismatch:
 
 
 def compare_models(
-    original: NetlistModule, rebuilt: NetlistModule
+    original: NetlistModule,
+    rebuilt: NetlistModule,
+    ambiguous_named_types: frozenset[str] = frozenset(),
 ) -> list[FieldMismatch]:
     """Every field that differs between ``original`` and ``rebuilt``, in walk order
     (dataclass field order, list index, sorted dict keys). A field the table marks
-    not carried or derived is not compared."""
+    not carried or derived is not compared.
+
+    A type whose name is in ``ambiguous_named_types`` (the names
+    ``render_lvnet.lvnet_ambiguous_named_types`` finds in ``original``: one name
+    carrying more than one structure, which the one-entry-per-name ``types :``
+    footnote cannot hold, spec §10.2 "A known lossy corner") is compared by name
+    alone."""
     found: list[FieldMismatch] = []
-    _walk(original, rebuilt, "module", NetlistModule, "", found)
+    _walk(original, rebuilt, "module", NetlistModule, "", found, ambiguous_named_types)
     return found
 
 
@@ -457,10 +466,18 @@ def _walk(
     owner: type,
     field: str,
     found: list[FieldMismatch],
+    ambiguous: frozenset[str],
 ) -> None:
     if type(a) is not type(b):
         _note(found, path, owner, field, "type", a, b)
         return
+    if isinstance(a, LVType):
+        assert isinstance(b, LVType)
+        name = lvnet_named_stem(a)
+        if name is not None and name in ambiguous:
+            if lvnet_named_stem(b) != name:
+                _note(found, path, owner, field, "value", name, lvnet_named_stem(b))
+            return
     if dataclasses.is_dataclass(a) and not isinstance(a, type):
         cls = type(a)
         for f in dataclasses.fields(a):
@@ -474,6 +491,7 @@ def _walk(
                 cls,
                 f.name,
                 found,
+                ambiguous,
             )
         return
     if isinstance(a, list | tuple):
@@ -482,7 +500,7 @@ def _walk(
             _note(found, path, owner, field, "length", len(a), len(b))
             return
         for i, (x, y) in enumerate(zip(a, b, strict=True)):
-            _walk(x, y, f"{path}[{i}]", owner, field, found)
+            _walk(x, y, f"{path}[{i}]", owner, field, found, ambiguous)
         return
     if isinstance(a, dict):
         assert isinstance(b, dict)
@@ -491,7 +509,7 @@ def _walk(
             _note(found, path, owner, field, "keys", keys_a, keys_b)
             return
         for key in sorted(a, key=str):
-            _walk(a[key], b[key], f"{path}[{key!r}]", owner, field, found)
+            _walk(a[key], b[key], f"{path}[{key!r}]", owner, field, found, ambiguous)
         return
     if isinstance(a, float) and math.isnan(a) and isinstance(b, float):
         if not math.isnan(b):

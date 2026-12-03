@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from lvkit.graph.border_kind import BorderKind
-from lvkit.graph.lvnet_parse import netlist_signature, parse_lvnet
+from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import (
     InPlaceBorderDrive,
@@ -29,6 +29,7 @@ from lvkit.graph.netlist import (
 )
 from lvkit.graph.netlist_models import NodeTerminal, StructureTerminal
 from lvkit.graph.render_lvnet import render_lvnet
+from tests.lvnet_lossless import assert_lossless
 from tests.test_lvnet_identity import _assert_graph_identity, _load
 
 _DCAF_ROOT = Path(".lvkit/cache/samples/DCAF-DAQModule")
@@ -75,9 +76,8 @@ def test_both_faces_render_as_structure_scoped_nets() -> None:
 def test_both_faces_round_trip_with_graph_identity() -> None:
     module = _module()
     text = render_lvnet(module, display_name="Synthetic.vi", verbose=True)
-    parsed = parse_lvnet(text)
-    assert netlist_signature(module) == netlist_signature(parsed)
-    reconstructed = reconstruct_module(parsed)
+    reconstructed = reconstruct_module(parse_lvnet(text))
+    assert_lossless(module, reconstructed, "Synthetic.vi")
     _assert_graph_identity(module, reconstructed, "Synthetic.vi")
     rerendered = render_lvnet(reconstructed, display_name="Synthetic.vi", verbose=True)
     assert rerendered == text

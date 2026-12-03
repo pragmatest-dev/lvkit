@@ -32,6 +32,7 @@ from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.describe import describe_vi
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from lvkit.graph.netlist_json import netlist_to_dict
+from lvkit.graph.netlist_models import NetlistModule
 from lvkit.load_mode import LoadMode
 from lvkit.pipeline import generate_python
 from tests.case_structure_fixture import FrameSpec, _selector_xml
@@ -1015,6 +1016,7 @@ class ErrorViews:
     terse: str
     describe: str
     json: dict
+    module: NetlistModule
 
     def describe_body(self) -> str:
         """Describe without its first line, which names the XML file."""
@@ -1106,6 +1108,7 @@ class Project:
             render_lvnet(module, display_name=name),
             describe_vi(graph, key),
             netlist_to_dict(module, verbose=True),
+            module,
         )
 
     def generate(

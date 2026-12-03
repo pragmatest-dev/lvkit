@@ -6,9 +6,8 @@ The strongest losslessness gate (Element 4): for a real corpus VI, with
     render_lvnet(reconstruct_module(parse_lvnet(T)), verbose=True) == T
 
 i.e. the verbose text alone is enough to rebuild a RENDER-EQUIVALENT
-``NetlistModule`` -- byte-identical re-render, not just a matching
-``netlist_signature`` projection (the existing, weaker round-trip gate in
-``test_lvnet_roundtrip.py``, kept unchanged and still green alongside this).
+``NetlistModule`` -- byte-identical re-render, alongside the field-by-field
+comparison of ``test_lvnet_roundtrip.py``.
 
 A failure here is the informative signal this element exists to produce: a
 precise byte diff plus which construct/VI it came from, never patched over

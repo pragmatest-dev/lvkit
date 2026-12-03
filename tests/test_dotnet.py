@@ -19,7 +19,7 @@ import pytest
 from lvkit.dotnet_types import DotNetAssembly, DotNetType, DotNetTypeError
 from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.describe import describe_vi
-from lvkit.graph.lvnet_parse import netlist_signature, parse_lvnet
+from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.models import PrimitiveNode, VINode
 from lvkit.graph.netlist import NetlistModule, build_netlist_from_graph, render_lvnet
@@ -39,8 +39,8 @@ from lvkit.parser.models import ParsedTerminalInfo, ParsedType
 from lvkit.parser.vi import _process_element_terminals
 
 from .helpers import register_nodes
+from .lvnet_lossless import assert_lossless
 from .test_link_table import V12, V20, V86, _pth0
-from .test_lvnet_roundtrip import _first_mismatch
 
 SV_SAMPLE = Path(__file__).parent / "corpus" / "issues" / "149" / "SV Sample.vi"
 
@@ -487,8 +487,7 @@ def test_lvnet_lists_the_assembly_under_uses_and_round_trips(
     assert "MccDaq.ErrorInfo" in text
     rebuilt: NetlistModule = reconstruct_module(parse_lvnet(text))
     assert render_lvnet(rebuilt, display_name="SV Sample.vi", verbose=True) == text
-    mismatch = _first_mismatch(netlist_signature(module), netlist_signature(rebuilt))
-    assert mismatch is None
+    assert_lossless(module, rebuilt, "SV Sample.vi")
 
 
 def test_an_unreadable_terminal_type_is_reported_with_the_unreadable_assemblies(
@@ -549,8 +548,7 @@ def test_an_unreadable_record_is_reported_in_every_view(
     rebuilt = reconstruct_module(parse_lvnet(text))
     assert [d.unreadable for d in rebuilt.dependencies if d.unreadable] == [reason]
     assert render_lvnet(rebuilt, display_name="SV Sample.vi", verbose=True) == text
-    mismatch = _first_mismatch(netlist_signature(module), netlist_signature(rebuilt))
-    assert mismatch is None
+    assert_lossless(module, rebuilt, "SV Sample.vi")
 
 
 def test_a_decoded_record_in_the_main_xml_is_read(tmp_path: Path) -> None:

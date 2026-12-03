@@ -13,7 +13,8 @@ import pytest
 from lvkit import embedded_instances
 from lvkit.graph import InMemoryVIGraph, load_vi_by_path
 from lvkit.graph.describe import describe_vi
-from lvkit.graph.lvnet_parse import netlist_signature, parse_lvnet
+from lvkit.graph.lvnet_parse import parse_lvnet
+from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.models import DisableStructureNode, VINode
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from lvkit.graph.render_lvnet import lvnet_type_lossless_def
@@ -22,6 +23,7 @@ from lvkit.models import LVTypeKind, TerminalDirection
 from lvkit.pipeline import generate_python
 from lvkit.run_report import ProblemKind
 from tests.corpus_graphs import OPENG_USERLIB, load_corpus_vi
+from tests.lvnet_lossless import assert_lossless
 
 pytestmark = pytest.mark.needs_samples
 
@@ -316,7 +318,9 @@ def test_footnote_names_the_typedefs_own_definition_and_reads_back() -> None:
     assert (
         "    Connection with Session = " + lvnet_type_lossless_def(definition)
     ) in text.splitlines()
-    assert netlist_signature(parse_lvnet(text)) == netlist_signature(module)
+    assert_lossless(
+        module, reconstruct_module(parse_lvnet(text)), "saved instances"
+    )
 
 
 _RESERVATION = (

@@ -14,7 +14,7 @@ import pytest
 
 from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.describe import describe_vi
-from lvkit.graph.lvnet_parse import netlist_signature, parse_lvnet
+from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.models import FormulaNode
 from lvkit.graph.netlist import build_netlist_from_graph, netlist_to_dict
@@ -24,6 +24,7 @@ from lvkit.parser.expression_text import read_text_record
 from lvkit.parser.node_types import ExpressionNode
 from lvkit.parser.vi import parse_vi
 from lvkit.render import render_vi
+from tests.lvnet_lossless import assert_lossless
 from tests.native_vi import (
     Generated,
     array,
@@ -208,9 +209,9 @@ def _body_lines(text: str) -> str:
 
 
 def _assert_round_trips(module, text: str, verbose: bool) -> None:
-    parsed = parse_lvnet(text)
-    assert netlist_signature(parsed) == netlist_signature(module)
-    assert render_lvnet(reconstruct_module(parsed), verbose=verbose) == text
+    rebuilt = reconstruct_module(parse_lvnet(text))
+    assert_lossless(module, rebuilt, "expression node")
+    assert render_lvnet(rebuilt, verbose=verbose) == text
 
 
 @pytest.mark.parametrize("verbose", [False, True])

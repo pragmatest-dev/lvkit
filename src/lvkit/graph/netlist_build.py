@@ -61,6 +61,7 @@ from .border_kind import BorderKind
 from .core import _OPERATION_KINDS, _graph_node_to_op_kind, _node_order_key, uid_of
 from .dependency_path import dependency_path
 from .interface_order import ordered_interface, requirement_state
+from .lvnet_named_types import lvnet_named_stem
 from .lvnet_scalar import (
     string_text_of_literal,
 )
@@ -163,11 +164,7 @@ from .op_walk import (
 from .operations import frame_key
 from .queries import ClassContext, collect_class_context
 from .reference_target import is_reference_constant, reference_target
-from .render_lvnet import (
-    _lvnet_const_value_str,
-    lvnet_literal_token,
-    lvnet_named_stem,
-)
+from .render_lvnet import _lvnet_const_value_str, lvnet_literal_token
 from .saved_copy_dependencies import copy_type_specializations, saved_copy_calls
 from .shift_registers import pair_by_position
 from .type_default_value import holds_default_value
@@ -2706,8 +2703,8 @@ def build_netlist_from_graph(graph: InMemoryVIGraph, vi_name: str) -> NetlistMod
     # On-pane terminals first (unchanged order/identity -- `@<index>` rows),
     # THEN every off-pane front-panel control/indicator (`is_public=False`,
     # no connector-pane slot -- `VIContext.off_pane_inputs`/`off_pane_outputs`),
-    # inputs before outputs in both groups. `boundary_signature`/`reconstruct_module`
-    # (lvnet_parse.py/lvnet_reconstruct.py) both key "is this on-pane?" off
+    # inputs before outputs in both groups. `reconstruct_module`
+    # (lvnet_reconstruct.py) keys "is this on-pane?" off
     # `ConnectorPaneTerminal.index is None`, so ordering here only affects
     # display, never round-trip identity.
     connector_pane = ConnectorPane(

@@ -17,7 +17,7 @@ from lvkit.codegen.builder import build_module
 from lvkit.graph import load_vi_by_path
 from lvkit.graph.core import InMemoryVIGraph
 from lvkit.graph.describe import describe_vi
-from lvkit.graph.lvnet_parse import netlist_signature, parse_lvnet
+from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import LvnetReconstructError, reconstruct_module
 from lvkit.graph.models import VIContext
 from lvkit.graph.netlist import (
@@ -39,6 +39,7 @@ from lvkit.models import ClusterField, FPTerminal, LVType, LVTypeKind
 from lvkit.parser.models import ParsedWiringRule
 from lvkit.pipeline import create_import_resolver
 from tests.helpers import GENERATED_PACKAGE, exec_module, install_generated_package
+from tests.lvnet_lossless import assert_lossless
 from tests.test_lvnet_identity import _assert_graph_identity
 
 _ISSUES = Path(__file__).resolve().parent / "corpus" / "issues"
@@ -524,8 +525,7 @@ def test_corpus_vi_with_delimiter_labels_round_trips(vi: Path, root: Path) -> No
     graph, key = load_vi_by_path(vi, LoadMode.MINIMAL, layout=False)
     module = build_netlist_from_graph(graph, key)
     text = render_lvnet(module, display_name=vi.name, verbose=True)
-    parsed = parse_lvnet(text)
-    assert netlist_signature(module) == netlist_signature(parsed)
-    rebuilt = reconstruct_module(parsed)
+    rebuilt = reconstruct_module(parse_lvnet(text))
+    assert_lossless(module, rebuilt, vi.name)
     assert render_lvnet(rebuilt, display_name=vi.name, verbose=True) == text
     _assert_graph_identity(module, rebuilt, vi.name)

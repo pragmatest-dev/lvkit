@@ -12,7 +12,7 @@ import pytest
 from lvkit.graph import load_vi_by_path
 from lvkit.graph.describe import _shown_caption, describe_vi
 from lvkit.graph.diff import diff_to_dict
-from lvkit.graph.lvnet_parse import ParsedLvnet, netlist_signature, parse_lvnet
+from lvkit.graph.lvnet_parse import ParsedLvnet, parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from lvkit.graph.netlist_json import netlist_to_dict
@@ -26,6 +26,7 @@ from lvkit.graph.netlist_models import (
 )
 from lvkit.load_mode import LoadMode
 from lvkit.models import FPTerminal, LVType, LVTypeKind
+from tests.lvnet_lossless import assert_lossless
 from tests.test_lvnet_identity import _assert_graph_identity
 
 _SAMPLES = Path(".lvkit/cache/samples")
@@ -111,7 +112,7 @@ def test_caption_round_trips_by_bytes_and_identity(caption: str, visible: bool) 
     rebuilt = reconstruct_module(parsed)
     assert render_lvnet(rebuilt, display_name="Synthetic.vi", verbose=True) == text
     _assert_graph_identity(module, rebuilt, "Synthetic.vi")
-    assert netlist_signature(module) == netlist_signature(parsed)
+    assert_lossless(module, rebuilt, "Synthetic.vi")
     boundary = parsed.boundary[0]
     assert boundary.caption == caption
     assert boundary.caption_visible is visible

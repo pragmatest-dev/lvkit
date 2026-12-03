@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from lvkit.graph.lvnet_parse import ParsedLvnet, netlist_signature, parse_lvnet
+from lvkit.graph.lvnet_parse import ParsedLvnet, parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import render_lvnet
 from lvkit.models import FPTerminal
@@ -21,6 +21,7 @@ from tests.error_diagrams import (
     project,  # noqa: F401
 )
 from tests.live_io_recorder import Recorder
+from tests.lvnet_lossless import assert_lossless
 from tests.panel_diagrams import value_property
 
 NAME = "Prop.vi"
@@ -254,4 +255,4 @@ def test_lvnet_writes_the_start_state_and_the_round_trip_keeps_it(
     }
     rebuilt = reconstruct_module(parsed)
     assert render_lvnet(rebuilt, display_name=NAME, verbose=True) == views.lvnet
-    assert netlist_signature(rebuilt) == netlist_signature(parsed)
+    assert_lossless(views.module, rebuilt, NAME)

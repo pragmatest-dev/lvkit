@@ -16,7 +16,7 @@ from pathlib import Path
 from lvkit.codegen.builder import build_module
 from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.describe import describe_vi
-from lvkit.graph.lvnet_parse import netlist_signature, parse_lvnet
+from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.models import SequenceNode
 from lvkit.graph.netlist import NetlistScope, build_netlist_from_graph
@@ -26,6 +26,7 @@ from lvkit.graph.render_lvnet import render_lvnet
 from lvkit.models import SequenceLocal
 from lvkit.parser.nodes.sequence import extract_flat_sequences
 from tests.helpers import exec_generated
+from tests.lvnet_lossless import assert_lossless
 
 # Terminal uids of the one sequence local (uid 5046), one per frame.
 _WRITE_TERM = "5055"
@@ -233,9 +234,11 @@ def test_lvnet_names_the_local_and_round_trips(tmp_path: Path) -> None:
     assert "sequence_100::local0 = " in text
     assert "case sequence_100::local0" in text
     assert text.index("sequence_100::local0 = ") < text.index("frame [1]")
-    parsed = parse_lvnet(text)
-    assert netlist_signature(parsed) == netlist_signature(module)
-    assert render_lvnet(reconstruct_module(parsed)) == text
+    assert render_lvnet(reconstruct_module(parse_lvnet(text))) == text
+    verbose = render_lvnet(module, verbose=True)
+    rebuilt = reconstruct_module(parse_lvnet(verbose))
+    assert_lossless(module, rebuilt, "sequence locals")
+    assert render_lvnet(rebuilt, verbose=True) == verbose
 
 
 def test_describe_names_the_sequence_local(tmp_path: Path) -> None:
@@ -289,9 +292,11 @@ def _assert_unreadable_everywhere(
     text = render_lvnet(module)
     assert '= (sequence local unreadable "' in text
     assert reason_part in text
-    parsed = parse_lvnet(text)
-    assert netlist_signature(parsed) == netlist_signature(module)
-    assert render_lvnet(reconstruct_module(parsed)) == text
+    assert render_lvnet(reconstruct_module(parse_lvnet(text))) == text
+    verbose = render_lvnet(module, verbose=True)
+    rebuilt = reconstruct_module(parse_lvnet(verbose))
+    assert_lossless(module, rebuilt, "sequence locals")
+    assert render_lvnet(rebuilt, verbose=True) == verbose
 
     scope = next(
         item

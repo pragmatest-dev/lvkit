@@ -4,10 +4,10 @@ See ``docs/_internal/design/netlist-language.md`` §2 (skeleton), §3 (the
 terminal-line grammar), §4 (the ``=`` binding operator; §4.1 ``; default``),
 §5 (the ``wiring_rule`` keyword), §7 (nodes), §8 (structures), §9 (handles
 and references) for the
-grammar this parses against. The losslessness gate for the whole lvnet
-surface is ``parse_lvnet(render_lvnet(module, verbose=True))`` reproducing
-``module``'s semantic content -- ``boundary_signature``/``netlist_signature``
-are the comparable projections that gate compares.
+grammar this parses against. The losslessness check for the whole lvnet
+surface is ``reconstruct_module(parse_lvnet(render_lvnet(module,
+verbose=True)))`` compared with ``module`` field by field
+(``netlist_compare.compare_models``).
 
 Increment 1 built the harness on the boundary block only. Increment 2 grew it
 to the BODY: node declarations, their terminal lines, net references, and the
@@ -40,18 +40,10 @@ silent best-effort fallback.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, NamedTuple
+from typing import NamedTuple
 
-from ..models import DisableStructureKind, LVType, ScalarValue
-from .lvnet_drives import (
-    frame_drives,
-    is_dead_slot,
-    loop_condition_drives,
-    loop_count_drives,
-    structure_input_drives,
-)
 from .lvnet_grammar import (
     _BLOCK_DIAGRAM_HEADER_LINE,
     _FRONT_PANEL_HEADER_LINE,
@@ -59,15 +51,12 @@ from .lvnet_grammar import (
     _LVNET_BLOCK_OPEN,
     _LVNET_CAPTION_HIDDEN_KEYWORD,
     _LVNET_CAPTION_KEYWORD,
-    _LVNET_CLUSTER_OPEN,
     _LVNET_DEFAULT_KEYWORD,
     _LVNET_DEP_FOUND_OPEN,
     _LVNET_DEP_MISSING,
     _LVNET_DEP_PATH_SEP,
     _LVNET_DEP_TYPE_SPEC_RE,
-    _LVNET_DISABLE_KEYWORD,
     _LVNET_DRIVER_OP,
-    _LVNET_ENUM_OPEN,
     _LVNET_INDENT_WIDTH,
     _LVNET_INPLACE_SCOPE_KEYWORD,
     _LVNET_INSTANCE_KEYWORDS,
@@ -79,7 +68,6 @@ from .lvnet_grammar import (
     _LVNET_READ_KEYWORD,
     _LVNET_REFERENCE_KEYWORD,
     _LVNET_REFERENCE_TARGET_WORDS,
-    _LVNET_RING_OPEN,
     _LVNET_SCOPE_ID_PREFIX,
     _LVNET_SCRIPT_KEYWORDS,
     _LVNET_STARTS_ENABLE_WORDS,
@@ -94,7 +82,6 @@ from .lvnet_grammar import (
     _TYPES_HEADER_LINE,
     _USES_HEADER_LINE,
     LVNET_SETTINGS_BY_KEYWORD,
-    _lvnet_tunnel_mode_word,
     split_id_suffix,
 )
 from .lvnet_quoted import (
@@ -103,24 +90,9 @@ from .lvnet_quoted import (
     split_top_level_commas,
     unescape_lvnet_string,
 )
-from .lvnet_scalar import lvnet_literal_token, lvnet_value_token
 from .lvnet_settings import read_header_settings, settings_absent
 from .netlist import (
-    ConnectorPaneTerminal,
-    DefaultValue,
     DependencyKind,
-    EtaMerge,
-    InPlaceBorderDrive,
-    MuMerge,
-    NetlistConstant,
-    NetlistControlRead,
-    NetlistFeedback,
-    NetlistIndicatorDrive,
-    NetlistInstance,
-    NetlistInstanceKind,
-    NetlistItem,
-    NetlistModule,
-    NetlistScope,
 )
 from .netlist_models import (
     CaseSettings,
@@ -135,25 +107,6 @@ from .netlist_models import (
     ShiftRegisterSettings,
     TypeSpecialization,
     WhileLoopSettings,
-)
-from .netref_text import node_terminal_name
-from .render_lvnet import (
-    _assign_lvnet_handles,
-    _lv_type_comparison_shape,
-    _lvnet_ambiguous_named_types,
-    _lvnet_case_header,
-    _lvnet_component,
-    _lvnet_loop_keyword,
-    _lvnet_requirement_trailing,
-    _LvnetHandles,
-    _render_lvnet_source,
-    _tunnel_type_label,
-    lvnet_item_suffix,
-    lvnet_reference_target_token,
-    lvnet_source_text,
-    lvnet_unwired_trailing,
-    pane_default_is_written,
-    structure_tunnel_declarations,
 )
 from .selector_text import RANGE_SEPARATOR, StringRangeText
 
@@ -228,17 +181,6 @@ _INPLACE_SCOPE_HEADER = f"{_LVNET_INPLACE_SCOPE_KEYWORD}{_LVNET_BLOCK_OPEN}"
 # directly, never a second hand-spelled copy.
 
 
-class LvnetUnsupportedConstructError(NotImplementedError):
-    """Raised by the MODULE-side ``netlist_signature`` builder if it ever
-    meets a ``NetlistScope.kind`` outside the closed set §8 defines (case/
-    for/while/sequence/disabled/event) -- kept symmetric with
-    ``LvnetParseError`` so a VI exercising a genuinely new construct fails
-    LOUDLY on whichever side reaches it first, never silently by producing a
-    signature the other side can't match. Unreachable for any construct this
-    module currently builds a ``NetlistScope`` for.
-    """
-
-
 def _collapse_padding(text: str) -> str:
     """``text`` with each run of spaces outside a quoted name or literal made
     one space and the ends stripped: the column-alignment padding goes, and a
@@ -265,7 +207,7 @@ def _validate_if_quoted(value: str, line_no: int) -> None:
     """A driver/default/constant VALUE token that (now, md §2.2/§10.3) looks
     like a quoted lvnet string literal must actually BE one, end to end --
     catches a truncated or malformed escape at parse time (loudly) instead
-    of it silently surviving as opaque text into ``netlist_signature``.
+    of it silently surviving as opaque text into the rebuilt model.
     Every OTHER token shape (a net identifier, ``True``/``False``, a bare
     number) is untouched -- this only fires when the value's own first
     character is a literal-string open quote.
@@ -312,8 +254,7 @@ class ParsedBoundaryTerminal:
     ``_parse_front_panel_block`` doesn't otherwise distinguish an on-pane
     row from an off-pane one -- both are just
     ``in``/``out`` lines at the same indent -- so this ``index`` field IS
-    the on-pane/off-pane discriminator downstream (``boundary_signature``/
-    ``reconstruct_module``).
+    the on-pane/off-pane discriminator downstream (``reconstruct_module``).
     """
 
     name: str
@@ -938,11 +879,9 @@ class ParsedLvnet:
     unknown pattern, or no ``front-panel :`` section at all).
 
     ``types`` maps each NAMED type to its ``ParsedTypeDef`` (the structural
-    ``def_text`` plus the optional ``; ./path``) -- ``netlist_signature``'s
-    strengthened type comparison resolves a bare by-name type reference
-    through this dict (``_parsed_type_ref_shape``), recursively, to compare
-    full structure against the module side instead of by-name-vs-by-name;
-    ``reconstruct_module`` also reads each entry's ``path``.
+    ``def_text`` plus the optional ``; ./path``) -- ``reconstruct_module``
+    resolves a bare by-name type reference through this dict and reads each
+    entry's ``path``.
     """
 
     vi_name: str
@@ -1870,8 +1809,7 @@ def _parse_disabled_scope(
     """``diagram-disable :`` / ``conditional-disable :`` / ``type-
     specialization :`` (§8), matching ``_render_lvnet_disabled_scope``
     exactly -- ``kind`` is the exact header word (minus its trailing
-    ``" :"``), so ``netlist_signature`` compares it directly against
-    ``_LVNET_DISABLE_KEYWORD[scope.disable_kind]`` with no extra mapping."""
+    ``" :"``), the same word as ``_LVNET_DISABLE_KEYWORD[scope.disable_kind]``."""
     kind = content[: -len(_LVNET_BLOCK_OPEN)]
     declared, inputs, frames = _parse_labeled_frames(
         cursor, indent + _LVNET_INDENT_WIDTH, indent + _LVNET_INDENT_WIDTH * 2
@@ -2457,21 +2395,6 @@ def parse_lvnet(text: str) -> ParsedLvnet:
     )
 
 
-# ============================================================
-# Signatures -- the canonical, comparable projections
-# ============================================================
-
-# The comparable projection of ONE type reference in a signature tuple --
-# either a plain ``("leaf", <label string>)`` (unchanged, string-equality
-# comparison) or a decomposed structural shape once a §10 NAMED type is
-# reached (``("enum", members)`` / ``("cluster", fields)`` / ``("array",
-# dims, inner)`` / ``("refnum", ref_type, inner, event_name)`` / ``("named", name)`` on
-# a cycle) -- see ``netlist._lv_type_comparison_shape`` (MODULE side) and
-# ``_parsed_type_ref_shape`` below (PARSED side), which build the identical
-# shape independently so the two compare directly.
-TypeShape = tuple[Any, ...]
-
-
 def _find_first_top_level(text: str, sep: str) -> int:
     """Index of the FIRST ``sep`` at brace/bracket depth 0 and OUTSIDE any
     quoted token, or ``-1`` -- the name/ordinal (`` = ``) and name/type
@@ -2544,647 +2467,6 @@ def parse_item_labels(body: str) -> tuple[tuple[str, int], ...]:
     return tuple(items)
 
 
-def _parse_lossless_cluster_fields(
-    body: str,
-    types_dict: dict[str, ParsedTypeDef],
-    seen: frozenset[str],
-    ambiguous: frozenset[str],
-) -> tuple[tuple[str, TypeShape], ...] | None:
-    """Parse a ``Cluster{...}`` footnote body (§10) into ``(field_name,
-    resolved_type_shape)`` pairs -- ``None`` for the honest ``Cluster{ ? }``
-    placeholder (fields never loaded), mirroring the module side's
-    ``("cluster", None)`` shape for the same case."""
-    body = body.strip()
-    if body == "?":
-        return None
-    if not body:
-        return ()
-    fields: list[tuple[str, TypeShape]] = []
-    for part in split_top_level_commas(body):
-        sep_pos = _find_first_top_level(part, _LVNET_TYPE_SEP)
-        name = part[:sep_pos] if sep_pos != -1 else part
-        type_text = part[sep_pos + len(_LVNET_TYPE_SEP) :] if sep_pos != -1 else ""
-        fields.append(
-            (
-                _unquote_name_token(name),
-                _parsed_type_ref_shape(
-                    type_text.strip(), types_dict, seen, full=True, ambiguous=ambiguous
-                ),
-            )
-        )
-    return tuple(fields)
-
-
-def _parsed_type_ref_shape(
-    text: str,
-    types_dict: dict[str, ParsedTypeDef],
-    seen: frozenset[str] = frozenset(),
-    *,
-    full: bool = False,
-    ambiguous: frozenset[str] = frozenset(),
-) -> TypeShape:
-    """The PARSED-side counterpart to ``netlist._lv_type_comparison_shape``
-    -- built from TEXT (an already-flattened inline type label, OR a
-    ``types :`` footnote's own def text) instead of a real ``LVType``, but
-    producing the IDENTICAL tuple shape, so the two sides compare directly.
-    See that function's docstring for the full ``full``/``seen``/
-    ``ambiguous`` contract -- mirrored here exactly (``ambiguous`` --
-    ``render_lvnet._lvnet_ambiguous_named_types``, computed from the MODULE and
-    passed down by the caller when both sides are being compared against
-    each other -- treats a name known to resolve to more than one distinct
-    structure elsewhere in the module as unnamed, falling back to a bare
-    leaf instead of resolving through ``types_dict``, since the flat
-    one-entry-per-name footnote can't be trusted for it).
-
-    Recognizes, in order: an array wrapper (``[...]``, one or more dims);
-    a refnum wrapper (``<ref_type> refnum{...}`` / ``<ref_type> refnum`` /
-    bare ``refnum``); the capitalized lossless-grammar structural forms
-    (``enum{...}``/``ring{...}``/``Cluster{...}`` -- these NEVER appear in
-    the terse/anonymous inline label, only inside a resolved footnote's
-    own def text, so there's no ambiguity with an anonymous cluster's
-    lowercase ``cluster{...}`` label); and finally a bare NAME that
-    resolves through ``types_dict`` (recursively, cycle-guarded by
-    ``seen``, skipped when the name is in ``ambiguous``). Anything else (a
-    scalar token, a qualified class name, the lowercase
-    ``cluster{...}``/``enum{...}``/``ring{...}`` anonymous label,
-    ``"Error"``, an unresolved bare name) is an opaque ``("leaf", text)``
-    -- compared by plain string equality, exactly as before this pass.
-    """
-    text = text.strip()
-    if text.startswith("[") and text.endswith("]"):
-        dims = 0
-        inner = text
-        while inner.startswith("[") and inner.endswith("]"):
-            inner = inner[1:-1]
-            dims += 1
-        return (
-            "array",
-            dims,
-            _parsed_type_ref_shape(
-                inner.strip(), types_dict, seen, full=full, ambiguous=ambiguous
-            ),
-        )
-    refnum_idx = text.find(" refnum{")
-    if (
-        refnum_idx != -1
-        and text.endswith("}")
-        and "{" not in text[:refnum_idx]
-        and "[" not in text[:refnum_idx]
-    ):
-        # A genuine top-level refnum's ``<ref_type>`` is a bare word -- so a
-        # brace BEFORE `` refnum{`` means this `` refnum{`` is nested inside a
-        # ``Cluster{ ... refnum{...} ... }`` field, and the whole text is a
-        # cluster (handled below), not a refnum.
-        ref_type = text[:refnum_idx]
-        event_name, inner = _split_event_name(text[refnum_idx + len(" refnum{") : -1])
-        return (
-            "refnum",
-            ref_type,
-            _parsed_type_ref_shape(
-                inner, types_dict, seen, full=full, ambiguous=ambiguous
-            ),
-            event_name,
-        )
-    if text.endswith(" refnum") and "{" not in text:
-        return ("leaf", text)
-    if text.startswith(_LVNET_ENUM_OPEN) and text.endswith("}"):
-        return ("enum", parse_item_labels(text[len(_LVNET_ENUM_OPEN) : -1]))
-    if text.startswith(_LVNET_RING_OPEN) and text.endswith("}"):
-        return ("ring", parse_item_labels(text[len(_LVNET_RING_OPEN) : -1]))
-    if text.startswith(_LVNET_CLUSTER_OPEN) and text.endswith("}"):
-        fields = _parse_lossless_cluster_fields(
-            text[len(_LVNET_CLUSTER_OPEN) : -1], types_dict, seen, ambiguous
-        )
-        return ("cluster", fields)
-    if text in types_dict and text not in ambiguous:
-        if text in seen:
-            return ("named", text)
-        return _parsed_type_ref_shape(
-            types_dict[text].def_text,
-            types_dict,
-            seen | {text},
-            full=True,
-            ambiguous=ambiguous,
-        )
-    return ("leaf", text)
-
-
-def _module_default_token(
-    default: ScalarValue, lv_type: LVType | None
-) -> str | None:
-    """The comparable ``default`` token for a MODULE-side BOUNDARY terminal
-    (``ConnectorPaneTerminal.default``, a raw ``ScalarValue``) -- ``None``
-    when the pane genuinely has no default recorded, else the exact literal
-    text ``render_lvnet`` now emits for it (Gap #1, closed: see
-    ``lvnet_literal_token`` in ``netlist.py``)."""
-    if not pane_default_is_written(default, lv_type):
-        return None
-    return lvnet_value_token(default, lv_type) + lvnet_item_suffix(lv_type, default)
-
-
-BoundarySignatureEntry = tuple[
-    str,
-    TypeShape,
-    str,
-    str | None,
-    str | None,
-    int | None,
-    str | None,
-    bool,
-    bool,
-    int,
-    int,
-]
-
-
-def boundary_signature(
-    module_or_parsed: NetlistModule | ParsedLvnet,
-    parsed_types: dict[str, ParsedTypeDef] | None = None,
-    ambiguous: frozenset[str] = frozenset(),
-) -> tuple[BoundarySignatureEntry, ...]:
-    """The canonical, comparable boundary projection: an ordered tuple of
-    ``(name, type_shape, direction, wiring_requirement_or_None,
-    default_token_or_None, pane_index_or_None, caption_or_None,
-    caption_visible)`` per terminal (inputs then
-    outputs) -- computed IDENTICALLY (same helper calls, same field
-    sources) from a real ``NetlistModule`` and from a ``ParsedLvnet``.
-
-    ``pane_index`` (Phase 2) is the connector-pane slot index
-    (``ConnectorPaneTerminal.index`` / ``ParsedBoundaryTerminal.index``) --
-    included so a round-trip proves the ``@<index>`` column itself
-    survives, not just the terminal's name/type/requirement/default.
-
-    ``type_shape`` is the STRENGTHENED §10 type comparison
-    (``netlist._lv_type_comparison_shape`` / ``_parsed_type_ref_shape`` --
-    a plain ``("leaf", label)`` unless a NAMED type is reached, in which
-    case it's the full resolved structure). ``parsed_types`` is the
-    ``ParsedLvnet.types`` footnote dict, needed ONLY to resolve the
-    ``ParsedLvnet`` branch's by-name references -- unused (module side
-    resolves directly from the real ``LVType`` objects it already holds).
-    ``ambiguous`` -- see ``render_lvnet._lvnet_ambiguous_named_types`` -- names
-    excluded from the strengthened resolution on BOTH branches.
-    """
-    if isinstance(module_or_parsed, ParsedLvnet):
-        types_dict = parsed_types if parsed_types is not None else {}
-        return tuple(
-            (
-                t.name,
-                _parsed_type_ref_shape(t.type, types_dict, ambiguous=ambiguous),
-                t.direction,
-                t.requirement,
-                t.default,
-                t.index,
-                t.caption,
-                t.caption_visible,
-                t.starts_hidden,
-                t.enable_state,
-                t.mechanical_action,
-            )
-            for t in module_or_parsed.boundary
-        )
-
-    module = module_or_parsed
-    pane_terminals = module.connector_pane.terminals
-    n_in = len(module.inputs)
-    n_out = len(module.outputs)
-    input_panes: list[ConnectorPaneTerminal] = pane_terminals[:n_in]
-    output_panes: list[ConnectorPaneTerminal] = pane_terminals[n_in : n_in + n_out]
-    # Everything after the on-pane inputs/outputs is an OFF-PANE front-panel
-    # control/indicator (``ConnectorPaneTerminal.index is None``) -- it has no
-    # ``module.inputs``/``.outputs`` counterpart, so its tuple is built straight
-    # from the pane terminal itself, matching the PARSED branch above (which
-    # reads every boundary line, on- or off-pane, uniformly from
-    # ``ParsedLvnet.boundary``).
-    off_panes = pane_terminals[n_in + n_out :]
-
-    entries: list[BoundarySignatureEntry] = (
-        [
-            (
-                inp.name,
-                _lv_type_comparison_shape(inp.lv_type, ambiguous=ambiguous)
-                if inp.lv_type is not None
-                else ("leaf", inp.type_descriptor),
-                "in",
-                _lvnet_requirement_trailing(pane),
-                _module_default_token(pane.default, pane.lv_type),
-                pane.index,
-                pane.caption,
-                pane.caption_visible,
-                pane.starts_hidden,
-                pane.enable_state,
-                pane.mechanical_action,
-            )
-            for inp, pane in zip(module.inputs, input_panes, strict=True)
-        ]
-        + [
-            (
-                o.name,
-                _lv_type_comparison_shape(o.lv_type, ambiguous=ambiguous)
-                if o.lv_type is not None
-                else ("leaf", o.type_descriptor),
-                "out",
-                _lvnet_requirement_trailing(pane),
-                _module_default_token(pane.default, pane.lv_type),
-                pane.index,
-                pane.caption,
-                pane.caption_visible,
-                pane.starts_hidden,
-                pane.enable_state,
-                pane.mechanical_action,
-            )
-            for o, pane in zip(module.outputs, output_panes, strict=True)
-        ]
-        + [
-            (
-                pane.name,
-                _lv_type_comparison_shape(pane.lv_type, ambiguous=ambiguous)
-                if pane.lv_type is not None
-                else ("leaf", pane.type),
-                "in" if pane.direction == "input" else "out",
-                _lvnet_requirement_trailing(pane),
-                _module_default_token(pane.default, pane.lv_type),
-                pane.index,
-                pane.caption,
-                pane.caption_visible,
-                pane.starts_hidden,
-                pane.enable_state,
-                pane.mechanical_action,
-            )
-            for pane in off_panes
-        ]
-    )
-    return tuple(entries)
-
-
-def _dependency_interface_signature(
-    interface: list[ConnectorPaneTerminal], ambiguous: frozenset[str]
-) -> tuple[tuple[str, str, TypeShape], ...]:
-    """The comparable projection of a ``uses :`` ``subVI`` entry's inline
-    §7a interface: ``(direction, name, type_shape)`` per terminal,
-    ``"input"``/``"output"`` normalized to ``"in"``/``"out"`` the same way
-    ``boundary_signature`` normalizes a boundary terminal's direction, and
-    the type computed through the SAME strengthened §10 shape
-    (``netlist._lv_type_comparison_shape``) ``boundary_signature`` uses.
-    """
-    return tuple(
-        (
-            "in" if t.direction == "input" else "out",
-            t.name,
-            _lv_type_comparison_shape(t.lv_type, ambiguous=ambiguous)
-            if t.lv_type is not None
-            else ("leaf", t.type),
-        )
-        for t in interface
-    )
-
-
-def _module_terminal_tuple(
-    instance: NetlistInstance, handles: _LvnetHandles, ambiguous: frozenset[str]
-) -> tuple[tuple[str, str, TypeShape, str | None, str | None, bool], ...]:
-    entries: list[tuple[str, str, TypeShape, str | None, str | None, bool]] = []
-    for b in sorted(instance.inputs, key=lambda b: b.pane_rank):
-        if is_dead_slot(b.type, b.net is not None):
-            continue
-        type_shape = (
-            _lv_type_comparison_shape(b.lv_type, ambiguous=ambiguous)
-            if b.lv_type is not None
-            else ("leaf", b.type)
-        )
-        if b.net is not None:
-            driver = _render_lvnet_source(b.net, handles)
-            default = None
-        else:
-            assert b.default is not None
-            driver = None
-            default = lvnet_unwired_trailing(b.default)
-        entries.append(("in", b.terminal, type_shape, driver, default, b.inverted))
-    for o in sorted(instance.outputs, key=lambda o: o.pane_rank):
-        if is_dead_slot(o.type, o.read):
-            continue
-        type_shape = (
-            _lv_type_comparison_shape(o.lv_type, ambiguous=ambiguous)
-            if o.lv_type is not None
-            else ("leaf", o.type)
-        )
-        terminal = node_terminal_name(o.net)
-        entries.append(("out", terminal, type_shape, None, None, False))
-    return tuple(entries)
-
-
-def _module_instance_signature(
-    instance: NetlistInstance, handles: _LvnetHandles, ambiguous: frozenset[str]
-) -> tuple:
-    if instance.kind == NetlistInstanceKind.LOCAL_VARIABLE:
-        # Matches ``_parsed_item_signature``'s ``ParsedLocalVariable`` branch
-        # exactly -- see ``_render_lvnet_local_variable`` for the shape this
-        # mirrors (a write's single input's ``net``/``default``, a read's
-        # empty ``inputs``).
-        handle = handles.by_uid[instance.uid]
-        if instance.inputs:
-            binding = instance.inputs[0]
-            if binding.net is not None:
-                source_str = _render_lvnet_source(binding.net, handles)
-            else:
-                assert binding.default is not None
-                source_str = _LVNET_UNWIRED_KEYWORD
-            return ("local-variable", handle, "write", source_str)
-        return ("local-variable", handle, "read")
-    if instance.kind == NetlistInstanceKind.VI_SERVER_REFERENCE:
-        assert instance.reference is not None
-        return (
-            "vi-server-reference",
-            handles.by_uid[instance.uid],
-            lvnet_reference_target_token(instance.reference),
-        )
-    if instance.kind == NetlistInstanceKind.GLOBAL_VARIABLE:
-        # Matches ``_parsed_item_signature``'s ``ParsedGlobalVariable`` branch
-        # exactly -- see ``_render_lvnet_global_variable``.
-        assert instance.global_vi is not None
-        handle = handles.by_uid[instance.uid]
-        if instance.access == "write":
-            binding = instance.inputs[0]
-            if binding.net is not None:
-                source_str = _render_lvnet_source(binding.net, handles)
-            else:
-                assert binding.default is not None
-                source_str = _LVNET_UNWIRED_KEYWORD
-            return (
-                "global-variable",
-                handle,
-                "write",
-                instance.global_vi,
-                instance.name,
-                source_str,
-            )
-        return ("global-variable", handle, "read", instance.global_vi, instance.name)
-    header_kw = _LVNET_INSTANCE_KEYWORDS[instance.kind]
-    handle = handles.by_uid[instance.uid]
-    component = _lvnet_component(instance)
-    terminals = _module_terminal_tuple(instance, handles, ambiguous)
-    return ("node", header_kw, handle, component, instance.settings, terminals)
-
-
-def _module_constant_signature(const: NetlistConstant, handles: _LvnetHandles) -> tuple:
-    handle = handles.by_uid[const.uid]
-    # ``lvnet_value`` (lvnet-escaped, md §2.2/§10.3) -- what ``_render_lvnet_
-    # constant`` actually emits -- NOT ``const.value`` (the render_
-    # netlist/netlist_to_dict-parity text, unescaped).
-    return ("constant", handle, const.type, const.lvnet_value)
-
-
-def _module_feedback_signature(fb: NetlistFeedback, handles: _LvnetHandles) -> tuple:
-    init_str = (
-        None
-        if isinstance(fb.init, DefaultValue)
-        else _render_lvnet_source(fb.init, handles)
-    )
-    each_str = _render_lvnet_source(fb.recur, handles) if fb.recur is not None else None
-    return ("feedback", fb.net, fb.settings, init_str, each_str)
-
-
-def _module_declarations(scope: NetlistScope) -> tuple[tuple[str, str, str], ...]:
-    """The tunnels a structure declares under its header, as text."""
-    return tuple(
-        (direction, name, _tunnel_type_label(tunnel_type))
-        for direction, name, tunnel_type in structure_tunnel_declarations(scope)
-    )
-
-
-def _parsed_declarations(item: ParsedScope) -> tuple[tuple[str, str, str], ...]:
-    return tuple((d.direction, d.name, d.type) for d in item.declared)
-
-
-def _module_case_scope_signature(
-    scope: NetlistScope, handles: _LvnetHandles, ambiguous: frozenset[str]
-) -> tuple:
-    sel = (
-        _render_lvnet_source(scope.selector, handles)
-        if scope.selector is not None
-        else "?"
-    )
-    frames = tuple(
-        (
-            _lvnet_case_header(frame.values, frame.is_default),
-            _module_body_signature(frame.body, handles, ambiguous),
-            tuple(frame_drives(scope, position, lvnet_source_text(handles))),
-        )
-        for position, frame in enumerate(scope.frames)
-    )
-    return (
-        "scope",
-        "case",
-        sel,
-        frames,
-        tuple(structure_input_drives(scope, lvnet_source_text(handles))),
-        _module_declarations(scope),
-        scope.settings,
-    )
-
-
-def _module_loop_scope_signature(
-    scope: NetlistScope, handles: _LvnetHandles, ambiguous: frozenset[str]
-) -> tuple:
-    kind_word = _lvnet_loop_keyword(scope)
-    body_sig = _module_body_signature(scope.frames[0].body, handles, ambiguous)
-    shift_regs: list[tuple[str, str | None, str | None, str]] = []
-    tunnels: list[tuple[str, str, str, str | None, str]] = []
-    for merge in scope.outputs:
-        if isinstance(merge, MuMerge):
-            net = _render_lvnet_source(merge.net, handles)
-            init_str = (
-                None
-                if isinstance(merge.init, DefaultValue)
-                else _render_lvnet_source(merge.init, handles)
-            )
-            each_str = (
-                _render_lvnet_source(merge.recur, handles)
-                if merge.recur is not None
-                else None
-            )
-            shift_regs.append(
-                (net, init_str, each_str, _tunnel_type_label(merge.tunnel_type))
-            )
-        elif isinstance(merge, EtaMerge):
-            mode_word = _lvnet_tunnel_mode_word(merge.mode)
-            if merge.conditional:
-                mode_word += "+conditional"
-            value_str = _render_lvnet_source(merge.value, handles)
-            condition_str = (
-                _render_lvnet_source(merge.condition, handles)
-                if merge.condition is not None
-                else None
-            )
-            net = _render_lvnet_source(merge.net, handles)
-            tunnels.append(
-                (
-                    net,
-                    mode_word,
-                    value_str,
-                    condition_str,
-                    _tunnel_type_label(merge.tunnel_type),
-                )
-            )
-    drives = (
-        *structure_input_drives(scope, lvnet_source_text(handles)),
-        *loop_count_drives(scope, lvnet_source_text(handles)),
-        *loop_condition_drives(scope, lvnet_source_text(handles)),
-    )
-    return (
-        "scope",
-        kind_word,
-        scope.settings,
-        body_sig,
-        tuple(shift_regs),
-        tuple(tunnels),
-        drives,
-        _module_declarations(scope),
-    )
-
-
-def _module_frame_only_scope_signature(
-    kind_word: str,
-    scope: NetlistScope,
-    frame_labels: list[str],
-    handles: _LvnetHandles,
-    ambiguous: frozenset[str],
-) -> tuple:
-    """Shared by the three frame-only scope families (sequence/disabled/
-    event, see ``_parse_labeled_frames``'s docstring for why they share one
-    shape): a frame's signature is its already-rendered label, its body and
-    its drive lines, then the structure's opening input lines. The tuple
-    matches a case scope's shape, so ``_parsed_item_signature``'s matching
-    branch needs no special case."""
-    frames = tuple(
-        (
-            label,
-            _module_body_signature(frame.body, handles, ambiguous),
-            tuple(frame_drives(scope, position, lvnet_source_text(handles))),
-        )
-        for position, (label, frame) in enumerate(
-            zip(frame_labels, scope.frames, strict=True)
-        )
-    )
-    return (
-        "scope",
-        kind_word,
-        None,
-        frames,
-        tuple(structure_input_drives(scope, lvnet_source_text(handles))),
-        _module_declarations(scope),
-    )
-
-
-def _module_sequence_scope_signature(
-    scope: NetlistScope, handles: _LvnetHandles, ambiguous: frozenset[str]
-) -> tuple:
-    """``flat-sequence``/``stacked-sequence`` (§8) -- ``kind_word`` picked
-    from ``scope.sequence_is_flat``, the label composed EXACTLY as
-    ``_render_lvnet_sequence_scope`` does (``[<value>]``, never quoted)."""
-    kind_word = "flat-sequence" if scope.sequence_is_flat else "stacked-sequence"
-    return _module_frame_only_scope_signature(
-        kind_word,
-        scope,
-        [f"[{frame.value}]" for frame in scope.frames],
-        handles,
-        ambiguous,
-    )
-
-
-def _module_disabled_scope_signature(
-    scope: NetlistScope, handles: _LvnetHandles, ambiguous: frozenset[str]
-) -> tuple:
-    """``diagram-disable``/``conditional-disable``/``type-specialization``
-    (§8) -- ``kind_word`` from ``scope.disable_kind`` via the SAME
-    ``_LVNET_DISABLE_KEYWORD`` table the renderer uses; a Conditional
-    Disable frame's label is quoted (its decoded symbol condition), the
-    other two kinds' labels (``Enabled``/``Disabled``/``[i]``) are bare --
-    matching ``_render_lvnet_disabled_scope`` exactly."""
-    kind_word = _LVNET_DISABLE_KEYWORD[scope.disable_kind]
-    quote = scope.disable_kind is DisableStructureKind.CONDITIONAL
-    return _module_frame_only_scope_signature(
-        kind_word,
-        scope,
-        [lvnet_literal_token(f.label) if quote else f.label for f in scope.frames],
-        handles,
-        ambiguous,
-    )
-
-
-def _module_event_scope_signature(
-    scope: NetlistScope, handles: _LvnetHandles, ambiguous: frozenset[str]
-) -> tuple:
-    """``event-structure`` (§8) -- every frame label a string literal, matching
-    ``_render_lvnet_event_scope`` exactly."""
-    return _module_frame_only_scope_signature(
-        "event-structure",
-        scope,
-        [lvnet_literal_token(f.label) for f in scope.frames],
-        handles,
-        ambiguous,
-    )
-
-
-def _module_inplace_scope_signature(
-    scope: NetlistScope, handles: _LvnetHandles, ambiguous: frozenset[str]
-) -> tuple:
-    """``in-place-element`` (§8) -- a single implicit body plus its
-    border-input drive lines, matching ``_render_lvnet_inplace_scope`` and the
-    parse-side ``in-place-element`` branch of ``_parsed_item_signature``."""
-    body_sig = _module_body_signature(scope.frames[0].body, handles, ambiguous)
-    drive_entries = tuple(
-        (
-            _render_lvnet_source(drive.net, handles),
-            _render_lvnet_source(drive.value, handles),
-        )
-        for drive in scope.outputs
-        if isinstance(drive, InPlaceBorderDrive)
-    )
-    return ("scope", _LVNET_INPLACE_SCOPE_KEYWORD, None, body_sig, drive_entries)
-
-
-def _module_body_signature(
-    items: list[NetlistItem], handles: _LvnetHandles, ambiguous: frozenset[str]
-) -> tuple:
-    out: list[tuple] = []
-    for item in items:
-        if isinstance(item, NetlistInstance):
-            out.append(_module_instance_signature(item, handles, ambiguous))
-        elif isinstance(item, NetlistScope):
-            if item.kind == "case":
-                out.append(_module_case_scope_signature(item, handles, ambiguous))
-            elif item.kind in ("for", "while"):
-                out.append(_module_loop_scope_signature(item, handles, ambiguous))
-            elif item.kind == "sequence":
-                out.append(_module_sequence_scope_signature(item, handles, ambiguous))
-            elif item.kind == "disabled":
-                out.append(_module_disabled_scope_signature(item, handles, ambiguous))
-            elif item.kind == "event":
-                out.append(_module_event_scope_signature(item, handles, ambiguous))
-            elif item.kind == "inplace":
-                out.append(_module_inplace_scope_signature(item, handles, ambiguous))
-            else:
-                raise LvnetUnsupportedConstructError(
-                    f"netlist_signature does not yet cover scope kind {item.kind!r}"
-                )
-        elif isinstance(item, NetlistFeedback):
-            out.append(_module_feedback_signature(item, handles))
-        elif isinstance(item, NetlistConstant):
-            out.append(_module_constant_signature(item, handles))
-        elif isinstance(item, NetlistIndicatorDrive):
-            out.append(
-                (
-                    "indicator-drive",
-                    item.output.name,
-                    _render_lvnet_source(item.output.source, handles)
-                    if item.output.source is not None
-                    else "?",
-                )
-            )
-        elif isinstance(item, NetlistControlRead):
-            out.append(("read", item.name))
-    return tuple(out)
-
-
 _FRAME_ONLY_SCOPE_KINDS = frozenset(
     {
         "flat-sequence",
@@ -3195,245 +2477,3 @@ _FRAME_ONLY_SCOPE_KINDS = frozenset(
         "event-structure",
     }
 )
-
-
-def _parsed_item_signature(
-    item: ParsedBodyItem,
-    types_dict: dict[str, ParsedTypeDef],
-    ambiguous: frozenset[str],
-) -> tuple:
-    """``types_dict`` (``ParsedLvnet.types``, the §10 footnote defs) and
-    ``ambiguous`` (``render_lvnet._lvnet_ambiguous_named_types``) are threaded
-    through every recursive call so a node's own terminal types
-    (``ParsedNode.terminals``) can resolve a by-name reference to its full
-    structure -- see ``_parsed_type_ref_shape``. Constants/feedback/tunnel
-    sources carry no structured type of their own (unchanged, plain-text
-    comparison, matching ``netlist.NetlistConstant``'s own scope -- see
-    ``_iter_lv_types_in_items``'s docstring)."""
-    if isinstance(item, ParsedConstant):
-        return ("constant", item.handle, item.type, item.value)
-    if isinstance(item, ParsedLocalVariable):
-        # Matches ``_module_instance_signature``'s ``NetlistInstanceKind.
-        # LOCAL_VARIABLE`` branch exactly.
-        if item.is_write:
-            return ("local-variable", item.handle, "write", item.source)
-        return ("local-variable", item.handle, "read")
-    if isinstance(item, ParsedVIServerReference):
-        return (
-            "vi-server-reference",
-            item.handle,
-            lvnet_reference_target_token(item.target),
-        )
-    if isinstance(item, ParsedGlobalVariable):
-        # Matches ``_module_instance_signature``'s ``NetlistInstanceKind.
-        # GLOBAL_VARIABLE`` branch exactly.
-        if item.is_write:
-            return (
-                "global-variable",
-                item.handle,
-                "write",
-                item.global_vi,
-                item.control,
-                item.source,
-            )
-        return ("global-variable", item.handle, "read", item.global_vi, item.control)
-    if isinstance(item, ParsedFeedback):
-        return ("feedback", item.net, item.settings, item.init, item.each)
-    if isinstance(item, ParsedIndicatorDrive):
-        return ("indicator-drive", item.name, item.source)
-    if isinstance(item, ParsedControlRead):
-        return ("read", item.name)
-    if isinstance(item, ParsedScope):
-        if item.kind == "case" or item.kind in _FRAME_ONLY_SCOPE_KINDS:
-            # Same 3-tuple frame shape as a case scope (label, body, drives)
-            # -- only a sequence frame populates ``drives`` (the sequence
-            # locals it writes).
-            #
-            # A CASE frame's label is its header text rebuilt from the parsed
-            # values and default flag -- matching
-            # ``_module_case_scope_signature``'s own ``_lvnet_case_header`` call
-            # on the module side. The frame-only families keep their label
-            # verbatim (bare stays bare, matching their own module-side
-            # signature builders exactly).
-            frames = tuple(
-                (
-                    _lvnet_case_header(f.values, f.is_default)
-                    if item.kind == "case"
-                    else f.label,
-                    tuple(
-                        _parsed_item_signature(i, types_dict, ambiguous) for i in f.body
-                    ),
-                    tuple((d.net, d.source) for d in f.drives),
-                )
-                for f in item.frames
-            )
-            signature = (
-                "scope",
-                item.kind,
-                item.selector,
-                frames,
-                tuple((d.net, d.source) for d in item.inputs),
-                _parsed_declarations(item),
-            )
-            return (*signature, item.settings) if item.kind == "case" else signature
-        body_sig = tuple(
-            _parsed_item_signature(i, types_dict, ambiguous) for i in item.body
-        )
-        if item.kind == _LVNET_INPLACE_SCOPE_KEYWORD:
-            return (
-                "scope",
-                item.kind,
-                None,
-                body_sig,
-                tuple((d.net, d.source) for d in item.drives),
-            )
-        shift_regs = tuple(
-            (sr.net, sr.init, sr.each, sr.type) for sr in item.shift_registers
-        )
-        tunnels = tuple(
-            (t.net, t.mode, t.source, t.condition, t.type) for t in item.tunnels
-        )
-        drives = tuple((d.net, d.source) for d in item.drives)
-        return (
-            "scope",
-            item.kind,
-            item.settings,
-            body_sig,
-            shift_regs,
-            tunnels,
-            drives,
-            _parsed_declarations(item),
-        )
-    if isinstance(item, ParsedNode):
-        terminals = tuple(
-            (
-                t.direction,
-                t.name,
-                _parsed_type_ref_shape(t.type, types_dict, ambiguous=ambiguous),
-                t.driver,
-                t.default,
-                t.inverted,
-            )
-            for t in item.terminals
-        )
-        return (
-            "node",
-            item.kind,
-            item.handle,
-            item.component,
-            item.settings,
-            terminals,
-        )
-    raise TypeError(f"unknown parsed body item: {item!r}")  # pragma: no cover
-
-
-def netlist_signature(
-    module_or_parsed: NetlistModule | ParsedLvnet,
-    ambiguous_named_types: frozenset[str] | None = None,
-) -> tuple:
-    """The full, comparable projection of an lvnet document: ``(uses,
-    pattern_id, boundary, body, drives)`` -- the ``uses :`` manifest, the
-    Phase 2 ``front-panel :`` section's own ``pattern_id``
-    (``ConnectorPane.pattern_id``) plus its boundary block, the
-    ``block-diagram :`` body, and the final boundary-output-drive block --
-    computed IDENTICALLY from a real ``NetlistModule`` (reusing
-    ``render_lvnet``'s own private helpers directly, e.g.
-    ``_lvnet_component``/``_render_lvnet_source``/``netlist._lv_type_
-    comparison_shape``, so the module side is provably what the text would
-    say) and from a ``ParsedLvnet``. Excludes uid and any derived/non-
-    textual field, same principle as ``boundary_signature``.
-
-    Every type reference anywhere in the comparison (boundary, ``uses :``
-    dependency interfaces, node terminals) is now the STRENGTHENED §10
-    shape: a plain ``("leaf", label)`` for anything with no ``types :``
-    footnote to rehydrate from (compares by its existing inline structural
-    form, unchanged), or the type's FULL resolved structure once a NAMED
-    enum/ring/cluster is reached -- resolved from the real ``LVType``
-    graph on the module side (``_lv_type_comparison_shape``) and through
-    the parsed ``types :`` footnote dict on the parsed side
-    (``_parsed_type_ref_shape``, fed ``parsed.types``) -- so a passing
-    round-trip now proves TYPE REHYDRATION, not just by-name equality.
-
-    ``ambiguous_named_types`` (``render_lvnet._lvnet_ambiguous_named_types``) is
-    the set of names EXCLUDED from that strengthened resolution -- a name
-    that genuinely resolves to more than one distinct structure at
-    different occurrences in the module (a Variant-typed field, observed
-    on a real corpus VI), where the flat one-entry-per-name ``types :``
-    footnote can't be trusted for every occurrence. Module side: ``None``
-    (the default) computes it fresh from ``module`` itself. Parsed side:
-    ``None`` defaults to the empty set (a bare ``ParsedLvnet`` has no
-    independent way to detect this from text alone) -- a caller comparing
-    a parsed reproduction of a SPECIFIC module's own render should compute
-    ``netlist.``:func:`_lvnet_ambiguous_named_types` from that module ONCE
-    and pass the SAME set to both calls, so the two sides apply an
-    identical exclusion.
-
-    Every §8 structure kind is now covered (case/for-loop/while-loop/
-    flat-sequence/stacked-sequence/diagram-disable/conditional-disable/
-    type-specialization/event-structure); ``LvnetUnsupportedConstructError``
-    (module side) / ``LvnetParseError`` (parsed side) remain as the loud
-    failure for a genuinely new construct outside that set, rather than
-    silently producing an incomparable signature.
-    """
-    if isinstance(module_or_parsed, ParsedLvnet):
-        parsed = module_or_parsed
-        types_dict = parsed.types
-        ambiguous = (
-            ambiguous_named_types if ambiguous_named_types is not None else frozenset()
-        )
-        uses = tuple(
-            (
-                d.kind,
-                d.qualified,
-                d.path,
-                d.unreadable,
-                tuple(
-                    (
-                        t.direction,
-                        t.name,
-                        _parsed_type_ref_shape(t.type, types_dict, ambiguous=ambiguous),
-                    )
-                    for t in d.interface
-                ),
-                tuple((s.frame, s.uid) for s in d.type_specializations),
-            )
-            for d in parsed.uses
-        )
-        boundary = boundary_signature(parsed, types_dict, ambiguous)
-        body = tuple(
-            _parsed_item_signature(item, types_dict, ambiguous) for item in parsed.body
-        )
-        drives = tuple((d.name, d.source) for d in parsed.output_drives)
-        return (uses, parsed.pattern_id, boundary, body, drives)
-
-    module = module_or_parsed
-    ambiguous = (
-        ambiguous_named_types
-        if ambiguous_named_types is not None
-        else _lvnet_ambiguous_named_types(module)
-    )
-    uses = tuple(
-        (
-            d.kind.value,
-            d.qualified,
-            d.path,
-            d.unreadable,
-            _dependency_interface_signature(d.interface, ambiguous),
-            tuple((s.frame, s.uid) for s in d.type_specializations),
-        )
-        for d in module.dependencies
-    )
-    # The text the signature is compared with is verbose, which names a shared
-    # label's terminal by uid.
-    handles = replace(_assign_lvnet_handles(module), show_ids=True)
-    boundary = boundary_signature(module, ambiguous=ambiguous)
-    body = _module_body_signature(module.body, handles, ambiguous)
-    drives = tuple(
-        (
-            o.name,
-            _render_lvnet_source(o.source, handles) if o.source is not None else "?",
-        )
-        for o in (*module.outputs, *module.off_pane_outputs)
-        if not o.placed
-    )
-    return (uses, module.connector_pane.pattern_id, boundary, body, drives)
