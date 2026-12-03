@@ -97,7 +97,8 @@ def test_8_5_library_member_constants_are_read() -> None:
     member = extract_llb(library) / "PicoScope3000UnitInfo.vi"
     describe, lvnet, source, _ = _views(member)
     assert "(unnamed): I16 = 256" in describe
-    assert "(unnamed): I32 = 7" in describe
+    # The constant 7 carries its label in text record 49 of this 8.5 save.
+    assert "PICO_INFO: 0 -6: I32 = 7" in describe
     assert "in   stringLength        : I16    = 256" in lvnet
     assert "for i in range(7):" in source
     assert _NOT_DECODED not in describe + lvnet
