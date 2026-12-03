@@ -23,10 +23,11 @@ from lvkit.models import WireLineStyle
 from lvkit.render import render_vi
 from lvkit.structure import parse_lvclass
 from tests.helpers import vi_key
+from tests.samples import SAMPLES_ROOT
 
-AF_ROOT = Path(".lvkit/cache/samples/actor-framework/Core/ActorFramework")
-JKI_ROOT = Path(".lvkit/cache/samples/JKI-VI-Tester/source")
-CAF_ROOT = Path(".lvkit/cache/samples/configurable-af-example/source")
+AF_ROOT = SAMPLES_ROOT.joinpath("actor-framework/Core/ActorFramework")
+JKI_ROOT = SAMPLES_ROOT.joinpath("JKI-VI-Tester/source")
+CAF_ROOT = SAMPLES_ROOT.joinpath("configurable-af-example/source")
 
 ACTOR_CLASS = AF_ROOT / "Actor" / "Actor.lvclass"
 ACTOR_METHOD = AF_ROOT / "Actor" / "Handle Error.vi"

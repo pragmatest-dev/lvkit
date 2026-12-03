@@ -8,10 +8,11 @@ from pathlib import Path
 import pytest
 
 from lvkit.pipeline import generate_python
+from tests.samples import SAMPLES_ROOT
 
 pytestmark = pytest.mark.needs_samples
 
-SAMPLES = Path(".lvkit/cache/samples")
+SAMPLES = SAMPLES_ROOT
 AF = SAMPLES / "actor-framework"
 
 

@@ -12,6 +12,7 @@ from lvkit import cli
 from lvkit.codegen.gaps import Gap
 from lvkit.graph.models import GraphNode, VIContext
 from tests.class_graphs import INT, Project, Recipe, call, class_type, pane, wire
+from tests.samples import SAMPLES_ROOT
 
 BASE = class_type("Base")
 
@@ -135,7 +136,7 @@ def test_an_unwired_dynamic_dispatch_object_is_a_gap(tmp_path: Path) -> None:
             module("use").use(x=1)
 
 
-SAMPLES = Path(".lvkit/cache/samples/LabVIEW-OOP-Classes")
+SAMPLES = SAMPLES_ROOT.joinpath("LabVIEW-OOP-Classes")
 
 
 @pytest.mark.needs_samples

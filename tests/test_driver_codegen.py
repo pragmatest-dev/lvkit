@@ -21,6 +21,7 @@ from lvkit.codegen.context import _format_constant
 from lvkit.graph.loading import LoadMode
 from lvkit.graph.models import Constant, VINode
 from lvkit.models import LVType, LVTypeKind
+from tests.samples import SAMPLES_ROOT
 
 # =============================================================
 # Boolean constant formatting
@@ -203,7 +204,9 @@ class TestWaitMsPrimitive:
 # =============================================================
 
 
-DAQMX_CALLER_VI = ".lvkit/cache/samples/lv-flex-channel-examples/DAQmx AO/DAQ AO.vi"
+DAQMX_CALLER_VI = str(
+    SAMPLES_ROOT / "lv-flex-channel-examples/DAQmx AO/DAQ AO.vi"
+)
 
 
 def _walk_ops(graph, vi_name, nodes):

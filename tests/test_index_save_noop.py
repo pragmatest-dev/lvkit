@@ -16,6 +16,7 @@ import pytest
 from lvkit import cache_paths
 from lvkit.index.model import ClassFact, TerminalFact, VIFacts
 from lvkit.index.store import db_path, load, save
+from tests.samples import SAMPLES_ROOT
 
 
 def _facts(path: Path, **kw: object) -> VIFacts:
@@ -103,8 +104,8 @@ def test_whole_graph_scores_survive_a_same_bytes_resave(tmp_path: Path) -> None:
     assert (row.impact_score, row.callers_count) == (7, 3)
 
 
-_SAMPLE = Path(
-    ".lvkit/cache/samples/LabVIEW-DAQ/Fiber Photometry/TrackDroppedFrames_FP.vi"
+_SAMPLE = SAMPLES_ROOT.joinpath(
+    "LabVIEW-DAQ/Fiber Photometry/TrackDroppedFrames_FP.vi"
 )
 
 

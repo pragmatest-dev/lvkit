@@ -11,6 +11,7 @@ from lvkit.codegen.builder import build_module
 from lvkit.graph import InMemoryVIGraph, LoadMode
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from tests.helpers import without_panel_attributes
+from tests.samples import SAMPLES_ROOT
 from tests.structure_diagrams import (
     I32,
     TYPES,
@@ -115,10 +116,7 @@ def test_an_enum_u8_terminal_keeps_its_enum_type_over_the_declared_u8(
 
 
 _DAQ = (
-    Path(__file__).resolve().parent.parent
-    / ".lvkit"
-    / "cache"
-    / "samples"
+    SAMPLES_ROOT
     / "LabVIEW-OOP-Classes"
     / "DAQ"
 )

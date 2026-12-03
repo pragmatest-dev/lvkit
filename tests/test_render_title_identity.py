@@ -10,16 +10,16 @@ into the same graph (opening ``TestRunner/run.vi`` transitively pulls in
 title TestCase's instead.
 """
 
-from pathlib import Path
 
 import pytest
 
 from lvkit.graph.loading import LoadMode
 from lvkit.render import render_vi_file_titled
+from tests.samples import SAMPLES_ROOT
 
 pytestmark = pytest.mark.needs_samples
 
-_SRC = Path(".lvkit/cache/samples/JKI-VI-Tester/source")
+_SRC = SAMPLES_ROOT.joinpath("JKI-VI-Tester/source")
 
 
 @pytest.mark.parametrize(

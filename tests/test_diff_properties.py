@@ -50,13 +50,14 @@ from lvkit.graph.models import (
     VIProperties,
 )
 from tests.helpers import vi_key
+from tests.samples import SAMPLES_ROOT
 
 # Same real, permissively-licensed VI ``test_diff.py`` uses as VI_A -- any
 # loadable VI works here since we overwrite its properties/health facets
 # directly rather than relying on real differences between two files.
 pytestmark = pytest.mark.needs_samples
 
-VI_PATH = Path(".lvkit/cache/samples/lv-flex-channel-examples/DAQmx AO/DAQ AO.vi")
+VI_PATH = SAMPLES_ROOT.joinpath("lv-flex-channel-examples/DAQmx AO/DAQ AO.vi")
 
 
 def _load(vi_path: Path) -> tuple[InMemoryVIGraph, str]:

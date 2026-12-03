@@ -12,7 +12,6 @@ every view and runs the generated Python.
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
 import pytest
 
@@ -31,6 +30,7 @@ from tests.error_diagrams import (
     json_body,
     project,  # noqa: F401  (the fixture)
 )
+from tests.samples import SAMPLES_ROOT
 
 NAME = "Ring.vi"
 
@@ -302,8 +302,8 @@ def test_the_format_records_decode() -> None:
     assert decode_error_ring(None) is None
 
 
-_MAKE_VI = Path(
-    ".lvkit/cache/samples/actor-framework/Providers/MessageMakerProvider/"
+_MAKE_VI = SAMPLES_ROOT.joinpath(
+    "actor-framework/Providers/MessageMakerProvider/"
     "_Message Maker/_Maker Classes/Concrete Message Scripter/Make.vi"
 )
 
@@ -323,7 +323,7 @@ def test_a_ring_whose_link_record_is_in_the_raw_link_table() -> None:
     assert rings == [(6001, ERROR_RING_PATH), (6002, ERROR_RING_PATH)]
 
 
-_SAMPLES = Path(".lvkit/cache/samples")
+_SAMPLES = SAMPLES_ROOT
 
 
 @pytest.mark.needs_samples

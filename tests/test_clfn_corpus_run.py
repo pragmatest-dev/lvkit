@@ -35,10 +35,11 @@ from types import SimpleNamespace
 import pytest
 
 from tests.fake_kernel32 import Kernel32
+from tests.samples import SAMPLES_ROOT
 
 pytestmark = pytest.mark.needs_samples
 
-_SAMPLES = Path(".lvkit/cache/samples")
+_SAMPLES = SAMPLES_ROOT
 _OPENG = _SAMPLES / "OpenG/extracted"
 _LARGEFILE = _OPENG / "File Group 0/user.lib/_OpenG.lib/largefile/largefile.llb"
 _FILE = _OPENG / "File Group 0/user.lib/_OpenG.lib/file/file.llb"

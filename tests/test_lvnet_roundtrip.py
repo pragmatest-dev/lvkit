@@ -80,13 +80,14 @@ from lvkit.graph.render_lvnet import (
 from lvkit.models import ClusterField, LVType, LVTypeKind
 from tests.corpus_graphs import load_corpus_vi
 from tests.helpers import error_cluster_type
+from tests.samples import SAMPLES_ROOT
 
-_JKI_SOURCE_ROOT = Path(".lvkit/cache/samples/JKI-VI-Tester/source")
-_FLEX_ROOT = Path(".lvkit/cache/samples/lv-flex-channel-examples")
-_AF_ROOT = Path(".lvkit/cache/samples/actor-framework")
-_ICON_EDITOR_ROOT = Path(".lvkit/cache/samples/ni-labview-icon-editor")
-_DCAF_ROOT = Path(".lvkit/cache/samples/DCAF-DAQModule")
-_MEASUREMENT_PLUGIN_ROOT = Path(".lvkit/cache/samples/measurement-plugin-labview")
+_JKI_SOURCE_ROOT = SAMPLES_ROOT.joinpath("JKI-VI-Tester/source")
+_FLEX_ROOT = SAMPLES_ROOT.joinpath("lv-flex-channel-examples")
+_AF_ROOT = SAMPLES_ROOT.joinpath("actor-framework")
+_ICON_EDITOR_ROOT = SAMPLES_ROOT.joinpath("ni-labview-icon-editor")
+_DCAF_ROOT = SAMPLES_ROOT.joinpath("DCAF-DAQModule")
+_MEASUREMENT_PLUGIN_ROOT = SAMPLES_ROOT.joinpath("measurement-plugin-labview")
 
 # A VI whose rendered lvnet text is expected to round-trip CLEANLY end to
 # end -- node declarations/terminals/nets, case/for-loop/while-loop/shift-
@@ -198,7 +199,7 @@ _ROUND_TRIP_CASES = [
         id="Write_Error_to_File_integer_default_frames",
     ),
     pytest.param(
-        Path(".lvkit/cache/samples/JKI-EasyXML")
+        SAMPLES_ROOT.joinpath("JKI-EasyXML")
         / "Source"
         / "Fast Parser"
         / "Link XML Start Tags with End Tags.vi",
@@ -215,7 +216,7 @@ _ROUND_TRIP_CASES = [
         id="Write_Environment_Variable_call_library_function_node",
     ),
     pytest.param(
-        Path(".lvkit/cache/samples/OpenG/extracted/File Group 0/user.lib/_OpenG.lib")
+        SAMPLES_ROOT.joinpath("OpenG/extracted/File Group 0/user.lib/_OpenG.lib")
         / "largefile"
         / "largefile.llb"
         / "LF Write File (SGL)__ogtk.vi",

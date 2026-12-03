@@ -3,14 +3,13 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 from lvkit.models import ClusterField, EnumValue, LVType, LVTypeKind
 from lvkit.type_string import TypeStringError, decode, encode
 from tests.corpus_graphs import load_corpus_vi
 from tests.native_vi import array, scalar
+from tests.samples import SAMPLES_ROOT
 
 I16 = scalar("NumInt16")
 U32 = scalar("NumUInt32")
@@ -319,8 +318,8 @@ def test_a_refnum_that_is_not_a_class_has_no_type_string() -> None:
 
 @pytest.mark.needs_samples
 def test_the_class_constant_of_a_corpus_vi_has_the_stored_descriptor() -> None:
-    path = Path(
-        ".lvkit/cache/samples/JKI-VI-Tester/source/Utilities/"
+    path = SAMPLES_ROOT.joinpath(
+        "JKI-VI-Tester/source/Utilities/"
         "Set Front Panel TestSuite Object Control Value.vi"
     )
     graph, key = load_corpus_vi(path.resolve())

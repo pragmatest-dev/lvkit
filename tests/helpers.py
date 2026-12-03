@@ -29,6 +29,7 @@ from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.models import PrimitiveNode, WireEnd
 from lvkit.load_mode import LoadMode
 from lvkit.models import FPTerminal, Terminal
+from tests.samples import SAMPLES_ROOT
 
 
 def transitive_closure(
@@ -105,8 +106,8 @@ def progressive_closure(entry: Path, root: Path, proj: Path) -> set[Path]:
 # A small sample-corpus VI (a For Loop with shift registers and tunnels, Add and
 # Divide primitives, a constant 0.0, a case structure) that the render tests use as
 # their real-VI subject. The tests skip when the corpus is absent.
-RENDER_SAMPLE_VI = Path(
-    ".lvkit/cache/samples/ni-labview-icon-editor/vi.lib/LabVIEW Icon API/"
+RENDER_SAMPLE_VI = SAMPLES_ROOT.joinpath(
+    "ni-labview-icon-editor/vi.lib/LabVIEW Icon API/"
     "lv_icon/Support/Average Grayscale of Line.vi"
 )
 

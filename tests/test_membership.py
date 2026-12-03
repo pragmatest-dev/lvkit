@@ -4,8 +4,6 @@ class's method list marks overrides and inherited methods
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 from lvkit.graph import InMemoryVIGraph
@@ -14,10 +12,11 @@ from lvkit.graph.loading import LoadMode
 from lvkit.graph.membership import MethodOrigin
 from lvkit.graph.node_kinds import EdgeRel
 from tests.corpus_graphs import load_corpus_vi
+from tests.samples import SAMPLES_ROOT
 
 pytestmark = pytest.mark.needs_samples
 
-_SAMPLES = Path(".lvkit/cache/samples")
+_SAMPLES = SAMPLES_ROOT
 _ANTS = _SAMPLES / "ni-labview-icon-editor/resource/plugins/NIIconEditor/Class/Ants"
 _AF = _SAMPLES / "actor-framework/Core/ActorFramework"
 

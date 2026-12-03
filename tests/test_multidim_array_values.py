@@ -30,8 +30,9 @@ from lvkit.parser.type_mapping import parse_vctp_types
 from lvkit.parser.utils import decode_xml_entities_to_bytes, strip_surrounding_quotes
 from lvkit.parser.vi import _decode_element, parse_vi
 from lvkit.render.nodes import _array_const_values, _field_summary_value
+from tests.samples import SAMPLES_ROOT
 
-SAMPLES = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
+SAMPLES = SAMPLES_ROOT
 
 
 def _u32(*values: int) -> bytes:

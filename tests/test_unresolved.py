@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import ast
-from pathlib import Path
 
 import pytest
 
@@ -23,6 +22,7 @@ from lvkit.unresolved import (
     format_unresolved_report,
 )
 from lvkit.vilib_resolver import VILibResolutionNeeded
+from tests.samples import SAMPLES_ROOT
 
 # ---------------------------------------------------------------------------
 # The kind of each gap.
@@ -153,8 +153,8 @@ def test_format_groups_and_counts() -> None:
 # End-to-end on the JKI corpus (skips when the sample corpus is absent).
 # ---------------------------------------------------------------------------
 
-_JKI = Path(
-    ".lvkit/cache/samples/JKI-VI-Tester/source/User Interfaces/"
+_JKI = SAMPLES_ROOT.joinpath(
+    "JKI-VI-Tester/source/User Interfaces/"
     "Graphical Test Runner/Graphical Test Runner Support/Calculate Test Coverage.vi"
 )
 
@@ -173,8 +173,8 @@ def test_collect_unresolved_on_corpus_vi() -> None:
     assert any("Strip Path Extension" in n for n in names)
 
 
-_TESTCASE_CLASS = Path(
-    ".lvkit/cache/samples/JKI-VI-Tester/source/Classes/TestCase/TestCase.lvclass"
+_TESTCASE_CLASS = SAMPLES_ROOT.joinpath(
+    "JKI-VI-Tester/source/Classes/TestCase/TestCase.lvclass"
 )
 
 

@@ -20,6 +20,7 @@ from lvkit.lv_type_codes import TD_FULL_TYPE, type_descriptor_code
 from lvkit.models import FPTerminal, LVType, LVTypeKind
 from lvkit.vilib_resolver import VIEntry, VILibResolver
 from tests.helpers import build_graph, exec_generated, generated_variants
+from tests.samples import SAMPLES_ROOT
 
 _CATALOG = Path(__file__).parent.parent / "src/lvkit/data/openg/variant.json"
 _ENTRY = VIEntry.model_validate(
@@ -28,8 +29,8 @@ _ENTRY = VIEntry.model_validate(
 _FILE = "Get TDEnum from Data__ogtk.vi"
 _KEY = f"/userlib/{_FILE}"
 _U8 = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="UnitUInt8")
-_TD_ENUM_CTL = Path(
-    ".lvkit/cache/samples/OpenG/extracted/File Group 0/user.lib/_OpenG.lib/lvdata"
+_TD_ENUM_CTL = SAMPLES_ROOT.joinpath(
+    "OpenG/extracted/File Group 0/user.lib/_OpenG.lib/lvdata"
     "/lvdata.llb/Type Descriptor Enumeration__ogtk.ctl"
 )
 

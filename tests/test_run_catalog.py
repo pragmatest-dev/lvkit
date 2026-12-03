@@ -19,9 +19,10 @@ from lvkit.mcp.server.problems import new_run
 from lvkit.primitive_resolver import PrimitiveResolver
 from lvkit.project_store import init_project_store
 from lvkit.vilib_resolver import VILibResolver
+from tests.samples import SAMPLES_ROOT
 
-_VI = Path(
-    ".lvkit/cache/samples/JKI-VI-Tester/source/Build Support"
+_VI = SAMPLES_ROOT.joinpath(
+    "JKI-VI-Tester/source/Build Support"
     "/Package Builder Utilities"
     "/Error Cluster From Error Code__JKI_RIGHT_CLICK_BUILD_SUPPORT.vi"
 )

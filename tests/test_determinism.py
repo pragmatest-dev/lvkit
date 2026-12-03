@@ -25,15 +25,14 @@ from pathlib import Path
 
 import pytest
 
+from tests.samples import SAMPLES_ROOT
+
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = REPO / "scripts" / "generate_python.py"
 # A permissively-licensed (BSD-3-Clause) VI that emits a parallel
 # (ThreadPoolExecutor) tier.
 PARALLEL_VI = (
-    REPO
-    / ".lvkit"
-    / "cache"
-    / "samples"
+    SAMPLES_ROOT
     / "JKI-EasyXML"
     / "Source"
     / "Fast Parser"
