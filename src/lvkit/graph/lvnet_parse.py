@@ -2523,7 +2523,7 @@ def _unquote_name_token(raw: str) -> str:
 
 def parse_item_labels(body: str) -> tuple[tuple[str, int], ...]:
     """The ``(name, value)`` items of an ``enum{...}`` or ``ring{...}`` body, in
-    value order: an item is ``name = value``, or just ``name`` for the next of
+    item order: an item is ``name = value``, or just ``name`` for the next of
     0, 1, 2, .... ``?`` or empty is no items."""
     body = body.strip()
     if not body or body == "?":
@@ -2535,7 +2535,7 @@ def parse_item_labels(body: str) -> tuple[tuple[str, int], ...]:
             items.append((_unquote_name_token(name), int(value_text)))
         else:
             items.append((_unquote_name_token(part), position))
-    return tuple(sorted(items, key=lambda item: item[1]))
+    return tuple(items)
 
 
 def _parse_lossless_cluster_fields(

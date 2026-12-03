@@ -690,9 +690,7 @@ def project_vi_facts(
             if t.lv_type.values:
                 enum_values = [
                     name
-                    for name, _ev in sorted(
-                        t.lv_type.values.items(), key=lambda kv: kv[1].value
-                    )
+                    for name in t.lv_type.values
                 ]
         is_fp = isinstance(t, FPTerminal)
         terminals.append(

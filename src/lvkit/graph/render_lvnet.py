@@ -364,7 +364,7 @@ def lvnet_type_lossless_def(lv_type: LVType) -> str:
     ANONYMOUS nested composite.
 
     - enum/ring: ``enum{m0, m1, ...}`` / ``ring{m0 = 2, m1 = 3, ...}``, items
-      in value order (``LVType.item_labels``), values listed only when they are
+      in item order (``LVType.item_labels``), values listed only when they are
       not 0, 1, 2, ....
     - cluster/typedef_ref: ``Cluster{ f0 : <type-ref>, f1 : <type-ref>, ... }``
       -- each field's own faithful type via ``lvnet_type_ref`` (by name if
@@ -858,12 +858,7 @@ def _lv_type_comparison_shape(
             return ("leaf", lv_type.type_descriptor(expand_named=False))
 
     if lv_type.kind in (LVTypeKind.ENUM, LVTypeKind.RING):
-        members = tuple(
-            sorted(
-                ((n, ev.value) for n, ev in (lv_type.values or {}).items()),
-                key=lambda kv: kv[1],
-            )
-        )
+        members = tuple((n, ev.value) for n, ev in (lv_type.values or {}).items())
         return ("enum" if lv_type.kind == LVTypeKind.ENUM else "ring", members)
     if lv_type.kind in (LVTypeKind.CLUSTER, LVTypeKind.TYPEDEF_REF):
         if lv_type.fields:

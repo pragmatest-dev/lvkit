@@ -277,9 +277,7 @@ def _lv_type_to_dict(lv_type: LVType) -> dict[str, Any]:
         "values": (
             {
                 name: {"value": ev.value, "description": ev.description}
-                for name, ev in sorted(
-                    lv_type.values.items(), key=lambda kv: kv[1].value
-                )
+                for name, ev in lv_type.values.items()
             }
             if lv_type.values is not None
             else None
