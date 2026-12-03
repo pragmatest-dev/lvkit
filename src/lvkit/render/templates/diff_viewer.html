@@ -2133,6 +2133,9 @@ function showPicture(name){
     beforePane.scrollLeft=saved.before[0]; beforePane.scrollTop=saved.before[1];
     afterPane.scrollLeft=saved.after[0]; afterPane.scrollTop=saved.after[1];
     stage.scrollLeft=saved.stage[0]; stage.scrollTop=saved.stage[1];
+  } else if(onFp){
+    // First opened: frame the panel's window, as Fit does (keeping a selection).
+    const r=panelFitRect(); if(r) fitFrame(r);
   }
   try{ buildMinimap(); updateMinimap(); }catch(_){ /* minimap optional */ }
   if(window.lvMarkPictureTab) window.lvMarkPictureTab(name);
@@ -2166,6 +2169,9 @@ function setShowHidden(on, refit){
   }
 }
 drawHidden(false);   // names the rectangle "fit" frames (the window)
+if(FIRST_PICTURE==='front-panel'){   // a .ctl diff opens on its panel's window
+  const r=panelFitRect(); if(r) fitFrame(r);
+}
 if(hiddenBtn){
   hiddenBtn.hidden = HAS_FP;      // with a block diagram beside it, only on its tab
   hiddenBtn.addEventListener('click',()=>setShowHidden(!showingHidden, true));
