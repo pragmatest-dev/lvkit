@@ -15,7 +15,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import Enum
 
-from ..models import ClusterField, LVType
+from ..models import ClusterField, EnumValue, LVType
 from .netlist_models import (
     BoundaryOutput,
     ConnectorPaneTerminal,
@@ -268,6 +268,16 @@ FIELD_RULES: dict[_Key, FieldRule] = {
             (LVType, "value_type"),
             (ClusterField, "labelled"),
             (ClusterField, "name"),
+        ],
+        phase="D",
+    ),
+    **_rules(
+        _KL,
+        "§10.2",
+        "a reference's tag and a ring's disabled items are not in the text",
+        [
+            (LVType, "refnum_tag"),
+            (EnumValue, "disabled"),
         ],
         phase="D",
     ),
