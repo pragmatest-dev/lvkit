@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 from ...models import LVType
 from ..constants import CONSTANT_DCO_CLASS, TERMINAL_CLASS
 from ..data_fill import DefaultDataSpace
-from ..fp_heap_type import _multilabel_items, _wrapped_control, ring_sparse_values
+from ..fp_heap_type import _multilabel_items, _wrapped_control, ring_item_values
 from ..models import ParsedConstant
 from ..type_resolution import resolve_type_rich
 from ..utils import (
@@ -96,21 +96,23 @@ def _extract_caption(dco: ET.Element) -> str | None:
     return caption or None
 
 
-def _extract_ring(dco: ET.Element) -> tuple[list[str], list[int]]:
+def _extract_ring(
+    dco: ET.Element, default_space: DefaultDataSpace | None = None
+) -> tuple[list[str], list[int]]:
     """A ring constant's item labels and values, from its own ``stdRing`` ddo
     (unwrapping a ``typeDef`` ddo first, the same way the front panel does).
 
     A ring's items are not part of its type -- the VI's type map records only
     its integer representation -- so this ddo is the one place they are kept.
     Values are ``[]`` when the ring is numbered by ordinal (see
-    ``fp_heap_type.ring_sparse_values``); both lists are empty for any other
+    ``fp_heap_type.ring_item_values``); both lists are empty for any other
     constant."""
     ddo = dco.find("ddo")
     if ddo is not None and ddo.get("class") == "typeDef":
         ddo = _wrapped_control(ddo)
     if ddo is None or ddo.get("class") != "stdRing":
         return [], []
-    return _multilabel_items(ddo), ring_sparse_values(ddo)
+    return _multilabel_items(ddo), ring_item_values(ddo, default_space)
 
 
 _COLLAPSED_FLAG = 0x10000000  # DDO objFlags bit: "View As Icon" (collapsed)
@@ -186,7 +188,7 @@ def extract_constants(
             )
             value_hex, value_gap = stored.value_hex, stored.gap
         label = _extract_caption(dco)
-        ring_labels, ring_values = _extract_ring(dco)
+        ring_labels, ring_values = _extract_ring(dco, default_space)
 
         constants.append(
             ParsedConstant(

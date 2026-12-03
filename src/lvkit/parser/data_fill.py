@@ -144,6 +144,30 @@ class DefaultDataSpace:
             return ObjectValue(None, f"the default-data tag {flat.unsupported_tag}")
         return ObjectValue(flat.data.hex(), None)
 
+    def ring_item_values(self, ring_td_offset: str | None) -> list[int]:
+        """A ring's item values, from the slot its ``ringTdOffset`` (hex text)
+        names: a Cluster of two arrays, the first one U32 per item (always 0 in
+        the saved data, so it carries no value) and the second the item values,
+        empty for a ring numbered 0, 1, 2, ... ``[]`` when the ring names no
+        slot, the slot holds no such Cluster, or a value is not an integer."""
+        type_id = self.type_id_of(ring_td_offset)
+        fill = self.fills.get(type_id) if type_id is not None else None
+        cluster = fill.find("Cluster") if fill is not None else None
+        arrays = cluster.findall("Array") if cluster is not None else []
+        if len(arrays) != 2:
+            return []
+        values: list[int] = []
+        for element in arrays[1]:
+            if element.tag == "dim":
+                continue
+            if _SCALAR_FORMATS.get(element.tag, "f")[-1] not in "bhiqBHIQ":
+                return []
+            try:
+                values.append(int((element.text or "").strip()))
+            except ValueError:
+                return []
+        return values
+
     def constant_value(
         self,
         td_offset: str | None,

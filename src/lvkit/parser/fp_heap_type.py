@@ -27,6 +27,7 @@ import re
 import xml.etree.ElementTree as ET
 
 from ..models import ClusterField, LVType, LVTypeKind, enum_values_from_labels
+from .data_fill import DefaultDataSpace
 
 # Leaf FP control classes → their faithful scalar type token. (Numeric
 # representation — I32 vs U16 vs DBL — is a further refinement; a bare
@@ -79,6 +80,19 @@ def ring_sparse_values(ctrl: ET.Element) -> list[int]:
             return []
         values.append(int.from_bytes(raw, "big", signed=True))
     return values
+
+
+def ring_item_values(
+    ctrl: ET.Element, default_space: DefaultDataSpace | None = None
+) -> list[int]:
+    """A ring's item values, in item order, from the one place its heap keeps
+    them: ``<ringSparseValues>`` when present, else the slot of the VI's default
+    data space that ``<ringTdOffset>`` names (``DefaultDataSpace.
+    ring_item_values``). ``[]`` means the items are numbered 0, 1, 2, ..."""
+    sparse = ring_sparse_values(ctrl)
+    if sparse or default_space is None:
+        return sparse
+    return default_space.ring_item_values(ctrl.findtext("ringTdOffset"))
 
 
 def _wrapped_control(typedef: ET.Element) -> ET.Element | None:

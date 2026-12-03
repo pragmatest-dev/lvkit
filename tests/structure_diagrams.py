@@ -34,7 +34,7 @@ _VALUE_HEX = {BOOL: {"True": "01", "False": "00"}, I32: None}
 RingSpec = tuple[int, list[str], "list[int] | None"]
 
 
-def main_xml(types: list[str] = TYPES) -> str:
+def main_xml(types: list[str] = TYPES, dataspace: str = "") -> str:
     names = [t.split('Type="')[1].split('"')[0] for t in types]
     top = "\n".join(
         f'<TypeDesc Index="{i}" FlatTypeID="{i}" />'
@@ -44,7 +44,7 @@ def main_xml(types: list[str] = TYPES) -> str:
     return (
         "<?xml version='1.0' encoding='utf-8'?>\n<RSRC>\n"
         f"<VCTP><TopLevel>{top}</TopLevel><Section>{''.join(types)}</Section></VCTP>\n"
-        "</RSRC>\n"
+        f"{dataspace}</RSRC>\n"
     )
 
 
@@ -221,8 +221,10 @@ class Views:
         return self.lvnet.split("  block-diagram :\n", 1)[1].split("\n  types :", 1)[0]
 
 
-def load(tmp_path: Path, xml: str, types: list[str] = TYPES) -> Views:
-    (tmp_path / "T.xml").write_text(main_xml(types), encoding="utf-8")
+def load(
+    tmp_path: Path, xml: str, types: list[str] = TYPES, dataspace: str = ""
+) -> Views:
+    (tmp_path / "T.xml").write_text(main_xml(types, dataspace), encoding="utf-8")
     bd = tmp_path / "T_BDHb.xml"
     bd.write_text(xml, encoding="utf-8")
     graph = InMemoryVIGraph()
@@ -497,11 +499,37 @@ VOID_TYPES = [
 VOID, STUB = 3, 4
 
 
+def ring_item_slots(slots: dict[str, list[int]]) -> str:
+    """The default data space that keeps ring item tables: for each ``ringTdOffset``
+    (hex text) the slot's Cluster of two arrays, one U32 per item (always 0) and the
+    item values (empty for a ring numbered 0, 1, 2, ...). Pass it to ``load``."""
+    shift = 2
+    fills = ""
+    for offset, values in slots.items():
+        zeros = "<U32>0</U32>" * max(len(values), 1)
+        items = "".join(f"<I32>{v}</I32>" for v in values)
+        fills += (
+            f'<DataFill TypeID="{int(offset, 16) + shift}"><Cluster>'
+            f"<Array><dim>{max(len(values), 1)}</dim>{zeros}</Array>"
+            f"<Array><dim>{len(values)}</dim>{items}</Array>"
+            "</Cluster></DataFill>"
+        )
+    return (
+        f'<TM80><Section Index="0" IndexShift="{shift}"></Section></TM80>'
+        f"<DFDS><Section>{fills}</Section></DFDS>"
+    )
+
+
 def ring_constant(
-    term_uid: int, value: int, items: list[str], sparse: list[int] | None = None
+    term_uid: int,
+    value: int,
+    items: list[str],
+    sparse: list[int] | None = None,
+    td_offset: str | None = None,
 ) -> str:
     """A Ring constant (terminal ``term_uid``) with ``items``; ``sparse`` are the
-    items' own values (a ring numbered 0, 1, 2, ... stores none)."""
+    items' own values (a ring numbered 0, 1, 2, ... stores none) and ``td_offset``
+    names the data-space slot of its item table (see ``ring_item_slots``)."""
     buf = "".join(f'"{item}"' for item in items)
     values = ""
     if sparse:
@@ -509,6 +537,8 @@ def ring_constant(
             f"<SL__arrayElement>{_signed_hex(v)}</SL__arrayElement>" for v in sparse
         )
         values = f"<ringSparseValues>{elements}</ringSparseValues>"
+    if td_offset is not None:
+        values += f"<ringTdOffset>{td_offset}</ringTdOffset>"
     return term(
         term_uid,
         f'<dco class="bDConstDCO" uid="{term_uid + 1}"><typeDesc>TypeID({I32})'

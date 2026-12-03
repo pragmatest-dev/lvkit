@@ -93,7 +93,7 @@ from .fp_heap_type import (
     _direct_fields,
     _wrapped_control,
     reconstruct_control_lvtype,
-    ring_sparse_values,
+    ring_item_values,
 )
 from .fp_listbox import read_listbox
 from .fp_parts import (
@@ -775,6 +775,7 @@ def _parse_front_panel(
             own_lv_type=lv_type,
             frame=(0.0, 0.0),
             fonts=fonts,
+            default_space=default_space,
         )
         if control:
             control.ddo_uid = ddo.get("uid")
@@ -2102,6 +2103,7 @@ def _parse_cluster_fields(
     type_map: dict[int, LVType] | None = None,
     frame: tuple[float, float] | None = None,
     fonts: Sequence[ParsedFPFont] = (),
+    default_space: DefaultDataSpace | None = None,
 ) -> list[ParsedFPControl]:
     """Parse a cluster's DIRECT field controls, in cluster (``ddoList``) order,
     each by its own type -- so a nested cluster field recurses (via ``_parse_ddo``)
@@ -2178,6 +2180,7 @@ def _parse_cluster_fields(
             own_lv_type=field_lv_type,
             frame=child_frame,
             fonts=fonts,
+            default_space=default_space,
         )
         if child:
             # Force the child's own identity to the SAME strict label used for
@@ -2202,6 +2205,7 @@ def _parse_ddo(
     own_lv_type: LVType | None = None,
     frame: tuple[float, float] | None = None,
     fonts: Sequence[ParsedFPFont] = (),
+    default_space: DefaultDataSpace | None = None,
 ) -> ParsedFPControl | None:
     """Parse a data display object (ddo) into a ParsedFPControl.
 
@@ -2255,6 +2259,7 @@ def _parse_ddo(
                 own_lv_type=own_lv_type,
                 frame=_shift_frame(frame, stored_top_left(ddo)),
                 fonts=fonts,
+                default_space=default_space,
             )
             if inner_control:
                 # The wrapped control's bounds are local to the typeDef: it sits
@@ -2324,7 +2329,7 @@ def _parse_ddo(
             stacklevel=2,
         )
     if control_type == "stdRing":
-        ring_values = ring_sparse_values(ddo)
+        ring_values = ring_item_values(ddo, default_space)
 
     # A Slide's own recorded range, straight off its ddo (no VCTP needed).
     slide_min = slide_max = None
@@ -2350,7 +2355,13 @@ def _parse_ddo(
     if control_type == "stdClust":
         clust_defaults = field_defaults if isinstance(field_defaults, dict) else None
         children = _parse_cluster_fields(
-            ddo, unresolved_uids, clust_defaults, type_map, frame, fonts
+            ddo,
+            unresolved_uids,
+            clust_defaults,
+            type_map,
+            frame,
+            fonts,
+            default_space,
         )
         cluster_geom = _cluster_field_geoms(ddo, frame)
     elif control_type == "indArr":
@@ -2447,13 +2458,14 @@ def _parse_ddo(
                     type_map,
                     element_frame,
                     fonts,
+                    default_space,
                 )
                 cluster_geom = _cluster_field_geoms(element, element_frame)
             else:
                 if element_class in ("stdEnum", "stdRing"):
                     enum_values = _enum_labels_of(element)
                 if element_class == "stdRing":
-                    ring_values = ring_sparse_values(element)
+                    ring_values = ring_item_values(element, default_space)
                 element_default_value = (
                     elem_defaults if isinstance(elem_defaults, str) else None
                 )

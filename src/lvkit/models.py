@@ -787,8 +787,9 @@ def enum_values_from_labels(
     enum/ring members get their values, shared by every type reconstructor
     (VCTP, CONP, FP-heap) so they can't drift.
 
-    ``values`` are a ring's own item values (its heap ``ringSparseValues``,
-    see ``parser.fp_heap_type.ring_sparse_values``), parallel to ``labels``.
+    ``values`` are a ring's own item values (its heap ``ringSparseValues`` or
+    its default-data slot, see ``parser.fp_heap_type.ring_item_values``),
+    parallel to ``labels``.
     Without them, or when the two lists don't line up, each item's value is
     its ordinal, as for an enum."""
     if not values or len(values) != len(labels):
