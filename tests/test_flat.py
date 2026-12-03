@@ -5,6 +5,7 @@ run."""
 
 from __future__ import annotations
 
+import queue as queue_module
 from datetime import UTC, datetime
 
 import hightime
@@ -14,6 +15,7 @@ from lvkit.codegen.flat import (
     Integer,
     Real,
     Record,
+    RefnumInteger,
     Sequence,
     Text,
     UnsupportedLayout,
@@ -146,33 +148,78 @@ def test_type_cast_pads_and_truncates_as_ni_describes() -> None:
     ]
 
 
-def test_type_cast_refnum_flattens_as_a_32_bit_integer() -> None:
-    refnum = LVType(
-        kind=LVTypeKind.PRIMITIVE, underlying_type="Refnum", ref_type="ByteStream"
-    )
-    assert cast(U32, refnum)(4660).r == 4660
-    assert cast(refnum, U32)(4660).r == 4660
-
-
 _DVR = LVType(
     kind=LVTypeKind.PRIMITIVE, underlying_type="Refnum", ref_type="DataValueRef"
 )
+_VI_REF = LVType(
+    kind=LVTypeKind.PRIMITIVE, underlying_type="Refnum", ref_type="VI"
+)
 
 
-def test_a_reference_kept_in_an_integer_is_the_same_object_after_the_cast_back() -> (
-    None
-):
-    # A class keeps its data value reference in a U32 field and casts it back:
-    # in Python the reference is the object, and the integer holds that object.
-    held = [2.5]
-    as_number = cast(_DVR, U32)(held).r
-    assert as_number is held
-    assert cast(U32, _DVR)(as_number).r is held
-    assert cast(I32, _DVR)(held).r is held
+def test_not_a_refnum_cast_or_flattened_is_four_zero_bytes() -> None:
+    assert cast(_VI_REF, U32)(None).r == 0
+    assert cast(_DVR, U32)(None).r == 0
+    assert cast(_VI_REF, STR)(None).r == "\x00\x00\x00\x00"
 
 
-def test_an_integer_zero_cast_to_a_reference_is_not_a_reference() -> None:
+def _identity(reference: object) -> int:
+    return (id(reference) & 0xFFFFFFFF) or 1
+
+
+def test_a_live_reference_cast_or_flattened_is_its_identity_number() -> None:
+    # A reference is a Python object (a VI reference is a function): it is written
+    # as its identity number, 32 bits, never 0 (which means Not a Refnum).
+    def live() -> None:
+        return None
+
+    other = [2.5]
+    to_integer = cast(_VI_REF, U32)
+    assert to_integer(live).r == _identity(live) != 0
+    assert to_integer(live).r == to_integer(live).r
+    assert cast(_DVR, U32)(other).r == _identity(other)
+    assert cast(_DVR, U32)(other).r != to_integer(live).r
+    flattened = cast(_VI_REF, STR)(live).r.encode("latin-1")
+    assert flattened == _identity(live).to_bytes(4, "big")
+
+
+def test_a_queue_object_flattens_to_its_identity_number() -> None:
+    queue = LVType(
+        kind=LVTypeKind.PRIMITIVE,
+        underlying_type="Refnum",
+        ref_type="Queue",
+        element_type=LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="Float64"),
+    )
+    made = queue_module.Queue()
+    assert cast(queue, U32)(made).r == _identity(made)
+    assert cast(queue, U32)(made).r != cast(queue, U32)(queue_module.Queue()).r
+    assert cast(U32, queue)(7).r == 7
+
+
+def test_the_integer_zero_read_into_a_reference_is_not_a_refnum() -> None:
     assert cast(U32, _DVR)(0).r is None
+    assert cast(I32, _VI_REF)(0).r is None
+    assert cast(STR, _VI_REF)("\x00\x00\x00\x00").r is None
+
+
+def test_a_nonzero_integer_read_into_a_reference_passes_through() -> None:
+    # A handle the program got as an integer (e.g. from a DLL) has no object to
+    # look up; it stays that integer, and flattens back to it.
+    assert cast(U32, _VI_REF)(5).r == 5
+    assert cast(STR, _DVR)("\x00\x00\x00\x07").r == 7
+    assert cast(_VI_REF, U32)(5).r == 5
+
+
+def test_a_cluster_holding_a_reference_flattens_and_reads_back() -> None:
+    record = cluster(("count", U16), ("ref", _VI_REF))
+    assert flattened_hex((3, None), record) == "000300000000"
+    assert cast(STR, record)(text(bytes.fromhex("000300000000"))).r == (3, None)
+    live = len
+    assert flattened_hex((3, live), record) == "0003" + f"{_identity(live):08x}"
+
+
+def test_a_reference_cast_to_another_reference_is_kept() -> None:
+    held = [2.5]
+    assert cast(_DVR, _VI_REF)(held).r is held
 
 
 def test_types_with_no_flattened_form_raise_where_they_run() -> None:
@@ -228,7 +275,7 @@ def test_layouts_of_wire_types() -> None:
     visa = LVType(
         kind=LVTypeKind.PRIMITIVE, underlying_type="Refnum", ref_type="VisaRef"
     )
-    assert layout_of(byte_stream) == Integer("I", "c_uint32", 4)
+    assert layout_of(byte_stream) == RefnumInteger("Byte Stream File refnum")
     assert layout_of(visa) == Text()  # flattened as a string
 
 

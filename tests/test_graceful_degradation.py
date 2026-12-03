@@ -26,8 +26,9 @@ from lvkit.graph.describe import describe_vi
 from lvkit.graph.diff import format_diff
 from lvkit.graph.loading import LoadMode
 from tests.helpers import vi_key
+from tests.samples import SAMPLES_ROOT
 
-SAMPLE_VI = Path(".lvkit/cache/samples/lv-flex-channel-examples/DAQmx AO/DAQ AO.vi")
+SAMPLE_VI = SAMPLES_ROOT.joinpath("lv-flex-channel-examples/DAQmx AO/DAQ AO.vi")
 
 
 def _samples_available() -> bool:

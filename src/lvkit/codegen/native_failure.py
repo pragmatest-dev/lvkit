@@ -29,11 +29,11 @@ from __future__ import annotations
 
 import ast
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from lvkit.graph.models import AnyGraphNode
-from lvkit.models import ScalarValue, contains_class_instance
+from lvkit.models import ScalarValue, TerminalDirection, contains_class_instance
 from lvkit.primitive_resolver import NativeError, PrimitiveEntry
 from lvkit.vilib_resolver import VIEntry
 
@@ -47,6 +47,9 @@ from .error_flow import (
 )
 from .errors_module import LABVIEW_ERROR_NAME
 from .fragment import CodeFragment
+from .import_resolver import ImportResolver
+from .label_names import python_label
+from .visa_session import invalid_session_guards, is_visa_failure
 
 if TYPE_CHECKING:
     from .context import CodeGenContext
@@ -61,12 +64,18 @@ class CatalogFailures:
     caught in order; ``on_failure``, the value NI documents for an output (by
     terminal index) when the operation fails; ``source``, the node's name;
     ``kept``, the outputs (by terminal index) that keep what the operation had
-    assigned when it failed."""
+    assigned when it failed; ``passes``, the outputs (by terminal index) that
+    still give an input's value when it failed, each with that input's terminal
+    index."""
 
     failures: tuple[NativeError, ...]
     on_failure: dict[int, ScalarValue]
     source: str
     kept: frozenset[int] = frozenset()
+    passes: dict[int, int] = field(default_factory=dict)
+    # Each catalog input terminal's names (its label, its Python name) with its
+    # terminal index and label, for the failures that name a reference input.
+    inputs: dict[str, tuple[int, str]] = field(default_factory=dict)
 
     @classmethod
     def of_primitive(cls, entry: Mapping[str, Any]) -> CatalogFailures:
@@ -74,6 +83,13 @@ class CatalogFailures:
         if "errors" not in entry:
             return cls((), {}, "")
         parsed = PrimitiveEntry.model_validate(entry)
+        inputs: dict[str, tuple[int, str]] = {}
+        for t in parsed.terminals:
+            if t.direction != TerminalDirection.INPUT:
+                continue
+            for alias in (t.python_name, t.name):
+                if alias:
+                    inputs.setdefault(alias, (t.index, t.name or alias))
         return cls(
             tuple(parsed.errors),
             {
@@ -83,6 +99,12 @@ class CatalogFailures:
             },
             parsed.name,
             frozenset(t.index for t in parsed.terminals if t.keeps_on_failure),
+            {
+                t.index: t.passes_input
+                for t in parsed.terminals
+                if t.passes_input is not None
+            },
+            inputs,
         )
 
     @classmethod
@@ -96,6 +118,19 @@ class CatalogFailures:
                 if t.index is not None and t.on_failure is not None
             },
             entry.name,
+            frozenset(),
+            {
+                t.index: t.passes_input
+                for t in entry.terminals
+                if t.index is not None and t.passes_input is not None
+            },
+            {
+                t.python_param: (t.index, t.name)
+                for t in entry.terminals
+                if t.index is not None
+                and t.python_param
+                and t.direction == TerminalDirection.INPUT
+            },
         )
 
 
@@ -108,6 +143,85 @@ def own_exception_class(failure: NativeError) -> ast.ClassDef:
     ).body
     assert isinstance(definition, ast.ClassDef)
     return definition
+
+
+def invalid_reference_guards(
+    node: AnyGraphNode,
+    ctx: CodeGenContext,
+    catalog: CatalogFailures,
+    failures: tuple[NativeError, ...],
+    names: Mapping[str, str],
+) -> list[ast.stmt]:
+    """For each of ``failures`` that names a reference input
+    (``NativeError.invalid_input``), ``if isinstance(<input>, (int, type(None))):
+    raise <it>``: a reference is an object, so a reference that was never
+    made (Python's ``None``, LabVIEW's Not a Refnum) and a number (the default of
+    a gRPC id control) both refer to nothing. ``names`` maps an exception's name
+    to the name the module writes it under. The message is built when the code
+    runs and names the value. An unwired input has none."""
+    statements: list[ast.stmt] = []
+    for failure in failures:
+        if failure.invalid_input is None:
+            continue
+        index, label = catalog.inputs[failure.invalid_input]
+        call_term = next(
+            (
+                t
+                for t in getattr(node, "terminals", ())
+                if t.index == index and t.direction == TerminalDirection.INPUT
+            ),
+            None,
+        )
+        value = ctx.wired_input(call_term.id, node) if call_term else None
+        if value is None or value == "None":
+            continue
+        text = f"{catalog.source}: the input {label!r} is not a reference: "
+        exception = names.get(failure.exception, failure.exception)
+        [guard] = ast.parse(
+            f"if isinstance({value}, (int, type(None))):\n"
+            f"    raise {exception}({text!r} + repr({value}))"
+        ).body
+        statements.append(guard)
+    return statements
+
+
+def passed_inputs(
+    node: AnyGraphNode, ctx: CodeGenContext, passes: Mapping[int, int]
+) -> dict[int, str]:
+    """For each output (by terminal index) of ``passes`` the expression of the
+    input it passes on: the wired input, when it has the output's type (a path
+    wired to Read from Text File's ``file`` input is not the refnum its output
+    gives). An unwired input, or one that is a gap, passes nothing."""
+    terminals = getattr(node, "terminals", ())
+    values: dict[int, str] = {}
+    for out_index, in_index in passes.items():
+        out = next(
+            (
+                t
+                for t in terminals
+                if t.index == out_index and t.direction == TerminalDirection.OUTPUT
+            ),
+            None,
+        )
+        source = next(
+            (
+                t
+                for t in terminals
+                if t.index == in_index and t.direction == TerminalDirection.INPUT
+            ),
+            None,
+        )
+        if out is None or source is None or out.lv_type is None:
+            continue
+        if source.lv_type is None or (
+            source.lv_type.underlying_type,
+            source.lv_type.ref_type,
+        ) != (out.lv_type.underlying_type, out.lv_type.ref_type):
+            continue
+        value = ctx.wired_input(source.id, node)
+        if value is not None and value != "None":
+            values[out_index] = value
+    return values
 
 
 def catch_failures(
@@ -143,8 +257,17 @@ def catch_failures(
     renamed = {old: new for old, new in written.items() if old != new}
     if renamed:
         fragment.statements = [_rename(s, renamed) for s in fragment.statements]
-    if not failures or not fragment.statements:
+    if not failures:
         return fragment
+    guards = invalid_reference_guards(node, ctx, catalog, failures, written)
+    visa_failure = next((f for f in failures if is_visa_failure(f)), None)
+    if visa_failure is not None:
+        guards += invalid_session_guards(node, ctx, exception_name(visa_failure))
+    if guards and not fragment.statements:
+        _bind_to_variables(node, fragment, ctx)
+    if not fragment.statements:
+        return fragment
+    fragment.statements = [*guards, *fragment.statements]
     # With no error out wired the failure has nowhere to go: the VI's automatic
     # error handling decides. On, it stays a Python exception; off, it is
     # dropped and the run continues.
@@ -161,20 +284,22 @@ def catch_failures(
                 fragment.bindings[term.id] = error
     elif automatic_error_handling(ctx):
         return fragment
+    values = {index: repr(value) for index, value in catalog.on_failure.items()}
+    values.update(passed_inputs(node, ctx, catalog.passes))
     defaults = output_defaults(
         node,
         ctx,
         fragment.bindings,
         assigned_names(fragment.statements),
         None,
-        {index: repr(value) for index, value in catalog.on_failure.items()},
+        values,
         catalog.kept,
     )
     exception = ctx.make_output_var("exception", node.id)
     handlers = []
     for failure in failures:
         if failure.module is not None:
-            fragment.imports.add(exception_import(failure))
+            fragment.imports.add(exception_import(failure, ctx))
         body = list(defaults)
         if error is not None:
             error_value = _labview_error(failure, catalog.source, exception)
@@ -202,6 +327,27 @@ def catch_failures(
         )
     ]
     return fragment
+
+
+def _bind_to_variables(
+    node: AnyGraphNode, fragment: CodeFragment, ctx: CodeGenContext
+) -> None:
+    """Make each output of a node whose code is only expressions (``fragment`` has
+    no statements) a variable assigned by a statement, so the node's work can run
+    in the ``try`` that catches its failures: an expression bound to an output is
+    evaluated where the output is read, after the node's failure was caught."""
+    for term in getattr(node, "terminals", ()):
+        expression = fragment.bindings.get(term.id)
+        if (
+            term.direction != TerminalDirection.OUTPUT
+            or term.is_error_cluster
+            or expression is None
+            or expression.isidentifier()
+        ):
+            continue
+        variable = ctx.make_output_var(python_label(term) or "value", node.id, term.id)
+        fragment.statements.append(build_assign(variable, parse_expr(expression)))
+        fragment.bindings[term.id] = variable
 
 
 def automatic_error_handling(ctx: CodeGenContext) -> bool:
@@ -271,14 +417,23 @@ def exception_name(failure: NativeError) -> str:
     return f"{failure.module.replace('.', '_')}_{failure.exception}"
 
 
-def exception_import(failure: NativeError) -> str:
-    """The import of the exception class of ``failure`` from its module, as
-    ``exception_name``. An exception Python has only from version
-    ``since_python`` on is imported where it exists; before it nothing can
-    raise it, so the module defines a class of that name that is never
-    raised."""
+def exception_import(failure: NativeError, ctx: CodeGenContext) -> str:
+    """The import of the exception class of ``failure``, as ``exception_name``.
+    A class the package defines (``package_module``) is imported from that module
+    where the package has it. Otherwise it comes from its Python module: an
+    exception Python has only from version ``since_python`` on is imported where
+    it exists; before it nothing can raise it, so the module defines a class of
+    that name that is never raised."""
     assert failure.module is not None
     name = exception_name(failure)
+    if failure.package_module is not None and isinstance(
+        ctx.import_resolver, ImportResolver
+    ):
+        shared = ctx.import_resolver.shared_names_import(
+            failure.package_module, f"{failure.exception} as {name}"
+        )
+        if shared is not None:
+            return shared
     statement = f"from {failure.module} import {failure.exception} as {name}"
     if failure.since_python is None:
         return statement

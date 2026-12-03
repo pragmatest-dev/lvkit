@@ -16,8 +16,9 @@ from lvkit.graph.op_walk import stamp_nmux_lane_names
 from lvkit.load_mode import LoadMode
 from lvkit.models import ClusterField, LVType, LVTypeKind, Terminal
 from tests.helpers import register_nodes, vi_key
+from tests.samples import SAMPLES_ROOT
 
-_SAMPLES = Path(".lvkit/cache/samples")
+_SAMPLES = SAMPLES_ROOT
 _VI = "events.vi"
 
 

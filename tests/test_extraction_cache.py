@@ -33,9 +33,10 @@ from lvkit.cache_paths import LibraryRoots
 from lvkit.index import store as index_store
 from lvkit.index.model import VIFacts
 from lvkit.text_encoding import vers_language_of
+from tests.samples import SAMPLES_ROOT
 
-_SAMPLE_VI = Path(
-    ".lvkit/cache/samples/LabVIEW-DAQ/Fiber Photometry/TrackDroppedFrames_FP.vi"
+_SAMPLE_VI = SAMPLES_ROOT.joinpath(
+    "LabVIEW-DAQ/Fiber Photometry/TrackDroppedFrames_FP.vi"
 )
 
 
@@ -448,8 +449,8 @@ pytestmark = pytest.mark.cold_cache
 
 @pytest.mark.needs_samples
 class TestRealExtraction:
-    SAMPLE = Path(
-        ".lvkit/cache/samples/LabVIEW-DAQ/Fiber Photometry/TrackDroppedFrames_FP.vi"
+    SAMPLE = SAMPLES_ROOT.joinpath(
+        "LabVIEW-DAQ/Fiber Photometry/TrackDroppedFrames_FP.vi"
     )
 
     def test_cold_extracts_warm_hits_edit_reextracts(

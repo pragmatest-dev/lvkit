@@ -20,6 +20,18 @@ is now solved by **signing** the Windows binary (every `.exe`/`.dll`/`.pyd` unde
 `windows-latest` runner specifically for this — Authenticode signing cannot run on
 Linux). macOS/Linux binaries ship unsigned (mac notarization is a separate, later item).
 
+## Running lvkit and git
+
+Every lvkit and git child runs through `spawnProc` in `extension.js`: asynchronous
+(the extension host never blocks), arguments as an array (no shell string), and
+killed as a whole process tree (`taskkill /T /F` on Windows, the process group on
+Linux/macOS). `runLvkit` wraps it in a cancellable progress notification. At the
+**`lvkit.timeoutSeconds`** limit (default 120, `0` = no limit) it does not kill
+the child: it asks **Keep waiting / Cancel**. Short git calls have a fixed 30 s
+limit and are killed. The web extension applies the same setting to each engine
+job; Cancel there disposes the engine view (the only way to stop Pyodide) and the
+tab shows an error page with a Retry button.
+
 ## Try it locally (dev host)
 
 ```bash

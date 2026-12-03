@@ -16,8 +16,9 @@ from lvkit.extractor import extract_llb
 from lvkit.graph.describe import describe_vi
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from tests.corpus_graphs import load_corpus_vi
+from tests.samples import SAMPLES_ROOT
 
-_SAMPLES = Path(".lvkit/cache/samples").resolve()
+_SAMPLES = SAMPLES_ROOT.resolve()
 _PICO = _SAMPLES / "picosdk-ni-labview-examples"
 _TRIM = (
     _SAMPLES
@@ -47,8 +48,8 @@ def test_8_2_regex_constants_are_read() -> None:
     describe, lvnet, source, gaps = _views(_TRIM)
     assert r"String = '^[\\t\\n\\r\\s]*'" in describe
     assert r"String = '[\\t\\n\\r\\s]*$'" in describe
-    assert r"'^[\\\\t\\\\n\\\\r\\\\s]*'" in lvnet
-    assert r"'[\\\\t\\\\n\\\\r\\\\s]*$'" in lvnet
+    assert r'String = "^[\\t\\n\\r\\s]*"' in lvnet
+    assert r'String = "[\\t\\n\\r\\s]*$"' in lvnet
     assert _NOT_DECODED not in describe + lvnet
     assert source.count("re.search(") == 2
     assert gaps == []

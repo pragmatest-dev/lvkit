@@ -43,7 +43,7 @@ from lvkit.models import Terminal, TerminalDirection
 from lvkit.vilib_resolver import VIEntry, VITerminal
 
 from ..ast_utils import build_assign, node_owned_name, parse_expr
-from ..context import CodeGenContext, terminal_default_expression
+from ..context import CodeGenContext
 from ..fragment import CodeFragment
 
 # The seconds from 1904-01-01 00:00:00 UTC to the Unix epoch, 1970-01-01 (24107 days).
@@ -117,10 +117,12 @@ def generate(node: VINode, ctx: CodeGenContext, entry: VIEntry) -> CodeFragment:
         value = wired(param)
         if value is not None:
             return value
-        _, catalog = input_of(param)
+        term, catalog = input_of(param)
         if catalog is None or catalog.default is None:
             return None
-        return terminal_default_expression(catalog.default, catalog.type)
+        return ctx.default_expression(
+            catalog.default, catalog.type, term.lv_type if term is not None else None
+        )
 
     target = setting("time_target") or "1.0"
     reset = setting("reset")
@@ -137,7 +139,9 @@ def generate(node: VINode, ctx: CodeGenContext, entry: VIEntry) -> CodeFragment:
     if auto_reset == "False":
         auto_reset = None
     state = node_owned_name("_lv_elapsed_start", ctx.function_name, node.id)
-    ctx.add_state_global(state, ast.Constant(value=None), owner=node.id)
+    ctx.add_state_global(
+        state, ast.Constant(value=None), owner=node.id, holder="an Elapsed Time node"
+    )
     present = ctx.make_output_var("present", node.id)
     # 0 (the unwired value too) is "the current time".
     set_start = setting("set_start_time")

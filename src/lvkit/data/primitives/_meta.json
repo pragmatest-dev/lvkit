@@ -9,6 +9,44 @@
     "note": "verified_count = confirmed identity + codegen (doc/corpus/geometry-checked, has python_code); unverified_count = VI-Scripting export baseline only (real name+terminals from nodes.json, #59, but no codegen and no independent confirmation yet). See primitives-codegen-full.json for count/vis metadata."
   },
   "node_types": {
+    "eventRegNode": {
+      "name": "Register For Events",
+      "terminals": [
+        {
+          "index": 0,
+          "direction": "input",
+          "name": "event registration refnum",
+          "type": "Refnum",
+          "refnum_type": "event_reg"
+        },
+        {
+          "index": 1,
+          "direction": "output",
+          "name": "event registration refnum",
+          "type": "Refnum",
+          "refnum_type": "event_reg"
+        },
+        {
+          "index": 2,
+          "direction": "input",
+          "name": "error in (no error)",
+          "type": "ErrorCluster"
+        },
+        {
+          "index": 3,
+          "direction": "output",
+          "name": "error out",
+          "type": "ErrorCluster"
+        },
+        {
+          "index": 4,
+          "direction": "input",
+          "name": "event source",
+          "type": "Void",
+          "group": "event source"
+        }
+      ]
+    },
     "aBuild": {
       "name": "Build Array",
       "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/build-array.html",
@@ -54,7 +92,7 @@
           "name": "length",
           "type": "numeric",
           "dco_ref": "lenDCO",
-          "default_behavior": "one element"
+          "default": 1
         },
         {
           "index": 3,
@@ -326,7 +364,7 @@
     "mergeSignal": {
       "name": "Merge Signals",
       "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/merge-signals.html",
-      "gap_reason": "Merge Signals gives dynamic data, and generated Python has no form for dynamic data: NI says only that an array of waveforms composes it, with each input signal one or more elements, and does not say what start time and attributes a scalar input is given"
+      "op": "MERGE_SIGNALS"
     }
   }
 }

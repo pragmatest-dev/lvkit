@@ -17,10 +17,11 @@ from lvkit.graph.describe import type_label
 from lvkit.graph.loading import LoadMode
 from lvkit.graph.models import PrimitiveNode
 from tests.helpers import vi_key
+from tests.samples import SAMPLES_ROOT
 
 # A class member VI whose .lvclass sits one directory up (subfolder case).
-SUBFOLDER_VI = Path(
-    ".lvkit/cache/samples/JKI-VI-Tester/source/Ant Plugin/Source/"
+SUBFOLDER_VI = SAMPLES_ROOT.joinpath(
+    "JKI-VI-Tester/source/Ant Plugin/Source/"
     "TextTestRunner.Ant/protected/processResult.vi"
 )
 
@@ -78,7 +79,7 @@ def test_subfolder_class_fields_resolve_without_methods() -> None:
 # Here the control holds one field, a Data Value Reference to ``Data.ctl``'s
 # cluster: the class's own field is the reference, as a Bundle/Unbundle By Name
 # on the class wire names it.
-_MC_REPO = ".lvkit/cache/samples/measurement-plugin-labview"
+_MC_REPO = str(SAMPLES_ROOT / "measurement-plugin-labview")
 _MC_DIR = "Source/Runtime/MeasurementLink Measurement Server/Classes/MeasurementContext"
 _MC_REF = "0577695d"
 _MC_CLASS = "MeasurementLink Measurement Server.lvlib:MeasurementContext.lvclass"

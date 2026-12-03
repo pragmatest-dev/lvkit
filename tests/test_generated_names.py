@@ -20,10 +20,11 @@ import pytest
 from lvkit.long_paths import extended_length
 from lvkit.pipeline import generate_python
 from tests.corpus_graphs import OPENG_USERLIB
+from tests.samples import SAMPLES_ROOT, sample
 
 pytestmark = pytest.mark.needs_samples
 
-SAMPLES = Path(".lvkit/cache/samples")
+SAMPLES = SAMPLES_ROOT
 OPENG = SAMPLES / "OpenG/extracted"
 JKI = SAMPLES / "JKI-VI-Tester/source"
 CALL_TEST_METHOD = JKI / "Classes/TestCase/private/CallTestMethod.vi"
@@ -57,8 +58,7 @@ CLIENT_CACHE_FGV = (
 
 def _generate(vi: Path, tmp_path: Path) -> Path:
     """The package generated for ``vi`` and everything it depends on."""
-    if not vi.exists():
-        pytest.skip(f"corpus VI missing: {vi}")
+    sample(vi)
     result = generate_python(vi, tmp_path / "out", userlib_root=OPENG_USERLIB)
     # The package nests deeper than 260 characters; Windows with long paths off
     # opens it only in the extended-length form.
@@ -306,10 +306,13 @@ def test_in_place_element_borders_take_their_values_from_the_structure(tmp_path)
     assert _all_undefined(package) == {}
     assert _unresolved_relative_imports(package) == []
     source = _module_named(package, "session_reservation/session_reservation.py")
-    assert (
-        "is_dvr_valid(dvr_error_in=None, "
-        "dvr_valid_in=self.__data_dvr[0].dvr_valid)"
-    ) in source.read_text(encoding="utf-8")
+    text = source.read_text(encoding="utf-8")
+    # The borders take the structure's data; a reference that is Not a Refnum
+    # reads the type's default and puts error 1556 on the border's error out.
+    holds = "isinstance(self.__data_dvr, list)"
+    assert f"is_dvr_valid(dvr_error_in=None if {holds} else" in text
+    assert f"dvr_valid_in=(self.__data_dvr[0] if {holds}" in text
+    assert ").dvr_valid)" in text
 
 
 WAVEGEN_LIB = SAMPLES / "lv-flex-channel-examples/WaveGen/WaveGen.lvlib"

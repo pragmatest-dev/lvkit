@@ -34,11 +34,12 @@ from lvkit.graph import load_vi_by_path
 from lvkit.graph.loading import LoadMode
 from tests.corpus_graphs import OPENG_USERLIB
 from tests.helpers import exec_generated
+from tests.samples import SAMPLES_ROOT, sample
 
 pytestmark = [pytest.mark.functional, pytest.mark.needs_samples]
 
-CORPUS = Path(".lvkit/cache/samples/OpenG/extracted/File Group 0/user.lib/_OpenG.lib")
-_GEN = Path("scripts/generate_python.py")
+CORPUS = SAMPLES_ROOT.joinpath("OpenG/extracted/File Group 0/user.lib/_OpenG.lib")
+_GEN = Path(__file__).resolve().parent.parent / "scripts" / "generate_python.py"
 
 
 def _call(fn: Any, *args: object, **kwargs: object) -> Any:
@@ -53,8 +54,7 @@ def _run_leaf(vi_rel: str, *args: object, **kwargs: object) -> Any:
     """Generate a leaf VI, exec it, and call its entry function with args (by
     parameter name, in pane order) and kwargs."""
     vi = CORPUS / vi_rel
-    if not vi.exists():
-        pytest.skip(f"corpus VI missing: {vi_rel}")
+    sample(vi)
     graph, name = load_vi_by_path(str(vi), LoadMode.FULL)
     ctx = graph.get_vi_context(name)
     code = build_module(ctx, name, graph=graph)
@@ -84,8 +84,7 @@ def _run_pkg(vi_rel: str, **kwargs: object) -> Any:
     emit relative imports — the bulk of OpenG. Kwargs (not positional) because a
     poly-wrapped entry's parameter order isn't guaranteed."""
     vi = CORPUS / vi_rel
-    if not vi.exists():
-        pytest.skip(f"corpus VI missing: {vi_rel}")
+    sample(vi)
     outdir = Path(tempfile.mkdtemp(prefix=f"lvkit_pkg_{_slug(vi.name)}_"))
     proc = subprocess.run(
         [sys.executable, str(_GEN), str(vi), "-o", str(outdir),
@@ -162,8 +161,7 @@ def test_boolean_trigger_rising_and_falling_edges_are_independent() -> None:
     calls with the module's first-call / previous-state globals set between them.
     """
     vi = CORPUS / "boolean/boolean.llb/Boolean Trigger__ogtk.vi"
-    if not vi.exists():
-        pytest.skip("corpus VI missing: Boolean Trigger")
+    sample(vi)
     graph, name = load_vi_by_path(str(vi), LoadMode.FULL)
     ctx = graph.get_vi_context(name)
     code = build_module(ctx, name, graph=graph)

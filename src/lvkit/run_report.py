@@ -66,6 +66,9 @@ class ProblemKind(StrEnum):
     # The machine, not the VI or lvkit: lvkit could not write its cache (a full
     # disk, permissions, a Windows path over MAX_PATH).
     ENVIRONMENT = "environment"
+    # An MCP tool call ran past its time limit and was stopped (the tool's
+    # ``timeout`` argument, ``LVKIT_MCP_TIMEOUT_S``).
+    TIME_LIMIT = "time limit"
     # Something in the VI cannot be converted to Python (see ``codegen/gaps.py``).
     GAP = "gap"
     # The VI's module could not be written (it has no file and no recorded path).

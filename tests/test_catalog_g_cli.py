@@ -24,6 +24,7 @@ from lvkit.codegen.errors_module import ERRORS_MODULE_SOURCE
 from lvkit.models import LVType, LVTypeKind
 from tests.corpus_graphs import OPENG_USERLIB
 from tests.helpers import exec_generated
+from tests.samples import sample
 from tests.test_catalog_corpus_callers import SAMPLES
 from tests.test_catalog_files_strings_arrays import ERROR_CLUSTER
 from tests.vilib_caller import I32, PATH, STRING, run_catalog_call
@@ -160,8 +161,7 @@ def _generate_run_all_tests_cli(tmp_path: Path, *extra: str) -> tuple[Path, str]
     """The package generated for the Actor Framework's Run all tests CLI (with the
     search paths ``extra``) and the source of its module."""
     vi = SAMPLES / "actor-framework/Tooling/Run all tests CLI.vi"
-    if not vi.exists():
-        pytest.skip(f"corpus VI missing: {vi}")
+    sample(vi)
     done = subprocess.run(
         [
             sys.executable,
@@ -220,8 +220,7 @@ def test_corpus_caller_with_g_cli_loaded_still_uses_the_catalog(
     """With G CLI's source on the search path the two VIs are members of the loaded
     CLI class, and the catalog still gives their Python: the calls use it and the
     class module has no method for either."""
-    if not (SAMPLES / "G-CLI").exists():
-        pytest.skip(f"corpus sample missing: {SAMPLES / 'G-CLI'}")
+    sample("G-CLI")
     package, source = _generate_run_all_tests_cli(
         tmp_path, "--search-path", str(SAMPLES / "G-CLI")
     )

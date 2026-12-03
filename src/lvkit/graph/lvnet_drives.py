@@ -11,6 +11,7 @@ spells a source (``render_lvnet._render_lvnet_source`` bound to its handle map).
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 
 from .lvnet_grammar import (
     _LVNET_LOOP_CONDITION_TERMINAL,
@@ -23,15 +24,28 @@ from .lvnet_grammar import (
 from .lvnet_scalar import lvnet_literal_token
 from .netlist_models import (
     DefaultValue,
+    ForLoopSettings,
     FrameOutputDrive,
     GammaMerge,
     NetlistScope,
     NetRef,
     SequenceLocalDrive,
     SequenceLocalUnreadable,
+    WhileLoopSettings,
 )
 
 SourceText = Callable[[NetRef | DefaultValue], str]
+
+
+def written_in_full(source: NetRef | DefaultValue) -> NetRef | DefaultValue:
+    """``source`` for a position where ``(default <Type>)`` already means an
+    unwired terminal (a case frame's output tunnel, a loop output tunnel, a
+    variable write): a constant there is written as its value, never in the
+    terse short form, so reading the text back cannot take it for an unwired
+    terminal."""
+    if isinstance(source, NetRef) and source.default_type is not None:
+        return replace(source, default_type=None)
+    return source
 
 
 def is_dead_slot(type_descriptor: str, wired: bool) -> bool:
@@ -67,7 +81,9 @@ def loop_condition_drives(
     """The ``(net, source)`` line for the wire on a loop's conditional terminal
     (``loop_<uid>::condition = <source>``, ``?`` when it is unwired); none for a
     loop with no conditional terminal."""
-    if scope.condition_mode is None:
+    if not isinstance(scope.settings, ForLoopSettings | WhileLoopSettings):
+        return []
+    if scope.settings.stop is None:
         return []
     source = (
         render_source(scope.selector)
@@ -107,7 +123,7 @@ def frame_drives(
                 lines.append(
                     (
                         lvnet_net_separator(merge.net),
-                        render_source(entry.source),
+                        render_source(written_in_full(entry.source)),
                     )
                 )
         elif isinstance(merge, SequenceLocalDrive | FrameOutputDrive):

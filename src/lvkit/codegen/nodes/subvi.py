@@ -38,7 +38,12 @@ from ..fragment import CodeFragment
 from ..import_resolver import ImportResolver
 from ..ini_module import imports_ini
 from ..label_names import python_label
-from ..native_failure import CatalogFailures, catch_failures, raise_unwired_error
+from ..local_time_module import imports_local_time
+from ..native_failure import (
+    CatalogFailures,
+    catch_failures,
+    raise_unwired_error,
+)
 from ..value_copy import is_by_value_object, owned_input
 from ..vilib_pane import check_against_pane, with_instance_defaults
 from . import accessor_call, error_vi, method_call, vilib_op
@@ -250,11 +255,19 @@ def generate_inline(
             vilib_outputs[vt.index] = param_key
 
     # Build default values from the catalog's documented terminal defaults
+    # A default that is a list (an array, a cluster) is a value of the type the call
+    # records for the input, so it is written where the input is.
     vilib_defaults: dict[str, str] = {}
+    listed_defaults: dict[str, VITerminal] = {}
     for vt in vilib_vi.terminals:
         if vt.direction == TerminalDirection.INPUT and vt.default is not None:
             param_key = terminal_placeholder(vt)
-            vilib_defaults[param_key] = terminal_default_expression(vt.default, vt.type)
+            if isinstance(vt.default, list):
+                listed_defaults[param_key] = vt
+            else:
+                vilib_defaults[param_key] = terminal_default_expression(
+                    vt.default, vt.type
+                )
 
     # The value of each input placeholder: the wired value, else the default.
     # The placeholders are read from the catalog template only, never from a
@@ -278,6 +291,11 @@ def generate_inline(
                 value = "None"
             elif param_key in vilib_defaults:
                 value = vilib_defaults[param_key]
+            elif param_key in listed_defaults:
+                listed = listed_defaults[param_key]
+                value = ctx.default_expression(
+                    listed.default, listed.type, term.lv_type
+                )
             elif param_key in behaviors:
                 value = behavior_variable(
                     behaviors[param_key],
@@ -383,9 +401,14 @@ def generate_inline(
 
     # Build imports from vilib imports
     # An import of the package's ``ini`` module is spelled for the calling module.
-    imports = {i for i in vilib_vi.imports if not imports_ini(i)}
-    if len(imports) != len(vilib_vi.imports):
+    imports = {
+        i for i in vilib_vi.imports if not imports_ini(i) and not imports_local_time(i)
+    }
+    if any(imports_ini(i) for i in vilib_vi.imports):
         ctx.import_ini()
+    for statement in vilib_vi.imports:
+        if imports_local_time(statement):
+            ctx.import_local_time(statement.split(" import ", 1)[1])
 
     return CodeFragment(
         statements=[*made_statements, *statements],
@@ -501,15 +524,15 @@ def _raise_terminal_resolution(
     )
 
 
-def _catalog_defaults(vilib_vi: VIEntry | None) -> dict[int, str]:
-    """The Python expression of the default each input terminal of the catalog
-    entry documents (``terminal_default_expression``), by index. Only a call that
-    runs the entry's Python takes them: a call of a generated module already
-    carries the control's own default."""
+def _catalog_defaults(vilib_vi: VIEntry | None) -> dict[int, VITerminal]:
+    """The input terminals of the catalog entry that document a default, by index
+    (``ctx.default_expression`` writes it). Only a call that runs the entry's
+    Python takes them: a call of a generated module already carries the control's
+    own default."""
     if vilib_vi is None or vilib_vi.python_code is None:
         return {}
     return {
-        t.index: terminal_default_expression(t.default, t.type)
+        t.index: t
         for t in vilib_vi.terminals
         if t.direction == TerminalDirection.INPUT
         and t.index is not None
@@ -558,8 +581,11 @@ def _build_arguments(
         # An unwired input of a catalog VI runs with the default the catalog (or
         # the loaded VI's control) gives it; any other unwired input uses the
         # called function's own default.
-        if value is None:
-            value = catalog_defaults.get(term_index)
+        if value is None and term_index in catalog_defaults:
+            documented = catalog_defaults[term_index]
+            value = ctx.default_expression(
+                documented.default, documented.type, term.lv_type
+            )
         if value is None:
             if names is not None and term_index in names.required:
                 raise ConversionGap(

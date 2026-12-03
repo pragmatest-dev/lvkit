@@ -138,6 +138,22 @@ class VINode(GraphNode):
     # On a polymorphic call node, the identity of the variant the call resolves
     # to (same form as ``callee_key``); None on every other node.
     variant_key: str | None = None
+    # True on a call of an embedded instance (a malleable VI's private copy,
+    # specialised to the types wired to this call). Such a call's terminals take
+    # the wired types; an ordinary call's terminals keep the types the called VI
+    # declares.
+    is_embedded_instance: bool = False
+    # True on a call that runs the instance saved in its caller's file (a malleable
+    # VI or Express VI the vi.lib catalog writes no code for): ``callee_key`` is
+    # that instance, a VI with no file of its own.
+    runs_saved_instance: bool = False
+    # On a call that runs its saved instance of a ``.vim``, the ``.vim`` file in the
+    # form of ``callee_key``: the call is shown and indexed as a call of that
+    # file. None on every other node, and when the ``.vim`` file is not found.
+    instance_of_key: str | None = None
+    # On a call of a malleable VI whose saved instance could not be read, why: the
+    # call is a gap. None on every other node.
+    instance_unreadable: str | None = None
     # On a Call By Reference node, the node's saved ``CBRSaveStyle`` byte: how
     # the node calls the VI its reference holds. None on every other node.
     call_save_style: int | None = None
@@ -165,6 +181,22 @@ class VINode(GraphNode):
         terminals are: the variant a polymorphic call resolves to, else the
         callee."""
         return self.variant_key or self.callee_key
+
+    @property
+    def callee_file_key(self) -> str | None:
+        """On a SubVI call node, the file the call is a call of: ``callee_key``,
+        except that a call running its saved instance is a call of the VI it is a
+        copy of (None when that file is not found)."""
+        if self.runs_saved_instance:
+            return self.instance_of_key
+        return self.callee_key
+
+    @property
+    def named_key(self) -> str | None:
+        """On a SubVI call node, the file the call is shown, named and catalogued
+        as a call of: the variant a polymorphic call resolves to, else
+        ``callee_file_key``."""
+        return self.variant_key or self.callee_file_key
 
 
 class PrimitiveNode(GraphNode):
@@ -218,6 +250,8 @@ class PrimitiveNode(GraphNode):
     # XNode only: the recorded path of its library file, from its XNXI link
     # record (parser/xnode_links.py); "" when no record names the node.
     xnode_library_path: str = ""
+    # Convert Unit node (class uCast) only: the unit string drawn on it.
+    unit: str | None = None
     # Error Ring XNode only: its configuration (parser/error_ring.py); None
     # when its StateData does not decode.
     error_ring: ErrorRing | None = None
@@ -834,6 +868,23 @@ class Reentrancy(Enum):
     PREALLOCATED_CLONE = "preallocated_clone"
 
 
+class WindowBehavior(Enum):
+    """VI Properties -> Window Appearance -> Customize -> Window Behavior (the
+    ``<Flags12>`` bits ``WndBit0``, ``WndFloatUnk1``, ``WndFloatUnk9`` and
+    ``WndBit10`` of the LVSR block; NI's Front Panel Window:Behavior names the
+    values: 1 Default, 2 Floating, 3 Floating/Auto-Hide, 4 Modal).
+
+    Derived by ``parser.metadata._window_behavior``: ``WndBit0`` set -> modal;
+    else both float bits set -> floating, and auto-hide with ``WndBit10``; else
+    default. See ``docs/_internal/design/labview-binary-format.md``.
+    """
+
+    DEFAULT = "default"
+    FLOATING = "floating"
+    FLOATING_AUTO_HIDE = "floating_auto_hide"
+    MODAL = "modal"
+
+
 class ExecSystem(Enum):
     """VI Properties -> Execution -> Preferred execution system (the LVSR
     ``PrefExecSyst`` attribute, NI-doc + corpus verified).
@@ -935,6 +986,7 @@ class WindowProps:
     can_resize: bool = False  # WndCanResize (<Flags12>)
     can_minimize: bool = False  # WndCanMinimize (<Flags12>)
     transparent: bool = False  # WndTransparent (<Flags12>)
+    behavior: WindowBehavior = WindowBehavior.DEFAULT  # <Flags12>, see the enum
 
 
 @dataclass
@@ -1025,6 +1077,9 @@ class VIProperties:
     # ``models.VIKind``: "VI", "Global VI", "Control", "Polymorphic VI", or
     # "unknown (code N)" for a code that is not a known kind.
     vi_type: str | None = None
+    # The Documentation page's Help Website URL, from the ``HLPW`` block ('' when
+    # the VI records none).
+    help_url: str = ""
     lock_state: LockState = LockState.UNLOCKED
     execution: ExecutionProps = field(default_factory=ExecutionProps)
     window: WindowProps = field(default_factory=WindowProps)
@@ -1089,7 +1144,8 @@ def vi_properties_to_dict(p: VIProperties) -> dict:
     (``execution``/``window``/``toolbar``/``instance``/``kind``, each a
     faithful ``dataclasses.asdict`` -- they have no nested Enum/dataclass
     fields of their own EXCEPT ``execution``'s ``priority``/``reentrancy``/
-    ``exec_system`` and ``kind``'s ``typedef_status``), with every Enum field
+    ``exec_system``, ``window``'s ``behavior`` and ``kind``'s
+    ``typedef_status``), with every Enum field
     (``lock_state`` plus those four) unwrapped to its string value
     (``dataclasses.asdict`` alone wouldn't convert them). The ONE converter
     both the render viewer's SVG data attrs (``render/__init__.py``'s
@@ -1101,6 +1157,7 @@ def vi_properties_to_dict(p: VIProperties) -> dict:
     d["execution"]["priority"] = p.execution.priority.value
     d["execution"]["reentrancy"] = p.execution.reentrancy.value
     d["execution"]["exec_system"] = p.execution.exec_system.value
+    d["window"]["behavior"] = p.window.behavior.value
     d["kind"]["typedef_status"] = p.kind.typedef_status.value
     return d
 

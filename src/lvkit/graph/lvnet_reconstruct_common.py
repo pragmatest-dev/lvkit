@@ -8,7 +8,7 @@ from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from ..models import ScalarValue
+from ..models import LVType, ScalarValue
 from ..path_value import is_path_text
 from .lvnet_grammar import (
     _LVNET_DEFAULT_PAREN_PREFIX,
@@ -26,10 +26,10 @@ from .lvnet_parse import (
     ParsedLvnet,
     ParsedNode,
     ParsedScope,
-    _scan_quoted_literal,
-    _unescape_lvnet_string,
     _unquote_name_token,
 )
+from .lvnet_quoted import scan_quoted_literal, unescape_lvnet_string
+from .lvnet_scalar import DisplayText, is_display_text_type
 from .netlist_models import DefaultValue, NetRef
 
 
@@ -76,12 +76,12 @@ def parse_lvnet_literal(token: str) -> ScalarValue:
     if number_item:
         token = number_item.group(1)
     if token.startswith('"'):
-        end = _scan_quoted_literal(token, 0)
+        end = scan_quoted_literal(token, 0)
         if end != len(token):
             raise LvnetReconstructError(
                 f"trailing text after quoted literal: {token!r}"
             )
-        return _unescape_lvnet_string(token)
+        return unescape_lvnet_string(token)
     if token == "True":
         return True
     if token == "False":
@@ -95,6 +95,23 @@ def parse_lvnet_literal(token: str) -> ScalarValue:
     except ValueError:
         pass
     raise LvnetReconstructError(f"cannot parse lvnet literal token: {token!r}")
+
+
+def parse_lvnet_value(token: str, lv_type: LVType | None) -> ScalarValue:
+    """A boundary control's ``default <value>`` text back to its value: a
+    ``parse_lvnet_literal``, else -- only for a type whose values are written as
+    display text (``is_display_text_type``) or a type the text does not resolve --
+    the display text of an array, cluster or other non-scalar value (``[]``,
+    ``{'a': 1}``, ``None``) as written. Any other unreadable text is an error, never
+    a guess."""
+    try:
+        return parse_lvnet_literal(token)
+    except LvnetReconstructError:
+        if token.strip().startswith('"') or not (
+            lv_type is None or is_display_text_type(lv_type)
+        ):
+            raise
+        return DisplayText(token.strip())
 
 
 def is_numeric_literal(text: str) -> bool:
@@ -152,7 +169,7 @@ def parse_source_token(
             raise LvnetReconstructError(f"{named!r} names no control (id {uid})")
         return _control_ref(control, uid)
     if text.startswith('"'):
-        end = _scan_quoted_literal(text, 0)
+        end = scan_quoted_literal(text, 0)
         if end != len(text):
             raise LvnetReconstructError(
                 f"trailing text after quoted literal in source: {text!r}"
@@ -206,10 +223,20 @@ def parse_source_token(
     return NetRef(node=None, terminal="", occurrence=None, bare=text)
 
 
-def require_netref(source: NetRef | DefaultValue, where: str) -> NetRef:
-    if not isinstance(source, NetRef):
-        raise LvnetReconstructError(
-            f"expected a net reference at {where}, got a bare default: {source!r}"
+def require_netref(source: NetRef | DefaultValue) -> NetRef:
+    """``source`` as a net reference, for a position that can only hold a wire or a
+    constant (an input terminal's ``=``, a loop count, a shift register's ``init``).
+    A ``(default <Type>)`` there is a constant holding that named type's default
+    value, the way terse lvnet writes it; it reads back as that constant."""
+    if isinstance(source, DefaultValue):
+        text = f"{_LVNET_DEFAULT_PAREN_PREFIX}{source.type_descriptor})"
+        return NetRef(
+            node=None,
+            terminal="",
+            occurrence=None,
+            bare=text,
+            lvnet_value=text,
+            default_type=source.type_descriptor,
         )
     return source
 

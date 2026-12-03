@@ -9,20 +9,17 @@ via atomic os.replace (meta.json last), so every reader sees a complete file.
 
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 import pytest
 
 from lvkit.cache_paths import LibraryRoots
 from lvkit.extractor import extract_vi_xml
+from tests.samples import SAMPLES_ROOT
 
 pytestmark = [pytest.mark.needs_samples, pytest.mark.cold_cache]
 
 _VI = (
-    Path(__file__).resolve().parent.parent
-    / ".lvkit"
-    / "cache"
-    / "samples"
+    SAMPLES_ROOT
     / "JKI-VI-Tester"
     / "source"
     / "Classes"

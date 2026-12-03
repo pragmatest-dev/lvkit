@@ -60,6 +60,9 @@ from ..parser.node_types import get_display_name
 from .core import _OPERATION_KINDS, _graph_node_to_op_kind, _node_order_key, uid_of
 from .dependency_path import dependency_path
 from .interface_order import ordered_interface, requirement_state
+from .lvnet_scalar import (
+    string_text_of_literal,
+)
 from .models import (
     AnyGraphNode,
     CaseStructureNode,
@@ -89,11 +92,16 @@ from .netlist_fp_placement import (
 )
 from .netlist_models import (
     BoundaryOutput,
+    CaseSettings,
+    CompoundMode,
     ConnectorPane,
     ConnectorPaneTerminal,
     DefaultValue,
     DependencyKind,
     EtaMerge,
+    FeedbackSettings,
+    ForLoopSettings,
+    FunctionSettings,
     GammaCase,
     GammaMerge,
     InPlaceBorderDrive,
@@ -120,6 +128,8 @@ from .netlist_models import (
     ScopeOutput,
     SequenceLocalDrive,
     SequenceLocalUnreadable,
+    SharedVariableSettings,
+    WhileLoopSettings,
 )
 from .netlist_structure_io import (
     FRAME_ONLY_NET_PREFIX,
@@ -147,12 +157,30 @@ from .reference_target import is_reference_constant, reference_target
 from .render_lvnet import (
     _lvnet_const_value_str,
     lvnet_literal_token,
+    lvnet_named_stem,
 )
+from .saved_copy_dependencies import copy_type_specializations, saved_copy_calls
 from .shift_registers import pair_by_position
+from .type_default_value import holds_default_value
 from .unwired_default import instance_default, pane_default
 
 if TYPE_CHECKING:
     from .core import InMemoryVIGraph
+
+
+def _default_type_label(const: Constant | ConstantNode) -> str | None:
+    """The type label of a constant of a NAMED cluster type that holds that
+    type's default value, else ``None``: terse lvnet writes ``(default <label>)``
+    for it instead of every field's value."""
+    lv_type = const.lv_type
+    if (
+        lv_type is None
+        or lv_type.kind not in (LVTypeKind.CLUSTER, LVTypeKind.TYPEDEF_REF)
+        or lvnet_named_stem(lv_type) is None
+        or not holds_default_value(const.structured_value, lv_type)
+    ):
+        return None
+    return lv_type.type_descriptor(expand_named=False)
 
 
 def _default_literal(lv_type: LVType | None) -> str:
@@ -1091,6 +1119,7 @@ def _resolve_source_gn(
             bare=value_str,
             constant_uid=uid_of(const.id),
             lvnet_value=_lvnet_const_value_str(const),
+            default_type=_default_type_label(const),
         )
 
     node_name = src.name or uid_of(src.node_id)
@@ -1256,6 +1285,24 @@ _NETLIST_INSTANCE_KIND_BY_NODE_TYPE: dict[type, NetlistInstanceKind] = {
 }
 
 
+def _instance_settings_gn(
+    node: AnyGraphNode, *, is_property: bool, is_invoke: bool
+) -> FunctionSettings | SharedVariableSettings | None:
+    """The settings of a Compound Arithmetic node (its mode, ``None`` when the
+    file's mode is not one lvkit reads) or a Shared Variable node (its network
+    path); ``None`` for every other node."""
+    if isinstance(node, SharedVariableNode):
+        return SharedVariableSettings(
+            path=node.library.network_path if node.library is not None else None
+        )
+    if isinstance(node, GraphPrimitiveNode) and not is_property and not is_invoke:
+        if node.operation is None:
+            return None
+        modes = {mode.value: mode for mode in CompoundMode}
+        return FunctionSettings(mode=modes.get(node.operation))
+    return None
+
+
 def _instance_kind_gn(
     node: AnyGraphNode, *, is_property: bool, is_invoke: bool
 ) -> NetlistInstanceKind:
@@ -1340,11 +1387,7 @@ def _build_instance_gn(
         and not is_property
         and bool(node.method_name)
     )
-    operation = (
-        node.operation
-        if isinstance(node, GraphPrimitiveNode) and not is_property and not is_invoke
-        else None
-    )
+    settings = _instance_settings_gn(node, is_property=is_property, is_invoke=is_invoke)
     object_name: str | None = None
     method_name: str | None = None
     properties: list[NetlistPropertyAccess] = []
@@ -1371,7 +1414,7 @@ def _build_instance_gn(
         inputs=inputs,
         outputs=outputs,
         kind=kind,
-        operation=operation,
+        settings=settings,
         object_name=object_name,
         method_name=method_name,
         qualified_name=qualified_name,
@@ -1388,11 +1431,6 @@ def _build_instance_gn(
         ),
         library=(
             node.library.qualified_name
-            if isinstance(node, SharedVariableNode) and node.library is not None
-            else None
-        ),
-        network_path=(
-            node.library.network_path
             if isinstance(node, SharedVariableNode) and node.library is not None
             else None
         ),
@@ -1445,7 +1483,9 @@ def _build_feedback_gn(
         net=f"fb{k}",
         init=init,
         recur=recur,
-        delay=delay,
+        settings=FeedbackSettings(
+            delay=delay, initialized=not isinstance(init, DefaultValue)
+        ),
     )
 
 
@@ -1664,7 +1704,7 @@ def _build_constant_gn(
     lvnet_value = (
         _lvnet_const_value_str(const)
         if const is not None
-        else lvnet_literal_token(node.value)
+        else lvnet_literal_token(string_text_of_literal(node.value, node.lv_type))
     )
     occurrence = build_ctx.constant_occurrence_by_uid.get(node.id)
     return NetlistConstant(
@@ -1674,6 +1714,10 @@ def _build_constant_gn(
         type=type_desc,
         value=value,
         lvnet_value=lvnet_value,
+        default_type=_default_type_label(node),
+        terse_type=(
+            node.lv_type.type_descriptor(expand_named=False) if node.lv_type else None
+        ),
     )
 
 
@@ -1813,6 +1857,7 @@ def _build_case_scope_gn(
         selector=selector,
         frames=frames,
         outputs=outputs,
+        settings=CaseSettings(case_insensitive=node.case_insensitive),
         inputs=build_structure_inputs(_wires_gn(graph, ctx, vi_name, build_ctx), node),
     )
 
@@ -2060,6 +2105,20 @@ def _loop_condition_mode_gn(node: LoopNode) -> LoopCondition | None:
     return LoopCondition.STOP_IF_TRUE
 
 
+def _loop_settings_gn(node: LoopNode) -> ForLoopSettings | WhileLoopSettings:
+    """The ``stop`` setting of a loop with a conditional terminal, and a For
+    Loop's parallel-iteration options."""
+    stop = _loop_condition_mode_gn(node)
+    if node.loop_type == "whileLoop":
+        assert stop is not None
+        return WhileLoopSettings(stop=stop)
+    return ForLoopSettings(
+        stop=stop,
+        parallel=node.parallel,
+        parallel_instances=node.parallel_static_workers,
+    )
+
+
 def _loop_count_ref_gn(
     graph: InMemoryVIGraph,
     ctx: VIContext,
@@ -2145,10 +2204,8 @@ def _build_loop_scope_gn(
         kind=kind,
         selector=selector,
         frames=[frame],
-        parallel=node.parallel,
-        parallel_static_workers=node.parallel_static_workers,
         inputs=build_structure_inputs(_wires_gn(graph, ctx, vi_name, build_ctx), node),
-        condition_mode=_loop_condition_mode_gn(node),
+        settings=_loop_settings_gn(node),
         count=_loop_count_ref_gn(graph, ctx, vi_name, node, build_ctx),
         tunnels=tunnel_info,
         outputs=outputs,
@@ -2397,8 +2454,10 @@ def _build_components_gn(
     distinct subVI or primitive/nMux/cpdArith component actually used,
     grouped by component identity and deduped by typed port signature."""
     subvi_order: list[str] = []
-    seen_subvi: set[str] = set()
-    subvi_reps: dict[str, AnyGraphNode] = {}
+    # The calls of one identity by the file whose pane each shows: the saved
+    # instances of one ``.vim`` are one identity and, each with its own types, can
+    # differ in ports.
+    subvi_reps: dict[str, dict[str | None, VINode]] = {}
     groups: dict[
         tuple[object, ...],
         list[tuple[AnyGraphNode, list[ComponentPort], list[ComponentPort]]],
@@ -2411,12 +2470,11 @@ def _build_components_gn(
             assert isinstance(node, VINode)
             # A call's identity is the VI it calls; two files that carry one
             # qualified name are two components.
-            identity = node.interface_key or node.qualified_name or node.name
+            identity = node.named_key or node.qualified_name or node.name
             assert identity is not None
-            if identity not in seen_subvi:
-                seen_subvi.add(identity)
+            if identity not in subvi_reps:
                 subvi_order.append(identity)
-                subvi_reps[identity] = node
+            subvi_reps.setdefault(identity, {}).setdefault(node.interface_key, node)
             continue
         if not _is_primitive_component_gn(graph, node):
             continue
@@ -2426,22 +2484,26 @@ def _build_components_gn(
 
     components: list[NetlistComponent] = []
     for identity in subvi_order:
-        rep = subvi_reps[identity]
-        assert isinstance(rep, VINode)
-        key = graph.call_qualified_name(rep) or rep.name
-        assert key is not None
-        ports = _subvi_ports(graph, rep)
-        if ports is not None and (ports[0] or ports[1]):
-            ins, outs = ports
-        else:
-            ins, outs = _synthesize_ports_gn(
-                [
-                    t
-                    for t in graph.enriched_terminals(rep, vi_name)
-                    if _is_real_terminal(t)
-                ]
-            )
-        components.append(NetlistComponent(name=key, inputs=ins, outputs=outs))
+        signatures: set[str] = set()
+        for rep in subvi_reps[identity].values():
+            key = graph.call_qualified_name(rep) or rep.name
+            assert key is not None
+            ports = _subvi_ports(graph, rep)
+            if ports is not None and (ports[0] or ports[1]):
+                ins, outs = ports
+            else:
+                ins, outs = _synthesize_ports_gn(
+                    [
+                        t
+                        for t in graph.enriched_terminals(rep, vi_name)
+                        if _is_real_terminal(t)
+                    ]
+                )
+            signature = _port_signature(ins, outs)
+            if signature in signatures:
+                continue
+            signatures.add(signature)
+            components.append(NetlistComponent(name=key, inputs=ins, outputs=outs))
     for instances in groups.values():
         components.extend(_dedupe_primitive_group_gn(instances))
 
@@ -2549,6 +2611,7 @@ def _build_dependency_manifest(
                     n.library.qualified_name,
                 )
 
+    saved = saved_copy_calls(graph, vi_name)
     manifest: list[NetlistDependency] = []
     seen: set[str] = set()
     for key in dep_keys:
@@ -2588,18 +2651,39 @@ def _build_dependency_manifest(
         elif nt == NodeType.VI or (resolved is not None and is_vi_file(resolved)):
             hint = DependencyKind.SUBVI
         kind = _dependency_kind_for(qname, hint)
-        manifest.append(
-            NetlistDependency(
+        # A ``.vim`` the calls run through their saved copies is shown once for
+        # each copy that differs (pane and accepted frames).
+        panes = [key]
+        copies = saved.by_file.get(key) or saved.by_name.get(qname)
+        if copies:
+            panes = [*copies, *([key] if key in saved.as_file else [])]
+        shown: set[tuple[object, ...]] = set()
+        for pane in panes:
+            entry = NetlistDependency(
                 kind=kind,
                 qualified=qname,
                 path=stored.stored,
                 missing=stored.missing,
                 found=stored.found,
-                interface=_dependency_interface(graph, kind, key),
+                interface=_dependency_interface(graph, kind, pane),
+                type_specializations=copy_type_specializations(graph, pane)
+                if pane != key
+                else [],
             )
-        )
-    return sorted(
-        [*manifest, *assemblies], key=lambda d: (d.qualified, d.unreadable or "")
+            if _manifest_order(entry)[2:] not in shown:
+                shown.add(_manifest_order(entry)[2:])
+                manifest.append(entry)
+    return sorted([*manifest, *assemblies], key=_manifest_order)
+
+
+def _manifest_order(dep: NetlistDependency) -> tuple[object, ...]:
+    """The order of ``uses :`` entries: by identity, then (the copies of one
+    ``.vim``) by pane and accepted frames, so equal text is never reordered."""
+    return (
+        dep.qualified,
+        dep.unreadable or "",
+        tuple((t.direction, t.name, t.type) for t in dep.interface),
+        tuple((s.frame, s.uid) for s in dep.type_specializations),
     )
 
 

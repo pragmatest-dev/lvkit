@@ -15,10 +15,11 @@ from lvkit.load_mode import LoadMode
 from lvkit.pipeline import generate_python
 from lvkit.render import render_vi_file
 from tests.corpus_graphs import load_corpus_vi
+from tests.samples import SAMPLES_ROOT
 
 pytestmark = pytest.mark.needs_samples
 
-_SAMPLES = Path(".lvkit/cache/samples")
+_SAMPLES = SAMPLES_ROOT
 _RESERVATION = (
     _SAMPLES
     / "measurement-plugin-labview/Source/Runtime/Clients"
@@ -116,9 +117,11 @@ def test_caller_of_a_malleable_vi_generates_a_call_to_its_module(
     lines = caller.read_text(encoding="utf-8").splitlines()
     [call_import] = [ln for ln in lines if " import create_annotations" in ln]
     assert call_import.startswith("from .")
+    # The call runs the copy of the VI saved in the caller's own file, written as
+    # a function of the ``.vim``'s own module.
     assert call_import.endswith(
-        ".clients.session_management_v1.session_reservation.create_annotations_vim"
-        " import create_annotations"
+        ".clients.session_management_v1.session_reservation."
+        "create_annotations_vim import create_annotations"
     )
     assert (
         "        create_annotations_result = create_annotations("
@@ -134,12 +137,16 @@ def test_caller_of_a_malleable_vi_shows_the_vi_with_its_terminal_names() -> None
     text = _describe(_CALLER)
 
     # The call is to Create Annotations.vim, named by its own LIBN chain, with
-    # the terminal names of that VI.
+    # the terminal names of that VI. The pane is the copy of the VI saved in the
+    # caller, adapted to the wired types: ``annotation typedef`` and
+    # ``annotations array`` carry the typedef the caller wires to them.
     assert (
         "  NI Session Management V1 Client.lvlib:Session Reservation.lvclass:"
         "Create Annotations.vim: (annotation keys: [String], annotation "
-        "typedef: cluster{key, value}, error in: Error) -> (annotations array: "
-        "[cluster{key, value}], error out: Error)"
+        "typedef: ni_measurementlink_sessionmanagement_v1_SessionInformation_"
+        "AnnotationsEntry{key, value}, error in: Error) -> (annotations array: "
+        "[ni_measurementlink_sessionmanagement_v1_SessionInformation_"
+        "AnnotationsEntry{key, value}], error out: Error)"
     ) in text.splitlines()
     assert (
         "    NI Session Management V1 Client.lvlib:Session Reservation.lvclass:"

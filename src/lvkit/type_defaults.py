@@ -72,7 +72,7 @@ def get_default_for_type(lv_type: LVType | None) -> str:
             field_defaults = []
             for field in lv_type.fields:
                 field_default = get_default_for_type(field.type)
-                field_defaults.append(f"'{field.name}': {field_default}")
+                field_defaults.append(f"{field.name!r}: {field_default}")
             return "{" + ", ".join(field_defaults) + "}"
         return "{}"
 

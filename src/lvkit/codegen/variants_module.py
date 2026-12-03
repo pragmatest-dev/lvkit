@@ -26,6 +26,7 @@ from lvkit.models import ClusterField, LVType, LVTypeKind
 
 from .flat_reader import flat_reader_source
 from .flat_writer import flat_writer_source
+from .type_converter import type_converter_source
 from .type_reader import type_reader_source
 
 VARIANTS_MODULE_NAME = "variants"
@@ -189,16 +190,20 @@ _CLASSES_SOURCE = '''"""The value of a LabVIEW variant."""
 
 from __future__ import annotations
 
+import importlib
 import math
 import struct
 from dataclasses import dataclass, field
+from datetime import UTC
 from typing import Any
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class LVType:
     """A LabVIEW type: the type-descriptor ``code``, its ``name`` for messages
-    and, where it has one, the bytes of its type string. A refnum also records
+    and, where it has one, the bytes of its type string. Two types are equal by
+    what they record: the type string where there is one, the ``name`` only for a
+    type that has none. A refnum also records
     what its code does not: its kind (``refnum_kind``, ``Queue``, ``LVObjCtl``,
     ...), the VI Server class of a generic reference (``server_class``, ``VI`` or
     ``Application``) and the type of what a typed refnum refers to (``strict``).
@@ -214,6 +219,26 @@ class LVType:
     strict: LVType | None = None
     typedef_name: str | None = None
     strict_typedef: bool = False
+
+    def _identity(self) -> tuple:
+        return (
+            self.code,
+            self.name if self.type_string is None else None,
+            self.type_string,
+            self.refnum_kind,
+            self.server_class,
+            self.strict,
+            self.typedef_name,
+            self.strict_typedef,
+        )
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, LVType):
+            return NotImplemented
+        return self._identity() == other._identity()
+
+    def __hash__(self) -> int:
+        return hash(self._identity())
 
 
 @dataclass
@@ -256,6 +281,7 @@ def _module_source() -> str:
         + type_reader_source(_scalar_constants_by_code())
         + flat_reader_source()
         + flat_writer_source()
+        + type_converter_source()
     )
 
 

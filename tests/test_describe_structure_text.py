@@ -39,13 +39,14 @@ from lvkit.models import (
     TunnelTerminal,
 )
 from tests.helpers import register_nodes, vi_key
+from tests.samples import SAMPLES_ROOT
 
 _VI = "test.vi"
 _ENUM = LVType(
     kind=LVTypeKind.ENUM,
     values={"Alpha": EnumValue(value=0), "Beta": EnumValue(value=1)},
 )
-_SAMPLES = Path(".lvkit/cache/samples")
+_SAMPLES = SAMPLES_ROOT
 
 
 def _case(selector_type: LVType | None, frames: list[CaseFrame]) -> CaseStructureNode:

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from lvkit.graph.models import ConstantNode, VINode
+from lvkit.graph.models import ConstantNode, PrimitiveNode, VINode
 from lvkit.lv_type_codes import is_variant_type_name
 from lvkit.models import FPTerminal, LVType, LVTypeKind, Terminal
 
@@ -47,17 +47,19 @@ def is_array_or_cluster(lv_type: LVType) -> bool:
 def variant_label(ctx: CodeGenContext, source: Terminal | None) -> str:
     """The label of the data a wire carries into a variant, which Get Type
     Information returns as its ``name`` and the variant's type string records: the
-    label the graph keeps for the wire's source. That is the label of a control or
-    indicator (``FPTerminal.name``), the field label of a Bundle or Unbundle By Name
-    lane (``Terminal.display_name``), the label of a constant (``label``) and the
-    label of a subVI output (``Terminal.name``: the label the calling VI records for
-    the called VI's connector-pane slot, its indicator's). A function's output has
-    none: NI's pages and the forum threads searched (forums.ni.com "Get the type of
-    the data in a variant", "Cluster Element Names") say only that the name is the
-    label of the data, an output indicator's by default, and none says a function's
-    terminal gives its type one; "" when the source records none."""
+    label the wire's type descriptor records in the VI's type pool
+    (``LVType.descriptor_label``), for every kind of source, a function's output
+    included (Variant To Data's ``data`` shares its descriptor with the constant
+    wired to its ``type``). Where the descriptor records none, the label the graph
+    keeps for the source: a control or indicator (``FPTerminal.name``), the field
+    label of a Bundle or Unbundle By Name lane (``Terminal.display_name``), a
+    constant's ``label`` and a subVI output's ``Terminal.name`` (the label the
+    calling VI records for the called VI's connector-pane slot). "" when neither
+    records one."""
     if source is None:
         return ""
+    if source.lv_type is not None and source.lv_type.descriptor_label:
+        return source.lv_type.descriptor_label
     if isinstance(source, FPTerminal):
         return source.name or ""
     if source.nmux_role == "list":
@@ -103,16 +105,48 @@ def _source(
     return ctx.graph.get_terminal(source_id)
 
 
+def _adapts_to_variant(ctx: CodeGenContext, terminal: Terminal) -> bool:
+    """Whether ``terminal`` is a terminal of a primitive that has the type of the
+    node's other terminals of the same kind (``PrimitiveTerminal.shares_type``:
+    Select's ``t``, ``f`` and result) and one of those is a Variant: a typed wire
+    on this one meets a Variant, a coercion dot."""
+    graph = ctx.graph
+    if graph is None:
+        return False
+    node = graph.get_graph_node(graph.terminal_node_id(terminal.id))
+    if not isinstance(node, PrimitiveNode) or node.prim_id is None:
+        return False
+    resolved = ctx.primitive_catalog.resolve(
+        prim_id=node.prim_id,
+        node_slots={(t.index, t.direction) for t in node.terminals},
+    )
+    if resolved is None:
+        return False
+    sharing = {(t.index, t.direction) for t in resolved.terminals if t.shares_type}
+    shared = [t for t in node.terminals if (t.index, t.direction) in sharing]
+    return any(t.id == terminal.id for t in shared) and any(
+        t.id != terminal.id and is_variant_type(t.lv_type) for t in shared
+    )
+
+
 def _coerced_source(
     ctx: CodeGenContext, terminal_id: str, source_id: str | None
 ) -> Terminal | None:
     """The terminal of the typed wire a Variant terminal is fed by; None when the
-    terminal is not a Variant or its wire is a Variant or has no known type."""
+    terminal is not a Variant or its wire is a Variant or has no known type. A
+    subVI call input is a Variant when the called VI's control there is (a call
+    to an adapt-to-type input records the caller's own type on the terminal)."""
     if ctx.graph is None:
         return None
     terminal = ctx.graph.get_terminal(terminal_id)
-    if terminal is None or not is_variant_type(terminal.lv_type):
+    if terminal is None:
         return None
+    if not is_variant_type(terminal.lv_type):
+        control = ctx.graph.callee_pane_terminal(terminal_id)
+        if (
+            control is None or not is_variant_type(control.lv_type)
+        ) and not _adapts_to_variant(ctx, terminal):
+            return None
     source = _source(ctx, terminal_id, source_id)
     if source is None or source.lv_type is None or is_variant_type(source.lv_type):
         return None

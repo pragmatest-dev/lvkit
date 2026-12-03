@@ -42,8 +42,8 @@ from lvkit.models import (
     UnreadPrivateData,
     ValuesNotKept,
     VariantData,
-    contains_class_instance,
     find_unwritable,
+    keeps_default_bytes,
     leading_element,
     plain_structured,
     unique_names,
@@ -103,6 +103,7 @@ from .fp_parts import (
     parse_multi_label_buf,
 )
 from .fp_pictures import attach_panel_pictures
+from .fp_starting_properties import read_starting_properties, tip_strip
 from .fp_structure import read_panel_layout
 from .front_panel import (
     _lvtype_to_parsed,
@@ -760,7 +761,7 @@ def _parse_front_panel(
                 default_value, field_defaults = _decode_default_bytes(
                     stored_bytes, ddo.get("class", "unknown"), lv_type
                 )
-                if contains_class_instance(lv_type):
+                if keeps_default_bytes(lv_type):
                     default_raw = stored_bytes
 
         control = _parse_ddo(
@@ -780,7 +781,7 @@ def _parse_front_panel(
             if (
                 default_elem is not None
                 and default_elem.text
-                and contains_class_instance(lv_type)
+                and keeps_default_bytes(lv_type)
             ):
                 default_raw = decode_xml_entities_to_bytes(raw_data)
             control.default_raw = default_raw
@@ -2272,6 +2273,8 @@ def _parse_ddo(
                 inner_control.hidden = _is_hidden(ddo)
                 inner_control.name = name
                 inner_control.caption = extract_caption(ddo)
+                if ddo.find("description") is not None:
+                    inner_control.starting_properties["tip_strip"] = tip_strip(ddo)
                 inner_control.label_visible = _part_shown(ddo, 16) is not None
                 inner_control.caption_visible = _part_shown(
                     ddo, 82
@@ -2481,6 +2484,7 @@ def _parse_ddo(
         parts=_parse_fp_parts(ddo, fonts),
         enum_values=enum_values,
         undecoded_strings=undecoded_strings,
+        starting_properties=read_starting_properties(ddo, control_type),
         ring_values=ring_values,
         cluster_geom=cluster_geom,
         element_default_value=element_default_value,
@@ -3271,7 +3275,7 @@ def _decode_element(
                 field_values[key] = field_val
                 field_structured[key] = field_val_structured
             idx += consumed
-        items = [f"'{k}': {v}" for k, v in field_values.items()]
+        items = [f"{k!r}: {v}" for k, v in field_values.items()]
         return "{" + ", ".join(items) + "}", idx, field_structured
 
     # Refnum: a 4-byte opaque handle, except a CLASS value (a typed refnum

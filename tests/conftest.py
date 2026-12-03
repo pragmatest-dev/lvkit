@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 
 from lvkit.codegen.context import CodeGenContext
+from lvkit.run_report import UnreadableVIError
 
 from .clfn_generated import generated_vi  # noqa: F401  (a fixture)
 from .fake_kernel32 import kernel32  # noqa: F401  (a fixture)
@@ -17,25 +19,68 @@ from .helpers import (
     make_ctx,
     make_graph_with_terminals,
 )
+from .samples import SAMPLES_ROOT, missing_sample
 from .time_zone import time_zone  # noqa: F401  (a fixture)
 
 # The sample VI corpus is local-only (gitignored, pulled via
 # scripts/pull_samples.sh) — never committed and absent on a fresh clone or a CI
 # runner that hasn't fetched it. Tests marked `needs_samples` read from it.
-SAMPLES_ROOT = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
 _HAVE_SAMPLES = SAMPLES_ROOT.is_dir() and any(SAMPLES_ROOT.iterdir())
 
 
 def pytest_collection_modifyitems(config, items):
     """Skip `needs_samples` tests when the sample corpus is absent, so a fresh
-    clone reports skips rather than dozens of failures. CI pulls the corpus (see
-    .github/workflows/ci.yml), so those tests run there and locally."""
+    clone reports skips rather than dozens of failures. CI runs
+    ``-m "not needs_samples"`` (.github/workflows/ci.yml), so it never reads the
+    corpus; locally the tests run against the pulled corpus. A corpus that is only
+    partly pulled skips each test whose own sample is missing: see ``sample`` and
+    ``pytest_runtest_makereport``."""
     if _HAVE_SAMPLES:
         return
     skip = pytest.mark.skip(reason="sample corpus absent — run scripts/pull_samples.sh")
     for item in items:
         if "needs_samples" in item.keywords:
             item.add_marker(skip)
+
+
+def _missing_sample_in(error: BaseException | None) -> Path | None:
+    """The corpus-relative path a failure says it could not find: the file of a
+    ``FileNotFoundError`` or the path of an ``UnreadableVIError``, along the chain
+    of causes."""
+    seen: set[int] = set()
+    while error is not None and id(error) not in seen:
+        seen.add(id(error))
+        named = None
+        if isinstance(error, FileNotFoundError):
+            named = error.filename
+        elif isinstance(error, UnreadableVIError):
+            named = error.path
+        if named is not None:
+            missing = missing_sample(named)
+            if missing is not None:
+                return missing
+        error = error.__cause__ or error.__context__
+    return None
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    """A corpus test that fails because a sample file is not in the corpus is
+    skipped, so a partly pulled corpus reports skips for what it lacks."""
+    outcome = yield
+    report = outcome.get_result()
+    if call.excinfo is None or not report.failed:
+        return
+    missing = _missing_sample_in(call.excinfo.value)
+    if missing is None:
+        return
+    path, line, _ = item.location
+    report.outcome = "skipped"
+    report.longrepr = (
+        path,
+        line,
+        f"Skipped: corpus sample missing: {missing.as_posix()}",
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -68,6 +113,21 @@ def _corpus_cache_dir(tmp_path_factory):
     keyed by each VI's content hash, so a VI one test extracted is reused by the
     next instead of re-running pylabview."""
     return tmp_path_factory.mktemp("lvkit-corpus-cache")
+
+
+@pytest.fixture(autouse=True)
+def _mcp_work_in_process(request):
+    """MCP tool tests patch the code a tool runs (the graph loader, the LabVIEW
+    search), which a worker process does not see, so their work runs in the test
+    process. A test marked ``mcp_worker`` runs it in the real worker."""
+    worker = sys.modules.get("lvkit.mcp.server.worker")
+    if worker is None:
+        yield
+        return
+    worker.set_in_process("mcp_worker" not in request.keywords)
+    yield
+    worker.set_in_process(False)
+    worker.reopen()
 
 
 @pytest.fixture(autouse=True)

@@ -658,7 +658,8 @@ def main() -> int:
         help=(
             "Output file path (used by --format html; default "
             "outputs/vi-diff/<stemA>__<stemB>.html). "
-            "text/json print to stdout unless given."
+            "text/json print to stdout unless given. "
+            "-o - writes the output to stdout, with no 'Wrote' line."
         ),
     )
     diff_parser.add_argument(
@@ -819,7 +820,8 @@ def main() -> int:
         help=(
             "Write the output to PATH. Without -o, the render still goes to the "
             "per-user cache (reported by path) — every render warms the cache; "
-            "-o is the switch that also writes a file. For a directory input, "
+            "-o is the switch that also writes a file. -o - writes the output to "
+            "stdout, with no 'Rendered' line. For a directory input, "
             "-o is an output DIR that mirrors the tree."
         ),
     )
@@ -1760,6 +1762,15 @@ def _view_output(out: Path, view: RenderView, both: bool) -> Path:
     return out.with_name(f"{out.stem}.{view.value}{out.suffix}") if both else out
 
 
+def _write_stdout(body: str) -> int:
+    """``-o -``: the body alone on stdout as UTF-8 (the encoding every ``-o FILE``
+    is written in), whatever the terminal's own encoding is."""
+    sys.stdout.flush()
+    sys.stdout.buffer.write(body.encode("utf-8"))
+    sys.stdout.buffer.flush()
+    return 0
+
+
 def _emit_render(
     args: argparse.Namespace,
     input_path: Path,
@@ -1771,6 +1782,8 @@ def _emit_render(
     """Deliver a render body: to ``-o`` if given; otherwise the render lives in
     the cache slot (always written by the caller) and we report its path — every
     render warms the cache, ``-o`` is the switch that also writes a file."""
+    if args.output == "-":
+        return _write_stdout(body)
     if args.output:
         out = _view_output(Path(args.output), view, both)
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -2026,6 +2039,8 @@ def _emit_diff(
                 "visual, navigable diff."
             )
         return 0
+    if args.output == "-":
+        return _write_stdout(body)
     if fmt == "json":
         if args.output:
             Path(args.output).write_text(body, encoding="utf-8")

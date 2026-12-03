@@ -32,6 +32,10 @@ from .utils import HIDDEN_FLAG
 if TYPE_CHECKING:
     from .layout import Layout
 
+# Panels saved before this LabVIEW major version store a container's children in
+# the space of the pane that holds the container.
+CONTAINER_SPACE_FROM_MAJOR = 9
+
 
 @dataclass
 class ParsedType:
@@ -57,6 +61,7 @@ class ParsedType:
     fields: list[ClusterField] | None = None  # Recursive cluster fields
     enum_values: dict | None = None  # {name: EnumValue} from VCTP
     element_type: ParsedType | None = None  # Array element type (recursive)
+    value_type: ParsedType | None = None  # Map value type (recursive)
     dimensions: int | None = None  # Array dimension count
     measure_flavor: str | None = None  # MeasureData flavor (waveform/digital data)
     user_event_name: str | None = None  # User Event refnum: its data type label
@@ -64,6 +69,7 @@ class ParsedType:
     dotnet_type: DotNetType | None = None  # .NET node terminal: its .NET type
     unreadable: str | None = None  # Why the type's descriptor could not be read
     pane: tuple[PaneSlot, ...] | None = None  # A Function type: its connector pane
+    descriptor_label: str | None = None  # The label its type descriptor records
     type_id: int | None = None  # The type's position in its VI's type table
 
 
@@ -735,6 +741,9 @@ class ParsedFPControl:
     # A Combo Box saved with this many drop-down strings whose form is not decoded
     # (0: none, or not a Combo Box); ``enum_values`` is then empty.
     undecoded_strings: int = 0
+    # The starting value of each settable property the control's ddo records and the
+    # conversion decodes, by member name (``parser/fp_starting_properties.py``).
+    starting_properties: dict[str, Any] = field(default_factory=dict)
     # A ring's own item values (``ringSparseValues``), parallel to
     # ``enum_values``, when they differ from the ordinals -- for an `indArr`,
     # its ring ELEMENT's. Empty for a ring numbered 0, 1, 2, ... and for every
@@ -811,6 +820,11 @@ class ParsedFPControl:
     # Hidden on the panel (bit 0x8 of the control's own ddo ``objFlags``): the
     # control exists (terminal, local variables) but the panel does not show it.
     hidden: bool = False
+    # For a cluster: the objects of its own pane in stored order (first = topmost),
+    # each a field control (the same object as in ``children``), a free decoration or
+    # a free label, with bounds in the cluster's own space; empty for any other
+    # control (``parser/fp_structure.py``).
+    cluster_objects: list[ParsedFPObject] = field(default_factory=list)
     # For ``control_type == "listbox"``: its table settings; None otherwise.
     listbox: ParsedFPListbox | None = None
 
@@ -870,6 +884,8 @@ class ParsedFPDecoration:
     image_res_id: int
     fg_color: str | None
     bg_color: str | None
+    # The decoration's own ``objFlags`` hidden bit: its Visible property starts False.
+    hidden: bool = False
 
 
 @dataclass
@@ -987,6 +1003,17 @@ class ParsedFrontPanel:
     # The window's bounds the file saves, ``(left, top, right, bottom)`` in screen
     # pixels; None when the heap records none (``utils.saved_window_bounds``).
     window_bounds: tuple[int, int, int, int] | None = None
+
+    @property
+    def children_in_container_space(self) -> bool:
+        """Whether a container's children (a grouper's, a tab control's page's) are
+        stored relative to the container: from LabVIEW 9.0, and when the file
+        records no version; before it they are in the space of the pane that holds
+        the container."""
+        if self.lv_version is None:
+            return True
+        major = self.lv_version.split(".")[0]
+        return not major.isdigit() or int(major) >= CONTAINER_SPACE_FROM_MAJOR
 
     def tab_index(self, uid: str) -> int | None:
         """The position of the control ``uid`` in the panel's tabbing order (its

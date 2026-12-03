@@ -92,6 +92,7 @@ from ..models import (
     ScalarValue,
     TunnelMode,
 )
+from ..refnum_kinds import parse_refnum_kind
 from .interface_order import WiringRequirement
 from .lvnet_grammar import (
     _LVNET_CLUSTER_OPEN,
@@ -128,17 +129,16 @@ from .lvnet_parse import (
     ParsedVIServerReference,
     _find_first_top_level,
     _split_event_name,
-    _split_top_level_commas,
-    _unescape_lvnet_string,
     _unquote_name_token,
     parse_item_labels,
     split_shared_variable_component,
 )
+from .lvnet_quoted import split_top_level_commas, unescape_lvnet_string
 from .lvnet_reconstruct_common import (
     HandleTarget,
     LvnetReconstructError,
     check_shared_references,
-    parse_lvnet_literal,
+    parse_lvnet_value,
     parse_source_token,
     referenced_terminals,
     require_netref,
@@ -183,9 +183,10 @@ from .netlist import (
     NetRef,
 )
 from .netlist_models import (
-    LoopCondition,
+    ForLoopSettings,
     NetlistControlRead,
     NetlistIndicatorDrive,
+    WhileLoopSettings,
 )
 from .render_lvnet import _lvnet_type_inline, lvnet_control_name_token
 
@@ -239,6 +240,9 @@ def _derive_instance_name(kind: str, handle: str, component: str | None) -> str:
     """
     if kind == "function":
         assert component is not None
+        # A name quoted by ``lvnet_header_name_token`` reads back as its own text.
+        if component.startswith('"'):
+            return unescape_lvnet_string(component)
         return component
     if kind == NetlistInstanceKind.SHARED_VARIABLE.value:
         assert component is not None
@@ -318,7 +322,7 @@ def _fill_cluster_fields(
         lv.fields = []
         return
     fields: list[ClusterField] = []
-    for part in _split_top_level_commas(body):
+    for part in split_top_level_commas(body):
         sep_pos = _find_first_top_level(part, _LVNET_TYPE_SEP)
         name = part[:sep_pos] if sep_pos != -1 else part
         type_text = part[sep_pos + len(_LVNET_TYPE_SEP) :] if sep_pos != -1 else ""
@@ -429,21 +433,24 @@ def _reconstruct_type_ref(
         # A brace before `` refnum{`` means it's nested inside a
         # ``Cluster{ ... refnum{...} ... }`` field -- the whole text is a
         # cluster (handled below), not a top-level refnum.
-        ref_type = text[:refnum_idx]
+        ref_type, server_class = parse_refnum_kind(text[:refnum_idx])
         event_name, inner = _split_event_name(text[refnum_idx + len(" refnum{") : -1])
         elem = _reconstruct_type_ref(inner, types_dict, memo)
         return LVType(
             kind=LVTypeKind.PRIMITIVE,
             underlying_type="Refnum",
             ref_type=ref_type,
+            server_class=server_class,
             element_type=elem,
             user_event_name=event_name,
         )
     if text.endswith(" refnum") and "{" not in text:
+        ref_type, server_class = parse_refnum_kind(text[: -len(" refnum")])
         return LVType(
             kind=LVTypeKind.PRIMITIVE,
             underlying_type="Refnum",
-            ref_type=text[: -len(" refnum")],
+            ref_type=ref_type,
+            server_class=server_class,
         )
     if text == "refnum":
         return LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="Refnum")
@@ -669,12 +676,11 @@ def _reconstruct_instance(
     method_name: str | None = None
     access: str | None = None
     library: str | None = None
-    network_path: str | None = None
     library_unreadable: str | None = None
     script: str | None = None
     component = item.component
     if kind_enum in _LVNET_SCRIPT_KINDS:
-        script = None if component is None else _unescape_lvnet_string(component)
+        script = None if component is None else unescape_lvnet_string(component)
     elif component is None:
         raise LvnetReconstructError(
             f"node {item.handle!r} has no ' : <component>' (§7)"
@@ -682,7 +688,6 @@ def _reconstruct_instance(
     elif kind_enum is NetlistInstanceKind.SHARED_VARIABLE:
         shared = split_shared_variable_component(component)
         library, access = shared.library, shared.access
-        network_path = shared.network_path
         library_unreadable = shared.library_unreadable
     elif kind_enum is NetlistInstanceKind.SUBVI:
         qualified_name = component
@@ -701,10 +706,7 @@ def _reconstruct_instance(
         lv_type = _maybe_attach_lvtype(t.type, types_dict, memo)
         if t.direction == "in":
             if t.driver is not None:
-                net = require_netref(
-                    parse_source_token(t.driver, registry),
-                    f"{item.handle}.{t.name} driver",
-                )
+                net = require_netref(parse_source_token(t.driver, registry))
                 default = None
             elif t.default is not None:
                 net = None
@@ -757,8 +759,8 @@ def _reconstruct_instance(
         method_name=method_name,
         access=access,
         library=library,
-        network_path=network_path,
         library_unreadable=library_unreadable,
+        settings=item.settings,
         script=script,
     )
 
@@ -786,18 +788,13 @@ def _uninitialized_register() -> DefaultValue:
 def _reconstruct_feedback(
     item: ParsedFeedback, registry: dict[str, HandleTarget], fresh_uid: _UidSource
 ) -> NetlistFeedback:
-    depth = item.attribute.split(", ")[0]
-    if depth == "? iterations":
-        delay = None
-    else:
-        delay = int(depth.split()[0])
     init = (
         _uninitialized_register()
         if item.init is None
-        else parse_source_token(item.init, registry)
+        else require_netref(parse_source_token(item.init, registry))
     )
     recur = (
-        require_netref(parse_source_token(item.each, registry), f"{item.net} each")
+        require_netref(parse_source_token(item.each, registry))
         if item.each is not None
         else None
     )
@@ -806,7 +803,7 @@ def _reconstruct_feedback(
         net=item.net,
         init=init,
         recur=recur,
-        delay=delay,
+        settings=item.settings,
     )
 
 
@@ -816,19 +813,17 @@ def _reconstruct_shift_register(
     init = (
         _uninitialized_register()
         if sr.init is None
-        else parse_source_token(sr.init, registry)
+        else require_netref(parse_source_token(sr.init, registry))
     )
     recur = (
-        require_netref(parse_source_token(sr.each, registry), f"{sr.net} each")
+        require_netref(parse_source_token(sr.each, registry))
         if sr.each is not None
         else None
     )
     return MuMerge(net=sr.net, init=init, recur=recur)
 
 
-def _reconstruct_tunnel(
-    t: ParsedTunnel, registry: dict[str, HandleTarget]
-) -> EtaMerge:
+def _reconstruct_tunnel(t: ParsedTunnel, registry: dict[str, HandleTarget]) -> EtaMerge:
     mode_text = t.mode
     conditional = False
     if mode_text.endswith("+conditional"):
@@ -839,9 +834,7 @@ def _reconstruct_tunnel(
         raise LvnetReconstructError(f"unrecognized tunnel mode word: {t.mode!r}")
     value = parse_source_token(t.source, registry)
     condition = (
-        require_netref(
-            parse_source_token(t.condition, registry), f"{t.net} condition"
-        )
+        require_netref(parse_source_token(t.condition, registry))
         if t.condition is not None
         else None
     )
@@ -909,9 +902,7 @@ def _reconstruct_scope(
         )
         selector = None
         if item.selector is not None and item.selector != "?":
-            selector = require_netref(
-                parse_source_token(item.selector, registry), "case selector"
-            )
+            selector = require_netref(parse_source_token(item.selector, registry))
         case_uid = item.uid
         if case_uid is None:
             case_uid = _first_structure_uid(outputs)
@@ -922,6 +913,7 @@ def _reconstruct_scope(
             frames=frames,
             outputs=outputs,
             inputs=inputs,
+            settings=item.settings,
         )
 
     if item.kind in ("for-loop", "while-loop"):
@@ -934,8 +926,8 @@ def _reconstruct_scope(
         ]
         eta_list = [_reconstruct_tunnel(t, registry) for t in item.tunnels]
         condition_mode = (
-            LoopCondition(item.condition_mode)
-            if item.condition_mode is not None
+            item.settings.stop
+            if isinstance(item.settings, ForLoopSettings | WhileLoopSettings)
             else None
         )
         wires = LoopWires(item, registry)
@@ -956,7 +948,7 @@ def _reconstruct_scope(
             frames=[frame],
             outputs=[*mu_list, *eta_list],
             inputs=wires.inputs,
-            condition_mode=condition_mode,
+            settings=item.settings,
             count=wires.count,
         )
 
@@ -1009,7 +1001,7 @@ def _reconstruct_scope(
         )
 
     if item.kind == "event-structure":
-        labels = [_unescape_lvnet_string(f.label) for f in item.frames]
+        labels = [unescape_lvnet_string(f.label) for f in item.frames]
         frames = [
             NetlistFrame(
                 label=label, value=label, is_default=False, body=body_of(f.body)
@@ -1037,9 +1029,7 @@ def _reconstruct_scope(
         border_drives = [
             InPlaceBorderDrive(
                 net=d.net,
-                value=require_netref(
-                    parse_source_token(d.source, registry), f"{d.net} drive"
-                ),
+                value=require_netref(parse_source_token(d.source, registry)),
             )
             for d in item.drives
         ]
@@ -1180,6 +1170,7 @@ def _reconstruct_dependency(
         unreadable=d.unreadable,
         missing=d.missing,
         found=d.found,
+        type_specializations=list(d.type_specializations),
     )
 
 
@@ -1194,6 +1185,7 @@ def _pane_terminal_of_row(
         if t.requirement is None
         else WiringRequirement(t.requirement)
     )
+    lv_type = _pane_lv_type(t.type, types_dict, memo)
     default_scalar: ScalarValue = None
     if t.default is not None:
         if t.default == _LVNET_DEFAULT_KEYWORD:
@@ -1203,7 +1195,7 @@ def _pane_terminal_of_row(
                 f"is expected to carry (only a NODE terminal line's "
                 f"default can be bare)"
             )
-        default_scalar = parse_lvnet_literal(t.default)
+        default_scalar = parse_lvnet_value(t.default, lv_type)
     return ConnectorPaneTerminal(
         name=t.name,
         type=t.type,
@@ -1211,7 +1203,7 @@ def _pane_terminal_of_row(
         index=t.index,
         wiring_requirement=requirement,
         default=default_scalar,
-        lv_type=_pane_lv_type(t.type, types_dict, memo),
+        lv_type=lv_type,
         caption=t.caption,
         caption_visible=t.caption_visible,
         starts_hidden=t.starts_hidden,

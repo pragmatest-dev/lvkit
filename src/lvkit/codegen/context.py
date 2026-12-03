@@ -30,6 +30,7 @@ from lvkit.graph.models import (
     VINode,
 )
 from lvkit.graph.operations import OperationsMixin, frame_key
+from lvkit.graph.typed_default import typed_default
 from lvkit.lv_type_codes import is_boolean_type_name
 from lvkit.models import (
     ClusterField,
@@ -46,11 +47,13 @@ from lvkit.models import (
     _is_error_cluster,
     unique_names,
 )
+from lvkit.parser.constants import NODE_CLASS_ARRAY_BUILD
 from lvkit.parser.refnum_value import NULL_REFNUM, holds_handle
 from lvkit.path_value import NOT_A_PATH, parse_path, python_path
 from lvkit.picture_records import PictureData
 from lvkit.primitive_resolver import PrimitiveResolver
 from lvkit.string_literal import quote_string
+from lvkit.terminal_default import DefaultData
 from lvkit.vilib_resolver import VILibResolver
 
 from .ast_utils import (
@@ -72,12 +75,14 @@ from .ini_module import ini_import
 from .label_names import python_label
 from .live_io_module import LIVE_IO_MODULE_NAME, LIVE_IO_NAME, NO_LIVE_IO_NAME
 from .local_indicators import LocalIndicators
+from .local_time_module import local_time_import
 from .module_declarations import ModuleDeclarations
 from .notifiers_module import NOTIFIER_NAME, NOTIFIERS_MODULE_NAME
 from .panel_hooks import PanelHooks
 from .panels_module import PANELS_MODULE_NAME
 from .references import REFERENCE_KINDS, generated_nodes
 from .scan_module import scan_import
+from .user_events_module import USER_EVENT_CLASS, USER_EVENTS_MODULE_NAME
 from .variant_values import wrap_if_coerced
 from .variants_module import VARIANT_NAME, variants_import
 
@@ -194,6 +199,9 @@ class CodeGenContext:
     # the node or terminal it was named from, None for a name every call site of
     # the module shares. One dict per module, shared by child contexts.
     _module_owners: dict[str, str | None] = field(default_factory=dict, repr=False)
+    # What holds each state global (``add_state_global``), in LabVIEW's words. One
+    # dict per module, shared by child contexts.
+    state_holders: dict[str, str] = field(default_factory=dict, repr=False)
     # Nodes that lie on a cycle of the wires of one structure level, found by
     # the dependency sort, with why. One dict per module, shared by child contexts.
     circular_nodes: dict[str, str] = field(default_factory=dict, repr=False)
@@ -206,6 +214,10 @@ class CodeGenContext:
     # ``panel_hooks``); None for any other VI. One per function, shared by child
     # contexts.
     panel_hooks: PanelHooks | None = field(default=None, repr=False)
+    # The name of each control and indicator of the VI's panel by terminal id
+    # (``panel_names``): the name the ``Panel`` holds it under, which a node bound to
+    # a control reads it by. One per function, shared by child contexts.
+    panel_names: dict[str, str] = field(default_factory=dict, repr=False)
     # The variable that holds the queue of events of a VI with an Event Structure
     # (``panel_hooks.entry_events``), set when its function starts; one per
     # function, copied to child contexts.
@@ -655,6 +667,7 @@ class CodeGenContext:
             gaps=self.gaps,  # Shared — one list per module
             local_indicators=self.local_indicators,
             panel_hooks=self.panel_hooks,
+            panel_names=self.panel_names,
             events_var=self.events_var,
             property_states=self.property_states,
             event_messages=self.event_messages,
@@ -677,6 +690,7 @@ class CodeGenContext:
             module_declarations=self.module_declarations,  # Shared — one per module
             module_globals=self.module_globals,  # Shared — one dict
             _module_owners=self._module_owners,  # Shared — one dict
+            state_holders=self.state_holders,  # Shared — one dict
             _body_generator=self._body_generator,
         )
 
@@ -729,12 +743,29 @@ class CodeGenContext:
             statement or f"from .{NOTIFIERS_MODULE_NAME} import {NOTIFIER_NAME}"
         )
 
+    def import_user_event(self) -> None:
+        """Import ``UserEvent`` from the package's ``user_events`` module."""
+        statement = None
+        if isinstance(self.import_resolver, ImportResolver):
+            statement = self.import_resolver.user_event_import()
+        self.add_import(
+            statement or f"from .{USER_EVENTS_MODULE_NAME} import {USER_EVENT_CLASS}"
+        )
+
     def import_scan(self) -> None:
         """Import ``scan_text`` from the package's ``scan`` module."""
         statement = None
         if isinstance(self.import_resolver, ImportResolver):
             statement = self.import_resolver.scan_import()
         self.add_import(statement or scan_import("."))
+
+    def import_local_time(self, names: str) -> None:
+        """Import ``names`` (``local_offset``, ``local_seconds``, comma separated)
+        from the package's ``local_time`` module."""
+        statement = None
+        if isinstance(self.import_resolver, ImportResolver):
+            statement = self.import_resolver.local_time_import(names)
+        self.add_import(statement or local_time_import(".", names))
 
     def import_ini(self) -> None:
         """Import ``IniFile`` from the package's ``ini`` module."""
@@ -931,10 +962,39 @@ class CodeGenContext:
         one it cannot import; ``None`` when generated without import paths."""
         return type_namer(self.import_resolver)
 
+    def default_expression(
+        self, default: DefaultData, type_name: str | None, lv_type: LVType | None
+    ) -> str:
+        """The Python expression for the default a catalog terminal documents: a
+        scalar through ``terminal_default_expression``, a list as the constant of
+        ``lv_type``, the type the call records for the input, that holds it (a
+        default that is no value of the type is a ``ConversionGap``)."""
+        if not isinstance(default, list):
+            return terminal_default_expression(default, type_name)
+        typed = typed_default(default, lv_type)
+        if typed is None:
+            raise ConversionGap(
+                f"The documented default {default!r} is not a value of the "
+                f"input's type {lv_type.type_descriptor() if lv_type else '?'}"
+            )
+        return self.constant_expression(
+            Constant(
+                id="default",
+                value=typed.display,
+                lv_type=lv_type,
+                structured_value=typed.structured,
+                empty_variant=isinstance(typed.structured, VariantData),
+            )
+        )
+
     def constant_expression(self, const: Constant | ConstantNode) -> str:
         """The Python expression for a constant, importing the enum class when
         the constant is one of its members, the function when it is a reference
         to a VI, and the class when it is an object of a class."""
+        if const.lv_type is not None:
+            named = self._typedef_of_wire(const, const.lv_type)
+            if named is not const.lv_type:
+                const = const.model_copy(update={"lv_type": named})
         lv_type = const.lv_type
         if (
             lv_type is not None
@@ -973,10 +1033,9 @@ class CodeGenContext:
                 const.structured_value is not None
                 and lv_type.kind in (LVTypeKind.CLUSTER, LVTypeKind.ARRAY)
             )
-            or (
-                const.structured_value is not None
-                and lv_type.underlying_type in ("Set", "Map")
-            )
+            # A Set or Map constant whose entries were not read is a gap, not the
+            # text of its undecoded value.
+            or lv_type.underlying_type in ("Set", "Map")
         ):
             return constant_value_expression(
                 self,
@@ -985,6 +1044,44 @@ class CodeGenContext:
                 f"the constant {const.label or ''!r}",
             )
         return self._format(const)
+
+    def _typedef_of_wire(
+        self, const: Constant | ConstantNode, lv_type: LVType
+    ) -> LVType:
+        """``lv_type``, an anonymous cluster constant, as the type definition the
+        wire it feeds carries: a constant saved without the definition's name is
+        one value of the wire, and a Bundle or Unbundle By Name it feeds takes its
+        cluster in and cluster out as one wire whose type definition wins, so it
+        reads the value as the definition's cluster (an object with an attribute
+        for each field). So does a Build Array it feeds (through structure
+        tunnels too): its elements and its array are one type, the definition
+        another element or the array names. The constant is written as one.
+        ``lv_type`` when it feeds no such node, or its definition has other field
+        names."""
+        if (
+            self.graph is None
+            or lv_type.kind != LVTypeKind.CLUSTER
+            or lv_type.typedef_name
+            or lv_type.classname
+            or not lv_type.fields
+        ):
+            return lv_type
+        node = const if isinstance(const, ConstantNode) else None
+        node = node or self.graph.get_graph_node(const.id)
+        if not isinstance(node, ConstantNode):
+            return lv_type
+        names = [f.name for f in lv_type.fields]
+        for term in node.terminals:
+            for reader, _ in self.graph.wire_destinations(term.id):
+                for other in getattr(reader, "terminals", ()):
+                    for named in _same_wire_types(reader, other):
+                        if (
+                            named.kind == LVTypeKind.CLUSTER
+                            and named.typedef_name
+                            and [f.name for f in named.fields or []] == names
+                        ):
+                            return named
+        return lv_type
 
     def _format(self, const: Constant | ConstantNode) -> str:
         """A constant as ``_format_constant`` writes it, the class of an enum
@@ -1102,18 +1199,22 @@ class CodeGenContext:
         _require_same_definition(name, held[-1], assign)
 
     def add_state_global(
-        self, name: str, value: ast.expr, owner: str | None = None
+        self, name: str, value: ast.expr, owner: str | None, holder: str
     ) -> None:
         """Register a module-level variable holding a value the VI keeps between
         calls (an uninitialized shift register, First Call?, an indicator a
         Local Variable reads), seeded to ``value``, owned like
-        ``add_module_global``. Every call of the function shares it, as every
+        ``add_module_global``. ``holder`` says what holds the state, in LabVIEW's
+        words ("a Feedback Node"); the warning about a function whose state its
+        callers share names it (``instance_functions.py``). Every call of the
+        function shares it, as every
         call of a non-reentrant VI shares its data space. A preallocated clone
         keeps one per call site in LabVIEW, so the variable of such a VI gets a
         note saying so, a string statement above it (the way this generator
         writes notes into code: an AST has no comments)."""
         fresh = name not in self.module_globals
         self.add_module_global(name, value, owner)
+        self.state_holders.setdefault(name, holder)
         if fresh and self._is_preallocated_clone():
             self.module_globals[name].insert(
                 0, ast.Expr(value=ast.Constant(value=PREALLOCATED_CLONE_NOTE))
@@ -1345,6 +1446,23 @@ def _bind_inputs_and_constants(
             ctx.bind(const.id, bound)
             if _needs_simplenamespace(bound):
                 ctx.add_import(_SIMPLENAMESPACE_IMPORT)
+
+
+def _same_wire_types(node: AnyGraphNode, terminal: Terminal) -> list[LVType]:
+    """The types of the terminal ``terminal`` of ``node`` that are the type of one
+    wire with the node's other terminals: the aggregate of a Bundle or Unbundle By
+    Name, and every terminal of a Build Array (an element is the type of the array's
+    elements, an array input or the output is an array of them)."""
+    lv_type = terminal.lv_type
+    if lv_type is None:
+        return []
+    if terminal.nmux_role == "agg":
+        return [lv_type]
+    if getattr(node, "node_type", None) == NODE_CLASS_ARRAY_BUILD:
+        if lv_type.kind == LVTypeKind.ARRAY and lv_type.element_type is not None:
+            return [lv_type.element_type]
+        return [lv_type]
+    return []
 
 
 def _python_float_constant(value: float) -> str:

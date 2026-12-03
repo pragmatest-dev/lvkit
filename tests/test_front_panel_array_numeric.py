@@ -4,8 +4,6 @@ array has no saved elements."""
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 from lvkit.parser.models import ParsedFPControl, ParsedFPPart, ParsedFrontPanel
@@ -15,8 +13,9 @@ from lvkit.render.front_panel.controls.resolve import resolve_glyph
 from lvkit.render.front_panel.controls.style import ControlStyle
 from lvkit.render.style import DEFAULT_THEME
 from tests.corpus_graphs import load_corpus_vi
+from tests.samples import SAMPLES_ROOT
 
-_SAMPLES = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
+_SAMPLES = SAMPLES_ROOT
 _MUI = (
     _SAMPLES
     / "measurement-plugin-labview/Source/Generator/Measurement Plug-In Template/UI"

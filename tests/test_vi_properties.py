@@ -79,11 +79,13 @@ from lvkit.graph.models import (
     VIContext,
     VIHealth,
     VIProperties,
+    WindowBehavior,
     WindowProps,
 )
 from lvkit.models import VIKind
 from lvkit.parser.metadata import _parse_lvsr_properties, parse_vi_metadata
 from tests.helpers import vi_key
+from tests.samples import SAMPLES_ROOT
 
 
 class TestParseLvsrProperties:
@@ -437,6 +439,31 @@ class TestParseLvsrProperties:
         root = self._root("<RSRC><LVSR><Section/></LVSR></RSRC>")
         assert _parse_lvsr_properties(root)["window"]["window_title"] is None
 
+    @pytest.mark.parametrize(
+        ("flags", "behavior"),
+        [
+            ('WndBit2="1" WndCanClose="1"', "default"),
+            ('WndBit0="1" WndBit2="1" WndCanClose="1"', "modal"),
+            ('WndFloatUnk1="1" WndFloatUnk9="1" WndBit2="1"', "floating"),
+            (
+                'WndFloatUnk1="1" WndBit2="1" WndFloatUnk9="1" WndBit10="1"',
+                "floating_auto_hide",
+            ),
+            ('WndBit10="1"', "default"),
+        ],
+    )
+    def test_window_behavior_is_read_from_the_flags12_bits(
+        self, flags: str, behavior: str
+    ) -> None:
+        root = self._root(
+            f"<RSRC><LVSR><Section><Flags12 {flags}/></Section></LVSR></RSRC>"
+        )
+        assert _parse_lvsr_properties(root)["window"]["behavior"] == behavior
+
+    def test_window_behavior_is_default_when_flags12_is_absent(self) -> None:
+        root = self._root("<RSRC><LVSR><Section/></LVSR></RSRC>")
+        assert _parse_lvsr_properties(root)["window"]["behavior"] == "default"
+
     def test_window_defaults_when_front_panel_absent(self) -> None:
         root = self._root("<RSRC><LVSR><Section/></LVSR></RSRC>")
         result = _parse_lvsr_properties(root)
@@ -657,45 +684,48 @@ class TestDescribeRendering:
 # Real-corpus end-to-end tests
 # ---------------------------------------------------------------------------
 
-PASSWORD_PROTECTED_VI = Path(
-    ".lvkit/cache/samples/JKI-VI-Tester/source/Built Project Integration/"
+PASSWORD_PROTECTED_VI = SAMPLES_ROOT.joinpath(
+    "JKI-VI-Tester/source/Built Project Integration/"
     "VITester_Item_Init.vi"
 )
-LOCKED_VI = Path(
-    ".lvkit/cache/samples/LabVIEW-OOP-Classes/Utility/Database/"
+LOCKED_VI = SAMPLES_ROOT.joinpath(
+    "LabVIEW-OOP-Classes/Utility/Database/"
     "Database_UUT_class/utils/Database_UUT_New.vi"
 )
-UNLOCKED_VI = Path(".lvkit/cache/samples/lv-flex-channel-examples/DAQmx AO/DAQ AO.vi")
-SUBROUTINE_VI = Path(
-    ".lvkit/cache/samples/JKI-EasyXML/Source/Fast Parser/Get Children.vi"
+UNLOCKED_VI = SAMPLES_ROOT.joinpath("lv-flex-channel-examples/DAQmx AO/DAQ AO.vi")
+SUBROUTINE_VI = SAMPLES_ROOT.joinpath(
+    "JKI-EasyXML/Source/Fast Parser/Get Children.vi"
 )
-HIDDEN_TOOLBAR_VI = Path(
-    ".lvkit/cache/samples/JKI-VI-Tester/source/Project API/Launch VI Tester.vi"
+HIDDEN_TOOLBAR_VI = SAMPLES_ROOT.joinpath(
+    "JKI-VI-Tester/source/Project API/Launch VI Tester.vi"
 )
-SHARED_CLONE_VI = Path(".lvkit/cache/samples/JKI-EasyXML/Source/Easy Write XML File.vi")
-DATA_ACQUISITION_VI = Path(
-    ".lvkit/cache/samples/LabVIEW-OOP-Classes/DAQ/Digital Input/DI_class/Update All.vi"
+SHARED_CLONE_VI = SAMPLES_ROOT.joinpath("JKI-EasyXML/Source/Easy Write XML File.vi")
+DATA_ACQUISITION_VI = SAMPLES_ROOT.joinpath(
+    "LabVIEW-OOP-Classes/DAQ/Digital Input/DI_class/Update All.vi"
 )
-ACTOR_FRAMEWORK_DO_VI = Path(
-    ".lvkit/cache/samples/actor-framework/Core/ActorFramework/Message/Do.vi"
+ACTOR_FRAMEWORK_DO_VI = SAMPLES_ROOT.joinpath(
+    "actor-framework/Core/ActorFramework/Message/Do.vi"
 )
-ACTOR_FRAMEWORK_DEQUEUE_VI = Path(
-    ".lvkit/cache/samples/actor-framework/Core/ActorFramework/"
+ACTOR_FRAMEWORK_DEQUEUE_VI = SAMPLES_ROOT.joinpath(
+    "actor-framework/Core/ActorFramework/"
     "Message Priority Queue/Dequeue Timed Out.vi"
 )
-GLOBAL_VI = Path(
-    ".lvkit/cache/samples/ni-labview-icon-editor/resource/plugins/NIIconEditor/"
+GLOBAL_VI = SAMPLES_ROOT.joinpath(
+    "ni-labview-icon-editor/resource/plugins/NIIconEditor/"
     "Global Variables/Data.vi"
 )
-CONTROL_FILE = Path(
-    ".lvkit/cache/samples/OpenG/extracted/File Group 0/user.lib/_OpenG.lib/"
+CONTROL_FILE = SAMPLES_ROOT.joinpath(
+    "OpenG/extracted/File Group 0/user.lib/_OpenG.lib/"
     "appcontrol/appcontrol.llb/Find Focus State__ogtk.ctl"
 )
-POLYMORPHIC_VI = Path(
-    ".lvkit/cache/samples/OpenG/extracted/File Group 0/user.lib/_OpenG.lib/"
+POLYMORPHIC_VI = SAMPLES_ROOT.joinpath(
+    "OpenG/extracted/File Group 0/user.lib/_OpenG.lib/"
     "array/array.llb/Reorder Array__ogtk.vi"
 )
-ORDINARY_VI = Path("tests/corpus/issues/39/zorder-not-respected.vi")
+ORDINARY_VI = (
+    Path(__file__).resolve().parent
+    / "corpus/issues/39/zorder-not-respected.vi"
+)
 
 
 def _skip_if_missing(path: Path) -> None:
@@ -763,6 +793,42 @@ class TestVIPropertiesCorpus:
         _skip_if_missing(ACTOR_FRAMEWORK_DEQUEUE_VI)
         props = _context_for(ACTOR_FRAMEWORK_DEQUEUE_VI).properties
         assert props.execution.reentrancy == Reentrancy.PREALLOCATED_CLONE
+
+    @pytest.mark.needs_samples
+    @pytest.mark.parametrize(
+        ("path", "behavior"),
+        [
+            (
+                "JKI-State-Machine/examples/3 Button Dialog/"
+                "Three Button Dialog CORE - JKI.vi",
+                WindowBehavior.MODAL,
+            ),
+            (
+                "ni-labview-icon-editor/resource/plugins/"
+                "NIIconEditor/Miscellaneous/Icon Editor/Save Graphic.vi",
+                WindowBehavior.MODAL,
+            ),
+            (
+                "JKI-VI-Tester/source/Project API/"
+                "Launch VI Tester.vi",
+                WindowBehavior.FLOATING,
+            ),
+            (
+                "JSONtext/Probes/JSONtext Pretty Print.vi",
+                WindowBehavior.FLOATING_AUTO_HIDE,
+            ),
+            (
+                "JKI-EasyXML/Source/Easy Write XML File.vi",
+                WindowBehavior.DEFAULT,
+            ),
+        ],
+    )
+    def test_window_behavior_of_real_vis(
+        self, path: str, behavior: WindowBehavior
+    ) -> None:
+        vi = SAMPLES_ROOT / path
+        _skip_if_missing(vi)
+        assert _context_for(vi).properties.window.behavior == behavior
 
     def test_vi_kind_ordinary_vi(self) -> None:
         props = _context_for(ORDINARY_VI).properties

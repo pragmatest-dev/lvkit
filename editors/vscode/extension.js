@@ -30,8 +30,137 @@ function diagramTheme() {
 }
 
 // ---- helpers ---------------------------------------------------------------
-function gitRootOr(dir) {
-  try { return cp.execSync('git rev-parse --show-toplevel', { cwd: dir }).toString().trim(); }
+// ---- child processes ---------------------------------------------------------
+// Every lvkit/git child runs through spawnProc: asynchronous (the extension host
+// never blocks), arguments passed as an array (no shell, so a path with quotes or
+// spaces is just an argument), and killable as a whole process tree.
+const GIT_TIMEOUT_MS = 30000;
+
+// Kill a child and everything it started. POSIX children are spawned detached
+// (their own process group), so the negative pid reaches the whole group.
+function killTree(child) {
+  if (!child.pid) return;
+  try {
+    if (process.platform === 'win32') {
+      cp.spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+    } else {
+      process.kill(-child.pid, 'SIGKILL');
+    }
+  } catch (_) {
+    try { child.kill('SIGKILL'); } catch (__) { /* already gone */ }
+  }
+}
+
+// Run `command args` and resolve with its stdout (a Buffer).
+//   opts.cwd         working folder
+//   opts.token       a vscode.CancellationToken; cancelling kills the child
+//   opts.timeoutMs   time limit; 0 / undefined = none
+//   opts.onTimeout   async () => boolean; called at the limit. true = keep waiting
+//                    (another period), false = kill. Without it the child is killed.
+//   opts.notFound    message for a missing executable
+// Rejects with an Error whose message is the child's stderr (or why it was killed).
+// A Windows batch file (`lvkit.path` set to a .cmd/.bat wrapper) runs only through
+// cmd.exe; Node refuses to start one directly. Every argument is quoted (a Windows
+// path cannot contain a double quote, so quoting is enough).
+function windowsBatch(command) {
+  return process.platform === 'win32' && /\.(cmd|bat)$/i.test(command);
+}
+
+function spawnProc(command, args, opts = {}) {
+  return new Promise((resolve, reject) => {
+    let child;
+    const options = {
+      cwd: opts.cwd,
+      detached: process.platform !== 'win32',
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    };
+    try {
+      child = windowsBatch(command)
+        ? cp.spawn(
+          [command, ...args].map((a) => `"${a}"`).join(' '),
+          [],
+          { ...options, shell: true, windowsVerbatimArguments: true }
+        )
+        : cp.spawn(command, args, options);
+    } catch (e) { reject(e); return; }
+    const out = [];
+    const err = [];
+    let settled = false;
+    let timer = null;
+    let tokenSub = null;
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      if (tokenSub) tokenSub.dispose();
+      fn(value);
+    };
+    const stop = (why) => { killTree(child); finish(reject, new Error(why)); };
+    const arm = () => {
+      if (!opts.timeoutMs) return;
+      timer = setTimeout(async () => {
+        if (settled) return;
+        if (!opts.onTimeout) { stop(`timed out after ${Math.round(opts.timeoutMs / 1000)} s`); return; }
+        let keep = false;
+        try { keep = await opts.onTimeout(); } catch (_) { keep = false; }
+        if (settled) return;
+        if (keep) arm(); else stop('cancelled');
+      }, opts.timeoutMs);
+    };
+    child.stdout.on('data', (d) => out.push(d));
+    child.stderr.on('data', (d) => err.push(d));
+    child.on('error', (e) => {
+      if (e && e.code === 'ENOENT') finish(reject, new Error(opts.notFound || `${command} not found.`));
+      else finish(reject, e);
+    });
+    child.on('close', (code, signal) => {
+      const stderr = Buffer.concat(err).toString();
+      if (code === 0) finish(resolve, Buffer.concat(out));
+      else finish(reject, new Error(stderr || `${command} exited with ${signal || 'code ' + code}`));
+    });
+    if (opts.token) {
+      if (opts.token.isCancellationRequested) { stop('cancelled'); return; }
+      tokenSub = opts.token.onCancellationRequested(() => stop('cancelled'));
+    }
+    arm();
+  });
+}
+
+// A short git call: fixed 30 s limit, then killed.
+function runGit(args, cwd) {
+  return spawnProc('git', args, { cwd, timeoutMs: GIT_TIMEOUT_MS, notFound: 'git executable not found.' });
+}
+
+const LVKIT_NOT_FOUND =
+  'lvkit executable not found. Set "lvkit.path" in Settings, or install lvkit '
+  + 'so it is on your PATH.';
+
+// Run lvkit with a cancellable progress notification. `label` completes
+// "Still …" in the prompt shown at the time limit (setting lvkit.timeoutSeconds,
+// 0 = no limit): the child is NOT killed then; the user picks Keep waiting
+// (another period) or Cancel (kills it).
+function runLvkit(cmdArgs, { cwd, title, label }) {
+  const limit = Math.max(0, Number(cfg().get('timeoutSeconds', 120)) || 0) * 1000;
+  return vscode.window.withProgress(
+    { location: vscode.ProgressLocation.Notification, title, cancellable: true },
+    (_progress, token) => spawnProc(lvkitExe(), cmdArgs, {
+      cwd,
+      token,
+      timeoutMs: limit,
+      notFound: LVKIT_NOT_FOUND,
+      onTimeout: async () => {
+        const pick = await vscode.window.showWarningMessage(
+          `Still ${label}…`, 'Keep waiting', 'Cancel'
+        );
+        return pick !== 'Cancel';
+      },
+    })
+  );
+}
+
+async function gitRootOr(dir) {
+  try { return (await runGit(['rev-parse', '--show-toplevel'], dir)).toString().trim(); }
   catch (_) { return dir; }
 }
 // A short, readable label for the commit/rev a `git:` diff URI points at, so the
@@ -39,7 +168,7 @@ function gitRootOr(dir) {
 // names. VS Code's git provider encodes {path, ref} as JSON in the URI query;
 // ref is a sha, "HEAD", "~" (index), or "". lvkit resolves the NAME itself — we
 // only supply this rev, which it can't infer from a temp checkout.
-function gitRefLabel(uri, root) {
+async function gitRefLabel(uri, root) {
   let ref = null;
   try { ref = JSON.parse(uri.query || '{}').ref; } catch (_) { /* not a git uri */ }
   if (ref == null) return null;
@@ -47,15 +176,17 @@ function gitRefLabel(uri, root) {
   // "~" (index), "HEAD", or "" — the committed side of an unstaged-changes diff.
   // With nothing staged the index IS the last commit, so show that commit's
   // short hash (a real id) rather than the word "index".
-  try { return cp.execSync('git rev-parse --short HEAD', { cwd: root }).toString().trim(); }
+  try { return (await runGit(['rev-parse', '--short', 'HEAD'], root)).toString().trim(); }
   catch (_) { return 'HEAD'; }
 }
 function esc(s) { return String(s).replace(/[&<>]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m])); }
 
 function fileExists(p) { try { return fs.existsSync(p); } catch (_) { return false; } }
-function onPath(exe) {
-  const probe = process.platform === 'win32' ? `where ${exe}` : `command -v ${exe}`;
-  try { cp.execSync(probe, { stdio: 'ignore' }); return true; } catch (_) { return false; }
+async function onPath(exe) {
+  const [probe, args] = process.platform === 'win32'
+    ? ['where', [exe]]
+    : ['sh', ['-c', 'command -v "$1"', 'sh', exe]];
+  try { await spawnProc(probe, args, { timeoutMs: GIT_TIMEOUT_MS }); return true; } catch (_) { return false; }
 }
 
 // Set in activate() so the resolver can locate the bundled binary shipped
@@ -74,12 +205,11 @@ function bundledLvkit() {
   return fileExists(p) ? p : null;
 }
 
-// Resolve a ready-to-exec lvkit command PREFIX for a repo `root`. The prefix may
-// be interpolated raw — never wrap the whole prefix in quotes as if it were a
-// single path. Order (SAME as mcpServerSpec, so the extension's CLI half and MCP
+// Resolve the lvkit executable to spawn (one path or a bare name, never a shell
+// string). Order (SAME as mcpServerSpec, so the extension's CLI half and MCP
 // half can never land on different lvkit versions):
 //   1. an explicit `lvkit.path` override (the literal default "lvkit" counts as
-//      unset) — quoted as one path. IGNORED in an untrusted workspace (running an
+//      unset). IGNORED in an untrusted workspace (running an
 //      arbitrary workspace-configured binary is what Workspace Trust guards).
 //   2. the BUNDLED, signed standalone binary shipped with the extension — the
 //      DEFAULT. The extension ALWAYS uses its own bundled lvkit, NEVER a repo
@@ -90,20 +220,14 @@ function bundledLvkit() {
 //      live code, point `lvkit.path` at your checkout's binary explicitly.
 //   3. a global `lvkit` on PATH (only when no bundle is present).
 // We NEVER write a global lvkit.path from here.
-function lvkitCmd() {
-  if (vscode.workspace.isTrusted) {
-    const configured = cfg().get('path', 'lvkit');
-    if (configured && configured !== 'lvkit') return `"${configured}"`;
-  }
-  const bundled = bundledLvkit();
-  if (bundled) return `"${bundled}"`;
-  return 'lvkit';
+function lvkitExe() {
+  return mcpServerSpec().command;
 }
 
 // Resolve the lvkit MCP server as {command, args} for McpStdioServerDefinition,
 // which needs the executable and its args SPLIT (not a shell prefix string).
-// SAME resolution as lvkitCmd, so the MCP half and the CLI half always run the
-// EXACT SAME lvkit build — an explicit `lvkit.path` override (trusted only),
+// lvkitExe() takes its command from here, so the MCP half and the CLI half always
+// run the EXACT SAME lvkit build — an explicit `lvkit.path` override (trusted only),
 // then the BUNDLED signed binary (the default), then `lvkit` on PATH. No repo
 // `.venv`/`uv run`: the MCP server, the render viewer, and the diff viewer must
 // all agree on one lvkit, or they write conflicting entries into one shared
@@ -128,15 +252,14 @@ function registerMcpProvider(context) {
     return;
   }
   const provider = {
-    provideMcpServerDefinitions() {
-      const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || _extensionPath;
-      const spec = mcpServerSpec(root);
+    async provideMcpServerDefinitions() {
+      const spec = mcpServerSpec();
       // Don't offer a server we can't launch: a bare `lvkit` with nothing on
       // PATH and no bundle would just error in the MCP panel.
-      if (spec.command === 'lvkit' && !onPath('lvkit')) return [];
+      if (spec.command === 'lvkit' && !(await onPath('lvkit'))) return [];
       let version;
       try {
-        version = cp.execSync(`"${spec.command}" --version`)
+        version = (await spawnProc(spec.command, ['--version'], { timeoutMs: GIT_TIMEOUT_MS }))
           .toString().match(/(\d+\.\d+\.\d+)/)?.[1];
       } catch (_) { /* version is optional */ }
       return [new vscode.McpStdioServerDefinition({
@@ -147,23 +270,6 @@ function registerMcpProvider(context) {
   context.subscriptions.push(
     vscode.lm.registerMcpServerDefinitionProvider('lvkit', provider)
   );
-}
-
-function run(cmd, opts) {
-  try {
-    return cp.execSync(cmd, { maxBuffer: 1e9, ...opts });
-  } catch (e) {
-    const msg = String(e && e.message);
-    const stderr = e && e.stderr ? e.stderr.toString() : '';
-    const blob = msg + stderr;
-    if ((e && e.code === 'ENOENT') || /ENOENT|not found|No such file|is not recognized/i.test(blob)) {
-      throw new Error(
-        'lvkit executable not found. Set "lvkit.path" in Settings, or install lvkit '
-        + 'so it is on your PATH / in the repo\'s .venv.'
-      );
-    }
-    throw new Error(stderr || msg);
-  }
 }
 
 // Numeric semver compare (major.minor.patch). Returns <0 / 0 / >0.
@@ -178,11 +284,11 @@ function cmpSemver(a, b) {
 // lazily on first command use. If `--version` fails (lvkit missing/misconfigured)
 // we stay silent — the per-command ENOENT error path already guides the user.
 let _versionChecked = false;
-function checkLvkitVersion(root) {
+async function checkLvkitVersion(root) {
   if (_versionChecked) return;
   _versionChecked = true;
   try {
-    const out = cp.execSync(`${lvkitCmd(root)} --version`, { cwd: root }).toString();
+    const out = (await spawnProc(lvkitExe(), ['--version'], { cwd: root, timeoutMs: GIT_TIMEOUT_MS })).toString();
     const m = out.match(/(\d+\.\d+\.\d+)/);
     if (m && cmpSemver(m[1], MIN_LVKIT) < 0) {
       vscode.window.showWarningMessage(
@@ -193,7 +299,7 @@ function checkLvkitVersion(root) {
 }
 
 function libraryArgs() {
-  return libraryRoots().map(([flag, dir]) => `--${flag} "${dir}"`).join(' ');
+  return libraryRoots().flatMap(([flag, dir]) => [`--${flag}`, dir]);
 }
 
 // VS Code webviews are CSP-strict AND — unlike a normal browser — IGNORE
@@ -381,6 +487,13 @@ function textHtml(text) {
     `<body><pre>${highlightLvnet(text)}</pre></body></html>`;
 }
 
+// Remove a temp folder made for an input copy, once lvkit has finished (success or
+// failure). A null folder (none was needed) is a no-op.
+function removeTemp(tmp) {
+  if (!tmp) return;
+  try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (_) { /* best effort */ }
+}
+
 // ---- read-only VI preview (replaces the "binary file" notice) ---------------
 class ViPreviewProvider {
   async openCustomDocument(uri) { return { uri, dispose() {} }; }
@@ -391,13 +504,12 @@ class ViPreviewProvider {
     // it to find the repository root and to name the temp file,
     // but NEVER render it directly for a non-file URI (see below).
     const origPath = document.uri.fsPath;
-    const root = gitRootOr(path.dirname(origPath));
-    checkLvkitVersion(root);
+    const root = await gitRootOr(path.dirname(origPath));
+    await checkLvkitVersion(root);
+    // A temp folder exists only to hold the committed bytes of a non-file URI;
+    // lvkit's own output comes back on stdout (`-o -`), so nothing else is written.
+    let tmp = null;
     try {
-      // Resolve which lvkit to run (bundled binary, repo .venv/uv, or a
-      // `lvkit.path` override). Ready-to-run — nothing to assemble.
-      const cmd = lvkitCmd(root);
-      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lvkit-'));
       // In VS Code's native diff, THIS editor opens on both panes with different
       // URIs: the "after" pane is scheme `file` (on disk); the "before" pane is
       // scheme `git`, whose bytes are the committed blob living inside git — its
@@ -410,10 +522,10 @@ class ViPreviewProvider {
       // title with its rev so it's distinguishable from the working-tree pane
       // (which stays the plain qualified name); a standalone preview is `file`
       // and gets no ref, so it stays clean.
-      let refArg = '';
+      let refArgs = [];
       // A temp copy reads its recorded relative paths from the original's
       // folder, so its SubVIs resolve as they do in the working tree.
-      let origArg = '';
+      let origArgs = [];
       if (document.uri.scheme !== 'file') {
         const bytes = await vscode.workspace.fs.readFile(document.uri);
         if (!bytes || bytes.length === 0) {
@@ -424,27 +536,33 @@ class ViPreviewProvider {
           );
           return;
         }
+        tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lvkit-'));
         file = path.join(tmp, path.basename(origPath)); // keep the VI file extension
         fs.writeFileSync(file, Buffer.from(bytes));
-        origArg = ` --original-path "${origPath}"`;
-        const rl = gitRefLabel(document.uri, root);
-        if (rl) refArg = ` --ref "${rl}"`;
+        origArgs = ['--original-path', origPath];
+        const rl = await gitRefLabel(document.uri, root);
+        if (rl) refArgs = ['--ref', rl];
       }
       // The working-tree pane (file:) and a standalone preview get no ref — the
       // plain qualified name reads as "the current version".
-      const out = path.join(tmp, 'preview.html');
       // `render --format html` emits the self-contained interactive viewer
       // (zoom/pan + a light/dark diagram-theme toggle). The diagram itself is
       // internally `--theme auto` (switchable in-viewer), so the injected
       // initial theme + the in-viewer control govern light/dark — no --theme
       // needed on this call.
-      run(`${cmd} render "${file}"${origArg} ${libraryArgs()} --format html${refArg} -o "${out}"`, { cwd: root });
-      const html = injectSubVIClickNav(injectInitialTheme(fs.readFileSync(out, 'utf8'), diagramTheme()));
+      const name = path.basename(origPath);
+      const page = await runLvkit(
+        ['render', file, ...origArgs, ...libraryArgs(), '--format', 'html', ...refArgs, '-o', '-'],
+        { cwd: root, title: `lvkit: rendering ${name}…`, label: `rendering ${name}` }
+      );
+      const html = injectSubVIClickNav(injectInitialTheme(page.toString('utf8'), diagramTheme()));
       panel.webview.html = withNonceCsp(html);
       wireThemePersistence(panel.webview);
       wireSubVINavigation(panel.webview, document);
     } catch (e) {
       panel.webview.html = errorHtml('lvkit render failed', e.message);
+    } finally {
+      removeTemp(tmp);
     }
   }
 }
@@ -460,12 +578,12 @@ class ViTextProvider {
   async resolveCustomEditor(document, panel) {
     panel.webview.options = { enableScripts: false };
     const origPath = document.uri.fsPath;
-    const root = gitRootOr(path.dirname(origPath));
-    checkLvkitVersion(root);
+    const root = await gitRootOr(path.dirname(origPath));
+    await checkLvkitVersion(root);
+    let tmp = null;
     try {
-      const cmd = lvkitCmd(root);
       let file = origPath;
-      let origArg = '';
+      let origArgs = [];
       if (document.uri.scheme !== 'file') {
         const bytes = await vscode.workspace.fs.readFile(document.uri);
         if (!bytes || bytes.length === 0) {
@@ -475,17 +593,21 @@ class ViTextProvider {
           );
           return;
         }
-        const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lvkit-'));
+        tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lvkit-'));
         file = path.join(tmp, path.basename(origPath)); // keep the VI file extension
         fs.writeFileSync(file, Buffer.from(bytes));
-        origArg = ` --original-path "${origPath}"`;
+        origArgs = ['--original-path', origPath];
       }
-      const text = run(
-        `${cmd} describe "${file}"${origArg} ${libraryArgs()} --format lvnet`, { cwd: root }
-      ).toString();
+      const name = path.basename(origPath);
+      const text = (await runLvkit(
+        ['describe', file, ...origArgs, ...libraryArgs(), '--format', 'lvnet'],
+        { cwd: root, title: `lvkit: describing ${name}…`, label: `describing ${name}` }
+      )).toString();
       panel.webview.html = textHtml(text);
     } catch (e) {
       panel.webview.html = errorHtml('lvkit describe failed', e.message);
+    } finally {
+      removeTemp(tmp);
     }
   }
 }
@@ -541,12 +663,12 @@ function gitRawRef(uri) {
 // separators — git
 // reads a backslash path as a literal filename ("exists on disk, but not in
 // 'HEAD'") on Windows.
-function materialize(src, rel, root, tmp, tag) {
+async function materialize(src, rel, root, tmp, tag) {
   if (src.file) return { viPath: src.file, ref: null, original: null };
   const dest = path.join(tmp, `${tag}${path.extname(rel)}`);
-  fs.writeFileSync(dest, run(`git show ${src.ref}:"${rel}"`, { cwd: root }));
+  fs.writeFileSync(dest, await runGit(['show', `${src.ref}:${rel}`], root));
   let label = src.ref;
-  try { label = cp.execSync(`git rev-parse --short "${src.ref}"`, { cwd: root }).toString().trim(); }
+  try { label = (await runGit(['rev-parse', '--short', src.ref], root)).toString().trim(); }
   catch (_) { /* keep the raw ref */ }
   return { viPath: dest, ref: label, original: path.join(root, ...rel.split('/')) };
 }
@@ -561,47 +683,50 @@ async function diffVI(arg) {
     vscode.window.showErrorMessage(`lvkit: "${path.basename(file)}" is not a VI file (.vi, .vim or .vit).`);
     return;
   }
-  await vscode.window.withProgress(
-    { location: vscode.ProgressLocation.Notification, title: `lvkit: diffing ${path.basename(file)}…` },
-    async () => {
-      try {
-        const root = gitRootOr(path.dirname(file));
-        checkLvkitVersion(root);
-        const cmd = lvkitCmd(root);
-        const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lvkit-'));
-        const rel = path.relative(root, file).split(path.sep).join('/');
-        const src = diffSources(target);
-        const before = materialize(src.before, rel, root, tmp, 'before');
-        const after = materialize(src.after, rel, root, tmp, 'after');
-        const out = path.join(tmp, 'diff.html');
-        // Label each side with its ref so the viewer titles read "…@ <sha>";
-        // a null-ref side is lvkit's default "working copy".
-        const refArgs = [
-          before.ref ? `--before-ref "${before.ref}"` : '',
-          after.ref ? `--after-ref "${after.ref}"` : '',
-          before.original ? `--before-original-path "${before.original}"` : '',
-          after.original ? `--after-original-path "${after.original}"` : '',
-        ].join(' ').trim();
-        // --theme auto: the diff viewer chrome is prefers-color-scheme adaptive;
-        // auto makes the embedded before/after diagrams follow the same signal.
-        run(`${cmd} diff "${before.viPath}" "${after.viPath}" ${libraryArgs()} --format html --theme auto ${refArgs} -o "${out}"`, { cwd: root });
-        const panel = vscode.window.createWebviewPanel(
-          'lvkitDiff', `VI Diff: ${path.basename(file)}`, vscode.ViewColumn.Active,
-          { enableScripts: true, retainContextWhenHidden: true }
-        );
-        const html = injectInitialTheme(fs.readFileSync(out, 'utf8'), diagramTheme());
-        panel.webview.html = withNonceCsp(html);
-        wireThemePersistence(panel.webview);
-      } catch (e) {
-        // Common expected case: the FIRST commit has no parent for `~1`.
-        const first = /unknown revision|ambiguous argument|bad revision|does not have any commits/i.test(String(e.message));
-        const msg = first
-          ? 'no earlier revision to compare — this looks like the first commit of this VI.'
-          : 'diff failed: ' + e.message;
-        vscode.window.showErrorMessage('lvkit: ' + msg);
-      }
-    }
-  );
+  const name = path.basename(file);
+  let tmp = null;
+  try {
+    const root = await gitRootOr(path.dirname(file));
+    await checkLvkitVersion(root);
+    const rel = path.relative(root, file).split(path.sep).join('/');
+    const src = diffSources(target);
+    // A temp folder holds only the git versions extracted as input copies; the
+    // diff page itself comes back on stdout (`-o -`).
+    if (src.before.ref || src.after.ref) tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lvkit-'));
+    const before = await materialize(src.before, rel, root, tmp, 'before');
+    const after = await materialize(src.after, rel, root, tmp, 'after');
+    // Label each side with its ref so the viewer titles read "…@ <sha>";
+    // a null-ref side is lvkit's default "working copy".
+    const refArgs = [
+      ...(before.ref ? ['--before-ref', before.ref] : []),
+      ...(after.ref ? ['--after-ref', after.ref] : []),
+      ...(before.original ? ['--before-original-path', before.original] : []),
+      ...(after.original ? ['--after-original-path', after.original] : []),
+    ];
+    // --theme auto: the diff viewer chrome is prefers-color-scheme adaptive;
+    // auto makes the embedded before/after diagrams follow the same signal.
+    const page = await runLvkit(
+      ['diff', before.viPath, after.viPath, ...libraryArgs(), '--format', 'html', '--theme', 'auto', ...refArgs, '-o', '-'],
+      { cwd: root, title: `lvkit: diffing ${name}…`, label: `diffing ${name}` }
+    );
+    const panel = vscode.window.createWebviewPanel(
+      'lvkitDiff', `VI Diff: ${name}`, vscode.ViewColumn.Active,
+      { enableScripts: true, retainContextWhenHidden: true }
+    );
+    const html = injectInitialTheme(page.toString('utf8'), diagramTheme());
+    panel.webview.html = withNonceCsp(html);
+    wireThemePersistence(panel.webview);
+  } catch (e) {
+    // Common expected case: the FIRST commit has no parent for `~1`.
+    const first = /unknown revision|ambiguous argument|bad revision|does not have any commits/i.test(String(e.message));
+    const msg = first
+      ? 'no earlier revision to compare — this looks like the first commit of this VI.'
+      : e.message === 'cancelled' ? 'diff cancelled.'
+      : 'diff failed: ' + e.message;
+    vscode.window.showErrorMessage('lvkit: ' + msg);
+  } finally {
+    removeTemp(tmp);
+  }
 }
 
 function activate(context) {
@@ -618,4 +743,4 @@ function activate(context) {
   registerMcpProvider(context);
 }
 function deactivate() {}
-module.exports = { activate, deactivate };
+module.exports = { activate, deactivate, spawnProc };

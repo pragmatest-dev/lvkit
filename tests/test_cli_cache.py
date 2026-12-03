@@ -21,15 +21,16 @@ import pytest
 
 from lvkit import output_cache
 from lvkit.cache_paths import LibraryRoots
+from tests.samples import SAMPLES_ROOT
 
 NO_ROOTS = LibraryRoots()
 
-_SAMPLE_A = Path(
-    ".lvkit/cache/samples/JKI-VI-Tester/source/User Interfaces/"
+_SAMPLE_A = SAMPLES_ROOT.joinpath(
+    "JKI-VI-Tester/source/User Interfaces/"
     "Graphical Test Runner/Graphical Test Runner Support/VI Tester About.vi"
 )
-_SAMPLE_B = Path(
-    ".lvkit/cache/samples/LabVIEW-DAQ/Fiber Photometry/TrackDroppedFrames_FP.vi"
+_SAMPLE_B = SAMPLES_ROOT.joinpath(
+    "LabVIEW-DAQ/Fiber Photometry/TrackDroppedFrames_FP.vi"
 )
 
 _POISON = "POISON-SENTINEL-not-real-html"
@@ -128,8 +129,8 @@ class TestRenderCacheCLI:
         )
 
     def test_changed_subvi_or_option_is_a_miss(self, tmp_path: Path) -> None:
-        main = Path(
-            ".lvkit/cache/samples/LabVIEW-DAQ/Fiber Photometry/"
+        main = SAMPLES_ROOT.joinpath(
+            "LabVIEW-DAQ/Fiber Photometry/"
             "MasterAquisitionFile_FP.vi"
         )
         _require(main)
@@ -224,3 +225,47 @@ class TestDiffCacheCLI:
         assert out2.read_text(encoding="utf-8") == _POISON, (
             "warm diff did not read from cache"
         )
+
+
+# ── -o -: the body alone on stdout ──────────────────────────────────────────
+
+
+def _page(data: bytes) -> str:
+    """A page's text with its line endings made uniform: ``-o FILE`` is written as
+    text (``\\r\\n`` on Windows), ``-o -`` as the body's own ``\\n``."""
+    return data.decode("utf-8").replace("\r\n", "\n")
+
+
+class TestOutputToStdout:
+    def test_render_dash_is_the_file_body_alone(self, tmp_path: Path) -> None:
+        _require(_SAMPLE_A)
+        vi = _project_vi(tmp_path, _SAMPLE_A)
+        out = tmp_path / "r.html"
+        _render(str(vi), "--format", "html", "-o", str(out))
+        res = subprocess.run(
+            [sys.executable, "-m", "lvkit.cli", "render", str(vi)]
+            + ["--format", "html", "-o", "-"],
+            capture_output=True,
+        )
+        assert res.returncode == 0, res.stderr
+        assert _page(res.stdout) == _page(out.read_bytes())
+        assert b"\r\n" not in res.stdout
+        assert b"Rendered" not in res.stdout[:200]
+
+    def test_diff_dash_is_the_file_body_alone(self, tmp_path: Path) -> None:
+        _require(_SAMPLE_A)
+        _require(_SAMPLE_B)
+        before = tmp_path / "before.vi"
+        before.write_bytes(_SAMPLE_A.read_bytes())
+        after = _project_vi(tmp_path, _SAMPLE_B, "After.vi")
+        out = tmp_path / "d.html"
+        res = _run("diff", str(before), str(after), "--format", "html", "-o", str(out))
+        assert res.returncode == 0, res.stderr
+        piped = subprocess.run(
+            [sys.executable, "-m", "lvkit.cli", "diff", str(before), str(after)]
+            + ["--format", "html", "-o", "-"],
+            capture_output=True,
+        )
+        assert piped.returncode == 0, piped.stderr
+        assert _page(piped.stdout) == _page(out.read_bytes())
+        assert b"\r\n" not in piped.stdout

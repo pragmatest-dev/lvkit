@@ -22,10 +22,11 @@ from lvkit.graph.netlist_build import build_netlist_from_graph
 from lvkit.graph.netlist_json import netlist_to_dict
 from lvkit.load_mode import LoadMode
 from tests.corpus_graphs import load_corpus_vi
+from tests.samples import SAMPLES_ROOT
 
 pytestmark = pytest.mark.needs_samples
 
-_SAMPLES = Path(".lvkit/cache/samples")
+_SAMPLES = SAMPLES_ROOT
 
 
 def _uses(path: Path) -> tuple[str, list[str]]:
@@ -116,8 +117,21 @@ def test_a_catalog_only_dependency_shows_its_ports() -> None:
 
 
 def _generate(vi: Path, out: Path, *extra: str) -> subprocess.CompletedProcess[str]:
+    """``generate`` run from the repository folder on the VI's path below it, so
+    its output names the VI as the repository does and no home folder."""
+    repo = Path(__file__).resolve().parent.parent
     return subprocess.run(
-        [sys.executable, "-m", "lvkit", "generate", str(vi), "-o", str(out), *extra],
+        [
+            sys.executable,
+            "-m",
+            "lvkit",
+            "generate",
+            str(vi.relative_to(repo)),
+            "-o",
+            str(out),
+            *extra,
+        ],
+        cwd=repo,
         capture_output=True,
         text=True,
         check=False,
@@ -172,8 +186,15 @@ def test_an_llb_member_is_placed_under_the_archive(tmp_path: Path) -> None:
     package = "picoscope3000exampleblock/ps3000/var_32_bit_examples"
     assert f"{package}/picoscope3000llb/picoscope3000open.py" in placed
     assert not any("cache" in p for p in placed)
+    # PicoScope3000Open.vi holds a saved copy of the Express VI Display Message to
+    # User; the copy generates as a VI of its own, named by its holder and the
+    # vi.lib block it was made from.
     assert (
-        "  [3/4] ps3000/32-bit-examples/PicoScope3000.llb/PicoScope3000Open.vi"
+        "  [3/5] ps3000/32-bit-examples/PicoScope3000.llb/PicoScope3000Open.vi"
+        "/Ex_Inst_Display Message to User.vi" in run.stdout
+    )
+    assert (
+        "  [4/5] ps3000/32-bit-examples/PicoScope3000.llb/PicoScope3000Open.vi\n"
         in run.stdout
     )
 

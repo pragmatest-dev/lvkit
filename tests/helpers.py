@@ -18,6 +18,10 @@ from lvkit.codegen.context import CodeGenContext
 from lvkit.codegen.errors_module import ERRORS_MODULE_NAME, ERRORS_MODULE_SOURCE
 from lvkit.codegen.ini_module import INI_MODULE_NAME, INI_MODULE_SOURCE
 from lvkit.codegen.live_io_module import LIVE_IO_MODULE_NAME, LIVE_IO_MODULE_SOURCE
+from lvkit.codegen.local_time_module import (
+    LOCAL_TIME_MODULE_NAME,
+    LOCAL_TIME_MODULE_SOURCE,
+)
 from lvkit.codegen.panels_module import PANELS_MODULE_NAME, PANELS_MODULE_SOURCE
 from lvkit.codegen.scan_module import SCAN_MODULE_NAME, SCAN_MODULE_SOURCE
 from lvkit.codegen.variants_module import VARIANTS_MODULE_NAME, VARIANTS_MODULE_SOURCE
@@ -25,6 +29,7 @@ from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.models import PrimitiveNode, WireEnd
 from lvkit.load_mode import LoadMode
 from lvkit.models import FPTerminal, Terminal
+from tests.samples import SAMPLES_ROOT
 
 
 def transitive_closure(
@@ -97,6 +102,14 @@ def progressive_closure(entry: Path, root: Path, proj: Path) -> set[Path]:
 
     return {(root / rel).resolve() for rel in staged if rel != rel_entry}
 
+
+# A small sample-corpus VI (a For Loop with shift registers and tunnels, Add and
+# Divide primitives, a constant 0.0, a case structure) that the render tests use as
+# their real-VI subject. The tests skip when the corpus is absent.
+RENDER_SAMPLE_VI = SAMPLES_ROOT.joinpath(
+    "ni-labview-icon-editor/vi.lib/LabVIEW Icon API/"
+    "lv_icon/Support/Average Grayscale of Line.vi"
+)
 
 _RENDER_ID_RE = re.compile(r"lv-[a-z0-9-]*-vi", re.IGNORECASE)
 
@@ -353,7 +366,10 @@ GENERATED_PACKAGE = "generated_package"
 
 _PANEL_LINE = re.compile(
     r"^([\w.]+\.panel = Panel\(|[\w.]+\.window_title = |[\w.]+\.window_bounds = "
-    r"|[\w.]+\.vi_name = |from \.+panels import |from \.+variants import "
+    r"|[\w.]+\.vi_name = "
+    r"|[\w.]+\.(is_reentrant|reentrancy_type|priority|vi_type|window_behavior) = "
+    r"|[\w.]+\.help_url = "
+    r"|[\w.]+\.clone_name = |from \.+panels import |from \.+variants import "
     r"|[A-Z0-9_]+_TYPE = LVType\()"
 )
 
@@ -382,6 +398,7 @@ def install_generated_package() -> None:
         (VARIANTS_MODULE_NAME, VARIANTS_MODULE_SOURCE),
         (LIVE_IO_MODULE_NAME, LIVE_IO_MODULE_SOURCE),
         (PANELS_MODULE_NAME, PANELS_MODULE_SOURCE),
+        (LOCAL_TIME_MODULE_NAME, LOCAL_TIME_MODULE_SOURCE),
         (SCAN_MODULE_NAME, SCAN_MODULE_SOURCE),
         (INI_MODULE_NAME, INI_MODULE_SOURCE),
     ):
@@ -414,6 +431,7 @@ def write_support_modules(package_dir: Path) -> None:
         (VARIANTS_MODULE_NAME, VARIANTS_MODULE_SOURCE),
         (LIVE_IO_MODULE_NAME, LIVE_IO_MODULE_SOURCE),
         (PANELS_MODULE_NAME, PANELS_MODULE_SOURCE),
+        (LOCAL_TIME_MODULE_NAME, LOCAL_TIME_MODULE_SOURCE),
         (SCAN_MODULE_NAME, SCAN_MODULE_SOURCE),
         (INI_MODULE_NAME, INI_MODULE_SOURCE),
     ):

@@ -10,8 +10,9 @@ import pytest
 
 from lvkit.graph.netlist_build import build_netlist_from_graph
 from tests.corpus_graphs import load_corpus_vi
+from tests.samples import SAMPLES_ROOT
 
-_ROOT = Path(".lvkit/cache/samples/JKI-VI-Tester/source").resolve()
+_ROOT = SAMPLES_ROOT.joinpath("JKI-VI-Tester/source").resolve()
 
 
 def _subvis(vi: Path) -> dict[str, str | None]:

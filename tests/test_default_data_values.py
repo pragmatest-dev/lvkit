@@ -245,7 +245,7 @@ PATH_SLOT, VARIANT_SLOT, CLASS_SLOT, VISA_SLOT = 9, 10, 11, 12
             STR_SLOT,
             "String",
             repr(_STRING),
-            f'"{_STRING!r}"',
+            f'"{_STRING}"',
             _STRING,
         ),
         (I32, "stdNum", I32_SLOT, "I32", "0", "0", 0),
@@ -327,7 +327,7 @@ def test_a_tag_refnum_with_no_value_stays_a_gap(tmp_path: Path) -> None:
     views = _constant_vi(tmp_path, VISA_REFNUM, "stdRefNum", SLOTS, VISA_SLOT)
     _, _, gaps = _generate(views)
     (gap,) = gaps
-    assert "VisaRef refnum" in gap.reason
+    assert "VISA Resource Name refnum" in gap.reason
     assert "default data (DFDS)" in gap.reason
 
 

@@ -60,6 +60,12 @@
           "default": "",
           "markdownDescription": "LabVIEW's `instr.lib` folder: where a SubVI recorded as `<instrlib>/…` (instrument drivers) is read from."
         },
+        "lvkit.timeoutSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "default": 120,
+          "markdownDescription": "How long a render, text view or diff may run before the extension asks whether to keep waiting or cancel it. Nothing is stopped until you choose Cancel. `0` = never ask."
+        },
         "lvkit.diagramTheme": {
           "type": "string",
           "enum": ["light", "dark"],

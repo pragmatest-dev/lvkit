@@ -452,7 +452,7 @@ def test_a_row_that_registers_a_control_is_a_gap(
     project.add(vi)
     package = project.generate("Control.vi")
     assert [g.reason for g in package.gaps] == [
-        "Register For Events row 1 registers a LVObjCtl refnum (dynamic "
+        "Register For Events row 1 registers a Control refnum (dynamic "
         "front-panel events); only User Event rows are converted"
     ]
     with pytest.raises(NotImplementedError, match="row 1 registers"):
@@ -564,7 +564,7 @@ While Loop
       Event Data Node
       (unnamed): TF = True
   Tunnels:
-    in  tunnel
+    in  tunnel (event registration refnum)
     in  tunnel (error out)"""
 
 _TERSE = """\
@@ -575,26 +575,26 @@ vi Stopper.vi :
     out  Timed Out : TF @1
   block-diagram :
     function Create_User_Event_114 : Create User Event
-      in   user event datatype : TF                   = False
-      in   error in (no error) : Error                default
-      out  user event          : UserEvent refnum{TF}
+      in   user event datatype : TF                    = False
+      in   error in (no error) : Error                 default
+      out  user event          : User Event refnum{TF}
       out  error out           : Error
     function Reg_Events_128 : Reg Events
-      in   0 : EventReg refnum{UserEvent refnum{TF}} default
-      in   2 : Error                                 = Create_User_Event_114::error out
-      in   4 : UserEvent refnum{TF}                  = Create_User_Event_114::user event
-      out  1 : EventReg refnum{UserEvent refnum{TF}}
-      out  3 : Error
+      in   event registration refnum : Event Registration refnum{User Event refnum{TF}} default
+      in   error in (no error)       : Error                 = Create_User_Event_114::error out
+      in   event source              : User Event refnum{TF} = Create_User_Event_114::user event
+      out  event registration refnum : Event Registration refnum{User Event refnum{TF}}
+      out  error out                 : Error
     function Generate_User_Event_141 : Generate User Event
-      in   user event     : UserEvent refnum{TF} = Create_User_Event_114::user event
-      in   event data     : TF                   = True
-      in   error in       : Error                = Reg_Events_128::3
-      out  user event out : UserEvent refnum{TF}
+      in   user event     : User Event refnum{TF} = Create_User_Event_114::user event
+      in   event data     : TF                    = True
+      in   error in       : Error                 = Reg_Events_128::error out
+      out  user event out : User Event refnum{TF}
       out  error out      : Error
-    while-loop (stop if true) :
+    while-loop (stop=if-true) :
       loop_147::in1 = Generate_User_Event_141::error out
       event-structure :
-        event_158::dynamic = Reg_Events_128::1
+        event_158::dynamic = Reg_Events_128::event registration refnum
         frame "[0] Timeout" :
           function Event_Data_Node_175 : Event Data Node
             in   0 : Cluster{ Source : U32, Type : U32, Time : U32 } default
@@ -602,7 +602,7 @@ vi Stopper.vi :
           event_158::out0 = True
         frame "[1] <Stop>: User Event" :
           function Event_Data_Node_178 : Event Data Node
-            in   0    : Cluster{ Source : U32, Type : U32, Time : U32, UsrEvtRef : UserEvent refnum, Stop : TF } default
+            in   0    : Cluster{ Source : U32, Type : U32, Time : U32, UsrEvtRef : User Event refnum, Stop : TF } default
             out  Stop : TF
           Stop Seen = Event_Data_Node_178::Stop
           event_158::out0 = True
@@ -687,6 +687,43 @@ def nested_data_vi() -> Vi:
     )
     vi.wire(registrations["cluster"], loop.registration)
     return vi
+
+
+def register_parameter_vi(*, error_out: bool) -> Vi:
+    """Register For Events of the user event the VI takes as a parameter, with the
+    node's error out wired to the VI's (``error_out``) or not."""
+    vi = Vi("Register.vi")
+    event = user_event_of(vi, "Count", I32)
+    registration = registration_of(vi, [(event, USER_EVENT)])
+    register = register_node(vi, registration, [event])
+    vi.wire(vi.control("Event", event, REQUIRED), register["row 1"])
+    vi.wire(vi.error_in(), register["error in"])
+    if error_out:
+        vi.wire(register["error out"], vi.error_out())
+    return vi
+
+
+def test_registering_a_user_event_that_is_not_a_refnum_is_error_1055(
+    project: Project,  # noqa: F811
+) -> None:
+    project.add(register_parameter_vi(error_out=True))
+    package = project.generate("Register.vi")
+    assert package.gaps == []
+    result = package.function(None)
+    assert result.error_out.code == 1055
+    event: list[Any] = []
+    result = package.function(event)
+    assert result.error_out is None
+    assert len(event) == 1
+
+
+def test_registering_a_user_event_that_is_not_a_refnum_raises_without_an_error_out(
+    project: Project,  # noqa: F811
+) -> None:
+    project.add(register_parameter_vi(error_out=False))
+    package = project.generate("Register.vi")
+    with pytest.raises(Exception, match="1055"):
+        package.function(None)
 
 
 def test_event_data_after_a_cluster_field_is_found_by_its_depth_first_index(

@@ -25,33 +25,38 @@ from lvkit.graph.models import InPlaceNode
 from lvkit.pipeline import create_import_resolver
 from tests.corpus_graphs import OPENG_USERLIB
 from tests.helpers import exec_generated, exec_module, vi_key
+from tests.samples import SAMPLES_ROOT
 
-GET_SETTINGS_PATH_VI = Path(
-    ".lvkit/cache/samples/JKI-VI-Tester/source/User Interfaces/"
+_GENERATE_SCRIPT = (
+    Path(__file__).resolve().parent.parent / "scripts" / "generate_python.py"
+)
+
+GET_SETTINGS_PATH_VI = SAMPLES_ROOT.joinpath(
+    "JKI-VI-Tester/source/User Interfaces/"
     "Graphical Test Runner/Graphical Test Runner Support/"
     "Get Settings Path.vi"
 )
-TESTCASE_DIR = Path(".lvkit/cache/samples/JKI-VI-Tester/source/Classes/TestCase")
-DCAF_CONFIG_DIR = Path(
-    ".lvkit/cache/samples/DCAF-DAQModule/source/module/configuration"
+TESTCASE_DIR = SAMPLES_ROOT.joinpath("JKI-VI-Tester/source/Classes/TestCase")
+DCAF_CONFIG_DIR = SAMPLES_ROOT.joinpath(
+    "DCAF-DAQModule/source/module/configuration"
 )  # noqa: E501
 DELETE_LINE_VI = DCAF_CONFIG_DIR / "Delete Line.vi"
-TESTRESULT_DIR = Path(".lvkit/cache/samples/JKI-VI-Tester/source/Classes/TestResult")
+TESTRESULT_DIR = SAMPLES_ROOT.joinpath("JKI-VI-Tester/source/Classes/TestResult")
 GET_TESTS_RUN_VI = TESTRESULT_DIR / "GetTestsRun.vi"
 TESTRESULT_INIT_VI = TESTRESULT_DIR / "TestResult_Init.vi"
-OPENG_COMPARISON_DIR = Path(
-    ".lvkit/cache/samples/OpenG/extracted/File Group 0/user.lib/_OpenG.lib/comparison/"
+OPENG_COMPARISON_DIR = SAMPLES_ROOT.joinpath(
+    "OpenG/extracted/File Group 0/user.lib/_OpenG.lib/comparison/"
     "comparison.llb"
 )
 U16_CHANGED_VI = OPENG_COMPARISON_DIR / "U16 Changed__ogtk.vi"
-OPENG_ARRAY_DIR = Path(
-    ".lvkit/cache/samples/OpenG/extracted/File Group 0/user.lib/_OpenG.lib/array/"
+OPENG_ARRAY_DIR = SAMPLES_ROOT.joinpath(
+    "OpenG/extracted/File Group 0/user.lib/_OpenG.lib/array/"
     "array.llb"
 )
 SEARCH_1D_I32_VI = OPENG_ARRAY_DIR / "Search 1D Array (I32)__ogtk.vi"
 SORT_1D_I32_VI = OPENG_ARRAY_DIR / "Sort 1D Array (I32)__ogtk.vi"
-OPENG_STRING_DIR = Path(
-    ".lvkit/cache/samples/OpenG/extracted/File Group 0/user.lib/_OpenG.lib/string/"
+OPENG_STRING_DIR = SAMPLES_ROOT.joinpath(
+    "OpenG/extracted/File Group 0/user.lib/_OpenG.lib/string/"
     "string.llb"
 )
 TRIM_WHITESPACE_VI = OPENG_STRING_DIR / "Trim Whitespace (String)__ogtk.vi"
@@ -178,8 +183,8 @@ class TestGetSettingsPath:
 # TestGetSettingsPath above for a real-VI E2E build_module() smoke test.
 
 
-SET_FP_CONTROL_VI = Path(
-    ".lvkit/cache/samples/JKI-VI-Tester/source/Utilities/"
+SET_FP_CONTROL_VI = SAMPLES_ROOT.joinpath(
+    "JKI-VI-Tester/source/Utilities/"
     "Set Front Panel Object Control Value.vi"
 )
 
@@ -189,7 +194,7 @@ def _generate_cli(vi_path: Path, out_dir: Path, hashseed: str) -> None:
     proc = subprocess.run(
         [
             sys.executable,
-            "scripts/generate_python.py",
+            str(_GENERATE_SCRIPT),
             str(vi_path),
             "-o",
             str(out_dir),

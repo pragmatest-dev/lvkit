@@ -21,6 +21,10 @@ from lvkit.codegen.grpc_server_module import (
 )
 from lvkit.codegen.ini_module import INI_MODULE_NAME, INI_MODULE_SOURCE
 from lvkit.codegen.live_io_module import LIVE_IO_MODULE_NAME, LIVE_IO_MODULE_SOURCE
+from lvkit.codegen.local_time_module import (
+    LOCAL_TIME_MODULE_NAME,
+    LOCAL_TIME_MODULE_SOURCE,
+)
 from lvkit.codegen.panels_module import PANELS_MODULE_NAME, PANELS_MODULE_SOURCE
 from lvkit.codegen.scan_module import SCAN_MODULE_NAME, SCAN_MODULE_SOURCE
 from lvkit.codegen.variants_module import VARIANTS_MODULE_NAME, VARIANTS_MODULE_SOURCE
@@ -63,6 +67,8 @@ def run_catalog_call(
     instance_defaults: dict[int, str | None] | None = None,
     classes: Mapping[str, str] | None = None,
     typedefs: Mapping[str, str] | None = None,
+    call_by_reference: bool = False,
+    polymorphic: tuple[str, str] | None = None,
 ) -> tuple[str, Any]:
     """The generated caller's source and the result of running it.
 
@@ -83,6 +89,10 @@ def run_catalog_call(
     with the source of the module generated for it, written beside the caller.
     ``typedefs`` does the same for typedef controls (``Animal.ctl``); a type whose
     ``file_key`` is ``/Animal.ctl`` is that file's class.
+    ``call_by_reference`` makes the call a Call By Reference node whose setup chooses
+    the VI (the VI is not loaded, no reference is wired). ``polymorphic`` makes the
+    call one of a polymorphic VI: the name the call shows and the variant it selects;
+    ``recorded`` is then the file of the variant it runs.
     """
     key = "/" + "/".join(recorded)
     file_name = recorded[-1]
@@ -121,9 +131,11 @@ def run_catalog_call(
     call = VINode(
         id="call",
         vi_path="caller.vi",
-        name=file_name,
-        node_type="iUse",
-        callee_key=key,
+        name=polymorphic[0] if polymorphic else file_name,
+        poly_variant_name=polymorphic[1] if polymorphic else None,
+        node_type="callByRefNode" if call_by_reference else "iUse",
+        callee_key=None if call_by_reference else key,
+        qualified_path="/".join(recorded) if call_by_reference else None,
         instance_defaults=instance_defaults,
         terminals=[
             FPTerminal(
@@ -206,6 +218,7 @@ def run_catalog_call(
         (VARIANTS_MODULE_NAME, VARIANTS_MODULE_SOURCE),
         (LIVE_IO_MODULE_NAME, LIVE_IO_MODULE_SOURCE),
         (PANELS_MODULE_NAME, PANELS_MODULE_SOURCE),
+        (LOCAL_TIME_MODULE_NAME, LOCAL_TIME_MODULE_SOURCE),
         (SCAN_MODULE_NAME, SCAN_MODULE_SOURCE),
         (INI_MODULE_NAME, INI_MODULE_SOURCE),
         (GRPC_SERVER_MODULE_NAME, GRPC_SERVER_MODULE_SOURCE),

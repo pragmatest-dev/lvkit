@@ -65,6 +65,14 @@
     },
     "9109": {
       "name": "Release Queue",
+      "errors": [
+        {
+          "exception": "InvalidRefnumError",
+          "code": 1,
+          "base": "ValueError",
+          "invalid_input": "queue"
+        }
+      ],
       "runs_on_error": true,
       "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/release-queue.html",
       "verified": true,
@@ -113,6 +121,14 @@
     },
     "9110": {
       "name": "Get Queue Status",
+      "errors": [
+        {
+          "exception": "InvalidRefnumError",
+          "code": 1,
+          "base": "ValueError",
+          "invalid_input": "queue"
+        }
+      ],
       "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/get-queue-status.html",
       "verified": true,
       "terminals": [
@@ -195,10 +211,17 @@
       "name": "Enqueue Element",
       "errors": [
         {
+          "exception": "InvalidRefnumError",
+          "code": 1,
+          "base": "ValueError",
+          "invalid_input": "queue"
+        },
+        {
           "exception": "ShutDown",
           "module": "queue",
           "code": 1122,
-          "since_python": "3.13"
+          "since_python": "3.13",
+          "package_module": "queues"
         }
       ],
       "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/enqueue-element.html",
@@ -233,7 +256,8 @@
           "index": 8,
           "direction": "output",
           "name": "queue out",
-          "type": "Refnum"
+          "type": "Refnum",
+          "passes_input": 0
         },
         {
           "index": 10,
@@ -258,10 +282,17 @@
       "name": "Preview Queue Element",
       "errors": [
         {
+          "exception": "InvalidRefnumError",
+          "code": 1,
+          "base": "ValueError",
+          "invalid_input": "queue"
+        },
+        {
           "exception": "ShutDown",
           "module": "queue",
           "code": 1122,
-          "since_python": "3.13"
+          "since_python": "3.13",
+          "package_module": "queues"
         }
       ],
       "terminals": [
@@ -290,7 +321,8 @@
           "direction": "output",
           "name": "queue out",
           "type": "Refnum",
-          "refnum_type": "queue"
+          "refnum_type": "queue",
+          "passes_input": 0
         },
         {
           "index": 9,
@@ -320,10 +352,17 @@
       "name": "Dequeue Element",
       "errors": [
         {
+          "exception": "InvalidRefnumError",
+          "code": 1,
+          "base": "ValueError",
+          "invalid_input": "queue"
+        },
+        {
           "exception": "ShutDown",
           "module": "queue",
           "code": 1122,
-          "since_python": "3.13"
+          "since_python": "3.13",
+          "package_module": "queues"
         }
       ],
       "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/dequeue-element.html",
@@ -352,7 +391,8 @@
           "index": 8,
           "direction": "output",
           "name": "queue out",
-          "type": "Refnum"
+          "type": "Refnum",
+          "passes_input": 0
         },
         {
           "index": 9,
@@ -383,9 +423,16 @@
       "name": "Flush Queue",
       "errors": [
         {
+          "exception": "InvalidRefnumError",
+          "code": 1,
+          "base": "ValueError",
+          "invalid_input": "queue"
+        },
+        {
           "exception": "ShutDown",
           "module": "queue",
-          "since_python": "3.13"
+          "since_python": "3.13",
+          "package_module": "queues"
         }
       ],
       "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/flush-queue.html",
@@ -407,7 +454,8 @@
           "index": 8,
           "direction": "output",
           "name": "queue out",
-          "type": "Refnum"
+          "type": "Refnum",
+          "passes_input": 0
         },
         {
           "index": 9,
@@ -431,10 +479,17 @@
       "name": "Enqueue Element At Opposite End",
       "errors": [
         {
+          "exception": "InvalidRefnumError",
+          "code": 1,
+          "base": "ValueError",
+          "invalid_input": "queue"
+        },
+        {
           "exception": "ShutDown",
           "module": "queue",
           "code": 1122,
-          "since_python": "3.13"
+          "since_python": "3.13",
+          "package_module": "queues"
         }
       ],
       "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/enqueue-element-at-opposite-end.html",
@@ -469,7 +524,8 @@
           "index": 8,
           "direction": "output",
           "name": "queue out",
-          "type": "Refnum"
+          "type": "Refnum",
+          "passes_input": 0
         },
         {
           "index": 10,
@@ -492,6 +548,14 @@
     },
     "9130": {
       "name": "Lossy Enqueue Element",
+      "errors": [
+        {
+          "exception": "InvalidRefnumError",
+          "code": 1,
+          "base": "ValueError",
+          "invalid_input": "queue"
+        }
+      ],
       "terminals": [
         {
           "index": 0,

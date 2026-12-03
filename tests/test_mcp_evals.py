@@ -43,10 +43,11 @@ from lvkit.index.store import save as save_index
 from lvkit.index.store import save_lvproj_members
 from lvkit.structure import parse_lvclass
 from tests.corpus_graphs import build_corpus_index
+from tests.samples import SAMPLES_ROOT
 
 pytestmark = [pytest.mark.needs_samples, pytest.mark.cold_cache]
 
-SAMPLES = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
+SAMPLES = SAMPLES_ROOT
 JKI_ROOT = SAMPLES / "JKI-VI-Tester"
 
 _HAVE_JKI = JKI_ROOT.is_dir() and any(JKI_ROOT.rglob("*.vi"))
@@ -280,9 +281,11 @@ def test_q8_error_cluster_input_vis(jki_index: BuildResult):
         "SELECT COUNT(DISTINCT vi_path) FROM terminal "
         "WHERE type_descriptor='Error' AND direction='input'"
     )
-    # 412 = 408 .vi (13 more than before: unlabeled error clusters, such as
-    # `control_219`, are typed Error) + 4 .vit templates.
-    assert res.rows == [[412]]
+    # 413 = 409 .vi + 4 .vit templates. Unlabeled error clusters (such as
+    # `control_219`) are typed Error, and so is a Boolean/I32/String cluster with
+    # a blank field label that is wired to an error cluster
+    # (`Update Package Version from Build Rev.vi`'s error in).
+    assert res.rows == [[413]]
 
 
 @pytest.mark.slow

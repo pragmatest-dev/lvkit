@@ -12,6 +12,7 @@ from lvkit.graph.models import ConstantNode, PrimitiveNode, VINode, WireEnd
 from lvkit.models import FPTerminal, Terminal
 from tests.corpus_graphs import OPENG_USERLIB
 from tests.helpers import vi_key
+from tests.samples import SAMPLES_ROOT
 
 
 class TestInMemoryVIGraphCreation:
@@ -232,8 +233,8 @@ class TestRealVILoading:
 
     @pytest.fixture
     def sample_vi_path(self) -> Path | None:
-        path = Path(
-            ".lvkit/cache/samples/JKI-VI-Tester/source/User Interfaces/"
+        path = SAMPLES_ROOT.joinpath(
+            "JKI-VI-Tester/source/User Interfaces/"
             "Graphical Test Runner/Graphical Test Runner Support/Get Settings Path.vi"
         )
         return path if path.exists() else None
@@ -266,7 +267,7 @@ class TestRealVILoading:
         assert len(graph.get_conversion_order()) >= 1
 
 
-_SAMPLES_ROOT = Path(__file__).parent.parent / ".lvkit" / "cache" / "samples"
+_SAMPLES_ROOT = SAMPLES_ROOT
 _VI_TESTER_ABOUT = (
     _SAMPLES_ROOT
     / "JKI-VI-Tester/source/User Interfaces/Graphical Test Runner"

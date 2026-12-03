@@ -35,6 +35,8 @@ COPY_MOVE = [
     ("OSError", 6),
 ]
 RELEASED_QUEUE = [("ShutDown", 1122)]
+# A notifier, queue, user event or semaphore that is Not a Refnum: error 1.
+NOT_A_REFNUM = [("InvalidRefnumError", 1)]
 # Windows Registry Access VIs: the OSError's code is computed from its Windows
 # error number (NI's "Windows Registry Access Error Codes").
 REGISTRY_REFNUM = [("RegistryRefnumError", -602), ("OSError", None)]
@@ -81,8 +83,11 @@ TCP_READ_WRITE = [
 VISA = [("VisaIOError", None)]
 
 # The gRPC library's own InvalidEnumValueException code (its exceptions.h), not
-# one of NI's listed codes: the message is the exception's text.
-GRPC_LIBRARY_CODES = {-2003}
+# one of NI's listed codes: the message is the exception's text. -1 is what each
+# library function returns for an id that is not the object it expects
+# (``grpc_client.cc``, ``grpc_interop.cc``: ``if (!client) return -1``).
+GRPC_LIBRARY_CODES = {-2003, -1}
+GRPC_ID = ("InvalidGrpcIdError", -1)
 # A cluster element missing from the JSON: LabVIEW reports -375006, "the cluster
 # element is not found in the JSON string" (forums.ni.com/t5/LabVIEW/unflatten-jason/
 # td-p/4058219); NI's code list skips it, so the message is the exception's text.
@@ -168,12 +173,23 @@ PRIMITIVES = {
     "1165:Unflatten From String": [("error", 116), ("FlattenedClassError", 1403)],
     "8202:Flattened String To Variant": [("error", 116)],
     "8083:List Folder": FILE_PATH_OPS,
-    "9111:Enqueue Element": RELEASED_QUEUE,
-    "9112:Preview Queue Element": RELEASED_QUEUE,
-    "9113:Dequeue Element": RELEASED_QUEUE,
-    "9114:Flush Queue": [("ShutDown", None)],
-    "9129:Enqueue Element At Opposite End": RELEASED_QUEUE,
-    "9105:Wait on Notification": [("ReferenceError", 1122)],
+    "9109:Release Queue": NOT_A_REFNUM,
+    "9110:Get Queue Status": NOT_A_REFNUM,
+    "9111:Enqueue Element": [*NOT_A_REFNUM, *RELEASED_QUEUE],
+    "9112:Preview Queue Element": [*NOT_A_REFNUM, *RELEASED_QUEUE],
+    "9113:Dequeue Element": [*NOT_A_REFNUM, *RELEASED_QUEUE],
+    "9114:Flush Queue": [*NOT_A_REFNUM, ("ShutDown", None)],
+    "9129:Enqueue Element At Opposite End": [*NOT_A_REFNUM, *RELEASED_QUEUE],
+    "9130:Lossy Enqueue Element": NOT_A_REFNUM,
+    "9102:Release Notifier": NOT_A_REFNUM,
+    "9103:Get Notifier Status": NOT_A_REFNUM,
+    "9104:Send Notification": NOT_A_REFNUM,
+    "9105:Wait on Notification": [*NOT_A_REFNUM, ("ReferenceError", 1122)],
+    "9107:Cancel Notification": NOT_A_REFNUM,
+    "9131:Wait on Notification with Notifier History": NOT_A_REFNUM,
+    "2074:Generate User Event": NOT_A_REFNUM,
+    "2075:Destroy User Event": NOT_A_REFNUM,
+    "2409:Delete Data Value Reference": [("InvalidDataValueReferenceError", 1556)],
     "3914:Search and Replace String": [
         ("NullCharacterError", -4702),
         ("error", None),
@@ -184,8 +200,8 @@ PRIMITIVES = {
     "file-io:Recursive File List": FILE_PATH_OPS,
     "file-io:Compare Two Paths": [("ValueError", None)],
     "file-io:New Zip File": FILE_PATH_OPS,
-    "file-io:Add File to Zip": FILE_PATH_OPS,
-    "file-io:Close Zip File": FILE_PATH_OPS,
+    "file-io:Add File to Zip": [("InvalidRefnumError", 1), *FILE_PATH_OPS],
+    "file-io:Close Zip File": [("InvalidRefnumError", 1), *FILE_PATH_OPS],
     "file-io:Read Characters From File": FILE_PATH_OPS,
     "file-io:Open Config Data": FILE_PATH_OPS,
     "file-io:Open Config Data (compatibility)": FILE_PATH_OPS,
@@ -210,26 +226,35 @@ PRIMITIVES = {
     },
     "file-io:Write File+ (string)": FILE_PATH_OPS,
     "file-io:Close File+": [*FILE_PATH_OPS, ("ValueError", 1)],
-    "synchronization:Release Semaphore_71": [("ValueError", 1111)],
+    "synchronization:Acquire Semaphore": NOT_A_REFNUM,
+    "synchronization:Release Semaphore_71": [*NOT_A_REFNUM, ("ValueError", 1111)],
     "file-io:Unzip": [
         ("ZipPasswordProtectedError", None),
         ("BadZipFile", None),
         *FILE_PATH_OPS,
     ],
     "connectivity:System Exec": FILE_PATH_OPS,
+    "instrument-io:VISA Open for gRPC Session.vi": VISA,
     "waveform:DWDT Digital to Boolean Array": [("ValueError", None)],
     "addons:Get LV Enum Value from Proto Value": GRPC_ENUM_VALUE,
     "addons:Get Proto Enum Value from LV Value": GRPC_ENUM_VALUE,
     "addons:Create Client": [("OSError", None)],
-    "addons:Client Unary Call.vim": [("RpcError", None)],
+    "addons:Client Unary Call.vim": [GRPC_ID, ("RpcError", None)],
+    "addons:Close Client": [GRPC_ID],
+    "addons:Client Begin Server Streaming Call.vim": [GRPC_ID],
+    "addons:Client Read From Stream.vim": [GRPC_ID],
+    "addons:Client Cancel Call.vi": [GRPC_ID],
+    "addons:Complete Call.vi": [GRPC_ID],
+    "addons:Set Call Status.vi": [GRPC_ID],
+    "addons:Is Call Cancelled.vi": [GRPC_ID],
     "cluster-class-variant:Get Array Information.vi": [("ValueError", None)],
     "cluster-class-variant:Get Cluster Information.vi": [("ValueError", None)],
     "cluster-class-variant:Get Numeric Information.vi": [("ValueError", None)],
     "cluster-class-variant:Get Refnum Information.vi": [("ValueError", None)],
     "addons:Start Server.vi": [("RpcError", None)],
-    "addons:Read Call Request.vim": [("RpcError", None)],
-    "addons:Write Call Response.vim": [("RpcError", None)],
-    "addons:Client Complete Streaming Call.vi": [("RpcError", None)],
+    "addons:Read Call Request.vim": [GRPC_ID, ("RpcError", None)],
+    "addons:Write Call Response.vim": [GRPC_ID, ("RpcError", None)],
+    "addons:Client Complete Streaming Call.vi": [GRPC_ID, ("RpcError", None)],
     "addons:UnpackFromAny.vim": [("DecodeError", None)],
     "connectivity:Open Registry Key": REGISTRY_OPEN,
     "connectivity:Close Registry Key": REGISTRY_REFNUM,

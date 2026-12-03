@@ -38,10 +38,11 @@ from lvkit.parser.models import ParsedFrontPanel
 from lvkit.parser.node_types import GRefNode
 from tests.corpus_graphs import load_corpus_vi
 from tests.helpers import exec_module, register_nodes
+from tests.samples import SAMPLES_ROOT, missing_sample
 
 pytestmark = [pytest.mark.needs_samples, pytest.mark.xdist_group("lv_icon.vi")]
 
-SAMPLES = Path(".lvkit/cache/samples")
+SAMPLES = SAMPLES_ROOT
 ICON = SAMPLES / "ni-labview-icon-editor"
 LV_ICON = ICON / "resource/plugins/lv_icon.vi"
 DATA_VI = ICON / "resource/plugins/NIIconEditor/Global Variables/Data.vi"
@@ -152,10 +153,14 @@ def test_global_vi_interface_is_its_controls_in_front_panel_order() -> None:
 def test_every_global_variable_node_in_the_corpus_resolves_its_global_vi() -> None:
     callers = Path(__file__).with_name("global_variable_callers.txt")
     total = resolved = 0
+    skipped: list[str] = []
     for line in callers.read_text(encoding="utf-8").splitlines():
-        vi = Path(line.strip())
-        if not vi.exists():
+        # A caller whose sample was not pulled is left out; the others are
+        # still checked.
+        if missing_sample(line.strip()) is not None:
+            skipped.append(line.strip())
             continue
+        vi = SAMPLES_ROOT / line.strip()
         bd, fp, main_xml = extract_vi_xml(vi, roots=LibraryRoots())
         parsed = parse_vi(bd_xml=bd, fp_xml=fp, main_xml=main_xml)
         for node in parsed.block_diagram.nodes:
@@ -164,7 +169,11 @@ def test_every_global_variable_node_in_the_corpus_resolves_its_global_vi() -> No
                 ref = parsed.metadata.iuse_refs.get(node.uid)
                 resolved += ref is not None and bool(ref.qualified_name)
         del parsed
-    assert total == resolved == 159
+    if total == 0 and skipped:
+        pytest.skip(f"corpus samples missing for every caller: {skipped[0]}, ...")
+    assert resolved == total
+    if not skipped:
+        assert total == 159
 
 
 def test_ordinary_local_with_connector_type_zero_stays_local() -> None:
@@ -303,8 +312,15 @@ _ERROR = LVType(
 )
 
 
-def _control(uid: str, name: str, lv_type: LVType, default: str | None) -> FPTerminal:
+def _control(
+    uid: str,
+    name: str,
+    lv_type: LVType,
+    default: str | None,
+    structured: object = None,
+) -> FPTerminal:
     return FPTerminal(
+        default_structured=structured,
         id=f"fp_{uid}",
         index=None,
         direction="output",
@@ -332,6 +348,7 @@ def _synthetic_global_vi() -> VINode:
                 ],
             ),
             "{'Rows': 3, 'Cols': 4}",
+            {"Rows": "3", "Cols": "4"},
         ),
     ]
     return VINode(
@@ -436,6 +453,62 @@ def test_global_vi_module_keeps_saved_values_and_holds_no_error() -> None:
     assert module.count == 5
     assert module.settings == (3, 4)
     assert module.error_out is None
+
+
+def test_global_vi_nested_cluster_control_starts_at_its_saved_value() -> None:
+    """A Global VI control that saves ``{outer: {b: 'x', c: 'y'}}`` starts there
+    (the same decoded value an off-pane control starts from), and one saving
+    nothing starts at the type's default."""
+    from lvkit.codegen.global_module import build_global_module
+
+    string = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="String")
+    inner = LVType(
+        kind=LVTypeKind.CLUSTER,
+        underlying_type="Cluster",
+        fields=[
+            ClusterField("b", string, labelled=True),
+            ClusterField("c", string, labelled=True),
+        ],
+    )
+    outer = LVType(
+        kind=LVTypeKind.CLUSTER,
+        underlying_type="Cluster",
+        fields=[ClusterField("outer", inner, labelled=True)],
+    )
+    controls = [
+        _control(
+            "d0",
+            "Nest",
+            outer,
+            "{'outer': {'b': 'x', 'c': 'y'}}",
+            {"outer": {"b": "'x'", "c": "'y'"}},
+        ),
+        _control("d1", "Plain", outer, None),
+    ]
+    vi = VINode(
+        id="nest_global",
+        vi_path="nest_global",
+        name="nest_global",
+        terminals=controls,
+        front_panel=ParsedFrontPanel(
+            controls=[], panel_bounds=(0, 0, 0, 0), dco_order=["d0", "d1"]
+        ),
+    )
+    source = build_global_module(vi)
+    package = types.ModuleType("gvnest")
+    package.__path__ = []  # type: ignore[attr-defined]
+    sys.modules["gvnest"] = package
+    try:
+        _import_generated("errors", ERRORS_MODULE_SOURCE, package)
+        _import_generated("variants", VARIANTS_MODULE_SOURCE, package)
+        _import_generated("live_io", LIVE_IO_MODULE_SOURCE, package)
+        _import_generated("panels", PANELS_MODULE_SOURCE, package)
+        module = _import_generated("nested", source, package)
+    finally:
+        for name in [n for n in sys.modules if n.startswith("gvnest")]:
+            del sys.modules[name]
+    assert module.nest == (("x", "y"),)
+    assert module.plain == (("", ""),)
 
 
 def test_global_variable_node_on_an_error_cluster_control_reads_the_error() -> None:

@@ -401,9 +401,17 @@ def db_path(project_root: Path) -> Path:
     return path
 
 
+# How long a write waits for another process's write to the same index before it
+# fails. Several lvkit processes (agents, editor windows) can index one project at
+# once, and a save of a large project can hold the database for seconds on a busy
+# machine; SQLite's 5 s default made the second writer fail with "database is
+# locked".
+_LOCK_WAIT_S = 60.0
+
+
 def _connect(project_root: Path) -> sqlite3.Connection:
     path = db_path(project_root)
-    conn = sqlite3.connect(path)
+    conn = sqlite3.connect(path, timeout=_LOCK_WAIT_S)
     conn.execute("PRAGMA journal_mode=WAL")
     _ensure_facts_version(conn)
     conn.executescript(_SCHEMA)
