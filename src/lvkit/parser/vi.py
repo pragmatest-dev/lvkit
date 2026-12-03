@@ -2212,6 +2212,28 @@ def _parse_cluster_fields(
     return fields
 
 
+def _row_display(ddo: ET.Element, control_type: str) -> ET.Element | None:
+    """The part that holds a control's saved row display: an array's own ddo, or,
+    for a control that shows its entries as rows (a Map or a Set), the ``indArr``
+    part in its ``partsList``; None for any other control."""
+    if control_type == "indArr":
+        return ddo
+    return ddo.find("partsList/SL__arrayElement[@class='indArr']")
+
+
+def _starting_properties(
+    ddo: ET.Element, control_type: str, row_display: ET.Element | None
+) -> dict[str, Any]:
+    """The control's starting properties; a control that shows rows in an inner
+    ``indArr`` part also has that part's index values."""
+    found = read_starting_properties(ddo, control_type)
+    if row_display is not None and row_display is not ddo:
+        found["index_values"] = read_starting_properties(row_display, "indArr")[
+            "index_values"
+        ]
+    return found
+
+
 def _parse_ddo(
     ddo: ET.Element,
     uid: str,
@@ -2375,6 +2397,7 @@ def _parse_ddo(
     element_lv_type: LVType | None = None
     element_control_type: str | None = None
     element_mechanical_action: int | None = None
+    row_display = _row_display(ddo, control_type)
     if control_type == "stdClust":
         clust_defaults = field_defaults if isinstance(field_defaults, dict) else None
         children = _parse_cluster_fields(
@@ -2387,8 +2410,8 @@ def _parse_ddo(
             default_space,
         )
         cluster_geom = _cluster_field_geoms(ddo, frame)
-    elif control_type == "indArr":
-        element = ddo.find("ddo")
+    elif row_display is not None:
+        element = row_display.find("ddo")
         # field_defaults for an array is a list of PER-ELEMENT structured
         # values (see _decode_element's docstring) -- children here describes
         # one representative (the first encoded) row's fields, so its own
@@ -2397,7 +2420,9 @@ def _parse_ddo(
         # None for an array saved with zero elements (field_defaults == []);
         # a multi-dimensional array's is nested lists, whose first row's first
         # element is that representative row.
-        elem_defaults = leading_element(field_defaults)
+        elem_defaults = (
+            leading_element(field_defaults) if control_type == "indArr" else None
+        )
         # The element ddo may itself be typeDef-wrapped (an array of a NAMED
         # cluster/enum typedef, e.g. an array element typed as a `.ctl` --
         # "Scope Time/Div Settings"'s TIMECONTROL.ctl element, verified on the
@@ -2405,6 +2430,8 @@ def _parse_ddo(
         # is unwrapped above, so its real class (stdClust/stdEnum/stdRing)
         # is what gets checked, not the "typeDef" wrapper's own class.
         element_frame = _shift_frame(frame, stored_top_left(ddo))
+        if row_display is not ddo:
+            element_frame = _shift_frame(element_frame, stored_top_left(row_display))
         if element is not None and element.get("class") == "typeDef":
             element_frame = _shift_frame(element_frame, stored_top_left(element))
             element = _wrapped_control(element)
@@ -2443,7 +2470,7 @@ def _parse_ddo(
         # as a fallback -- a real first element from the array's own decode
         # always wins.
         if elem_defaults is None and element is not None and type_map:
-            row_default_elem = ddo.find("DefaultData")
+            row_default_elem = row_display.find("DefaultData")
             elem_type_desc = element.find("typeDesc")
             if (
                 row_default_elem is not None
@@ -2522,7 +2549,7 @@ def _parse_ddo(
         enum_values=enum_values,
         undecoded_strings=undecoded_strings,
         description=control_description(ddo),
-        starting_properties=read_starting_properties(ddo, control_type),
+        starting_properties=_starting_properties(ddo, control_type, row_display),
         ring_values=ring_values,
         ring_disabled=ring_disabled,
         refnum_tag=refnum_tag,
@@ -2535,7 +2562,7 @@ def _parse_ddo(
             else []
         ),
         number_format=_numeric_format(
-            ddo.find("ddo") if control_type == "indArr" else ddo
+            row_display.find("ddo") if row_display is not None else ddo
         ),
         slide_min=slide_min,
         slide_max=slide_max,
