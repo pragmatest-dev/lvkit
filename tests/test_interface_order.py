@@ -188,7 +188,9 @@ def test_pane_diff_combines_facets():
     assert "slot 5 → slot 7" in detail
 
 
-def test_pane_diff_does_not_compare_a_default_that_was_not_read():
+def test_pane_diff_writes_a_default_that_was_not_read_as_a_question_mark():
     a = _term("x", index=5, rule=W.RECOMMENDED, default=None)
     b = _term("x", index=5, rule=W.RECOMMENDED, default=3)
-    assert _pane_terminal_detail(a, b) is None
+    assert _pane_terminal_detail(a, b) == "default ? → default 3"
+    assert _pane_terminal_detail(b, a) == "default 3 → default ?"
+    assert _pane_terminal_detail(a, a) is None

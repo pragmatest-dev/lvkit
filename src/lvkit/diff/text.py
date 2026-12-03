@@ -26,10 +26,15 @@ def value_disp(value: object) -> str:
 
 def default_change(old: object, new: object) -> str | None:
     """The detail of a changed default value: ``default <old> → default <new>``.
-    None when a side has no readable default: that fact is unknown, not changed."""
-    if old is None or new is None or old == new:
+    A side whose default lvkit cannot read is written ``?`` (lvnet's word for it);
+    None when both are unreadable or equal."""
+    if old == new:
         return None
-    return transition(f"default {value_disp(old)}", f"default {value_disp(new)}")
+    return transition(f"default {_default_disp(old)}", f"default {_default_disp(new)}")
+
+
+def _default_disp(value: object) -> str:
+    return "?" if value is None else value_disp(value)
 
 
 def default_fact(a: ParsedFPControl, b: ParsedFPControl) -> str | None:

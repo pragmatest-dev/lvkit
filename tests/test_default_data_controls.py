@@ -291,3 +291,25 @@ def test_a_vi_with_no_data_space_does_not_claim_the_type_default(
     module = build_netlist_from_graph(graph, graph.list_vis()[0])
     terminal = netlist_to_dict(module, verbose=True)["connector_pane"]["terminals"][0]
     assert (terminal["default"], terminal["default_is_type_default"]) == (None, False)
+
+
+def test_the_diff_writes_an_unreadable_default_as_a_question_mark(
+    tmp_path: Path,
+) -> None:
+    """A default lvkit cannot read on one side is written ``?``, the word lvnet
+    uses for it, and a change is not dropped."""
+    unread = _flag_vi(
+        tmp_path / "old",
+        "<tdOffset>0</tdOffset>",
+        (8, 5),
+        [("bool", "<Boolean>1</Boolean>")],
+    )
+    saved_true = _flag_vi(
+        tmp_path / "true", f'<DefaultData>"{_data(bytes([1]))}"</DefaultData>', (10, 0)
+    )
+    forward = diff_uid(unread.graph, saved_true.graph, unread.vi, saved_true.vi)
+    backward = diff_uid(saved_true.graph, unread.graph, saved_true.vi, unread.vi)
+    assert [c.detail for c in forward.changes] == ["default ? → default True"]
+    assert [c.detail for c in backward.changes] == ["default True → default ?"]
+    same = diff_uid(unread.graph, unread.graph, unread.vi, unread.vi)
+    assert same.changes == []

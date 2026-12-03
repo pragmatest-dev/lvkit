@@ -570,12 +570,14 @@ def test_a_ctl_fields_default_changed() -> None:
     ]
 
 
-def test_a_side_with_no_readable_default_is_not_compared() -> None:
-    """An unread default is unknown, not changed: it is never printed as a value."""
+def test_a_side_with_no_readable_default_is_written_with_a_question_mark() -> None:
+    """An unread default is written ``?`` (lvnet's word), never as a value, and
+    the change is not dropped; two unread defaults are no change."""
     a = _panel(_ctrl("5", "x", default_value=None))
     b = _panel(_ctrl("5", "x", default_value="7"))
-    assert _lines(a, b) == []
-    assert _lines(b, a) == []
+    assert _lines(a, b) == [("control", "modified", "x", "default ? → default 7")]
+    assert _lines(b, a) == [("control", "modified", "x", "default 7 → default ?")]
+    assert _lines(a, a) == []
 
 
 def test_a_control_whose_default_the_connector_pane_compares_is_not_repeated() -> None:
