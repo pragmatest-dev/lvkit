@@ -225,7 +225,7 @@ clean-room. Three sources, by what they cover:
    terminal's CONP type overrides its DTHP type (same structure, plus the terminal's
    name); FP-heap reconstruction only when neither yields a type.
 
-**Dead-end corrected:** `TRec` blocks are GEOMETRY (72-byte terminal records),
+**Dead-end corrected:** `TRec` blocks are text records (see "A VI saved by LabVIEW 8.x keeps its label texts in text records"),
 NOT the type pool — an early wrong guess. Field names are NOT in the FP heap for
 typedef'd clusters (they live in the typedef); CONP carries them. Clean-room only
 ([[feedback_no_labview_clean_room]]); index freshness via [[project_index_self_invalidates]].
@@ -2278,3 +2278,13 @@ The caller's `VINS` block holds one embedded VI file for each call of a malleabl
 - **An Express VI's copy.** Its `LIvi` has the `IVOV` record (an empty relative path) and no `VIVI`. Its `VITS` block (the tags of "Saved tags", above) holds the tag `_OriginalInstancePath`, a Path Variant of type absolute: `<vilib>/express/express signal manip/ConverttoDDTBlocks.llb/1D Dbl 1 Channel to DDT.vi` for the nine Convert to Dynamic Data calls of picosdk's `usbtc08/USBTC08StreamingExample.vi`. The tag `_Wizard` beside it is the VI that configures the Express VI (`.../ConverttoDDTConfig.llb/Configure Convert to DDT.vi`). The copy also carries NI's description of the Express VI and its help file (`lvexpress.chm`, `Convert_to_Dynamic_Data.html`). pylabview writes the block's tags into the main XML as `<LVVariant Name="_OriginalInstancePath">` with a `<Path TpVal="0">` of `<String>` components when it reads every tag, else leaves `*_VITS.bin` (the form `lvkit.parser.saved_tags.read_vi_tags` reads); `lvkit.embedded_instances._original_instance_link` reads both.
 - **A `.vim` copy carries the tag too**, as a path relative to the copy (`../Add Measurement Annotation.vim`) or `<vilib>/Utility/TypeAssert/Assert Array Dimension Count.vim`, matching its `VIVI`; lvkit reads the `VIVI` first and the tag only for a copy with none.
 - **Evidence.** Of the 1,001 distinct embedded VI files in the shared cache's `VINS` sidecars, 21 have an `IVOV` and no `VIVI`; each of them has the tag as an absolute `<vilib>` path, naming five block VIs (`1D Dbl 1 Channel to DDT.vi` 9 copies, `Ex_Inst_Display Message to User.vi` 7, `File Dialog Source.vi` 3, `Ex_Inst_Time Delay.vi` 1, `nirviWait.vi` 1). None has neither.
+
+## A VI saved by LabVIEW 8.x keeps its label texts in text records (`TRec`), not in the heap
+
+**What it is.** A heap saved by LabVIEW 8.2 or 8.5 writes a label's text (a control's label, a cluster field's, a constant's, a node's, a free label's, an Expression Node's formula) not as `<textRec><text>"…"</text></textRec>` but as `<textRec>2</textRec>`, the record's number in hex. The text is in the sidecar `<stem>_TRec<n>.bin` (n in decimal) that pylabview leaves beside the heap XML: a 72-byte header, a big-endian 4-byte length at offset 72, then the text (Windows-1252; lvkit decodes it as Latin-1). The front panel and the block diagram of one VI share one numbering. A `multiLabel`'s `<buf>` is a different thing and holds its text inline.
+
+**Example.** `Build VI Tester Project Provider.vi` saved by 8.2 (git 367b581 of JKI VI Tester): the control with `fPDCO uid="761"` has the `label` part `<textRec>02</textRec>`, and `vi_TRec2.bin` ends `00 00 00 1f` + `Remove temp files when finished` (31 bytes). Saved by 17.0 the same part holds `<text>"Remove temp files when finished"</text>`.
+
+**Reading it.** `parser/text_records.py` puts the record's text into the `textRec` as its `<text>` child when `parsed_xml` reads a `*_BDHb.xml` or `*_FPHb.xml`, so every reader of a label reads one place. A record whose sidecar is missing or whose length does not match stays unread.
+
+**Evidence.** Over the unique front-panel heaps in the shared cache: 144 have a `partID` 16 label part whose `textRec` is a bare record number (2,515 labels; the sidecar exists for 2,514).

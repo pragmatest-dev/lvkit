@@ -15,6 +15,8 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
 
+from .text_records import inline_text_records
+
 _roots: ContextVar[dict[Path, ET.Element] | None] = ContextVar(
     "lvkit_xml_roots", default=None
 )
@@ -38,9 +40,15 @@ def parsed_xml(path: Path | str) -> ET.Element:
     """The root element of the XML file at ``path``."""
     roots = _roots.get()
     if roots is None:
-        return ET.parse(path).getroot()
+        return _read(Path(path))
     key = Path(path).resolve()
     root = roots.get(key)
     if root is None:
-        root = roots[key] = ET.parse(key).getroot()
+        root = roots[key] = _read(key)
+    return root
+
+
+def _read(path: Path) -> ET.Element:
+    root = ET.parse(path).getroot()
+    inline_text_records(root, path)
     return root
