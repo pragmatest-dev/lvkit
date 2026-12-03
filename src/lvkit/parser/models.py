@@ -6,7 +6,7 @@ import os
 from dataclasses import dataclass, field
 from enum import IntEnum, StrEnum
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from ..dotnet_types import DotNetAssembly, DotNetType
 from ..library_folders import is_symbolic_root
@@ -46,6 +46,27 @@ def children_in_container_space(lv_version: str | None) -> bool:
         return True
     major = lv_version.split(".")[0]
     return not major.isdigit() or int(major) >= CONTAINER_SPACE_FROM_MAJOR
+
+
+N = TypeVar("N", int, float)
+
+
+def children_origin(
+    container_local: bool,
+    container_origin: tuple[N, N],
+    outer: tuple[N, N],
+) -> tuple[N, N]:
+    """The ``(x, y)`` to add to the stored position of a container's children:
+    the container's own origin when they are stored relative to it
+    (``container_local``, see :func:`children_in_container_space`), else the
+    ``outer`` shift its own position carries."""
+    return container_origin if container_local else outer
+
+
+def moved_bounds(bounds: tuple[N, N, N, N], shift: tuple[N, N]) -> tuple[N, N, N, N]:
+    """``bounds`` ``(top, left, bottom, right)`` moved by ``shift`` ``(x, y)``."""
+    x, y = shift
+    return (bounds[0] + y, bounds[1] + x, bounds[2] + y, bounds[3] + x)
 
 
 @dataclass

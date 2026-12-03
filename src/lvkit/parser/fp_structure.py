@@ -34,6 +34,8 @@ from .models import (
     ParsedFPSplitter,
     ParsedFPSubPanel,
     ParsedFPTabPage,
+    children_origin,
+    moved_bounds,
 )
 from .utils import (
     clean_labview_string,
@@ -208,8 +210,8 @@ class _ObjectReader:
             self.unread.append(f"a {object_class} with no bounds")
             return None
         if read is None:
-            return self._read_grouper(elem, _moved(bounds, shift), shift)
-        return read(elem, _moved(bounds, shift))
+            return self._read_grouper(elem, moved_bounds(bounds, shift), shift)
+        return read(elem, moved_bounds(bounds, shift))
 
     def _read_control(
         self, fpdco: ET.Element, shift: Offset = (0, 0)
@@ -319,7 +321,7 @@ class _ObjectReader:
     def _children_shift(self, shift: Offset) -> Offset:
         """The shift of a container's children: none when they are stored
         relative to the container (which carries it), else the pane's."""
-        return (0, 0) if self._container_local else shift
+        return children_origin(self._container_local, (0, 0), shift)
 
     def _fill_tab(
         self,
@@ -399,14 +401,6 @@ def _caption(elem: ET.Element) -> str:
 # --- field readers -----------------------------------------------------
 
 Offset = tuple[int, int]
-
-
-def _moved(
-    bounds: tuple[int, int, int, int], shift: Offset
-) -> tuple[int, int, int, int]:
-    """``bounds`` ``(top, left, bottom, right)`` moved by ``shift`` ``(x, y)``."""
-    x, y = shift
-    return (bounds[0] + y, bounds[1] + x, bounds[2] + y, bounds[3] + x)
 
 
 def _bounds(elem: ET.Element) -> tuple[int, int, int, int] | None:

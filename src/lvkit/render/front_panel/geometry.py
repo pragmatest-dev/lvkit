@@ -44,6 +44,8 @@ from ...parser.models import (
     ParsedFPSplitter,
     ParsedFPSubPanel,
     ParsedFrontPanel,
+    children_origin,
+    moved_bounds,
 )
 from .controls.base import stored_rect
 from .controls.subpanel import subpanel_extent
@@ -112,8 +114,7 @@ class FPGrouperBox:
 
 
 def _shifted(bounds: tuple[int, int, int, int], shift: Offset) -> Rect:
-    x1, y1, x2, y2 = stored_rect(bounds)
-    return (x1 + shift[0], y1 + shift[1], x2 + shift[0], y2 + shift[1])
+    return stored_rect(moved_bounds(bounds, shift))
 
 
 def _intersect(a: Rect, b: Rect) -> Rect | None:
@@ -234,9 +235,9 @@ class _Placer:
                 self.boxes.append(FPBox(obj, rect, clip, None, path, hide))
 
     def _inner_shift(self, container: Rect, outer: Offset) -> Offset:
-        if self._container_local:
-            return (container[0], container[1])
-        return outer
+        return children_origin(
+            self._container_local, (container[0], container[1]), outer
+        )
 
 
 def panel_background(front_panel: ParsedFrontPanel) -> str | None:
