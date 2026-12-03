@@ -108,6 +108,12 @@ install the AI-agent skills that fill in unknowns for you.
   auto-detection uses whatever LabVIEW is installed on the machine (see
   [SubVI & vi.lib resolution](subvi-resolution.md)), pass `--no-auto-vilib` for
   output that's identical across machines and in CI.
+- Generate with Python 3.11, or 3.12.9 or later, when the package must run on
+  Python 3.11. Python 3.12.0 to 3.12.8 write a string inside an f-string's
+  braces with the f-string's own quote, which Python 3.11 cannot read;
+  `generate` then prints `warning: Python 3.12.8 wrote N generated modules
+  with an f-string Python 3.11 cannot read (the first is …)`. Those modules
+  run on Python 3.12 and later.
 
 ## See also
 
