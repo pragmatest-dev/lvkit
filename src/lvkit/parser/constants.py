@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import os
+from pathlib import Path
 
 from ..models import MAP_ACCESS_NODE_TYPE
 
@@ -316,15 +316,21 @@ def derive_fp_xml_path(bd_xml_path: str) -> str:
     return bd_xml_path.replace(BD_XML_SUFFIX, FP_XML_SUFFIX)
 
 
-def derive_main_xml_path(bd_xml_path: str) -> str:
-    """Derive main XML path from block diagram XML path."""
-    return bd_xml_path.replace(BD_XML_SUFFIX, MAIN_XML_SUFFIX)
+def heap_xml_stem(heap_xml: Path) -> str | None:
+    """The file stem of a VI's block-diagram or front-panel XML (``vi`` for
+    ``vi_BDHb.xml``), or None for any other file."""
+    for suffix in (BD_XML_SUFFIX, FP_XML_SUFFIX):
+        if heap_xml.name.endswith(suffix):
+            return heap_xml.name[: -len(suffix)]
+    return None
 
 
-def derive_vi_name(bd_xml_path: str) -> str:
-    """Derive VI name from block diagram XML filename."""
-    basename = os.path.basename(bd_xml_path)
-    return basename.replace(BD_XML_SUFFIX, "")
+def main_xml_of(heap_xml: Path) -> Path | None:
+    """The main XML of the VI whose block-diagram or front-panel XML is
+    ``heap_xml`` (it holds the VI's ``vers`` language), or None for any other
+    file."""
+    stem = heap_xml_stem(heap_xml)
+    return None if stem is None else heap_xml.with_name(stem + MAIN_XML_SUFFIX)
 
 
 # The ``Format`` attribute of a ``TypeDesc`` the extraction could not export in

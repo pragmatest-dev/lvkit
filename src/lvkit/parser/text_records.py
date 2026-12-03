@@ -20,26 +20,11 @@ from collections.abc import Callable
 from pathlib import Path
 
 from ..text_encoding import decode_labview_text
+from .constants import heap_xml_stem
 
 _LENGTH_OFFSET = 72
 _TEXT_OFFSET = _LENGTH_OFFSET + 4
-_HEAP_SUFFIXES = ("_BDHb.xml", "_FPHb.xml")
 _RECORD_NUMBER = re.compile(r"[0-9A-Fa-f]+")
-
-
-def _stem(heap_xml: Path) -> str | None:
-    for suffix in _HEAP_SUFFIXES:
-        if heap_xml.name.endswith(suffix):
-            return heap_xml.name[: -len(suffix)]
-    return None
-
-
-def main_xml_of(heap_xml: Path) -> Path | None:
-    """The main XML of the VI whose block-diagram or front-panel XML is
-    ``heap_xml`` (it holds the VI's ``vers`` language), or None for any other
-    file."""
-    stem = _stem(heap_xml)
-    return None if stem is None else heap_xml.with_name(f"{stem}.xml")
 
 
 def read_text_record(
@@ -49,7 +34,7 @@ def read_text_record(
     front-panel XML is ``heap_xml``, decoded with the VI's text ``encoding`` (the
     platform's when None), or ``None`` when the sidecar is missing or its length
     does not match its text."""
-    stem = _stem(heap_xml)
+    stem = heap_xml_stem(heap_xml)
     if stem is None:
         return None
     sidecar = heap_xml.with_name(f"{stem}_TRec{record}.bin")
@@ -71,7 +56,7 @@ def inline_text_records(
     text as its ``<text>`` child, decoded with the encoding ``vi_encoding``
     gives (asked once, at the first record). A record whose sidecar is missing
     or unreadable stays as it was."""
-    if _stem(heap_xml) is None:
+    if heap_xml_stem(heap_xml) is None:
         return
     encoding: str | None = None
     asked = False

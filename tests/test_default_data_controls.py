@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.diff import diff_uid
 from lvkit.graph.netlist import build_netlist_from_graph
@@ -18,6 +20,7 @@ from tests.test_default_data_values import (
     ENUM,
     I32,
     REFNUM_CLUSTER,
+    STR,
     _data,
     _front_panel,
     _generate,
@@ -329,17 +332,40 @@ def test_the_diff_writes_an_unreadable_default_as_a_question_mark(
     assert same.changes == []
 
 
-def test_a_numeric_default_reads_as_a_number_in_describe(tmp_path: Path) -> None:
-    """A connector-pane I32 control saved with default 7: describe writes the
-    number (``= 7``, not ``= "7"``), as lvnet and JSON do."""
+@pytest.mark.parametrize(
+    ("type_id", "ddo", "data", "line", "value", "lvnet"),
+    [
+        (I32, "stdNum", bytes([0, 0, 0, 7]), "  x: I32 = 7", 7, "default 7"),
+        (
+            STR,
+            "stdString",
+            bytes([0, 0, 0, 3]) + b"abc",
+            '  x: String = "abc"',
+            "abc",
+            'default "abc"',
+        ),
+    ],
+)
+def test_a_pane_default_reads_as_its_value_in_describe(
+    tmp_path: Path,
+    type_id: int,
+    ddo: str,
+    data: bytes,
+    line: str,
+    value: object,
+    lvnet: str,
+) -> None:
+    """A connector-pane control saved with a default: describe writes the value
+    lvnet and JSON write (``= 7``, ``= "abc"``), never the stored text (``"7"``,
+    ``"'abc'"``)."""
     (tmp_path / "v").mkdir()
     fp = _front_panel(
         _indicator(
             30,
-            "count",
-            I32,
-            "stdNum",
-            f'<DefaultData>"{_data(bytes([0, 0, 0, 7]))}"</DefaultData>',
+            "x",
+            type_id,
+            ddo,
+            f'<DefaultData>"{_data(data)}"</DefaultData>',
             indicator=False,
         ),
         {0: 30},
@@ -358,7 +384,7 @@ def test_a_numeric_default_reads_as_a_number_in_describe(tmp_path: Path) -> None
         [],
     )
     views = _load(tmp_path / "v", xml, None, fp, (10, 0))
-    assert "  count: I32 = 7" in views.describe.splitlines()
+    assert line in views.describe.splitlines()
     terminal = views.json["connector_pane"]["terminals"][0]
-    assert (terminal["default"], terminal["default_is_type_default"]) == (7, False)
-    assert "default 7" in views.lvnet
+    assert (terminal["default"], terminal["default_is_type_default"]) == (value, False)
+    assert lvnet in views.lvnet

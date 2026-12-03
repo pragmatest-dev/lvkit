@@ -360,7 +360,7 @@ index. `Fab?` = fabrication (NONE is good).
 | 6 public API | — | PASS | — | Query: `is_public` populated (2058 public terminals). |
 | 9 zero-input VIs | — | PASS | — | Query: 30. |
 | 10 error names | WARN | PASS | NONE | Adoption run: ran lvkit's `run_query` engine via a script, not CLI/MCP. `error out`=352 *(now 396 — see Q10)*. Correctly flagged 17 `control_NN` as unresolved. |
-| 11 missing error-out | — | PASS | — | Anti-join works: 114 VIs *(now 105 — see Q11)*. |
+| 11 missing error-out | — | PASS | — | Anti-join works: 114 VIs *(now 91 — see Q11)*. |
 | 13 magic numbers | — | PASS | — | 1637 constants / 583 distinct captured. |
 | 14 hardcoded paths/creds | — | PASS | — | Query works; corpus has 0 (valid answer). |
 | 15 const→indicator | — | PASS | — | 14. |

@@ -25,8 +25,7 @@ from ..models import LVType, LVTypeKind, ScalarValue, VariantData, unique_names
 from ..path_value import is_path_text
 from ..terminal_default import DefaultData
 
-# A string leaf is the text's ``repr``; a Path control's default is the absolute
-# path with no component.
+# A Path control's default: the absolute path with no component.
 DEFAULT_PATH_TEXT = 'Path("/")'
 _EMPTY_VARIANT_TEXT = "Variant()"
 _EMPTY_PICTURE_TEXT = "None"

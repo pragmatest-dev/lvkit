@@ -16,7 +16,8 @@ from contextvars import ContextVar
 from pathlib import Path
 
 from ..text_encoding import xml_text_encoding
-from .text_records import inline_text_records, main_xml_of
+from .constants import main_xml_of
+from .text_records import inline_text_records
 
 _roots: ContextVar[dict[Path, ET.Element] | None] = ContextVar(
     "lvkit_xml_roots", default=None

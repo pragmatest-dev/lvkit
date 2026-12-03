@@ -175,7 +175,7 @@ def _default_type_label(const: Constant | ConstantNode) -> str | None:
     lv_type = const.lv_type
     if (
         lv_type is None
-        or lv_type.kind not in (LVTypeKind.CLUSTER, LVTypeKind.TYPEDEF_REF)
+        or lv_type.kind != LVTypeKind.CLUSTER
         or lvnet_named_stem(lv_type) is None
         or const.raw_value is None
         or not holds_type_default(bytes.fromhex(const.raw_value), lv_type)

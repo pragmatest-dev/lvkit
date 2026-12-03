@@ -32,7 +32,6 @@ from ..parser.node_types import get_display_name
 from ..path_value import is_path_text
 from ..vi_files import strip_vi_extension
 from .interface_order import is_required
-from .lvnet_scalar import lvnet_typed_scalar
 from .models import (
     AnyGraphNode,
     CaseStructureNode,
@@ -86,6 +85,7 @@ from .tunnel_names import (
     outer_tunnels,
     tunnel_kind_name,
 )
+from .unwired_default import pane_default
 
 if TYPE_CHECKING:
     from .core import InMemoryVIGraph
@@ -356,10 +356,8 @@ def _pane_terminal_line(t: Terminal, direction: str, verbose: bool) -> str:
         if t.mechanical_action:
             line += f" ({MECHANICAL_ACTION_NAMES[t.mechanical_action].lower()})"
     if not t.default_is_type_default:
-        # A Boolean or a number reads as its value (``True``, ``1``), not as text.
-        line += default_suffix(
-            lvnet_typed_scalar(t.default_value, t.lv_type), t.lv_type
-        )
+        # The value lvnet's connector pane shows: ``True``, ``1``, the text ``abc``.
+        line += default_suffix(pane_default(t), t.lv_type)
     if verbose and t.index is not None and t.index >= 0:
         line += f" [idx {t.index}]"
     return line
