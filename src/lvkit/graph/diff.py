@@ -2751,7 +2751,7 @@ def _panel_leaf_text(c: ElementChange, *, detailed: bool) -> str:
     word (``control``, ``free label``, ``tab page``, ...) and its name, then what
     changed (``old -> new``, ASCII arrows) -- in both text tiers, since a panel
     change IS what changed (moved, resized, recoloured)."""
-    head = f"{_TERMINAL_GLYPH} {c.element or c.kind} {c.label}"
+    head = " ".join(filter(None, (_TERMINAL_GLYPH, c.element or c.kind, c.label)))
     return f"{head}: {_ascii_arrows(c.detail)}" if c.detail else head
 
 
@@ -3296,6 +3296,7 @@ def ctl_diff_uid(
     panel = diff_panels(
         graph_a.get_typedef_front_panel(key_a),
         graph_b.get_typedef_front_panel(key_b),
+        window=False,
     )
     cmap = ChangeMap(
         changes=[_panel_element_change(pc) for pc in panel.remaining()],

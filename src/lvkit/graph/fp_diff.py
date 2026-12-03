@@ -18,9 +18,11 @@ change, not one per object in it.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
+from ..parser.fp_part_names import PART_NAMES, part_word
 from ..parser.layout import Rect
 from ..parser.models import (
     ParsedFPControl,
@@ -32,9 +34,14 @@ from ..parser.models import (
     ParsedFPSubPanel,
     ParsedFrontPanel,
 )
-from ..render.front_panel.controls.base import stored_rect
+from ..render.front_panel.controls.decoration import decoration_shape
 from ..render.front_panel.controls.tab import PagePath
-from ..render.front_panel.geometry import build_boxes, build_groupers
+from ..render.front_panel.geometry import (
+    build_boxes,
+    build_groupers,
+    build_panes,
+    window_rect,
+)
 from .diff_correlate import correlate_by_keys
 from .diff_frames import FramePairs, FrameStep, Location
 from .render_lvnet import lvnet_literal_token
@@ -48,6 +55,8 @@ KIND_DECORATION = "decoration"
 KIND_GROUPER = "grouper"
 KIND_TAB_PAGE = "tab_page"
 KIND_SUBPANEL = "subpanel"
+KIND_PANE = "pane"
+KIND_WINDOW = "window"
 
 PANEL_KINDS = frozenset(
     {
@@ -58,6 +67,8 @@ PANEL_KINDS = frozenset(
         KIND_GROUPER,
         KIND_TAB_PAGE,
         KIND_SUBPANEL,
+        KIND_PANE,
+        KIND_WINDOW,
     }
 )
 
@@ -156,13 +167,15 @@ class PanelDiff:
 @dataclass(frozen=True)
 class _Placed:
     """One object of a panel: what it is, where it is placed (window
-    coordinates), the tab pages it is inside and whether it starts hidden by its
-    own bit."""
+    coordinates), the tab pages it is inside and its rect in its holder's stored
+    space (``FPBox.local``): what a move is read from, so a pane's scroll or the
+    window's place moves nothing."""
 
     kind: str
     obj: ParsedFPObject
     rect: Rect
     path: PagePath
+    local: Rect
 
     @property
     def uid(self) -> str:
@@ -174,20 +187,40 @@ def _placed(panel: ParsedFrontPanel) -> list[_Placed]:
     for box in build_boxes(panel, window_frame=False):
         obj = box.obj
         if isinstance(obj, ParsedFPControl):
-            out.append(_Placed(KIND_CONTROL, obj, box.bounds, box.path))
+            out.append(
+                _Placed(
+                    KIND_CONTROL, obj, box.bounds, box.path, box.local or box.bounds
+                )
+            )
         elif isinstance(obj, ParsedFPLabel):
-            out.append(_Placed(KIND_FREE_LABEL, obj, box.bounds, box.path))
+            out.append(
+                _Placed(
+                    KIND_FREE_LABEL, obj, box.bounds, box.path, box.local or box.bounds
+                )
+            )
         elif isinstance(obj, ParsedFPDecoration):
-            out.append(_Placed(KIND_DECORATION, obj, box.bounds, box.path))
+            out.append(
+                _Placed(
+                    KIND_DECORATION, obj, box.bounds, box.path, box.local or box.bounds
+                )
+            )
         elif isinstance(obj, ParsedFPSubPanel):
-            out.append(_Placed(KIND_SUBPANEL, obj, box.bounds, box.path))
+            out.append(
+                _Placed(
+                    KIND_SUBPANEL, obj, box.bounds, box.path, box.local or box.bounds
+                )
+            )
     for grouper in build_groupers(panel):
-        out.append(_Placed(KIND_GROUPER, grouper.grouper, grouper.bounds, grouper.path))
+        out.append(
+            _Placed(
+                KIND_GROUPER,
+                grouper.grouper,
+                grouper.bounds,
+                grouper.path,
+                grouper.local or grouper.bounds,
+            )
+        )
     return out
-
-
-def _stored(obj: ParsedFPObject) -> Rect:
-    return stored_rect(obj.bounds)
 
 
 def _origin(rect: Rect) -> tuple[int, int]:
@@ -199,70 +232,88 @@ def _size(rect: Rect) -> tuple[int, int]:
 
 
 def _hidden(obj: ParsedFPObject) -> bool:
-    if isinstance(obj, ParsedFPControl | ParsedFPLabel | ParsedFPDecoration):
-        return obj.starts_hidden
-    if isinstance(obj, ParsedFPGrouper | ParsedFPSubPanel):
-        return obj.starts_hidden
-    return False
+    return obj.starts_hidden
 
 
 # ── colours ───────────────────────────────────────────────────────────────
 
 _ColourKey = tuple[object, ...]
+# A colour by the place it is recorded: ``{place: (what it colours, #RRGGBB or
+# None for the default)}``.
+_Colours = dict[_ColourKey, tuple[str, str | None]]
+
+
+def _part_name(parts: Sequence[ParsedFPPart], index: int) -> str:
+    """The name of ``parts[index]`` among its siblings: LabVIEW's word for it
+    (``fp_part_names``), numbered when a sibling has the same one."""
+    part = parts[index]
+    name = part_word(part.part_id, index)
+    same = [i for i, p in enumerate(parts) if p.part_id == part.part_id]
+    if part.part_id in PART_NAMES and len(same) > 1:
+        return f"{name} {same.index(index) + 1}"
+    return name
 
 
 def _part_colours(
-    parts: Sequence[ParsedFPPart], prefix: tuple[object, ...] = ()
-) -> dict[_ColourKey, tuple[str, str | None]]:
-    """The literal colours of ``parts`` (and their sub-parts and states), by the
-    part's place: ``{place: (which colour, #RRGGBB or None)}`` for each colour the
-    heap records."""
-    out: dict[_ColourKey, tuple[str, str | None]] = {}
+    parts: Sequence[ParsedFPPart],
+    prefix: tuple[object, ...] = (),
+    named: str = "",
+) -> _Colours:
+    """The literal colours of ``parts`` (and their sub-parts and states) by the
+    part's place; each says which part and which colour it is."""
+    out: _Colours = {}
     for index, part in enumerate(parts):
         place = (*prefix, part.part_id, part.part_class, index)
+        name = f"{named}{_part_name(parts, index)}"
         for which, value in (
             ("foreground", part.fg_color),
             ("background", part.bg_color),
             ("text", part.text_color),
         ):
-            out[(*place, which)] = (which, value)
+            out[(*place, which)] = (f"{name} {which} colour", value)
         for state_index, state in enumerate(part.states):
             for which, value in (
                 ("foreground", state.fg_color),
                 ("background", state.bg_color),
             ):
-                out[(*place, "state", state_index, which)] = (which, value)
-        out.update(_part_colours(part.parts, place))
+                out[(*place, "state", state_index, which)] = (
+                    f"{name} state {state_index + 1} {which} colour",
+                    value,
+                )
+        out.update(_part_colours(part.parts, place, f"{name} > "))
     return out
 
 
-def _colour_detail(
-    before: dict[_ColourKey, tuple[str, str | None]],
-    after: dict[_ColourKey, tuple[str, str | None]],
-) -> str | None:
-    """``colour`` facts where a colour both versions record differs, each
-    ``<which> colour #A → #B`` once."""
-    seen: list[str] = []
-    for key, (which, old) in before.items():
-        new = after.get(key)
-        if new is None or new[1] == old:
+def _colour_facts(before: _Colours, after: _Colours) -> list[str]:
+    """One ``<part> <which> colour #A → #B`` fact for every place whose colour
+    differs, over the places either version records (a colour only one side has
+    reads as ``default`` on the other). A state's colour that changes the way its
+    part's own colour does is the same fact, said once."""
+    changed: dict[_ColourKey, tuple[str, str, str]] = {}
+    for key in [*after, *(k for k in before if k not in after)]:
+        label, new = after[key] if key in after else (before[key][0], None)
+        old = before[key][1] if key in before else None
+        if new != old:
+            changed[key] = (label, old or "default", new or "default")
+    facts: list[str] = []
+    for key, (label, old, new) in changed.items():
+        of_part = (
+            changed.get((*key[:-3], key[-1])) if key[-3:-2] == ("state",) else None
+        )
+        if of_part is not None and of_part[1:] == (old, new):
             continue
-        text = f"{which} colour {transition(old or 'default', new[1] or 'default')}"
-        if text not in seen:
-            seen.append(text)
-    return ", ".join(seen) if seen else None
+        facts.append(f"{label} {transition(old, new)}")
+    return facts
 
 
-def _object_colours(obj: ParsedFPObject) -> dict[_ColourKey, tuple[str, str | None]]:
-    if isinstance(obj, ParsedFPControl):
+def _object_colours(obj: ParsedFPObject) -> _Colours:
+    if isinstance(obj, ParsedFPControl | ParsedFPSubPanel):
         return _part_colours(obj.parts)
     if isinstance(obj, ParsedFPLabel | ParsedFPDecoration):
         return {
-            ("fg",): ("foreground", obj.fg_color),
-            ("bg",): ("background", obj.bg_color),
+            ("fg",): ("foreground colour", obj.fg_color),
+            ("bg",): ("background colour", obj.bg_color),
         }
-    if isinstance(obj, ParsedFPSubPanel):
-        return _part_colours(obj.parts)
     return {}
 
 
@@ -296,16 +347,24 @@ def _location(path: PagePath, controls: dict[str, ParsedFPControl]) -> Location:
 # ── the comparison ────────────────────────────────────────────────────────
 
 
-def _label_of(placed: _Placed) -> str:
+def _shape_word(deco: ParsedFPDecoration) -> str:
+    shape = decoration_shape(deco.image_res_id)
+    return shape.value if shape is not None else "box outline"
+
+
+def _label_of(placed: _Placed, same_shape: bool = False) -> str:
+    """The name a change reads by. ``same_shape``: another decoration of the
+    panel is the same shape, so this one also names its place."""
     obj = placed.obj
     if isinstance(obj, ParsedFPControl):
         return obj.name or "(unnamed)"
     if isinstance(obj, ParsedFPLabel):
         return lvnet_literal_token(obj.text)
     if isinstance(obj, ParsedFPDecoration):
-        return f"shape {obj.image_res_id}"
+        word = _shape_word(obj)
+        return f"{word} at {_origin(placed.rect)}" if same_shape else word
     if isinstance(obj, ParsedFPGrouper):
-        return f"{len(obj.objects)} objects"
+        return f"of {len(obj.objects)} objects"
     label = obj.label
     return lvnet_literal_token(label.text) if label is not None else "(unnamed)"
 
@@ -317,9 +376,15 @@ def _element_of(placed: _Placed) -> str:
     return {
         KIND_FREE_LABEL: "free label",
         KIND_DECORATION: "decoration",
-        KIND_GROUPER: "grouper",
+        KIND_GROUPER: "group",
         KIND_SUBPANEL: "subpanel",
     }[placed.kind]
+
+
+def _shape_counts(objects: list[_Placed]) -> Counter[str]:
+    return Counter(
+        _shape_word(p.obj) for p in objects if isinstance(p.obj, ParsedFPDecoration)
+    )
 
 
 def _fallback_keys(kind: str) -> list:
@@ -351,11 +416,17 @@ class _Comparison:
         preset: Sequence[tuple[str, str]],
         terminals_a: frozenset[str],
         terminals_b: frozenset[str],
+        window: bool,
     ) -> None:
+        self.window = window
+        self.panel_a = panel_a
+        self.panel_b = panel_b
         self.objects_a = _placed(panel_a)
         self.objects_b = _placed(panel_b)
         self.terminals_a = terminals_a
         self.terminals_b = terminals_b
+        self.shapes_a = _shape_counts(self.objects_a)
+        self.shapes_b = _shape_counts(self.objects_b)
         self.controls_a = {
             p.uid: p.obj  # type: ignore[misc]
             for p in self.objects_a
@@ -429,7 +500,65 @@ class _Comparison:
             self._removed(placed)
         for a, b in self.pairs:
             self._modified(a, b)
+        self._panes()
+        if self.window:
+            self._window()
         return self.result
+
+    # ── panes and the window ──────────────────────────────────────────────
+
+    def _panes(self) -> None:
+        """A pane whose scroll origin changed is one change (the panes are matched
+        by their place in the tree, which has no uids; none when the trees have a
+        different number of panes)."""
+        panes_a, panes_b = build_panes(self.panel_a), build_panes(self.panel_b)
+        if len(panes_a) != len(panes_b):
+            return
+        for index, ((pane_a, rect_a), (pane_b, rect_b)) in enumerate(
+            zip(panes_a, panes_b, strict=True)
+        ):
+            if pane_a.origin == pane_b.origin:
+                continue
+            self.result.others.append(
+                PanelChange(
+                    KIND_PANE,
+                    "modified",
+                    f"fp:pane:{index}",
+                    f"pane:{index}",
+                    f"at {_origin(rect_b)}",
+                    "pane",
+                    detail="scrolled " + transition(pane_a.origin, pane_b.origin),
+                    bounds=rect_b,
+                    bounds_before=rect_a,
+                )
+            )
+
+    def _window(self) -> None:
+        """A changed saved window size is one change; where the window sat on the
+        screen is not the panel's, and is not listed."""
+        rect_a = window_rect(build_boxes(self.panel_a))
+        rect_b = window_rect(build_boxes(self.panel_b))
+        if rect_a is None or rect_b is None or _size(rect_a) == _size(rect_b):
+            return
+        self.result.others.append(
+            PanelChange(
+                KIND_WINDOW,
+                "modified",
+                "fp:window",
+                "window",
+                "",
+                "window",
+                detail="resized " + transition(_size(rect_a), _size(rect_b)),
+                bounds=rect_b,
+                bounds_before=rect_a,
+            )
+        )
+
+    @staticmethod
+    def _name(placed: _Placed, shapes: Counter[str]) -> str:
+        obj = placed.obj
+        same = isinstance(obj, ParsedFPDecoration) and shapes[_shape_word(obj)] > 1
+        return _label_of(placed, same)
 
     # ── added / removed ───────────────────────────────────────────────────
 
@@ -446,7 +575,7 @@ class _Comparison:
                 "added",
                 f"fp:{placed.uid}",
                 placed.uid,
-                _label_of(placed),
+                self._name(placed, self.shapes_b),
                 _element_of(placed),
                 bounds=placed.rect,
                 location_after=_location(placed.path, self.controls_b) or None,
@@ -461,7 +590,7 @@ class _Comparison:
                 "removed",
                 f"fp:{placed.uid}",
                 placed.uid,
-                _label_of(placed),
+                self._name(placed, self.shapes_a),
                 _element_of(placed),
                 bounds_before=placed.rect,
                 location_before=_location(placed.path, self.controls_a) or None,
@@ -498,14 +627,12 @@ class _Comparison:
             and obj_a.image_res_id != obj_b.image_res_id
         ):
             facts.append("shape changed")
-        stored_a, stored_b = _stored(obj_a), _stored(obj_b)
+        stored_a, stored_b = a.local, b.local
         if _origin(stored_a) != _origin(stored_b):
             facts.append(f"moved {transition(_origin(stored_a), _origin(stored_b))}")
         if _size(stored_a) != _size(stored_b):
             facts.append(f"resized {transition(_size(stored_a), _size(stored_b))}")
-        colour = _colour_detail(_object_colours(obj_a), _object_colours(obj_b))
-        if colour is not None:
-            facts.append(colour)
+        facts.extend(_colour_facts(_object_colours(obj_a), _object_colours(obj_b)))
         if _hidden(obj_a) != _hidden(obj_b):
             facts.append(
                 "starts hidden" if _hidden(obj_b) else "no longer starts hidden"
@@ -521,7 +648,7 @@ class _Comparison:
                     "modified",
                     f"fp:{b.uid}",
                     b.uid,
-                    _label_of(b),
+                    self._name(b, self.shapes_b),
                     _element_of(b),
                     detail="; ".join(facts),
                     bounds=b.rect,
@@ -708,12 +835,14 @@ def diff_panels(
     preset: Sequence[tuple[str, str]] = (),
     terminals_a: frozenset[str] = frozenset(),
     terminals_b: frozenset[str] = frozenset(),
+    window: bool = True,
 ) -> PanelDiff:
     """The changes between two front panels. ``preset`` pairs controls the caller
     already correlated (as ``(uid before, uid after)``, the block-diagram
     terminals'); ``terminals_a`` / ``terminals_b`` are the uids of the controls that
     are block-diagram terminals, whose name, type and caption the terminal diff
-    reports. A side without a panel gives no changes."""
+    reports. ``window`` is False for a ``.ctl`` (it has no window of its own). A
+    side without a panel gives no changes."""
     if panel_a is None or panel_b is None:
         return PanelDiff()
-    return _Comparison(panel_a, panel_b, preset, terminals_a, terminals_b).run()
+    return _Comparison(panel_a, panel_b, preset, terminals_a, terminals_b, window).run()

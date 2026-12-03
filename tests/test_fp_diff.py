@@ -22,6 +22,7 @@ from lvkit.parser.models import (
     ParsedFPLabel,
     ParsedFPPane,
     ParsedFPPart,
+    ParsedFPPartState,
     ParsedFPTabPage,
     ParsedFrontPanel,
 )
@@ -122,7 +123,102 @@ def test_a_recoloured_control() -> None:
     a = _panel(_ctrl("5", "x", parts=[part_a]))
     b = _panel(_ctrl("5", "x", parts=[part_b]))
     assert _lines(a, b) == [
-        ("terminal", "modified", "x", "foreground colour #112233 → #445566")
+        ("terminal", "modified", "x", "part 1 foreground colour #112233 → #445566")
+    ]
+
+
+def test_two_parts_of_one_control_recoloured_are_two_named_facts() -> None:
+    def parts(fg_frame: str | None, fg_text: str | None):
+        return [
+            ParsedFPPart(9, "cosm", (0, 0, 5, 5), fg_color=fg_frame),
+            ParsedFPPart(10, "numLabel", (0, 0, 5, 5), fg_color=fg_text),
+        ]
+
+    a = _panel(_ctrl("5", "x", parts=parts("#FF0000", None)))
+    b = _panel(_ctrl("5", "x", parts=parts("#64FF00", "#64FF00")))
+    assert _lines(a, b) == [
+        (
+            "terminal",
+            "modified",
+            "x",
+            "frame foreground colour #FF0000 → #64FF00; "
+            "numeric text foreground colour default → #64FF00",
+        )
+    ]
+
+
+def test_a_states_colour_that_changes_with_its_part_is_said_once() -> None:
+    def pointer(colour: str) -> ParsedFPPart:
+        state = ParsedFPPartState((0, 0, 5, 5), fg_color=colour)
+        return ParsedFPPart(
+            23, "bigMultiCosm", (0, 0, 5, 5), fg_color=colour, states=(state, state)
+        )
+
+    a = _panel(_ctrl("5", "x", parts=[pointer("#FF0000")]))
+    b = _panel(_ctrl("5", "x", parts=[pointer("#64FF00")]))
+    assert _lines(a, b) == [
+        ("terminal", "modified", "x", "pointer foreground colour #FF0000 → #64FF00")
+    ]
+
+
+def test_a_part_colour_only_the_after_side_records_is_default_to_colour() -> None:
+    part_b = ParsedFPPart(16, "label", (0, 0, 5, 5), bg_color="#010203")
+    a = _panel(_ctrl("5", "x", parts=[]))
+    b = _panel(_ctrl("5", "x", parts=[part_b]))
+    assert _lines(a, b) == [
+        ("terminal", "modified", "x", "label background colour default → #010203")
+    ]
+    assert _lines(b, a) == [
+        ("terminal", "modified", "x", "label background colour #010203 → default")
+    ]
+
+
+def _offset_panel(top: int, origin: tuple[int, int], *objects) -> ParsedFrontPanel:
+    return ParsedFrontPanel(
+        controls=[o for o in objects if isinstance(o, ParsedFPControl)],
+        panel_bounds=(top, 0, top + 600, 800),
+        layout=ParsedFPPane(
+            bounds=(top, 0, top + 600, 800), origin=origin, objects=list(objects)
+        ),
+    )
+
+
+def test_a_window_that_only_moved_gives_no_change() -> None:
+    """The window's place moves the root's top and the stored positions of the
+    objects that are not controls by minus the same amount; controls are stored
+    as they were."""
+    a = _offset_panel(0, (0, 0), _ctrl("5", "x"), _deco("7", (10, 20, 60, 24)))
+    b = _offset_panel(48, (0, 0), _ctrl("5", "x"), _deco("7", (-38, 20, 12, 24)))
+    assert _lines(a, b) == []
+
+
+def test_a_pane_that_only_scrolled_is_one_pane_change() -> None:
+    a = _offset_panel(0, (0, 0), _ctrl("5", "x"), _deco("7"))
+    b = _offset_panel(0, (14, 30), _ctrl("5", "x"), _deco("7"))
+    assert _lines(a, b) == [
+        ("pane", "modified", "at (0, 0)", "scrolled (0, 0) → (14, 30)")
+    ]
+
+
+def test_a_resized_window_is_one_change() -> None:
+    a = _panel(_ctrl("5", "x"))
+    b = ParsedFrontPanel(
+        controls=[_ctrl("5", "x")],
+        panel_bounds=(0, 0, 700, 800),
+        layout=ParsedFPPane(
+            bounds=(0, 0, 700, 800), origin=(0, 0), objects=[_ctrl("5", "x")]
+        ),
+    )
+    assert _lines(a, b) == [
+        ("window", "modified", "", "resized (800, 600) → (800, 700)")
+    ]
+
+
+def test_two_decorations_of_one_shape_also_name_their_place() -> None:
+    a = _panel(_deco("7", (0, 0, 3, 37), -503), _deco("8", (0, 50, 3, 87), -503))
+    b = _panel(_deco("7", (0, 0, 3, 37), -503), _deco("8", (4, 50, 7, 87), -503))
+    assert _lines(a, b) == [
+        ("decoration", "modified", "line at (50, 4)", "moved (50, 0) → (50, 4)")
     ]
 
 
@@ -215,7 +311,7 @@ def test_decoration_moved() -> None:
     a = _panel(_deco("7", (0, 0, 50, 50)))
     b = _panel(_deco("7", (10, 5, 60, 55)))
     assert _lines(a, b) == [
-        ("decoration", "modified", "shape -412", "moved (0, 0) → (5, 10)")
+        ("decoration", "modified", "filled box", "moved (0, 0) → (5, 10)")
     ]
 
 
@@ -224,7 +320,7 @@ def test_a_moved_grouper_is_one_change_not_one_per_object() -> None:
     a = _panel(ParsedFPGrouper("20", (100, 100, 200, 300), [inner]))
     b = _panel(ParsedFPGrouper("20", (150, 100, 250, 300), [inner]))
     assert _lines(a, b) == [
-        ("grouper", "modified", "1 objects", "moved (100, 100) → (100, 150)")
+        ("grouper", "modified", "of 1 objects", "moved (100, 100) → (100, 150)")
     ]
 
 

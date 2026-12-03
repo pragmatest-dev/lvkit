@@ -291,9 +291,9 @@
   .hl.tunnel.modified{fill:var(--mod);stroke:var(--mod);stroke-width:2}
   /* A front-panel object (a cluster field, free label, decoration, grouper, tab
      page or Subpanel) is a box on the panel like a terminal is on the diagram. */
-  .hl:is(.field,.free_label,.decoration,.grouper,.tab_page,.subpanel).added{fill:var(--add);stroke:var(--add);stroke-width:2}
-  .hl:is(.field,.free_label,.decoration,.grouper,.tab_page,.subpanel).removed{fill:var(--del);stroke:var(--del);stroke-width:2}
-  .hl:is(.field,.free_label,.decoration,.grouper,.tab_page,.subpanel).modified{fill:var(--mod);stroke:var(--mod);stroke-width:2}
+  .hl:is(.field,.free_label,.decoration,.grouper,.tab_page,.subpanel,.pane,.window).added{fill:var(--add);stroke:var(--add);stroke-width:2}
+  .hl:is(.field,.free_label,.decoration,.grouper,.tab_page,.subpanel,.pane,.window).removed{fill:var(--del);stroke:var(--del);stroke-width:2}
+  .hl:is(.field,.free_label,.decoration,.grouper,.tab_page,.subpanel,.pane,.window).modified{fill:var(--mod);stroke:var(--mod);stroke-width:2}
   .hl.structure{fill:none;stroke-width:3;stroke-dasharray:7 4}
   .hl.structure.added{stroke:var(--add)}.hl.structure.removed{stroke:var(--del)}
   .hl.structure.modified{stroke:var(--mod)}
@@ -359,7 +359,7 @@
      selected fill LIGHTER than the calm .24 overlay so the node/text stays legible
      underneath, and use a single soft glow instead of a stacked halo. */
   .hl.node.sel,.hl.structure.sel,.hl.constant.sel,.hl.terminal.sel,.hl.tunnel.sel,
-  .hl:is(.field,.free_label,.decoration,.grouper,.tab_page,.subpanel).sel{stroke-width:4;stroke-dasharray:none;stroke-opacity:1;
+  .hl:is(.field,.free_label,.decoration,.grouper,.tab_page,.subpanel,.pane,.window).sel{stroke-width:4;stroke-dasharray:none;stroke-opacity:1;
           fill-opacity:.2;paint-order:stroke;animation:selpulse 1.25s ease-in-out infinite}
   .hl.wire.sel{stroke:#fff;stroke-width:2.5;fill-opacity:1;animation:selpulse 1.25s ease-in-out infinite}
   .hl.added.sel{filter:drop-shadow(0 0 4px var(--add))}
@@ -728,7 +728,7 @@ const trunc=(s,n)=>{s=String(s); return s.length>n ? s.slice(0,n-1)+'…' : s;};
 // the same kind of thing a control/indicator change is.
 const KIND_GLYPH={node:'◻', wire:'↔', structure:'⬚', constant:'○', frame:'⬚', value:'⬚',
   terminal:'▭', property:'▤', health:'▤', signature:'▭', tunnel:'▪',
-  field:'▭', free_label:'▭', decoration:'▭', grouper:'▭', tab_page:'▭', subpanel:'▭'};
+  field:'▭', free_label:'▭', decoration:'▭', grouper:'▭', tab_page:'▭', subpanel:'▭', pane:'▭', window:'▭'};
 const CHANGE_TAG={added:'+', removed:'−', modified:'~'};
 // The change spelled out in words, after the element — redundant with the +/−/~
 // tag by design (the user asked for the explicit text form), coloured to match.

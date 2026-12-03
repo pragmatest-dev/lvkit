@@ -290,7 +290,9 @@ def test_tab_control_draws_its_names_with_the_shown_page_joined(
     tmp_path: Path,
 ) -> None:
     tab = _tab(50, ["Inputs", "Status"], [_fpdco(61, "(1, 1, 2, 2)")] * 2, "Status")
-    svg = render_front_panel_svg(_plain(tmp_path, _tab_fpdco(50, tab)))
+    svg = render_front_panel_svg(
+        _plain(tmp_path, _tab_fpdco(50, tab)), window_frame=False
+    )
     assert "tabControl" not in svg
     assert "stroke-dasharray" not in svg
 
