@@ -1545,7 +1545,7 @@ _NUMERIC_TYPE_DESCRIPTOR: dict[str, str] = {
     "NumUInt16": "U16",
     "NumUInt32": "U32",
     "NumUInt64": "U64",
-    **{name: "TF" for name in BOOLEAN_TYPE_NAMES},
+    **{name: "TF" for name in sorted(BOOLEAN_TYPE_NAMES)},
     "Path": "Path",
 }
 
@@ -1555,7 +1555,7 @@ _NUMERIC_TYPE_DESCRIPTOR: dict[str, str] = {
 # abbreviation "abc"/"Var" — see ``render/style.py::_TYPE_REPR`` for that).
 SCALAR_TYPE_DESCRIPTOR: dict[str, str] = {
     **_NUMERIC_TYPE_DESCRIPTOR,
-    **{name: "String" for name in STRING_TYPE_NAMES},
+    **{name: "String" for name in sorted(STRING_TYPE_NAMES)},
     "Variant": "Variant",
     "LVVariant": "Variant",
 }
@@ -1569,10 +1569,10 @@ _LV_TO_PYTHON_TYPE: dict[str, str] = {
     "NumUInt16": "int",
     "NumUInt32": "int",
     "NumUInt64": "int",
-    **{name: "float" for name in REAL_FLOAT_TYPE_NAMES},
-    **{name: "complex" for name in COMPLEX_TYPE_NAMES},
-    **{name: "str" for name in STRING_TYPE_NAMES},
-    **{name: "bool" for name in BOOLEAN_TYPE_NAMES},
+    **{name: "float" for name in sorted(REAL_FLOAT_TYPE_NAMES)},
+    **{name: "complex" for name in sorted(COMPLEX_TYPE_NAMES)},
+    **{name: "str" for name in sorted(STRING_TYPE_NAMES)},
+    **{name: "bool" for name in sorted(BOOLEAN_TYPE_NAMES)},
     "Path": "Path | None",
     "Variant": "Any",
     "LVVariant": "Any",
