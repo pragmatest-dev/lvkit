@@ -3,6 +3,7 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **A modified control's row in `lvkit diff` text says what changed on the panel** — a control with a block-diagram terminal shows its moved, resized or recoloured facts without `--verbose` (it printed no detail).
 - **A VI saved by LabVIEW 8.x shows its control, field, constant and node labels** — the label texts that version keeps in numbered text records (`TRec`) are read, so a control is no longer named `control_<uid>`.
 - **`lvkit diff` lists a front panel's changes and takes `.ctl` files** — a moved, resized, recoloured or re-defaulted control, free label, decoration, group, cluster field, tab page or Subpanel is a change under "Front panel:" in text, JSON (`pictures`, `fp_*` fields) and the viewer's Front Panel tab; a window's size and a pane's scroll are not changes.
 - **VS Code shows a VI's front panel on a tab next to its block diagram** — the viewer's page (and `lvkit render --format html`, MCP `render`) holds both pictures from one load, each with its own zoom; `--view combined` names it, and as SVG it is one file whose tab strip swaps the pictures.

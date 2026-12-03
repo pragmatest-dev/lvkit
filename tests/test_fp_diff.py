@@ -597,3 +597,26 @@ def test_one_placement_pass_gives_the_boxes_groupers_and_window() -> None:
     assert [box.obj for box in build_boxes(panel)][:2] == [
         box.obj for box in placement.boxes
     ]
+
+
+def test_a_retyped_and_resized_control_says_resized_in_the_concise_text(
+    tmp_path: Path,
+) -> None:
+    ga, gb, na, nb = _diff(
+        tmp_path,
+        [(30, "x", I32, _BOUNDS["x"])],
+        [(30, "x", STR, "(10, 20, 30, 160)")],
+    )
+    (change,) = _terminal_changes(ga, gb, na, nb)
+    assert change.detail == "I32 → String; resized (100, 20) → (140, 20)"
+    assert format_diff(ga, gb, na, nb) == (
+        "  Block Diagram:\n~   ▭ control x: resized (100, 20) -> (140, 20)"
+    )
+    assert (
+        "  Block Diagram:\n"
+        "~   ▭ control x: I32 -> String; resized (100, 20) -> (140, 20)"
+    ) in format_diff(ga, gb, na, nb, verbose=True)
+    (entry,) = [
+        c for c in diff_to_dict(ga, gb, na, nb)["changes"] if c["kind"] == "terminal"
+    ]
+    assert entry["detail"] == "I32 → String; resized (100, 20) → (140, 20)"

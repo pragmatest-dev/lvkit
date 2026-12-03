@@ -122,6 +122,11 @@ class ElementChange:
     # For "modified": a short human-readable "old → new" of what changed (e.g. a
     # constant's value transition). None for added/removed (the label says it all).
     detail: str | None = None
+    # For a control's terminal change that also has panel facts (moved, resized,
+    # recoloured): the part of ``detail`` that is those facts, which the concise
+    # text shows (a panel change IS what changed) beside the retype/rename that
+    # only ``--verbose`` shows. None when the control has no panel change.
+    panel_detail: str | None = None
     # The ELEMENT this change is (in words), when the row's own ``label`` is a
     # VALUE rather than a type — set for frame/value changes ("case frame",
     # "event frame") so the flat list reads glyph+words like every other row
@@ -2044,6 +2049,7 @@ def _terminal_changes(
                 _node_bounds(layout_b, uid_of(tb.id)),
                 bounds_before=_node_bounds(layout_a, uid_of(ta.id)),
                 detail="; ".join(parts),
+                panel_detail=pc.detail if pc is not None else None,
                 element=word(tb),
             ),
             pc,
@@ -2739,12 +2745,12 @@ _TERMINAL_GLYPH = "▭"
 def _terminal_leaf_text(c: ElementChange, *, detailed: bool) -> str:
     """One terminal change leaf's netlist text: the terminal glyph + the
     control/indicator word + its name. ``--verbose`` (``detailed``) appends the
-    ``old -> new`` retype/rename transition from ``c.detail`` (ASCII arrows).
+    ``old -> new`` retype/rename transition from ``c.detail`` (ASCII arrows); the
+    concise text appends only the control's panel facts (moved, resized, ...).
     The +/-/~ change tag lives in ``NetlistDiffRow.change``."""
     head = f"{_TERMINAL_GLYPH} {c.element or 'terminal'} {c.label}"
-    if not detailed or not c.detail:
-        return head
-    return f"{head}: {_ascii_arrows(c.detail)}"
+    detail = c.detail if detailed else c.panel_detail
+    return f"{head}: {_ascii_arrows(detail)}" if detail else head
 
 
 # The glyph for a structure border terminal (tunnel / shift register / count
