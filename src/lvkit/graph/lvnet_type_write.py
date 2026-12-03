@@ -233,7 +233,7 @@ def _refnum_text(lv_type: LVType) -> str:
         return _braced(GENERIC_TYPE_WORD, f"{name} : {type_text(element)}")
     word = kind.type_word
     if kind.parts == RefnumParts.CLASS:
-        server = lv_type.server_class.value if lv_type.server_class else UNKNOWN
+        server = lv_type.server_class or UNKNOWN
         if element is None:
             return _braced(word, server)
         return _braced(word, f"{server} : {type_text(element)}")

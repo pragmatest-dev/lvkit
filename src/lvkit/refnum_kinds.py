@@ -54,7 +54,7 @@ class RefnumKind:
     gives those words, the lvnet type word and what its braces hold."""
 
     binary: str
-    server_class: ServerClass | None
+    server_class: str | None
     words: str
     page: str
     type_word: str
@@ -241,16 +241,16 @@ GENERIC_BINARY = "Generic"
 # no row (its binary name is then the one part: ``Refnum{'UsrDefndTag'}``).
 GENERIC_TYPE_WORD = "Refnum"
 
-_WORDS_BY_BINARY: dict[tuple[str, ServerClass | None], str] = {
+_WORDS_BY_BINARY: dict[tuple[str, str | None], str] = {
     (kind.binary, kind.server_class): kind.words for kind in REFNUM_KINDS
 }
-_BINARY_BY_WORDS: dict[str, tuple[str, ServerClass | None]] = {
+_BINARY_BY_WORDS: dict[str, tuple[str, str | None]] = {
     kind.words: (kind.binary, kind.server_class) for kind in REFNUM_KINDS
 }
 
 
 def refnum_kind_words(
-    ref_type: str | None, server_class: ServerClass | None
+    ref_type: str | None, server_class: str | None
 ) -> str | None:
     """The words a reference of binary kind ``ref_type`` prints before ``refnum``.
 
@@ -269,14 +269,14 @@ def refnum_kind_words(
 REFNUM_WORD = "refnum"
 
 
-def refnum_head(ref_type: str | None, server_class: ServerClass | None) -> str:
+def refnum_head(ref_type: str | None, server_class: str | None) -> str:
     """A reference type's text without what it carries: ``Queue refnum``, or bare
     ``refnum`` for a reference of no particular kind."""
     words = refnum_kind_words(ref_type, server_class)
     return REFNUM_WORD if words is None else f"{words} {REFNUM_WORD}"
 
 
-def parse_refnum_kind(words: str) -> tuple[str, ServerClass | None]:
+def parse_refnum_kind(words: str) -> tuple[str, str | None]:
     """The binary kind (and server class) a reference's printed words name.
 
     Words with no row are kept as written, as the binary name.

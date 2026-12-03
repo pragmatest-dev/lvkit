@@ -2014,7 +2014,31 @@ Receipt: `vi-50a531018d6ea272` (input 0 from Read Event / Reg Events, input 1 th
 
 The type descriptor of a generic VI Server reference carries `CtlFlags` next to `RefType="LVObjCtl"`. Across the extracted corpus, every descriptor labelled `This VI` has `CtlFlags="0x0002"` (217 of 217) and every one labelled `This Application` has `0x0001` (109 of 109); the other descriptors with those values carry labels such as `VIRef`, `IE VI Ref`, `vi reference` (0x0002) and `application reference (local)`, `AppInst` (0x0001). Other values (0x0008, 0x001E, 0x001B, 0x0042 ...) are the control classes of control references (a `Font ComboBox` reference is 0x001D); they are not named here.
 
-The `oMId` of the `ctlRefConst` element does NOT identify the class: the `This VI` constants in the corpus carry `061F`, `002E`, `0049`, `02B4`, `000D`, `0033` and `0010`. lvkit reads `CtlFlags` into `LVType.server_class` ("VI" or "Application"; None for anything else), so a `This VI` constant is told from `This Application` by its type, not its label.
+The `oMId` of the `ctlRefConst` element does NOT identify the class: the `This VI` constants in the corpus carry `061F`, `002E`, `0049`, `02B4`, `000D`, `0033` and `0010`. lvkit reads `CtlFlags` into `LVType.server_class` (`vi_server_classes.py`, the one reader), so a `This VI` constant is told from `This Application` by its type, not its label. `server_class` is the class name, in this order: 1 Application, 2 VI; 3 to 56 the name NI's Class ID table gives (`data/control_classes.json`, `class_ids`: for example 0x08 Boolean, 0x1E Cluster, 0x2E MCListbox); any other number the row of `data/vi_server_classes.json`; a number in no row is `?0x<8 hex digits>` (0x0042 is `?0x00000042`, never expanded to "Tree" by guess); None when the type stores no `CtlFlags`. The rows outside NI's table are the class in NI's VI Server Class Hierarchy (docs-be.ni.com/api/bundle/labview-api-ref/page/properties-and-methods/vi-server/class-hierarchy.html) that the stored node class names of that number equal exactly (`docs/_internal/design/lvnet-evidence/exact_classes.py` over the Property Node and Invoke Node rows of the corpus); where a number's stored names include an abbreviation that is no hierarchy name, only the exact one is taken (`CaseSel` and `SubPnl` are never read as a class):
+
+| Number | Class | Stored node class names (rows) |
+|---|---|---|
+| 0x0001 | Application | `This Application` 109 of 109 |
+| 0x0002 | VI | `This VI` 217 of 217 |
+| 0x0039 | DAQmxName | `DAQmxName` 3 of 3 |
+| 0x0041 | SubPanel | `SubPanel` 5, `SubPnl` 2 |
+| 0x0049 | Project | `Project` 71 of 71 |
+| 0x004A | ProjectItem | `ProjectItem` 195 of 195 |
+| 0x004B | Pane | `Pane` 10 of 10 |
+| 0x0050 | Library | `Library` 84 of 84 |
+| 0x0053 | XYGraph | `XYGraph` 1 of 1 |
+| 0x0055 | LVClassLibrary | `LVClassLibrary` 93 of 93 |
+| 0x005F | TargetItem | `TargetItem` 41 of 41 |
+| 0x4005 | NumericConstant | `NumericConstant` 4 of 4 |
+| 0x4011 | SubVI | `SubVI` 29 of 29 |
+| 0x4018 | CaseStructure | `CaseStructure` 2, `CaseSel` 36 |
+| 0x4025 | Node | `Node` 1 of 1 |
+| 0x4037 | Wire | `Wire` 5 of 5 |
+| 0x405C | Bundler | `Bundler` 10 of 10 |
+| 0x405D | Unbundler | `Unbundler` 10 of 10 |
+| 0x4067 | DisableStructure | `DisableStructure` 2 of 2 |
+
+Numbers whose stored names are in no hierarchy spelling stay unknown: 0x0042 (`Tree`, 102 rows), 0x0048 (`RadioBtnsControl`), 0x004D (`BuildSpec`), 0x005A (`Scroll`), 0x005B (`LVTarget`), 0x0065 (`PolyVI`), 0x0066 (`LVClassControl`) and the other 0x4000 to 0x4087 diagram classes. The table is keyed by the number alone, so a front-panel reference control, a constant and a Property Node of one number read the same class.
 
 ## An Index Array index terminal's DCO `objFlags` bit 0x10000 means indexing is disabled for that dimension (the whole dimension is taken)
 

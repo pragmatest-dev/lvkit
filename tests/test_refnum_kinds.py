@@ -118,15 +118,16 @@ def test_a_generic_vi_server_reference_names_its_class() -> None:
     cases = [
         (ServerClass.VI, "VI refnum"),
         (ServerClass.APPLICATION, "Application refnum"),
+        ("Project", "Control refnum"),
+        ("?0x00000042", "Control refnum"),
         (None, "Control refnum"),
     ]
     for server_class, expected in cases:
         lv_type = _refnum("LVObjCtl", server_class=server_class)
         assert lv_type.type_descriptor() == expected
-        assert (
-            type_text(lv_type)
-            == f"VIServerRefnum{{{server_class.value if server_class else '?'}}}"
-        )
+        text = type_text(lv_type)
+        assert text == f"VIServerRefnum{{{server_class or '?'}}}"
+        assert TypeTable().read(text) == lv_type
 
 
 def test_a_refnum_carries_its_type_in_braces() -> None:

@@ -28,7 +28,6 @@ from ..refnum_kinds import (
     GENERIC_TYPE_WORD,
     KIND_BY_TYPE_WORD,
     RefnumParts,
-    ServerClass,
 )
 from .lvnet_lex import (
     find_top_level,
@@ -309,12 +308,7 @@ class TypeTable:
             pair = _split_pair(first)
             server_text = pair[0] if pair else first
             if server_text != UNKNOWN:
-                try:
-                    made.server_class = ServerClass(server_text)
-                except ValueError:
-                    raise LvnetParseError(
-                        f"not a VI Server class this reads: {server_text!r}"
-                    ) from None
+                made.server_class = server_text
             if pair:
                 made.element_type = self._part(pair[1])
         elif kind.parts == RefnumParts.DOTNET and first.startswith("'"):

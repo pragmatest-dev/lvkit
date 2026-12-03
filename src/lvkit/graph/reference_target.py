@@ -12,8 +12,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, TypeGuard
 
-from ..models import ServerClass
 from ..parser.constants import NODE_CLASS_CTL_REF_CONST
+from ..refnum_kinds import ServerClass
 from .core import uid_of
 from .models import AnyGraphNode, LocalVariableNode
 from .netlist_models import ControlRef, ReferenceTarget, ReferenceTargetKind
@@ -47,9 +47,9 @@ def reference_target(
     server_class = next(
         (t.lv_type.server_class for t in node.terminals if t.lv_type), None
     )
-    if server_class is ServerClass.VI:
+    if server_class == ServerClass.VI:
         return ReferenceTarget(ReferenceTargetKind.THIS_VI)
-    if server_class is ServerClass.APPLICATION:
+    if server_class == ServerClass.APPLICATION:
         return ReferenceTarget(ReferenceTargetKind.THIS_APPLICATION)
     return ReferenceTarget(ReferenceTargetKind.UNKNOWN)
 
