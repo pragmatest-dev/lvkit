@@ -27,8 +27,8 @@ lvkit diff <vi_a> <vi_b> [options]
 
 | Argument | Description |
 |----------|-------------|
-| `vi_a` | Path to the first `.vi` file. |
-| `vi_b` | Path to the second `.vi` file. |
+| `vi_a` | Path to the first `.vi` or `.ctl` file. |
+| `vi_b` | Path to the second file: a `.vi` when the first is, else a `.ctl`. |
 
 ## Options
 
@@ -183,6 +183,32 @@ diff/report. `--format json` and `--format html` still produce output when the
 VIs are identical — an empty `changes` list, or a viewer with nothing in the
 change list to select.
 
+## Front panel
+
+A VI's front panel is compared as well as its block diagram. Its changes are listed under a
+**`Front panel:`** group beside `Connector pane:`, `Properties:` and `Block Diagram:`:
+
+```text
+  Front panel:
++   ▭ free label "Notes"
+~   ▭ control Time (min): default 16.0 -> default 15.0; moved (-1740, -1524) -> (-1768, -1652); resized (245, 293) -> (224, 292); slider foreground colour #FF0000 -> #64FF00
+~   ▭ cluster field Notes:.Session ID: default 'Imaging Session' -> default 'Imaging Session One'; moved (160, 96) -> (160, 92)
+```
+
+A control, indicator, cluster field, free label, decoration, group, tab page or Subpanel
+that was added, removed or changed is one change; a change reads as the facts that
+differ: name, type, caption, default value, hidden at start, the tab page it is on,
+position, size and the colour of each named part (`slider foreground colour`,
+`scale > major tick foreground colour`). A control that is also a Connector pane
+terminal is one change, not two: its panel facts join the terminal's change, and
+its default value is the Connector pane's. A position is compared inside the
+object's holder (the pane, group or tab page that holds it), so a group that moved
+is one change, not one per object in it. A window's size and a pane's scroll are
+not changes.
+
+A `.ctl` has only a front panel, so its diff is this group alone; a `.vi` and a
+`.ctl` cannot be compared with each other (exit 2).
+
 ## JSON output
 
 ```bash
@@ -198,7 +224,7 @@ modified node, wire, structure, constant, FP control/indicator (`kind:
 VI's own Properties/connector-pane interface, rendered as ordinary entries
 here too, unlike the text report where the connector pane is verbose-only).
 Each entry has `uid`, `full_id`, `kind`, `change` (`added`/`removed`/
-`modified`), `label`, `detail`, and diagram geometry (`bounds`, `path`, and
+`modified`), `label`, `detail`, `element`, `pictures` and diagram geometry (`bounds`, `path`, and
 for a modified element the prior-version `bounds_before`/`path_before` —
 always `null` for a property/connector_pane entry, which has no diagram
 element of its own). A property entry's `uid` is `property:{raw_field}` (the
@@ -225,6 +251,17 @@ still surface it) — so no `kind: "health"` entry, and no `health:`-prefixed
 `uid`, ever appears in this JSON. This is the same change map `--format html`
 renders into the viewer below, and what an editor integration or AI agent
 should parse instead of scraping `text` output.
+
+A front-panel entry names its picture or pictures in `pictures` (`"block-diagram"`,
+`"front-panel"`; a control that is a Connector pane terminal is in both) and carries
+`fp_uid` (the object's own uid), `fp_bounds` and `fp_bounds_before` (its rectangle in the
+panel picture, after and before) and, for an object on a tab page that is not the one
+shown, `fp_location_after`/`fp_location_before` (the tab control's uid and the page, as
+`location_after` does for a frame). Its `kind` is `control`, `indicator`, `field`,
+`free_label`, `decoration`, `group`, `tab_page` or `subpanel` (`terminal` when the
+control is a Connector pane terminal). `fp_frame_pairs` is `frame_pairs` for the tab
+controls: one entry per tab control matched across the versions, its pairs the pages that
+are the same page in both. It is absent when the panel has no tab control.
 
 ## Interactive diff viewer
 

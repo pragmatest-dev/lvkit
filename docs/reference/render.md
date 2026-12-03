@@ -42,15 +42,18 @@ and prints `Rendered outputs/convert-file-extension.svg`.
 ## Front panel
 
 `--view front-panel` draws the whole front panel as it was saved: every control,
-free label and decoration, with the saved window's edge as a thin frame.
+free label and decoration, with the saved window drawn as a dashed outline labelled
+"window" and the area outside it washed.
 
 - A tab control shows its tabs and the page that was shown when the VI was saved; every
   page is drawn, and a click on a tab shows that page's objects (the same frame switch a
   case structure's selector does).
 - An object that was hidden when the VI was saved (a control, free label, decoration,
   sub-panel, a hidden field of a cluster, or a control's hidden label) is drawn faded
-  and invisible by default. The viewer's "Show hidden" button shows them and fits the
-  view to everything drawn. The picture's size is that of the shown objects.
+  and invisible by default. The viewer's "Show hidden" button (the combined SVG's
+  "Show hidden" tab, and the diff viewer's button) shows them and fits the view to
+  everything drawn; with it off, fit frames the window. The picture's size is that of
+  the shown objects.
 - A panel split into panes (a splitter) draws each pane at its place, clipped to the
   pane, with the splitter bar between them.
 - A scrolled panel is placed by its scroll position, so objects sit where the saved

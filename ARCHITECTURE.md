@@ -155,6 +155,7 @@ never the dep-graph node dict:
 | front panel (SVG/HTML) | `render_body` (dispatches on file kind) → `render_ctl_front_panel` | `render/body.py`, `render/ctl.py`, `render/front_panel/` |
 | describe (text/JSON) | `describe_ctl_file` (`typedef_to_dict` for JSON) | `graph/describe_typedef.py`, `graph/netlist_json.py` |
 | lvnet (text, emit only) | `render_lvnet_typedef` (netlist-language.md §2.1) | `graph/lvnet_typedef.py` |
+| diff (text / JSON / HTML) | `ctl_diff_uid` → `ctl_diff_rows`, `format_ctl_diff`, `ctl_diff_to_dict` (a `.ctl` owns a panel only: its diff is the panel diff) | `diff/ctl.py`, `vi_diff.py` |
 | docs (HTML page per control) | `generate_documents` + `TypedefPageMixin` | `docs/generate.py`, `docs/html_generator/typedef_page.py` |
 | MCP | `read_ctl` (json / lvnet), `render` accepts a `.ctl` | `mcp/server/vi_tools.py` |
 
@@ -202,7 +203,7 @@ tree. `layout` is None when the heap has no `paneHierarchy`. Format facts:
 `docs/_internal/design/labview-binary-format.md` "Front panel structure".
 
 **Drawing a front panel.** `render_vi_front_panel` / `render_ctl_front_panel`
-(`render/front_panel/__init__.py`) draw the tree; `render --view block-diagram|front-panel|both`
+(`render/front_panel/__init__.py`) draw the tree; `render --view block-diagram|front-panel|both|combined`
 chooses the picture of a VI (`render_view.py` `views_for(path, requested, fmt)`: a `.ctl` has
 only its front panel; a VI's default is `combined` as HTML and `block-diagram` as SVG; `both`
 is two files). `build_boxes` (`render/front_panel/geometry.py`) is the one place that
@@ -258,6 +259,12 @@ at their own viewBox origins and its script draws the tab strip.
 The output cache keys the picture twice: the slot name (`vi.front-panel.html` beside
 `vi.html`, `_render_paths` in `output_cache.py`) and the options tag (`view=`,
 `render_options_tag`).
+
+### Front panel diff (`src/lvkit/diff/`)
+
+The panel's changes are `ElementChange`s of the VI diff, listed under a "Front panel:" group. A control that is also a block-diagram terminal is correlated once, by the terminal pass of `graph/diff.py`, which hands its pairs in as `preset` and its terminal uids as `terminals_a`/`terminals_b`; the panel pass (`diff/panel.py` `diff_panels`) never matches those controls again and adds the control's panel facts (position, size, colour, default value) to the terminal's change (`ElementChange.fp_uid`, `fp_bounds`, `fp_location_*`, `pictures`). Objects that are not controls (free labels, decorations, groups, tab pages, Subpanels, cluster fields) are correlated by the panel pass itself. A control with a block-diagram terminal has its default value compared by the connector pane (`default_pairs`); every other control's default is a panel fact. `place_panel` (`render/front_panel/geometry.py`) is the one placement pass the picture and the diff both read; a move is read from the object's stored position in its holder, so a window's place or a pane's scroll moves nothing, and a window's size and a pane's scroll are not changes. A `.ctl` diff is the same panel diff alone (`diff/ctl.py`).
+
+Files: `panel.py` (the comparison), `panel_fields.py` (cluster fields), `panel_pages.py` (tab pages), `panel_colours.py` (part colours; part names from `data/fp_part_names.json`), `text.py` (the wording of a transition, a default, a type), `correlate.py` (`correlate_by_keys`, shared with `graph/diff.py`), `ctl.py`. `graph/diff.py` still holds the block-diagram diff and the change types; it moves into this package later (the parked decomposition below).
 
 ### Parsing: what the saving LabVIEW version and the node's class decide
 

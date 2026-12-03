@@ -3,6 +3,7 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **`lvkit diff` lists a front panel's changes and takes `.ctl` files** — a moved, resized, recoloured or re-defaulted control, free label, decoration, group, cluster field, tab page or Subpanel is a change under "Front panel:" in text, JSON (`pictures`, `fp_*` fields) and the viewer's Front Panel tab; a window's size and a pane's scroll are not changes.
 - **VS Code shows a VI's front panel on a tab next to its block diagram** — the viewer's page (and `lvkit render --format html`, MCP `render`) holds both pictures from one load, each with its own zoom; `--view combined` names it, and as SVG it is one file whose tab strip swaps the pictures.
 - **`.ctl` controls open in VS Code** — the preview editor, the diff command and the web extension take `.ctl` files like VIs.
 - **Hidden panel objects show on a toggle** — a control, free label, decoration, sub-panel, cluster field or label that the VI saved hidden is drawn invisible and a "Show hidden" button shows it faded and fits the view to it; a hidden decoration was drawn shown before.
