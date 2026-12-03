@@ -1070,6 +1070,9 @@ class Terminal(BaseModel):
     # Picture's drawing) that code generation has no value to write for.
     unwritable: UnwritableValue | None = None
     inverted: bool = False  # "Not" applied to this terminal (e.g. cpdArith)
+    # The terminal is hidden (Visible Items): LabVIEW does not draw it and it
+    # cannot be wired (``parser/flags.py``, ``TERMINAL_HIDDEN``).
+    hidden: bool = False
     # An Index Array index with indexing disabled: its dimension is taken whole.
     indexing_disabled: bool = False
     # The DCO uid this terminal's heap ``<dco>`` names. Terminals that name the
@@ -1298,6 +1301,9 @@ class FPTerminal(Terminal):
     # A Combo Box saved with this many drop-down strings whose form is not decoded
     # (0: none, or not a Combo Box).
     undecoded_strings: int = 0
+    # The text typed into the control's Description box ("" for none)
+    # (``ParsedFPControl.description``).
+    description: str = ""
     # The starting value of each settable property the control's ddo records, by the
     # property's member name (``ParsedFPControl.starting_properties``).
     starting_properties: dict[str, Any] = {}

@@ -147,7 +147,7 @@ def describe_vi(
     lines.append("## Inputs" + pattern_note)
     if ctx.inputs:
         for inp in ctx.inputs:
-            lines.append("  " + _pane_terminal_line(inp, "input", verbose))
+            lines.extend(_pane_terminal_entry(inp, "input", verbose, "  "))
     else:
         lines.append("  (none)")
     lines.append("")
@@ -155,7 +155,7 @@ def describe_vi(
     lines.append("## Outputs")
     if ctx.outputs:
         for out in ctx.outputs:
-            lines.append("  " + _pane_terminal_line(out, "output", verbose))
+            lines.extend(_pane_terminal_entry(out, "output", verbose, "  "))
     else:
         lines.append("  (none)")
     lines.append("")
@@ -321,9 +321,20 @@ def _describe_off_pane_front_panel(ctx: VIContext, verbose: bool) -> list[str]:
             continue
         lines.append(f"  {heading}")
         for t in terminals:
-            lines.append("    " + _pane_terminal_line(t, direction, verbose))
+            lines.extend(_pane_terminal_entry(t, direction, verbose, "    "))
     lines.append("")
     return lines
+
+
+def _pane_terminal_entry(
+    t: Terminal, direction: str, verbose: bool, indent: str
+) -> list[str]:
+    """A terminal's line, indented by ``indent``, and in verbose a front-panel
+    control's description (when it has one) on a line nested under it."""
+    entry = [indent + _pane_terminal_line(t, direction, verbose)]
+    if verbose and isinstance(t, FPTerminal) and t.description:
+        entry.append(f"{indent}  description {lvnet_literal_token(t.description)}")
+    return entry
 
 
 def _pane_terminal_line(t: Terminal, direction: str, verbose: bool) -> str:

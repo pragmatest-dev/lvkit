@@ -81,6 +81,7 @@ from .extfunc import NODE_CLASS_EXT_FUNC, extfunc_terminal_roles
 from .extfunc_resolve import resolve_ext_func_calls
 from .fixed_point import decode_fixed_point
 from .flags import (
+    is_hidden_terminal,
     is_indexing_disabled,
     is_indicator,
     is_inverted_terminal,
@@ -108,7 +109,11 @@ from .fp_parts import (
     parse_multi_label_buf,
 )
 from .fp_pictures import attach_panel_pictures
-from .fp_starting_properties import read_starting_properties, tip_strip
+from .fp_starting_properties import (
+    control_description,
+    read_starting_properties,
+    tip_strip,
+)
 from .fp_structure import read_panel_layout
 from .front_panel import (
     _lvtype_to_parsed,
@@ -1379,6 +1384,7 @@ def _process_element_terminals(
             indexing_disabled=indexing_disabled,
             dco_uid=dco_uid or None,
             dotnet_type_unreadable=dotnet_type_unreadable,
+            hidden=is_hidden_terminal(safe_int(term.find("objFlags"))),
         )
 
 
@@ -2292,6 +2298,7 @@ def _parse_ddo(
                 inner_control.name = name
                 inner_control.caption = extract_caption(ddo)
                 if ddo.find("description") is not None:
+                    inner_control.description = control_description(ddo)
                     inner_control.starting_properties["tip_strip"] = tip_strip(ddo)
                 inner_control.label_visible = _part_shown(ddo, 16) is not None
                 inner_control.caption_visible = _part_shown(
@@ -2514,6 +2521,7 @@ def _parse_ddo(
         parts=_parse_fp_parts(ddo, fonts),
         enum_values=enum_values,
         undecoded_strings=undecoded_strings,
+        description=control_description(ddo),
         starting_properties=read_starting_properties(ddo, control_type),
         ring_values=ring_values,
         ring_disabled=ring_disabled,

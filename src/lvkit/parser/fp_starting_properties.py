@@ -65,6 +65,13 @@ def _put(found: dict[str, Any], member: str, element: ET.Element | None) -> None
         found[member] = float(struct.unpack(">d", bytes.fromhex(text))[0])
 
 
+def control_description(ddo: ET.Element) -> str:
+    """A control's description: the first string of its ``description`` (the second
+    is the tip strip); "" when the control has none."""
+    strings = ddo.findall("description/strings/SL__arrayElement")
+    return string_text(strings[0].text) if strings else ""
+
+
 def tip_strip(ddo: ET.Element) -> str:
     """A control's tip strip: the second string of its ``description`` (the first is
     the description); "" when the description holds one string or the control has

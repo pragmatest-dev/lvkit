@@ -685,8 +685,7 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         ),
         value_class_version=known_loss(
             "graph/models.py:532-535",
-            "the version text stored beside a class constant's class; "
-            + _PHASE_D,
+            "the version text stored beside a class constant's class; " + _PHASE_D,
         ),
     ),
     **_rows(
@@ -736,8 +735,7 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         is_write=carried("NetlistInstance.access", f"{_BUILD}:1431-1435"),
         object_method_id=known_loss(
             "graph/models.py:566-569",
-            "a Control Reference constant's stored object-model class id; "
-            + _PHASE_D,
+            "a Control Reference constant's stored object-model class id; " + _PHASE_D,
         ),
     ),
     **_rows(
@@ -908,6 +906,12 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "graph/operations.py:226", "codegen flag; no netlist read"
         ),
         inverted=carried("NetlistTerminalBinding.inverted", f"{_BUILD}:1370"),
+        hidden=known_loss(
+            "models.py:1073-1075",
+            "a hidden node terminal (objFlags 0x800000); spec §3 writes it "
+            "`(hidden=True)` in verbose and leaves it out of terse; " + _PHASE_D,
+            "A node terminal's hidden bit (objFlags 0x800000) is not read",
+        ),
         indexing_disabled=carried(
             "NetlistTerminalBinding.default",
             "graph/index_array_plan.py:99-100",
@@ -979,6 +983,13 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         ),
         undecoded_strings=not_carried(
             ROW_TAB, "models.py:1167-1169", "a Combo Box's strings, not decoded"
+        ),
+        description=known_loss(
+            "models.py:1303-1305",
+            "a control's description; spec §11.2 writes it verbose, nested under "
+            "the front-panel Terminal line; " + _PHASE_D,
+            "Descriptions: multi-line VI description, control descriptions, wire "
+            "descriptions (§11.2)",
         ),
         starting_properties=not_carried(
             ROW_TAB,
@@ -1128,9 +1139,7 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "graph/models.py:793",
             "see ConstantNode.default_matches_typedef",
         ),
-        value_class=known_loss(
-            "graph/models.py:797", "see ConstantNode.value_class"
-        ),
+        value_class=known_loss("graph/models.py:797", "see ConstantNode.value_class"),
         value_class_version=known_loss(
             "graph/models.py:798", "see ConstantNode.value_class_version"
         ),

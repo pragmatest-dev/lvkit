@@ -102,7 +102,7 @@ def test_typedef_wraps_reference_control_not_its_payload(tmp_path, has_payload):
         "<typeDesc>TypeID(7)</typeDesc>"
         '<ddo class="typeDef" uid="2"><bounds>(0, 0, 40, 40)</bounds>'
         '<partsList><SL__arrayElement class="stdRefNum" uid="3">'
-        "<bounds>(0, 0, 40, 40)</bounds>"
+        "<typeDesc>TypeID(7)</typeDesc><bounds>(0, 0, 40, 40)</bounds>"
         + payload
         + "</SL__arrayElement></partsList></ddo></SL__arrayElement>",
     )

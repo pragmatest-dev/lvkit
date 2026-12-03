@@ -174,11 +174,12 @@ def test_a_typedef_cluster_constant_has_a_tag_per_reference_field() -> None:
         f"{_tag(tag_type='3', name='[NULL]')}</partsList></SL__arrayElement>"
     )
     cluster = (
-        '<ddo class="typeDef" uid="52"><SL__arrayElement class="stdClust" uid="60">'
+        '<ddo class="typeDef" uid="52"><partsList>'
+        '<SL__arrayElement class="stdClust" uid="60"><typeDesc>TypeID(1)</typeDesc>'
         '<ddoList><SL__arrayElement uid="61" /><SL__arrayElement uid="62" />'
         "</ddoList><paneHierarchy><zPlaneList>"
         f"{field}{refnum_field}</zPlaneList></paneHierarchy>"
-        "</SL__arrayElement></ddo>"
+        "</SL__arrayElement></partsList></ddo>"
     )
     (const,) = extract_constants(_constant_root(cluster))
     node = const.refnum_tags

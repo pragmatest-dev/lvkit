@@ -75,9 +75,10 @@ def test_a_binding_names_the_control_a_typedef_wraps(tmp_path: Path) -> None:
     wrapped = (
         '<SL__arrayElement class="fPDCO" uid="10">'
         '<ddo class="typeDef" uid="11"><objFlags>0</objFlags>'
-        "<bounds>(0, 0, 20, 20)</bounds>"
-        '<ddo class="stdBool" uid="671"><objFlags>0</objFlags>'
-        "<bounds>(0, 0, 20, 20)</bounds></ddo></ddo></SL__arrayElement>"
+        "<bounds>(0, 0, 20, 20)</bounds><partsList>"
+        '<ddo class="stdBool" uid="671"><typeDesc>TypeID(1)</typeDesc>'
+        "<objFlags>0</objFlags>"
+        "<bounds>(0, 0, 20, 20)</bounds></ddo></partsList></ddo></SL__arrayElement>"
     )
     fp = _panel(tmp_path, wrapped, _binding("671", 55, 1))
     (control,) = fp.controls

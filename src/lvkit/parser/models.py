@@ -184,6 +184,9 @@ class ParsedTerminalInfo:
     # Why the .NET type a .NET node's terminal passes could not be read, when the
     # VI records a name that does not decode.
     dotnet_type_unreadable: str | None = None
+    # The terminal is hidden (Visible Items): bit 0x800000 of its ``<term>``
+    # ``objFlags`` (``parser/flags.py``).
+    hidden: bool = False
 
 
 class ParsedWiringRule(IntEnum):
@@ -767,6 +770,9 @@ class ParsedFPControl:
     # A Combo Box saved with this many drop-down strings whose form is not decoded
     # (0: none, or not a Combo Box); ``enum_values`` is then empty.
     undecoded_strings: int = 0
+    # The text typed into the control's Description box ("" for none): the first
+    # string of the ddo's ``description`` (``parser/fp_starting_properties.py``).
+    description: str = ""
     # The starting value of each settable property the control's ddo records and the
     # conversion decodes, by member name (``parser/fp_starting_properties.py``).
     starting_properties: dict[str, Any] = field(default_factory=dict)

@@ -368,6 +368,86 @@ class TestEventSpecReconstruction:
         assert es.frames[1].event_label == "[1]"
 
 
+def _label_part(text: str) -> str:
+    return (
+        f'<SL__arrayElement class="label"><textRec><text>"{text}"</text></textRec>'
+        "</SL__arrayElement>"
+    )
+
+
+def _typedef_fp_xml(tmp_path) -> Path:
+    """A front-panel heap with type definition instances (a ``typeDef`` element whose
+    ``partsList`` holds its label and the type definition's own control): ``Refresh``
+    around an unlabelled Boolean (uid 3432), ``Font`` around a Combo Box the type
+    definition labels ``Small Fonts`` (3500), and ``Body`` around a cluster (3600)
+    with a labelled field ``Line`` (3601); beside a plain Boolean ``Cancel`` (55)."""
+    path = tmp_path / "typedef_fp.xml"
+    path.write_text(
+        "<root>"
+        '<SL__arrayElement class="fPDCO" uid="900"><ddo class="typeDef" uid="3400">'
+        f"<partsList>{_label_part('Refresh')}"
+        '<SL__arrayElement class="stdBool" uid="3432">'
+        "<typeDesc>TypeID(1)</typeDesc></SL__arrayElement></partsList></ddo>"
+        "</SL__arrayElement>"
+        '<SL__arrayElement class="fPDCO" uid="902"><ddo class="typeDef" uid="3410">'
+        f"<partsList>{_label_part('Font')}"
+        '<SL__arrayElement class="stdComboBox" uid="3500">'
+        "<typeDesc>TypeID(1)</typeDesc><partsList>"
+        f"{_label_part('Small Fonts')}</partsList></SL__arrayElement>"
+        "</partsList></ddo></SL__arrayElement>"
+        '<SL__arrayElement class="fPDCO" uid="903"><ddo class="typeDef" uid="3420">'
+        f"<partsList>{_label_part('Body')}"
+        '<SL__arrayElement class="stdClust" uid="3600">'
+        "<typeDesc>TypeID(1)</typeDesc><paneHierarchy><zPlaneList>"
+        '<SL__arrayElement class="stdString" uid="3601"><partsList>'
+        f"{_label_part('Line')}</partsList></SL__arrayElement>"
+        "</zPlaneList></paneHierarchy></SL__arrayElement>"
+        "</partsList></ddo></SL__arrayElement>"
+        '<SL__arrayElement class="fPDCO" uid="901"><ddo class="stdBool" uid="55">'
+        f"<partsList>{_label_part('Cancel')}</partsList></ddo></SL__arrayElement>"
+        "</root>",
+        encoding="utf-8",
+    )
+    return path
+
+
+class TestTypedefInstanceSource:
+    """An event whose source is a type definition instance names the control by the
+    instance's label (the ``typeDef`` wrapper's), not the type definition's inner
+    control's (``_resolve_control_caption``); a control that is not the wrapped
+    control keeps its own label."""
+
+    def test_typedef_instance_source_takes_the_wrapper_label(self, tmp_path):
+        fp_path = _typedef_fp_xml(tmp_path)
+        root = _build_event_xml(
+            "es1",
+            num_frames=5,
+            event_specs=[
+                (0, "3432", 1073741826),
+                (1, "3500", 1073741826),
+                (2, "3600", 1073741826),
+                (3, "3601", 1073741826),
+                (4, "55", 1073741826),
+            ],
+        )
+        es = extract_event_structures(root, fp_path)[0]
+        assert [f.event_label for f in es.frames] == [
+            '[0] "Refresh": Value Change',
+            '[1] "Font": Value Change',
+            '[2] "Body": Value Change',
+            '[3] "Line": Value Change',
+            '[4] "Cancel": Value Change',
+        ]
+
+    def test_unknown_uid_still_omits_the_control(self, tmp_path):
+        fp_path = _typedef_fp_xml(tmp_path)
+        root = _build_event_xml(
+            "es1", num_frames=1, event_specs=[(0, "9999", 1073741826)]
+        )
+        es = extract_event_structures(root, fp_path)[0]
+        assert es.frames[0].event_label == "[0] Value Change"
+
+
 class TestBorderTunnels:
     def test_all_four_event_tunnel_dco_classes_extracted(self):
         """selTun, both eventDynDCO instances (registration in/out), and

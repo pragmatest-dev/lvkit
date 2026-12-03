@@ -3,6 +3,9 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **A control inside a type definition instance is read whatever its kind** — a Combo Box, tag or radio-button typedef instance now has its label, default, description and tip strip (a Combo Box input showed as `input` with no default).
+- **An event names a typedef-instance control by its own label** — `"Refresh": Value Change` (was `Value Change`).
+- **Verbose describe shows a control's description**; a hidden node terminal is no longer listed in the diagram's terminal hover.
 - **lvnet writes types in LabVIEW's type words and reads them back** — `Boolean`, `Array{I32}`, `Cluster{'x' : I16}`, `Enum{U16, 'Read', 'Write'}`, `Ring{U16, 'Filter'=0}`, `TypeDef{'IEColor.ctl'}`, `Class{'TestCase.lvclass'}`, `UserEventRefnum{'x' : DBL}`, `Waveform{DBL}` (were `TF`, `[I32]`, `Cluster{ x : I16 }`, …); verbose `types :` lists every named type in the VI, constants' included, and terse lists the named types its lines use.
 - **A waveform, timestamp, digital or Dynamic Data control shows its type** — describe, JSON and generated panels write `Waveform{DBL}`, `TimeStamp`, `DigitalWaveform`, `DigitalData`, `DynamicData` (were `MeasureData`).
 - **A cluster default holding a fixed-point field decodes in full** — a fixed-point value reads exactly (`32767.9`) and the fields after it are no longer lost; the type is `FixedPoint{signed, 32, 16}`, generated as `float`.
