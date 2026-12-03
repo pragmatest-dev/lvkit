@@ -1,8 +1,8 @@
 {
   "_about": "LabVIEW's word for a front-panel control's part, by the part's partID (ParsedFPPart.part_id). Every id is named in labview-binary-format.md 'Front panel structure' or by a PART_ID constant of render/front_panel/controls/; an id that is not here reads as 'part <n>'.",
   "parts": {
-    "2": "up arrow",
-    "3": "down arrow",
+    "2": "increment button",
+    "3": "decrement button",
     "9": "frame",
     "10": "readout",
     "11": "string field",

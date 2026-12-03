@@ -278,8 +278,8 @@ class TestNetlistDiffRows:
         # row) at the tree root, their leaves nested one level under it.
         group = [r for r in rows if r.uid == "group:property"]
         assert len(group) == 1
-        # A glyph-less "folder" (not the case/loop "scope" kind).
-        assert group[0].kind == "folder" and group[0].text == "Properties:"
+        # A glyph-less "heading" (not the case/loop "scope" kind).
+        assert group[0].kind == "heading" and group[0].text == "Properties:"
         assert group[0].depth == 0
         prop_rows = [r for r in rows if r.kind == "property"]
         assert len(prop_rows) == 1

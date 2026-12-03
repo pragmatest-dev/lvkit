@@ -836,10 +836,10 @@ const TREE_GLYPH={node:'◻ ', wire:'↔ ', scope:'⬚ ', frame:'', constant:'',
 // container) iff its kind is scope/frame -- the netlist tree is already
 // pruned server-side so every scope/frame row leads to a change somewhere
 // under it. node/wire/constant rows are always LEAVES.
-// 'folder' = a VI-level folder (Connector pane / Properties / Block
-// Diagram) -- a folder like scope/frame (collapsible, renders its children),
+// 'heading' = a VI-level heading (Connector pane / Properties / Block
+// Diagram) -- collapsible like scope/frame (renders its children),
 // but glyph-less (no TREE_GLYPH entry) so it doesn't wear the case/loop ⬚.
-function isFolderRow(row){ return row.kind==='scope' || row.kind==='frame' || row.kind==='folder'; }
+function isHeadingRow(row){ return row.kind==='scope' || row.kind==='frame' || row.kind==='heading'; }
 // Shared row content (number badge / +-~ tag / kind glyph / mono netlist
 // text) -- IDENTICAL for a folder header and a leaf, so switching Flat<->Tree
 // (or folder<->leaf) never drops an annotation (#31 regression this rebuild
@@ -881,7 +881,7 @@ function buildTreeNodes(rows){
 // click, never present at build time, so every change is visible on open.
 function buildTreeDOM(nodes, container){
   nodes.forEach(n=>{
-    const row=n.row, folder=isFolderRow(row);
+    const row=n.row, folder=isHeadingRow(row);
     const {ci, gutter, text}=rowContent(row);
     const wrap=document.createElement('div');
     wrap.className='tnode'+(folder?' folder':' leaf');

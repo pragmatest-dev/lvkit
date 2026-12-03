@@ -49,7 +49,7 @@ def test_two_controls_diff_as_text(
 ) -> None:
     assert _diff(monkeypatch, _BEFORE, _AFTER) == 0
     assert capsys.readouterr().out == (
-        "  Front panel:\n-   ▭ control suiteStatusChanged\n+   ▭ control testStarted\n"
+        "  Front Panel:\n-   ▭ control suiteStatusChanged\n+   ▭ control testStarted\n"
     )
 
 

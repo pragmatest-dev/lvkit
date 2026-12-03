@@ -2779,7 +2779,7 @@ def panel_order(c: ElementChange) -> tuple[float, float, str]:
 
 
 def front_panel_rows(changes: list[ElementChange], depth: int) -> list[NetlistDiffRow]:
-    """The ``Front panel:`` group of the diff tree: its heading and one leaf per
+    """The ``Front Panel:`` group of the diff tree: its heading and one leaf per
     panel-only change, in panel order. Empty when there is none."""
     own = sorted(
         (c for c in changes if _in_front_panel(c) and not _in_block_diagram(c)),
@@ -2791,9 +2791,9 @@ def front_panel_rows(changes: list[ElementChange], depth: int) -> list[NetlistDi
         NetlistDiffRow(
             change=None,
             depth=depth,
-            text="Front panel:",
+            text="Front Panel:",
             uid="group:front_panel",
-            kind="folder",
+            kind="heading",
         )
     ]
     rows.extend(
@@ -3079,8 +3079,8 @@ def _netlist_diff(
         rows: list[NetlistDiffRow] = []
         here = by_path.get(path, [])
         # VI-level authored changes render at the ROOT under their own group
-        # FOLDER ("Connector pane", then "Properties"), LEADING the diagram
-        # changes. The folders are glyph-less ``kind="folder"`` rows (NOT the
+        # HEADING ("Connector pane", then "Properties"), LEADING the diagram
+        # changes. The headings are glyph-less ``kind="heading"`` rows (NOT the
         # ``scope`` structure kind, which would wear the case/loop ⬚ glyph in
         # the viewer). Their location is always None, so they only ever land
         # at ``path == ()``. Each group's leaves keep their own uid
@@ -3105,7 +3105,7 @@ def _netlist_diff(
                         depth=depth,
                         text=f"{gtitle}:",
                         uid=f"group:{gkind}",
-                        kind="folder",
+                        kind="heading",
                     )
                 )
                 for gc in gleaves:
@@ -3174,7 +3174,7 @@ def _netlist_diff(
                     depth=depth,
                     text="Block Diagram:",
                     uid="group:block_diagram",
-                    kind="folder",
+                    kind="heading",
                 )
             )
             content_depth = depth + 1
@@ -3470,8 +3470,9 @@ def _pane_terminal_detail(a: Terminal, b: Terminal) -> str | None:
             )
         )
 
-    if a.default_value != b.default_value:
-        facets.append(default_change(a.default_value, b.default_value))
+    default = default_change(a.default_value, b.default_value)
+    if default is not None:
+        facets.append(default)
 
     if a.index != b.index:
         facets.append(transition(f"slot {a.index}", f"slot {b.index}"))

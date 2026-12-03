@@ -463,7 +463,7 @@ def test_a_moved_control_with_a_terminal_is_in_the_front_panel_only(
     assert change.bounds is None
     assert change.fp_bounds is not None and change.fp_bounds_before is not None
     assert format_diff(ga, gb, na, nb) == (
-        "  Front panel:\n~   ▭ control x: moved (20, 10) -> (60, 10)"
+        "  Front Panel:\n~   ▭ control x: moved (20, 10) -> (60, 10)"
     )
     (entry,) = diff_to_dict(ga, gb, na, nb)["changes"]
     assert entry["pictures"] == ["front-panel"]
@@ -569,6 +569,14 @@ def test_a_ctl_fields_default_changed() -> None:
     assert _lines(cluster("0"), cluster("3")) == [
         ("field", "modified", "Cluster.n", "default 0 → default 3")
     ]
+
+
+def test_a_side_with_no_readable_default_is_not_compared() -> None:
+    """An unread default is unknown, not changed: it is never printed as a value."""
+    a = _panel(_ctrl("5", "x", default_value=None))
+    b = _panel(_ctrl("5", "x", default_value="7"))
+    assert _lines(a, b) == []
+    assert _lines(b, a) == []
 
 
 def test_a_control_whose_default_the_connector_pane_compares_is_not_repeated() -> None:

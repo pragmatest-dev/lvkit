@@ -186,10 +186,10 @@ change list to select.
 ## Front panel
 
 A VI's front panel is compared as well as its block diagram. Its changes are listed under a
-**`Front panel:`** group beside `Connector pane:`, `Properties:` and `Block Diagram:`:
+**`Front Panel:`** group beside `Connector pane:`, `Properties:` and `Block Diagram:`:
 
 ```text
-  Front panel:
+  Front Panel:
 +   ▭ free label "Notes"
 ~   ▭ control Time (min): default 16.0 -> default 15.0; moved (-1740, -1524) -> (-1768, -1652); resized (245, 293) -> (224, 292); slider foreground colour #FF0000 -> #64FF00
 ~   ▭ cluster field Notes:.Session ID: default 'Imaging Session' -> default 'Imaging Session One'; moved (160, 96) -> (160, 92)

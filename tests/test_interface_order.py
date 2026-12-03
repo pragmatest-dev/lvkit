@@ -177,12 +177,18 @@ def test_pane_diff_disposition_change():
 
 
 def test_pane_diff_combines_facets():
-    a = _term("x", index=5, rule=W.RECOMMENDED, default=None, type_name="I32")
+    a = _term("x", index=5, rule=W.RECOMMENDED, default=1, type_name="I32")
     b = _term("x", index=7, rule=W.REQUIRED, default=3, type_name="DBL")
     detail = _pane_terminal_detail(a, b)
     assert detail is not None
     # type, disposition, default, slot -- all four, joined.
     assert "I32 → DBL" in detail
     assert "Recommended → Required" in detail
-    assert "default None → default 3" in detail
+    assert "default 1 → default 3" in detail
     assert "slot 5 → slot 7" in detail
+
+
+def test_pane_diff_does_not_compare_a_default_that_was_not_read():
+    a = _term("x", index=5, rule=W.RECOMMENDED, default=None)
+    b = _term("x", index=5, rule=W.RECOMMENDED, default=3)
+    assert _pane_terminal_detail(a, b) is None

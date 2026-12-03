@@ -24,8 +24,11 @@ def value_disp(value: object) -> str:
     return " ".join(s.split())
 
 
-def default_change(old: object, new: object) -> str:
-    """The detail of a changed default value: ``default <old> → default <new>``."""
+def default_change(old: object, new: object) -> str | None:
+    """The detail of a changed default value: ``default <old> → default <new>``.
+    None when a side has no readable default: that fact is unknown, not changed."""
+    if old is None or new is None or old == new:
+        return None
     return transition(f"default {value_disp(old)}", f"default {value_disp(new)}")
 
 
@@ -33,7 +36,7 @@ def default_fact(a: ParsedFPControl, b: ParsedFPControl) -> str | None:
     """The detail of a changed default value of a control or cluster field, None
     when it did not change. A cluster's default is its fields' (each compared on
     its own), so a control with fields has none of its own."""
-    if a.children or b.children or a.default_value == b.default_value:
+    if a.children or b.children:
         return None
     return default_change(a.default_value, b.default_value)
 
