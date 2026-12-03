@@ -133,19 +133,19 @@ lvkit diff "Convert File Extension (String)__ogtk.vi" "Convert File Extension (P
 -   ○ String constant = '\\.[~\\.]*$'
 ```
 
-When a VI has VI-level changes, the tree reads as three parallel group folders,
+When a VI has VI-level changes, the tree reads as three parallel headings,
 each present only if it has changes: **`Connector pane:`** (terminal
 add/remove/retype), **`Properties:`** (VI Properties settings, ordered to match
 the properties popover), then **`Block Diagram:`** (all the node/wire/constant/
 structure changes). Their leaves indent one level under the header. A pure
-block-diagram diff (no VI-level changes) skips the folders and renders its rows
+block-diagram diff (no VI-level changes) skips the headings and renders its rows
 flush, as before.
 
 `--verbose` doesn't change WHICH changes are reported, or how they're
 nested — it's the exact same containment tree either way. It only adds:
 `kind="connector_pane"` rows for the VI's own connector-pane interface (a
 distinct concern the change map doesn't cover otherwise) — here, the two
-retyped connector-pane terminals under the `Connector pane:` folder LEADING
+retyped connector-pane terminals under the `Connector pane:` heading LEADING
 the tree, since the connector pane is the only kind gated to verbose-only
 (Properties rows, when present, show in both tiers — see
 [Options](#options); VI health is never a diff row at all, in either tier —
@@ -219,7 +219,7 @@ lvkit diff "Convert File Extension (String)__ogtk.vi" "Convert File Extension (P
 
 Prints the diff engine's `ChangeMap` as JSON: `{"changes": [...], "common_nodes":
 N, "frame_pairs": [...], "before": {...}, "after": {...}}` (`before`/`after` name
-and locate the two VIs) — no other top-level keys. `changes` has one entry per added/removed/
+and locate the two VIs), plus `fp_frame_pairs` when the front panel has a tab control (below) — no other top-level keys. `changes` has one entry per added/removed/
 modified node, wire, structure, constant, FP control/indicator (`kind:
 "terminal"`), or VI-level facet (`kind: "property"`/`"connector_pane"` — the
 VI's own Properties/connector-pane interface, rendered as ordinary entries

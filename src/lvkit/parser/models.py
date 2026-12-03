@@ -959,7 +959,7 @@ class ParsedFPPane:
     or Subpanel is read with ``window_offset`` added to its stored position).
     ``origin`` is the pane's scroll offset ``(x, y)``: the saved window shows the
     content shifted by it; ``(0, 0)`` when the file stores none. ``doc_bounds`` is the
-    scroll extent in stored space (``docBounds``), None when absent
+    scroll extent in the pane's content frame (``docBounds``), None when absent
     (``docs/_internal/design/labview-binary-format.md`` "Front panel
     structure"). ``objects`` keep the stored order: the first object is the
     topmost."""

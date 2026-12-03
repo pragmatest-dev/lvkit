@@ -156,7 +156,7 @@
   #list.tree .item{width:max-content;min-width:100%}
   #list.tree .lbl.mono{overflow:visible;text-overflow:clip;white-space:pre}
   #list.tree .lbltxt{flex:0 0 auto}
-  /* Tree view (Phase 4): a REAL nested collapsible tree -- folders (scope/
+  /* Tree view (Phase 4): a REAL nested collapsible tree -- branches (scope/
      frame rows) own a .tchildren container holding their nested children,
      purely for COLLAPSE logic (display:none while collapsed). It carries NO
      visual indent of its own -- indent is a per-row .tindent spacer sized
@@ -175,7 +175,7 @@
          cursor:pointer;opacity:.65;transition:transform .15s;user-select:none}
   .tchev:hover{opacity:1}
   /* A leaf has no chevron to show, but keeps an empty same-width .tchev so
-     its glyph+text lines up with a folder row's at the same depth. */
+     its glyph+text lines up with a branch row's at the same depth. */
   .tchev.leaf{cursor:default;opacity:0}
   .tchev.leaf:hover{opacity:0}
   #list.tree .tnode.collapsed>.item>.tchev{transform:rotate(-90deg)}
@@ -825,8 +825,8 @@ CHANGES.forEach((c,i)=>{ if(c.uid!=null && !(c.uid in UID_TO_CHANGE_I)) UID_TO_C
 // badge, click-to-spotlight), same +/-/~ tag, and the kind ICON leads the line
 // (◻ node / ↔ wire / ⬚ scope) -- node-centric, visually parseable. The text
 // is node-first netlist syntax (instance_line/scope_header from diff.py). Context
-// folder rows (an unchanged case/frame that only contains changes) have no
-// CHANGES entry, so no number -- the ⬚/quoted label reads as the folder.
+// branch rows (an unchanged case/frame that only contains changes) have no
+// CHANGES entry, so no number -- the ⬚/quoted label reads as the branch.
 // constant/terminal/property/health/signature all bake their own glyph into
 // the row text (via _constant_leaf_text/_terminal_leaf_text/
 // _metadata_leaf_text), so their TREE_GLYPH is empty — no double glyph.
@@ -839,13 +839,13 @@ const TREE_GLYPH={node:'◻ ', wire:'↔ ', scope:'⬚ ', frame:'', constant:'',
 // 'heading' = a VI-level heading (Connector pane / Properties / Block
 // Diagram) -- collapsible like scope/frame (renders its children),
 // but glyph-less (no TREE_GLYPH entry) so it doesn't wear the case/loop ⬚.
-function isHeadingRow(row){ return row.kind==='scope' || row.kind==='frame' || row.kind==='heading'; }
+function isBranchRow(row){ return row.kind==='scope' || row.kind==='frame' || row.kind==='heading'; }
 // Shared row content (number badge / +-~ tag / kind glyph / mono netlist
-// text) -- IDENTICAL for a folder header and a leaf, so switching Flat<->Tree
-// (or folder<->leaf) never drops an annotation (#31 regression this rebuild
+// text) -- IDENTICAL for a branch header and a leaf, so switching Flat<->Tree
+// (or branch<->leaf) never drops an annotation (#31 regression this rebuild
 // must not repeat). Split into `gutter` (number + change tag -- ALWAYS the
 // row's first two children, so it renders at the same x for every row
-// regardless of depth/folder-vs-leaf -- #42) and `text` (kind glyph + mono
+// regardless of depth/branch-vs-leaf -- #42) and `text` (kind glyph + mono
 // netlist text, the part that actually indents). Returns the resolved
 // CHANGES index too (or null -- a context row with no live ElementChange,
 // e.g. an unchanged case that only CONTAINS changes).
@@ -875,32 +875,32 @@ function buildTreeNodes(rows){
   });
   return root;
 }
-// Build real nested DOM (folder = header .item + sibling .tchildren holding
+// Build real nested DOM (branch = header .item + sibling .tchildren holding
 // its recursively-built children; leaf = a lone .item) into `container`.
 // Default state is fully expanded -- .collapsed is only ever ADDED by a
 // click, never present at build time, so every change is visible on open.
 function buildTreeDOM(nodes, container){
   nodes.forEach(n=>{
-    const row=n.row, folder=isHeadingRow(row);
+    const row=n.row, branch=isBranchRow(row);
     const {ci, gutter, text}=rowContent(row);
     const wrap=document.createElement('div');
-    wrap.className='tnode'+(folder?' folder':' leaf');
+    wrap.className='tnode'+(branch?' branch':' leaf');
     const header=document.createElement('div');
     // Row layout, left to right: [gutter: num+tag, fixed x] [indent spacer,
-    // depth*13px] [chevron (folder) or same-width blank (leaf)] [glyph+text].
+    // depth*13px] [chevron (branch) or same-width blank (leaf)] [glyph+text].
     // Only the last two shift with depth -- the gutter never moves (#42).
     const indent='<span class="tindent" style="width:'+(row.depth*13)+'px"></span>';
-    const chev=folder ? '<span class="tchev">▾</span>' : '<span class="tchev leaf"></span>';
+    const chev=branch ? '<span class="tchev">▾</span>' : '<span class="tchev leaf"></span>';
     header.innerHTML=gutter+indent+chev+text;
     if(ci!=null){
       header.dataset.i=ci; header.dataset.k=CHANGES[ci].kind; header.dataset.d=CHANGES[ci].change;
     }
-    if(folder){
+    if(branch){
       header.className='item';
       // The CHEVRON toggles the branch; clicking the row itself SELECTS the
-      // change. Doing both on one click made a folder-change unselectable -- each
+      // change. Doing both on one click made a branch-change unselectable -- each
       // click flipped collapse AND the selection together (#26). A pure scope
-      // folder (no change of its own) has nothing to select, so it toggles
+      // branch (no change of its own) has nothing to select, so it toggles
       // anywhere on the row.
       const chevEl=header.querySelector('.tchev');
       if(chevEl) chevEl.onclick=e=>{ e.stopPropagation(); wrap.classList.toggle('collapsed'); };
@@ -915,7 +915,7 @@ function buildTreeDOM(nodes, container){
       if(ci!=null) header.onclick=()=>jump(ci);
     }
     wrap.appendChild(header);
-    if(folder){
+    if(branch){
       const kids=document.createElement('div');
       kids.className='tchildren';
       buildTreeDOM(n.children, kids);
@@ -928,9 +928,9 @@ function renderTreeList(){
   list.innerHTML='';
   buildTreeDOM(buildTreeNodes(NETLIST_TREE), list);
 }
-// Auto-expand every ANCESTOR folder of change `i`'s tree row so a selection
+// Auto-expand every ANCESTOR branch of change `i`'s tree row so a selection
 // made via jump() (prev/next, deep-link, a flat-row click, …) is always
-// visible in Tree mode, never hidden inside a collapsed folder. Walks up
+// visible in Tree mode, never hidden inside a collapsed branch. Walks up
 // real DOM ancestry (.tchildren -> its owning .tnode -> repeat) rather than
 // re-deriving locations, so it is correct regardless of how deep the row is.
 function revealTreeRow(i){
@@ -966,9 +966,9 @@ function setListMode(m){
 document.getElementById('flatViewBtn').onclick=()=>setListMode('flat');
 document.getElementById('treeViewBtn').onclick=()=>setListMode('tree');
 document.getElementById('treeExpandBtn').onclick=()=>
-  list.querySelectorAll('.tnode.folder').forEach(n=>n.classList.remove('collapsed'));
+  list.querySelectorAll('.tnode.branch').forEach(n=>n.classList.remove('collapsed'));
 document.getElementById('treeCollapseBtn').onclick=()=>
-  list.querySelectorAll('.tnode.folder').forEach(n=>n.classList.add('collapsed'));
+  list.querySelectorAll('.tnode.branch').forEach(n=>n.classList.add('collapsed'));
 renderFlatList();
 
 let sel=-1, mode='split';
@@ -1272,7 +1272,7 @@ function jump(i){
   // they draw on TOP of any neighbouring highlights.
   stage.classList.add('has-sel');
   document.querySelectorAll('.item').forEach(n=>n.classList.toggle('sel',+n.dataset.i===i));
-  revealTreeRow(i);                              // auto-expand ancestor folders (Tree mode)
+  revealTreeRow(i);                              // auto-expand ancestor branches (Tree mode)
   Object.values(rects).forEach(r=>r.classList.remove('sel'));
   Object.values(nums).forEach(t=>t.classList.remove('sel'));
   Object.values(ghosts).forEach(g=>{if(!g)return;g.r.classList.remove('sel');if(g.t)g.t.classList.remove('sel');});

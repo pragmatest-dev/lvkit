@@ -197,9 +197,10 @@ the end of `_parse_front_panel`). A Subpanel's parts are read by `parse_fp_parts
 (`parser/fp_parts.py`), the same reader a control's parts go through. describe, JSON and
 lvnet do not show the tree: only the renderer reads it. It holds the SAME `ParsedFPControl` objects as
 `ParsedFrontPanel.controls` (looked up by the fPDCO's uid), so `controls`, `dco_order` and
-everything built on them are unchanged. Positions stay as stored (each object's own
-`bounds`, a pane's `origin`, a splitter's `ratio`); the renderer places the objects from the
-tree. `layout` is None when the heap has no `paneHierarchy`. Format facts:
+everything built on them are unchanged. The parser reads every object of a pane in the pane's
+content frame (a free label, decoration, grouper or Subpanel is stored in that frame minus the
+pane's top-left, which `parser/fp_structure.py` adds; maintainer, 2026-12-02); a pane's `origin`
+and a splitter's `ratio` stay as stored. The renderer places the objects from the tree. `layout` is None when the heap has no `paneHierarchy`. Format facts:
 `docs/_internal/design/labview-binary-format.md` "Front panel structure".
 
 **Drawing a front panel.** `render_vi_front_panel` / `render_ctl_front_panel`
@@ -270,7 +271,7 @@ The output cache keys the picture twice: the slot name (`vi.front-panel.html` be
 
 ### Front panel diff (`src/lvkit/diff/`)
 
-The panel's changes are `ElementChange`s of the VI diff, listed under a "Front panel:" group. A control that is also a block-diagram terminal is correlated once, by the terminal pass of `graph/diff.py`, which hands its pairs in as `preset` and its terminal uids as `terminals_a`/`terminals_b`; the panel pass (`diff/panel.py` `diff_panels`) never matches those controls again and adds the control's panel facts (position, size, colour, default value) to the terminal's change (`ElementChange.fp_uid`, `fp_bounds`, `fp_location_*`, `pictures`). Objects that are not controls (free labels, decorations, groups, tab pages, Subpanels, cluster fields) are correlated by the panel pass itself. A control with a block-diagram terminal has its default value compared by the connector pane (`default_pairs`); every other control's default is a panel fact. `place_panel` (`render/front_panel/geometry.py`) is the one placement pass the picture and the diff both read; a move is read from the object's stored position in its holder, so a window's place or a pane's scroll moves nothing, and a window's size and a pane's scroll are not changes. A `.ctl` diff is the same panel diff alone (`diff/ctl.py`).
+The panel's changes are `ElementChange`s of the VI diff, listed under a "Front panel:" group. A control that is also a block-diagram terminal is correlated once, by the terminal pass of `graph/diff.py`, which hands its pairs in as `preset` and its terminal uids as `terminals_a`/`terminals_b`; the panel pass (`diff/panel.py` `diff_panels`) never matches those controls again and adds the control's panel facts (position, size, colour, default value) to the terminal's change (`ElementChange.fp_uid`, `fp_bounds`, `fp_location_*`, `pictures`). Objects that are not controls (free labels, decorations, groups, tab pages, Subpanels, cluster fields) are correlated by the panel pass itself. A control with a block-diagram terminal has its default value compared by the connector pane (`default_pairs`); every other control's default is a panel fact. `place_panel` (`render/front_panel/geometry.py`) is the one placement pass the picture and the diff both read; a move is read from the object's position in its holder in the pane's content frame, so a window's place or a pane's scroll moves nothing, and a window's size and a pane's scroll are not changes. A `.ctl` diff is the same panel diff alone (`diff/ctl.py`).
 
 Files: `panel.py` (the comparison), `panel_fields.py` (cluster fields), `panel_pages.py` (tab pages), `panel_colours.py` (part colours; part names from `data/fp_part_names.json`), `text.py` (the wording of a transition, a default, a type), `correlate.py` (`correlate_by_keys`, shared with `graph/diff.py`), `ctl.py`. `graph/diff.py` still holds the block-diagram diff and the change types; it moves into this package later (the parked decomposition below).
 

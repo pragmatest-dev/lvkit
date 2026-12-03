@@ -80,7 +80,7 @@ class PanelChange:
     """One change on a front panel. ``uid`` is unique among a diff's changes
     (``fp:`` and the panel uids); ``fp_uid`` is the object's own uid on the side
     the change points at. ``bounds`` / ``bounds_before`` are the object's rect in
-    window coordinates (the panel picture's), after and before; a cluster field
+    the pane's content frame (the panel picture's), after and before; a cluster field
     carries its control's. ``location_after`` / ``location_before`` are the tab
     pages the object is inside, outermost first."""
 
