@@ -262,6 +262,8 @@ FIELD_RULES: dict[_Key, FieldRule] = {
             (LVType, "fields"),
             (LVType, "values"),
             (LVType, "dimensions"),
+            (LVType, "dimension_sizes"),
+            (LVType, "fixed_point"),
             (LVType, "element_type"),
             (LVType, "server_class"),
             (LVType, "measure_flavor"),

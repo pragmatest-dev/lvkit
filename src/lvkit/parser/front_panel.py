@@ -49,6 +49,8 @@ def _lvtype_to_parsed(lv_type: LVType) -> ParsedType:
             _lvtype_to_parsed(lv_type.value_type) if lv_type.value_type else None
         ),
         dimensions=lv_type.dimensions,
+        dimension_sizes=lv_type.dimension_sizes,
+        fixed_point=lv_type.fixed_point,
         measure_flavor=lv_type.measure_flavor,
         user_event_name=lv_type.user_event_name,
         event_rows=lv_type.event_rows,

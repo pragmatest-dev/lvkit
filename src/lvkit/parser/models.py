@@ -16,6 +16,7 @@ from ..models import (
     DisableStructureKind,
     EventFrame,
     EventRegRow,
+    FixedPointFormat,
     LVType,
     PaneSlot,
     ServerClass,
@@ -65,6 +66,9 @@ class ParsedType:
     element_type: ParsedType | None = None  # Array element type (recursive)
     value_type: ParsedType | None = None  # Map value type (recursive)
     dimensions: int | None = None  # Array dimension count
+    # Array size per dimension (None: variable)
+    dimension_sizes: tuple[int | None, ...] | None = None
+    fixed_point: FixedPointFormat | None = None  # FixedPoint: its format
     measure_flavor: str | None = None  # MeasureData flavor (waveform/digital data)
     user_event_name: str | None = None  # User Event refnum: its data type label
     event_rows: tuple[EventRegRow, ...] | None = None  # Event Registration rows

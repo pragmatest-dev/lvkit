@@ -248,7 +248,7 @@ def test_express_vi_instances_load_with_their_own_pane() -> None:
     )
     assert lines[entry + 1 : entry + 3] == [
         "      in   Array             : [DBL]",
-        "      out  Dynamic Data Type : MeasureData",
+        "      out  Dynamic Data Type : DynamicData",
     ]
     assert "Instance:" not in text
 

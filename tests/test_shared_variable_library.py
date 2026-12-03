@@ -188,7 +188,7 @@ def test_lvnet_names_the_library_and_lists_it_under_uses() -> None:
     assert "shared-variable Value_1033 : SV Sample.lvlib::Value : write" in text
     assert "shared-variable Value_1112 : SV Sample.lvlib::Value : read" in text
     assert "shared-variable Value_977 : SV Sample.lvlib::Value : read" in text
-    assert "out  timestamp           : MeasureData" in text
+    assert "out  timestamp           : TimeStamp" in text
 
 
 def _assert_strict_round_trip(text: str, module: NetlistModule) -> None:

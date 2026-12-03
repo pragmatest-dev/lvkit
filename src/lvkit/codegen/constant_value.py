@@ -25,6 +25,8 @@ from lvkit.lv_type_codes import (
 )
 from lvkit.measure_data import measure_data_value_type
 from lvkit.models import (
+    ComplexValue,
+    EmptyArray,
     LVType,
     LVTypeKind,
     UndecodedPicture,
@@ -107,14 +109,25 @@ def constant_value_expression(
         return _collection(ctx, lv_type, value, where)
     if underlying in ("Set", "Map"):
         raise ConversionGap(_not_read(where, lv_type))
+    if lv_type.fixed_point is not None and not lv_type.fixed_point.fits_float:
+        fixed = lv_type.fixed_point
+        raise ConversionGap(
+            f"{where[0].upper()}{where[1:]} is a fixed-point number of "
+            f"{fixed.word_bits} bits, which a Python float does not hold exactly"
+        )
+    if isinstance(value, ComplexValue):
+        return (
+            f"complex({ctx.scalar_constant_expression(_DOUBLE, value.real)}, "
+            f"{ctx.scalar_constant_expression(_DOUBLE, value.imag)})"
+        )
     if (
         lv_type.kind in (LVTypeKind.ENUM, LVTypeKind.RING)
         or underlying in _SCALAR_TYPES
         or is_numeric_type_name(underlying)
     ):
-        if not isinstance(value, str):
+        if not isinstance(value, (str, ComplexValue)):
             raise ConversionGap(_not_read(where, lv_type))
-        return ctx.scalar_constant_expression(lv_type, value)
+        return ctx.scalar_constant_expression(lv_type, str(value))
     raise ConversionGap(
         f"{where[0].upper()}{where[1:]} is a {underlying or lv_type.kind.value} "
         "value, which lvkit cannot write as Python yet"
@@ -384,7 +397,10 @@ def _array(
     value: object,
     where: str,
 ) -> str:
-    """An array as a list, one nested list per dimension."""
+    """An array as a list, one nested list per dimension (an empty
+    multi-dimensional array is ``[]``: a Python list has no shape)."""
+    if isinstance(value, EmptyArray):
+        return "[]"
     if not isinstance(value, list):
         raise ConversionGap(f"The value of {where} (an array) was not read from the VI")
     if dimensions > 1:

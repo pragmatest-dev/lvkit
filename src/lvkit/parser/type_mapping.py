@@ -22,10 +22,12 @@ from ..models import (
     ServerClass,
 )
 from .constants import CORRUPT_STUB_FORMAT
+from .fixed_point import FIXED_POINT_TYPE_NAME, fixed_point_type
 from .flags import CONPANE_FLAG_DYNAMIC_DISPATCH, CONPANE_FLAG_OUTPUT
 from .heap_types import HeapTypes, decode_heap_types, heap_sidecar_path
 from .naming import build_qualified_name, build_relative_path
 from .pane_thrall import thrall_sources
+from .td_pool import dimension_size
 from .utils import clean_labview_string
 from .xml_trees import parsed_xml
 
@@ -387,7 +389,8 @@ def parse_vctp_types(xml_path: Path | str) -> dict[int, LVType]:
             # otherwise the element type is dropped and it renders/typechecks as
             # unknown instead of an array.
             element_type = None
-            dims = len(td.findall("Dimension"))
+            dimension_elements = td.findall("Dimension")
+            dims = len(dimension_elements)
             for nested in td.findall("TypeDesc"):
                 nested_type_id = nested.get("TypeID")
                 if nested_type_id:
@@ -398,7 +401,18 @@ def parse_vctp_types(xml_path: Path | str) -> dict[int, LVType]:
                 kind=LVTypeKind.ARRAY,
                 underlying_type=type_name,
                 element_type=element_type,
-                dimensions=dims if dims > 0 else 1,
+                dimensions=dims or None,
+                dimension_sizes=(
+                    tuple(
+                        dimension_size(
+                            int(dim.get("Flags", "0"), 16),
+                            int(dim.get("FixedSize", "0"), 16),
+                        )
+                        for dim in dimension_elements
+                    )
+                    if dims
+                    else None
+                ),
             )
 
         elif type_name == "TypeDef":
@@ -549,6 +563,14 @@ def parse_vctp_types(xml_path: Path | str) -> dict[int, LVType]:
                 measure_flavor=td.get("Flavor"),
             )
 
+        elif type_name == FIXED_POINT_TYPE_NAME and _has_fixed_point_attributes(td):
+            lv_type = fixed_point_type(
+                encoding=int(td.get("DataEncoding", "")),
+                word_bits=int(td.get("Field1E", "")),
+                integer_bits_stored=int(td.get("Field20", "")),
+                minimum_sign=_whole_number(td.find("Range"), "Prop1"),
+            )
+
         else:
             # Primitive type
             lv_type = LVType(
@@ -587,6 +609,21 @@ def parse_vctp_types(xml_path: Path | str) -> dict[int, LVType]:
         resolve_type(fid)
 
     return resolved
+
+
+def _whole_number(element: ET.Element | None, attribute: str) -> int | None:
+    """The whole number ``element`` has as ``attribute``, else None."""
+    text = element.get(attribute, "") if element is not None else ""
+    return int(text) if text.lstrip("-").isdecimal() else None
+
+
+def _has_fixed_point_attributes(td: ET.Element) -> bool:
+    """Whether a fixed-point descriptor states its encoding, word length and
+    integer word length."""
+    return all(
+        _whole_number(td, name) is not None
+        for name in ("DataEncoding", "Field1E", "Field20")
+    )
 
 
 def _get_kind(type_name: str) -> LVTypeKind:
