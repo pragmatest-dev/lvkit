@@ -332,8 +332,8 @@ _PANEL_LINK_JS = """
 """
 
 
-def _panel_viewer(tmp_path: Path, script: str) -> Path:
-    paths = write_panel_versions(tmp_path)
+def _panel_viewer(tmp_path: Path, script: str, hidden_b: bool = False) -> Path:
+    paths = write_panel_versions(tmp_path, hidden_b)
     body = diff_vi_files(*paths, fmt="html", warm_index=False)
     assert body is not None
     page = tmp_path / "panel.html"
@@ -443,6 +443,66 @@ def test_fit_on_the_front_panel_frames_the_window_or_every_object(
         )
     assert out["offAgain"]["viewBox"] == out["off"]["viewBox"]
     assert out["bdZoom"] == 1
+
+
+# ── A change on an object that starts hidden ─────────────────────────────────
+
+_HIDDEN_CHANGE_JS = """
+(function(){
+  const i=CHANGES.findIndex(c=>c.fp_uid==='50');
+  window.lvShowPicture('front-panel');
+  const svg=SECOND.afterPane.querySelector('svg');
+  const shown=el=>!!el && getComputedStyle(el).display!=='none';
+  const on=()=>svg.classList.contains('lv-show-hidden');
+  const row=document.querySelector('#list .item[data-i="'+i+'"] .detail');
+  const out={row:row.getAttribute('title'), off:shown(SECOND.rects[i]),
+             hiddenOn:on()};
+  jump(i);
+  out.on=shown(SECOND.rects[i]); out.hiddenAfter=on();
+  lvkitReport(out);
+})();
+"""
+
+# The view made far wider than the panel, so a width fit alone would draw the
+# panel several times its true size.
+_WIDE_VIEW_JUMP_JS = """
+(function(){
+  // No frames are drawn here: run frame callbacks on timers so the glide ends.
+  window.requestAnimationFrame=cb=>setTimeout(()=>cb(performance.now()), 16);
+  stage.style.minWidth='6000px';
+  window.lvShowPicture('front-panel');
+  const z0=zoom;
+  jump(CHANGES.findIndex(c=>c.fp_uid==='30'));
+  (function settled(){   // the jump glides to its zoom; read it at the end
+    if(glideRAF) return requestAnimationFrame(settled);
+    const v=scrollTargets()[0], r=panelFitRect();
+    const W=v.clientWidth-2*PADPANE, H=v.clientHeight-2*PADPANE;
+    lvkitReport({scale:fitScale()*zoom, widthFit:fitScale(), moved:zoom!==z0,
+                 picture:CUR.name,
+                 windowScale:Math.min(W/(r[2]-r[0]), H/(r[3]-r[1]))});
+  })();
+})();
+"""
+
+
+def test_a_hidden_objects_change_shows_with_show_hidden(tmp_path: Path) -> None:
+    """``b`` starts hidden: its row says so, its highlight is not drawn until Show
+    hidden is on, and opening its change turns Show hidden on."""
+    out = _run(_panel_viewer(tmp_path, _HIDDEN_CHANGE_JS, hidden_b=True))
+    assert "b (hidden)" in out["row"]
+    assert (out["hiddenOn"], out["off"]) == (False, False)
+    assert (out["hiddenAfter"], out["on"]) == (True, True)
+
+
+def test_opening_a_panel_change_keeps_the_panel_at_its_window_size(
+    tmp_path: Path,
+) -> None:
+    """A jump never draws the panel larger than its true size, or than the scale
+    that frames its window when that is larger."""
+    out = _run(_panel_viewer(tmp_path, _WIDE_VIEW_JUMP_JS))
+    assert out["picture"] == "front-panel" and out["moved"]
+    assert out["widthFit"] > 2
+    assert out["scale"] <= max(1.0, out["windowScale"]) + 1e-6
 
 
 # ── Two saves whose windows differ ───────────────────────────────────────────

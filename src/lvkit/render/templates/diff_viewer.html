@@ -269,6 +269,8 @@
      border/outline always shows (stroke-opacity:1 below), but the translucent
      region wash only appears once a change is picked (see .hl.sel further down). */
   .hl{pointer-events:none;fill-opacity:0;stroke-opacity:1;transition:fill-opacity .2s,stroke-opacity .2s}
+  /* A panel object that starts hidden: its highlight shows with it (Show hidden). */
+  svg:not(.lv-show-hidden) .fp-hidden{display:none}
   .hl.node.added{fill:var(--add);stroke:var(--add);stroke-width:2}
   .hl.node.removed{fill:var(--del);stroke:var(--del);stroke-width:2}
   .hl.node.modified{fill:var(--mod);stroke:var(--mod);stroke-width:2}
@@ -699,6 +701,14 @@ CHANGES.forEach((c,i)=>{
   // to full strength when the reviewer navigates to its frame. The owning
   // selector's aggregate "changed" dot (decorateMenus()) marks it too.
 });
+// A highlight of an object that starts hidden shows only with Show hidden on,
+// as the object itself does (CSS: svg:not(.lv-show-hidden) .fp-hidden).
+if(isFp()) CHANGES.forEach((c,i)=>{
+  if(!c.fp_uid || !inPicture(c)) return;
+  const own=[rects[i], nums[i]], ghost=ghosts[i] ? [ghosts[i].r, ghosts[i].t] : [];
+  own.forEach(el=>{ if(el && hiddenInPane(el.closest('.pane'), c)) el.classList.add('fp-hidden'); });
+  ghost.forEach(el=>{ if(el && hiddenInPane(beforePane, c)) el.classList.add('fp-hidden'); });
+});
 }
 drawHighlights();
 
@@ -742,6 +752,18 @@ function hlKind(c){
   return (c.pictures||['block-diagram']).includes('block-diagram')
     ? c.kind : 'fp-'+c.kind.replace(/_/g,'-');
 }
+// Whether a panel change's object starts hidden in a pane of the panel picture
+// (inside a ``.lv-hidden`` group of that pane's svg).
+function hiddenInPane(pane, c){
+  const el=pane && c.fp_uid && pane.querySelector('[data-fp-uid="'+c.fp_uid+'"]');
+  return !!(el && el.closest('.lv-hidden'));
+}
+// ... in the pane its change is shown in (the after save, the before save for a
+// removed object).
+function hiddenOnPanel(c){
+  const P=panelPictures()[0]; if(!P) return false;
+  return hiddenInPane(c.change==='removed' ? P.beforePane : P.afterPane, c);
+}
 // Which picture(s) a change is in: BD (Block Diagram) and/or FP (Front Panel). Shown
 // only when the diff has both pictures; the title spells the pictures' names.
 function picTag(c){
@@ -775,7 +797,11 @@ function changeRowHtml(i){
   // its old->new kind: show it after the name (a tunnel's name is what it
   // carries, e.g. "error in: tunnel → shift register").
   const named = c.detail ? (c.label ? c.label+': '+c.detail : c.detail) : c.label;
+  // A panel object is named first, and says when it starts hidden (its picture
+  // shows it only with Show hidden on).
+  const panelName = c.fp_uid && hiddenOnPanel(c) ? c.label+' (hidden)' : c.label;
   const sub = c.kind==='tunnel' ? named
+    : c.fp_uid ? (c.detail ? panelName+': '+c.detail : panelName)
     : c.element ? (c.detail||c.label) : (LABEL_IS_TYPE[c.kind] ? c.detail : named);
   const detail = sub
     ? '<div class="detail" title="'+esc(sub)+'">'+esc(trunc(sub, 32))+'</div>' : '';
@@ -1101,8 +1127,13 @@ function focus(i){
   // a tiny node shows enlarged WITH surroundings. Uses the SAME global zoom, so
   // manual +/- and per-change focus share one scale.
   const ctx=Math.max((x2-x1)+2*pad, (y2-y1)+2*pad, 340);
-  const S=Math.min(stageW, stageH)*0.85/ctx;   // desired css px per user px
-  const Z=Math.max(1, Math.min(S/fitScale(), 8));   // TARGET zoom level
+  let S=Math.min(stageW, stageH)*0.85/ctx;     // desired css px per user px
+  // The Front Panel is shown as LabVIEW draws it: never larger than its true
+  // size, or than the scale that frames its window when that is larger.
+  const win=isFp() ? panelFitRect() : null;
+  if(win) S=Math.min(S, Math.max(1, frameScale(win)));
+  const Z=win ? Math.max(zMin(), Math.min(S/fitScale(), 8))
+            : Math.max(1, Math.min(S/fitScale(), 8));   // TARGET zoom level
 
   // Capture the START state (current zoom + each linked target's own scroll)
   // BEFORE we disturb anything. `hw`/`hh` are the constant viewport half-extents
@@ -1327,11 +1358,15 @@ function panelFitRect(){
   return [Math.min(...rs.map(r=>r[0])), Math.min(...rs.map(r=>r[1])),
           Math.max(...rs.map(r=>r[2])), Math.max(...rs.map(r=>r[3]))];
 }
+// The css px per user px at which rectangle r just fits the view.
+function frameScale(r){
+  const vp=scrollTargets()[0], w=(r[2]-r[0])||1, h=(r[3]-r[1])||1;
+  return Math.min((vp.clientWidth-2*PADPANE)/w,(vp.clientHeight-2*PADPANE)/h);
+}
 function fitFrame(r){
   const u=vbUnion(), vp=scrollTargets()[0];
   const w=(r[2]-r[0])||1, h=(r[3]-r[1])||1;
-  const sc=Math.min((vp.clientWidth-2*PADPANE)/w,(vp.clientHeight-2*PADPANE)/h);
-  setZoom(sc/fitScale());
+  setZoom(frameScale(r)/fitScale());
   const k=fitScale()*zoom;
   const left=(r[0]-u.minX)*k-Math.max(0,(vp.clientWidth-2*PADPANE-w*k)/2);
   const top=(r[1]-u.minY)*k-Math.max(0,(vp.clientHeight-2*PADPANE-h*k)/2);

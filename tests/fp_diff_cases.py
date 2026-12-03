@@ -5,7 +5,8 @@ The panel holds a numeric control ``x`` (uid 30) with a terminal on the block
 diagram, a tab control (uid 100) with pages ``Page 0`` and ``Page 1``, and a
 control ``a`` (uid 40) on page 0 and ``b`` (uid 50) on page 1. The after
 version retypes ``x`` and moves it (one change in both pictures), and moves
-``b`` (a panel change on the tab page that is not shown)."""
+``b`` (a panel change on the tab page that is not shown). With ``hidden_b``,
+``b`` starts hidden in both versions."""
 
 from __future__ import annotations
 
@@ -19,12 +20,17 @@ B_BEFORE = "(60, 40, 80, 140)"
 B_AFTER = "(100, 40, 120, 140)"
 
 
-def _control(uid: int, label: str, type_id: int, bounds: str) -> str:
+def _control(
+    uid: int, label: str, type_id: int, bounds: str, hidden: bool = False
+) -> str:
+    # objFlags 0x8 on the ddo: the control starts hidden.
+    flags = f"<objFlags>{0x8 if hidden else 0}</objFlags>"
     return (
         f'<SL__arrayElement class="fPDCO" uid="{uid}">'
         "<objFlags>0</objFlags>"
         f"<typeDesc>TypeID({type_id})</typeDesc>"
-        f'<ddo class="stdNum" uid="{uid}1"><typeDesc>TypeID({type_id})</typeDesc>'
+        f'<ddo class="stdNum" uid="{uid}1">{flags}'
+        f"<typeDesc>TypeID({type_id})</typeDesc>"
         f"<bounds>{bounds}</bounds><partsList>"
         f'<SL__arrayElement class="label" uid="{uid}2"><textRec class="textHair">'
         f'<text>"{label}"</text></textRec></SL__arrayElement>'
@@ -61,14 +67,16 @@ def _tab(uid: int, pages: list[str]) -> str:
     )
 
 
-def _panel_xml(x: tuple[int, str, int, str], b_bounds: str) -> str:
+def _panel_xml(
+    x: tuple[int, str, int, str], b_bounds: str, hidden_b: bool = False
+) -> str:
     objects = [
         _control(*x),
         _tab(
             100,
             [
                 _control(40, "a", I32, "(10, 10, 30, 110)"),
-                _control(50, "b", I32, b_bounds),
+                _control(50, "b", I32, b_bounds, hidden_b),
             ],
         ),
     ]
@@ -91,7 +99,9 @@ def _terminal(uid: int, fp_uid: int, left: int) -> str:
     )
 
 
-def write_panel_versions(folder: Path) -> tuple[Path, Path]:
+def write_panel_versions(
+    folder: Path, hidden_b: bool = False
+) -> tuple[Path, Path]:
     """Write the before and after VIs (block diagram, front panel and types);
     returns the two block-diagram paths."""
     paths = []
@@ -111,7 +121,9 @@ def write_panel_versions(folder: Path) -> tuple[Path, Path]:
             ),
             encoding="utf-8",
         )
-        (root / "Panel_FPHb.xml").write_text(_panel_xml(x, b), encoding="utf-8")
+        (root / "Panel_FPHb.xml").write_text(
+            _panel_xml(x, b, hidden_b), encoding="utf-8"
+        )
         bd = root / "Panel_BDHb.xml"
         bd.write_text(
             root_diagram(
