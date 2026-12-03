@@ -302,5 +302,12 @@ def test_kill_service_call_records_the_instances_saved_settings() -> None:
     ]
     (call,) = calls
     # Time Target, Reset, Auto Reset, error in, Set Start Time: the controls of the
-    # instance by connector-pane slot; only Time Target and Auto Reset save a value.
-    assert call.instance_defaults == {0: "5.0", 2: None, 3: "True", 5: None, 8: None}
+    # instance by connector-pane slot; only Time Target and Auto Reset save a value,
+    # the others hold their type's default.
+    assert call.instance_defaults == {
+        0: "5.0",
+        2: "False",
+        3: "True",
+        5: "{'status': False, 'code': 0, 'source': ''}",
+        8: "0.0",
+    }

@@ -928,11 +928,14 @@ class ConnectorPaneTerminal:
     type: str  # FAITHFUL LabVIEW type label, not a Python annotation
     direction: str  # "input" | "output"
     index: int | None  # connector-pane slot index (None if unassigned)
-    # lvnet §5's tri-state (+ unknown) connector requirement -- the LOSSLESS
-    # replacement for the old ``is_required: bool`` (kept below as a derived
-    # property so existing bool consumers keep working unchanged).
+    # lvnet §5's tri-state (+ unknown) connector requirement; ``is_required``
+    # below derives a bool from it.
     wiring_requirement: WiringRequirement
-    default: ScalarValue  # terminal default value, None when it has none
+    # The saved default value; None when it has none, when it equals the data
+    # type's default (``default_is_type_default``: not written) or when lvkit does
+    # not read it.
+    default: ScalarValue
+    default_is_type_default: bool = False
     # Mirrors ``NetlistTerminalBinding.lv_type`` -- see there.
     lv_type: LVType | None = None
     # The front-panel caption (None when unset) and whether it is shown. The

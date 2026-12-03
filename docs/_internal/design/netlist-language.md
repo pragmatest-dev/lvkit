@@ -288,8 +288,9 @@ in   GUID        : String           default ""                            # UNWI
 - **Terse shortens a default-valued constant of a named cluster type (#273).** A
   constant (inline, or a labeled `constant` line) whose type is a named cluster or
   type definition and whose every field holds its type's default (a scalar zero or
-  `False`, an empty string, an empty array, the empty path `Path("/")`, each field of
-  a nested cluster likewise) is written `(default <Type>)` in terse, the same drive
+  `False`, an enum or ring at its first item, an empty string, an empty array, the
+  empty path `Path("/")`, the empty Variant, Not a Refnum, each field of a nested
+  cluster likewise) is written `(default <Type>)` in terse, the same drive
   form as above, instead of every field's value (a class's private data, one line of
   thousands of characters). Verbose and JSON keep the full value. The terse text
   reads back to the same graph: where only a wire or a constant can stand (an input
@@ -379,7 +380,9 @@ no value, in parentheses (`default (rest)`, `default (append)`,
 `default (application of the calling VI)`, `default (generic VI reference)`). An Index
 Array input that repeats shows what the code does for it: `default (previous index + 1)`
 in a later set, `default (entire row or column)` in a later dimension. A call of a
-project VI shows the callee's saved value, the same value its `uses :` entry shows. The
+project VI shows the callee's saved value, the same value its `uses :` entry shows; the
+entry leaves a type's default out (as describe does), and the call line writes it
+(`default 0`), as every unwired input with a literal default does. The
 bare `default` stands when nothing records one, as for an error cluster (its default is
 no error). A value is shown only when it is a value of the input's type at that call: a
 Boolean on a Boolean input, a number on a numeric, enum or ring input, a string on a

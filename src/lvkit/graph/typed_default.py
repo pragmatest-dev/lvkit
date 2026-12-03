@@ -24,8 +24,9 @@ from ..lv_type_codes import (
 from ..models import LVType, LVTypeKind, ScalarValue, VariantData, unique_names
 from ..path_value import is_path_text
 from ..terminal_default import DefaultData
-from .type_default_value import DEFAULT_PATH_TEXT
 
+# A Path control's default: the absolute path with no component.
+DEFAULT_PATH_TEXT = 'Path("/")'
 _EMPTY_VARIANT_TEXT = "Variant()"
 _EMPTY_PICTURE_TEXT = "None"
 

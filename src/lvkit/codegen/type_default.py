@@ -130,8 +130,8 @@ def _saved_composite_default(
 ) -> ast.expr | None:
     """A cluster or array control's saved value, written from its decoded parts
     (``Terminal.default_structured``) the way a cluster or array constant of its
-    type is; None when the control saves none or holds a class. A saved value that
-    cannot be written is a ``ConversionGap``."""
+    type is; None when the control saves none, saves its type's default or holds a
+    class. A saved value that cannot be written is a ``ConversionGap``."""
     lv_type = control.lv_type
     default = control.default_value
     if (
@@ -141,6 +141,7 @@ def _saved_composite_default(
         or control.default_structured is None
         or control.unwritable is not None
         or holds_class(lv_type)
+        or control.default_is_type_default
     ):
         return None
     constant = Constant(

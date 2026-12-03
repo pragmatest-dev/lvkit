@@ -72,6 +72,15 @@ Case Structure (2 frames)
   terminal's **connection requirement**, not its type — the type is the `str`
   before it. The connector-pane rule prints as `required`, `recommended`, or
   `optional`; `unknown` means the VI doesn't record one for that terminal.
+- A control's saved default value is written ` = <value>` after its type only
+  when it differs from the type's default (0, `False`, the empty string or array,
+  a cluster of defaults, no error): a control that holds its type's default
+  prints no default, as a connector-pane line of [`lvnet`](netlist.md) writes
+  `default <value>` only for a default that is not the type's. A control that holds a refnum or a class, alone
+  or in a cluster or array, has no literal value and prints none. In `--format
+  json` a terminal's `default` is `null` for all three, and
+  `default_is_type_default` tells them apart: `true` when the default is the
+  type's, `false` when there is none or lvkit cannot read it.
 - `[prim N]` after an operation (e.g. `Match Pattern [prim 1535]`) is the
   primitive's `primResID`, LabVIEW's internal ID for that built-in node.
 - A For or While Loop ends with a `Tunnels:` list, inputs first: each

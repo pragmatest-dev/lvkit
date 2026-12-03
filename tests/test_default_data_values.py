@@ -32,7 +32,7 @@ from tests.structure_diagrams import (
 )
 
 BOOL, I32, STR, U32, DBL, ARRAY, REFNUM, EXT, CLUSTER, I8 = range(10)
-PATH, VARIANT, CLASS_REFNUM, VISA_REFNUM = range(10, 14)
+PATH, VARIANT, CLASS_REFNUM, VISA_REFNUM, REFNUM_CLUSTER, ENUM = range(10, 16)
 TYPES = [
     '<TypeDesc Type="Boolean" />',
     '<TypeDesc Type="NumInt32" />',
@@ -52,6 +52,10 @@ TYPES = [
     '<TypeDesc Type="Refnum" RefType="UDClassInst"><Item Text="C.lvclass" />'
     "</TypeDesc>",
     '<TypeDesc Type="Refnum" RefType="VisaRef" />',
+    '<TypeDesc Type="Cluster"><TypeDesc TypeID="6" /><TypeDesc TypeID="6" />'
+    "</TypeDesc>",
+    '<TypeDesc Type="UnitUInt16"><EnumLabel>first</EnumLabel>'
+    "<EnumLabel>second</EnumLabel></TypeDesc>",
 ]
 
 SHIFT = 2

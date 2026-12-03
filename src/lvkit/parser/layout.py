@@ -35,7 +35,13 @@ from ..vi_files import is_vi_file
 from .border_dco import BORDER_DCO_KIND, GEOMETRY_ONLY_CLASSES, border_dco
 from .extfunc_bounds import extfunc_mirrored_bounds
 from .image_resources import carve_png, decode_picc_points, resources_for_heap
-from .utils import extract_caption, extract_label_strict, heap_origin, saved_version
+from .utils import (
+    FP_HIDDEN,
+    extract_caption,
+    extract_label_strict,
+    heap_origin,
+    saved_version,
+)
 from .xml_trees import parsed_xml
 
 Point = tuple[float, float]
@@ -513,7 +519,6 @@ _ARRAY_SCROLLBAR_PART_ID = 39
 # no index box / scrollbar in the real screenshot, and every one without it
 # does.
 _ARRAY_INDEX_PART_ID = 8002
-_HIDDEN_FLAG_BIT = 0x8
 
 
 def _part_hidden(part: ET.Element) -> bool:
@@ -522,7 +527,7 @@ def _part_hidden(part: ET.Element) -> bool:
         flags = int(part.findtext("objFlags") or "0")
     except ValueError:
         return False
-    return bool(flags & _HIDDEN_FLAG_BIT)
+    return bool(flags & FP_HIDDEN)
 
 
 def _array_chrome_rects(

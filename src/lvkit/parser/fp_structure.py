@@ -1,10 +1,14 @@
 """The front panel's object tree: panes, splitters, tab pages, groupers, free
 labels and decorations, read from the panel heap's ``paneHierarchy``.
 
-Every position stays as stored; placing an object in the window is the
-renderer's job. The tree holds the SAME ``ParsedFPControl`` objects the flat
-``ParsedFrontPanel.controls`` list holds (looked up by the fPDCO's uid), so one
-control is one object however it is reached. Format facts:
+Every object of a pane is read in the pane's content frame: a control is stored
+in it, and a free label, decoration, grouper or Subpanel is stored in it minus
+the pane's top-left (``ParsedFPPane.window_offset``), which is added at read. A
+grouper's children (LabVIEW 9.0 and later) are stored relative to it and follow
+it. Placing the content in the window is the renderer's job. The tree holds the
+SAME ``ParsedFPControl`` objects the flat ``ParsedFrontPanel.controls`` list
+holds (looked up by the fPDCO's uid), so one control is one object however it is
+reached. Format facts:
 ``docs/_internal/design/labview-binary-format.md`` "Front panel structure".
 """
 
@@ -15,6 +19,7 @@ import xml.etree.ElementTree as ET
 from collections.abc import Sequence
 
 from ..text_encoding import decode_labview_text
+from .flags import starts_hidden
 from .fp_fonts import font_of_run, read_font_run
 from .fp_parts import parse_fp_parts_list
 from .layout import cluster_shape
@@ -29,9 +34,10 @@ from .models import (
     ParsedFPSplitter,
     ParsedFPSubPanel,
     ParsedFPTabPage,
+    children_origin,
+    moved_bounds,
 )
 from .utils import (
-    HIDDEN_FLAG,
     clean_labview_string,
     decode_xml_entities_to_bytes,
     heap_color,
@@ -56,6 +62,7 @@ def read_panel_layout(
     root: ET.Element,
     controls_by_uid: dict[str, ParsedFPControl],
     fonts: Sequence[ParsedFPFont] = (),
+    container_local: bool = True,
 ) -> tuple[ParsedFPPane | ParsedFPSplitter | None, list[str]]:
     """The panel's object tree (None when the heap has no ``paneHierarchy`` or
     one that cannot be read) and what lvkit could not read in it, each a phrase
@@ -65,12 +72,15 @@ def read_panel_layout(
     controls the flat parse produced, keyed by fPDCO uid. An fPDCO with no
     control there is left out. A tab control reached in an object list gets
     its ``tab_pages`` and ``tab_selected`` set. ``fonts`` is the VI's font table,
-    which resolves a free label's font.
+    which resolves a free label's font. ``container_local`` is whether a
+    container's children are stored relative to it
+    (``models.children_in_container_space``); when they are not, the pane's
+    top-left is added to a non-control child as to a pane-level one.
     """
     hierarchy = root.find("root/paneHierarchy")
     if hierarchy is None:
         return None, []
-    reader = _ObjectReader(controls_by_uid, fonts)
+    reader = _ObjectReader(controls_by_uid, fonts, container_local)
     return reader.read_node(hierarchy), reader.unread
 
 
@@ -86,35 +96,58 @@ def _pane_background(pane: ET.Element) -> str | None:
 
 class _ObjectReader:
     def __init__(
-        self, controls_by_uid: dict[str, ParsedFPControl], fonts: Sequence[ParsedFPFont]
+        self,
+        controls_by_uid: dict[str, ParsedFPControl],
+        fonts: Sequence[ParsedFPFont],
+        container_local: bool,
     ):
         self._controls = controls_by_uid
         self._fonts = fonts
+        self._container_local = container_local
         self.unread: list[str] = []
 
     # --- panes and splitters -------------------------------------------
 
-    def read_node(self, elem: ET.Element) -> ParsedFPPane | ParsedFPSplitter | None:
+    def read_node(
+        self,
+        elem: ET.Element,
+        root_top_left: Offset | None = None,
+        parent_offset: Offset = (0, 0),
+    ) -> ParsedFPPane | ParsedFPSplitter | None:
+        """Read a pane or splitter. The root is read with no ``root_top_left``;
+        a child of a splitter gets the root's top-left and its parent's offset
+        down the tree, and its own ``bounds`` top-left adds to it."""
         node_class = elem.get("class")
         bounds = _bounds(elem)
         if bounds is None:
             self.unread.append(f"the panel's {node_class} with no bounds")
             return None
+        if root_top_left is None:
+            root_top_left = (bounds[1], bounds[0])
+            offset: Offset = (0, 0)
+        else:
+            offset = (parent_offset[0] + bounds[1], parent_offset[1] + bounds[0])
         if node_class == "pane":
+            window_offset = (root_top_left[0] + offset[0], root_top_left[1] + offset[1])
             return ParsedFPPane(
                 bounds=bounds,
                 origin=heap_origin(elem),
-                objects=self._read_objects(elem.find("zPlaneList")),
+                objects=self._read_objects(elem.find("zPlaneList"), window_offset),
                 doc_bounds=heap_rect(elem.find("docBounds")),
+                window_offset=window_offset,
                 background=_pane_background(elem),
             )
         if node_class == "splitter":
-            return self._read_splitter(elem, bounds)
+            return self._read_splitter(elem, bounds, root_top_left, offset)
         self.unread.append(f"the panel's {node_class} (an unknown pane kind)")
         return None
 
     def _read_splitter(
-        self, elem: ET.Element, bounds: tuple[int, int, int, int]
+        self,
+        elem: ET.Element,
+        bounds: tuple[int, int, int, int],
+        root_top_left: Offset,
+        offset: Offset,
     ) -> ParsedFPSplitter | None:
         first_elem = elem.find("topOrLeft")
         second_elem = elem.find("botOrRight")
@@ -122,8 +155,8 @@ class _ObjectReader:
         if first_elem is None or second_elem is None or ratio is None:
             self.unread.append("a splitter missing a pane or its ratio")
             return None
-        first = self.read_node(first_elem)
-        second = self.read_node(second_elem)
+        first = self.read_node(first_elem, root_top_left, offset)
+        second = self.read_node(second_elem, root_top_left, offset)
         if first is None or second is None:
             return None
         side_by_side = _side_by_side(first.bounds, second.bounds)
@@ -142,44 +175,53 @@ class _ObjectReader:
 
     # --- object lists --------------------------------------------------
 
-    def _read_objects(self, list_elem: ET.Element | None) -> list[ParsedFPObject]:
-        """The objects of a ``zPlaneList`` / ``partsList``, in stored order."""
+    def _read_objects(
+        self, list_elem: ET.Element | None, shift: Offset = (0, 0)
+    ) -> list[ParsedFPObject]:
+        """The objects of a ``zPlaneList`` / ``partsList``, in stored order.
+        ``shift`` is added to the stored position of every object that is not a
+        control (the pane's top-left, see the module docstring)."""
         objects: list[ParsedFPObject] = []
         if list_elem is None:
             return objects
         for elem in list_elem.findall("SL__arrayElement"):
-            obj = self._read_object(elem)
+            obj = self._read_object(elem, shift)
             if obj is not None:
                 objects.append(obj)
         return objects
 
-    def _read_object(self, elem: ET.Element) -> ParsedFPObject | None:
+    def _read_object(
+        self, elem: ET.Element, shift: Offset = (0, 0)
+    ) -> ParsedFPObject | None:
         object_class = elem.get("class", "")
         if object_class == "fPDCO":
-            return self._read_control(elem)
+            return self._read_control(elem, shift)
         readers = {
             "label": self._read_label,
             "cosm": self._read_decoration,
-            "grouper": self._read_grouper,
             "stdSubPanel": self._read_subpanel,
         }
         read = readers.get(object_class)
-        if read is None:
+        if read is None and object_class != "grouper":
             self.unread.append(f"an object of kind {object_class}")
             return None
         bounds = _bounds(elem)
         if bounds is None:
             self.unread.append(f"a {object_class} with no bounds")
             return None
-        return read(elem, bounds)
+        if read is None:
+            return self._read_grouper(elem, moved_bounds(bounds, shift), shift)
+        return read(elem, moved_bounds(bounds, shift))
 
-    def _read_control(self, fpdco: ET.Element) -> ParsedFPControl | None:
+    def _read_control(
+        self, fpdco: ET.Element, shift: Offset = (0, 0)
+    ) -> ParsedFPControl | None:
         control = self._controls.get(fpdco.get("uid", ""))
         if control is None:
             return None
         ddo = fpdco.find("ddo")
         if ddo is not None and ddo.get("class") == _TAB_CONTROL_CLASS:
-            self._fill_tab(control, fpdco, ddo)
+            self._fill_tab(control, fpdco, ddo, shift)
         self._fill_cluster(control, ddo)
         return control
 
@@ -217,7 +259,7 @@ class _ObjectReader:
             text=clean_labview_string(elem.findtext("textRec/text")),
             fg_color=heap_color(elem.findtext("fgColor")),
             bg_color=heap_color(elem.findtext("bgColor")),
-            hidden=bool(_int(elem.findtext("objFlags")) & HIDDEN_FLAG),
+            starts_hidden=starts_hidden(_int(elem.findtext("objFlags"))),
             font_runs=runs,
             font=font_of_run(self._fonts, runs[0]) if runs else None,
         )
@@ -235,16 +277,19 @@ class _ObjectReader:
             image_res_id=image_res_id,
             fg_color=heap_color(elem.findtext("fgColor")),
             bg_color=heap_color(elem.findtext("bgColor")),
-            hidden=bool(_int(elem.findtext("objFlags")) & HIDDEN_FLAG),
+            starts_hidden=starts_hidden(_int(elem.findtext("objFlags"))),
         )
 
     def _read_grouper(
-        self, elem: ET.Element, bounds: tuple[int, int, int, int]
+        self, elem: ET.Element, bounds: tuple[int, int, int, int], shift: Offset
     ) -> ParsedFPGrouper:
         return ParsedFPGrouper(
             uid=elem.get("uid", ""),
             bounds=bounds,
-            objects=self._read_objects(elem.find("partsList")),
+            objects=self._read_objects(
+                elem.find("partsList"), self._children_shift(shift)
+            ),
+            starts_hidden=starts_hidden(_int(elem.findtext("objFlags"))),
         )
 
     def _read_subpanel(
@@ -268,12 +313,22 @@ class _ObjectReader:
                 else None
             ),
             parts=parse_fp_parts_list(elem, self._fonts),
+            starts_hidden=starts_hidden(_int(elem.findtext("objFlags"))),
         )
 
     # --- tab controls --------------------------------------------------
 
+    def _children_shift(self, shift: Offset) -> Offset:
+        """The shift of a container's children: none when they are stored
+        relative to the container (which carries it), else the pane's."""
+        return children_origin(self._container_local, (0, 0), shift)
+
     def _fill_tab(
-        self, control: ParsedFPControl, fpdco: ET.Element, ddo: ET.Element
+        self,
+        control: ParsedFPControl,
+        fpdco: ET.Element,
+        ddo: ET.Element,
+        shift: Offset,
     ) -> None:
         captions = [
             _caption(caption)
@@ -292,7 +347,9 @@ class _ObjectReader:
                 ParsedFPTabPage(
                     name=captions[index] if index < len(captions) else "",
                     bounds=page_bounds,
-                    objects=self._read_objects(page.find("zPlaneList")),
+                    objects=self._read_objects(
+                        page.find("zPlaneList"), self._children_shift(shift)
+                    ),
                 )
             )
         control.tab_pages = pages
@@ -342,6 +399,8 @@ def _caption(elem: ET.Element) -> str:
 
 
 # --- field readers -----------------------------------------------------
+
+Offset = tuple[int, int]
 
 
 def _bounds(elem: ET.Element) -> tuple[int, int, int, int] | None:

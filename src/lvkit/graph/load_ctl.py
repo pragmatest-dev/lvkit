@@ -19,12 +19,17 @@ def load_ctl_by_path(
     userlib_root: Folders = None,
     instrlib_root: Folders = None,
     search_path: SearchEntries = None,
+    original_path: Path | str | None = None,
 ) -> tuple[InMemoryVIGraph, str]:
     """Load the ``.ctl`` at ``path`` into ``graph`` (a fresh one when None) and return
     ``(graph, ctl_key)`` -- the control's path key. The library roots are
     forwarded to ``set_library_roots`` when given. Raises ``FileNotFoundError``
     when the file is absent and ``UnreadableVIError`` (with what was recorded on
-    the control's node) when it can't be read as a control."""
+    the control's node) when it can't be read as a control. ``original_path`` names
+    the control ``path`` is a copy of (a git version written to a temporary
+    folder), as ``load_vi_by_path`` takes it: the control is read from ``path``
+    but is the one at ``original_path``, which is its identity and the folder its
+    recorded paths start from."""
     path = Path(path)
     if not path.exists():
         raise FileNotFoundError(f"Control not found: {path}")
@@ -37,7 +42,10 @@ def load_ctl_by_path(
             instrlib_root=instrlib_root,
             search_path=search_path,
         )
-    key = graph.load_typedef(path)
+    if original_path is None:
+        key = graph.load_typedef(path)
+    else:
+        key = graph.load_typedef(Path(original_path), source=path)
     if graph.is_stub(key):
         recorded = graph.problems([key])
         reason = recorded[0].reason if recorded else "could not be read as a control"

@@ -28,6 +28,7 @@ from tests.diff_viewer_cases import (
     Case,
     write_versions,
 )
+from tests.fp_diff_cases import write_panel_versions
 
 _CHROME = find_chrome()
 _REQUIRE_CHROME = bool(os.environ.get("LVKIT_REQUIRE_CHROME"))
@@ -288,3 +289,263 @@ def test_the_rendered_selector_steps_frames_and_shows_their_labels(
     assert "600:1" in out["next"]["shown"] and "2" in out["next"]["labels"]
     assert "600:1" not in out["option"]["shown"]
     assert "600:0" in out["option"]["shown"]
+
+
+# ── The Front Panel tab ──────────────────────────────────────────────────────
+# Changes of tests/fp_diff_cases.py, in list order: the connector pane's input
+# ``x`` (block diagram), the control ``x`` (both pictures: retyped and moved) and
+# the control ``b`` on the tab page that is not shown (front panel).
+
+_PANEL_SNAP_JS = """
+function lvkitPanelSnap(){
+  const shown=w=>!w.classList.contains('pic-off');
+  return {picture:CUR.name,
+          bdShown:shown(FIRST.beforeWrap), fpShown:shown(SECOND.beforeWrap),
+          fpPage:{before:SECOND.PST.before.sel['100'],
+                  after:SECOND.PST.after.sel['100']},
+          sel:sel};
+}
+function lvkitChange(uid){ return CHANGES.findIndex(c=>c.uid===uid); }
+function lvkitKey(k){ dispatchEvent(new KeyboardEvent('keydown',{key:k})); }
+"""
+
+_PANEL_STEPS_JS = """
+(function(){
+  const out={initial:lvkitPanelSnap()};
+  const bd=lvkitChange('connector_pane:input:x'), both=lvkitChange('5030'),
+        fp=lvkitChange('fp:50');
+  out.order=[bd,both,fp];
+  jump(bd); out.bd=lvkitPanelSnap();
+  lvkitKey('n'); out.nBoth=lvkitPanelSnap();      // in both pictures: stays
+  lvkitKey('n'); out.nPanel=lvkitPanelSnap();     // panel only: switches
+  lvkitKey('p'); out.pBoth=lvkitPanelSnap();      // in both pictures: stays
+  lvkitKey('p'); out.pBack=lvkitPanelSnap();      // block diagram only: back
+  window.lvShowPicture('front-panel'); jump(both); out.bothOnPanel=lvkitPanelSnap();
+  window.lvShowPicture('block-diagram'); jump(both); out.bothOnDiagram=lvkitPanelSnap();
+  out.marks=[...list.querySelectorAll('.item .pic')].map(e=>e.textContent);
+  lvkitReport(out);
+})();
+"""
+
+_PANEL_LINK_JS = """
+(function(){ lvkitReport({deep:lvkitPanelSnap()}); })();
+"""
+
+
+def _panel_viewer(tmp_path: Path, script: str, hidden_b: bool = False) -> Path:
+    paths = write_panel_versions(tmp_path, hidden_b)
+    body = diff_vi_files(*paths, fmt="html", warm_index=False)
+    assert body is not None
+    page = tmp_path / "panel.html"
+    page.write_text(
+        f"{body.body}<script>{_REPORT_JS}{_PANEL_SNAP_JS}{script}</script>",
+        encoding="utf-8",
+    )
+    return page
+
+
+@pytest.fixture(scope="module")
+def panel_steps(tmp_path_factory: pytest.TempPathFactory) -> dict:
+    return _run(_panel_viewer(tmp_path_factory.mktemp("panel"), _PANEL_STEPS_JS))
+
+
+def test_the_viewer_opens_on_the_block_diagram(panel_steps: dict) -> None:
+    initial = panel_steps["initial"]
+    assert initial["picture"] == "block-diagram"
+    assert (initial["bdShown"], initial["fpShown"]) == (True, False)
+    assert panel_steps["order"] == [0, 1, 2]
+
+
+def test_next_and_previous_switch_the_tab_when_the_change_is_in_one_picture(
+    panel_steps: dict,
+) -> None:
+    assert panel_steps["bd"]["picture"] == "block-diagram"
+    assert panel_steps["nBoth"]["picture"] == "block-diagram"
+    assert panel_steps["nPanel"]["picture"] == "front-panel"
+    assert panel_steps["pBoth"]["picture"] == "front-panel"
+    assert panel_steps["pBack"]["picture"] == "block-diagram"
+    assert panel_steps["pBack"]["bdShown"] and not panel_steps["pBack"]["fpShown"]
+
+
+def test_a_change_in_both_pictures_stays_on_the_tab_shown(panel_steps: dict) -> None:
+    assert panel_steps["bothOnPanel"]["picture"] == "front-panel"
+    assert panel_steps["bothOnDiagram"]["picture"] == "block-diagram"
+
+
+def test_a_change_on_a_tab_page_not_shown_reveals_the_page(panel_steps: dict) -> None:
+    page = panel_steps["nPanel"]["fpPage"]
+    assert page == {"before": "1", "after": "1"}
+    assert panel_steps["initial"]["fpPage"] == {"before": "0", "after": "0"}
+
+
+def test_each_list_row_names_its_pictures(panel_steps: dict) -> None:
+    assert panel_steps["marks"] == ["BD", "BD/FP", "FP"]
+
+
+def test_a_deep_link_to_a_panel_change_opens_the_front_panel(tmp_path: Path) -> None:
+    deep = _run(_panel_viewer(tmp_path, _PANEL_LINK_JS), "#c=3")["deep"]
+    assert deep["picture"] == "front-panel"
+    assert deep["fpPage"]["after"] == "1"
+    assert deep["sel"] == 2
+
+
+def test_a_deep_link_to_a_tab_opens_it_with_no_change_selected(
+    tmp_path: Path,
+) -> None:
+    deep = _run(_panel_viewer(tmp_path, _PANEL_LINK_JS), "#tab=front-panel")["deep"]
+    assert deep["picture"] == "front-panel"
+    assert deep["fpPage"] == {"before": "0", "after": "0"}
+    assert deep["sel"] < 0
+
+
+# ── Fit on the Front Panel tab ───────────────────────────────────────────────
+
+_PANEL_FIT_JS = """
+(function(){
+  const btn=document.getElementById('lvHiddenBtn');
+  window.lvShowPicture('front-panel');
+  const svg=SECOND.beforePane.querySelector('svg');
+  const frame=()=>{
+    const vp=scrollTargets()[0], r=panelFitRect(), k=fitScale()*zoom;
+    return {rect:r, w:k*(r[2]-r[0]), h:k*(r[3]-r[1]),
+            vpW:vp.clientWidth-2*PADPANE, vpH:vp.clientHeight-2*PADPANE,
+            viewBox:svg.getAttribute('viewBox')};
+  };
+  const out={window:svg.getAttribute('data-lv-window'),
+             extent:svg.getAttribute('data-lv-extent')};
+  out.first=frame();
+  fit(); out.off=frame();
+  btn.click(); out.on=frame();
+  btn.click(); out.offAgain=frame();
+  window.lvShowPicture('block-diagram'); fit(); out.bdZoom=zoom;
+  lvkitReport(out);
+})();
+"""
+
+
+def test_fit_on_the_front_panel_frames_the_window_or_every_object(
+    tmp_path: Path,
+) -> None:
+    out = _run(_panel_viewer(tmp_path, _PANEL_FIT_JS))
+    window = [float(v) for v in out["window"].split()]
+    extent = [float(v) for v in out["extent"].split()]
+    assert out["off"]["rect"] == window and out["offAgain"]["rect"] == window
+    assert out["on"]["rect"] == extent
+    assert extent != window
+    # the tab opens framed on the window, as Fit frames it (a scroll bar shown
+    # while the tab first lays out may take its width off the viewport)
+    assert out["first"]["rect"] == window
+    for step in (out["first"], out["off"], out["on"], out["offAgain"]):
+        # the rectangle fills the viewport on its tighter side and fits on the other
+        assert step["w"] <= step["vpW"] + 1 and step["h"] <= step["vpH"] + 1
+        assert max(step["w"] / step["vpW"], step["h"] / step["vpH"]) > 0.95 - (
+            0.05 if step is out["first"] else 0
+        )
+    assert out["offAgain"]["viewBox"] == out["off"]["viewBox"]
+    assert out["bdZoom"] == 1
+
+
+# ── A change on an object that starts hidden ─────────────────────────────────
+
+_HIDDEN_CHANGE_JS = """
+(function(){
+  const i=CHANGES.findIndex(c=>c.fp_uid==='50');
+  window.lvShowPicture('front-panel');
+  const svg=SECOND.afterPane.querySelector('svg');
+  const shown=el=>!!el && getComputedStyle(el).display!=='none';
+  const on=()=>svg.classList.contains('lv-show-hidden');
+  const row=document.querySelector('#list .item[data-i="'+i+'"] .detail');
+  const out={row:row.getAttribute('title'), off:shown(SECOND.rects[i]),
+             hiddenOn:on()};
+  jump(i);
+  out.on=shown(SECOND.rects[i]); out.hiddenAfter=on();
+  lvkitReport(out);
+})();
+"""
+
+# The view made far wider than the panel, so a width fit alone would draw the
+# panel several times its true size.
+_WIDE_VIEW_JUMP_JS = """
+(function(){
+  // No frames are drawn here: run frame callbacks on timers so the glide ends.
+  window.requestAnimationFrame=cb=>setTimeout(()=>cb(performance.now()), 16);
+  stage.style.minWidth='6000px';
+  window.lvShowPicture('front-panel');
+  const z0=zoom;
+  jump(CHANGES.findIndex(c=>c.fp_uid==='30'));
+  (function settled(){   // the jump glides to its zoom; read it at the end
+    if(glideRAF) return requestAnimationFrame(settled);
+    const v=scrollTargets()[0], r=panelFitRect();
+    const W=v.clientWidth-2*PADPANE, H=v.clientHeight-2*PADPANE;
+    lvkitReport({scale:fitScale()*zoom, widthFit:fitScale(), moved:zoom!==z0,
+                 picture:CUR.name,
+                 windowScale:Math.min(W/(r[2]-r[0]), H/(r[3]-r[1]))});
+  })();
+})();
+"""
+
+
+def test_a_hidden_objects_change_shows_with_show_hidden(tmp_path: Path) -> None:
+    """``b`` starts hidden: its row says so, its highlight is not drawn until Show
+    hidden is on, and opening its change turns Show hidden on."""
+    out = _run(_panel_viewer(tmp_path, _HIDDEN_CHANGE_JS, hidden_b=True))
+    assert "b (starts hidden)" in out["row"]
+    assert (out["hiddenOn"], out["off"]) == (False, False)
+    assert (out["hiddenAfter"], out["on"]) == (True, True)
+
+
+def test_opening_a_panel_change_keeps_the_panel_at_its_window_size(
+    tmp_path: Path,
+) -> None:
+    """A jump never draws the panel larger than its true size, or than the scale
+    that frames its window when that is larger."""
+    out = _run(_panel_viewer(tmp_path, _WIDE_VIEW_JUMP_JS))
+    assert out["picture"] == "front-panel" and out["moved"]
+    assert out["widthFit"] > 2
+    assert out["scale"] <= max(1.0, out["windowScale"]) + 1e-6
+
+
+# ── Two saves whose windows differ ───────────────────────────────────────────
+
+_WINDOW_ALIGN_JS = """
+(function(){
+  window.lvShowPicture('front-panel');
+  const at=pane=>{
+    const svg=pane.querySelector('svg'), o=pane.getBoundingClientRect(),
+          r=svg.querySelector('[data-fp-uid="100"]').getBoundingClientRect();
+    return {x:r.left-o.left+pane.scrollLeft, y:r.top-o.top+pane.scrollTop,
+            w:r.width, h:r.height,
+            window:svg.getAttribute('data-lv-window')};
+  };
+  lvkitReport({before:at(SECOND.beforePane), after:at(SECOND.afterPane)});
+})();
+"""
+
+
+def test_two_saves_with_different_windows_line_up_by_content(
+    tmp_path: Path,
+) -> None:
+    """The after save has the window moved, resized and scrolled: a control it did
+    not change is at the same place in both panes, and the window boxes differ."""
+    paths = write_panel_versions(tmp_path)
+    after_panel = tmp_path / "after" / "Panel_FPHb.xml"
+    after_panel.write_text(
+        after_panel.read_text(encoding="utf-8").replace(
+            "<bounds>(0, 0, 500, 500)</bounds>",
+            "<bounds>(46, 0, 496, 430)</bounds><origin>(20, 10)</origin>",
+            1,
+        ),
+        encoding="utf-8",
+    )
+    body = diff_vi_files(*paths, fmt="html", warm_index=False)
+    assert body is not None
+    page = tmp_path / "windows.html"
+    page.write_text(
+        f"{body.body}<script>{_REPORT_JS}{_WINDOW_ALIGN_JS}</script>",
+        encoding="utf-8",
+    )
+    out = _run(page)
+    before, after = out["before"], out["after"]
+    assert before["window"] != after["window"]
+    assert abs(before["x"] - after["x"]) < 1 and abs(before["y"] - after["y"]) < 1
+    assert abs(before["w"] - after["w"]) < 1 and abs(before["h"] - after["h"]) < 1

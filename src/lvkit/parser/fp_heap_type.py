@@ -15,10 +15,9 @@ So we reconstruct the ``LVType`` by walking that subtree — clean-room, no VCTP
 no binary reverse-engineering, no LabVIEW. Used only when the VCTP path yields
 nothing (see ``extract_fp_terminals``); for LV9+ VIs the VCTP result wins.
 
-Field *names* are not recovered here: in pre-LV9 heaps a control's label is a
-text-pool reference, not inline text, so cluster fields come back positional
-(``field_0`` …). The error-cluster detector keys on structure, not names, so the
-common ``status``/``code``/``source`` case is still labelled faithfully.
+A cluster field is named by its control's label (``parsed_xml`` has put an 8.x
+text record's text into the heap); a field with no label is named by position
+(``field_0`` …).
 """
 
 from __future__ import annotations
@@ -27,6 +26,7 @@ import re
 import xml.etree.ElementTree as ET
 
 from ..models import ClusterField, LVType, LVTypeKind, enum_values_from_labels
+from .utils import extract_label_strict
 
 # Leaf FP control classes → their faithful scalar type token. (Numeric
 # representation — I32 vs U16 vs DBL — is a further refinement; a bare
@@ -169,11 +169,12 @@ def reconstruct_control_lvtype(
     if cls == "stdClust":
         fields: list[ClusterField] = []
         for i, field_ctrl in enumerate(_direct_fields(ctrl)):
+            label = extract_label_strict(field_ctrl)
             fields.append(
                 ClusterField(
-                    name=f"field_{i}",
+                    name=label or f"field_{i}",
                     type=reconstruct_control_lvtype(field_ctrl, depth + 1),
-                    labelled=False,
+                    labelled=label is not None,
                 )
             )
         if not fields:

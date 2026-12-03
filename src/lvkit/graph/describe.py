@@ -20,6 +20,7 @@ from ..models import (
     ScalarValue,
     Terminal,
     TunnelTerminal,
+    _is_error_cluster,
 )
 from ..parser.constants import NODE_CLASS_EXPRESSION
 from ..parser.flags import (
@@ -65,6 +66,7 @@ from .netlist_build import (
 )
 from .op_walk import (
     _const_value_str,
+    _format_error_cluster,
     _render_ports,
     _selector_label,
     _subvi_ports,
@@ -83,6 +85,7 @@ from .tunnel_names import (
     outer_tunnels,
     tunnel_kind_name,
 )
+from .unwired_default import pane_default
 
 if TYPE_CHECKING:
     from .core import InMemoryVIGraph
@@ -287,6 +290,9 @@ def default_suffix(default: ScalarValue, lv_type: LVType | None = None) -> str:
         and isinstance(default, str)
         and is_path_text(default)
     )
+    if lv_type is not None and _is_error_cluster(lv_type):
+        # An error cluster reads as an Error constant does: ``no error``.
+        return f" = {_format_error_cluster(default)}"
     quoted = isinstance(default, str) and not is_item_type and not is_path
     value = f'"{default}"' if quoted else f"{default}"
     return f" = {value}{shown}"
@@ -330,7 +336,9 @@ def _pane_terminal_line(t: Terminal, direction: str, verbose: bool) -> str:
     """One connector-pane terminal as ``name: type [(required)] [= default]``.
 
     Only the exceptions annotate -- ``(required)`` (Required, inputs only) and a
-    set default. Verbose appends the ``[idx N]`` connector-pane slot.
+    default that is not the type's default (the rule lvnet's connector-pane
+    ``default <value>`` follows: a type's default is not written). Verbose
+    appends the ``[idx N]`` connector-pane slot.
     """
     line = f"{t.name}: {_terminal_type_label(t)}"
     caption = _shown_caption(t)
@@ -347,7 +355,9 @@ def _pane_terminal_line(t: Terminal, direction: str, verbose: bool) -> str:
             line += " (disabled and grayed out)"
         if t.mechanical_action:
             line += f" ({MECHANICAL_ACTION_NAMES[t.mechanical_action].lower()})"
-    line += default_suffix(t.default_value, t.lv_type)
+    if not t.default_is_type_default:
+        # The value lvnet's connector pane shows: ``True``, ``1``, the text ``abc``.
+        line += default_suffix(pane_default(t), t.lv_type)
     if verbose and t.index is not None and t.index >= 0:
         line += f" [idx {t.index}]"
     return line

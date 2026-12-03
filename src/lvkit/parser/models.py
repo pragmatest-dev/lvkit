@@ -6,7 +6,7 @@ import os
 from dataclasses import dataclass, field
 from enum import IntEnum, StrEnum
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from ..dotnet_types import DotNetAssembly, DotNetType
 from ..library_folders import is_symbolic_root
@@ -27,7 +27,7 @@ from .link_table import (
     SharedVariableLink,
     SharedVariableRecordFailure,
 )
-from .utils import HIDDEN_FLAG
+from .utils import FP_HIDDEN
 
 if TYPE_CHECKING:
     from .layout import Layout
@@ -35,6 +35,40 @@ if TYPE_CHECKING:
 # Panels saved before this LabVIEW major version store a container's children in
 # the space of the pane that holds the container.
 CONTAINER_SPACE_FROM_MAJOR = 9
+
+
+def children_in_container_space(lv_version: str | None) -> bool:
+    """Whether a container's children (a grouper's, a tab control's page's) are
+    stored relative to the container: from LabVIEW 9.0, and when the file records
+    no version; before it they are in the space of the pane that holds the
+    container."""
+    if lv_version is None:
+        return True
+    major = lv_version.split(".")[0]
+    return not major.isdigit() or int(major) >= CONTAINER_SPACE_FROM_MAJOR
+
+
+_Coord = TypeVar("_Coord", int, float)
+
+
+def children_origin(
+    container_local: bool,
+    container_origin: tuple[_Coord, _Coord],
+    outer: tuple[_Coord, _Coord],
+) -> tuple[_Coord, _Coord]:
+    """The ``(x, y)`` to add to the stored position of a container's children:
+    the container's own origin when they are stored relative to it
+    (``container_local``, see :func:`children_in_container_space`), else the
+    ``outer`` shift its own position carries."""
+    return container_origin if container_local else outer
+
+
+def moved_bounds(
+    bounds: tuple[_Coord, _Coord, _Coord, _Coord], shift: tuple[_Coord, _Coord]
+) -> tuple[_Coord, _Coord, _Coord, _Coord]:
+    """``bounds`` ``(top, left, bottom, right)`` moved by ``shift`` ``(x, y)``."""
+    x, y = shift
+    return (bounds[0] + y, bounds[1] + x, bounds[2] + y, bounds[3] + x)
 
 
 @dataclass
@@ -655,7 +689,7 @@ class ParsedFPPart:
 
     @property
     def hidden(self) -> bool:
-        return bool(self.flags & HIDDEN_FLAG)
+        return bool(self.flags & FP_HIDDEN)
 
 
 @dataclass(frozen=True)
@@ -721,6 +755,10 @@ class ParsedFPControl:
     # class instance: a class's private data is decoded once the class is loaded,
     # which happens after this parse (see ``graph.core._enrich_type``).
     default_raw: bytes | None = None
+    # Whether the bytes ``default_value`` is read from equal the default of
+    # ``lv_type`` (the bytes it saves when no ``DefaultData`` is written): decided
+    # here once, by bytes, for every view. False when the default is not read.
+    default_is_type_default: bool = False
     # A developer-set CAPTION (partID 82, see extract_caption) -- a display-
     # only alias, distinct from `name` (the LABEL, partID 16). Most controls
     # have none: a caption is something a developer sets deliberately, for a
@@ -817,9 +855,6 @@ class ParsedFPControl:
     # the VI was saved. Empty / None for every other control.
     tab_pages: list[ParsedFPTabPage] = field(default_factory=list)
     tab_selected: int | None = None
-    # Hidden on the panel (bit 0x8 of the control's own ddo ``objFlags``): the
-    # control exists (terminal, local variables) but the panel does not show it.
-    hidden: bool = False
     # For a cluster: the objects of its own pane in stored order (first = topmost),
     # each a field control (the same object as in ``children``), a free decoration or
     # a free label, with bounds in the cluster's own space; empty for any other
@@ -866,7 +901,7 @@ class ParsedFPLabel:
     text: str
     fg_color: str | None
     bg_color: str | None
-    hidden: bool
+    starts_hidden: bool
     font_runs: list[ParsedFPFontRun]
     # The font of the first run (a label with several runs is drawn in it); None
     # for a label with no run.
@@ -885,7 +920,7 @@ class ParsedFPDecoration:
     fg_color: str | None
     bg_color: str | None
     # The decoration's own ``objFlags`` hidden bit: its Visible property starts False.
-    hidden: bool = False
+    starts_hidden: bool = False
 
 
 @dataclass
@@ -897,6 +932,8 @@ class ParsedFPGrouper:
     uid: str
     bounds: tuple[int, int, int, int]
     objects: list[ParsedFPObject]
+    # The grouper's own ``objFlags`` hidden bit: everything in it starts hidden.
+    starts_hidden: bool = False
 
 
 @dataclass(frozen=True)
@@ -910,6 +947,8 @@ class ParsedFPSubPanel:
     bounds: tuple[int, int, int, int]
     label: ParsedFPLabel | None
     parts: list[ParsedFPPart]
+    # The Subpanel's own ``objFlags`` hidden bit: its Visible property starts False.
+    starts_hidden: bool = False
 
 
 ParsedFPObject = (
@@ -936,10 +975,14 @@ class ParsedFPPane:
     """A pane of the front panel: the whole panel, or one leaf of a splitter.
 
     ``bounds`` is ``(top, left, bottom, right)`` in the parent splitter's
-    space; its size is the size of the saved window. ``origin`` is the pane's
-    scroll offset ``(x, y)``: the saved window shows the stored positions
-    shifted by it; ``(0, 0)`` when the file stores none. ``doc_bounds`` is the
-    scroll extent in stored space (``docBounds``), None when absent
+    space; its size is the size of the saved window. ``window_offset`` is the
+    pane's top-left ``(x, y)`` in the window's frame: the root's top-left, plus
+    for a leaf of a splitter its offset down the splitter tree. Every object of
+    the pane is in the pane's content frame (a free label, decoration, grouper
+    or Subpanel is read with ``window_offset`` added to its stored position).
+    ``origin`` is the pane's scroll offset ``(x, y)``: the saved window shows the
+    content shifted by it; ``(0, 0)`` when the file stores none. ``doc_bounds`` is the
+    scroll extent in the pane's content frame (``docBounds``), None when absent
     (``docs/_internal/design/labview-binary-format.md`` "Front panel
     structure"). ``objects`` keep the stored order: the first object is the
     topmost."""
@@ -948,6 +991,7 @@ class ParsedFPPane:
     origin: tuple[int, int]
     objects: list[ParsedFPObject]
     doc_bounds: tuple[int, int, int, int] | None = None
+    window_offset: tuple[int, int] = (0, 0)
     # The pane's own colour (``#RRGGBB``): the ``fgColor`` of its ``partID`` 28
     # background cosm; None when it records none or a system colour.
     background: str | None = None
@@ -1006,14 +1050,9 @@ class ParsedFrontPanel:
 
     @property
     def children_in_container_space(self) -> bool:
-        """Whether a container's children (a grouper's, a tab control's page's) are
-        stored relative to the container: from LabVIEW 9.0, and when the file
-        records no version; before it they are in the space of the pane that holds
-        the container."""
-        if self.lv_version is None:
-            return True
-        major = self.lv_version.split(".")[0]
-        return not major.isdigit() or int(major) >= CONTAINER_SPACE_FROM_MAJOR
+        """Whether a container's children are stored relative to it
+        (:func:`children_in_container_space`)."""
+        return children_in_container_space(self.lv_version)
 
     def tab_index(self, uid: str) -> int | None:
         """The position of the control ``uid`` in the panel's tabbing order (its

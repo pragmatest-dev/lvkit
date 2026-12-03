@@ -27,15 +27,15 @@ lvkit diff <vi_a> <vi_b> [options]
 
 | Argument | Description |
 |----------|-------------|
-| `vi_a` | Path to the first `.vi` file. |
-| `vi_b` | Path to the second `.vi` file. |
+| `vi_a` | Path to the first `.vi` or `.ctl` file. |
+| `vi_b` | Path to the second file: a `.vi` when the first is, else a `.ctl`. |
 
 ## Options
 
 | Option | Description |
 |--------|-------------|
 | `--format {text,json,html}` | Output serialization. `text` (default) is a concise, logical change summary — node/structure add/remove, wire connectivity, constant value changes — printed to stdout. `json` serializes the diff engine's UID-correlated change map (`ChangeMap.to_dict()`) — for scripts, CI, or an AI agent reading the diff. `html` writes a self-contained [interactive diff viewer](#interactive-diff-viewer) to a file. |
-| `-v`, `--verbose` | Show the change summary in full depth: the VI's own connector-pane changes (a connector-pane terminal added/removed/retyped — verbose-only, unlike Properties, which always show), old→new detail on modified values, and a trailing unchanged-node tally. Both tiers already show the full recursive containment tree — `--verbose` adds depth, never a different shape. Only affects `--format text` — a detail level, not a format. |
+| `-v`, `--verbose` | Show the change summary in full depth: the VI's own connector-pane changes (a connector-pane terminal added/removed/retyped — verbose-only, unlike Properties, which always show; a control's front-panel changes, such as moved or resized, show in both), old→new detail on modified values, and a trailing unchanged-node tally. Both tiers already show the full recursive containment tree — `--verbose` adds depth, never a different shape. Only affects `--format text` — a detail level, not a format. |
 | `--long` | Back-compat alias for `--verbose`. |
 | `-o FILE`, `--output FILE` | Output file path. Used by `--format html` (default `outputs/vi-diff/<stemA>__<stemB>.html` when omitted) and `--format json` (prints to stdout instead when omitted). Has no effect on `--format text`, which always goes to stdout. |
 | `--open` | Render `--format html` and open it in a browser. With no explicit `--format`, `--open` resolves the format to `html`; combined with `--format text` or `--format json` it's an error (`Error: --open requires --format html`, exit `2`, a usage error). |
@@ -133,19 +133,19 @@ lvkit diff "Convert File Extension (String)__ogtk.vi" "Convert File Extension (P
 -   ○ String constant = '\\.[~\\.]*$'
 ```
 
-When a VI has VI-level changes, the tree reads as three parallel group folders,
+When a VI has VI-level changes, the tree reads as three parallel headings,
 each present only if it has changes: **`Connector pane:`** (terminal
 add/remove/retype), **`Properties:`** (VI Properties settings, ordered to match
 the properties popover), then **`Block Diagram:`** (all the node/wire/constant/
 structure changes). Their leaves indent one level under the header. A pure
-block-diagram diff (no VI-level changes) skips the folders and renders its rows
+block-diagram diff (no VI-level changes) skips the headings and renders its rows
 flush, as before.
 
 `--verbose` doesn't change WHICH changes are reported, or how they're
 nested — it's the exact same containment tree either way. It only adds:
 `kind="connector_pane"` rows for the VI's own connector-pane interface (a
 distinct concern the change map doesn't cover otherwise) — here, the two
-retyped connector-pane terminals under the `Connector pane:` folder LEADING
+retyped connector-pane terminals under the `Connector pane:` heading LEADING
 the tree, since the connector pane is the only kind gated to verbose-only
 (Properties rows, when present, show in both tiers — see
 [Options](#options); VI health is never a diff row at all, in either tier —
@@ -183,6 +183,33 @@ diff/report. `--format json` and `--format html` still produce output when the
 VIs are identical — an empty `changes` list, or a viewer with nothing in the
 change list to select.
 
+## Front panel
+
+A VI's front panel is compared as well as its block diagram. Its changes are listed under a
+**`Front Panel:`** group beside `Connector pane:`, `Properties:` and `Block Diagram:`:
+
+```text
+  Front Panel:
++   ▭ free label "Notes"
+~   ▭ control Time (min): default 16.0 -> default 15.0; moved (-1740, -1524) -> (-1768, -1652); resized (245, 293) -> (224, 292); slider foreground colour #FF0000 -> #64FF00
+~   ▭ cluster field Notes:.Session ID: default 'Imaging Session' -> default 'Imaging Session One'; moved (160, 96) -> (160, 92)
+```
+
+A control, indicator, cluster field, free label, decoration, group, tab page or Subpanel
+that was added, removed or changed is one change; a change reads as the facts that
+differ: name, type, caption, default value, starts hidden, the tab page it is on,
+position, size and the colour of each named part (`slider foreground colour`,
+`scale > major tick foreground colour`). A control that is also a Connector pane
+terminal is one change, not two: its panel facts join the terminal's change, and
+its default value is the Connector pane's. A position is compared in the
+frame the object is stored in (the pane's content, or the group or tab page that
+holds it), so a group that moved is one change, not one per object in it. A
+window's place or size and a pane's scroll are not changes: the pictures draw the
+content in one frame and the window as a box over it.
+
+A `.ctl` has only a front panel, so its diff is this group alone; a `.vi` and a
+`.ctl` cannot be compared with each other (exit 2).
+
 ## JSON output
 
 ```bash
@@ -192,13 +219,13 @@ lvkit diff "Convert File Extension (String)__ogtk.vi" "Convert File Extension (P
 
 Prints the diff engine's `ChangeMap` as JSON: `{"changes": [...], "common_nodes":
 N, "frame_pairs": [...], "before": {...}, "after": {...}}` (`before`/`after` name
-and locate the two VIs) — no other top-level keys. `changes` has one entry per added/removed/
+and locate the two VIs), plus `fp_frame_pairs` when the front panel has a tab control (below) — no other top-level keys. `changes` has one entry per added/removed/
 modified node, wire, structure, constant, FP control/indicator (`kind:
 "terminal"`), or VI-level facet (`kind: "property"`/`"connector_pane"` — the
 VI's own Properties/connector-pane interface, rendered as ordinary entries
 here too, unlike the text report where the connector pane is verbose-only).
 Each entry has `uid`, `full_id`, `kind`, `change` (`added`/`removed`/
-`modified`), `label`, `detail`, and diagram geometry (`bounds`, `path`, and
+`modified`), `label`, `detail`, `element`, `pictures` and diagram geometry (`bounds`, `path`, and
 for a modified element the prior-version `bounds_before`/`path_before` —
 always `null` for a property/connector_pane entry, which has no diagram
 element of its own). A property entry's `uid` is `property:{raw_field}` (the
@@ -225,6 +252,17 @@ still surface it) — so no `kind: "health"` entry, and no `health:`-prefixed
 `uid`, ever appears in this JSON. This is the same change map `--format html`
 renders into the viewer below, and what an editor integration or AI agent
 should parse instead of scraping `text` output.
+
+A front-panel entry names its picture or pictures in `pictures` (`"block-diagram"`,
+`"front-panel"`; a control that is a Connector pane terminal is in both) and carries
+`fp_uid` (the object's own uid), `fp_bounds` and `fp_bounds_before` (its rectangle in the
+panel picture, after and before) and, for an object on a tab page that is not the one
+shown, `fp_location_after`/`fp_location_before` (the tab control's uid and the page, as
+`location_after` does for a frame). Its `kind` is `control`, `indicator`, `field`,
+`free_label`, `decoration`, `group`, `tab_page` or `subpanel` (`terminal` when the
+control is a Connector pane terminal). `fp_frame_pairs` is `frame_pairs` for the tab
+controls: one entry per tab control matched across the versions, its pairs the pages that
+are the same page in both. It is absent when the panel has no tab control.
 
 ## Interactive diff viewer
 

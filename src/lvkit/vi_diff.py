@@ -6,7 +6,7 @@ surface. It ORCHESTRATES two layers: the diff ENGINE (``graph.diff`` — the
 change set over two graphs, render-agnostic) and, for ``html``, the RENDERER
 (``render_vi`` + ``build_diff_viewer``). It sits ABOVE both — which is why it
 can't live in ``graph.diff``: the engine must never import render (that would be
-an import cycle). ``text``/``json`` never touch the renderer.
+an import cycle). ``text``/``json`` never call the renderer.
 """
 
 from __future__ import annotations
@@ -17,8 +17,23 @@ from typing import NamedTuple
 
 from lvkit.library_folders import Folders, SearchEntries
 
+from .catalog_keys import catalog_keys
 from .catalog_stamp import CatalogKey
+from .diff.ctl import ctl_diff_rows, ctl_diff_to_dict, ctl_diff_uid, format_ctl_diff
+from .graph import load_ctl_by_path, load_vi_by_path
+from .graph.diff import (
+    diff_to_dict,
+    diff_uid,
+    format_diff,
+    netlist_diff_rows,
+    rows_to_json,
+)
+from .index.build import warm_index_for_vi
 from .load_mode import LoadMode
+from .render import render_vi
+from .render.diff_viewer import DiffPanels, build_diff_viewer
+from .render.front_panel import render_ctl_front_panel, render_vi_front_panel
+from .render_view import Picture, is_control
 from .run_report import Problem, RunSettings
 
 
@@ -71,17 +86,28 @@ def diff_vi_files(
     side is a copy of (see ``InMemoryVIGraph.load_vi``). Returns ``None`` ONLY
     when an ``html`` render declines because required diagram geometry is
     missing. ``warm_index`` upserts both
-    VIs' facts into their project index (best-effort; set ``False`` to skip)."""
-    from .catalog_keys import catalog_keys
-    from .graph import load_vi_by_path
-    from .graph.diff import (
-        diff_to_dict,
-        diff_uid,
-        format_diff,
-        netlist_diff_rows,
-        rows_to_json,
-    )
-
+    VIs' facts into their project index (best-effort; set ``False`` to skip).
+    Both sides are VIs or both are ``.ctl`` controls (a ``ValueError`` otherwise);
+    a control pair is diffed by its front panel alone."""
+    if is_control(before_path) != is_control(after_path):
+        raise ValueError(
+            "cannot diff a control against a VI: "
+            f"{before_path.name} and {after_path.name}"
+        )
+    if is_control(before_path):
+        return _diff_controls(
+            before_path,
+            after_path,
+            fmt=fmt,
+            before_ref=before_ref,
+            after_ref=after_ref,
+            vilib_root=vilib_root,
+            userlib_root=userlib_root,
+            instrlib_root=instrlib_root,
+            search_path=search_path,
+            before_original=before_original,
+            after_original=after_original,
+        )
     layout = fmt != "text"
 
     # Path IS a VI's identity: load_vi_by_path returns load_vi's OWN key for
@@ -113,8 +139,6 @@ def diff_vi_files(
     )
 
     if warm_index:
-        from .index.build import warm_index_for_vi
-
         warm_index_for_vi(graph_a, name_a, before_path)
         warm_index_for_vi(graph_b, name_b, after_path)
 
@@ -143,13 +167,21 @@ def diff_vi_files(
 
     # html — both diagrams render "auto" so the viewer's light/dark toggle can
     # re-theme them (a baked palette couldn't respond to the data-theme flip).
-    from .render import render_vi
-    from .render.diff_viewer import build_diff_viewer
-
     before_svg = render_vi(graph_a, name_a, interactive=False, theme_mode="auto")
     after_svg = render_vi(graph_b, name_b, interactive=False, theme_mode="auto")
     if before_svg is None or after_svg is None:
         return None
+    panel_before = render_vi_front_panel(
+        graph_a, name_a, interactive=False, theme_mode="auto"
+    )
+    panel_after = render_vi_front_panel(
+        graph_b, name_b, interactive=False, theme_mode="auto"
+    )
+    panels = (
+        DiffPanels(panel_before, panel_after)
+        if panel_before is not None and panel_after is not None
+        else None
+    )
     cmap = diff_uid(graph_a, graph_b, name_a, name_b)
     rows = netlist_diff_rows(graph_a, graph_b, name_a, name_b)
 
@@ -181,5 +213,86 @@ def diff_vi_files(
         before_label=before_label,
         after_label=after_label,
         netlist_rows=rows_to_json(rows),
+        panels=panels,
     )
     return DiffBody(body, display_a, display_b, dependencies, problems, keys)
+
+
+def _diff_controls(
+    before_path: Path,
+    after_path: Path,
+    *,
+    fmt: str,
+    before_ref: str | None,
+    after_ref: str | None,
+    vilib_root: Folders,
+    userlib_root: Folders,
+    instrlib_root: Folders,
+    search_path: SearchEntries,
+    before_original: Path | None,
+    after_original: Path | None,
+) -> DiffBody | None:
+    """Diff two versions of a ``.ctl`` control: the changes of its front panel,
+    field by field (``text`` | ``json``), or the two panels in the viewer
+    (``html``), with no tab."""
+
+    def load(path: Path, original: Path | None):
+        return load_ctl_by_path(
+            path,
+            original_path=original,
+            vilib_root=vilib_root,
+            userlib_root=userlib_root,
+            instrlib_root=instrlib_root,
+            search_path=search_path,
+        )
+
+    graph_a, key_a = load(before_path, before_original)
+    graph_b, key_b = load(after_path, after_original)
+    display_a = graph_a.get_typedef(key_a).name
+    display_b = graph_b.get_typedef(key_b).name
+    problems = tuple(graph_a.problems() + graph_b.problems())
+    dependencies = tuple(
+        sorted(
+            graph_a.get_dependency_paths(key_a) | graph_b.get_dependency_paths(key_b),
+            key=str,
+        )
+    )
+
+    def body(text: str) -> DiffBody:
+        return DiffBody(text, display_a, display_b, dependencies, problems)
+
+    if fmt == "text":
+        return body(format_ctl_diff(graph_a, graph_b, key_a, key_b))
+    if fmt == "json":
+        return body(
+            json.dumps(ctl_diff_to_dict(graph_a, graph_b, key_a, key_b), indent=2)
+        )
+
+    before_svg = render_ctl_front_panel(
+        graph_a, key_a, interactive=False, theme_mode="auto"
+    )
+    after_svg = render_ctl_front_panel(
+        graph_b, key_b, interactive=False, theme_mode="auto"
+    )
+    if before_svg is None or after_svg is None:
+        return None
+    cmap = ctl_diff_uid(graph_a, graph_b, key_a, key_b)
+    before_label = f"{display_a} ({before_ref})" if before_ref else display_a
+    after_label = f"{display_b} ({after_ref})" if after_ref else display_b
+    title = (
+        before_label
+        if before_label == after_label
+        else f'{before_label} <span class="t-arr">&#8594; {after_label}</span>'
+    )
+    return body(
+        build_diff_viewer(
+            cmap,
+            before_svg,
+            after_svg,
+            title=title,
+            before_label=before_label,
+            after_label=after_label,
+            netlist_rows=rows_to_json(ctl_diff_rows(graph_a, graph_b, key_a, key_b)),
+            first_picture=Picture.FRONT_PANEL,
+        )
+    )

@@ -155,6 +155,7 @@ never the dep-graph node dict:
 | front panel (SVG/HTML) | `render_body` (dispatches on file kind) → `render_ctl_front_panel` | `render/body.py`, `render/ctl.py`, `render/front_panel/` |
 | describe (text/JSON) | `describe_ctl_file` (`typedef_to_dict` for JSON) | `graph/describe_typedef.py`, `graph/netlist_json.py` |
 | lvnet (text, emit only) | `render_lvnet_typedef` (netlist-language.md §2.1) | `graph/lvnet_typedef.py` |
+| diff (text / JSON / HTML) | `ctl_diff_uid` → `ctl_diff_rows`, `format_ctl_diff`, `ctl_diff_to_dict` (a `.ctl` owns a panel only: its diff is the panel diff) | `diff/ctl.py`, `vi_diff.py` |
 | docs (HTML page per control) | `generate_documents` + `TypedefPageMixin` | `docs/generate.py`, `docs/html_generator/typedef_page.py` |
 | MCP | `read_ctl` (json / lvnet), `render` accepts a `.ctl` | `mcp/server/vi_tools.py` |
 
@@ -196,35 +197,55 @@ the end of `_parse_front_panel`). A Subpanel's parts are read by `parse_fp_parts
 (`parser/fp_parts.py`), the same reader a control's parts go through. describe, JSON and
 lvnet do not show the tree: only the renderer reads it. It holds the SAME `ParsedFPControl` objects as
 `ParsedFrontPanel.controls` (looked up by the fPDCO's uid), so `controls`, `dco_order` and
-everything built on them are unchanged. Positions stay as stored (each object's own
-`bounds`, a pane's `origin`, a splitter's `ratio`); the renderer places the objects from the
-tree. `layout` is None when the heap has no `paneHierarchy`. Format facts:
+everything built on them are unchanged. The parser reads every object of a pane in the pane's
+content frame (a free label, decoration, grouper or Subpanel is stored in that frame minus the
+pane's top-left, which `parser/fp_structure.py` adds; maintainer, 2026-12-02); a pane's `origin`
+and a splitter's `ratio` stay as stored. The renderer places the objects from the tree. `layout` is None when the heap has no `paneHierarchy`. Format facts:
 `docs/_internal/design/labview-binary-format.md` "Front panel structure".
 
 **Drawing a front panel.** `render_vi_front_panel` / `render_ctl_front_panel`
-(`render/front_panel/__init__.py`) draw the tree; `render --view block-diagram|front-panel|both`
-chooses the picture of a VI (`render_view.py` `views_for`: a `.ctl` has only its front panel,
-`both` is two files). `build_boxes` (`render/front_panel/geometry.py`) is the one place that
-places objects, each as an `FPBox` (object, rect in window coordinates, clip rect, painted
-extent), in drawing order:
-- *Window coordinates.* A plain pane's object is at its stored position plus the pane's scroll
-  `origin`; the saved window is `(0, 0, pane width, pane height)`. The pane's own top-left is
-  the window's place on the screen and is not added.
+(`render/front_panel/__init__.py`) draw the tree; `render --view block-diagram|front-panel|both|combined`
+chooses the picture of a VI (`render_view.py` `views_for(path, requested, fmt)`: a `.ctl` has
+only its front panel; a VI's default is `combined` as HTML and `block-diagram` as SVG; `both`
+is two files). `build_boxes` (`render/front_panel/geometry.py`) is the one place that
+places objects, each as an `FPBox` (object, rect in the picture's coordinates, clip rect,
+painted extent), in drawing order:
+- *Content frame.* Every object of a pane is read in the pane's content frame
+  (`parser/fp_structure.py`: a control is stored in it, a free label, decoration, grouper or
+  Subpanel is stored in it minus the pane's top-left, `ParsedFPPane.window_offset`, which the
+  parser adds). The picture is drawn in that frame: a plain pane's objects sit at their content
+  position, with no scroll shift. The saved window is the `FPWindowFrame` box
+  `(-origin, pane size)` over the content, so a window that moves, resizes or scrolls moves only
+  that box and two saves line up by content (`diff_viewer.html` registers the two pictures by
+  their viewBox union). `data-lv-window` is that box.
 - *Splitters.* The root splitter's local space starts at `(0, 0)`; each child's `bounds` is in
   its parent splitter's space, so a leaf pane's offset is the sum of the pane `bounds`
-  top-lefts down the tree. A leaf pane of a splitter clips its objects to the pane (a plain
-  pane does not: the whole panel is drawn); a 2 px bar is placed between the panes.
-- *Containers.* A grouper's children, and the shown page of a tab control (`tab_selected`,
-  else the first), sit at the container's top-left plus their stored position. A VI saved
+  top-lefts down the tree (and a leaf's `window_offset` is the root's top-left plus that
+  offset). The leaves tile one window: a leaf's content is placed at its offset with the
+  leaf's scroll applied and clipped to the leaf (a plain pane does not clip: the whole panel
+  is drawn), the window is the root's rect `(0, 0, width, height)`, and a 2 px bar is placed
+  between the panes. A split panel is drawn as LabVIEW shows its window (maintainer, 2026-12-02: "I want it to look like LV. The North Star is 'true to LV'."): a leaf's scroll or a splitter move changes the picture, and the panel diff, which reads content-frame positions, stays quiet.
+- *Containers.* A grouper's children, and the objects of EVERY page of a tab control, sit at
+  the container's top-left plus their stored position. An `FPBox` carries the tab pages it is
+  inside (`path`: (tab uid, page index) pairs) and whether it starts hidden (`hidden`, set by
+  its own `starts_hidden` or its container's). A VI saved
   before LabVIEW 9.0 stores them in the space of the pane that holds the container
   (`ParsedFrontPanel.lv_version`, read from the file's version in `parse_vi`); with no version
   recorded they are container-local.
 - *Order and canvas.* Every list is placed last to first, the window frame last; the viewBox is
-  the union of every placed object (cut to its clip) and the window frame, padded. A `.ctl`
+  the union of every placed object that does not start hidden (cut to its clip) and the window
+  frame, padded (`content_bounds`); `extent_bounds` is the union of all of them. The root
+  carries `data-lv-window` and `data-lv-extent`. A `.ctl`
   draws no window frame (`window_frame=False`).
 - *Drawing.* `compose.draw_front_panel` draws a control by its resolved glyph (a tab control:
   `controls/tab.py`, from its own frame and tab-row parts), a free label (`free_label.py`), a
   decoration by its `ImageResID` (`decoration.py`), and wraps a clipped object in a clip group.
+  A box inside tab pages is drawn in a `lv-frame` group with `data-path="<tab uid>:<page>"`
+  (nested pages `;`-joined) and the tab control's tabs are click targets of the same frame
+  contract the block diagram's structures use (`data-lv-struct` / `data-lv-frames`, driven by
+  `_FRAME_CONTROLLER_JS`, added by `render_front_panel_svg` when interactive). A hidden box, a
+  hidden cluster field and a hidden label are drawn in an `lv-hidden` group: `display:none`,
+  or faded when the root has `lv-show-hidden`.
 - *A control's look.* `ParsedFPPart` keeps each part's picture ids, flags, `bigMultiCosm`
   states and `multiLabel` texts, and `ParsedFPControl.shows_as_indicator` the control's own
   indicator bit (`parser/vi.py` `_parse_fp_parts_list`). `controls/style.py` decides the look
@@ -237,9 +258,22 @@ extent), in drawing order:
   color (`ParsedFPPane.background`, `geometry.panel_background`). Gradients are the backend's
   `gradient_rect`. Part ids and measured colors:
   `docs/_internal/design/labview-binary-format.md` "Front panel structure".
+*The tabbed page and `combined`.* `render_vi_file_report` draws the block diagram and the
+front panel from the one loaded graph for `RenderView.COMBINED`. As HTML,
+`render_viewer.build_tabbed_viewer` puts both SVGs in `.lv-picture` divs (block diagram first)
+under the `picture_tabs.py` buttons; `render_viewer.html`'s script keeps zoom and scroll per
+picture, and the "Show hidden" button (Front Panel tab only) adds `lv-show-hidden`, widens the
+viewBox to `data-lv-extent` and fits to it. As SVG, `combined.render_combined_svg` nests both
+at their own viewBox origins and its script draws the tab strip.
 The output cache keys the picture twice: the slot name (`vi.front-panel.html` beside
 `vi.html`, `_render_paths` in `output_cache.py`) and the options tag (`view=`,
 `render_options_tag`).
+
+### Front panel diff (`src/lvkit/diff/`)
+
+The panel's changes are `ElementChange`s of the VI diff, listed under a "Front Panel:" group. A control that is also a block-diagram terminal is correlated once, by the terminal pass of `graph/diff.py`, which hands its pairs in as `preset` and its terminal uids as `terminals_a`/`terminals_b`; the panel pass (`diff/panel.py` `diff_panels`) never matches those controls again and adds the control's panel facts (position, size, colour, default value) to the terminal's change (`ElementChange.fp_uid`, `fp_bounds`, `fp_location_*`, `pictures`). Objects that are not controls (free labels, decorations, groups, tab pages, Subpanels, cluster fields) are correlated by the panel pass itself. A control with a block-diagram terminal has its default value compared by the connector pane (`default_pairs`); every other control's default is a panel fact. `place_panel` (`render/front_panel/geometry.py`) is the one placement pass the picture and the diff both read; a move is read from the object's position in its holder in the pane's content frame, so a window's place or a pane's scroll moves nothing, and a window's size and a pane's scroll are not changes. A `.ctl` diff is the same panel diff alone (`diff/ctl.py`).
+
+Files: `panel.py` (the comparison), `panel_fields.py` (cluster fields), `panel_pages.py` (tab pages), `panel_colours.py` (part colours; part names from `data/fp_part_names.json`), `text.py` (the wording of a transition, a default, a type), `correlate.py` (`correlate_by_keys`, shared with `graph/diff.py`), `ctl.py`. `graph/diff.py` still holds the block-diagram diff and the change types; it moves into this package later (the parked decomposition below).
 
 ### Parsing: what the saving LabVIEW version and the node's class decide
 
@@ -981,7 +1015,7 @@ The VI-diff (graph/diff.py `diff_uid` → `ChangeMap`, viewer in .tmp/build_vi_d
 - **Never describe a change twice.** A tunnel exists *because* its container was added → it's a consequence, "already described" by the container change, not a separate wire change.
 - **Never fake the abstraction:** a node with only a changed WIRE is not a node "modified" — that's a wiring change, and we model at the node level (wire-level is #10). Don't invent categories users won't want ("no user will EVER want to see 'rekeyed'/'enclosed' as a change type").
 
-**What's DONE (committed 5f5fded):** node-level `diff_uid` — `added`/`removed` only. UID-set leftovers matched by kind-anchored dataflow (`_match_elements`: neighbour anchored by common/matched UID or kind + neighbour terminal, never raw self-UID). exact match (identical wiring)=re-keyed→collapse; fuzzy (Jaccard≥.5, wiring partly differs)=same node→collapse (the diff is a wire, not a node). Enclosed/moved/re-keyed → unchanged. run.vi: noisy 6add/2rem → clean **4 added** (new case + new skip nodes).
+**What's DONE (committed 5f5fded):** node-level `diff_uid` — `added`/`removed` only. UID-set leftovers matched by kind-anchored dataflow (`_match_elements`: neighbour anchored by common/matched UID or kind + neighbour terminal, never raw self-UID). exact match (identical wiring)=re-keyed→collapse; fuzzy (Jaccard≥.5, wiring partly differs)=same node→collapse (the diff is a wire, not a node). Enclosed/moved/re-keyed → unchanged (on the block diagram; on the front panel a moved, resized or recoloured object IS a change, maintainer 2026-12-02, `docs/_internal/design/front-panels.md` Step 3 decisions). run.vi: noisy 6add/2rem → clean **4 added** (new case + new skip nodes).
 
 **VI-LEVEL changes in the diff (2026-08, locked with user):** the diff is for AUTHORED changes. Model VI-level changes as ordinary `ElementChange`s (same object, new `kind` values — NOT a bespoke `{field,old,new}` array; that was rejected). Trichotomy:
 - **`property`** (reentrancy/priority/lock/…) — an authored SETTING → first-class change-kind, glyph `▤`, tree parent "Properties".

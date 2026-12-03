@@ -18,11 +18,16 @@ An item is, in stored order (first = topmost), ``("c", name, top, left, bottom,
 right)`` for a control or indicator (by its name in the panel), ``("f", position,
 top, left, bottom, right)`` for the field of a cluster (its position in cluster
 order), or ``("d", top, left, bottom, right, hidden)`` for a decoration (a free
-decoration or a free label). A rectangle is the stored one in the space of the
-pane that holds the object, which is where NI's Position is measured ("relative to
-the origin of the owning pane", ``generic/gobject/left.html``): the children of a
-group or of a tab control's pages are stored relative to the container
-(``children_in_container_space``) and are moved by its top-left.
+decoration or a free label). A rectangle is in the pane's content frame (the
+parser reads every object of a pane in it), which is where NI's Position is
+measured ("relative to the origin of the owning pane",
+``generic/gobject/left.html``): the children of a group or of a tab control's
+pages are stored relative to the container (``children_in_container_space``) and
+are moved by its top-left. The walk is this module's own because the literal is one
+tuple of items per leaf pane in that pane's content frame, with no splitter offset,
+scroll or clipping, which ``place_panel`` (``render/front_panel/geometry.py``)
+applies to put the whole panel in one picture; the rule for a container's children
+and the move of a rectangle are the parser's (``children_origin``, ``moved_bounds``).
 
 A free label is a decoration (NI's class hierarchy lists Text under Decoration,
 ``class-hierarchy.html``, and its Text property under ``decoration/text``). An
@@ -44,6 +49,8 @@ from lvkit.parser.models import (
     ParsedFPPane,
     ParsedFPSplitter,
     ParsedFrontPanel,
+    children_origin,
+    moved_bounds,
 )
 
 from .ast_utils import parse_expr
@@ -51,13 +58,8 @@ from .ast_utils import parse_expr
 Rect = tuple[int, int, int, int]
 
 
-def _moved(bounds: Rect, by: tuple[int, int]) -> Rect:
-    top, left, bottom, right = bounds
-    return (top + by[0], left + by[1], bottom + by[0], right + by[1])
-
-
 def _decoration(obj: ParsedFPDecoration | ParsedFPLabel, by: tuple[int, int]) -> Any:
-    return ("d", *_moved(obj.bounds, by), obj.hidden)
+    return ("d", *moved_bounds(obj.bounds, by), obj.starts_hidden)
 
 
 class _Items:
@@ -77,16 +79,17 @@ class _Items:
             elif isinstance(obj, ParsedFPControl):
                 name = self._names.get(obj.uid)
                 if name is not None:
-                    self.items.append(("c", name, *_moved(obj.bounds, by)))
+                    self.items.append(("c", name, *moved_bounds(obj.bounds, by)))
                 inside = self._inside(obj.bounds, by)
                 for page in obj.tab_pages:
                     self.add(page.objects, inside)
 
     def _inside(self, container: Rect, by: tuple[int, int]) -> tuple[int, int]:
-        """Where a container's children start, in the space of the pane."""
-        if not self._in_container:
-            return by
-        return (container[0] + by[0], container[1] + by[1])
+        """Where a container's children start, in the space of the pane, as
+        ``(x, y)``."""
+        return children_origin(
+            self._in_container, (container[1] + by[0], container[0] + by[1]), by
+        )
 
 
 def _leaf_panes(node: ParsedFPPane | ParsedFPSplitter) -> list[ParsedFPPane]:

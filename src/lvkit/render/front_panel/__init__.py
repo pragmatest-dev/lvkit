@@ -16,11 +16,24 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ...parser.models import ParsedFrontPanel
-from .. import _BASE_CSS, ThemeMode, resolve_theme_mode
+from .. import (
+    _BASE_CSS,
+    _FRAME_CONTROLLER_JS,
+    ThemeMode,
+    resolve_theme_mode,
+    scripted_root,
+)
 from ..backend import SvgBackend
 from ..style import DEFAULT_THEME, Theme
 from .compose import draw_front_panel
-from .geometry import build_boxes, content_bounds, panel_background
+from .geometry import (
+    FPBox,
+    build_boxes,
+    content_bounds,
+    extent_bounds,
+    panel_background,
+    window_rect,
+)
 
 if TYPE_CHECKING:
     from ...graph.core import InMemoryVIGraph
@@ -33,6 +46,7 @@ def render_front_panel_svg(
     theme: Theme = DEFAULT_THEME,
     theme_mode: ThemeMode = "light",
     window_frame: bool = True,
+    interactive: bool = True,
 ) -> str:
     """Render one already-parsed ``ParsedFrontPanel`` to a self-contained SVG
     string. The shared entry point both ``render_vi_front_panel`` and
@@ -56,7 +70,15 @@ def render_front_panel_svg(
     static-fallback contract.
 
     ``window_frame`` draws the saved window's edge as a thin frame and keeps it
-    in the canvas; a ``.ctl`` control's panel has no window worth showing."""
+    in the canvas; a ``.ctl`` control's panel has no window worth showing.
+
+    A hidden object is drawn in a ``lv-hidden`` group, invisible until the page
+    adds ``lv-show-hidden`` to the root; the root carries ``data-lv-window`` (the
+    window frame's box, when drawn) and ``data-lv-extent`` (every object, hidden
+    ones included) so a page can frame either. A tab control's pages are frames:
+    with ``interactive`` the SVG carries the frame controller that switches them
+    by a click on a tab; without it (a diff viewer drives them itself) it carries
+    no script."""
     theme, extra_css = resolve_theme_mode(theme_mode, theme)
     boxes = build_boxes(front_panel, window_frame)
     bounds = content_bounds(boxes)
@@ -67,7 +89,41 @@ def render_front_panel_svg(
     # counterpart (theme_web.py), so this stays theme-consistent.
     backend.rect(*bounds, fill=panel_background(front_panel) or theme.fp_panel)
     draw_front_panel(boxes, backend, theme)
-    return backend.render(bounds, title=title, style=_BASE_CSS + extra_css)
+    style = _BASE_CSS + _HIDDEN_CSS + extra_css
+    attrs = _box_attrs(boxes)
+    if interactive and any(box.path for box in boxes):
+        script, root_id = scripted_root(
+            [_FRAME_CONTROLLER_JS], backend, title or "front-panel"
+        )
+        return backend.render(
+            bounds,
+            title=title,
+            script=script,
+            root_id=root_id,
+            style=style,
+            extra_attrs=attrs,
+        )
+    return backend.render(bounds, title=title, style=style, extra_attrs=attrs)
+
+
+# A hidden object is not drawn until a page asks for it.
+_HIDDEN_CSS = (
+    ".lv-hidden{display:none}"
+    ".lv-show-hidden .lv-hidden{display:inline;opacity:.35}"
+)
+
+
+def _box_attrs(boxes: list[FPBox]) -> dict[str, str]:
+    """The root attributes naming the saved window's box and the box of every
+    object, as ``x1 y1 x2 y2``."""
+    attrs: dict[str, str] = {}
+    window = window_rect(boxes)
+    if window is not None:
+        attrs["lv-window"] = " ".join(f"{v:g}" for v in window)
+    extent = extent_bounds(boxes)
+    if extent is not None:
+        attrs["lv-extent"] = " ".join(f"{v:g}" for v in extent)
+    return attrs
 
 
 def render_vi_front_panel(
@@ -76,6 +132,7 @@ def render_vi_front_panel(
     *,
     theme: Theme = DEFAULT_THEME,
     theme_mode: ThemeMode = "light",
+    interactive: bool = True,
 ) -> str | None:
     """Render the VI ``vi_name``'s OWN front panel (every control, not just
     the connector-pane subset) to a self-contained SVG string. None when the
@@ -89,6 +146,7 @@ def render_vi_front_panel(
         title=graph.vi_display_name(vi_name),
         theme=theme,
         theme_mode=theme_mode,
+        interactive=interactive,
     )
 
 
@@ -98,6 +156,7 @@ def render_ctl_front_panel(
     *,
     theme: Theme = DEFAULT_THEME,
     theme_mode: ThemeMode = "light",
+    interactive: bool = True,
 ) -> str | None:
     """Render the standalone ``.ctl`` typedef at graph key ``ctl_key``'s OWN
     front panel to a self-contained SVG string. None when the typedef carries no
@@ -111,4 +170,5 @@ def render_ctl_front_panel(
         theme=theme,
         theme_mode=theme_mode,
         window_frame=False,
+        interactive=interactive,
     )
