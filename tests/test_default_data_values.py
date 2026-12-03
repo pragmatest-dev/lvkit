@@ -267,7 +267,7 @@ def test_a_constant_with_no_value_takes_it_from_the_default_data(
     assert f"  (unnamed): {type_name} = {described}" in views.describe.splitlines()
     assert f"    result = {lvnet}" in views.terse.splitlines()
     assert f"    result = {lvnet}" in views.diagram.splitlines()
-    assert views.json["outputs"][0]["source"]["bare"] == described
+    assert views.json["outputs"][0]["source"]["bare"] == lvnet
     function, source, gaps = _generate(views)
     assert gaps == []
     assert function().result == value  # type: ignore[attr-defined]

@@ -14,6 +14,8 @@ from dataclasses import replace
 
 from ..models import DisableStructureKind, LVType
 from .lvnet_grammar import (
+    _LVNET_LOOP_CONDITION_TERMINAL,
+    _LVNET_LOOP_COUNT_TERMINAL,
     _LVNET_SEQUENCE_LOCAL_UNREADABLE,
     _LVNET_UNWIRED,
     _TUNNEL_INPUT_NAME_RE,
@@ -46,9 +48,11 @@ from .netlist_models import (
     TunnelType,
 )
 from .netref_text import terminal_word_of
+from .structure_terminal_types import fixed_terminal_type
 
 Registry = dict[str, HandleTarget]
 FrameDrive = SequenceLocalDrive | SequenceLocalUnreadable | FrameOutputDrive
+Tunnels = dict[tuple[str, str], TunnelType]
 
 
 def declared_tunnel_types(
@@ -96,12 +100,21 @@ def with_declared_types(
     ]
 
 
-def structure_input(drive: ParsedDrive, registry: Registry) -> StructureInput:
+def structure_input(
+    drive: ParsedDrive, registry: Registry, tunnels: Tunnels
+) -> StructureInput:
     """A structure's opening ``<kind>_<uid>::in<K>`` / ``::timeout`` /
     ``::dynamic`` line."""
     return StructureInput(
         net=structure_terminal(drive.net),
-        value=require_netref(parse_source_token(drive.source, registry)),
+        value=require_netref(
+            parse_source_token(
+                drive.source,
+                registry,
+                fixed_terminal_type(terminal_word_of(structure_terminal(drive.net)))
+                or _tunnel_type(tunnels, "in", drive.net),
+            )
+        ),
     )
 
 
@@ -113,13 +126,24 @@ def disabled_frame_value(label: str, kind: DisableStructureKind) -> str:
     return label
 
 
+def _tunnel_type(tunnels: Tunnels, direction: str, net: str) -> LVType | None:
+    """The type the structure's header declares for the tunnel ``net`` names, or
+    None for a net it declares none for."""
+    declared = tunnels.get((direction, terminal_word_of(structure_terminal(net))))
+    return declared.lv_type if declared is not None else None
+
+
 def _frame_output_drive(
-    drive: ParsedDrive, frame: str, position: int, registry: Registry
+    drive: ParsedDrive, frame: str, position: int, registry: Registry, tunnels: Tunnels
 ) -> FrameOutputDrive:
     return FrameOutputDrive(
         net=structure_terminal(drive.net),
         frame=frame,
-        value=require_netref(parse_source_token(drive.source, registry)),
+        value=require_netref(
+            parse_source_token(
+                drive.source, registry, _tunnel_type(tunnels, "out", drive.net)
+            )
+        ),
         position=position,
     )
 
@@ -150,7 +174,10 @@ def _sequence_local_unreadable_reason(source: str) -> str | None:
 
 
 def sequence_outputs(
-    frames: Sequence[ParsedFrame], values: list[str], registry: Registry
+    frames: Sequence[ParsedFrame],
+    values: list[str],
+    registry: Registry,
+    tunnels: Tunnels,
 ) -> list[ScopeOutput]:
     """A Sequence's sequence locals and frame output drives; ``values`` is each
     frame's value."""
@@ -177,12 +204,17 @@ def sequence_outputs(
                     )
                 )
             else:
-                drives.append(_frame_output_drive(d, value, position, registry))
+                drives.append(
+                    _frame_output_drive(d, value, position, registry, tunnels)
+                )
     return _in_tunnel_order(drives)
 
 
 def case_outputs(
-    frames: Sequence[ParsedFrame], keys: list[str], registry: Registry
+    frames: Sequence[ParsedFrame],
+    keys: list[str],
+    registry: Registry,
+    tunnels: Tunnels,
 ) -> list[ScopeOutput]:
     """A Case structure's output tunnels: one ``GammaMerge`` per net, with the
     source each frame (keyed by ``keys``) drives onto it."""
@@ -192,7 +224,9 @@ def case_outputs(
             cases_by_net.setdefault(structure_terminal(d.net), []).append(
                 GammaCase(
                     frame_key=key,
-                    source=parse_source_token(d.source, registry),
+                    source=parse_source_token(
+                        d.source, registry, _tunnel_type(tunnels, "out", d.net)
+                    ),
                     position=position,
                 )
             )
@@ -203,17 +237,20 @@ def case_outputs(
 
 
 def event_outputs(
-    frames: Sequence[ParsedFrame], labels: list[str], registry: Registry
+    frames: Sequence[ParsedFrame],
+    labels: list[str],
+    registry: Registry,
+    tunnels: Tunnels,
 ) -> list[ScopeOutput]:
     """An Event Structure's output tunnels (a ``GammaMerge`` each) followed by the
     frames that drive the dynamic pair's right terminal."""
     dynamic = [
-        _frame_output_drive(d, label, position, registry)
+        _frame_output_drive(d, label, position, registry, tunnels)
         for position, (frame, label) in enumerate(zip(frames, labels, strict=True))
         for d in frame.drives
         if d.kind is DriveKind.EVENT_DYNAMIC
     ]
-    tunnels = case_outputs(
+    scope_outputs = case_outputs(
         [
             ParsedFrame(
                 label=f.label,
@@ -225,8 +262,9 @@ def event_outputs(
         ],
         labels,
         registry,
+        tunnels,
     )
-    return [*tunnels, *dynamic]
+    return [*scope_outputs, *dynamic]
 
 
 class LoopWires:
@@ -234,7 +272,9 @@ class LoopWires:
     count wire (``count``), the conditional-terminal wire (``selector``,
     ``None`` for ``?``) and whether the line is present."""
 
-    def __init__(self, scope: ParsedScope, registry: Registry) -> None:
+    def __init__(
+        self, scope: ParsedScope, registry: Registry, tunnels: Tunnels
+    ) -> None:
         self.inputs: list[StructureInput] = []
         self.count: NetRef | None = None
         self.selector: NetRef | None = None
@@ -242,7 +282,7 @@ class LoopWires:
         self.structure_uid: str | None = None
         for d in scope.drives:
             if d.kind is DriveKind.STRUCTURE_INPUT:
-                self.inputs.append(structure_input(d, registry))
+                self.inputs.append(structure_input(d, registry, tunnels))
                 continue
             if d.kind not in (DriveKind.LOOP_COUNT, DriveKind.LOOP_CONDITION):
                 raise LvnetReconstructError(
@@ -250,8 +290,20 @@ class LoopWires:
                 )
             self.structure_uid = self.structure_uid or d.structure_uid
             if d.kind is DriveKind.LOOP_COUNT:
-                self.count = require_netref(parse_source_token(d.source, registry))
+                self.count = require_netref(
+                    parse_source_token(
+                        d.source,
+                        registry,
+                        fixed_terminal_type(_LVNET_LOOP_COUNT_TERMINAL),
+                    )
+                )
                 continue
             self.has_condition = True
             if d.source != _LVNET_UNWIRED:
-                self.selector = require_netref(parse_source_token(d.source, registry))
+                self.selector = require_netref(
+                    parse_source_token(
+                        d.source,
+                        registry,
+                        fixed_terminal_type(_LVNET_LOOP_CONDITION_TERMINAL),
+                    )
+                )

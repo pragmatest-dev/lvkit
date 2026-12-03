@@ -47,8 +47,9 @@ def test_a_case_selector_is_not_a_structure_input(tmp_path: Path) -> None:
     views = load(tmp_path, cases.case_xml())
     assert views.diagram == (
         "    case True (id 600) :\n"
-        "      out  out0 : I32\n"
-        "      in   in0  : I32\n"
+        "      in   selector : Boolean\n"
+        "      out  out0     : I32\n"
+        "      in   in0      : I32\n"
         "      case_600::in0 = 7\n"
         '      frame "False" :\n'
         "        case_600::out0 unwired\n"
@@ -222,12 +223,12 @@ def test_an_event_structure_has_a_timeout_and_one_dynamic_net(tmp_path: Path) ->
         "    event-structure (id 4000) :\n"
         "      out  out0 : I32\n"
         "      event_4000::timeout = -1\n"
-        "      event_4000::dynamic = 5\n"
+        "      event_4000::dynamic (constant-type=I32) = 5\n"
         '      frame "[0] Timeout" :\n'
         "        event_4000::out0 unwired\n"
         '      frame "[1] Value Change" :\n'
         "        event_4000::out0 = 3\n"
-        "        event_4000::dynamic = 9\n"
+        "        event_4000::dynamic (constant-type=I32) = 9\n"
         + _INCREMENT.format(net="event_4000::out0")
         + "\n    function Increment_820 : Increment\n"
         "      in   x   : I32 = event_4000::dynamic\n"
@@ -265,7 +266,7 @@ def test_a_condition_operator_lvkit_cannot_read_shows_and_is_reported(
 ) -> None:
     views = load(tmp_path, cases.conditional_disable_xml(operator="F0"))
     assert views.diagram.startswith(
-        '    conditional-disable (id 3000) :\n      out  out0 : I32\n'
+        "    conditional-disable (id 3000) :\n      out  out0 : I32\n"
         '      frame "TARGET ? a\\"b", default :\n'
     )
     labels = [f["label"] for f in views.json["body"][0]["frames"]]

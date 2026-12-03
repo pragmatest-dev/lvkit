@@ -16,6 +16,7 @@ import pytest
 
 from lvkit.graph.lvnet_parse import LvnetParseError, parse_lvnet
 from lvkit.graph.lvnet_reconstruct import LvnetReconstructError, reconstruct_module
+from lvkit.graph.lvnet_value_write import value_text
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from tests import placement_cases as cases
 from tests.structure_diagrams import Views, load
@@ -185,7 +186,11 @@ def test_two_indicators_with_one_label_keep_their_own_sources(tmp_path: Path) ->
     module = build_netlist_from_graph(views.graph, views.vi)
     rebuilt = reconstruct_module(parse_lvnet(views.lvnet))
     assert [
-        (o.terminal_uid, o.placed, o.source.lvnet_value)  # type: ignore[union-attr]
+        (
+            o.terminal_uid,
+            o.placed,
+            value_text(o.source.value, o.source.lv_type),  # type: ignore[union-attr]
+        )
         for o in rebuilt.outputs
     ] == [("5020", True, "2"), ("5030", False, "1")]
     _assert_graph_identity(module, rebuilt, "T.vi")

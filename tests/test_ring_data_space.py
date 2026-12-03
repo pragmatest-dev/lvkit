@@ -52,10 +52,13 @@ def test_a_ring_with_values_in_its_slot_names_the_selected_item(
 ) -> None:
     ring = ring_constant(701, 3, _ITEMS, td_offset="0E")
     views = _views(tmp_path, ring, {"0E": [2, 3, 4]})
-    assert "      in   x   : I32 = 3 'Falling'" in views.lvnet.splitlines()
+    assert (
+        "      in   x   : I32 (constant-type=Ring{I32, 'Rising'=2, 'Falling'=3, 'Either'=4}) = 3 'Falling'"  # noqa: E501
+        in views.lvnet.splitlines()
+    )
     assert "      in   x   : I32 = 3 'Falling'" in views.terse.splitlines()
     assert "ring{Rising = 2, Falling = 3, Either = 4} = 3 (Falling)" in views.describe
-    assert views.json["body"][0]["inputs"][0]["net"]["bare"] == "3"
+    assert views.json["body"][0]["inputs"][0]["net"]["bare"] == "3 'Falling'"
     context = views.graph.get_vi_context(views.vi)
     source = build_module(context, views.vi, graph=views.graph)
     namespace: dict[str, object] = {}
@@ -66,14 +69,20 @@ def test_a_ring_with_values_in_its_slot_names_the_selected_item(
 def test_a_ring_with_an_empty_slot_is_numbered_from_zero(tmp_path: Path) -> None:
     ring = ring_constant(701, 1, ["a", "b", "c"], td_offset="0E")
     views = _views(tmp_path, ring, {"0E": []})
-    assert views.diagram.splitlines()[1] == "      in   x   : I32 = 1 'b'"
+    assert (
+        views.diagram.splitlines()[1]
+        == "      in   x   : I32 (constant-type=Ring{I32, 'a'=0, 'b'=1, 'c'=2}) = 1 'b'"  # noqa: E501
+    )
     assert "ring{a, b, c} = 1 (b)" in views.describe
 
 
 def test_ring_sparse_values_win_over_the_slot(tmp_path: Path) -> None:
     ring = ring_constant(701, 3, _ITEMS, [2, 3, 4], td_offset="0E")
     views = _views(tmp_path, ring, {"0E": [7, 8, 9]})
-    assert views.diagram.splitlines()[1] == "      in   x   : I32 = 3 'Falling'"
+    assert (
+        views.diagram.splitlines()[1]
+        == "      in   x   : I32 (constant-type=Ring{I32, 'Rising'=2, 'Falling'=3, 'Either'=4}) = 3 'Falling'"  # noqa: E501
+    )
 
 
 def test_a_ring_with_no_slot_in_the_data_space_is_numbered_from_zero(
@@ -81,7 +90,10 @@ def test_a_ring_with_no_slot_in_the_data_space_is_numbered_from_zero(
 ) -> None:
     ring = ring_constant(701, 1, ["a", "b", "c"], td_offset="0F")
     views = _views(tmp_path, ring, {"0E": [2, 3, 4]})
-    assert views.diagram.splitlines()[1] == "      in   x   : I32 = 1 'b'"
+    assert (
+        views.diagram.splitlines()[1]
+        == "      in   x   : I32 (constant-type=Ring{I32, 'a'=0, 'b'=1, 'c'=2}) = 1 'b'"  # noqa: E501
+    )
 
 
 def _space(fill: str) -> object:
@@ -168,7 +180,10 @@ def test_a_ring_keeps_its_item_order_when_values_do_not_ascend(
     views = _views(tmp_path, ring, {"0E": [3, 1, 2]})
     text = "ring{A = 3, B = 1, C = 2} = 1 (B)"
     assert text in views.describe
-    assert "      in   x   : I32 = 1 'B'" in views.lvnet.splitlines()
+    assert (
+        "      in   x   : I32 (constant-type=Ring{I32, 'A'=3, 'B'=1, 'C'=2}) = 1 'B'"  # noqa: E501
+        in views.lvnet.splitlines()
+    )
 
 
 def test_a_front_panel_ring_lists_its_items_in_item_order(tmp_path: Path) -> None:

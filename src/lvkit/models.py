@@ -20,7 +20,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from enum import IntEnum, StrEnum
-from typing import Any, Literal
+from typing import Any, Literal, TypeAlias, Union
 
 import hightime
 from pydantic import BaseModel
@@ -242,6 +242,67 @@ class SavedTag:
             return None
         shown = plain_structured(self.value)
         return shown if isinstance(shown, str) else str(shown)
+
+
+@dataclass(frozen=True)
+class UndecodedValue:
+    """A part of a value that is not decoded, with the reason a view shows: what
+    ``reason()`` of each class of ``_UNWRITABLE_TYPES`` says."""
+
+    reason: str
+
+
+
+@dataclass(frozen=True)
+class UntypedValue:
+    """The lvnet text of a value read at a position that declares no type (a case
+    selector, a loop wire, a variable write): the text is all there is to hold, and
+    a view writes it back as it is."""
+
+    text: str
+
+
+# A decoded value as the model holds it: the text of a scalar (``_decode_element``;
+# a class object is the text of its class), a cluster by field name, an array as
+# lists nested one level per dimension, and the value classes of this module.
+StructuredValue: TypeAlias = Union[  # noqa: UP007 -- a recursive alias
+    str,
+    None,
+    ComplexValue,
+    EmptyArray,
+    hightime.datetime,
+    VariantData,
+    UndecodedValue,
+    UntypedValue,
+    list["StructuredValue"],
+    dict[str, "StructuredValue"],
+]
+
+
+def undecoded_parts_as_values(value: object) -> object:
+    """``value`` with every part that is not decoded (an array too large to keep,
+    a Picture drawing, a path of unknown type, ...) replaced by an
+    ``UndecodedValue`` of the reason it gives, in clusters, arrays and Variants."""
+    if isinstance(value, (*_UNWRITABLE_TYPES, PictureData)):
+        return UndecodedValue(value.reason())
+    if isinstance(value, dict):
+        return {k: undecoded_parts_as_values(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [undecoded_parts_as_values(v) for v in value]
+    if isinstance(value, VariantData):
+        return _variant_with_values(value)
+    return value
+
+
+def _variant_with_values(variant: VariantData) -> VariantData:
+    return replace(
+        variant,
+        value=undecoded_parts_as_values(variant.value),
+        attributes=tuple(
+            (name, _variant_with_values(attribute))
+            for name, attribute in variant.attributes
+        ),
+    )
 
 
 def plain_structured(value: object) -> object:
@@ -804,9 +865,7 @@ class LVType:
                 # cluster/enum shows its members: ``Queue refnum{Error}``,
                 # ``Notifier refnum{DBL}``.
                 if self.element_type is not None and head != REFNUM_WORD:
-                    inner = self.element_type.type_descriptor(
-                        expand_named=expand_named
-                    )
+                    inner = self.element_type.type_descriptor(expand_named=expand_named)
                     if self.user_event_name:
                         inner = f"{self.user_event_name}: {inner}"
                     return f"{head}{{{inner}}}"

@@ -22,13 +22,19 @@ from ..lv_type_codes import (
     is_string_type_name,
     is_variant_type_name,
 )
-from ..models import LVType, LVTypeKind, ScalarValue, VariantData, unique_names
+from ..models import (
+    LVType,
+    LVTypeKind,
+    ScalarValue,
+    StructuredValue,
+    VariantData,
+    unique_names,
+)
 from ..path_value import is_path_text
 from ..terminal_default import DefaultData
-from .type_default_value import DEFAULT_PATH_TEXT
+from .type_default_value import DEFAULT_PATH_TEXT, EMPTY_PICTURE_TEXT
 
 _EMPTY_VARIANT_TEXT = "Variant()"
-_EMPTY_PICTURE_TEXT = "None"
 
 
 @dataclass(frozen=True)
@@ -36,7 +42,7 @@ class TypedDefault:
     """A default as a decoded constant of the input's type holds it."""
 
     display: str
-    structured: object
+    structured: StructuredValue
 
 
 def default_fits(value: ScalarValue, lv_type: LVType | None) -> bool:
@@ -72,7 +78,11 @@ def typed_default(value: DefaultData, lv_type: LVType | None) -> TypedDefault | 
         return TypedDefault(_EMPTY_VARIANT_TEXT, VariantData(None, None))
     if lv_type.underlying_type == "Picture":
         # The empty picture, as an empty Picture constant decodes (``None``).
-        return TypedDefault(_EMPTY_PICTURE_TEXT, None) if value == [] else None
+        return (
+            TypedDefault(EMPTY_PICTURE_TEXT, EMPTY_PICTURE_TEXT)
+            if value == []
+            else None
+        )
     if lv_type.kind == LVTypeKind.ARRAY:
         element = lv_type.element_type
         if not isinstance(value, list) or element is None:
@@ -116,7 +126,7 @@ def _cluster(items: list[Any], lv_type: LVType) -> TypedDefault | None:
     if not fields or len(items) > len(fields):
         return None
     shown: list[str] = []
-    held: dict[str, object] = {}
+    held: dict[str, StructuredValue] = {}
     for position, (field, key) in enumerate(
         zip(fields, unique_names(f.name for f in fields))
     ):
@@ -152,7 +162,6 @@ def _zero(lv_type: LVType) -> DefaultData:
     if is_string_type_name(underlying):
         return ""
     return None
-
 
 
 def is_empty_default(value: DefaultData, lv_type: LVType | None) -> bool:

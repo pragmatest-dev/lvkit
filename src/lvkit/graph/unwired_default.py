@@ -25,7 +25,6 @@ from ..models import (
     ScalarValue,
     Terminal,
     TerminalDirection,
-    VariantData,
 )
 from ..primitive_resolver import PrimitiveResolver
 from ..terminal_default import (
@@ -38,11 +37,10 @@ from ..vilib_resolver import VILibResolver
 from .core import InMemoryVIGraph
 from .index_array_plan import IndexUse, plan_index_array
 from .lvnet_scalar import lvnet_typed_scalar, string_text_of_literal
-from .lvnet_value_write import value_text
-from .models import AnyGraphNode, Constant, PrimitiveNode, VINode
-from .netlist_models import DefaultValue
+from .models import AnyGraphNode, PrimitiveNode, VINode
+from .netlist_models import DefaultValue, UnknownDefault
 from .terminal_layout import LaidOutTerminal, lay_out_node
-from .typed_default import TypedDefault, default_fits, is_empty_default, typed_default
+from .typed_default import typed_default
 
 BARE = "?"
 _logger = logging.getLogger(__name__)
@@ -183,7 +181,10 @@ def instance_default(
     ``(<behaviour>)`` from the catalog, or the called project VI's pane default,
     else the bare ``default``."""
     label = terminal.type_descriptor() or BARE
-    bare = DefaultValue(literal=BARE, type_descriptor=label)
+    lv_type = terminal.lv_type
+    bare = DefaultValue(
+        value=UnknownDefault.UNKNOWN, type_descriptor=label, lv_type=lv_type
+    )
     planned = _index_array_default(graph, node, terminal, label)
     if planned is not None:
         return planned
@@ -196,7 +197,7 @@ def instance_default(
             return bare
         behavior = _behavior(entry, placed, laid_out)
         if behavior is not None:
-            return DefaultValue(literal=f"({behavior.value})", type_descriptor=label)
+            return DefaultValue(value=behavior, type_descriptor=label, lv_type=lv_type)
         wired = {
             t.index
             for t in node.terminals
@@ -212,15 +213,9 @@ def instance_default(
         value = saved
     if value is None:
         return bare
-    shown: str | None = None
-    if isinstance(value, list):
-        shown = _structured_literal(
-            typed_default(value, terminal.lv_type), terminal.lv_type
-        )
-    elif default_fits(value, terminal.lv_type):
-        shown = value_text(value, terminal.lv_type)
-    if shown is None:
-        if catalog is not None or _is_scalar_type(terminal.lv_type):
+    typed = typed_default(value, lv_type)
+    if typed is None:
+        if catalog is not None or _is_scalar_type(lv_type):
             _logger.warning(
                 "%s: the default %r of input %r is not a value of its type %s; "
                 "shown as the bare default",
@@ -231,29 +226,9 @@ def instance_default(
             )
         return bare
     return DefaultValue(
-        literal=shown,
+        value=typed.structured,
         type_descriptor=label,
-        empty=is_empty_default(value, terminal.lv_type),
-    )
-
-
-def _structured_literal(
-    typed: TypedDefault | None, lv_type: LVType | None
-) -> str | None:
-    """The text a constant of ``lv_type`` holding ``typed`` shows in lvnet; None
-    when the default is not a value of the type."""
-    if typed is None:
-        return None
-    from .render_lvnet import _lvnet_const_value_str
-
-    return _lvnet_const_value_str(
-        Constant(
-            id="default",
-            value=typed.display,
-            lv_type=lv_type,
-            structured_value=typed.structured,
-            empty_variant=isinstance(typed.structured, VariantData),
-        )
+        lv_type=lv_type,
     )
 
 
@@ -282,12 +257,16 @@ def _index_array_default(
         node.terminals,
         lambda t: graph is not None and bool(graph.incoming_edges(t.id)),
     )
+    lv_type = terminal.lv_type
     if plan is None or terminal not in plan.indices:
-        return DefaultValue(literal=BARE, type_descriptor=label)
+        return DefaultValue(
+            value=UnknownDefault.UNKNOWN, type_descriptor=label, lv_type=lv_type
+        )
     if plan.use_of(terminal) == IndexUse.ZERO:
-        return DefaultValue(literal="0", type_descriptor=label, empty=True)
-    literal = f"({DefaultBehavior.ENTIRE_DIMENSION.value})"
-    return DefaultValue(literal=literal, type_descriptor=label)
+        return DefaultValue(value="0", type_descriptor=label, lv_type=lv_type)
+    return DefaultValue(
+        value=DefaultBehavior.ENTIRE_DIMENSION, type_descriptor=label, lv_type=lv_type
+    )
 
 
 def _is_scalar_type(lv_type: LVType | None) -> bool:

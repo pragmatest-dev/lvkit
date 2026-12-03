@@ -12,11 +12,13 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import replace
 
+from ..models import LVType
 from .lvnet_grammar import _LVNET_UNWIRED
 from .lvnet_parse import ParsedBoundaryTerminal, ParsedIndicatorDrive
 from .lvnet_reconstruct_common import (
     HandleTarget,
     LvnetReconstructError,
+    indicator_type_key,
     parse_source_token,
     require_netref,
 )
@@ -29,6 +31,16 @@ from .netlist_models import (
     NetlistScope,
 )
 from .netref_text import node_terminal_name
+from .render_lvnet import lvnet_control_name_token
+
+
+def _indicator_type(
+    item: ParsedIndicatorDrive, registry: dict[str, HandleTarget]
+) -> LVType | None:
+    """The type the ``front-panel :`` row of the indicator a drive line names
+    declares."""
+    target = registry.get(indicator_type_key(lvnet_control_name_token(item.name)))
+    return target.lv_type if target is not None else None
 
 
 def indicator_drive_output(
@@ -42,7 +54,9 @@ def indicator_drive_output(
     source = (
         None
         if item.source == _LVNET_UNWIRED
-        else require_netref(parse_source_token(item.source, registry))
+        else require_netref(
+            parse_source_token(item.source, registry, _indicator_type(item, registry))
+        )
     )
     return BoundaryOutput(
         name=item.name,

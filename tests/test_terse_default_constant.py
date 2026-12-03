@@ -43,7 +43,7 @@ ANONYMOUS = (
 DEFAULT_PAIR = "0000000000000000"
 FILLED_PAIR = "0000000500000000"
 FILLED_TEXT = "000000000000000141"
-FULL_PAIR = "{'code': 0, 'source': ''}"
+FULL_PAIR = "Cluster()"
 
 
 def _vi(type_desc: str, hex_value: str, *, label: str | None = None) -> Vi:
@@ -116,9 +116,9 @@ def test_a_value_that_is_not_the_default_or_an_anonymous_cluster_stays_full(
 ) -> None:
     project.add(_vi(type_desc, hex_value))
     views = project.views("Const.vi")
-    assert "()" not in views.terse
+    assert "Pair()" not in views.terse
     out_line = next(x for x in views.terse.splitlines() if x.startswith("    out = "))
-    assert out_line.startswith("    out = {'code': ")
+    assert out_line.startswith("    out = Cluster(")
 
 
 def test_a_labeled_constant_names_its_type_alone_in_terse(
@@ -240,7 +240,7 @@ def test_corpus_class_default_is_one_short_line_and_reads_back() -> None:
         "in   input cluster  : TypeDef{'Item_Interface.ctl'}"
         " = Item_Interface()"
     ) in terse
-    assert "= {'Init': Path(\"/\"), 'Exit': Path(\"/\")" in verbose
+    assert "input cluster  : TypeDef{'Item_Interface.ctl'} = Cluster()" in verbose
     # The value is one short line; the type's own definition is in the footnote.
     diagram, _, footnote = terse.partition("\n  types :")
     assert max(len(line) for line in diagram.splitlines()) < 200

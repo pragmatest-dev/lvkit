@@ -42,7 +42,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import NamedTuple
+from typing import NamedTuple, TypeVar
 
 from .lvnet_grammar import (
     _BLOCK_DIAGRAM_HEADER_LINE,
@@ -90,12 +90,18 @@ from .lvnet_quoted import (
     scan_quoted_literal,
     unescape_lvnet_string,
 )
-from .lvnet_settings import read_header_settings, settings_absent
+from .lvnet_settings import (
+    read_header_settings,
+    read_trailing_settings,
+    settings_absent,
+    settings_after_value,
+)
 from .netlist import (
     DependencyKind,
 )
 from .netlist_models import (
     CaseSettings,
+    ConstantSettings,
     ControlRef,
     FeedbackSettings,
     ForLoopSettings,
@@ -453,6 +459,11 @@ def _split_node_terminal_tail(
             )
         _validate_if_quoted(default[len(_LVNET_UNWIRED_NOTE_PREFIX) :], line_no)
     elif eq_pos != -1:
+        if text[:eq_pos].strip():
+            raise LvnetParseError(
+                f"line {line_no}: unexpected text after the type: "
+                f"{text[:eq_pos].strip()!r}: {line!r}"
+            )
         driver = text[eq_pos + len(_LVNET_DRIVER_OP) :]
         if not driver:
             raise LvnetParseError(f"line {line_no}: '=' with no driver value: {line!r}")
@@ -516,6 +527,7 @@ class ParsedConstant:
     handle: str
     type: str
     value: str
+    format: str | None = None
 
 
 @dataclass(frozen=True)
@@ -660,6 +672,7 @@ class ParsedFeedback:
     settings: FeedbackSettings
     init: str | None
     each: str | None
+    type: str | None = None
 
 
 @dataclass(frozen=True)
@@ -1258,6 +1271,23 @@ def _parse_global_variable(content: str, line_no: int) -> ParsedGlobalVariable:
     )
 
 
+_S = TypeVar("_S", bound=NodeSettings)
+
+
+def _constant_settings(text: str, cls: type[_S], line_no: int, line: str) -> _S | None:
+    """The settings group between a type and its `` = <value>`` (``None`` when
+    nothing stands there); anything else there is a grammar violation."""
+    stripped = text.strip()
+    if not stripped:
+        return None
+    head, settings = read_trailing_settings(cls, f" {stripped}", f"line {line_no}")
+    if settings is None or head.strip():
+        raise LvnetParseError(
+            f"line {line_no}: unexpected text after the type: {stripped!r}: {line!r}"
+        )
+    return settings
+
+
 def _parse_constant_line(content: str, line_no: int) -> ParsedConstant:
     """``constant <handle> : <Type> = <value>`` (§7). The ``= <value>``
     separator is found at brace DEPTH ZERO (``_find_top_level_sep``): a
@@ -1276,13 +1306,19 @@ def _parse_constant_line(content: str, line_no: int) -> ParsedConstant:
         rest[sep_idx + len(_LVNET_TYPE_SEP) :], line_no, content
     )
     eq_idx = find_top_level(after, _LVNET_DRIVER_OP)
-    if eq_idx == -1 or after[:eq_idx].strip():
+    if eq_idx == -1:
         raise LvnetParseError(
             f"line {line_no}: constant line missing ' = <value>' (§7): {content!r}"
         )
+    settings = _constant_settings(after[:eq_idx], ConstantSettings, line_no, content)
     value = after[eq_idx + len(_LVNET_DRIVER_OP) :]
     _validate_if_quoted(value, line_no)
-    return ParsedConstant(handle=handle, type=type_str, value=value)
+    return ParsedConstant(
+        handle=handle,
+        type=type_str,
+        value=value,
+        format=settings.format if settings is not None else None,
+    )
 
 
 class _RegisterBlock(NamedTuple):
@@ -1328,11 +1364,13 @@ def _parse_register_block(
 def _parse_feedback(
     cursor: _Cursor, indent: int, content: str, line_no: int
 ) -> ParsedFeedback:
-    net, settings, init, each, _ = _parse_register_block(
+    net, settings, init, each, declared_type = _parse_register_block(
         cursor, indent, "feedback-node", content, line_no
     )
     assert isinstance(settings, FeedbackSettings)
-    return ParsedFeedback(net=net, settings=settings, init=init, each=each)
+    return ParsedFeedback(
+        net=net, settings=settings, init=init, each=each, type=declared_type
+    )
 
 
 def _parse_shift_register(
@@ -2273,7 +2311,7 @@ def parse_lvnet(text: str) -> ParsedLvnet:
         )
     vi_name = header_match.group(1)
 
-    cursor = _Cursor(lines, pos=1)
+    cursor = _Cursor([settings_after_value(line) for line in lines], pos=1)
     uses = _parse_uses_block(cursor)
     pattern_id, boundary = _parse_front_panel_block(cursor)
     body_items, structure_drives = _parse_block_diagram_block(cursor)

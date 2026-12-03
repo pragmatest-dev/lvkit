@@ -61,6 +61,7 @@ from lvkit.graph.core import InMemoryVIGraph
 from lvkit.graph.lvnet_drives import is_dead_slot
 from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
+from lvkit.graph.lvnet_value_write import value_text
 from lvkit.graph.netlist import (
     BoundaryOutput,
     NetlistConstant,
@@ -364,8 +365,8 @@ def _compare_net(
                 f"{b_constant_uid!r} (orig bare={a_bare!r})"
             )
         return
-    a_value = a.lvnet_value if isinstance(a, ConstantRef) else None
-    b_value = b.lvnet_value if isinstance(b, ConstantRef) else None
+    a_value = value_text(a.value, a.lv_type) if isinstance(a, ConstantRef) else None
+    b_value = value_text(b.value, b.lv_type) if isinstance(b, ConstantRef) else None
     if a_value is not None and b_value is not None:
         # An INLINE literal recognized as one on BOTH sides (a quoted
         # string/``True``/``False``/number -- ``_parse_source_token``'s

@@ -180,21 +180,13 @@ FIELD_RULES: dict[_Key, FieldRule] = {
     ),
     **_rules(
         _KL,
-        "§10.3",
-        "a value is pre-written text",
-        [(NetlistConstant, "value")],
-        phase="B",
-        tiny=[
-            (DefaultValue, "literal"),
-            (DefaultValue, "type_descriptor"),
-            (DefaultValue, "empty"),
-        ],
-    ),
-    **_rules(
-        _KL,
         "§4.1",
         "an unwired default and a wired literal read back the same",
-        [(NetlistTerminalBinding, "default"), (NetlistTerminalBinding, "net")],
+        [
+            (NetlistTerminalBinding, "default"),
+            (NetlistTerminalBinding, "net"),
+            (DefaultValue, "value"),
+        ],
         phase="B",
     ),
     # --- known loss, phase D: text form and reader ---
@@ -220,17 +212,6 @@ FIELD_RULES: dict[_Key, FieldRule] = {
         [],
         phase="D",
         tiny=[(ConstantRef, "constant_uid")],
-    ),
-    **_rules(
-        _KL,
-        "§10.3",
-        "a value is text",
-        [
-            (ConstantRef, "value_text"),
-            (ConstantRef, "lvnet_value"),
-            (ConstantRef, "default_type"),
-        ],
-        phase="D",
     ),
     **_rules(
         _KL,

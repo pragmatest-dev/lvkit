@@ -9,8 +9,9 @@ and a loop writes its count and conditional-terminal wires. Each function takes
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from typing import Protocol
 
+from ..models import LVType
 from .lvnet_grammar import (
     _LVNET_DRIVER_OP,
     _LVNET_LOOP_CONDITION_TERMINAL,
@@ -23,7 +24,9 @@ from .lvnet_grammar import (
     _TUNNEL_OUTPUT_NAME_RE,
 )
 from .lvnet_scalar import lvnet_literal_token
+from .lvnet_type_write import type_text
 from .netlist_models import (
+    ConstantRef,
     DefaultValue,
     ForLoopSettings,
     FrameOutputDrive,
@@ -36,8 +39,16 @@ from .netlist_models import (
     WhileLoopSettings,
 )
 from .netref_text import terminal_word_of
+from .structure_terminal_types import CASE_SELECTOR_TERMINAL, fixed_terminal_type
 
-SourceText = Callable[[NetRef | DefaultValue], str]
+
+class SourceText(Protocol):
+    """How a source is spelled; ``site_type`` is the type the position that reads it
+    declares, so a constant of another type can say its own."""
+
+    def __call__(
+        self, source: NetRef | DefaultValue, site_type: LVType | None = None
+    ) -> str: ...
 
 
 def drive_line(net: str, source: str) -> str:
@@ -70,7 +81,7 @@ def loop_count_drives(
     return [
         (
             lvnet_loop_net(scope, _LVNET_LOOP_COUNT_TERMINAL),
-            render_source(scope.count),
+            render_source(scope.count, fixed_terminal_type(_LVNET_LOOP_COUNT_TERMINAL)),
         )
     ]
 
@@ -86,7 +97,11 @@ def loop_condition_drives(
     if scope.settings.stop is None:
         return []
     source = (
-        render_source(scope.selector) if scope.selector is not None else _LVNET_UNWIRED
+        render_source(
+            scope.selector, fixed_terminal_type(_LVNET_LOOP_CONDITION_TERMINAL)
+        )
+        if scope.selector is not None
+        else _LVNET_UNWIRED
     )
     return [(lvnet_loop_net(scope, _LVNET_LOOP_CONDITION_TERMINAL), source)]
 
@@ -98,7 +113,16 @@ def structure_input_drives(
     into it that no frame reads (``sequence_<uid>::in0 = <source>``), an Event
     Structure's ``timeout`` and the wire into the left terminal of its
     ``dynamic`` pair."""
-    return [(render_source(i.net), render_source(i.value)) for i in scope.inputs]
+    return [
+        (
+            render_source(i.net),
+            render_source(
+                i.value,
+                fixed_terminal_type(terminal_word_of(i.net)) or i.tunnel_type.lv_type,
+            ),
+        )
+        for i in scope.inputs
+    ]
 
 
 def frame_drives(
@@ -120,12 +144,19 @@ def frame_drives(
                         render_source(merge.net),
                         _LVNET_UNWIRED_KEYWORD
                         if isinstance(entry.source, DefaultValue)
-                        else render_source(entry.source),
+                        else render_source(entry.source, merge.tunnel_type.lv_type),
                     )
                 )
         elif isinstance(merge, SequenceLocalDrive | FrameOutputDrive):
             if merge.position == position:
-                lines.append((render_source(merge.net), render_source(merge.value)))
+                site = (
+                    merge.tunnel_type.lv_type
+                    if isinstance(merge, FrameOutputDrive)
+                    else None
+                )
+                lines.append(
+                    (render_source(merge.net), render_source(merge.value, site))
+                )
         elif isinstance(merge, SequenceLocalUnreadable) and merge.position == position:
             attribute = (
                 f"({_LVNET_SEQUENCE_LOCAL_UNREADABLE} "
@@ -139,10 +170,20 @@ def structure_tunnel_declarations(
     scope: NetlistScope,
 ) -> list[tuple[str, str, TunnelType]]:
     """The ``(direction, name, type)`` of each tunnel a structure declares under its
-    header (lvnet §8): its output tunnels, then the input tunnels no frame reads.
+    header (lvnet §8): a case's selector when a constant is wired to it, its output
+    tunnels, then the input tunnels no frame reads.
     A loop's output tunnels and shift registers state their type on their own
     line instead."""
     declared: dict[tuple[str, str], TunnelType] = {}
+    selector = scope.selector
+    if (
+        scope.kind == "case"
+        and isinstance(selector, ConstantRef)
+        and selector.lv_type is not None
+    ):
+        declared[("in", CASE_SELECTOR_TERMINAL)] = TunnelType(
+            type_text(selector.lv_type), selector.lv_type
+        )
     if scope.kind not in ("for", "while"):
         for out in scope.outputs:
             if not isinstance(out, GammaMerge | FrameOutputDrive):

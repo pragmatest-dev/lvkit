@@ -182,6 +182,9 @@ class TypeTable:
                 value_type=self._part(parts[1]),
             )
         if word == TYPEDEF_WORD and len(parts) == 1:
+            pair = _split_pair(parts[0])
+            if pair is not None:
+                return self._written_named_type(*pair)
             return self._named_type(read_name(parts[0])[0])
         if word == CLASS_WORD and len(parts) == 1:
             return LVType(
@@ -225,6 +228,20 @@ class TypeTable:
         shell.typedef_name = identity
         shell.typedef_path = path
         return shell
+
+    def _written_named_type(self, label: str, definition: str) -> LVType:
+        """A named type written with its own definition, which need not be the
+        one the ``types :`` entry of that name holds."""
+        identity = read_name(label)[0]
+        body = self.read(definition)
+        if body is None:
+            raise LvnetParseError(f"a named type needs a definition: {definition!r}")
+        written = LVType(**body.__dict__)
+        written.typedef_name = identity
+        entry = self._entries.get(identity)
+        if entry is not None:
+            written.typedef_path = entry[1]
+        return written
 
     def _read_array(self, parts: list[str], text: str) -> LVType:
         if not 1 <= len(parts) <= 2:

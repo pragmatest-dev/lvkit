@@ -11,14 +11,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
+from typing import TypeAlias
 
 from ..models import (
     DisableStructureKind,
     LVType,
     SavedTag,
     ScalarValue,
+    StructuredValue,
     TunnelMode,
 )
+from ..terminal_default import DefaultBehavior
 from .border_kind import BorderKind
 from .interface_order import WiringRequirement
 from .models import VIHealth, VIProperties
@@ -82,15 +85,15 @@ class ControlRef:
 class ConstantRef:
     """A wire whose source is a constant. ``constant_uid`` is the constant's own
     uid (``NetlistConstant.uid``), which a labeled constant's handle is found by
-    (``None`` for a literal read from text). ``value_text`` is the value as
-    ``netlist_to_dict`` shows it. ``lvnet_value`` is the same value escaped for
-    lvnet's grammar, and ``default_type`` the type label when the value is a named
-    type's default (terse lvnet writes ``(default <label>)`` then)."""
+    (``None`` for a literal read from text). ``value`` is the constant's decoded
+    value of type ``lv_type`` (``None`` when its type is not known), which every
+    view writes through ``lvnet_value_write.value_text``. ``display_format`` is the
+    printf-style format the constant is shown with, when the file stores one."""
 
     constant_uid: str | None
-    value_text: str
-    lvnet_value: str | None
-    default_type: str | None
+    value: StructuredValue
+    lv_type: LVType | None
+    display_format: str | None = None
 
 
 @dataclass(frozen=True)
@@ -323,6 +326,29 @@ class SharedVariableSettings:
     path: str | None = None
 
 
+@dataclass(frozen=True)
+class ConstantSettings:
+    """A constant line's settings: ``format`` is the printf-style format the file
+    shows the constant with (``%.2f``, ``%x``); ``None`` when it stores none."""
+
+    format: str | None = None
+
+
+class TypeText(str):
+    """The text of a type, as a setting's value: written as it is, never quoted."""
+
+
+@dataclass(frozen=True)
+class InlineConstantSettings:
+    """The settings of an input terminal line wired to an inline constant:
+    ``constant_format`` is the format that constant is shown with and
+    ``constant_type`` its type, the type text of a constant whose type is not the
+    terminal's."""
+
+    constant_format: str | None = None
+    constant_type: TypeText | None = None
+
+
 NodeSettings = (
     FunctionSettings
     | WhileLoopSettings
@@ -331,6 +357,8 @@ NodeSettings = (
     | FeedbackSettings
     | ShiftRegisterSettings
     | SharedVariableSettings
+    | ConstantSettings
+    | InlineConstantSettings
 )
 
 
@@ -495,25 +523,30 @@ class NetlistTunnelInfo:
     sr_stack_depth: int | None
 
 
+class UnknownDefault(Enum):
+    """The default of an unwired input or tunnel that nothing records."""
+
+    UNKNOWN = "?"
+
+
+# What an unwired terminal holds: a value of its type, a documented behaviour, or
+# nothing known.
+DefaultContent: TypeAlias = StructuredValue | DefaultBehavior | UnknownDefault
+
+
 @dataclass(frozen=True)
 class DefaultValue:
-    """The type default LabVIEW substitutes for an unwired case-output
-    tunnel ("use default if unwired" -- LabVIEW's real runtime behavior,
-    never a Python literal; see ``_default_literal``'s docstring for why
-    ``type_defaults.py``'s codegen-only forms are the wrong source here).
+    """What an unwired input or tunnel holds (LabVIEW's runtime default, never a
+    Python literal): ``value`` is a decoded value of the terminal's type, a
+    documented ``DefaultBehavior``, or ``UnknownDefault.UNKNOWN``;
+    ``type_descriptor`` is the type's own faithful label (``LVType.type_descriptor()``,
+    e.g. ``"I32"``) and ``lv_type`` the terminal's type. The text of ``value`` is
+    written with that type (``lvnet_value_write.value_text``), and not at all when
+    it is the type's default."""
 
-    ``literal`` is the faithful default VALUE token (``"0"``, ``"0.0"``,
-    ``"False"``, ...); ``type_descriptor`` is the type's own faithful label
-    (``LVType.type_descriptor()``, e.g. ``"I32"``). Renders ``"0 (I32 default)"``.
-    """
-
-    literal: str
+    value: DefaultContent
     type_descriptor: str
-    # True when ``literal`` is the type's empty value, which lvnet writes nowhere.
-    empty: bool = False
-
-    def render(self) -> str:
-        return f"{self.literal} ({self.type_descriptor} default)"
+    lv_type: LVType | None = None
 
 
 @dataclass(frozen=True)
@@ -813,31 +846,23 @@ class NetlistConstant:
     repeats" convention as every other node (§9) -- here scoped to labeled
     constants sharing the same ``name``, via ``_GraphBuildCtx.
     constant_occurrence_by_uid`` (built once over ``ctx.constants``, the
-    same list ``const_by_id`` is keyed from). ``value`` is the faithful
-    display text (``op_walk._const_value_str``), NEVER a Python literal --
-    kept BYTE-IDENTICAL to before this pass for ``netlist_to_dict`` parity.
-    ``lvnet_value`` is ``render_lvnet``-ONLY
-    (``_lvnet_const_value_str``, md §2.2/§10.3): the SAME faithful value, but
-    with a string escaped for lvnet's own grammar (a control char can't
-    survive unescaped in a line-oriented text surface) -- see
-    ``ConstantRef.lvnet_value``'s docstring for the sibling field on the
-    inline-literal side.
+    same list ``const_by_id`` is keyed from). ``value`` is the constant's decoded
+    value of type ``lv_type``, written by ``lvnet_value_write.value_text`` in every
+    view; ``display_format`` is the printf-style format the constant is shown with,
+    when the file stores one.
     """
 
     uid: str
     name: str
     occurrence: int | None
     type: str
-    value: str
-    lvnet_value: str
-    # The type label when the value is its named type's default: terse lvnet
-    # writes ``(default <label>)`` in place of the value (``None`` otherwise).
-    default_type: str | None = None
+    value: StructuredValue
     # The type label with a named type by its name alone, which terse lvnet
     # writes in the type column (``None`` reads as ``type``).
     terse_type: str | None = None
     # The structured type, whose named types the ``types :`` footnote lists.
     lv_type: LVType | None = None
+    display_format: str | None = None
 
 
 @dataclass(frozen=True)

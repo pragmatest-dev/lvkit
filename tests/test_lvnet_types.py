@@ -344,7 +344,6 @@ def _module(constant_type: LVType, pane_type: LVType | None) -> NetlistModule:
                 occurrence=None,
                 type="x",
                 value="3",
-                lvnet_value="3",
                 lv_type=constant_type,
             )
         ],
@@ -389,7 +388,7 @@ def test_a_void_terminal_and_an_untyped_one_keep_their_text() -> None:
     assert type_text(_prim("Void")) == "Void"
     module = _module(_prim("Void"), None)
     text = render_lvnet(module, display_name="Synthetic.vi", verbose=True)
-    assert "constant Action_7 : Void = 3" in text
+    assert 'constant Action_7 : Void = "3"' in text
     none_text = render_lvnet(
         _module(_prim("NumInt32"), None), display_name="Synthetic.vi", verbose=True
     )

@@ -51,7 +51,7 @@ def lvnet_typed_scalar(value: ScalarValue, lv_type: LVType | None) -> ScalarValu
     return value
 
 
-def _is_string_value_type(lv_type: LVType | None) -> bool:
+def is_string_value_type(lv_type: LVType | None) -> bool:
     return (
         lv_type is not None
         and lv_type.kind == LVTypeKind.PRIMITIVE
@@ -67,7 +67,7 @@ def string_text_of_literal(value: ScalarValue, lv_type: LVType | None) -> Scalar
     literal (a String constant or a saved control default: ``"'Macro: Exit'"`` holds
     the text ``Macro: Exit``). A value that is not such a literal, and any other
     type, is returned unchanged."""
-    if not isinstance(value, str) or not _is_string_value_type(lv_type):
+    if not isinstance(value, str) or not is_string_value_type(lv_type):
         return value
     try:
         text = ast.literal_eval(value)
@@ -110,6 +110,7 @@ class DisplayText(str):
     """A value read back from lvnet that was written as display text (``[]``,
     ``{'a': 1}``, ``None``): its type is not resolved from the text, so the value
     itself says to write it unquoted again."""
+
 
 def escape_control_chars(text: str) -> str:
     """Backslash-escape ONLY the control characters (LF/CR/TAB and any other

@@ -456,7 +456,7 @@ def test_the_border_nodes_are_nets_of_the_structure_in_the_views(
         "      inplace_100::put1 = k\n"
         "      inplace_100::put2 = d\n"
         "      inplace_100::put3 = Increment_150::x+1\n"
-        "      inplace_100::put4 = 1\n"
+        "      inplace_100::put4 (constant-type=I32) = 1\n"
         "    mo = inplace_100::out0\n"
         "    ko = inplace_100::out1\n"
         "    nf = inplace_100::out2"

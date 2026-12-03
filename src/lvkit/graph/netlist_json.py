@@ -57,6 +57,7 @@ from .netlist_models import (
     SequenceLocalUnreadable,
     StructureInput,
 )
+from .netlist_value import default_value_text
 from .netref_text import (
     NetNames,
     net_names,
@@ -105,7 +106,7 @@ def _merge_source_to_dict(
         return {
             "kind": "default",
             "type": source.type_descriptor,
-            "literal": source.literal,
+            "literal": default_value_text(source),
         }
     return _netref_to_dict(source, names)
 

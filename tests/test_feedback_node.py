@@ -56,9 +56,7 @@ def _running_sum(
     )
     out, value_in, stop_in = loop.tunnels
     with vi.inside(loop.scopes[0]):
-        fb = vi.feedback_node(
-            I32, initializer=initializer and not on_border, link=link
-        )
+        fb = vi.feedback_node(I32, initializer=initializer and not on_border, link=link)
         add = vi.primitive(
             ADD,
             [("sum", 0, I32, True), ("y", 1, I32, False), ("x", 2, I32, False)],
@@ -85,9 +83,7 @@ def _call(package, values: list[int]) -> int:
     return package.function(values=values, stops=stops).total
 
 
-@pytest.mark.parametrize(
-    ("count", "total"), [(1, 1), (2, 3), (3, 6), (4, 10), (5, 15)]
-)
+@pytest.mark.parametrize(("count", "total"), [(1, 1), (2, 3), (3, 6), (4, 10), (5, 15)])
 def test_a_running_sum_starts_from_the_initializer_on_the_loop_border(
     project: Project,  # noqa: F811
     count: int,
@@ -210,7 +206,7 @@ def test_the_views_show_an_initializer_on_the_loop_border(
     terminal, as they read one wired to the node."""
     _running_sum(project, on_border=True, start=3)
     views = project.views(NAME)
-    assert "feedback-node fb0 (delay=1) :\n" in views.lvnet
+    assert "feedback-node fb0 : I32 (delay=1) :\n" in views.lvnet
     assert "        init = 3\n" in views.lvnet
     assert "uninitialized" not in views.lvnet
     assert json_body(views)
@@ -223,7 +219,7 @@ def test_the_views_show_the_initializer_on_the_loop_border(
     as they do one wired to the node."""
     _running_sum(project, on_border=True, start=5)
     views = project.views(NAME)
-    assert "feedback-node fb0 (delay=1) :\n" in views.diagram
+    assert "feedback-node fb0 : I32 (delay=1) :\n" in views.diagram
     assert "        init = 5\n" in views.diagram
     assert "uninitialized" not in views.diagram
 
@@ -233,4 +229,4 @@ def test_the_views_show_an_unwired_loop_border_initializer_as_uninitialized(
 ) -> None:
     _running_sum(project, on_border=True, initializer=False)
     views = project.views(NAME)
-    assert "feedback-node fb0 (delay=1, initialized=False) :" in views.diagram
+    assert "feedback-node fb0 : I32 (delay=1, initialized=False) :" in views.diagram

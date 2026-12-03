@@ -136,8 +136,11 @@ def test_a_constant_is_a_constant_reference(tmp_path: Path) -> None:
     views = load(tmp_path, xml)
     built, rebuilt = _modules(views)
     ref = _input_net(built, "10")
-    assert ref == ConstantRef(
-        constant_uid="701", value_text="7", lvnet_value="7", default_type=None
+    assert isinstance(ref, ConstantRef)
+    assert (ref.constant_uid, ref.value, ref.lv_type.underlying_type) == (  # type: ignore[union-attr]
+        "701",
+        "7",
+        "NumInt32",
     )
     names = net_names(built)
     assert ref_node(ref, names.names_by_uid) is None
@@ -145,7 +148,7 @@ def test_a_constant_is_a_constant_reference(tmp_path: Path) -> None:
     assert "      in   x   : I32 = 7\n" in views.lvnet
     back = _input_net(rebuilt, "10")
     assert isinstance(back, ConstantRef)
-    assert (back.constant_uid, back.value_text, back.lvnet_value) == (None, "7", "7")
+    assert (back.constant_uid, back.value) == (None, "7")
 
 
 def test_a_front_panel_control_is_a_control_reference(tmp_path: Path) -> None:

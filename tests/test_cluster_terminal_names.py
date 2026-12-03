@@ -29,7 +29,7 @@ def test_bundle_names_both_cluster_terminals(project: Project) -> None:  # noqa:
     for text in (views.lvnet, views.terse):
         assert (
             "      in   input cluster  : Error   = "
-            "{'status': False, 'code': 0, 'source': ''}\n"
+            "Error()\n"
         ) in text
         assert "      out  output cluster : Error\n" in text
         assert "= Bundle/Unbundle_By_Name_112::output cluster" in text

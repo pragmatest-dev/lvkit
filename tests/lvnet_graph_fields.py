@@ -122,6 +122,10 @@ NOT_GRAPH_DATA: dict[type, str] = {
     "its text is str(value)",
     m.EmptyArray: "a decoded value held in a constant's `structured_value: object`; "
     "its text is str(value)",
+    m.UndecodedValue: "a part of a decoded value the model holds as its reason "
+    "(NetlistConstant.value); the graph holds the unwritable class it came from",
+    m.UntypedValue: "the lvnet text of a value read where no type is declared; "
+    "only the reader makes it",
 }
 
 
@@ -636,8 +640,7 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         value=carried(
             "NetlistConstant.value",
             f"{_BUILD}:1707-1712,1118-1125",
-            "as display text (ConstantRef.value_text / lvnet_value for an "
-            "unlabeled one)",
+            "the decoded value (ConstantRef.value for an unlabeled one)",
         ),
         lv_type=carried(
             "NetlistConstant.lv_type",
@@ -660,16 +663,16 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "graph/models.py:502-504",
             "`value` is the display text `Variant()` when it is set",
         ),
-        structured_value=known_loss(
-            f"{_BUILD}:182",
-            "the values reach the model as the text built from `value` "
-            "(render_lvnet.py:1996-1999), not as the structured value; phase B "
-            "keeps the value and lets the writer spell it (spec §10.3)",
+        structured_value=carried(
+            "NetlistConstant.value",
+            "graph/netlist_value.py",
+            "the decoded value; the writer spells it (spec §10.3)",
         ),
         display_format=carried(
-            "NetlistConstant.lvnet_value",
-            "graph/render_lvnet.py:2006",
-            "radix / precision applied to the text (also op_walk.py:346)",
+            "NetlistConstant.display_format",
+            "graph/netlist_value.py",
+            "the format the constant is shown with; written as a setting in "
+            "verbose text",
         ),
         collapsed=not_carried(
             ROW_BG, "graph/models.py:516-519", "a constant shown as icon"
@@ -1119,7 +1122,7 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "labeled constants only (see ConstantNode.lv_type)",
         ),
         display_format=carried(
-            "NetlistConstant.lvnet_value", "graph/render_lvnet.py:2006"
+            "NetlistConstant.display_format", "graph/netlist_value.py"
         ),
         raw_value=known_loss("graph/queries.py:978", "describe only; no netlist read"),
         referenced_vi_key=known_loss(

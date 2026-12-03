@@ -4,9 +4,11 @@ diagram in verbose lvnet read back to the same graph."""
 
 from __future__ import annotations
 
+import datetime
 import struct
 from pathlib import Path
 
+import hightime
 import pytest
 
 from lvkit.graph.lvnet_number import number_text, read_number
@@ -20,8 +22,25 @@ from lvkit.graph.lvnet_reconstruct_common import (
 from lvkit.graph.lvnet_value_read import is_scalar_value_text, read_scalar
 from lvkit.graph.lvnet_value_write import scalar_text, value_text
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
-from lvkit.graph.netlist_models import ConstantRef
-from lvkit.models import EnumValue, LVType, LVTypeKind
+from lvkit.graph.netlist_models import (
+    ConnectorPane,
+    ConstantRef,
+    NetlistConstant,
+    NetlistModule,
+)
+from lvkit.models import (
+    TIMESTAMP_FLAVOR,
+    ClusterField,
+    ComplexValue,
+    EmptyArray,
+    EnumValue,
+    LVType,
+    LVTypeKind,
+    StructuredValue,
+    UndecodedValue,
+    VariantData,
+)
+from tests.lvnet_lossless import assert_lossless
 from tests.structure_diagrams import (
     I32,
     TYPES,
@@ -198,14 +217,14 @@ def test_a_neighbour_with_no_type_or_a_void_type_is_written_as_before() -> None:
 def test_a_number_source_reads_as_a_literal(text: str) -> None:
     ref = parse_source_token(text, {})
     assert isinstance(ref, ConstantRef)
-    assert ref.lvnet_value == text
+    assert value_text(ref.value, ref.lv_type) == text
 
 
-@pytest.mark.parametrize("text", ["NotARefnum", "Path(\"/C\")", "NotAPath", "2 'x'"])
+@pytest.mark.parametrize("text", ["NotARefnum", 'Path("/C")', "NotAPath", "2 'x'"])
 def test_a_value_word_source_reads_as_a_literal(text: str) -> None:
     ref = parse_source_token(text, {})
     assert isinstance(ref, ConstantRef)
-    assert ref.lvnet_value == text
+    assert value_text(ref.value, ref.lv_type) == text
 
 
 _FLOAT_TYPES = [
@@ -233,9 +252,7 @@ def _constants(tmp_path: Path, *constants: tuple[int, bytes]) -> Views:
     ]
     nodes = [increment(10 * (i + 1), t) for i, (t, _) in enumerate(constants)]
     wires = [wire(900 + i, 701 + 10 * i, 13 + 10 * i) for i in range(len(constants))]
-    return load(
-        tmp_path, diagram(nodes, [srn(800, terms)], wires), types=_FLOAT_TYPES
-    )
+    return load(tmp_path, diagram(nodes, [srn(800, terms)], wires), types=_FLOAT_TYPES)
 
 
 def _round_trips(views: Views) -> None:
@@ -285,3 +302,139 @@ def test_an_integer_constant_is_unchanged(tmp_path: Path) -> None:
     views = _constants(tmp_path, (I32, (16448250).to_bytes(4, "big")))
     assert views.diagram.splitlines()[1] == "      in   x   : I32 = 16448250"
     _round_trips(views)
+
+
+def _prim_type(name: str) -> LVType:
+    return LVType(kind=LVTypeKind.PRIMITIVE, underlying_type=name)
+
+
+_TIMESTAMP_TYPE = LVType(
+    kind=LVTypeKind.PRIMITIVE,
+    underlying_type="MeasureData",
+    measure_flavor=TIMESTAMP_FLAVOR,
+)
+
+
+def _cluster_type(*fields: ClusterField) -> LVType:
+    return LVType(
+        kind=LVTypeKind.CLUSTER, underlying_type="Cluster", fields=list(fields)
+    )
+
+
+def _array_type(element: LVType, dimensions: int = 1) -> LVType:
+    return LVType(
+        kind=LVTypeKind.ARRAY,
+        underlying_type="Array",
+        element_type=element,
+        dimensions=dimensions,
+    )
+
+
+_I32_TYPE = _prim_type("NumInt32")
+_STRING_TYPE = _prim_type("String")
+_AB = _cluster_type(ClusterField("a", _I32_TYPE), ClusterField("b", _STRING_TYPE))
+
+_COMPOSITES = [
+    pytest.param(
+        _AB, {"a": "3", "b": "'x'"}, "Cluster('a'=3, 'b'=\"x\")", id="cluster"
+    ),
+    pytest.param(_AB, {"a": "0", "b": "''"}, "Cluster()", id="cluster-at-defaults"),
+    pytest.param(
+        _cluster_type(
+            ClusterField("field_0", _I32_TYPE, labelled=False),
+            ClusterField("a", _I32_TYPE),
+        ),
+        {"field_0": "3", "a": "0"},
+        "Cluster(@0=3)",
+        id="cluster-unlabelled-and-duplicate-label",
+    ),
+    pytest.param(
+        _prim_type("NumComplex128"),
+        ComplexValue("1.5", "-2.0"),
+        "CDB(1.5, -2.0)",
+        id="complex",
+    ),
+    pytest.param(
+        _TIMESTAMP_TYPE,
+        hightime.datetime(2020, 1, 2, 3, 4, 5, tzinfo=datetime.UTC),
+        'TimeStamp("2020-01-02T03:04:05Z")',
+        id="timestamp",
+    ),
+    pytest.param(
+        _array_type(_array_type(_I32_TYPE)),
+        [["1", "2"], ["3"]],
+        "[[1, 2], [3]]",
+        id="array-of-arrays",
+    ),
+    pytest.param(
+        _array_type(_I32_TYPE, 2),
+        [["1", "2"], ["3", "4"]],
+        "[[1, 2], [3, 4]]",
+        id="two-dimensional-array",
+    ),
+    pytest.param(_array_type(_I32_TYPE), [], "[]", id="empty-array"),
+    pytest.param(
+        _array_type(_I32_TYPE),
+        [],
+        "[]",
+        id="empty-one-dimension-all-zero",
+    ),
+    pytest.param(
+        _array_type(_I32_TYPE, 2),
+        [],
+        "[]",
+        id="empty-two-dimensions-all-zero",
+    ),
+    pytest.param(
+        _array_type(_I32_TYPE, 2),
+        EmptyArray((0, 3)),
+        "Array(0, 3)",
+        id="empty-two-dimensions-sized",
+    ),
+    pytest.param(
+        _array_type(_I32_TYPE, 3),
+        EmptyArray((2, 0, 5)),
+        "Array(2, 0, 5)",
+        id="empty-three-dimensions-sized",
+    ),
+    pytest.param(
+        _prim_type("Variant"), VariantData(None, None), "Variant()", id="variant"
+    ),
+    pytest.param(
+        _I32_TYPE,
+        UndecodedValue("a value lvkit does not decode"),
+        '?(reason="a value lvkit does not decode")',
+        id="not-decoded",
+    ),
+]
+
+
+def _constant_module(lv_type: LVType, value: StructuredValue) -> NetlistModule:
+    const = NetlistConstant(
+        uid="1",
+        name="C",
+        occurrence=None,
+        type="x",
+        value=value,
+        lv_type=lv_type,
+    )
+    return NetlistModule(
+        vi_name="S.vi",
+        inputs=[],
+        outputs=[],
+        body=[const],
+        connector_pane=ConnectorPane(pattern_id=None, terminals=[]),
+    )
+
+
+@pytest.mark.parametrize(("lv_type", "value", "written"), _COMPOSITES)
+def test_a_composite_constant_is_written_by_its_type_and_reads_back(
+    lv_type: LVType, value: StructuredValue, written: str
+) -> None:
+    module = _constant_module(lv_type, value)
+    text = render_lvnet(module, display_name="S.vi", verbose=True)
+    assert text.splitlines()[-1].endswith(f" = {written}")
+    rebuilt = reconstruct_module(parse_lvnet(text))
+    assert_lossless(module, rebuilt, "composite constant")
+    assert render_lvnet(rebuilt, display_name="S.vi", verbose=True) == text
+    assert rebuilt.body[0].value == value  # type: ignore[union-attr]

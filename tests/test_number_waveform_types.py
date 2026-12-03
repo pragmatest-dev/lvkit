@@ -549,7 +549,8 @@ def test_an_empty_two_dimensional_array_keeps_its_other_size(
 ) -> None:
     views = _views(tmp_path, _array(VARIABLE, VARIABLE), 1, raw)
     assert f"  (unnamed): [[I32]] = {shown}" in views.describe.splitlines()
-    assert f"    result = {shown}" in views.terse.splitlines()
+    terse = "Array(0, 3)" if isinstance(value, EmptyArray) else shown
+    assert f"    result = {terse}" in views.terse.splitlines()
     assert _constant(views) == value
     function, source, gaps = _generate(views)
     assert gaps == []

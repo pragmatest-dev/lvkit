@@ -63,7 +63,7 @@ def test_a_match_regular_expression_xnode_is_named_by_its_library(
     )
     assert json_body(views) == (
         '[{"inputs":[{"net":{"bare":"text","terminal":"text"},'
-        '"terminal":"input string"},{"net":{"bare":"\'^\'","terminal":"\'^\'"},'
+        '"terminal":"input string"},{"net":{"bare":"\\"^\\"","terminal":"\\"^\\""},'
         '"terminal":"regular expression"}],"kind":"instance",'
         '"name":"Match Regular Expression","outputs":[{"bare":"whole match",'
         '"node":"Match Regular Expression","terminal":"whole match"}],'

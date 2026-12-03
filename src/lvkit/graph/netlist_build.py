@@ -28,13 +28,6 @@ from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from lvkit.lv_type_codes import (
-    COMPLEX_TYPE_NAMES,
-    INTEGER_TYPE_NAMES,
-    REAL_FLOAT_TYPE_NAMES,
-    is_boolean_type_name,
-    is_string_type_name,
-)
 from lvkit.vi_files import is_vi_file
 
 from ..models import (
@@ -43,7 +36,6 @@ from ..models import (
     EventFrame,
     FPTerminal,
     LVType,
-    LVTypeKind,
     SequenceFrame,
     Terminal,
     TerminalDirection,
@@ -61,11 +53,6 @@ from .border_kind import BorderKind
 from .core import _OPERATION_KINDS, _graph_node_to_op_kind, _node_order_key, uid_of
 from .dependency_path import dependency_path
 from .interface_order import ordered_interface, requirement_state
-from .lvnet_named_types import lvnet_named_stem
-from .lvnet_scalar import (
-    string_text_of_literal,
-)
-from .lvnet_value_write import value_text
 from .models import (
     AnyGraphNode,
     CaseStructureNode,
@@ -137,6 +124,7 @@ from .netlist_models import (
     SequenceLocalUnreadable,
     SharedVariableSettings,
     StructureTerminal,
+    UnknownDefault,
     UnresolvedRef,
     WhileLoopSettings,
 )
@@ -151,10 +139,10 @@ from .netlist_structure_io import (
     inner_faces,
     tunnel_type_of,
 )
+from .netlist_value import constant_model_value
 from .node_kinds import NodeType
 from .op_walk import (
     ComponentPort,
-    _const_value_str,
     _selector_label,
     _subvi_ports,
     _terminal_display_name,
@@ -165,66 +153,24 @@ from .op_walk import (
 from .operations import frame_key
 from .queries import ClassContext, collect_class_context
 from .reference_target import is_reference_constant, reference_target
-from .render_lvnet import _lvnet_const_value_str, lvnet_literal_token
 from .saved_copy_dependencies import copy_type_specializations, saved_copy_calls
 from .shift_registers import pair_by_position
-from .type_default_value import holds_default_value
+from .type_default_value import default_structured_value
 from .unwired_default import instance_default, pane_default
 
 if TYPE_CHECKING:
     from .core import InMemoryVIGraph
 
 
-def _default_type_label(const: Constant | ConstantNode) -> str | None:
-    """The type label of a constant of a NAMED cluster type that holds that
-    type's default value, else ``None``: terse lvnet writes ``(default <label>)``
-    for it instead of every field's value."""
-    lv_type = const.lv_type
-    if (
-        lv_type is None
-        or lv_type.kind not in (LVTypeKind.CLUSTER, LVTypeKind.TYPEDEF_REF)
-        or lvnet_named_stem(lv_type) is None
-        or not holds_default_value(const.structured_value, lv_type)
-    ):
-        return None
-    return lv_type.type_descriptor(expand_named=False)
-
-
-def _default_literal(lv_type: LVType | None) -> str:
-    """The faithful LabVIEW VALUE text an unwired case-output tunnel carries
-    under "use default if unwired" -- LabVIEW's own runtime substitution,
-    never a Python literal (``type_defaults.py``'s forms are codegen-only;
-    per the clean-room LAW, a live/faithful surface like the netlist must
-    never describe a VI as Python outside the code generator). Only the
-    shapes actually observed feeding a case output tunnel are covered here;
-    anything else renders the honest ``"?"`` rather than guess.
-    """
-    if lv_type is None:
-        return "?"
-    if lv_type.kind == LVTypeKind.PRIMITIVE:
-        underlying = lv_type.underlying_type or ""
-        if underlying in INTEGER_TYPE_NAMES:
-            return "0"
-        if underlying in REAL_FLOAT_TYPE_NAMES:
-            return "0.0"
-        if underlying in COMPLEX_TYPE_NAMES:
-            return "0+0i"
-        if is_boolean_type_name(underlying):
-            return "False"
-        if is_string_type_name(underlying):
-            return '""'
-        return "?"
-    if lv_type.kind in (LVTypeKind.ENUM, LVTypeKind.RING):
-        return value_text(0, lv_type)
-    if lv_type.kind == LVTypeKind.ARRAY:
-        return "[]"
-    return "?"
-
-
 def _type_default(lv_type: LVType | None) -> DefaultValue:
+    """What an unwired case-output tunnel holds under "use default if unwired": its
+    type's default, or no known value for a type whose default is not read."""
     label = lv_type.type_descriptor() if lv_type is not None else "?"
+    default = default_structured_value(lv_type)
     return DefaultValue(
-        literal=_default_literal(lv_type), type_descriptor=label, empty=True
+        value=UnknownDefault.UNKNOWN if default is None else default,
+        type_descriptor=label,
+        lv_type=lv_type,
     )
 
 
@@ -1035,12 +981,12 @@ def _resolve_source_gn(
         # ``_build_constant_gn``): ``render_lvnet`` looks it up against its own
         # handle map (``_LvnetHandles.by_uid``) to decide whether to show the
         # inlined literal or the LABELED constant's handle -- lvnet §10.1.
-        # ``lvnet_value`` is the value escaped for lvnet's own grammar.
+        # ``value`` is the constant's decoded value, written in every view.
         return ConstantRef(
             constant_uid=uid_of(const.id),
-            value_text=_const_value_str(const),
-            lvnet_value=_lvnet_const_value_str(const),
-            default_type=_default_type_label(const),
+            value=constant_model_value(const),
+            lv_type=const.lv_type,
+            display_format=const.display_format,
         )
 
     return UnresolvedRef(
@@ -1607,32 +1553,22 @@ def _build_constant_gn(
     node: ConstantNode, build_ctx: _GraphBuildCtx
 ) -> NetlistConstant:
     """One LABELED constant, promoted to its own lvnet §10.1 ``constant`` body
-    item -- see ``_labeled_constant_items_gn``. Reuses ``build_ctx.
-    const_by_id``/``op_walk._const_value_str`` -- the SAME faithful VALUE
-    text ``_resolve_source_gn``'s inline-literal branch already renders --
-    rather than reformatting ``node.value`` fresh."""
+    item -- see ``_labeled_constant_items_gn``. Its ``value`` is the same decoded
+    value ``_resolve_source_gn``'s inline-literal branch holds."""
     label = (node.label or "").strip()
-    const = build_ctx.const_by_id.get(node.id)
     type_desc = node.lv_type.type_descriptor() if node.lv_type else "?"
-    value = _const_value_str(const) if const is not None else str(node.value)
-    lvnet_value = (
-        _lvnet_const_value_str(const)
-        if const is not None
-        else lvnet_literal_token(string_text_of_literal(node.value, node.lv_type))
-    )
     occurrence = build_ctx.constant_occurrence_by_uid.get(node.id)
     return NetlistConstant(
         uid=uid_of(node.id),
         name=label,
         occurrence=occurrence,
         type=type_desc,
-        value=value,
-        lvnet_value=lvnet_value,
-        default_type=_default_type_label(node),
+        value=constant_model_value(node),
         terse_type=(
             node.lv_type.type_descriptor(expand_named=False) if node.lv_type else None
         ),
         lv_type=node.lv_type,
+        display_format=node.display_format,
     )
 
 

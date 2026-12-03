@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .border_kind import terminal_word
+from .lvnet_value_write import value_text
 from .netlist_models import (
     ConstantRef,
     ControlRef,
@@ -138,7 +139,7 @@ def ref_terminal(ref: NetRef, names: NetNames) -> str:
         case ControlRef():
             return ref.name
         case ConstantRef():
-            return ref.value_text
+            return value_text(ref.value, ref.lv_type)
 
 
 def ref_occurrence(ref: NetRef, occurrence_by_uid: dict[str, int | None]) -> int | None:

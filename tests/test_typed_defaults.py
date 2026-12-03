@@ -101,7 +101,7 @@ def test_the_default_pen_is_a_cluster_of_a_width_of_one_and_the_solid_style(
     project.add(_pen_vi())
     views = project.views("Draw.vi")
     assert _line(views.lvnet, "pen").endswith(
-        "unwired ; default {'Width': 1, 'Style': 0}"
+        "unwired ; default Cluster('Width'=1)"
     )
     assert "(default pen)" not in views.lvnet
     _round_trips(views)

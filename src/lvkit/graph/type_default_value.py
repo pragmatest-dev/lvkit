@@ -1,63 +1,103 @@
-"""Whether a decoded constant holds its type's default value.
+"""The default value of a type, and whether a decoded value is it.
 
-A constant's ``structured_value`` is the value the parser decoded from the file:
-the text of a scalar, a ``dict`` by field name for a cluster, a ``list`` for an
-array. A value equals its type's default when every scalar in it is the zero of
-its type, every array in it is empty and every cluster in it has each of its
-fields at the default. A value or type this does not read is not the default, so
-the value is shown in full.
+A decoded value (``StructuredValue``) is the text of a scalar, a ``dict`` by field
+name for a cluster, a ``list`` for an array. ``default_structured_value`` is the
+value LabVIEW holds for a type that is given none: the zero of a number, an enum or
+ring, ``False``, the empty string, the empty path, an empty array, a cluster of its
+fields' defaults. A type whose default this does not read has none, so a value of it
+is written in full and is never taken for the default.
 """
 
 from __future__ import annotations
 
 from ..lv_type_codes import (
+    COMPLEX_TYPE_NAMES,
     INTEGER_TYPE_NAMES,
     REAL_FLOAT_TYPE_NAMES,
     is_boolean_type_name,
     is_string_type_name,
+    is_variant_type_name,
+    plain_number_name,
 )
-from ..models import LVType, LVTypeKind
+from ..models import (
+    ComplexValue,
+    LVType,
+    LVTypeKind,
+    StructuredValue,
+    VariantData,
+    unique_names,
+)
+from ..parser.refnum_value import NULL_REFNUM, holds_handle
+from ..timestamp_value import EPOCH_1904
 
 # A string leaf is the text's ``repr``; a Path control's default is the absolute
 # path with no component.
 DEFAULT_PATH_TEXT = 'Path("/")'
+# An empty Picture decodes to this text (``parser.vi._decode_element``).
+EMPTY_PICTURE_TEXT = "None"
+
+_ZERO_INTEGER = "0"
+_ZERO_REAL = "0.0"
+_FALSE = "False"
+_EMPTY_STRING = "''"
+
+
+def default_structured_value(lv_type: LVType | None) -> StructuredValue:
+    """The decoded value ``lv_type`` holds by default, or None when its default is
+    not read here."""
+    if lv_type is None:
+        return None
+    kind = lv_type.kind
+    if kind == LVTypeKind.ARRAY:
+        return []
+    if kind in (LVTypeKind.ENUM, LVTypeKind.RING):
+        return _ZERO_INTEGER
+    if kind in (LVTypeKind.CLUSTER, LVTypeKind.TYPEDEF_REF):
+        return _default_cluster(lv_type)
+    if kind != LVTypeKind.PRIMITIVE:
+        return None
+    if lv_type.is_timestamp:
+        return EPOCH_1904
+    underlying = lv_type.underlying_type or ""
+    if holds_handle(lv_type):
+        return NULL_REFNUM
+    if is_variant_type_name(underlying):
+        return VariantData(None, None)
+    if underlying == "Picture":
+        return EMPTY_PICTURE_TEXT
+    if plain_number_name(underlying) in COMPLEX_TYPE_NAMES:
+        return ComplexValue(_ZERO_REAL, _ZERO_REAL)
+    return _default_scalar(underlying)
 
 
 def holds_default_value(value: object, lv_type: LVType | None) -> bool:
     """Whether ``value``, decoded for ``lv_type``, is that type's default."""
-    if lv_type is None or value is None:
-        return False
-    if lv_type.kind == LVTypeKind.ARRAY:
-        return isinstance(value, list) and not value
-    if lv_type.kind in (LVTypeKind.CLUSTER, LVTypeKind.TYPEDEF_REF):
-        return _cluster_is_default(value, lv_type)
-    if lv_type.kind == LVTypeKind.PRIMITIVE:
-        return isinstance(value, str) and _scalar_is_default(
-            value, lv_type.underlying_type or ""
-        )
-    return False
+    default = default_structured_value(lv_type)
+    return default is not None and value == default
 
 
-def _cluster_is_default(value: object, lv_type: LVType) -> bool:
+def _default_cluster(lv_type: LVType) -> StructuredValue:
     fields = lv_type.fields
-    if not fields or not isinstance(value, dict) or len(value) != len(fields):
-        return False
-    return all(
-        field.name in value and holds_default_value(value[field.name], field.type)
-        for field in fields
-    )
+    if not fields:
+        return None
+    held: dict[str, StructuredValue] = {}
+    for field, key in zip(fields, unique_names(f.name for f in fields), strict=True):
+        default = default_structured_value(field.type)
+        if default is None:
+            return None
+        held[key] = default
+    return held
 
 
-def _scalar_is_default(text: str, underlying: str) -> bool:
+def _default_scalar(underlying: str) -> StructuredValue:
     if is_boolean_type_name(underlying):
-        return text == "False"
+        return _FALSE
     if underlying in INTEGER_TYPE_NAMES:
-        return text == "0"
+        return _ZERO_INTEGER
     if underlying in REAL_FLOAT_TYPE_NAMES:
-        try:
-            return float(text) == 0.0 and not text.startswith("-")
-        except ValueError:
-            return False
+        return _ZERO_REAL
     if is_string_type_name(underlying):
-        return text == "''"
-    return underlying == "Path" and text == DEFAULT_PATH_TEXT
+        return _EMPTY_STRING
+    if underlying == "Path":
+        return DEFAULT_PATH_TEXT
+    return None

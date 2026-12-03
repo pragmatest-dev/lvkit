@@ -413,7 +413,7 @@ VILIB_CALL_DEFAULTS = [
         [
             "in init/cont (init:F) : Boolean unwired",
             "in order : I32 unwired ; default 2",
-            "in sampling freq: fs : DBL unwired ; default 1",
+            "in sampling freq: fs : DBL unwired ; default 1.0",
         ],
         id="Butterworth Filter",
     ),

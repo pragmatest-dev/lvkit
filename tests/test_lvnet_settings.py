@@ -55,6 +55,7 @@ from lvkit.graph.netref_text import net_names
 from .test_lvnet_identity import _assert_graph_identity
 from .test_lvnet_structure_syntax import (
     _BOOLEAN,
+    _DBL,
     _control_ref,
     _frames,
     _module,
@@ -409,8 +410,8 @@ def test_case_insensitive_round_trips(insensitive: bool) -> None:
         (1, True, "feedback-node fb0 (delay=1) :"),
         (3, True, "feedback-node fb0 (delay=3) :"),
         (None, True, "feedback-node fb0 (delay=?) :"),
-        (1, False, "feedback-node fb0 (delay=1, initialized=False) :"),
-        (None, False, "feedback-node fb0 (delay=?, initialized=False) :"),
+        (1, False, "feedback-node fb0 : DBL (delay=1, initialized=False) :"),
+        (None, False, "feedback-node fb0 : DBL (delay=?, initialized=False) :"),
     ],
 )
 def test_feedback_node_settings_round_trip(
@@ -419,7 +420,7 @@ def test_feedback_node_settings_round_trip(
     feedback = NetlistFeedback(
         uid="12",
         net="fb0",
-        init=_control_ref("seed") if initialized else DefaultValue("0.0", "DBL"),
+        init=_control_ref("seed") if initialized else DefaultValue("0.0", "DBL", _DBL),
         recur=_control_ref("x"),
         settings=FeedbackSettings(delay=delay, initialized=initialized),
     )

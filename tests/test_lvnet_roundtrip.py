@@ -22,7 +22,7 @@ from lvkit.graph.lvnet_parse import (
 )
 from lvkit.graph.lvnet_quoted import scan_quoted_literal, unescape_lvnet_string
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
-from lvkit.graph.models import Constant
+from lvkit.graph.lvnet_value_write import value_text
 from lvkit.graph.netlist import (
     NetlistConstant,
     NetlistModule,
@@ -34,11 +34,7 @@ from lvkit.graph.netlist_models import (
     NetlistBoundaryInput,
     WiringRequirement,
 )
-from lvkit.graph.render_lvnet import (
-    _lvnet_const_value_str,
-    lvnet_literal_token,
-    render_lvnet,
-)
+from lvkit.graph.render_lvnet import lvnet_literal_token, render_lvnet
 from lvkit.models import ClusterField, LVType, LVTypeKind
 from tests.corpus_graphs import load_corpus_vi
 from tests.helpers import error_cluster_type
@@ -238,9 +234,7 @@ def test_control_char_string_constant_round_trips_on_one_physical_line() -> None
         name="StatusText",
         occurrence=None,
         type="String",
-        # render_netlist-parity text -- unused by render_lvnet.
-        value=f"'{control_char_value}'",
-        lvnet_value=escaped,
+        value=repr(control_char_value),
         lv_type=LVType(LVTypeKind.PRIMITIVE, underlying_type="String"),
     )
     module = NetlistModule(vi_name="Synthetic.vi", inputs=[], outputs=[], body=[const])
@@ -259,22 +253,18 @@ def test_control_char_string_constant_round_trips_on_one_physical_line() -> None
 def test_an_error_constant_with_a_two_line_message_stays_on_one_line() -> None:
     """#239: an error cluster constant whose source text has a line break is
     written on one line (the break escaped) and reads back to the same text."""
-    error = Constant(
-        id="vi::1",
-        value="{'status': True, 'code': 5300, 'source': 'first line\\nsecond line'}",
-        lv_type=error_cluster_type(),
-    )
-    text_value = _lvnet_const_value_str(error)
-    assert text_value == (
-        "{'status': True, 'code': 5300, 'source': 'first line\\nsecond line'}"
-    )
+    value = {
+        "status": "True",
+        "code": "5300",
+        "source": repr("first line\nsecond line"),
+    }
     const = NetlistConstant(
         uid="1",
         name="Failure",
         occurrence=None,
         type="Error",
-        value=text_value,
-        lvnet_value=text_value,
+        value=value,
+        lv_type=error_cluster_type(),
     )
     module = NetlistModule(vi_name="Synthetic.vi", inputs=[], outputs=[], body=[const])
     text = render_lvnet(module, verbose=True)
@@ -286,13 +276,14 @@ def test_an_error_constant_with_a_two_line_message_stays_on_one_line() -> None:
 def test_an_error_constant_message_is_quoted_as_a_string_literal() -> None:
     """A real backslash in the message is escaped, so ``C:\\new`` never reads
     as a line break, and a quote in it never ends the literal."""
-    error = Constant(
-        id="vi::1",
-        value="{'status': True, 'code': 7, 'source': 'C:\\\\new \"x\"'}",
-        lv_type=error_cluster_type(),
-    )
-    assert _lvnet_const_value_str(error) == (
-        "{'status': True, 'code': 7, 'source': 'C:\\\\new \"x\"'}"
+    message = 'C:\\new "x"'
+    value = {"status": "True", "code": "7", "source": repr(message)}
+    written = value_text(value, error_cluster_type())
+    assert (
+        written
+        == "Error('status'=True, 'code'=7, 'source'="
+        + lvnet_literal_token(message)
+        + ")"
     )
 
 

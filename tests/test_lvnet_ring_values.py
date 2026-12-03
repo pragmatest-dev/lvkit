@@ -14,6 +14,7 @@ from pathlib import Path
 from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.lvnet_reconstruct_common import parse_source_token
+from lvkit.graph.lvnet_value_write import value_text
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from lvkit.graph.netlist_models import ConstantRef
 from lvkit.graph.render_lvnet import lvnet_control_name_token
@@ -49,7 +50,11 @@ def _round_trips(views: Views) -> None:
 
 def test_a_ring_with_its_own_values_names_the_selected_item(tmp_path: Path) -> None:
     views = _views(tmp_path, ring_constant(701, 2, _ITEMS, [2, 3, 4]))
-    assert views.diagram.splitlines()[1] == "      in   x   : I32 = 2 'verify'"
+    assert views.diagram.splitlines()[1] == (
+        "      in   x   : I32 "
+        '(constant-type=Ring{I32, \'verify\'=2, \'commit\'=3, \'reserve\'=4}) '
+        "= 2 'verify'"
+    )
     assert (
         "ring{verify = 2, commit = 3, reserve = 4} = 2 (verify)" in views.describe
     )
@@ -60,28 +65,40 @@ def test_a_ring_numbered_from_zero_lists_names_and_still_names_the_item(
     tmp_path: Path,
 ) -> None:
     views = _views(tmp_path, ring_constant(701, 1, ["a", "b", "c"]))
-    assert views.diagram.splitlines()[1] == "      in   x   : I32 = 1 'b'"
+    assert views.diagram.splitlines()[1] == (
+        "      in   x   : I32 "
+        '(constant-type=Ring{I32, \'a\'=0, \'b\'=1, \'c\'=2}) '
+        "= 1 'b'"
+    )
     assert "ring{a, b, c} = 1 (b)" in views.describe
     _round_trips(views)
 
 
 def test_a_value_that_is_no_item_has_no_name(tmp_path: Path) -> None:
     views = _views(tmp_path, ring_constant(701, 9, _ITEMS, [2, 3, 4]))
-    assert views.diagram.splitlines()[1] == "      in   x   : I32 = 9"
+    assert views.diagram.splitlines()[1] == (
+        "      in   x   : I32 "
+        '(constant-type=Ring{I32, \'verify\'=2, \'commit\'=3, \'reserve\'=4}) '
+        "= 9"
+    )
     assert "= 9\n" in views.describe
     _round_trips(views)
 
 
 def test_an_item_that_needs_quotes_is_quoted(tmp_path: Path) -> None:
     views = _views(tmp_path, ring_constant(701, 7, ["a, b", "c = d"], [7, 8]))
-    assert views.diagram.splitlines()[1] == "      in   x   : I32 = 7 'a, b'"
+    assert views.diagram.splitlines()[1] == (
+        "      in   x   : I32 "
+        '(constant-type=Ring{I32, \'a, b\'=7, \'c = d\'=8}) '
+        "= 7 'a, b'"
+    )
     _round_trips(views)
 
 
 def test_a_source_of_number_and_item_reads_as_a_literal() -> None:
     ref = parse_source_token("2 'verify'", {})
     assert isinstance(ref, ConstantRef)
-    assert ref.lvnet_value == "2 'verify'"
+    assert value_text(ref.value, ref.lv_type) == "2 'verify'"
 
 
 def test_a_control_named_like_a_number_and_item_is_quoted() -> None:

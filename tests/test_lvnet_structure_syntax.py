@@ -13,6 +13,7 @@ from lvkit.graph.interface_order import WiringRequirement
 from lvkit.graph.lvnet_parse import LvnetParseError, parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.lvnet_scalar import lvnet_typed_scalar
+from lvkit.graph.lvnet_value_write import value_text
 from lvkit.graph.models import Constant
 from lvkit.graph.netlist import (
     BoundaryOutput,
@@ -42,15 +43,23 @@ from lvkit.graph.netlist_models import (
     ScopeOutput,
     StructureInput,
     StructureTerminal,
+    TunnelType,
     WhileLoopSettings,
 )
-from lvkit.graph.render_lvnet import _lvnet_const_value_str, lvnet_literal_token
+from lvkit.graph.netlist_value import constant_model_value
+from lvkit.graph.render_lvnet import lvnet_literal_token
 from lvkit.models import LVType, LVTypeKind
 
 from .test_lvnet_identity import _assert_graph_identity
 
 _BOOLEAN = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="Boolean")
 _I32 = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumInt32")
+_DBL = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumFloat64")
+_STRINGS = LVType(
+    kind=LVTypeKind.ARRAY,
+    underlying_type="Array",
+    element_type=LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="String"),
+)
 
 
 def _control_ref(name: str) -> ControlRef:
@@ -165,9 +174,9 @@ def test_boolean_and_numeric_text_is_read_back_by_its_type() -> None:
 
 def test_a_boolean_constant_renders_as_a_boolean_not_a_string() -> None:
     const = Constant(id="vi::5", value="True", lv_type=_BOOLEAN)
-    assert _lvnet_const_value_str(const) == "True"
+    assert value_text(constant_model_value(const), const.lv_type) == "True"
     off = Constant(id="vi::6", value="False", lv_type=_BOOLEAN)
-    assert _lvnet_const_value_str(off) == "False"
+    assert value_text(constant_model_value(off), off.lv_type) == "False"
 
 
 # ---------------------------------------------------------------------------
@@ -274,9 +283,15 @@ def test_loop_header_errors_are_loud() -> None:
         parse_lvnet(base + "    while-loop (sometimes) :\n")
 
 
-def _shift(init: NetRef | DefaultValue, each: NetRef | None) -> MuMerge:
+def _shift(
+    init: NetRef | DefaultValue,
+    each: NetRef | None,
+    lv_type: LVType | None = None,
+) -> MuMerge:
     net = StructureTerminal("5", BorderKind.SHIFT_REGISTER, 0)
-    return MuMerge(net=net, init=init, recur=each)
+    return MuMerge(
+        net=net, init=init, recur=each, tunnel_type=TunnelType(lv_type=lv_type)
+    )
 
 
 def test_an_uninitialized_shift_register_has_no_init_line() -> None:
@@ -284,10 +299,15 @@ def test_an_uninitialized_shift_register_has_no_init_line() -> None:
         "5",
         "while",
         mode=LoopCondition.STOP_IF_TRUE,
-        outputs=[_shift(DefaultValue("[]", "[String]"), _control_ref("x"))],
+        outputs=[
+            _shift(
+                DefaultValue("[]", "[String]", _STRINGS), _control_ref("x"), _STRINGS
+            )
+        ],
     )
     text, rebuilt = _identity_round_trip(_module(["x"], [loop]))
-    assert "shift-register loop_5::shift0 : ? (initialized=False) :" in text
+    header = "shift-register loop_5::shift0 : Array{String, ?} (initialized=False) :"
+    assert header in text
     assert "init =" not in text
     assert "each = x" in text
     scope = rebuilt.body[0]
@@ -341,12 +361,14 @@ def test_a_feedback_node_marks_an_unwired_initializer(uninitialized: bool) -> No
     feedback = NetlistFeedback(
         uid="12",
         net="fb0",
-        init=(DefaultValue("0.0", "DBL") if uninitialized else _control_ref("seed")),
+        init=(
+            DefaultValue("0.0", "DBL", _DBL) if uninitialized else _control_ref("seed")
+        ),
         recur=_control_ref("x"),
         settings=FeedbackSettings(delay=1, initialized=not uninitialized),
     )
     text, rebuilt = _identity_round_trip(_module(["seed", "x"], [feedback]))
-    header = "feedback-node fb0 (delay=1, initialized=False) :"
+    header = "feedback-node fb0 : DBL (delay=1, initialized=False) :"
     if uninitialized:
         assert header in text and "init =" not in text
     else:
@@ -377,16 +399,15 @@ def test_every_unwired_drive_position_says_unwired() -> None:
     frames = _frames("A", "B")
     for frame in frames:
         frame.values = (frame.label,)
-    wired_false = ConstantRef(
-        constant_uid=None, value_text="False", lvnet_value="False", default_type=None
-    )
+    wired_false = ConstantRef(constant_uid=None, value="False", lv_type=_BOOLEAN)
     merge = GammaMerge(
         net=StructureTerminal("5", BorderKind.CASE_OUTPUT, 0),
         selector=None,
         cases=[
             GammaCase("A", wired_false, 0),
-            GammaCase("B", DefaultValue("False", "TF"), 1),
+            GammaCase("B", DefaultValue("False", "TF", _BOOLEAN), 1),
         ],
+        tunnel_type=TunnelType(lv_type=_BOOLEAN),
     )
     scope = NetlistScope(
         uid="5",
@@ -412,9 +433,10 @@ def test_event_frames_drive_their_tunnels_and_the_dynamic_pair() -> None:
         net=StructureTerminal("70", BorderKind.FRAME_OUTPUT, 0),
         selector=None,
         cases=[
-            GammaCase(labels[0], DefaultValue("False", "TF"), 0),
+            GammaCase(labels[0], DefaultValue("False", "TF", _BOOLEAN), 0),
             GammaCase(labels[1], _control_ref("v"), 1),
         ],
+        tunnel_type=TunnelType(lv_type=_BOOLEAN),
     )
     dynamic = FrameOutputDrive(
         net=StructureTerminal("70", BorderKind.EVENT_DYNAMIC, None),

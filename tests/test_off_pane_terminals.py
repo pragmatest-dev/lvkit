@@ -30,6 +30,7 @@ from lvkit.graph.netlist_models import (
     BoundaryOutput,
     ConnectorPane,
     ConnectorPaneTerminal,
+    ConstantRef,
     ControlRef,
     NetlistBoundaryInput,
     WiringRequirement,
@@ -357,7 +358,7 @@ def test_colliding_control_names_get_distinct_parameters_and_fields() -> None:
 def _duplicate_indicator_module(wired: tuple[bool, bool]) -> NetlistModule:
     """Two off-pane indicators sharing the label `Result`, optionally driven."""
     string = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="String")
-    source = ControlRef(name="seed", terminal_uid=None)
+    source = ConstantRef(constant_uid=None, value="'seed'", lv_type=string)
     return NetlistModule(
         vi_name="Dup.vi",
         inputs=[],

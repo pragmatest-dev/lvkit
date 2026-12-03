@@ -44,6 +44,9 @@ from lvkit.graph.netlist_models import (
 from lvkit.graph.op_walk import ComponentPort
 from lvkit.models import ClusterField, EnumValue, LVType, LVTypeKind, TunnelMode
 
+_I32 = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumInt32")
+_DBL = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumFloat64")
+
 
 def _control(name):
     return ControlRef(name=name, terminal_uid=None)
@@ -179,7 +182,7 @@ def test_feedback_item_is_kind_tagged_with_shift_register_shape():
     fb = NetlistFeedback(
         uid="3719",
         net="fb0",
-        init=DefaultValue(literal="0.0", type_descriptor="DBL"),
+        init=DefaultValue(value="0.0", type_descriptor="DBL", lv_type=_DBL),
         recur=_ref("now", "0"),
         settings=FeedbackSettings(delay=1, initialized=False),
     )
@@ -256,7 +259,9 @@ def test_case_scope_outputs_carries_output_tunnel_shape():
                     ),
                     GammaCase(
                         frame_key="default",
-                        source=DefaultValue(literal="0", type_descriptor="I32"),
+                        source=DefaultValue(
+                            value="0", type_descriptor="I32", lv_type=_I32
+                        ),
                         position=1,
                     ),
                 ],
@@ -304,7 +309,7 @@ def test_loop_scope_outputs_carries_shift_register_and_tunnel_shape():
         outputs=[
             MuMerge(
                 net=StructureTerminal("12", BorderKind.SHIFT_REGISTER, 0),
-                init=DefaultValue(literal="0", type_descriptor="I32"),
+                init=DefaultValue(value="0", type_descriptor="I32", lv_type=_I32),
                 recur=_ref("Increment", "result"),
             ),
             MuMerge(

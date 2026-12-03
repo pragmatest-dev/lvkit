@@ -587,7 +587,9 @@ def test_feedback_node_renders_handle_component_init_each() -> None:
     idx = next(
         i for i, ln in enumerate(lines) if ln.strip().startswith("feedback-node ")
     )
-    assert lines[idx].strip() == "feedback-node fb0 (delay=1, initialized=False) :"
+    assert (
+        lines[idx].strip() == "feedback-node fb0 : DBL (delay=1, initialized=False) :"
+    )
     assert (
         lines[idx + 1].strip()
         == "each = High_Resolution_Relative_Seconds_3710::relative seconds"

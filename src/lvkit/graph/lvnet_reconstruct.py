@@ -77,6 +77,7 @@ from collections.abc import Sequence
 
 from ..models import (
     DisableStructureKind,
+    LVType,
     ScalarValue,
     TunnelMode,
 )
@@ -90,7 +91,6 @@ from .lvnet_grammar import (
     _LVNET_SCRIPT_KINDS,
     _LVNET_TUNNEL_MODE_WORD,
     _LVNET_UNWIRED_KEYWORD,
-    _LVNET_UNWIRED_NOTE_PREFIX,
     lvnet_id_suffix,
 )
 from .lvnet_parse import (
@@ -114,21 +114,25 @@ from .lvnet_parse import (
 )
 from .lvnet_quoted import unescape_lvnet_string
 from .lvnet_reconstruct_common import (
+    TYPES_KEY,
     HandleTarget,
     LvnetReconstructError,
     check_shared_references,
     node_terminal,
     parse_lvnet_value,
     parse_source_token,
+    read_declared_value,
     referenced_terminals,
     require_netref,
     structure_terminal,
+    unwired_default,
 )
 from .lvnet_reconstruct_front_panel import (
     check_control_reads,
     claim_indicator_drives,
     control_reads,
     indicator_drive_output,
+    indicator_type_key,
     mark_read_outputs,
     placed_drives,
 )
@@ -176,6 +180,7 @@ from .netlist_models import (
     WhileLoopSettings,
 )
 from .render_lvnet import lvnet_control_name_token
+from .structure_terminal_types import CASE_SELECTOR_TERMINAL
 
 # ============================================================
 # Pass 1: handle -> (name, uid) identity map
@@ -244,6 +249,7 @@ def _derive_instance_name(kind: str, handle: str, component: str | None) -> str:
 def _index_handles(
     items: tuple[ParsedBodyItem, ...],
     registry: dict[str, HandleTarget],
+    types: TypeTable,
 ) -> None:
     """Walk the parsed body ONCE, in the SAME order ``_collect_lvnet_handle_
     targets`` walks the real model, registering every declared handle's
@@ -276,7 +282,15 @@ def _index_handles(
             )
         elif isinstance(item, ParsedConstant):
             base, uid = _handle_base_and_suffix(item.handle)
-            registry[item.handle] = HandleTarget(name=base, uid=uid, is_constant=True)
+            const_type = types.read(item.type)
+            registry[item.handle] = HandleTarget(
+                name=base,
+                uid=uid,
+                is_constant=True,
+                constant_value=read_declared_value(item.value, const_type),
+                lv_type=const_type,
+                display_format=item.format,
+            )
         elif isinstance(item, ParsedFeedback):
             # Its handle is its own `fbK` net; the text writes no uid for it.
             registry[item.net] = HandleTarget(
@@ -288,9 +302,9 @@ def _index_handles(
         elif isinstance(item, ParsedScope):
             if item.kind == "case" or item.kind in _FRAME_ONLY_SCOPE_KINDS:
                 for frame in item.frames:
-                    _index_handles(frame.body, registry)
+                    _index_handles(frame.body, registry, types)
             else:  # for-loop / while-loop -- single implicit body
-                _index_handles(item.body, registry)
+                _index_handles(item.body, registry, types)
 
 
 # ============================================================
@@ -474,16 +488,11 @@ def _reconstruct_instance(
         lv_type = types.read(t.type)
         if t.direction == "in":
             if t.driver is not None:
-                net = require_netref(parse_source_token(t.driver, registry))
+                net = require_netref(parse_source_token(t.driver, registry, lv_type))
                 default = None
             elif t.default is not None:
                 net = None
-                literal = (
-                    "?"
-                    if t.default == _LVNET_UNWIRED_KEYWORD
-                    else t.default[len(_LVNET_UNWIRED_NOTE_PREFIX) :]
-                )
-                default = DefaultValue(literal=literal, type_descriptor=t.type)
+                default = unwired_default(t.default, lv_type)
             else:
                 raise LvnetReconstructError(
                     f"input terminal {t.name!r} on {item.handle!r} has "
@@ -542,28 +551,29 @@ def _reconstruct_constant(
         name=target.name,
         occurrence=None,
         type=item.type,
-        value=item.value,
-        lvnet_value=item.value,
-        lv_type=types.read(item.type),
+        value=target.constant_value,
+        lv_type=target.lv_type,
+        display_format=target.display_format,
     )
 
 
-def _uninitialized_register() -> DefaultValue:
+def _uninitialized_register(lv_type: LVType | None) -> DefaultValue:
     """The ``init`` of a register whose initializer is unwired: it takes the
     value it held when the VI last ran, so the text names no value."""
-    return DefaultValue(literal="?", type_descriptor="?")
+    return unwired_default(_LVNET_UNWIRED_KEYWORD, lv_type)
 
 
 def _reconstruct_feedback(
-    item: ParsedFeedback, registry: dict[str, HandleTarget]
+    item: ParsedFeedback, registry: dict[str, HandleTarget], types: TypeTable
 ) -> NetlistFeedback:
+    held = types.read(item.type) if item.type is not None else None
     init = (
-        _uninitialized_register()
+        _uninitialized_register(held)
         if item.init is None
-        else require_netref(parse_source_token(item.init, registry))
+        else require_netref(parse_source_token(item.init, registry, held))
     )
     recur = (
-        require_netref(parse_source_token(item.each, registry))
+        require_netref(parse_source_token(item.each, registry, held))
         if item.each is not None
         else None
     )
@@ -591,13 +601,14 @@ def _reconstruct_shift_register(
     registry: dict[str, HandleTarget],
     types: TypeTable,
 ) -> MuMerge:
+    lv_type = types.read(sr.type) if sr.type is not None else None
     init = (
-        _uninitialized_register()
+        _uninitialized_register(lv_type)
         if sr.init is None
-        else require_netref(parse_source_token(sr.init, registry))
+        else require_netref(parse_source_token(sr.init, registry, lv_type))
     )
     recur = (
-        require_netref(parse_source_token(sr.each, registry))
+        require_netref(parse_source_token(sr.each, registry, lv_type))
         if sr.each is not None
         else None
     )
@@ -622,7 +633,9 @@ def _reconstruct_tunnel(
     mode = _REVERSE_TUNNEL_MODE_WORD.get(mode_text)
     if mode is None:
         raise LvnetReconstructError(f"unrecognized tunnel mode word: {t.mode!r}")
-    value = parse_source_token(t.source, registry)
+    value = parse_source_token(
+        t.source, registry, types.read(t.type) if t.type is not None else None
+    )
     condition = (
         require_netref(parse_source_token(t.condition, registry))
         if t.condition is not None
@@ -647,7 +660,8 @@ def _reconstruct_scope_untyped(
     def body_of(parsed_body: tuple[ParsedBodyItem, ...]) -> list[NetlistItem]:
         return _reconstruct_items(parsed_body, registry, types, fresh_uid)
 
-    inputs = [structure_input(d, registry) for d in item.inputs]
+    tunnels = declared_tunnel_types(item, types.read)
+    inputs = [structure_input(d, registry, tunnels) for d in item.inputs]
 
     if item.kind == "case":
         frames = [
@@ -667,10 +681,19 @@ def _reconstruct_scope_untyped(
             item.frames,
             ["default" if f.is_default else f.label for f in frames],
             registry,
+            tunnels,
         )
         selector = None
+        declared_selector = tunnels.get(("in", CASE_SELECTOR_TERMINAL))
+        selector_type = declared_selector.lv_type if declared_selector else None
         if item.selector is not None and item.selector != "?":
-            selector = require_netref(parse_source_token(item.selector, registry))
+            selector = require_netref(
+                parse_source_token(
+                    item.selector,
+                    registry,
+                    selector_type,
+                )
+            )
         case_uid = item.uid
         if case_uid is None:
             case_uid = _first_structure_uid(outputs)
@@ -699,7 +722,7 @@ def _reconstruct_scope_untyped(
             if isinstance(item.settings, ForLoopSettings | WhileLoopSettings)
             else None
         )
-        wires = LoopWires(item, registry)
+        wires = LoopWires(item, registry, tunnels)
         if (condition_mode is not None) != wires.has_condition:
             raise LvnetReconstructError(
                 f"a {item.kind} with a conditional terminal needs exactly one "
@@ -727,7 +750,7 @@ def _reconstruct_scope_untyped(
             NetlistFrame(label=v, value=v, is_default=False, body=body_of(f.body))
             for f, v in zip(item.frames, values, strict=True)
         ]
-        outputs = sequence_outputs(item.frames, values, registry)
+        outputs = sequence_outputs(item.frames, values, registry, tunnels)
         sequence_uid = item.uid or _first_structure_uid([*outputs, *inputs])
         return NetlistScope(
             uid=sequence_uid
@@ -759,6 +782,7 @@ def _reconstruct_scope_untyped(
             item.frames,
             ["default" if f.is_default else f.label for f in frames],
             registry,
+            tunnels,
         )
         disabled_uid = item.uid or _first_structure_uid([*disabled_outputs, *inputs])
         return NetlistScope(
@@ -781,7 +805,7 @@ def _reconstruct_scope_untyped(
             )
             for f, label in zip(item.frames, labels, strict=True)
         ]
-        event_outs = event_outputs(item.frames, labels, registry)
+        event_outs = event_outputs(item.frames, labels, registry, tunnels)
         event_uid = item.uid or _first_structure_uid([*event_outs, *inputs])
         return NetlistScope(
             uid=event_uid if event_uid is not None else fresh_uid.next("event"),
@@ -892,7 +916,7 @@ def _reconstruct_items(
         elif isinstance(item, ParsedConstant):
             out.append(_reconstruct_constant(item, registry, types))
         elif isinstance(item, ParsedFeedback):
-            out.append(_reconstruct_feedback(item, registry))
+            out.append(_reconstruct_feedback(item, registry, types))
         elif isinstance(item, ParsedScope):
             out.append(_reconstruct_scope(item, registry, types, fresh_uid))
         elif isinstance(item, ParsedIndicatorDrive):
@@ -1010,7 +1034,8 @@ def reconstruct_module(parsed: ParsedLvnet) -> NetlistModule:
     fresh_uid = _UidSource()
 
     registry: dict[str, HandleTarget] = {}
-    _index_handles(parsed.body, registry)
+    registry[TYPES_KEY] = HandleTarget(name="", uid="", is_constant=False, types=types)
+    _index_handles(parsed.body, registry, types)
 
     for terminal in parsed.boundary:
         token = lvnet_control_name_token(terminal.name)
@@ -1023,6 +1048,16 @@ def reconstruct_module(parsed: ParsedLvnet) -> NetlistModule:
         registry.setdefault(token, target)
         if terminal.uid is not None:
             registry[token + lvnet_id_suffix(terminal.uid)] = target
+        if terminal.direction == "out":
+            registry.setdefault(
+                indicator_type_key(token),
+                HandleTarget(
+                    name=terminal.name,
+                    uid=terminal.uid or "",
+                    is_constant=False,
+                    lv_type=types.read(terminal.type),
+                ),
+            )
 
     check_shared_references(parsed, registry)
     body = _reconstruct_items(parsed.body, registry, types, fresh_uid)

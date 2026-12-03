@@ -18,19 +18,21 @@ from enum import Enum
 from typing import Any, TypeVar
 
 from .lvnet_grammar import (
+    _LVNET_ANNOTATION_SEP,
+    _LVNET_DRIVER_OP,
     _LVNET_SETTING_ASSIGN,
     _LVNET_SETTING_ITEM_SEP,
     _LVNET_UNWIRED,
     LVNET_SETTINGS_BY_KEYWORD,
 )
-from .lvnet_lex import split_top_level
+from .lvnet_lex import find_top_level, split_top_level
 from .lvnet_quoted import (
     LvnetParseError,
     scan_quoted_literal,
     unescape_lvnet_string,
 )
 from .lvnet_scalar import lvnet_literal_token
-from .netlist_models import NodeSettings
+from .netlist_models import InlineConstantSettings, NodeSettings, TypeText
 
 _S = TypeVar("_S", bound=NodeSettings)
 
@@ -67,6 +69,8 @@ def _value_token(value: object) -> str:
         return _LVNET_UNWIRED
     if isinstance(value, Enum):
         return str(value.value)
+    if isinstance(value, TypeText):
+        return str(value)
     if isinstance(value, bool | int | str):
         return lvnet_literal_token(value)
     raise TypeError(f"not a setting value: {value!r}")
@@ -135,17 +139,17 @@ def _trailing_group_start(text: str) -> int | None:
     if not text.endswith(")"):
         return None
     depth = 0
-    in_quote = False
+    quote = ""
     i = len(text) - 1
     while i >= 0:
         ch = text[i]
-        if ch == '"':
+        if ch in "\"'" and (not quote or ch == quote):
             backslashes = 0
             while i - 1 - backslashes >= 0 and text[i - 1 - backslashes] == "\\":
                 backslashes += 1
             if backslashes % 2 == 0:
-                in_quote = not in_quote
-        elif not in_quote:
+                quote = "" if quote else ch
+        elif not quote:
             if ch == ")":
                 depth += 1
             elif ch == "(":
@@ -168,7 +172,7 @@ def split_trailing_group(text: str) -> tuple[str, str] | None:
 def _group_items(group: str) -> list[tuple[str, str]] | None:
     """The ``(name, value text)`` items of a group when EVERY item has the
     ``name=value`` shape, else ``None``: only then is the group a settings slot."""
-    parts = split_top_level(group, _LVNET_SETTING_ITEM_SEP, quotes='"')
+    parts = split_top_level(group, _LVNET_SETTING_ITEM_SEP)
     if not parts:
         return None
     items: list[tuple[str, str]] = []
@@ -221,6 +225,9 @@ def _read_value(annotation: Any, field: dataclasses.Field[Any], text: str) -> An
     elif kind is int:
         if _INT_RE.match(text):
             return int(text)
+    elif kind is TypeText:
+        if text:
+            return TypeText(text)
     elif kind is str:
         if text.startswith('"') and scan_quoted_literal(text, 0) == len(text):
             return unescape_lvnet_string(text)
@@ -285,3 +292,72 @@ def read_header_settings(
     if items is None:
         return text, None
     return head, read_settings(LVNET_SETTINGS_BY_KEYWORD[keyword], items, where)
+
+
+def read_trailing_settings(
+    cls: type[_S], text: str, where: str
+) -> tuple[str, _S | None]:
+    """``text`` split into ``(head, settings)`` for the settings class ``cls``: the
+    text before its trailing ``(<settings>)`` group and the settings it holds, or
+    ``(text, None)`` when the text ends in no such group."""
+    head, items = split_settings(text)
+    if items is None:
+        return text, None
+    return head, read_settings(cls, items, where)
+
+
+_INLINE_CONSTANT_SETTING_NAMES = frozenset(
+    setting_name(f.name) for f in dataclasses.fields(InlineConstantSettings)
+)
+
+
+def _inline_constant_group(text: str) -> tuple[str, str] | None:
+    """``(head, group text)`` when ``text`` ends in a settings group of an inline
+    constant (every item one of its settings), else ``None``."""
+    split = split_trailing_group(text)
+    if split is None:
+        return None
+    items = _group_items(split[1])
+    if items is None or not all(n in _INLINE_CONSTANT_SETTING_NAMES for n, _ in items):
+        return None
+    return split
+
+
+def _without_inverted(line: str) -> tuple[str, str]:
+    """``line`` and its trailing `` ; inverted`` mark, which stands after the
+    source."""
+    mark = f"{_LVNET_ANNOTATION_SEP}inverted"
+    if line.endswith(mark):
+        return line[: -len(mark)], mark
+    return line, ""
+
+
+def settings_after_value(line: str) -> str:
+    """A line written ``<left> (<settings>) = <source>`` with the settings of the
+    inline constant it holds, as ``<left> = <source> (<settings>)``, the form the
+    reader of a source takes; any other line as it is."""
+    body, mark = _without_inverted(line)
+    at = find_top_level(body, _LVNET_DRIVER_OP)
+    if at == -1:
+        return line
+    found = _inline_constant_group(body[:at])
+    if found is None:
+        return line
+    head, group = found
+    value = body[at + len(_LVNET_DRIVER_OP) :]
+    return f"{head}{_LVNET_DRIVER_OP}{value} ({group}){mark}"
+
+
+def settings_before_operator(line: str) -> str:
+    """The inverse of ``settings_after_value``: the settings of the inline constant a
+    line ends with move in front of its `` = ``, where the spec puts a position's
+    settings."""
+    body, mark = _without_inverted(line)
+    at = find_top_level(body, _LVNET_DRIVER_OP)
+    if at == -1:
+        return line
+    found = _inline_constant_group(body[at + len(_LVNET_DRIVER_OP) :])
+    if found is None:
+        return line
+    value, group = found
+    return f"{body[:at]} ({group}){_LVNET_DRIVER_OP}{value}{mark}"

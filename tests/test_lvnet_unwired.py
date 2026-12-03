@@ -7,8 +7,13 @@ from __future__ import annotations
 import pytest
 
 from lvkit.graph.lvnet_parse import LvnetParseError, parse_lvnet
-from lvkit.graph.netlist_models import DefaultValue
+from lvkit.graph.netlist_models import DefaultValue, UnknownDefault
 from lvkit.graph.render_lvnet import lvnet_unwired_trailing
+from lvkit.models import LVType, LVTypeKind
+from lvkit.terminal_default import DefaultBehavior
+
+_I32 = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumInt32")
+_STRING = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="String")
 
 _TEXT = """vi T.vi :
   block-diagram :
@@ -24,16 +29,17 @@ def _terminal(clause: str):
 
 
 def test_the_empty_value_and_an_unknown_value_are_bare() -> None:
-    assert lvnet_unwired_trailing(DefaultValue("0", "I32", empty=True)) == "unwired"
-    assert lvnet_unwired_trailing(DefaultValue("?", "TestCase.lvclass")) == "unwired"
+    assert lvnet_unwired_trailing(DefaultValue("0", "I32", _I32)) == "unwired"
+    unknown = DefaultValue(UnknownDefault.UNKNOWN, "TestCase.lvclass")
+    assert lvnet_unwired_trailing(unknown) == "unwired"
 
 
 def test_another_value_and_a_behaviour_follow_default() -> None:
-    assert lvnet_unwired_trailing(DefaultValue("7", "I32")) == "unwired ; default 7"
     assert (
-        lvnet_unwired_trailing(DefaultValue("(rest)", "String"))
-        == "unwired ; default (rest)"
+        lvnet_unwired_trailing(DefaultValue("7", "I32", _I32)) == "unwired ; default 7"
     )
+    rest = DefaultValue(DefaultBehavior.REST, "String", _STRING)
+    assert lvnet_unwired_trailing(rest) == "unwired ; default (rest)"
 
 
 @pytest.mark.parametrize(

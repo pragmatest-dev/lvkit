@@ -27,10 +27,11 @@ def _round_trips(views: Views) -> None:
 def test_a_case_declares_its_output_and_input_tunnels(tmp_path: Path) -> None:
     views = load(tmp_path, cases.case_xml())
     lines = views.diagram.splitlines()
-    assert lines[:3] == [
+    assert lines[:4] == [
         "    case True (id 600) :",
-        "      out  out0 : I32",
-        "      in   in0  : I32",
+        "      in   selector : Boolean",
+        "      out  out0     : I32",
+        "      in   in0      : I32",
     ]
     assert "        case_600::out0 unwired" in lines
     _round_trips(views)
@@ -51,7 +52,7 @@ def test_a_loop_states_its_tunnel_types_on_their_own_lines(tmp_path: Path) -> No
 
 def test_a_tunnel_driven_but_not_declared_is_an_error(tmp_path: Path) -> None:
     views = load(tmp_path, cases.case_xml())
-    text = views.lvnet.replace("      out  out0 : I32\n", "")
+    text = views.lvnet.replace("      out  out0     : I32\n", "")
     assert text != views.lvnet
     with pytest.raises(LvnetReconstructError, match="not declared"):
         reconstruct_module(parse_lvnet(text))
