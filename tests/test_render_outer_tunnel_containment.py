@@ -3,8 +3,10 @@
 A tunnel's outer face sits in the diagram around the structure; only its inner
 face sits inside a frame. A wire from a VI's own terminal (error in, error out,
 an output cluster) to the outer face therefore belongs to the diagram around the
-structure, not to the structure: the structure draws only the nets of its shown
-frame, so a net filed under it with no frame is never drawn.
+structure, not to the structure: a Case or Disable structure draws only the nets
+of its shown frame, so a net filed under it with no frame is never drawn, and a
+loop clips what it draws to its inside, so a net filed under it loses the part
+of the wire that runs outside the loop.
 
 The diagrams are tiny block-diagram XML built from ``structure_diagrams.py``.
 """
@@ -29,6 +31,7 @@ from tests.structure_diagrams import (
     tunnel,
     wire,
 )
+from tests.structure_xml_cases import loop_xml
 
 STRUCTURE = "3000"
 IN_OUTER, OUT_OUTER = 3010, 3020
@@ -111,3 +114,16 @@ def test_a_structure_border_is_not_an_outer_tunnel_face(tmp_path: Path) -> None:
     # nodes is unchanged (the frame's constant lives inside the structure).
     interior = _wire(views, 3030, OUT_FACE)
     assert _containment_of(interior.source, views.graph, by_id, views.vi) == [STRUCTURE]
+
+
+def test_a_loop_count_and_tunnel_outer_faces_are_outside_the_loop(
+    tmp_path: Path,
+) -> None:
+    """A For Loop's count N (outer 410, wired from 5) and input tunnel (outer 420,
+    wired from 7): a wire to either belongs to the diagram around the loop."""
+    views = load(tmp_path, loop_xml("forLoop"))
+    by_id = _by_id(views)
+    for source, dest in ((701, 410), (703, 420)):
+        into = _wire(views, source, dest)
+        assert _containment_of(into.dest, views.graph, by_id, views.vi) == []
+        assert _innermost_common_container(into, views.graph, by_id, views.vi) is None
