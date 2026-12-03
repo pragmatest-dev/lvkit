@@ -15,7 +15,8 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
 
-from .text_records import inline_text_records
+from ..text_encoding import xml_text_encoding
+from .text_records import inline_text_records, main_xml_of
 
 _roots: ContextVar[dict[Path, ET.Element] | None] = ContextVar(
     "lvkit_xml_roots", default=None
@@ -50,5 +51,14 @@ def parsed_xml(path: Path | str) -> ET.Element:
 
 def _read(path: Path) -> ET.Element:
     root = ET.parse(path).getroot()
-    inline_text_records(root, path)
+    inline_text_records(root, path, lambda: _vi_encoding(path))
     return root
+
+
+def _vi_encoding(heap_xml: Path) -> str | None:
+    """The text encoding of the VI whose heap XML is ``heap_xml``, from its main
+    XML's ``vers`` language; None (the platform's) when that file is missing."""
+    main_xml = main_xml_of(heap_xml)
+    if main_xml is None or not main_xml.is_file():
+        return None
+    return xml_text_encoding(parsed_xml(main_xml))

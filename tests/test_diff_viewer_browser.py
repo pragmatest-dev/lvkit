@@ -489,7 +489,7 @@ def test_a_hidden_objects_change_shows_with_show_hidden(tmp_path: Path) -> None:
     """``b`` starts hidden: its row says so, its highlight is not drawn until Show
     hidden is on, and opening its change turns Show hidden on."""
     out = _run(_panel_viewer(tmp_path, _HIDDEN_CHANGE_JS, hidden_b=True))
-    assert "b (hidden)" in out["row"]
+    assert "b (starts hidden)" in out["row"]
     assert (out["hiddenOn"], out["off"]) == (False, False)
     assert (out["hiddenAfter"], out["on"]) == (True, True)
 

@@ -75,8 +75,8 @@ Case Structure (2 frames)
 - A control's saved default value is written ` = <value>` after its type only
   when it differs from the type's default (0, `False`, the empty string or array,
   a cluster of defaults, no error): a control that holds its type's default
-  prints no default, as [`lvnet`](netlist.md) writes `; default` only for a
-  default that is not the type's. A control that holds a refnum or a class, alone
+  prints no default, as a connector-pane line of [`lvnet`](netlist.md) writes
+  `default <value>` only for a default that is not the type's. A control that holds a refnum or a class, alone
   or in a cluster or array, has no literal value and prints none. In `--format
   json` a terminal's `default` is `null` for all three, and
   `default_is_type_default` tells them apart: `true` when the default is the

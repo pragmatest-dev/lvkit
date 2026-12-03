@@ -16,9 +16,10 @@ from __future__ import annotations
 import re
 import struct
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from pathlib import Path
 
-from ..text_encoding import labview_text_encoding, vers_language_of
+from ..text_encoding import decode_labview_text
 
 _LENGTH_OFFSET = 72
 _TEXT_OFFSET = _LENGTH_OFFSET + 4
@@ -33,21 +34,21 @@ def _stem(heap_xml: Path) -> str | None:
     return None
 
 
-def _vi_encoding(heap_xml: Path, stem: str) -> str:
-    """The VI's text encoding, from its own ``vers`` language in the main XML
-    beside the heap (the platform's when that file is missing)."""
-    main_xml = heap_xml.with_name(f"{stem}.xml")
-    if not main_xml.is_file():
-        return labview_text_encoding()
-    return labview_text_encoding(vers_language_of(ET.parse(main_xml).getroot()))
+def main_xml_of(heap_xml: Path) -> Path | None:
+    """The main XML of the VI whose block-diagram or front-panel XML is
+    ``heap_xml`` (it holds the VI's ``vers`` language), or None for any other
+    file."""
+    stem = _stem(heap_xml)
+    return None if stem is None else heap_xml.with_name(f"{stem}.xml")
 
 
 def read_text_record(
     heap_xml: Path, record: int, encoding: str | None = None
 ) -> str | None:
     """The text of text record ``record`` of the VI whose block-diagram or
-    front-panel XML is ``heap_xml``, decoded with the VI's text ``encoding``, or
-    ``None`` when the sidecar is missing or its length does not match its text."""
+    front-panel XML is ``heap_xml``, decoded with the VI's text ``encoding`` (the
+    platform's when None), or ``None`` when the sidecar is missing or its length
+    does not match its text."""
     stem = _stem(heap_xml)
     if stem is None:
         return None
@@ -60,26 +61,26 @@ def read_text_record(
     (length,) = struct.unpack(">I", data[_LENGTH_OFFSET:_TEXT_OFFSET])
     if len(data) != _TEXT_OFFSET + length:
         return None
-    text = data[_TEXT_OFFSET:]
-    return text.decode(
-        encoding or _vi_encoding(heap_xml, stem), errors="replace"
-    ).strip()
+    return decode_labview_text(data[_TEXT_OFFSET:], encoding).strip()
 
 
-def inline_text_records(root: ET.Element, heap_xml: Path) -> None:
+def inline_text_records(
+    root: ET.Element, heap_xml: Path, vi_encoding: Callable[[], str | None]
+) -> None:
     """Give, in place, each ``<textRec>`` that names a text record the record's
-    text as its ``<text>`` child. A record whose sidecar is missing or unreadable
-    stays as it was."""
-    stem = _stem(heap_xml)
-    if stem is None:
+    text as its ``<text>`` child, decoded with the encoding ``vi_encoding``
+    gives (asked once, at the first record). A record whose sidecar is missing
+    or unreadable stays as it was."""
+    if _stem(heap_xml) is None:
         return
     encoding: str | None = None
+    asked = False
     for rec in root.iter("textRec"):
         number = (rec.text or "").strip()
         if len(rec) or not _RECORD_NUMBER.fullmatch(number):
             continue
-        if encoding is None:
-            encoding = _vi_encoding(heap_xml, stem)
+        if not asked:
+            encoding, asked = vi_encoding(), True
         text = read_text_record(heap_xml, int(number, 16), encoding)
         if text is not None:
             ET.SubElement(rec, "text").text = text

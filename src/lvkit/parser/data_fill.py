@@ -103,15 +103,15 @@ class DefaultDataSpace:
     """What a VI's default data holds, by data-space ``TypeID``.
 
     ``index_shift`` is None for a VI whose ``TM80`` section is not decoded (or
-    absent); no object of such a VI can be looked up. ``controls_hold_value`` is
-    False for a VI saved before LabVIEW 8.6, and for a VI with no data space (its
-    version is not known): its constants keep their values here, but the entry at
-    a front-panel control's ``tdOffset`` is not the control's value, and a control
-    with no saved default is not known to hold its type's.
+    absent); no object of such a VI can be looked up.
+    ``unsaved_is_type_default`` is False for a VI saved before LabVIEW 8.6 and for
+    a VI with no data space (its version is not known): a front-panel control
+    with neither a ``tdOffset`` nor a ``DefaultData`` is then not known to hold
+    its type's default.
     """
 
     index_shift: int | None = None
-    controls_hold_value: bool = True
+    unsaved_is_type_default: bool = True
     fills: dict[int, ET.Element] = field(default_factory=dict)
     default_value_types: frozenset[int] = frozenset()
     encoding: str = "cp1252"
@@ -212,7 +212,7 @@ def read_default_data_space(root: ET.Element) -> DefaultDataSpace:
                 default_types.add(position + shift)
     return DefaultDataSpace(
         index_shift=shift,
-        controls_hold_value=_types_pooled(root),
+        unsaved_is_type_default=_types_pooled(root),
         fills={type_id: fill for type_id, fill in iter_data_fills(root)},
         default_value_types=frozenset(default_types),
         encoding=xml_text_encoding(root),
@@ -375,19 +375,29 @@ def unsaved_control_default(
     controls without a ``DefaultData`` hold the type's default in 410 of 410, the
     empty path included). So a control with no ``tdOffset`` and no ``DefaultData``
     holds the default of its type; a type that holds a refnum or a class anywhere
-    has no value to default to. One with a ``tdOffset``
-    reads its default data (``DefaultDataSpace.fill_value``). A VI saved before
-    8.6 is not read, and neither is a control whose default data has no entry
-    (67 of 477 in the 9.0 sample)."""
-    if space is not None and not space.controls_hold_value:
-        return None
+    has no value to default to. One with a ``tdOffset`` reads its default data
+    (``DefaultDataSpace.fill_value``), in every version: an 8.2 / 8.5 control's
+    ``DataFill`` there holds its value as an 8.6+ one does (784 of 784 checked
+    controls; 36 of 36 against a later save of the same VI). A control whose
+    default data has no entry is not read (67 of 477 in the 9.0 sample), nor one
+    of a VI saved before 8.6 with no ``tdOffset`` (none in the 875 controls of the
+    8.x sample)."""
     if td_offset is None:
+        if space is not None and not space.unsaved_is_type_default:
+            return None
         # A reference has no value to default to: it is never saved.
         return None if contains_reference(lv_type) else type_default_bytes(lv_type)
     if space is None:
         return None
     stored = space.fill_value(td_offset)
     return None if stored.value_hex is None else bytes.fromhex(stored.value_hex)
+
+
+def holds_type_default(data: bytes | None, lv_type: LVType | None) -> bool:
+    """Whether ``data``, a value of ``lv_type`` as the VI stores it, is that
+    type's default. False when either is not known."""
+    default = type_default_bytes(lv_type)
+    return data is not None and default is not None and data == default
 
 
 def type_default_bytes(lv_type: LVType | None) -> bytes | None:

@@ -16,6 +16,7 @@ from tests.test_default_data_values import (
     ARRAY,
     BOOL,
     ENUM,
+    I32,
     REFNUM_CLUSTER,
     _data,
     _front_panel,
@@ -91,28 +92,25 @@ def test_a_control_whose_slot_holds_its_default_keeps_no_default(
     assert "default" not in views.terse
 
 
-def test_a_control_of_a_vi_saved_before_8_6_takes_no_default_from_the_default_data(
+def test_a_control_of_a_vi_saved_before_8_6_reads_its_default_data(
     tmp_path: Path,
 ) -> None:
-    """Before LabVIEW 8.6 a control's ``tdOffset`` names its range or options
-    entry, so no value is taken from it; the same VI saved by 8.6 or later takes
-    one."""
+    """An 8.2 / 8.5 control's ``tdOffset`` names its value, as in 8.6 and later,
+    so every version reads the same default."""
     slots = [("empty array", _EMPTY_ARRAY)]
     offset = "<tdOffset>0</tdOffset>"
     saved_8_5 = _control_vi(tmp_path / "v85", offset, slots, version=(8, 5))
     saved_8_6 = _control_vi(tmp_path / "v86", offset, slots, version=(8, 6))
     saved_9_0 = _control_vi(tmp_path / "v90", offset, slots, version=(9, 0))
-    assert "  indices: [I32]" in saved_8_5.describe.splitlines()
-    unread = saved_8_5.json["connector_pane"]["terminals"][0]
-    assert (unread["default"], unread["default_is_type_default"]) == (None, False)
-    type_default = saved_8_6.json["connector_pane"]["terminals"][0]
-    assert (type_default["default"], type_default["default_is_type_default"]) == (
-        None,
-        True,
-    )
+    for views in (saved_8_5, saved_8_6):
+        terminal = views.json["connector_pane"]["terminals"][0]
+        assert (terminal["default"], terminal["default_is_type_default"]) == (
+            None,
+            True,
+        )
     # describe writes no default equal to the type's
-    assert "  indices: [I32]" in saved_8_6.describe.splitlines()
-    assert saved_8_6.describe == saved_9_0.describe
+    assert "  indices: [I32]" in saved_8_5.describe.splitlines()
+    assert saved_8_5.describe == saved_8_6.describe == saved_9_0.describe
 
 
 def test_an_indicator_with_no_heap_default_holds_its_types_default(
@@ -199,16 +197,37 @@ def test_the_diff_compares_a_type_default_with_a_saved_default(
     ]
 
 
-def test_a_boolean_of_a_vi_saved_before_8_6_with_no_default_stays_unknown(
+def test_a_boolean_of_a_vi_saved_before_8_6_reads_its_wrapped_value(
     tmp_path: Path,
 ) -> None:
+    """An 8.x control's ``DataFill`` is a one-field ``SpecialDSTMCluster`` around
+    its value (JKI VI Tester ``Build VI Tester Project Provider.vi``, 8.2:
+    ``tdOffset`` 07 holds ``<Boolean>1</Boolean>``, the 17.0 save's default)."""
     old = _flag_vi(
         tmp_path / "old",
         "<tdOffset>0</tdOffset>",
-        (8, 5),
-        [("bool", "<Boolean>1</Boolean>")],
+        (8, 2),
+        [("bool", "<SpecialDSTMCluster><Boolean>1</Boolean></SpecialDSTMCluster>")],
     )
-    assert old.json["connector_pane"]["terminals"][0]["default"] is None
+    terminal = old.json["connector_pane"]["terminals"][0]
+    assert (terminal["default"], terminal["default_is_type_default"]) == (
+        True,
+        False,
+    )
+    assert "  flag: TF = True" in old.describe.splitlines()
+
+
+def test_a_control_of_a_vi_saved_before_8_6_with_no_td_offset_stays_unknown(
+    tmp_path: Path,
+) -> None:
+    """With neither a ``tdOffset`` nor a ``DefaultData`` an 8.x control's default
+    is not known (no 8.x example holds its type's then)."""
+    old = _flag_vi(tmp_path / "old", "", (8, 5))
+    terminal = old.json["connector_pane"]["terminals"][0]
+    assert (terminal["default"], terminal["default_is_type_default"]) == (
+        None,
+        False,
+    )
     assert "  flag: TF = " not in old.describe
 
 
@@ -298,12 +317,7 @@ def test_the_diff_writes_an_unreadable_default_as_a_question_mark(
 ) -> None:
     """A default lvkit cannot read on one side is written ``?``, the word lvnet
     uses for it, and a change is not dropped."""
-    unread = _flag_vi(
-        tmp_path / "old",
-        "<tdOffset>0</tdOffset>",
-        (8, 5),
-        [("bool", "<Boolean>1</Boolean>")],
-    )
+    unread = _flag_vi(tmp_path / "old", "", (8, 5))
     saved_true = _flag_vi(
         tmp_path / "true", f'<DefaultData>"{_data(bytes([1]))}"</DefaultData>', (10, 0)
     )
@@ -313,3 +327,38 @@ def test_the_diff_writes_an_unreadable_default_as_a_question_mark(
     assert [c.detail for c in backward.changes] == ["default True → default ?"]
     same = diff_uid(unread.graph, unread.graph, unread.vi, unread.vi)
     assert same.changes == []
+
+
+def test_a_numeric_default_reads_as_a_number_in_describe(tmp_path: Path) -> None:
+    """A connector-pane I32 control saved with default 7: describe writes the
+    number (``= 7``, not ``= "7"``), as lvnet and JSON do."""
+    (tmp_path / "v").mkdir()
+    fp = _front_panel(
+        _indicator(
+            30,
+            "count",
+            I32,
+            "stdNum",
+            f'<DefaultData>"{_data(bytes([0, 0, 0, 7]))}"</DefaultData>',
+            indicator=False,
+        ),
+        {0: 30},
+    )
+    xml = root_diagram(
+        [],
+        [
+            srn(
+                800,
+                [
+                    '<SL__arrayElement class="fPTerm" uid="5030">'
+                    '<dco uid="30"/></SL__arrayElement>'
+                ],
+            )
+        ],
+        [],
+    )
+    views = _load(tmp_path / "v", xml, None, fp, (10, 0))
+    assert "  count: I32 = 7" in views.describe.splitlines()
+    terminal = views.json["connector_pane"]["terminals"][0]
+    assert (terminal["default"], terminal["default_is_type_default"]) == (7, False)
+    assert "default 7" in views.lvnet

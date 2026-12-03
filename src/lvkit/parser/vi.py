@@ -75,8 +75,8 @@ from .constants import (
 )
 from .data_fill import (
     DefaultDataSpace,
+    holds_type_default,
     read_default_data_space,
-    type_default_bytes,
     unsaved_control_default,
 )
 from .extfunc import NODE_CLASS_EXT_FUNC, extfunc_terminal_roles
@@ -557,10 +557,10 @@ def _parse_dataspace(
     ``tdOffset`` (a TM80 client index) to its absolute DataFill TypeID (see
     _apply_selector_tables)."""
     if main_xml_path is None:
-        return [], DefaultDataSpace(controls_hold_value=False)
+        return [], DefaultDataSpace(unsaved_is_type_default=False)
     main_xml = Path(main_xml_path)
     if not main_xml.exists():
-        return [], DefaultDataSpace(controls_hold_value=False)
+        return [], DefaultDataSpace(unsaved_is_type_default=False)
     root = parsed_xml(main_xml)
     return parse_selector_tables(root), read_default_data_space(root)
 
@@ -797,10 +797,7 @@ def _parse_front_panel(
             ):
                 default_raw = decode_xml_entities_to_bytes(raw_data)
             control.default_raw = default_raw
-            control.default_is_type_default = (
-                default_bytes is not None
-                and default_bytes == type_default_bytes(lv_type)
-            )
+            control.default_is_type_default = holds_type_default(default_bytes, lv_type)
             controls.append(control)
 
     # The heap root's <ddoList> names every fPDCO in DCO-table order -- the

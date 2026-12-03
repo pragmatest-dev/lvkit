@@ -32,6 +32,7 @@ from ..parser.node_types import get_display_name
 from ..path_value import is_path_text
 from ..vi_files import strip_vi_extension
 from .interface_order import is_required
+from .lvnet_scalar import lvnet_typed_scalar
 from .models import (
     AnyGraphNode,
     CaseStructureNode,
@@ -335,9 +336,9 @@ def _pane_terminal_line(t: Terminal, direction: str, verbose: bool) -> str:
     """One connector-pane terminal as ``name: type [(required)] [= default]``.
 
     Only the exceptions annotate -- ``(required)`` (Required, inputs only) and a
-    default that is not the type's default (the rule lvnet's ``; default`` follows:
-    a type's default is not written). Verbose appends the ``[idx N]``
-    connector-pane slot.
+    default that is not the type's default (the rule lvnet's connector-pane
+    ``default <value>`` follows: a type's default is not written). Verbose
+    appends the ``[idx N]`` connector-pane slot.
     """
     line = f"{t.name}: {_terminal_type_label(t)}"
     caption = _shown_caption(t)
@@ -355,7 +356,10 @@ def _pane_terminal_line(t: Terminal, direction: str, verbose: bool) -> str:
         if t.mechanical_action:
             line += f" ({MECHANICAL_ACTION_NAMES[t.mechanical_action].lower()})"
     if not t.default_is_type_default:
-        line += default_suffix(t.default_value, t.lv_type)
+        # A Boolean or a number reads as its value (``True``, ``1``), not as text.
+        line += default_suffix(
+            lvnet_typed_scalar(t.default_value, t.lv_type), t.lv_type
+        )
     if verbose and t.index is not None and t.index >= 0:
         line += f" [idx {t.index}]"
     return line

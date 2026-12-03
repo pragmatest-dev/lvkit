@@ -48,14 +48,14 @@ def children_in_container_space(lv_version: str | None) -> bool:
     return not major.isdigit() or int(major) >= CONTAINER_SPACE_FROM_MAJOR
 
 
-N = TypeVar("N", int, float)
+_Coord = TypeVar("_Coord", int, float)
 
 
 def children_origin(
     container_local: bool,
-    container_origin: tuple[N, N],
-    outer: tuple[N, N],
-) -> tuple[N, N]:
+    container_origin: tuple[_Coord, _Coord],
+    outer: tuple[_Coord, _Coord],
+) -> tuple[_Coord, _Coord]:
     """The ``(x, y)`` to add to the stored position of a container's children:
     the container's own origin when they are stored relative to it
     (``container_local``, see :func:`children_in_container_space`), else the
@@ -63,7 +63,9 @@ def children_origin(
     return container_origin if container_local else outer
 
 
-def moved_bounds(bounds: tuple[N, N, N, N], shift: tuple[N, N]) -> tuple[N, N, N, N]:
+def moved_bounds(
+    bounds: tuple[_Coord, _Coord, _Coord, _Coord], shift: tuple[_Coord, _Coord]
+) -> tuple[_Coord, _Coord, _Coord, _Coord]:
     """``bounds`` ``(top, left, bottom, right)`` moved by ``shift`` ``(x, y)``."""
     x, y = shift
     return (bounds[0] + y, bounds[1] + x, bounds[2] + y, bounds[3] + x)

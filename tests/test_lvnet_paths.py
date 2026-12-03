@@ -18,7 +18,7 @@ from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.models import Constant
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
-from lvkit.graph.type_default_value import DEFAULT_PATH_TEXT
+from lvkit.graph.typed_default import DEFAULT_PATH_TEXT
 from lvkit.models import LVType, LVTypeKind
 from lvkit.path_value import format_path, python_path
 from tests.helpers import exec_generated, exec_module

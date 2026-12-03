@@ -35,7 +35,7 @@ lvkit diff <vi_a> <vi_b> [options]
 | Option | Description |
 |--------|-------------|
 | `--format {text,json,html}` | Output serialization. `text` (default) is a concise, logical change summary — node/structure add/remove, wire connectivity, constant value changes — printed to stdout. `json` serializes the diff engine's UID-correlated change map (`ChangeMap.to_dict()`) — for scripts, CI, or an AI agent reading the diff. `html` writes a self-contained [interactive diff viewer](#interactive-diff-viewer) to a file. |
-| `-v`, `--verbose` | Show the change summary in full depth: the VI's own connector-pane changes (a connector-pane terminal added/removed/retyped — verbose-only, unlike Properties, which always show), old→new detail on modified values, and a trailing unchanged-node tally. Both tiers already show the full recursive containment tree — `--verbose` adds depth, never a different shape. Only affects `--format text` — a detail level, not a format. |
+| `-v`, `--verbose` | Show the change summary in full depth: the VI's own connector-pane changes (a connector-pane terminal added/removed/retyped — verbose-only, unlike Properties, which always show; a control's front-panel changes, such as moved or resized, show in both), old→new detail on modified values, and a trailing unchanged-node tally. Both tiers already show the full recursive containment tree — `--verbose` adds depth, never a different shape. Only affects `--format text` — a detail level, not a format. |
 | `--long` | Back-compat alias for `--verbose`. |
 | `-o FILE`, `--output FILE` | Output file path. Used by `--format html` (default `outputs/vi-diff/<stemA>__<stemB>.html` when omitted) and `--format json` (prints to stdout instead when omitted). Has no effect on `--format text`, which always goes to stdout. |
 | `--open` | Render `--format html` and open it in a browser. With no explicit `--format`, `--open` resolves the format to `html`; combined with `--format text` or `--format json` it's an error (`Error: --open requires --format html`, exit `2`, a usage error). |
@@ -197,7 +197,7 @@ A VI's front panel is compared as well as its block diagram. Its changes are lis
 
 A control, indicator, cluster field, free label, decoration, group, tab page or Subpanel
 that was added, removed or changed is one change; a change reads as the facts that
-differ: name, type, caption, default value, hidden at start, the tab page it is on,
+differ: name, type, caption, default value, starts hidden, the tab page it is on,
 position, size and the colour of each named part (`slider foreground colour`,
 `scale > major tick foreground colour`). A control that is also a Connector pane
 terminal is one change, not two: its panel facts join the terminal's change, and

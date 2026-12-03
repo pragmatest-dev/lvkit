@@ -799,7 +799,7 @@ function changeRowHtml(i){
   const named = c.detail ? (c.label ? c.label+': '+c.detail : c.detail) : c.label;
   // A panel object is named first, and says when it starts hidden (its picture
   // shows it only with Show hidden on).
-  const panelName = c.fp_uid && hiddenOnPanel(c) ? c.label+' (hidden)' : c.label;
+  const panelName = c.fp_uid && hiddenOnPanel(c) ? c.label+' (starts hidden)' : c.label;
   const sub = c.kind==='tunnel' ? named
     : c.fp_uid ? (c.detail ? panelName+': '+c.detail : panelName)
     : c.element ? (c.detail||c.label) : (LABEL_IS_TYPE[c.kind] ? c.detail : named);

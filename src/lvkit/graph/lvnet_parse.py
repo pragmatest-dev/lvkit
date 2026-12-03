@@ -2564,13 +2564,6 @@ def _module_default_token(
     return lvnet_value_token(default, lv_type) + lvnet_item_suffix(lv_type, default)
 
 
-def _pane_default_token(pane: ConnectorPaneTerminal) -> str | None:
-    """The comparable ``default`` token of a boundary terminal: none when the
-    default is the data type's, which the text does not write (the pane holds no
-    default then)."""
-    return _module_default_token(pane.default, pane.lv_type)
-
-
 BoundarySignatureEntry = tuple[
     str,
     TypeShape,
@@ -2655,7 +2648,7 @@ def boundary_signature(
                 else ("leaf", inp.type_descriptor),
                 "in",
                 _lvnet_requirement_trailing(pane),
-                _pane_default_token(pane),
+                _module_default_token(pane.default, pane.lv_type),
                 pane.index,
                 pane.caption,
                 pane.caption_visible,
@@ -2673,7 +2666,7 @@ def boundary_signature(
                 else ("leaf", o.type_descriptor),
                 "out",
                 _lvnet_requirement_trailing(pane),
-                _pane_default_token(pane),
+                _module_default_token(pane.default, pane.lv_type),
                 pane.index,
                 pane.caption,
                 pane.caption_visible,
@@ -2691,7 +2684,7 @@ def boundary_signature(
                 else ("leaf", pane.type),
                 "in" if pane.direction == "input" else "out",
                 _lvnet_requirement_trailing(pane),
-                _pane_default_token(pane),
+                _module_default_token(pane.default, pane.lv_type),
                 pane.index,
                 pane.caption,
                 pane.caption_visible,

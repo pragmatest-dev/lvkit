@@ -56,6 +56,7 @@ from ..parser.constants import (
     TUNNEL_CLASS_EVENT_DYNAMIC,
     TUNNEL_CLASS_LMAX,
 )
+from ..parser.data_fill import holds_type_default
 from ..parser.node_types import get_display_name
 from .core import _OPERATION_KINDS, _graph_node_to_op_kind, _node_order_key, uid_of
 from .dependency_path import dependency_path
@@ -161,7 +162,6 @@ from .render_lvnet import (
 )
 from .saved_copy_dependencies import copy_type_specializations, saved_copy_calls
 from .shift_registers import pair_by_position
-from .type_default_value import holds_default_value
 from .unwired_default import instance_default, pane_default
 
 if TYPE_CHECKING:
@@ -177,7 +177,8 @@ def _default_type_label(const: Constant | ConstantNode) -> str | None:
         lv_type is None
         or lv_type.kind not in (LVTypeKind.CLUSTER, LVTypeKind.TYPEDEF_REF)
         or lvnet_named_stem(lv_type) is None
-        or not holds_default_value(const.structured_value, lv_type)
+        or const.raw_value is None
+        or not holds_type_default(bytes.fromhex(const.raw_value), lv_type)
     ):
         return None
     return lv_type.type_descriptor(expand_named=False)

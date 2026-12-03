@@ -1937,8 +1937,8 @@ def _in_block_diagram(c: ElementChange) -> bool:
 
 def _with_panel(c: ElementChange, pc: PanelChange | None) -> ElementChange:
     """``c`` (a control's terminal change) also in the panel picture, carrying
-    the panel object's uid, rects and tab pages; ``c`` itself when the control has
-    no panel change."""
+    the panel object's uid, rects, tab pages and panel facts; ``c`` itself when
+    the control has no panel change."""
     if pc is None:
         return c
     c.pictures = (Picture.BLOCK_DIAGRAM, Picture.FRONT_PANEL)
@@ -1947,6 +1947,7 @@ def _with_panel(c: ElementChange, pc: PanelChange | None) -> ElementChange:
     c.fp_bounds_before = pc.bounds_before
     c.fp_location_after = pc.location_after
     c.fp_location_before = pc.location_before
+    c.panel_detail = pc.detail or None
     return c
 
 
@@ -2049,7 +2050,6 @@ def _terminal_changes(
                 _node_bounds(layout_b, uid_of(tb.id)),
                 bounds_before=_node_bounds(layout_a, uid_of(ta.id)),
                 detail="; ".join(parts),
-                panel_detail=pc.detail if pc is not None else None,
                 element=word(tb),
             ),
             pc,
