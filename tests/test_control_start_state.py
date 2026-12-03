@@ -150,9 +150,9 @@ def test_describe_shows_how_a_control_starts(
     project.add(vi)
     inputs = project.views(NAME).describe.split("## Inputs\n", 1)[1].split("\n\n")[0]
     assert inputs.splitlines() == [
-        "  shown: I32 (required)",
-        "  hidden: I32 (required) (hidden)",
-        "  greyed: I32 (required) (disabled and grayed out)",
+        '  shown: I32 (required) = "0"',
+        '  hidden: I32 (required) (hidden) = "0"',
+        '  greyed: I32 (required) (disabled and grayed out) = "0"',
     ]
 
 
@@ -198,11 +198,11 @@ def test_describe_shows_a_disabled_control(
     project.add(_states_vi())
     inputs = project.views(NAME).describe.split("## Inputs\n", 1)[1].split("\n\n")[0]
     assert inputs.splitlines() == [
-        "  shown: I32 (required)",
-        "  hidden: I32 (required) (hidden)",
-        "  open: I32 (required) (disabled)",
-        "  greyed: I32 (required) (disabled and grayed out)",
-        "  both: I32 (required) (hidden) (disabled and grayed out)",
+        '  shown: I32 (required) = "0"',
+        '  hidden: I32 (required) (hidden) = "0"',
+        '  open: I32 (required) (disabled) = "0"',
+        '  greyed: I32 (required) (disabled and grayed out) = "0"',
+        '  both: I32 (required) (hidden) (disabled and grayed out) = "0"',
     ]
 
 

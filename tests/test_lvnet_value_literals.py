@@ -75,13 +75,13 @@ def test_an_array_control_default_is_written_as_an_array_constant_is(
     project: Project,  # noqa: F811
 ) -> None:
     vi = Vi(NAME)
-    empty = "&amp;#x00;" * 4
+    one_element = "&amp;#x00;" * 3 + "&amp;#x01;" + "&amp;#x00;" * 3 + "&amp;#x07;"
     values = vi.control(
         "values",
         array_type(vi, I32),
         REQUIRED,
         ddo_class="stdArray",
-        default_data=empty,
+        default_data=one_element,
     )
     out = vi.indicator("out", array_type(vi, I32), ddo_class="stdArray")
     vi.wire(values, out)
@@ -90,8 +90,8 @@ def test_an_array_control_default_is_written_as_an_array_constant_is(
     row = " ".join(
         next(ln for ln in views.lvnet.splitlines() if "in   values" in ln).split()
     )
-    assert " default []" in row, row
-    assert '"[]"' not in views.lvnet
+    assert " default [7]" in row, row
+    assert '"[7]"' not in views.lvnet
     _round_trips(views)
 
 
@@ -100,7 +100,7 @@ def test_a_cluster_field_name_with_an_apostrophe_is_quoted_so_it_reads_back(
 ) -> None:
     vi = Vi(NAME)
     cluster = _cluster(vi, [("Current VI's Refnum", "Boolean"), ("count", "NumInt32")])
-    saved = "&amp;#x00;" * 5
+    saved = "&amp;#x01;" + "&amp;#x00;" * 4
     control = vi.control(
         "data", cluster, REQUIRED, ddo_class="stdClust", default_data=saved
     )
@@ -111,7 +111,7 @@ def test_a_cluster_field_name_with_an_apostrophe_is_quoted_so_it_reads_back(
     row = " ".join(
         next(ln for ln in views.lvnet.splitlines() if "in   data" in ln).split()
     )
-    assert "default {\"Current VI's Refnum\": False, 'count': 0}" in row, row
+    assert "default {\"Current VI's Refnum\": True, 'count': 0}" in row, row
     _round_trips(views)
 
 

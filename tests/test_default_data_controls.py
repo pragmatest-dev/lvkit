@@ -7,11 +7,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from lvkit.graph.diff import diff_uid
 from tests.structure_diagrams import Views, root_diagram, srn
 from tests.test_default_data_values import (
     ARRAY,
+    BOOL,
     _data,
     _front_panel,
+    _generate,
     _indicator,
     _load,
 )
@@ -65,7 +68,8 @@ def test_a_control_with_no_default_takes_it_from_the_default_data(
     assert from_fill.lvnet == from_default_data.lvnet
     assert {**from_fill.json, "vi": ""} == {**from_default_data.json, "vi": ""}
     assert from_fill.json["connector_pane"]["terminals"][0]["default"] == "[]"
-    assert '    in   indices : [I32] default [] @0' in from_fill.lvnet.splitlines()
+    # a default equal to the type's is not written
+    assert "    in   indices : [I32] @0" in from_fill.lvnet.splitlines()
     assert "    in   indices : [I32] @0" in from_fill.terse.splitlines()
 
 
@@ -95,3 +99,98 @@ def test_a_control_of_a_vi_saved_before_8_6_takes_no_default_from_the_default_da
     assert saved_8_5.json["connector_pane"]["terminals"][0]["default"] is None
     assert '  indices: [I32] = "[]"' in saved_8_6.describe.splitlines()
     assert saved_8_6.describe == saved_9_0.describe
+
+
+def test_an_indicator_with_no_heap_default_holds_its_types_default(
+    tmp_path: Path,
+) -> None:
+    """A VI saved by LabVIEW 10 or later (no ``tdOffset``) stores a control's
+    ``DefaultData`` only when it differs from the type's, so a control without one
+    holds the type's default in every view, the same as one that stores it."""
+    bare = _control_vi(tmp_path / "bare", "", [("empty array", _EMPTY_ARRAY)])
+    saved = _control_vi(
+        tmp_path / "saved",
+        f'<DefaultData>"{_data(bytes(4))}"</DefaultData>',
+        [("empty array", _EMPTY_ARRAY)],
+    )
+    assert '  indices: [I32] = "[]"' in bare.describe.splitlines()
+    assert bare.describe == saved.describe
+    assert bare.lvnet == saved.lvnet
+    assert {**bare.json, "vi": ""} == {**saved.json, "vi": ""}
+    assert bare.json["connector_pane"]["terminals"][0]["default"] == "[]"
+    assert "    in   indices : [I32] @0" in bare.lvnet.splitlines()
+
+
+def _flag_vi(
+    folder: Path,
+    extra: str,
+    version: tuple[int, int] | None,
+    slots: list[tuple[str, str | None]] | None = None,
+) -> Views:
+    """A VI with one Boolean control ``flag`` on the connector pane, carrying
+    ``extra`` (its ``tdOffset`` or its ``DefaultData``), saved by LabVIEW
+    ``version``."""
+    folder.mkdir()
+    fp = _front_panel(
+        _indicator(30, "flag", BOOL, "stdBool", extra, indicator=False), {0: 30}
+    )
+    xml = root_diagram(
+        [],
+        [
+            srn(
+                800,
+                [
+                    '<SL__arrayElement class="fPTerm" uid="5030">'
+                    '<dco uid="30"/></SL__arrayElement>'
+                ],
+            )
+        ],
+        [],
+    )
+    return _load(folder, xml, slots, fp, version)
+
+
+def test_a_boolean_with_no_saved_default_reads_false_in_every_view(
+    tmp_path: Path,
+) -> None:
+    bare = _flag_vi(tmp_path / "bare", "", (10, 0))
+    assert '  flag: TF = "False"' in bare.describe.splitlines()
+    assert bare.json["connector_pane"]["terminals"][0]["default"] is False
+    # lvnet writes no default equal to the data type's default
+    assert "    in   flag : TF @0" in bare.lvnet.splitlines()
+    assert "    in   flag : TF @0" in bare.terse.splitlines()
+    saved_false = _flag_vi(
+        tmp_path / "false", f'<DefaultData>"{_data(bytes(1))}"</DefaultData>', (10, 0)
+    )
+    assert bare.describe == saved_false.describe
+    assert bare.lvnet == saved_false.lvnet
+    assert {**bare.json, "vi": ""} == {**saved_false.json, "vi": ""}
+    _, source, gaps = _generate(bare)
+    assert gaps == []
+    assert "flag: bool" in source
+
+
+def test_the_diff_compares_a_type_default_with_a_saved_default(
+    tmp_path: Path,
+) -> None:
+    bare = _flag_vi(tmp_path / "bare", "", (10, 0))
+    saved_true = _flag_vi(
+        tmp_path / "true", f'<DefaultData>"{_data(bytes([1]))}"</DefaultData>', (10, 0)
+    )
+    changes = diff_uid(bare.graph, saved_true.graph, bare.vi, saved_true.vi).changes
+    assert [(c.kind, c.label, c.detail) for c in changes] == [
+        ("connector_pane", "input flag", "default False → default True")
+    ]
+
+
+def test_a_boolean_of_a_vi_saved_before_8_6_with_no_default_stays_unknown(
+    tmp_path: Path,
+) -> None:
+    old = _flag_vi(
+        tmp_path / "old",
+        "<tdOffset>0</tdOffset>",
+        (8, 5),
+        [("bool", "<Boolean>1</Boolean>")],
+    )
+    assert old.json["connector_pane"]["terminals"][0]["default"] is None
+    assert "  flag: TF = " not in old.describe

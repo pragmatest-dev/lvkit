@@ -73,7 +73,11 @@ from .constants import (
     TERMINAL_CONTAINER_CLASSES,
     TUNNEL_CLASS_CASE_SEL,
 )
-from .data_fill import DefaultDataSpace, read_default_data_space
+from .data_fill import (
+    DefaultDataSpace,
+    read_default_data_space,
+    unsaved_control_default,
+)
 from .expression_text import resolve_expression_texts
 from .extfunc import NODE_CLASS_EXT_FUNC, extfunc_terminal_roles
 from .extfunc_resolve import resolve_ext_func_calls
@@ -750,13 +754,14 @@ def _parse_front_panel(
             default_value, field_defaults = _decode_default_data(
                 raw_data, control_type, lv_type
             )
-        elif default_space is not None and default_space.controls_hold_value:
-            # A VI saved without the heap's DefaultData keeps the control's
-            # default in its default data space, under the control's tdOffset
-            # (a VI saved before LabVIEW 8.6 does not: see DefaultDataSpace).
-            stored = default_space.fill_value(fpdco.findtext("tdOffset"))
-            if stored.value_hex is not None:
-                stored_bytes = bytes.fromhex(stored.value_hex)
+        else:
+            # No heap value: the default is the type's (a VI from LabVIEW 10.0
+            # on stores only a default that differs), or is in the VI's default
+            # data under the control's tdOffset (see unsaved_control_default).
+            stored_bytes = unsaved_control_default(
+                default_space, fpdco.findtext("tdOffset"), lv_type
+            )
+            if stored_bytes is not None:
                 default_value, field_defaults = _decode_default_bytes(
                     stored_bytes, ddo.get("class", "unknown"), lv_type
                 )

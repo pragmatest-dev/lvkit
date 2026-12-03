@@ -16,7 +16,7 @@ from ..lv_type_codes import (
     is_boolean_type_name,
     is_string_type_name,
 )
-from ..models import LVType, LVTypeKind
+from ..models import LVType, LVTypeKind, Terminal
 
 # A string leaf is the text's ``repr``; a Path control's default is the absolute
 # path with no component.
@@ -38,13 +38,29 @@ def holds_default_value(value: object, lv_type: LVType | None) -> bool:
     return False
 
 
+def terminal_holds_default(terminal: Terminal) -> bool:
+    """Whether a front-panel terminal's saved default is its type's default: its
+    decoded value for a cluster or array, its text for any other type."""
+    structured = terminal.default_structured
+    value = structured if structured is not None else terminal.default_value
+    if terminal.lv_type is not None and terminal.lv_type.kind in (
+        LVTypeKind.ENUM,
+        LVTypeKind.RING,
+    ):
+        # An enum or ring starts at its first item.
+        return str(value) == "0"
+    return holds_default_value(value, terminal.lv_type)
+
+
 def _cluster_is_default(value: object, lv_type: LVType) -> bool:
     fields = lv_type.fields
     if not fields or not isinstance(value, dict) or len(value) != len(fields):
         return False
+    # A cluster's fields are its values in order; a control instance can label a
+    # field differently from its type.
     return all(
-        field.name in value and holds_default_value(value[field.name], field.type)
-        for field in fields
+        holds_default_value(item, field.type)
+        for item, field in zip(value.values(), fields, strict=True)
     )
 
 

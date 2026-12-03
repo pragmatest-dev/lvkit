@@ -18,6 +18,7 @@ from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.models import Constant
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
+from lvkit.graph.type_default_value import DEFAULT_PATH_TEXT
 from lvkit.models import LVType, LVTypeKind
 from lvkit.path_value import format_path, python_path
 from tests.helpers import exec_generated, exec_module
@@ -95,7 +96,11 @@ def test_a_path_control_default_is_written_by_its_type(
         [wire(901, 5020, 13)],
     )
     views = load(tmp_path, xml, _TYPES)
-    assert "in   " in views.lvnet and f" default {text} @0\n" in views.lvnet, name
+    if text == DEFAULT_PATH_TEXT:
+        # A default equal to the data type's default is not written.
+        assert "in   p : Path @0\n" in views.lvnet, name
+    else:
+        assert f"in   p : Path default {text} @0\n" in views.lvnet, name
     _round_trips(views)
 
 

@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from lvkit.conversion_gap import ConversionGap
 from lvkit.graph.models import Constant
+from lvkit.graph.type_default_value import terminal_holds_default
 from lvkit.lv_type_codes import is_variant_type_name
 from lvkit.models import LVType, LVTypeKind, Terminal
 
@@ -130,8 +131,8 @@ def _saved_composite_default(
 ) -> ast.expr | None:
     """A cluster or array control's saved value, written from its decoded parts
     (``Terminal.default_structured``) the way a cluster or array constant of its
-    type is; None when the control saves none or holds a class. A saved value that
-    cannot be written is a ``ConversionGap``."""
+    type is; None when the control saves none, saves its type's default or holds a
+    class. A saved value that cannot be written is a ``ConversionGap``."""
     lv_type = control.lv_type
     default = control.default_value
     if (
@@ -141,6 +142,7 @@ def _saved_composite_default(
         or control.default_structured is None
         or control.unwritable is not None
         or holds_class(lv_type)
+        or terminal_holds_default(control)
     ):
         return None
     constant = Constant(

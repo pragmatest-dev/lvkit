@@ -360,6 +360,34 @@ def _string_bytes(text: str, encoding: str) -> bytes:
     return bytes(out)
 
 
+def unsaved_control_default(
+    space: DefaultDataSpace | None,
+    td_offset: str | None,
+    lv_type: LVType | None,
+) -> bytes | None:
+    """The bytes of a front-panel control's default when its heap object holds no
+    ``DefaultData``, or None when they are not known.
+
+    A VI saved by LabVIEW 10.0 or later writes ``DefaultData`` only for a control
+    whose default is not its type's (0 of 157 stored defaults in the 10.0+ sample
+    equal it; where a 9.0 VI has both a ``DefaultData`` and a ``DataFill`` the
+    controls without a ``DefaultData`` hold the type's default in 410 of 410, the
+    empty path included). So a control with no ``tdOffset`` and no ``DefaultData``
+    holds the default of its type; a refnum has no value. One with a ``tdOffset``
+    reads its default data (``DefaultDataSpace.fill_value``). A VI saved before
+    8.6 is not read, and neither is a control whose default data has no entry
+    (67 of 477 in the 9.0 sample)."""
+    if space is not None and not space.controls_hold_value:
+        return None
+    if td_offset is None:
+        # A refnum has no value to default to: it is not a value of the control.
+        return None if holds_handle(lv_type) else type_default_bytes(lv_type)
+    if space is None:
+        return None
+    stored = space.fill_value(td_offset)
+    return None if stored.value_hex is None else bytes.fromhex(stored.value_hex)
+
+
 def type_default_bytes(lv_type: LVType | None) -> bytes | None:
     """The bytes of the default value of ``lv_type``: zero for a number, one zero
     byte for a Boolean, an empty String, an Array with every dimension 0, a

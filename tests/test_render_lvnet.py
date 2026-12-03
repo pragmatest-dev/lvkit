@@ -75,7 +75,7 @@ vi loadTestsFromTestCase.vi :
           subVI TestCase_Init_772 : TestCase.lvclass:TestCase_Init.vi
             in   TestCase in            : TestCase.lvclass = listAllTestMethods_359::TestCase out
             in   methodName ("runTest") : String           = listAllTestMethods_359::test methods
-            in   GUID ("")              : String           default
+            in   GUID ("")              : String           default ""
             in   error in (no error)    : Error            = loop_879::shift0
             out  TestCase out           : TestCase.lvclass
             out  error out              : Error
@@ -87,7 +87,7 @@ vi loadTestsFromTestCase.vi :
           in   TestSuite in                    : TestSuite.lvclass default
           in   tests (none)                    : [LabVIEW Object]  = loop_879::out0
           in   testSuiteStatusChanged EventRef : User Event refnum{suiteStatusChanged : suiteStatusChanged--Cluster} default
-          in   GUID ("")                       : String            default
+          in   GUID ("")                       : String            default ""
           in   error in (no error)             : Error             = loop_879::shift0
           out  TestSuite out                   : TestSuite.lvclass
           out  error out                       : Error

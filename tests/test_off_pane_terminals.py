@@ -111,12 +111,12 @@ def test_describe_front_panel_section_uses_the_pane_line_format() -> None:
     section = section.split("\n\n")[0]
     assert section.splitlines() == [
         "  Controls",
-        "    Numeric: I32",
-        "    String in: String",
-        "    y: I32",
+        '    Numeric: I32 = "0"',
+        "    String in: String = \"''\"",
+        '    y: I32 = "0"',
         "  Indicators",
-        "    String out: String",
-        "    x+y: I32",
+        "    String out: String = \"''\"",
+        '    x+y: I32 = "0"',
     ]
 
 

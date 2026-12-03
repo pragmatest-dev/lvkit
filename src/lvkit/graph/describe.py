@@ -20,6 +20,7 @@ from ..models import (
     ScalarValue,
     Terminal,
     TunnelTerminal,
+    _is_error_cluster,
 )
 from ..parser.constants import NODE_CLASS_EXPRESSION
 from ..parser.flags import (
@@ -65,6 +66,7 @@ from .netlist_build import (
 )
 from .op_walk import (
     _const_value_str,
+    _format_error_cluster,
     _render_ports,
     _selector_label,
     _subvi_ports,
@@ -287,6 +289,9 @@ def default_suffix(default: ScalarValue, lv_type: LVType | None = None) -> str:
         and isinstance(default, str)
         and is_path_text(default)
     )
+    if lv_type is not None and _is_error_cluster(lv_type):
+        # An error cluster reads as an Error constant does: ``no error``.
+        return f" = {_format_error_cluster(default)}"
     quoted = isinstance(default, str) and not is_item_type and not is_path
     value = f'"{default}"' if quoted else f"{default}"
     return f" = {value}{shown}"
