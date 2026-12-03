@@ -613,15 +613,15 @@ def main() -> int:
     # Diff command - compare two VIs
     diff_parser = subparsers.add_parser(
         "diff",
-        help="Compare two versions of a VI",
+        help="Compare two versions of a VI or of a .ctl control",
     )
     diff_parser.add_argument(
         "vi_a",
-        help="Path to first .vi file",
+        help="Path to the first (before) .vi or .ctl file",
     )
     diff_parser.add_argument(
         "vi_b",
-        help="Path to second .vi file",
+        help="Path to the second (after) file: a .vi when the first is, else a .ctl",
     )
     diff_parser.add_argument(
         "--format",
@@ -2085,6 +2085,13 @@ def cmd_diff(args: argparse.Namespace) -> int:
         usage = input_usage_error(p, DIFF_INPUTS)
         if usage is not None:
             return usage
+    if is_control(path_a) != is_control(path_b):
+        print(
+            "Error: cannot diff a control against a VI: "
+            f"{path_a.name} and {path_b.name}",
+            file=sys.stderr,
+        )
+        return EXIT_USAGE
 
     fmt = args.format or ("html" if args.open else "text")
     if args.open and args.format in ("text", "json"):

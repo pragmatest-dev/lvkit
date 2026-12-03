@@ -29,7 +29,7 @@ _TAKES = {
     "docs": f"{_VI}, a .ctl, a .lvclass, a .lvlib or a folder",
     "render": f"{_VI}, a .ctl, {_HEAP} or a folder",
     "visualize": f"{_VI}, a .lvclass, a .lvlib, {_HEAP} or a folder",
-    "diff": f"{_VI} or {_HEAP}",
+    "diff": f"{_VI}, a .ctl or {_HEAP}",
 }
 _KINDS = {
     "describe": DESCRIBE_INPUTS,

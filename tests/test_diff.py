@@ -40,6 +40,7 @@ from lvkit.models import (
     TunnelTerminal,
 )
 from lvkit.parser.layout import Layout
+from lvkit.render_view import RenderView
 from tests.helpers import vi_key
 
 # Two structurally different, real permissively-licensed VIs (no relation to
@@ -1218,7 +1219,11 @@ class TestFPTerminalChanges:
 
         # The three case-only caption edits are RENAMES (uid-correlated), not
         # six add/removes — the whole reason for uid-first matching.
-        renames = [c for c in terms if c.change == "modified"]
+        renames = [
+            c
+            for c in terms
+            if c.change == "modified" and RenderView.BLOCK_DIAGRAM in c.pictures
+        ]
         assert len(renames) == 3
         assert all(
             c.element == "control" and " → " in (c.detail or "") for c in renames

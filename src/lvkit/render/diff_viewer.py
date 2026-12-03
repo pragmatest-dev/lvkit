@@ -24,6 +24,7 @@ more. This module stays a PURE builder: it just serializes whatever
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from importlib.resources import files
 
 from ..graph.diff import ChangeMap
@@ -33,10 +34,27 @@ from .connector_pane_panel import (
     DIFF_CONNECTOR_PANE_SCRIPT,
 )
 from .help_tip import HELP_TIP
+from .picture_tabs import (
+    HIDDEN_OBJECTS_BUTTON_SHOWN,
+    PICTURE_BLOCK_DIAGRAM,
+    PICTURE_FRONT_PANEL,
+    PICTURE_TABS_BUTTONS,
+    PICTURE_TABS_CSS,
+    PICTURE_TABS_SCRIPT,
+)
 from .properties_panel import DIFF_PROPERTIES_BUTTON, DIFF_PROPERTIES_PANEL
 from .theme_control import THEME_CONTROL_BUTTON, THEME_CONTROL_SCRIPT
 
-__all__ = ["build_diff_viewer"]
+__all__ = ["DiffPanels", "build_diff_viewer"]
+
+
+@dataclass(frozen=True)
+class DiffPanels:
+    """The two versions' front panels (``render_vi_front_panel``, script-less),
+    shown on the viewer's Front Panel tab."""
+
+    before_svg: str
+    after_svg: str
 
 
 def build_diff_viewer(
@@ -48,6 +66,8 @@ def build_diff_viewer(
     before_label: str,
     after_label: str,
     netlist_rows: list[dict] | None = None,
+    panels: DiffPanels | None = None,
+    first_picture: str = PICTURE_BLOCK_DIAGRAM,
 ) -> str:
     """Render the two-pane diff viewer page for one VI pair.
 
@@ -74,6 +94,12 @@ def build_diff_viewer(
     tally pick them up for free, with no separate re-derivation from the two
     SVGs' embedded ``data-lv-*`` JSON.
 
+    ``before_svg`` / ``after_svg`` are the first picture of both versions: the
+    block diagram, or -- with ``first_picture`` ``"front-panel"`` (a ``.ctl``
+    control, which has no block diagram) -- the front panel, shown with no tab.
+    ``panels``, for a VI, adds the front panel as a second picture on a Block
+    Diagram / Front Panel tab; None gives no tab.
+
     Returns the full HTML document as a string, prefixed with a doctype +
     charset meta tag so it's a valid standalone file.
     """
@@ -83,6 +109,12 @@ def build_diff_viewer(
     added = sum(1 for c in changes if c["change"] == "added")
     removed = sum(1 for c in changes if c["change"] == "removed")
     modified = sum(1 for c in changes if c["change"] == "modified")
+
+    control = first_picture == PICTURE_FRONT_PANEL
+    tabbed = panels is not None
+    panel_wraps = (
+        _panel_wraps(panels, before_label, after_label) if panels is not None else ""
+    )
 
     template = (files("lvkit.render") / "templates" / "diff_viewer.html").read_text(
         encoding="utf-8"
@@ -103,11 +135,39 @@ def build_diff_viewer(
         .replace("__COMMON__", str(common))
         .replace("__THEME_BTN__", THEME_CONTROL_BUTTON)
         .replace("__THEME_SCRIPT__", THEME_CONTROL_SCRIPT)
-        .replace("__DIFF_PROPERTIES_BTN__", DIFF_PROPERTIES_BUTTON)
-        .replace("__DIFF_PROPERTIES_PANEL__", DIFF_PROPERTIES_PANEL)
-        .replace("__DIFF_CONNECTOR_PANE_BTN__", DIFF_CONNECTOR_PANE_BUTTON)
-        .replace("__DIFF_CONNECTOR_PANE_SCRIPT__", DIFF_CONNECTOR_PANE_SCRIPT)
+        .replace("__DIFF_PROPERTIES_BTN__", "" if control else DIFF_PROPERTIES_BUTTON)
+        .replace("__DIFF_PROPERTIES_PANEL__", "" if control else DIFF_PROPERTIES_PANEL)
+        .replace(
+            "__DIFF_CONNECTOR_PANE_BTN__", "" if control else DIFF_CONNECTOR_PANE_BUTTON
+        )
+        .replace(
+            "__DIFF_CONNECTOR_PANE_SCRIPT__",
+            "" if control else DIFF_CONNECTOR_PANE_SCRIPT,
+        )
         .replace("__CONNECTOR_PANE_CSS__", CONNECTOR_PANE_CSS)
+        .replace("__FIRST_PICTURE__", first_picture)
+        .replace("__PICTURE_TABS__", PICTURE_TABS_BUTTONS if tabbed else "")
+        .replace("__PICTURE_TABS_CSS__", PICTURE_TABS_CSS if tabbed else "")
+        .replace("__PICTURE_TABS_SCRIPT__", PICTURE_TABS_SCRIPT if tabbed else "")
+        .replace(
+            "__HIDDEN_BTN__",
+            HIDDEN_OBJECTS_BUTTON_SHOWN if (tabbed or control) else "",
+        )
+        .replace("__FP_WRAPS__", panel_wraps)
+        .replace("__FP_FRAME_PAIRS__", json.dumps(data.get("fp_frame_pairs", [])))
         .replace("__HELP_TIP__", HELP_TIP)
     )
     return "<!doctype html>\n<meta charset='utf-8'>\n" + html
+
+
+def _panel_wraps(panels: DiffPanels, before_label: str, after_label: str) -> str:
+    """The two panes of the Front Panel picture, shown in place of the block
+    diagram's when its tab is."""
+    return (
+        '<div class="pane-wrap wrap-before pic-off" id="beforeWrapFp">'
+        f'<span class="pane-label before">BEFORE · {before_label}</span>'
+        f'<div class="pane" id="beforePaneFp">{panels.before_svg}</div></div>'
+        '<div class="pane-wrap wrap-after pic-off" id="afterWrapFp">'
+        f'<span class="pane-label after">AFTER · {after_label}</span>'
+        f'<div class="pane" id="afterPaneFp">{panels.after_svg}</div></div>'
+    )

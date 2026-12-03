@@ -229,12 +229,12 @@
   .overlay .pane-wrap{grid-area:1/1;align-self:start;max-height:100%;min-height:0;
     position:relative;display:flex;flex-direction:column;padding:26px 0;box-sizing:border-box}
   .overlay .pane{flex:1 1 auto;min-height:0;overflow:auto}
-  .overlay #beforeWrap>.pane-label{position:absolute;top:5px;bottom:auto;left:12px;z-index:60;transform:none}
-  .overlay #afterWrap>.pane-label{position:absolute;top:auto;bottom:5px;left:12px;z-index:60;transform:none}
+  .overlay .wrap-before>.pane-label{position:absolute;top:5px;bottom:auto;left:12px;z-index:60;transform:none}
+  .overlay .wrap-after>.pane-label{position:absolute;top:auto;bottom:5px;left:12px;z-index:60;transform:none}
   /* pointer-events on before/after are NOT static here — applyBlend() (script,
      below) flips them to match whichever side the fader currently favours, so
      a click always lands on the pane that's actually dominant on screen. */
-  .mode-before #afterWrap,.mode-after #beforeWrap{display:none}
+  .mode-before .wrap-after,.mode-after .wrap-before{display:none}
   /* Split view synced (tied-pan): before above after, full width each, each pane its
      OWN scrollable viewport — a shared pan window keeps them on the same LV
      region (see mirrorScroll + scrollTargets in the script below). */
@@ -258,6 +258,16 @@
      diagram to x=0 on its own line. (Outer svg only — nested SVGs inside the
      diagram lay out in SVG coordinates, untouched.) */
   .pane > svg{display:block}
+  /* The picture not shown (the Block Diagram / Front Panel tab). */
+  .pic-off{display:none!important}
+  /* Which picture a change is in, on its list row. */
+  .pic{font:600 9px/1.4 system-ui,sans-serif;border:1px solid var(--line);
+    border-radius:3px;padding:0 3px;margin-left:4px;color:var(--fg-muted);
+    vertical-align:middle}
+  __PICTURE_TABS_CSS__
+  /* A hidden object shows faded when the toggle is on (the panel's root svg). */
+  .lv-hidden{display:none}
+  .lv-show-hidden .lv-hidden{display:inline;opacity:.35}
   /* Region fill is a SELECTION-ONLY affordance (req #3) — the add/remove/modify
      border/outline always shows (stroke-opacity:1 below), but the translucent
      region wash only appears once a change is picked (see .hl.sel further down). */
@@ -279,6 +289,11 @@
   .hl.tunnel.added{fill:var(--add);stroke:var(--add);stroke-width:2}
   .hl.tunnel.removed{fill:var(--del);stroke:var(--del);stroke-width:2}
   .hl.tunnel.modified{fill:var(--mod);stroke:var(--mod);stroke-width:2}
+  /* A front-panel object (a cluster field, free label, decoration, grouper, tab
+     page or Subpanel) is a box on the panel like a terminal is on the diagram. */
+  .hl:is(.field,.free_label,.decoration,.grouper,.tab_page,.subpanel).added{fill:var(--add);stroke:var(--add);stroke-width:2}
+  .hl:is(.field,.free_label,.decoration,.grouper,.tab_page,.subpanel).removed{fill:var(--del);stroke:var(--del);stroke-width:2}
+  .hl:is(.field,.free_label,.decoration,.grouper,.tab_page,.subpanel).modified{fill:var(--mod);stroke:var(--mod);stroke-width:2}
   .hl.structure{fill:none;stroke-width:3;stroke-dasharray:7 4}
   .hl.structure.added{stroke:var(--add)}.hl.structure.removed{stroke:var(--del)}
   .hl.structure.modified{stroke:var(--mod)}
@@ -343,7 +358,8 @@
   /* Selection reads via the RING + others dimming, never a heavier fill: keep the
      selected fill LIGHTER than the calm .24 overlay so the node/text stays legible
      underneath, and use a single soft glow instead of a stacked halo. */
-  .hl.node.sel,.hl.structure.sel,.hl.constant.sel,.hl.terminal.sel,.hl.tunnel.sel{stroke-width:4;stroke-dasharray:none;stroke-opacity:1;
+  .hl.node.sel,.hl.structure.sel,.hl.constant.sel,.hl.terminal.sel,.hl.tunnel.sel,
+  .hl:is(.field,.free_label,.decoration,.grouper,.tab_page,.subpanel).sel{stroke-width:4;stroke-dasharray:none;stroke-opacity:1;
           fill-opacity:.2;paint-order:stroke;animation:selpulse 1.25s ease-in-out infinite}
   .hl.wire.sel{stroke:#fff;stroke-width:2.5;fill-opacity:1;animation:selpulse 1.25s ease-in-out infinite}
   .hl.added.sel{filter:drop-shadow(0 0 4px var(--add))}
@@ -393,13 +409,14 @@
 </style>
 
 <header>
-  <div class="titles"><b>__TITLE__</b>__DIFF_CONNECTOR_PANE_BTN____DIFF_PROPERTIES_BTN__</div>
+  <div class="titles"><b>__TITLE__</b>__PICTURE_TABS____DIFF_CONNECTOR_PANE_BTN____DIFF_PROPERTIES_BTN__</div>
   <div class="controls grow">
     <button data-mode="split" class="active" title="Before above, after below — scroll and zoom stay in sync">Split</button>
     <button data-mode="overlay">Overlay</button>
     <span id="opWrap" hidden><button type="button" class="op-end" data-op="0" title="show BEFORE only">before</button><input id="op" type="range" min="0" max="100" value="70"><button type="button" class="op-end" data-op="100" title="show AFTER only">after</button></span>
     <span class="controls right">
       <span class="zoomgrp" title="Zoom (+ / − / f, or Ctrl+wheel)"><button id="zoomOut">−</button><button id="zoomIn">+</button><button id="zoomFit" title="Fit to view" aria-label="Fit to view">⛶</button></span>
+      __HIDDEN_BTN__
       <button id="hlToggle" type="button" class="active"
         title="Change highlights: on (click to toggle)"
         aria-pressed="true" aria-label="Toggle change highlights">◉</button>
@@ -415,6 +432,7 @@
 </header>
 
 __THEME_SCRIPT__
+__PICTURE_TABS_SCRIPT__
 
 <div class="body">
   <aside>
@@ -433,8 +451,9 @@ __THEME_SCRIPT__
   <div class="divider" id="divider" title="Drag to resize"></div>
   <div class="stage-wrap">
     <div class="stage split mode-split" id="stage">
-      <div class="pane-wrap" id="beforeWrap"><span class="pane-label before">BEFORE · __BEFORE_LABEL__</span><div class="pane" id="beforePane">__BEFORE_SVG__</div></div>
-      <div class="pane-wrap" id="afterWrap"><span class="pane-label after">AFTER · __AFTER_LABEL__</span><div class="pane" id="afterPane">__AFTER_SVG__</div></div>
+      <div class="pane-wrap wrap-before" id="beforeWrap"><span class="pane-label before">BEFORE · __BEFORE_LABEL__</span><div class="pane" id="beforePane">__BEFORE_SVG__</div></div>
+      <div class="pane-wrap wrap-after" id="afterWrap"><span class="pane-label after">AFTER · __AFTER_LABEL__</span><div class="pane" id="afterPane">__AFTER_SVG__</div></div>
+      __FP_WRAPS__
     </div>
     <div class="minimap" id="mmA" hidden>
       <div class="mm-under"></div><div class="mm-over"></div>
@@ -470,6 +489,11 @@ const CHANGES = __CHANGES__;
 // position, after position], ...]} per structure matched across the versions
 // (its uid can differ between them) -- the frames that are the same frame.
 const FRAME_PAIRS = __FRAME_PAIRS__;
+// The same for the front panel's tab controls (their uids are the panel's own).
+const FP_FRAME_PAIRS = __FP_FRAME_PAIRS__;
+// The picture the main panes hold: the block diagram, or -- for a .ctl control,
+// which has no block diagram -- the front panel.
+const FIRST_PICTURE = '__FIRST_PICTURE__';
 // Structured netlist-diff rows (diff.py's NetlistDiffRow, JSON via
 // rows_to_json()) -- the SAME rows format_diff renders to text, so the Tree
 // view (below) can render the identical diff instead of regrouping CHANGES
@@ -483,7 +507,31 @@ const SVGNS='http://www.w3.org/2000/svg';
 // exists before drawBox first runs.
 const PT_R=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hl-r'))||6;
 const stage=document.getElementById('stage');
-const afterPane=document.getElementById('afterPane'), beforePane=document.getElementById('beforePane');
+// One state per picture: its panes, its highlights, its frame selection and
+// pairing, its zoom and scroll. The code below works on the SHOWN picture through
+// the bindings (beforePane, rects, PST, ...) that bindPicture() points at it.
+function newPicture(name, sfx){
+  return {name, beforeWrap:document.getElementById('beforeWrap'+sfx),
+    afterWrap:document.getElementById('afterWrap'+sfx),
+    beforePane:document.getElementById('beforePane'+sfx),
+    afterPane:document.getElementById('afterPane'+sfx),
+    rects:{}, nums:{}, layers:{}, ghosts:{}, parts:{}, frameNumCol:{}, selBoxCache:{},
+    PST:null, pairB2A:{}, pairA2B:{}, saved:null};
+}
+const FIRST=newPicture(FIRST_PICTURE, '');
+// The Front Panel tab's picture, when the diff has one beside the block diagram.
+const SECOND=document.getElementById('beforePaneFp') ? newPicture('front-panel','Fp') : null;
+const HAS_FP=SECOND!==null;
+let CUR=FIRST;
+let beforePane=FIRST.beforePane, afterPane=FIRST.afterPane;
+let beforeWrap=FIRST.beforeWrap, afterWrap=FIRST.afterWrap;
+function isFp(){ return CUR.name==='front-panel'; }
+function inPicture(c){ return (c.pictures||['block-diagram']).includes(CUR.name); }
+// The change's rect in the shown picture (added, modified: after; removed: before).
+function bnd(c){ return isFp() ? (c.fp_bounds||c.fp_bounds_before) : c.bounds; }
+function bndBefore(c){ return isFp() ? c.fp_bounds_before : c.bounds_before; }
+function locBefore(c){ return isFp() ? c.fp_location_before : c.location_before; }
+function locAfter(c){ return isFp() ? c.fp_location_after : c.location_after; }
 const mmA=document.getElementById('mmA');  // split-only: mirrors the BEFORE pane
 const mmB=document.getElementById('mmB');  // universal: after / before / overlay(both)
 const stageWrap=stage.parentElement;       // .stage-wrap (positioning context)
@@ -505,7 +553,7 @@ function layerOf(svg){
 // rects/nums/layers hold the PRIMARY highlight (the one focus() centres on);
 // ghosts holds the mirror box a "modified" change also gets in the BEFORE pane, so
 // Split / Overlay read as a before → after pair.
-const rects={}, nums={}, layers={}, ghosts={}, parts={};
+let rects=FIRST.rects, nums=FIRST.nums, layers=FIRST.layers, ghosts=FIRST.ghosts, parts=FIRST.parts;
 // The renderer bakes every structure's selector as a clickable
 // <g class="lv-selector" data-lv-action="toggle" data-lv-struct="UID"> widget —
 // same identity token as ElementChange.container_uid — so its live on-screen
@@ -513,7 +561,7 @@ const rects={}, nums={}, layers={}, ghosts={}, parts={};
 // renderer) doubles as a focus() anchor for changes with no node of their own
 // (kind 'frame'/'value') and as the mount point for decorateMenus()'s aggregate
 // "changed" dot — the ONLY decoration this viewer ever draws on a selector.
-const _selBoxCache={};
+let _selBoxCache=FIRST.selBoxCache;
 function selectorEl(pane, uid){
   return uid ? pane.querySelector(
     '.lv-selector[data-lv-action="toggle"][data-lv-struct="'+uid+'"]') : null;
@@ -584,8 +632,11 @@ function drawBox(pane, bounds, cls, label){
   layer.appendChild(t);
   return {r, t, layer};
 }
-const frameNumCol={};   // per-(pane,structure) column counter for stacked frame badges
+let frameNumCol=FIRST.frameNumCol;   // per-(pane,structure) column counter for stacked frame badges
+// Draw the highlights of the changes in the shown picture.
+function drawHighlights(){
 CHANGES.forEach((c,i)=>{
+  if(!inPicture(c)) return;
   const cls=c.kind+' '+c.change;
   const pane=paneFor(c);
   parts[i]=[];
@@ -622,8 +673,8 @@ CHANGES.forEach((c,i)=>{
           ghosts[i]=drawPoly(pane, c.path_before, c.change+' old', null);  // no 2nd badge
       }
     }
-  } else if(c.bounds){
-    const prim=drawBox(pane, c.bounds, cls, i+1);
+  } else if(bnd(c)){
+    const prim=drawBox(pane, bnd(c), cls, i+1);
     if(prim){
       rects[i]=prim.r; nums[i]=prim.t; layers[i]=prim.layer;
       // The node's "chain": its incident wires, drawn in the node's colour so an
@@ -633,13 +684,13 @@ CHANGES.forEach((c,i)=>{
       // its border tunnels — pre-existing dataflow merely enclosed by the new
       // container, NOT new connections — so they must never read as "added"
       // (green). Only genuinely new leaf-node wiring is a chain.
-      if(c.kind!=='structure') (c.chain_paths||[]).forEach(pp=>{
+      if(c.kind!=='structure' && !isFp()) (c.chain_paths||[]).forEach(pp=>{
         // 'chain' → hidden at rest; revealed only when this node is selected.
         const w=drawPoly(pane, pp, c.change+' chain', null); if(w) parts[i].push(w.r);
       });
       // A modified node lives in BOTH versions: mirror it into the before pane.
-      if(c.change==='modified' && c.bounds_before)
-        ghosts[i]=drawBox(beforePane, c.bounds_before, cls, i+1);
+      if(c.change==='modified' && bndBefore(c))
+        ghosts[i]=drawBox(beforePane, bndBefore(c), cls, i+1);
     }
   }
   // A node/wire/structure change whose frame isn't the pane's current selection
@@ -648,6 +699,8 @@ CHANGES.forEach((c,i)=>{
   // to full strength when the reviewer navigates to its frame. The owning
   // selector's aggregate "changed" dot (decorateMenus()) marks it too.
 });
+}
+drawHighlights();
 
 // ── Change list: Flat / Tree (#31, Phase 3) ─────────────────────────────
 // Flat is today's behaviour: one numbered row per CHANGES entry, in engine
@@ -674,12 +727,21 @@ const trunc=(s,n)=>{s=String(s); return s.length>n ? s.slice(0,n-1)+'…' : s;};
 // ``_TERMINAL_GLYPH``) -- a signature change IS a connector-pane terminal,
 // the same kind of thing a control/indicator change is.
 const KIND_GLYPH={node:'◻', wire:'↔', structure:'⬚', constant:'○', frame:'⬚', value:'⬚',
-  terminal:'▭', property:'▤', health:'▤', signature:'▭', tunnel:'▪'};
+  terminal:'▭', property:'▤', health:'▤', signature:'▭', tunnel:'▪',
+  field:'▭', free_label:'▭', decoration:'▭', grouper:'▭', tab_page:'▭', subpanel:'▭'};
 const CHANGE_TAG={added:'+', removed:'−', modified:'~'};
 // The change spelled out in words, after the element — redundant with the +/−/~
 // tag by design (the user asked for the explicit text form), coloured to match.
 const CHANGE_WORD={added:'added', removed:'removed', modified:'modified'};
 function kindPrefix(kind){ return KIND_GLYPH[kind] ? KIND_GLYPH[kind]+' ' : ''; }
+// Which picture(s) a change is in: BD (block diagram) and/or FP (front panel). Shown
+// only when the diff has both pictures.
+function picTag(c){
+  if(!HAS_FP) return '';
+  const ps=(c.pictures||['block-diagram']).map(p=>p==='front-panel'?'FP':'BD').join('/');
+  return ' <span class="pic" title="in the '+
+    (c.pictures||['block-diagram']).map(p=>p==='front-panel'?'front panel':'block diagram').join(' and ')+'">'+ps+'</span>';
+}
 function changeRowHtml(i){
   const c=CHANGES[i];
   // Uniform row = glyph + ELEMENT words (primary), then the VALUE as truncated
@@ -710,7 +772,7 @@ function changeRowHtml(i){
   const detail = sub
     ? '<div class="detail" title="'+esc(sub)+'">'+esc(trunc(sub, 32))+'</div>' : '';
   const prim = kindPrefix(c.kind)+esc(type)+
-    ' <span class="chgword '+c.change+'">'+CHANGE_WORD[c.change]+'</span>';
+    ' <span class="chgword '+c.change+'">'+CHANGE_WORD[c.change]+'</span>'+picTag(c);
   return '<span class="num">'+(i+1)+'</span>'+
     '<span class="tag '+c.change+'">'+CHANGE_TAG[c.change]+'</span>'+
     '<div class="lbltxt"><span class="lbl">'+prim+'</span>'+detail+'</div>';
@@ -786,7 +848,7 @@ function rowContent(row){
     ? '<span class="tag '+row.change+'">'+CHANGE_TAG[row.change]+'</span>'
     : '<span class="tag" style="visibility:hidden">+</span>';
   const glyph=TREE_GLYPH[row.kind]||'';
-  const text='<div class="lbltxt"><span class="lbl mono">'+glyph+esc(row.text)+'</span></div>';
+  const text='<div class="lbltxt"><span class="lbl mono">'+glyph+esc(row.text)+(ci!=null?picTag(CHANGES[ci]):'')+'</span></div>';
   return {ci, gutter:num+tagHtml, text};
 }
 // Reconstruct parent/child NESTING from NETLIST_TREE's flat pre-order rows:
@@ -1006,7 +1068,7 @@ function visibleEl(i){
 function homeBox(i){
   const c=CHANGES[i];
   if(c.kind==='frame'||c.kind==='value') return selectorBounds(paneFor(c), c.container_uid);
-  return c.bounds;
+  return bnd(c);
 }
 
 // Zoom the selected change's pane so the change occupies a comfortable share of
@@ -1151,6 +1213,7 @@ function jump(i){
   if(i===sel){ clearSel(); return; }   // re-selecting the current change toggles it OFF
   sel=i;
   const c=CHANGES[i];
+  showPictureFor(c);                   // open the change's own tab first
   // Property/health changes have no diagram presence at all -- reveal via
   // the properties popover instead of the diagram spotlight/zoom machinery
   // below (mode switching, frame reveal, focus() would all be no-ops for
@@ -1215,6 +1278,7 @@ function jump(i){
   if(g){g.r.classList.add('sel');g.layer.appendChild(g.r);
         if(g.t){g.t.classList.add('sel');g.layer.appendChild(g.t);}}
   revealFrame(c);                                // switch case(s) to the change's frame
+  revealHiddenObject(c);                         // a hidden panel object: show hidden
   revealBlend(c);                                // fade the change's own layer dominant
   focus(i);                                      // zoom + centre
 }
@@ -1561,8 +1625,10 @@ function mirrorScroll(src, dst){
     requestAnimationFrame(()=>{ syncingScroll=false; });
   });
 }
-mirrorScroll(beforePane, afterPane);
-mirrorScroll(afterPane, beforePane);
+[FIRST, SECOND].filter(Boolean).forEach(P=>{
+  mirrorScroll(P.beforePane, P.afterPane);
+  mirrorScroll(P.afterPane, P.beforePane);
+});
 
 // ── Per-pane case-frame model (#14/#15) ─────────────────────────────────
 // The renderer bakes EVERY frame into the SVG as <g class="lv-frame"
@@ -1577,9 +1643,11 @@ mirrorScroll(afterPane, beforePane);
 // content) — so picking a frame in one pane shows the SAME frame in the other,
 // wherever it sits there; a frame with no partner (added or removed) leaves the
 // other pane where it is.
-function paneState(pane){
+function paneState(pane, carriers){
   const st={toggleable:new Set(), frames:{}, sel:{}};
-  pane.querySelectorAll('.lv-selector[data-lv-action="toggle"]').forEach(g=>{
+  // A block diagram's structures carry their frames on the selector widget; a
+  // front panel's tab controls on a group of their own.
+  pane.querySelectorAll(carriers).forEach(g=>{
     const u=g.dataset.lvStruct;
     st.toggleable.add(u);
     st.frames[u]=(g.dataset.lvFrames||'').split(';').filter(Boolean);
@@ -1587,7 +1655,12 @@ function paneState(pane){
   });
   return st;
 }
-const PST={before:paneState(beforePane), after:paneState(afterPane)};
+const BD_CARRIERS='.lv-selector[data-lv-action="toggle"]', FP_CARRIERS='g[data-lv-frames][data-lv-struct]';
+function paneStates(P){
+  const c=P.name==='front-panel' ? FP_CARRIERS : BD_CARRIERS;
+  return {before:paneState(P.beforePane, c), after:paneState(P.afterPane, c)};
+}
+let PST=FIRST.PST=paneStates(FIRST);
 function stFor(pane){ return pane===beforePane ? PST.before : PST.after; }
 // One data-path segment "UID:POSITION" -> [uid, position].
 function segParts(s){ const i=s.lastIndexOf(':'); return [s.slice(0,i), s.slice(i+1)]; }
@@ -1611,13 +1684,16 @@ function applyFrames(){ applyPane(beforePane); applyPane(afterPane); updateParkS
 
 // The frame pairing, both ways: a structure's uid in one pane -> {uid: its uid
 // in the other pane, frames: {position: partner position}}.
-const PAIR_B2A={}, PAIR_A2B={};
-FRAME_PAIRS.forEach(fp=>{
-  const b2a={}, a2b={};
-  fp.pairs.forEach(([b,a])=>{ b2a[String(b)]=String(a); a2b[String(a)]=String(b); });
-  PAIR_B2A[fp.before]={uid:fp.after, frames:b2a};
-  PAIR_A2B[fp.after]={uid:fp.before, frames:a2b};
-});
+let PAIR_B2A=FIRST.pairB2A, PAIR_A2B=FIRST.pairA2B;
+function fillPairs(P, pairs){
+  pairs.forEach(fp=>{
+    const b2a={}, a2b={};
+    fp.pairs.forEach(([b,a])=>{ b2a[String(b)]=String(a); a2b[String(a)]=String(b); });
+    P.pairB2A[fp.before]={uid:fp.after, frames:b2a};
+    P.pairA2B[fp.after]={uid:fp.before, frames:a2b};
+  });
+}
+fillPairs(FIRST, FIRST_PICTURE==='front-panel' ? FP_FRAME_PAIRS : FRAME_PAIRS);
 // The other pane's frame that is the same frame as `pos` of structure `u` in the
 // pane `fromBefore` names, as {uid, pos} (the structure's uid can differ between
 // the versions); undefined when it has none (an added or removed frame).
@@ -1645,9 +1721,9 @@ function stepFrame(pane, u, dir){
 // when the change has one, else its other side's mapped through the frame
 // pairing, as far as every frame has a partner.
 function sideLocation(c, isBefore){
-  const own=isBefore?c.location_before:c.location_after;
+  const own=isBefore?locBefore(c):locAfter(c);
   if(own) return own;
-  const other=isBefore?c.location_after:c.location_before;
+  const other=isBefore?locAfter(c):locBefore(c);
   if(!other) return null;
   const out=[];
   for(const s of other){
@@ -1755,11 +1831,16 @@ function revealFrame(c){
 // Interception-proof click: the renderer paints frame-content rects over the
 // selector chrome, so e.target is often an unrelated rect. Scan the full stack
 // under the cursor (elementsFromPoint skips the pointer-events:none help layer).
-[beforePane,afterPane].forEach(p=>p.addEventListener('click',e=>{
-  let s=null;
+[FIRST, SECOND].filter(Boolean).forEach(P=>[P.beforePane,P.afterPane].forEach(p=>p.addEventListener('click',e=>{
+  let s=null, tab=null;
   for(const el of document.elementsFromPoint(e.clientX,e.clientY)){
-    s=el.closest&&el.closest('.lv-selector,.lv-option'); if(s)break;}
-  if(!s)return;
+    s=el.closest&&el.closest('.lv-selector,.lv-option'); if(s)break;
+    // A front panel's tab control: a tab is a click target that picks its page.
+    if(!tab && isFp()) tab=el.closest&&el.closest('[data-lv-struct][data-lv-value]');}
+  if(!s){
+    if(tab && tab.dataset.lvStruct) setFrame(tab.dataset.lvStruct, tab.dataset.lvValue, p===beforePane);
+    return;
+  }
   const u=s.dataset.lvStruct; if(!u)return;
   if(s.classList.contains('lv-option')){
     setFrame(u, s.dataset.lvValue, p===beforePane);
@@ -1780,7 +1861,7 @@ function revealFrame(c){
     if(m) m.classList.toggle('lv-selector-open');
   }
   else stepFrame(p, u, s.dataset.lvAction==='prev' ? -1 : 1);
-}));
+})));
 applyFrames();
 
 // ── Structure-level frame-change decoration ─────────────────────────────────
@@ -1820,7 +1901,7 @@ function decorateMenus(){
       const ownLeaf=own && own.length ? own[own.length-1] : null;
       if(!ownLeaf || String(ownLeaf.structure)!==String(c.container_uid)) return;
       const isBefore=pane===beforePane;
-      const side=isBefore?c.location_before:c.location_after;
+      const side=isBefore?locBefore(c):locAfter(c);
       const loc=side || sideLocation(c, isBefore);
       if(!loc || !loc.length || (!side && loc.length!==own.length)) return;
       const leaf=loc[loc.length-1];
@@ -1950,7 +2031,9 @@ function mmJump(e, mm){
 });
 if(mmB){
   // Both panes (split) AND the stage (overlay/single) can be the live scroller.
-  [beforePane,afterPane,stage].forEach(el=>el.addEventListener('scroll',updateMinimap));
+  [FIRST, SECOND].filter(Boolean).forEach(P=>
+    [P.beforePane,P.afterPane].forEach(el=>el.addEventListener('scroll',updateMinimap)));
+  stage.addEventListener('scroll',updateMinimap);
   addEventListener('resize',updateMinimap);
   try{ buildMinimap(); updateMinimap(); }catch(_){ /* minimap optional */ }
   // Re-clone (debounced) when the live diagrams' structure/classes change — a
@@ -1964,18 +2047,123 @@ if(mmB){
       clearTimeout(rb); rb=setTimeout(()=>{ try{ buildMinimap(); updateMinimap(); }catch(_){} },80);
     };
     const mo=new MutationObserver(reclone);
-    [beforePane,afterPane].forEach(p=>{const s=p.querySelector('svg');
-      if(s)mo.observe(s,{subtree:true,attributes:true,attributeFilter:['class'],childList:true});});
+    [FIRST, SECOND].filter(Boolean).forEach(P=>[P.beforePane,P.afterPane].forEach(p=>{
+      const s=p.querySelector('svg');
+      if(s)mo.observe(s,{subtree:true,attributes:true,attributeFilter:['class'],childList:true});}));
   }catch(_){ /* minimap optional */ }
 }
 
-// Deep-link (shareable): #c=N opens change N (1-based); #view=overlay|before|after|split
+// ── Block Diagram / Front Panel tab ─────────────────────────────────────────
+// Each picture keeps its own zoom and scroll; showing one saves the shown one's,
+// swaps the panes, rebinds the state above to the other picture and restores its
+// zoom and scroll (the first time, the width-fit). Frame sync, the netlist tree,
+// the Properties and connector-pane popovers belong to the Block Diagram: the
+// popovers close and their buttons hide while the Front Panel is shown.
+function bindPicture(P){
+  CUR=P;
+  beforePane=P.beforePane; afterPane=P.afterPane;
+  beforeWrap=P.beforeWrap; afterWrap=P.afterWrap;
+  rects=P.rects; nums=P.nums; layers=P.layers; ghosts=P.ghosts; parts=P.parts;
+  frameNumCol=P.frameNumCol; _selBoxCache=P.selBoxCache;
+  PST=P.PST; PAIR_B2A=P.pairB2A; PAIR_A2B=P.pairA2B;
+}
+function dropSelMarks(){
+  Object.values(rects).forEach(r=>r.classList.remove('sel'));
+  Object.values(nums).forEach(t=>t.classList.remove('sel'));
+  Object.values(parts).flat().forEach(el=>el.classList.remove('sel'));
+  Object.values(ghosts).forEach(g=>{if(!g)return;g.r.classList.remove('sel');if(g.t)g.t.classList.remove('sel');});
+}
+function showPicture(name){
+  if(!SECOND) return;
+  const next = name==='front-panel' ? SECOND : FIRST;
+  if(next===CUR) return;
+  cancelGlide();
+  CUR.saved={zoom:zoom, before:[beforePane.scrollLeft,beforePane.scrollTop],
+    after:[afterPane.scrollLeft,afterPane.scrollTop], stage:[stage.scrollLeft,stage.scrollTop]};
+  dropSelMarks();
+  [CUR.beforeWrap,CUR.afterWrap].forEach(w=>w.classList.add('pic-off'));
+  bindPicture(next);
+  [next.beforeWrap,next.afterWrap].forEach(w=>w.classList.remove('pic-off'));
+  const onFp=next===SECOND;
+  if(onFp){
+    if(window.lvkitCloseProps) window.lvkitCloseProps();
+    if(window.lvkitCloseConnectorPanes) window.lvkitCloseConnectorPanes();
+  }
+  ['lvkitDiffPaneBtn','lvkitDiffPropsBtn'].forEach(id=>{
+    const b=document.getElementById(id); if(b) b.hidden=onFp;});
+  if(hiddenBtn) hiddenBtn.hidden=!onFp;
+  const saved=next.saved;
+  zoom=saved?saved.zoom:1;
+  applyFrames(); applyBlend(); applyZoom();
+  if(saved){
+    beforePane.scrollLeft=saved.before[0]; beforePane.scrollTop=saved.before[1];
+    afterPane.scrollLeft=saved.after[0]; afterPane.scrollTop=saved.after[1];
+    stage.scrollLeft=saved.stage[0]; stage.scrollTop=saved.stage[1];
+  }
+  try{ buildMinimap(); updateMinimap(); }catch(_){ /* minimap optional */ }
+  if(window.lvMarkPictureTab) window.lvMarkPictureTab(name);
+}
+// A tab click: the change spotlight belongs to the picture it was made in.
+window.lvShowPicture=function(name){ if(SECOND && CUR!==(name==='front-panel'?SECOND:FIRST)) clearSel(); showPicture(name); };
+// Open the tab a change is in: the shown one when it is in both pictures.
+function showPictureFor(c){
+  if(!HAS_FP || inPicture(c)) return;
+  showPicture((c.pictures||['block-diagram'])[0]);
+}
+// The Front Panel's hidden objects: a toggle shows them faded and grows the view
+// to take in every object (the panel's root svg carries data-lv-extent).
+const hiddenBtn=document.getElementById('lvHiddenBtn');
+let showingHidden=false;
+function panelPictures(){
+  return [SECOND || (FIRST_PICTURE==='front-panel' ? FIRST : null)].filter(Boolean);
+}
+function setShowHidden(on){
+  showingHidden=on;
+  panelPictures().forEach(P=>[P.beforePane,P.afterPane].forEach(pane=>{
+    const svg=pane.querySelector('svg'); if(!svg) return;
+    if(!svg.dataset.baseViewBox) svg.dataset.baseViewBox=svg.getAttribute('viewBox');
+    const b=svg.dataset.baseViewBox.split(' ').map(Number);
+    const ext=(svg.getAttribute('data-lv-extent')||'').split(' ').map(Number);
+    svg.classList.toggle('lv-show-hidden', on);
+    if(on && ext.length===4 && !ext.some(isNaN)){
+      const x1=Math.min(b[0],ext[0]), y1=Math.min(b[1],ext[1]);
+      const x2=Math.max(b[0]+b[2],ext[2]), y2=Math.max(b[1]+b[3],ext[3]);
+      svg.setAttribute('viewBox',[x1,y1,x2-x1,y2-y1].join(' '));
+    }else{
+      svg.setAttribute('viewBox',svg.dataset.baseViewBox);
+    }
+  }));
+  if(hiddenBtn) hiddenBtn.setAttribute('aria-pressed', on?'true':'false');
+  if(isFp()){ applyZoom(); try{ buildMinimap(); updateMinimap(); }catch(_){} }
+}
+if(hiddenBtn){
+  hiddenBtn.hidden = HAS_FP;      // with a block diagram beside it, only on its tab
+  hiddenBtn.addEventListener('click',()=>setShowHidden(!showingHidden));
+}
+// A change on an object that starts hidden turns the toggle on.
+function revealHiddenObject(c){
+  if(!isFp() || !c.fp_uid || showingHidden) return;
+  const el=paneFor(c).querySelector('[data-fp-uid="'+c.fp_uid+'"]');
+  if(el && el.closest('.lv-hidden')) setShowHidden(true);
+}
+// The Front Panel's own highlights, frame selection and pairing.
+if(SECOND){
+  bindPicture(SECOND);
+  SECOND.PST=PST=paneStates(SECOND);
+  fillPairs(SECOND, FP_FRAME_PAIRS);
+  drawHighlights();
+  bindPicture(FIRST);
+}
+
+// Deep-link (shareable): #c=N opens change N (1-based) on its tab;
+// #tab=block-diagram|front-panel opens that tab; #view=overlay|before|after|split
 // sets the mode; #list=flat|tree sets the change-list mode (#31);
 // #frame=UID:POSITION,UID:POSITION pre-selects frames in the after pane (and
 // their partners in the before pane).
 (function(){
   const h=new URLSearchParams(location.hash.slice(1));
   if(h.get('view')) setMode(h.get('view'));
+  if(h.get('tab')) showPicture(h.get('tab'));
   if(h.get('list')) setListMode(h.get('list'));
   const fr=h.get('frame');
   if(fr){ fr.split(',').forEach(p=>{const i=p.lastIndexOf(':');

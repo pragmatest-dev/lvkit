@@ -2,7 +2,8 @@
 its resolved value glyph, a free label, a decoration, a Subpanel, a splitter bar
 and the saved window's frame. A box inside a tab page is drawn in a ``lv-frame``
 group of that page (hidden, with ``lv-frame-hidden``, unless it is the page
-shown), and a hidden object in a ``lv-hidden`` group. Recursion into a cluster's
+shown), a hidden object in a ``lv-hidden`` group, and every object in a group
+carrying its uid as ``data-fp-uid``. Recursion into a cluster's
 fields or an array's element is the resolved glyph's OWN job
 (``ClusterConstantGlyph``/``ArrayControlGlyph``, see ``controls/``), not this
 module's.
@@ -49,13 +50,30 @@ def draw_front_panel(boxes: list[FPBox], backend: Backend, theme: Theme) -> None
             backend.begin_group(clip=box.clip)
         if box.hidden:
             backend.begin_group(cls="lv-hidden")
+        uid = _object_uid(box)
+        if uid is not None:
+            backend.begin_group(data={"fp-uid": uid})
         _draw_box(box, backend, theme)
+        if uid is not None:
+            backend.end_group()
         if box.hidden:
             backend.end_group()
         if box.clip is not None:
             backend.end_group()
     if open_path:
         backend.end_group()
+
+
+def _object_uid(box: FPBox) -> str | None:
+    """The uid of the panel object ``box`` places (a control, free label,
+    decoration or Subpanel; a splitter bar, pane fill or window frame has none):
+    the ``data-fp-uid`` a page finds the object by."""
+    obj = box.obj
+    if isinstance(
+        obj, ParsedFPControl | ParsedFPLabel | ParsedFPDecoration | ParsedFPSubPanel
+    ):
+        return obj.uid
+    return None
 
 
 def _page_class(path: PagePath, shown_pages: dict[str, int]) -> str:

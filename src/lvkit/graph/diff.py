@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, TypeVar
+from typing import TYPE_CHECKING, Any
 
 from ..models import (
     FPTerminal,
@@ -14,8 +14,10 @@ from ..models import (
 )
 from ..parser.models import ParsedWiringRule
 from ..parser.node_types import get_display_name
+from ..render_view import RenderView
 from .core import uid_of
 from .describe import _body_child_nodes, _frame_child_nodes
+from .diff_correlate import correlate_by_keys
 from .diff_frames import (
     FrameMatching,
     FramePairs,
@@ -32,6 +34,13 @@ from .diff_frames import (
     uid_sort,
 )
 from .diff_settings import holders_by_uid, settings_change_text
+from .fp_diff import (
+    PANEL_KINDS,
+    PanelChange,
+    PanelDiff,
+    diff_panels,
+    identity_details,
+)
 from .models import (
     CURATED_KIND_FLAGS,
     CURATED_PROPERTY_FLAGS,
@@ -66,7 +75,6 @@ from .op_walk import (
     _terminal_display_name,
 )
 from .operations import frame_key, frame_position
-from .render_lvnet import lvnet_literal_token
 from .tunnel_names import (
     carried_name,
     condition_name,
@@ -169,6 +177,32 @@ class ElementChange:
     # tunnel sits on (head side for added/modified, base for removed), so the
     # tree lists each tunnel change under its loop/case header. None otherwise.
     structure_uid: str | None = None
+    # ── Front-panel picture ──────────────────────────────────────────────
+    # The pictures this change is in: the block diagram's (every change but a
+    # panel-only one) and/or the front panel's. A control's ``terminal`` change
+    # whose terminal and panel object both changed is in both.
+    pictures: tuple[RenderView, ...] = (RenderView.BLOCK_DIAGRAM,)
+    # The panel object's own uid (a control's, a free label's, ...): the
+    # ``data-fp-uid`` of its group in the panel picture. None when the change has
+    # no panel object.
+    fp_uid: str | None = None
+    # The object's rect in the PANEL picture's coordinates, after (added,
+    # modified) and before (removed, modified); None without a panel object.
+    fp_bounds: Rect | None = None
+    fp_bounds_before: Rect | None = None
+    # The tab pages the panel object sits on, per version, outermost first: the
+    # block-diagram ``location_*`` form, addressing ``data-path`` of the panel's
+    # tab-page frames.
+    fp_location_after: Location | None = None
+    fp_location_before: Location | None = None
+
+
+def _pairs_dict(fp: FramePairs) -> dict[str, object]:
+    return {
+        "before": fp.before,
+        "after": fp.after,
+        "pairs": [list(pair) for pair in fp.pairs],
+    }
 
 
 @dataclass
@@ -185,12 +219,15 @@ class ChangeMap:
     # versions, in after-uid order. The viewer moves the other pane to a
     # frame's partner with these.
     frame_pairs: list[FramePairs] = field(default_factory=list)
+    # The same for the front panel's tab controls (their uids are the panel's own,
+    # a separate space from the block diagram's).
+    fp_frame_pairs: list[FramePairs] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         def _poly(pts: list[Point] | None) -> list[list[float]] | None:
             return [list(p) for p in pts] if pts is not None else None
 
-        return {
+        out = {
             "changes": [
                 {
                     "uid": c.uid,
@@ -214,19 +251,23 @@ class ChangeMap:
                     "element": c.element,
                     "endpoints": c.endpoints,
                     "structure_uid": c.structure_uid,
+                    "pictures": [view.value for view in c.pictures],
+                    "fp_uid": c.fp_uid,
+                    "fp_bounds": list(c.fp_bounds) if c.fp_bounds is not None else None,
+                    "fp_bounds_before": list(c.fp_bounds_before)
+                    if c.fp_bounds_before is not None
+                    else None,
+                    "fp_location_after": location_to_json(c.fp_location_after),
+                    "fp_location_before": location_to_json(c.fp_location_before),
                 }
                 for c in self.changes
             ],
             "common_nodes": len(self.common_node_uids),
-            "frame_pairs": [
-                {
-                    "before": fp.before,
-                    "after": fp.after,
-                    "pairs": [list(pair) for pair in fp.pairs],
-                }
-                for fp in self.frame_pairs
-            ],
+            "frame_pairs": [_pairs_dict(fp) for fp in self.frame_pairs],
         }
+        if self.fp_frame_pairs:  # only a panel with tab controls has any
+            out["fp_frame_pairs"] = [_pairs_dict(fp) for fp in self.fp_frame_pairs]
+        return out
 
 
 # ── UID-keyed change-map (matches by stable node UID, not name) ────────
@@ -1475,7 +1516,7 @@ def _struct_tunnel_changes(
         w = wiring[id(t)]
         return (t.direction, tuple((r, n) for r, n, _ in w)) if w else None
 
-    pairs, removed, added = _correlate_by_keys(
+    pairs, removed, added = correlate_by_keys(
         tunnels_a,
         tunnels_b,
         [lambda t: uid_of(t.id), by_wiring, by_neighbour],
@@ -1559,7 +1600,7 @@ def _struct_tunnel_changes(
 # modified), never the identity, so a value edit reads as one modified constant
 # rather than a remove+add.
 #
-# This pass does NOT use the generic ``_correlate_by_keys`` ladder (which the
+# This pass does NOT use the generic ``correlate_by_keys`` ladder (which the
 # terminal pass does): its final tier is a value+type+locality MULTISET
 # CANCELLATION (identical unnamed constants in the same frame simply annihilate,
 # emitting nothing), not the 1:1 bucket-pop-then-classify the helper models — plus
@@ -1786,42 +1827,106 @@ def _fp_terminals(graph: InMemoryVIGraph, vi: str, direction: str) -> list[FPTer
     return [t for t in terms if isinstance(t, FPTerminal)]
 
 
-_T = TypeVar("_T")
+_TerminalPairs = list[
+    tuple[list[tuple[FPTerminal, FPTerminal]], list[FPTerminal], list[FPTerminal]]
+]
 
 
-def _correlate_by_keys(
-    items_a: list[_T],
-    items_b: list[_T],
-    key_fns: Sequence[Callable[[_T], object | None]],
-) -> tuple[list[tuple[_T, _T]], list[_T], list[_T]]:
-    """Correlate two item lists by a LADDER of key functions. For each key in
-    order: bucket the still-unmatched B items by that key, then pop a 1:1 match
-    for each still-unmatched A item sharing the key (a ``None`` key never
-    matches). Later keys only see what earlier ones left. Returns
-    ``(pairs, leftover_a, leftover_b)`` — the shared skeleton of every "match by
-    exact identity, then fall back to a weaker key, then treat the rest as
-    add/remove" pass (e.g. terminals: FP-DCO-uid then name)."""
-    pairs: list[tuple[_T, _T]] = []
-    rem_a, rem_b = list(items_a), list(items_b)
-    for key_fn in key_fns:
-        buckets: dict[object, list[_T]] = defaultdict(list)
-        for tb in rem_b:
-            k = key_fn(tb)
-            if k is not None:
-                buckets[k].append(tb)
-        next_a, matched_b = [], set()
-        for ta in rem_a:
-            k = key_fn(ta)
-            bucket = buckets.get(k) if k is not None else None
-            if bucket:
-                tb = bucket.pop(0)
-                pairs.append((ta, tb))
-                matched_b.add(id(tb))
-            else:
-                next_a.append(ta)
-        rem_a = next_a
-        rem_b = [tb for tb in rem_b if id(tb) not in matched_b]
-    return pairs, rem_a, rem_b
+def _terminal_pairs(
+    graph_a: InMemoryVIGraph, graph_b: InMemoryVIGraph, va: str, vb: str
+) -> _TerminalPairs:
+    """The VI's controls and indicators with a block-diagram terminal, correlated
+    across versions per direction (inputs, then outputs) by a key ladder: FP DCO
+    uid (the front-panel object identity, which survives a rename), then name
+    (for any whose uid churned). Each entry is ``(pairs, only before, only
+    after)``. The pairs also tell the panel diff which controls are the same."""
+    return [
+        correlate_by_keys(
+            _fp_terminals(graph_a, va, direction),
+            _fp_terminals(graph_b, vb, direction),
+            [lambda t: t.fp_dco_uid or None, lambda t: t.name or None],
+        )
+        for direction in ("input", "output")
+    ]
+
+
+def _panel_diff(
+    graph_a: InMemoryVIGraph,
+    graph_b: InMemoryVIGraph,
+    va: str,
+    vb: str,
+    term_pairs: _TerminalPairs,
+) -> PanelDiff:
+    """The panel changes of the two versions, with the terminals' control pairs
+    as the controls already correlated."""
+    preset = [
+        (ta.fp_dco_uid, tb.fp_dco_uid)
+        for pairs, _, _ in term_pairs
+        for ta, tb in pairs
+        if ta.fp_dco_uid and tb.fp_dco_uid
+    ]
+    terminals_a = frozenset(
+        t.fp_dco_uid
+        for pairs, only_a, _ in term_pairs
+        for t in [*(ta for ta, _ in pairs), *only_a]
+        if t.fp_dco_uid
+    )
+    terminals_b = frozenset(
+        t.fp_dco_uid
+        for pairs, _, only_b in term_pairs
+        for t in [*(tb for _, tb in pairs), *only_b]
+        if t.fp_dco_uid
+    )
+    return diff_panels(
+        graph_a.get_vi_front_panel(va),
+        graph_b.get_vi_front_panel(vb),
+        preset=preset,
+        terminals_a=terminals_a,
+        terminals_b=terminals_b,
+    )
+
+
+def _panel_element_change(pc: PanelChange) -> ElementChange:
+    """A panel-only change as an ``ElementChange``: it is in the front panel's
+    picture alone, so it has no block-diagram geometry."""
+    return ElementChange(
+        pc.uid,
+        pc.uid,
+        pc.kind,
+        pc.change,
+        pc.label,
+        detail=pc.detail,
+        element=pc.element,
+        pictures=(RenderView.FRONT_PANEL,),
+        fp_uid=pc.fp_uid,
+        fp_bounds=pc.bounds,
+        fp_bounds_before=pc.bounds_before,
+        fp_location_after=pc.location_after,
+        fp_location_before=pc.location_before,
+    )
+
+
+def _in_front_panel(c: ElementChange) -> bool:
+    return RenderView.FRONT_PANEL in c.pictures
+
+
+def _in_block_diagram(c: ElementChange) -> bool:
+    return RenderView.BLOCK_DIAGRAM in c.pictures
+
+
+def _with_panel(c: ElementChange, pc: PanelChange | None) -> ElementChange:
+    """``c`` (a control's terminal change) also in the panel picture, carrying
+    the panel object's uid, rects and tab pages; ``c`` itself when the control has
+    no panel change."""
+    if pc is None:
+        return c
+    c.pictures = (RenderView.BLOCK_DIAGRAM, RenderView.FRONT_PANEL)
+    c.fp_uid = pc.fp_uid
+    c.fp_bounds = pc.bounds
+    c.fp_bounds_before = pc.bounds_before
+    c.fp_location_after = pc.location_after
+    c.fp_location_before = pc.location_before
+    return c
 
 
 def _terminal_changes(
@@ -1833,6 +1938,8 @@ def _terminal_changes(
     layout_b: Layout | None,
     wires_a: list[Wire],
     wires_b: list[Wire],
+    term_pairs: _TerminalPairs,
+    panel: PanelDiff,
 ) -> list[ElementChange]:
     """FP control/indicator add / remove / retype / rename / caption change as
     ``kind="terminal"`` ``ElementChange``s.
@@ -1853,41 +1960,47 @@ def _terminal_changes(
     ``render/scene.py`` uses to draw the terminal box). Frame-parking of a
     terminal placed inside a case/sequence frame is a v1 gap — the box still
     highlights from its absolute bounds, it just isn't hidden with its frame.
+
+    A control's panel facts (``panel``: moved, resized, recoloured, ...) join the
+    terminal's change when the terminal changed too (one change, in both
+    pictures); the panel's changes nobody claimed are the caller's.
     """
 
     def word(t: FPTerminal) -> str:
         return "indicator" if t.is_indicator else "control"
 
-    def caption_text(t: FPTerminal) -> str:
-        """A control's caption as the diff shows it: the quoted text (``hidden``
-        when it is set but not shown), or ``(none)``."""
-        if t.caption is None:
-            return "(none)"
-        quoted = lvnet_literal_token(t.caption)
-        return quoted if t.caption_visible else f"hidden {quoted}"
-
     def added(tb: FPTerminal) -> ElementChange:
-        return ElementChange(
-            uid_of(tb.id),
-            tb.id,
-            "terminal",
-            "added",
-            tb.name or "(unnamed)",
-            _node_bounds(layout_b, uid_of(tb.id)),
-            element=word(tb),
-            chain_paths=_chain_paths(layout_b, wires_b, _term_incident(uid_of(tb.id))),
+        return _with_panel(
+            ElementChange(
+                uid_of(tb.id),
+                tb.id,
+                "terminal",
+                "added",
+                tb.name or "(unnamed)",
+                _node_bounds(layout_b, uid_of(tb.id)),
+                element=word(tb),
+                chain_paths=_chain_paths(
+                    layout_b, wires_b, _term_incident(uid_of(tb.id))
+                ),
+            ),
+            panel.claim_control(None, tb.fp_dco_uid),
         )
 
     def removed(ta: FPTerminal) -> ElementChange:
-        return ElementChange(
-            uid_of(ta.id),
-            ta.id,
-            "terminal",
-            "removed",
-            ta.name or "(unnamed)",
-            _node_bounds(layout_a, uid_of(ta.id)),
-            element=word(ta),
-            chain_paths=_chain_paths(layout_a, wires_a, _term_incident(uid_of(ta.id))),
+        return _with_panel(
+            ElementChange(
+                uid_of(ta.id),
+                ta.id,
+                "terminal",
+                "removed",
+                ta.name or "(unnamed)",
+                _node_bounds(layout_a, uid_of(ta.id)),
+                element=word(ta),
+                chain_paths=_chain_paths(
+                    layout_a, wires_a, _term_incident(uid_of(ta.id))
+                ),
+            ),
+            panel.claim_control(ta.fp_dco_uid, None),
         )
 
     def modified(ta: FPTerminal, tb: FPTerminal) -> ElementChange | None:
@@ -1895,42 +2008,33 @@ def _terminal_changes(
         unchanged."""
         type_a = ta.lv_type.type_descriptor() if ta.lv_type else "Any"
         type_b = tb.lv_type.type_descriptor() if tb.lv_type else "Any"
-        name_a, name_b = ta.name, tb.name
-        parts: list[str] = []
-        if type_a != type_b and name_a != name_b:
-            parts.append(_transition(f"{name_a} : {type_a}", f"{name_b} : {type_b}"))
-        elif type_a != type_b:
-            parts.append(_transition(type_a, type_b))
-        elif name_a != name_b:
-            parts.append(_transition(name_a, name_b))
-        if (ta.caption, ta.caption_visible) != (tb.caption, tb.caption_visible):
-            parts.append(f"caption {_transition(caption_text(ta), caption_text(tb))}")
+        parts = identity_details(
+            (ta.name, tb.name),
+            (type_a, type_b),
+            ((ta.caption, ta.caption_visible), (tb.caption, tb.caption_visible)),
+        )
         if not parts:
             return None
-        detail = "; ".join(parts)
-        return ElementChange(
-            uid_of(tb.id),
-            tb.id,
-            "terminal",
-            "modified",
-            tb.name or "(unnamed)",
-            _node_bounds(layout_b, uid_of(tb.id)),
-            bounds_before=_node_bounds(layout_a, uid_of(ta.id)),
-            detail=detail,
-            element=word(tb),
+        pc = panel.claim_control(ta.fp_dco_uid, tb.fp_dco_uid)
+        if pc is not None and pc.detail:
+            parts.append(pc.detail)
+        return _with_panel(
+            ElementChange(
+                uid_of(tb.id),
+                tb.id,
+                "terminal",
+                "modified",
+                tb.name or "(unnamed)",
+                _node_bounds(layout_b, uid_of(tb.id)),
+                bounds_before=_node_bounds(layout_a, uid_of(ta.id)),
+                detail="; ".join(parts),
+                element=word(tb),
+            ),
+            pc,
         )
 
-    # Correlate per direction by a key ladder: FP DCO uid (the front-panel
-    # object identity — survives a rename), then name (for any whose uid
-    # churned). Matched pairs → retype/rename or unchanged; leftovers →
-    # add/remove. The bucket-pop tiering lives in ``_correlate_by_keys``.
     changes: list[ElementChange] = []
-    for direction in ("input", "output"):
-        pairs, only_a, only_b = _correlate_by_keys(
-            _fp_terminals(graph_a, va, direction),
-            _fp_terminals(graph_b, vb, direction),
-            [lambda t: t.fp_dco_uid or None, lambda t: t.name or None],
-        )
+    for pairs, only_a, only_b in term_pairs:
         for ta, tb in pairs:
             mc = modified(ta, tb)
             if mc is not None:
@@ -1994,7 +2098,7 @@ def _node_terminal_changes(
     pane changed — reported as ONE node ``modified`` with the field/param delta.
 
     Correlated per (direction, index) — the connector position — via
-    ``_correlate_by_keys``, so a re-keyed but structurally identical node yields
+    ``correlate_by_keys``, so a re-keyed but structurally identical node yields
     nothing (no false positive). A pure retype/rename at a STABLE position is
     deliberately NOT reported here: that's a noisier, separate concern (e.g. a
     cluster-field class rename would otherwise flag every node using the class).
@@ -2006,7 +2110,7 @@ def _node_terminal_changes(
     changes: list[ElementChange] = []
     changed_terms: set[str] = set()
     for ea, eb in _matched_node_pairs(a, b, exact, fuzzy):
-        _, removed, added = _correlate_by_keys(
+        _, removed, added = correlate_by_keys(
             ea.op.terminals,
             eb.op.terminals,
             [lambda t: (t.direction, t.index)],
@@ -2270,6 +2374,8 @@ def diff_uid(
     # ``kind="terminal"`` elements. These live on the VINode (not as operations),
     # so they're outside the node/constant passes; correlated by front-panel DCO
     # uid then name (see ``_terminal_changes``).
+    term_pairs = _terminal_pairs(graph_a, graph_b, va, vb)
+    panel = _panel_diff(graph_a, graph_b, va, vb, term_pairs)
     cmap.changes.extend(
         _terminal_changes(
             graph_a,
@@ -2280,8 +2386,14 @@ def diff_uid(
             layout_b,
             wires_a,
             wires_b,
+            term_pairs,
+            panel,
         )
     )
+    # What the panel changed that no terminal's change carries: the panel
+    # picture's own changes.
+    cmap.changes.extend(_panel_element_change(pc) for pc in panel.remaining())
+    cmap.fp_frame_pairs = panel.frame_pairs
 
     # Node terminal-SET changes: a matched node (Bundle/Unbundle-By-Name, an
     # Invoke/Property node, a subVI) whose own field/param terminals were
@@ -2322,7 +2434,9 @@ def diff_uid(
     changed_terms = {
         c.uid
         for c in cmap.changes
-        if c.kind == "terminal" and c.change in ("added", "removed")
+        if c.kind == "terminal"
+        and c.change in ("added", "removed")
+        and _in_block_diagram(c)
     }
     changed_terms |= node_changed_terms
 
@@ -2632,6 +2746,53 @@ def _tunnel_leaf_text(c: ElementChange, *, detailed: bool) -> str:
     return f"{head}: {_ascii_arrows(c.detail)}" if c.detail else head
 
 
+def _panel_leaf_text(c: ElementChange, *, detailed: bool) -> str:
+    """One front-panel change leaf's netlist text: the box glyph, the object's
+    word (``control``, ``free label``, ``tab page``, ...) and its name, then what
+    changed (``old -> new``, ASCII arrows) -- in both text tiers, since a panel
+    change IS what changed (moved, resized, recoloured)."""
+    head = f"{_TERMINAL_GLYPH} {c.element or c.kind} {c.label}"
+    return f"{head}: {_ascii_arrows(c.detail)}" if c.detail else head
+
+
+def _panel_order(c: ElementChange) -> tuple[float, float, str]:
+    """A panel change's place in the list: top-left first (row, then column) in
+    the panel picture, the uid breaking ties."""
+    rect = c.fp_bounds or c.fp_bounds_before
+    return (rect[1], rect[0], c.uid) if rect is not None else (0.0, 0.0, c.uid)
+
+
+def _front_panel_rows(changes: list[ElementChange], depth: int) -> list[NetlistDiffRow]:
+    """The ``Front panel:`` group of the diff tree: its heading and one leaf per
+    panel-only change, in panel order. Empty when there is none."""
+    own = sorted(
+        (c for c in changes if _in_front_panel(c) and not _in_block_diagram(c)),
+        key=_panel_order,
+    )
+    if not own:
+        return []
+    rows = [
+        NetlistDiffRow(
+            change=None,
+            depth=depth,
+            text="Front panel:",
+            uid="group:front_panel",
+            kind="group",
+        )
+    ]
+    rows.extend(
+        NetlistDiffRow(
+            change=c.change,
+            depth=depth + 1,
+            text=_panel_leaf_text(c, detailed=False),
+            uid=c.uid,
+            kind=c.kind,
+        )
+        for c in own
+    )
+    return rows
+
+
 # Per-kind netlist leaf-text renderer (glyph + text), the second half of the
 # change-kind registry above — kept here because it references the helpers just
 # defined. ``_netlist_diff``'s leaf switch dispatches through this, so a new
@@ -2644,6 +2805,7 @@ _LEAF_TEXT: dict[str, Callable[..., str]] = {
     "property": _metadata_leaf_text,
     "connector_pane": _metadata_leaf_text,
     "tunnel": _tunnel_leaf_text,
+    **{kind: _panel_leaf_text for kind in PANEL_KINDS - {"terminal"}},
 }
 
 
@@ -2753,7 +2915,8 @@ def _netlist_diff(
         rank, tie = uid_sort(uid)
         return (source_order.get(uid, _past_every_uid), rank, tie)
 
-    elems = [c for c in cmap.changes if c.kind in _TREE_KINDS]
+    elems = [c for c in cmap.changes if c.kind in _TREE_KINDS and _in_block_diagram(c)]
+    front_panel_rows = _front_panel_rows(cmap.changes, 0)
     frame_elems = [c for c in cmap.changes if c.kind in _FRAME_KINDS]
     matching = FrameMatching(cmap.frame_pairs)
     by_path: dict[tuple[Segment, ...], list[ElementChange]] = {}
@@ -2942,8 +3105,7 @@ def _netlist_diff(
         struct_by_uid = {
             c.uid: c
             for c in here
-            if c.kind == "structure"
-            and c.change in ("added", "removed", "modified")
+            if c.kind == "structure" and c.change in ("added", "removed", "modified")
         }
         # Tunnel changes list under their structure's header (a tunnel sits on
         # the structure's border, at the structure's own locality).
@@ -2989,7 +3151,7 @@ def _netlist_diff(
         # diff (no VI-level groups) stays ungrouped -- rows render flush as
         # before.
         content_depth = depth
-        if not path and vi_group_present and siblings:
+        if not path and (vi_group_present or front_panel_rows) and siblings:
             rows.append(
                 NetlistDiffRow(
                     change=None,
@@ -3063,6 +3225,8 @@ def _netlist_diff(
                         kind=c.kind,
                     )
                 )
+        if not path:
+            rows.extend(front_panel_rows)
         return rows
 
     return render((), 0)
@@ -3118,6 +3282,65 @@ def format_diff(
         sections.append(f"({len(cmap.common_node_uids)} unchanged nodes)")
 
     return "\n\n".join(sections)
+
+
+def ctl_diff_uid(
+    graph_a: InMemoryVIGraph,
+    graph_b: InMemoryVIGraph,
+    key_a: str,
+    key_b: str,
+) -> ChangeMap:
+    """The change-map of two versions of a ``.ctl`` control: its front panel's
+    changes alone (a control has no block diagram, connector pane or VI
+    properties), every one in the panel picture, in panel order."""
+    panel = diff_panels(
+        graph_a.get_typedef_front_panel(key_a),
+        graph_b.get_typedef_front_panel(key_b),
+    )
+    cmap = ChangeMap(
+        changes=[_panel_element_change(pc) for pc in panel.remaining()],
+        fp_frame_pairs=panel.frame_pairs,
+    )
+    cmap.changes.sort(key=_panel_order)
+    return cmap
+
+
+def format_ctl_diff(
+    graph_a: InMemoryVIGraph,
+    graph_b: InMemoryVIGraph,
+    key_a: str,
+    key_b: str,
+) -> str:
+    """The ``lvkit diff`` TEXT report of two ``.ctl`` controls: the ``Front
+    panel:`` group of their changes, field by field. Empty string means none."""
+    cmap = ctl_diff_uid(graph_a, graph_b, key_a, key_b)
+    return "\n".join(_rows_to_text(_front_panel_rows(cmap.changes, 0)))
+
+
+def ctl_diff_rows(
+    graph_a: InMemoryVIGraph,
+    graph_b: InMemoryVIGraph,
+    key_a: str,
+    key_b: str,
+) -> list[NetlistDiffRow]:
+    """The structured rows :func:`format_ctl_diff` renders, for the viewer's
+    tree."""
+    cmap = ctl_diff_uid(graph_a, graph_b, key_a, key_b)
+    return _front_panel_rows(cmap.changes, 0)
+
+
+def ctl_diff_to_dict(
+    graph_a: InMemoryVIGraph,
+    graph_b: InMemoryVIGraph,
+    key_a: str,
+    key_b: str,
+) -> dict[str, Any]:
+    """The full ``.ctl`` diff as a JSON-ready dict: the change-map plus the
+    ``"before"`` / ``"after"`` identification pair :func:`diff_to_dict` gives."""
+    result = ctl_diff_uid(graph_a, graph_b, key_a, key_b).to_dict()
+    result["before"] = {"name": graph_a.get_typedef(key_a).name, "path": key_a}
+    result["after"] = {"name": graph_b.get_typedef(key_b).name, "path": key_b}
+    return result
 
 
 def diff_to_dict(

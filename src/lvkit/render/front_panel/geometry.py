@@ -100,6 +100,16 @@ class FPBox:
     hidden: bool = False
 
 
+@dataclass(frozen=True)
+class FPGrouperBox:
+    """A grouper's own rect in window coordinates and the tab pages it is inside
+    (it has no box of its own: its objects are boxes)."""
+
+    grouper: ParsedFPGrouper
+    bounds: Rect
+    path: PagePath = ()
+
+
 def _shifted(bounds: tuple[int, int, int, int], shift: Offset) -> Rect:
     x1, y1, x2, y2 = stored_rect(bounds)
     return (x1 + shift[0], y1 + shift[1], x2 + shift[0], y2 + shift[1])
@@ -129,6 +139,7 @@ class _Placer:
     def __init__(self, container_local: bool) -> None:
         self._container_local = container_local
         self.boxes: list[FPBox] = []
+        self.groupers: list[FPGrouperBox] = []
 
     def place_node(
         self, node: ParsedFPPane | ParsedFPSplitter, offset: Offset, clipped: bool
@@ -194,6 +205,7 @@ class _Placer:
             rect = _shifted(obj.bounds, shift)
             hide = hidden or obj.starts_hidden
             if isinstance(obj, ParsedFPGrouper):
+                self.groupers.append(FPGrouperBox(obj, rect, path))
                 self._place_objects(
                     obj.objects, self._inner_shift(rect, shift), clip, path, hide
                 )
@@ -259,6 +271,17 @@ def build_boxes(
     if window is not None:
         boxes.append(FPBox(FPWindowFrame(), window))
     return boxes
+
+
+def build_groupers(front_panel: ParsedFrontPanel) -> list[FPGrouperBox]:
+    """Every grouper of ``front_panel`` at its rect in window coordinates (the
+    placement :func:`build_boxes` uses), outer groupers first."""
+    layout = front_panel.layout
+    if layout is None:
+        return []
+    placer = _Placer(front_panel.children_in_container_space)
+    placer.place_node(layout, (0.0, 0.0), clipped=False)
+    return placer.groupers
 
 
 def _extent(boxes: list[FPBox]) -> Rect | None:

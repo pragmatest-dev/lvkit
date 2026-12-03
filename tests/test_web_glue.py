@@ -107,3 +107,14 @@ def test_a_control_renders_to_its_front_panel_page(glue: dict[str, Any]) -> None
     assert "<svg" in page
     assert 'class="lv-picture"' not in page
     assert glue["_probe"](str(ctl)) == page
+
+
+@pytest.mark.needs_samples
+def test_a_control_diff_renders_a_page_with_no_tab(glue: dict[str, Any]) -> None:
+    data = _CTL.read_bytes()
+
+    page = glue["_diff"](_JsArray(data), _JsArray(data), "", "", ".ctl", "control.ctl")
+
+    assert isinstance(page, str)
+    assert page.lstrip().startswith("<!doctype html>")
+    assert 'data-lv-picture="front-panel"' not in page.split("<script>")[0]

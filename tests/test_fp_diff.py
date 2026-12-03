@@ -1,0 +1,413 @@
+"""The front-panel diff (``graph/fp_diff.py``): two tiny panels per case, built
+from the parser's own dataclasses, and the VI diff that merges a control's panel
+facts into its terminal's change (a VI built from tiny heaps)."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from pathlib import Path
+
+from lvkit.graph import InMemoryVIGraph
+from lvkit.graph.diff import (
+    diff_to_dict,
+    diff_uid,
+    format_diff,
+)
+from lvkit.graph.fp_diff import PanelChange, diff_panels
+from lvkit.models import LVType, LVTypeKind
+from lvkit.parser.models import (
+    ParsedFPControl,
+    ParsedFPDecoration,
+    ParsedFPGrouper,
+    ParsedFPLabel,
+    ParsedFPPane,
+    ParsedFPPart,
+    ParsedFPTabPage,
+    ParsedFrontPanel,
+)
+from tests.structure_diagrams import (
+    I32,
+    STR,
+    fp_terminal,
+    main_xml,
+    root_diagram,
+    srn,
+)
+
+# ── panels built from the parser's dataclasses ────────────────────────────
+
+
+_NUM = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumInt32")
+_STRING = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="String")
+
+
+def _ctrl(uid: str, name: str, bounds=(10, 20, 30, 120), **kw) -> ParsedFPControl:
+    return ParsedFPControl(
+        uid=uid, name=name, control_type="stdNum", bounds=bounds, **kw
+    )
+
+
+def _label(uid: str, text: str, bounds=(40, 20, 60, 120), **kw) -> ParsedFPLabel:
+    return ParsedFPLabel(
+        uid=uid,
+        bounds=bounds,
+        text=text,
+        fg_color=kw.get("fg_color"),
+        bg_color=None,
+        starts_hidden=kw.get("starts_hidden", False),
+        font_runs=[],
+    )
+
+
+def _deco(uid: str, bounds=(0, 0, 50, 50), image: int = -412) -> ParsedFPDecoration:
+    return ParsedFPDecoration(
+        uid=uid, bounds=bounds, image_res_id=image, fg_color=None, bg_color=None
+    )
+
+
+def _tab(uid: str, pages: dict[str, list]) -> ParsedFPControl:
+    return ParsedFPControl(
+        uid=uid,
+        name="Tabs",
+        control_type="tabControl",
+        bounds=(100, 100, 300, 400),
+        tab_pages=[
+            ParsedFPTabPage(name=n, bounds=(0, 0, 200, 300), objects=objs)
+            for n, objs in pages.items()
+        ],
+        tab_selected=0,
+    )
+
+
+def _panel(*objects) -> ParsedFrontPanel:
+    return ParsedFrontPanel(
+        controls=[o for o in objects if isinstance(o, ParsedFPControl)],
+        panel_bounds=(0, 0, 600, 800),
+        layout=ParsedFPPane(
+            bounds=(0, 0, 600, 800), origin=(0, 0), objects=list(objects)
+        ),
+    )
+
+
+def _lines(a: ParsedFrontPanel, b: ParsedFrontPanel) -> list[tuple[str, ...]]:
+    """What each change says: kind, change, label, detail."""
+    found = diff_panels(a, b).remaining()
+    return [(c.kind, c.change, c.label, c.detail or "") for c in found]
+
+
+def test_an_unchanged_panel_has_no_changes() -> None:
+    a = _panel(_ctrl("5", "x"), _label("6", "hi"), _deco("7"))
+    assert _lines(a, _panel(_ctrl("5", "x"), _label("6", "hi"), _deco("7"))) == []
+
+
+def test_a_moved_control() -> None:
+    a = _panel(_ctrl("5", "x", (883, 365, 903, 465)))
+    b = _panel(_ctrl("5", "x", (883, 317, 903, 417)))
+    assert _lines(a, b) == [
+        ("terminal", "modified", "x", "moved (365, 883) → (317, 883)")
+    ]
+
+
+def test_a_resized_control() -> None:
+    a = _panel(_ctrl("5", "x", (10, 20, 30, 120)))
+    b = _panel(_ctrl("5", "x", (10, 20, 50, 160)))
+    assert _lines(a, b) == [
+        ("terminal", "modified", "x", "resized (100, 20) → (140, 40)")
+    ]
+
+
+def test_a_recoloured_control() -> None:
+    part_a = ParsedFPPart(1, "cosm", (0, 0, 5, 5), fg_color="#112233")
+    part_b = ParsedFPPart(1, "cosm", (0, 0, 5, 5), fg_color="#445566")
+    a = _panel(_ctrl("5", "x", parts=[part_a]))
+    b = _panel(_ctrl("5", "x", parts=[part_b]))
+    assert _lines(a, b) == [
+        ("terminal", "modified", "x", "foreground colour #112233 → #445566")
+    ]
+
+
+def test_a_control_whose_hidden_bit_flips() -> None:
+    a = _panel(_ctrl("5", "x"))
+    b = _panel(_ctrl("5", "x", starts_hidden=True))
+    assert _lines(a, b) == [("terminal", "modified", "x", "starts hidden")]
+    assert _lines(b, a) == [("terminal", "modified", "x", "no longer starts hidden")]
+
+
+def test_a_control_moved_to_another_tab_page() -> None:
+    a = _panel(_tab("9", {"One": [_ctrl("5", "x")], "Two": []}))
+    b = _panel(_tab("9", {"One": [], "Two": [_ctrl("5", "x")]}))
+    changes = diff_panels(a, b).remaining()
+    assert [(c.label, c.detail) for c in changes] == [("x", 'tab page "One" → "Two"')]
+    (change,) = changes
+    assert [(s.structure, s.frame, s.values) for s in change.location_before or ()] == [
+        ("9", 0, ("One",))
+    ]
+    assert [(s.structure, s.frame, s.values) for s in change.location_after or ()] == [
+        ("9", 1, ("Two",))
+    ]
+
+
+def test_a_control_recreated_with_a_new_uid_is_matched_by_its_name() -> None:
+    a = _panel(_ctrl("5", "x", (10, 20, 30, 120)))
+    b = _panel(_ctrl("77", "x", (10, 30, 30, 130)))
+    assert _lines(a, b) == [("terminal", "modified", "x", "moved (20, 10) → (30, 10)")]
+
+
+def test_a_renamed_and_retyped_control_without_a_terminal() -> None:
+    a = _panel(_ctrl("5", "x", lv_type=_NUM))
+    b = _panel(_ctrl("5", "y", lv_type=_STRING))
+    assert _lines(a, b) == [("terminal", "modified", "y", "x : I32 → y : String")]
+
+
+def test_added_and_removed_controls() -> None:
+    a = _panel(_ctrl("5", "x"))
+    b = _panel(_ctrl("6", "y"))
+    assert _lines(a, b) == [
+        ("terminal", "added", "y", ""),
+        ("terminal", "removed", "x", ""),
+    ]
+
+
+def test_cluster_fields_added_removed_renamed_retyped() -> None:
+    num, string = _NUM, _STRING
+
+    def cluster(*fields: ParsedFPControl) -> ParsedFPControl:
+        return ParsedFPControl(
+            uid="3",
+            name="Config",
+            control_type="stdClust",
+            bounds=(0, 0, 90, 90),
+            children=list(fields),
+        )
+
+    a = _panel(
+        cluster(
+            _ctrl("11", "gain", lv_type=num),
+            _ctrl("12", "mode", lv_type=num),
+            _ctrl("13", "gone", lv_type=num),
+        )
+    )
+    b = _panel(
+        cluster(
+            _ctrl("11", "amplitude", lv_type=num),
+            _ctrl("12", "mode", lv_type=string),
+            _ctrl("14", "fresh", lv_type=num),
+        )
+    )
+    assert _lines(a, b) == [
+        ("field", "added", "Config.fresh", ""),
+        ("field", "removed", "Config.gone", ""),
+        ("field", "modified", "Config.amplitude", "gain → amplitude"),
+        ("field", "modified", "Config.mode", "I32 → String"),
+    ]
+
+
+def test_free_label_added_and_text_changed() -> None:
+    a = _panel(_label("6", "Start"))
+    b = _panel(_label("6", "Begin"), _label("8", "New"))
+    assert _lines(a, b) == [
+        ("free_label", "added", '"New"', ""),
+        ("free_label", "modified", '"Begin"', 'text "Start" → "Begin"'),
+    ]
+
+
+def test_decoration_moved() -> None:
+    a = _panel(_deco("7", (0, 0, 50, 50)))
+    b = _panel(_deco("7", (10, 5, 60, 55)))
+    assert _lines(a, b) == [
+        ("decoration", "modified", "shape -412", "moved (0, 0) → (5, 10)")
+    ]
+
+
+def test_a_moved_grouper_is_one_change_not_one_per_object() -> None:
+    inner = _ctrl("5", "x", (10, 10, 30, 110))
+    a = _panel(ParsedFPGrouper("20", (100, 100, 200, 300), [inner]))
+    b = _panel(ParsedFPGrouper("20", (150, 100, 250, 300), [inner]))
+    assert _lines(a, b) == [
+        ("grouper", "modified", "1 objects", "moved (100, 100) → (100, 150)")
+    ]
+
+
+def test_tab_page_renamed_and_added() -> None:
+    a = _panel(_tab("9", {"One": [], "Two": []}))
+    b = _panel(_tab("9", {"One": [], "Second": [], "Three": []}))
+    assert _lines(a, b) == [
+        ("tab_page", "modified", '"Second"', 'renamed "Two" → "Second"'),
+        ("tab_page", "added", '"Three"', ""),
+    ]
+    (renamed, added) = diff_panels(a, b).remaining()
+    assert (added.uid, renamed.uid) == ("fp:9:2", "fp:9:1")
+
+
+def test_a_panel_object_is_placed_in_the_panels_own_picture() -> None:
+    """The rect of a change is the object's box in the panel picture."""
+    a = _panel(_ctrl("5", "x", (10, 20, 30, 120)))
+    b = _panel(_ctrl("5", "x", (10, 30, 30, 130)))
+    (change,) = diff_panels(a, b).remaining()
+    assert isinstance(change, PanelChange)
+    assert change.bounds_before == (20.0, 10.0, 120.0, 30.0)
+    assert change.bounds == (30.0, 10.0, 130.0, 30.0)
+    assert change.fp_uid == "5"
+    assert change.uid == "fp:5"
+
+
+def test_a_control_with_a_terminal_leaves_its_name_to_the_terminal() -> None:
+    a = _panel(_ctrl("5", "x"))
+    b = _panel(replace(_ctrl("5", "y"), bounds=(10, 20, 30, 120)))
+    found = diff_panels(
+        a,
+        b,
+        preset=[("5", "5")],
+        terminals_a=frozenset({"5"}),
+        terminals_b=frozenset({"5"}),
+    ).remaining()
+    assert found == []
+
+
+# ── a VI built from tiny heaps: a control's terminal and panel together ───
+
+_BOUNDS = {"x": "(10, 20, 30, 120)", "y": "(50, 20, 70, 120)"}
+
+
+def _control(uid: int, label: str, type_id: int, bounds: str, flags: int = 0) -> str:
+    return (
+        f'<SL__arrayElement class="fPDCO" uid="{uid}">'
+        f"<objFlags>{flags}</objFlags>"
+        f"<typeDesc>TypeID({type_id})</typeDesc>"
+        f'<ddo class="stdNum" uid="{uid}1"><typeDesc>TypeID({type_id})</typeDesc>'
+        f"<bounds>{bounds}</bounds><partsList>"
+        f'<SL__arrayElement class="label" uid="{uid}2"><textRec class="textHair">'
+        f'<text>"{label}"</text></textRec></SL__arrayElement>'
+        "</partsList></ddo></SL__arrayElement>"
+    )
+
+
+def _fp_xml(*controls: str) -> str:
+    order = "".join(
+        f'<SL__arrayElement uid="{c.split(chr(34))[3]}" />' for c in controls
+    )
+    return (
+        '<SL__rootObject class="oHExt" uid="1"><root class="supC" uid="2">'
+        f"<ddoList>{order}</ddoList>"
+        '<paneHierarchy class="pane" uid="3"><bounds>(0, 0, 300, 400)</bounds>'
+        f"<zPlaneList>{''.join(controls)}</zPlaneList>"
+        "</paneHierarchy></root></SL__rootObject>"
+    )
+
+
+def _load(tmp_path: Path, name: str, *controls: tuple[int, str, int, str]):
+    folder = tmp_path / name
+    folder.mkdir()
+    (folder / "T.xml").write_text(
+        main_xml(
+            [
+                '<TypeDesc Type="Boolean" />',
+                '<TypeDesc Type="NumInt32" />',
+                '<TypeDesc Type="String" />',
+            ]
+        ),
+        encoding="utf-8",
+    )
+    (folder / "T_FPHb.xml").write_text(
+        _fp_xml(*(_control(u, n, t, b) for u, n, t, b in controls)), encoding="utf-8"
+    )
+    terminals = [fp_terminal(5000 + u, u) for u, *_ in controls]
+    bd = folder / "T_BDHb.xml"
+    bd.write_text(root_diagram([], [srn(800, terminals)], []), encoding="utf-8")
+    graph = InMemoryVIGraph()
+    graph.load_vi(bd)
+    return graph, graph.list_vis()[0]
+
+
+def _terminal_changes(graph_a, graph_b, name_a, name_b):
+    return [
+        c
+        for c in diff_uid(graph_a, graph_b, name_a, name_b).changes
+        if c.kind == "terminal"
+    ]
+
+
+def _diff(tmp_path: Path, before, after):
+    ga, na = _load(tmp_path, "before", *before)
+    gb, nb = _load(tmp_path, "after", *after)
+    return ga, gb, na, nb
+
+
+def test_a_moved_control_with_a_terminal_is_in_the_front_panel_only(
+    tmp_path: Path,
+) -> None:
+    ga, gb, na, nb = _diff(
+        tmp_path,
+        [(30, "x", I32, _BOUNDS["x"])],
+        [(30, "x", I32, "(10, 60, 30, 160)")],
+    )
+    cmap = diff_uid(ga, gb, na, nb)
+    (change,) = cmap.changes
+    assert (change.kind, change.change, change.label) == ("terminal", "modified", "x")
+    assert [p.value for p in change.pictures] == ["front-panel"]
+    assert change.detail == "moved (20, 10) → (60, 10)"
+    assert change.uid == "fp:30"
+    assert change.bounds is None
+    assert change.fp_bounds is not None and change.fp_bounds_before is not None
+    assert format_diff(ga, gb, na, nb) == (
+        "  Front panel:\n~   ▭ control x: moved (20, 10) -> (60, 10)"
+    )
+    (entry,) = diff_to_dict(ga, gb, na, nb)["changes"]
+    assert entry["pictures"] == ["front-panel"]
+    assert (entry["uid"], entry["kind"], entry["change"]) == (
+        "fp:30",
+        "terminal",
+        "modified",
+    )
+    assert entry["detail"] == "moved (20, 10) → (60, 10)"
+    assert entry["bounds"] is None and entry["fp_uid"] == "30"
+    assert entry["fp_bounds"] == [60.0, 10.0, 160.0, 30.0]
+
+
+def test_a_retyped_and_moved_control_is_one_change_in_both_pictures(
+    tmp_path: Path,
+) -> None:
+    ga, gb, na, nb = _diff(
+        tmp_path,
+        [(30, "x", I32, _BOUNDS["x"])],
+        [(30, "x", STR, "(10, 60, 30, 160)")],
+    )
+    (change,) = _terminal_changes(ga, gb, na, nb)
+    assert [p.value for p in change.pictures] == ["block-diagram", "front-panel"]
+    assert change.detail == "I32 → String; moved (20, 10) → (60, 10)"
+    assert change.fp_uid == "30"
+    as_json = [
+        c for c in diff_to_dict(ga, gb, na, nb)["changes"] if c["kind"] == "terminal"
+    ]
+    assert [c["pictures"] for c in as_json] == [["block-diagram", "front-panel"]]
+    assert as_json[0]["fp_uid"] == "30"
+    assert as_json[0]["fp_bounds"] == [60.0, 10.0, 160.0, 30.0]
+    assert as_json[0]["fp_bounds_before"] == [20.0, 10.0, 120.0, 30.0]
+
+
+def test_an_unchanged_panel_leaves_the_block_diagram_diff_alone(
+    tmp_path: Path,
+) -> None:
+    ga, gb, na, nb = _diff(
+        tmp_path,
+        [(30, "x", I32, _BOUNDS["x"])],
+        [(30, "x", STR, _BOUNDS["x"])],
+    )
+    (change,) = _terminal_changes(ga, gb, na, nb)
+    assert [p.value for p in change.pictures] == ["block-diagram"]
+    assert change.fp_uid is None
+    assert format_diff(ga, gb, na, nb) == "  Block Diagram:\n~   ▭ control x"
+
+
+def test_a_control_added_with_its_terminal_is_one_change_in_both_pictures(
+    tmp_path: Path,
+) -> None:
+    ga, gb, na, nb = _diff(
+        tmp_path,
+        [(30, "x", I32, _BOUNDS["x"])],
+        [(30, "x", I32, _BOUNDS["x"]), (31, "y", I32, _BOUNDS["y"])],
+    )
+    (change,) = _terminal_changes(ga, gb, na, nb)
+    assert (change.change, change.label) == ("added", "y")
+    assert [p.value for p in change.pictures] == ["block-diagram", "front-panel"]
+    assert change.fp_bounds == (20.0, 50.0, 120.0, 70.0)

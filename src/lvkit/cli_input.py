@@ -66,7 +66,7 @@ def input_usage_error(path: Path, kinds: InputKinds) -> int | None:
 
 # The inputs of each command that takes a path.
 DESCRIBE_INPUTS = InputKinds((".ctl",))
-DIFF_INPUTS = InputKinds()
+DIFF_INPUTS = InputKinds((".ctl",))
 RENDER_INPUTS = InputKinds((".ctl",), folders=True)
 VISUALIZE_INPUTS = InputKinds((".lvclass", ".lvlib"), folders=True)
 DOCS_INPUTS = InputKinds((".ctl", ".lvclass", ".lvlib"), folders=True, heaps=False)

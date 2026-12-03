@@ -28,6 +28,7 @@ from tests.diff_viewer_cases import (
     Case,
     write_versions,
 )
+from tests.fp_diff_cases import write_panel_versions
 
 _CHROME = find_chrome()
 _REQUIRE_CHROME = bool(os.environ.get("LVKIT_REQUIRE_CHROME"))
@@ -288,3 +289,110 @@ def test_the_rendered_selector_steps_frames_and_shows_their_labels(
     assert "600:1" in out["next"]["shown"] and "2" in out["next"]["labels"]
     assert "600:1" not in out["option"]["shown"]
     assert "600:0" in out["option"]["shown"]
+
+
+# ── The Front Panel tab ──────────────────────────────────────────────────────
+# Changes of tests/fp_diff_cases.py, in list order: the connector pane's input
+# ``x`` (block diagram), the control ``x`` (both pictures: retyped and moved) and
+# the control ``b`` on the tab page that is not shown (front panel).
+
+_PANEL_SNAP_JS = """
+function lvkitPanelSnap(){
+  const shown=w=>!w.classList.contains('pic-off');
+  return {picture:CUR.name,
+          bdShown:shown(FIRST.beforeWrap), fpShown:shown(SECOND.beforeWrap),
+          fpPage:{before:SECOND.PST.before.sel['100'],
+                  after:SECOND.PST.after.sel['100']},
+          sel:sel};
+}
+function lvkitChange(uid){ return CHANGES.findIndex(c=>c.uid===uid); }
+function lvkitKey(k){ dispatchEvent(new KeyboardEvent('keydown',{key:k})); }
+"""
+
+_PANEL_STEPS_JS = """
+(function(){
+  const out={initial:lvkitPanelSnap()};
+  const bd=lvkitChange('connector_pane:input:x'), both=lvkitChange('5030'),
+        fp=lvkitChange('fp:50');
+  out.order=[bd,both,fp];
+  jump(bd); out.bd=lvkitPanelSnap();
+  lvkitKey('n'); out.nBoth=lvkitPanelSnap();      // in both pictures: stays
+  lvkitKey('n'); out.nPanel=lvkitPanelSnap();     // panel only: switches
+  lvkitKey('p'); out.pBoth=lvkitPanelSnap();      // in both pictures: stays
+  lvkitKey('p'); out.pBack=lvkitPanelSnap();      // block diagram only: back
+  window.lvShowPicture('front-panel'); jump(both); out.bothOnPanel=lvkitPanelSnap();
+  window.lvShowPicture('block-diagram'); jump(both); out.bothOnDiagram=lvkitPanelSnap();
+  out.marks=[...list.querySelectorAll('.item .pic')].map(e=>e.textContent);
+  lvkitReport(out);
+})();
+"""
+
+_PANEL_LINK_JS = """
+(function(){ lvkitReport({deep:lvkitPanelSnap()}); })();
+"""
+
+
+def _panel_viewer(tmp_path: Path, script: str) -> Path:
+    paths = write_panel_versions(tmp_path)
+    body = diff_vi_files(*paths, fmt="html", warm_index=False)
+    assert body is not None
+    page = tmp_path / "panel.html"
+    page.write_text(
+        f"{body.body}<script>{_REPORT_JS}{_PANEL_SNAP_JS}{script}</script>",
+        encoding="utf-8",
+    )
+    return page
+
+
+@pytest.fixture(scope="module")
+def panel_steps(tmp_path_factory: pytest.TempPathFactory) -> dict:
+    return _run(_panel_viewer(tmp_path_factory.mktemp("panel"), _PANEL_STEPS_JS))
+
+
+def test_the_viewer_opens_on_the_block_diagram(panel_steps: dict) -> None:
+    initial = panel_steps["initial"]
+    assert initial["picture"] == "block-diagram"
+    assert (initial["bdShown"], initial["fpShown"]) == (True, False)
+    assert panel_steps["order"] == [0, 1, 2]
+
+
+def test_next_and_previous_switch_the_tab_when_the_change_is_in_one_picture(
+    panel_steps: dict,
+) -> None:
+    assert panel_steps["bd"]["picture"] == "block-diagram"
+    assert panel_steps["nBoth"]["picture"] == "block-diagram"
+    assert panel_steps["nPanel"]["picture"] == "front-panel"
+    assert panel_steps["pBoth"]["picture"] == "front-panel"
+    assert panel_steps["pBack"]["picture"] == "block-diagram"
+    assert panel_steps["pBack"]["bdShown"] and not panel_steps["pBack"]["fpShown"]
+
+
+def test_a_change_in_both_pictures_stays_on_the_tab_shown(panel_steps: dict) -> None:
+    assert panel_steps["bothOnPanel"]["picture"] == "front-panel"
+    assert panel_steps["bothOnDiagram"]["picture"] == "block-diagram"
+
+
+def test_a_change_on_a_tab_page_not_shown_reveals_the_page(panel_steps: dict) -> None:
+    page = panel_steps["nPanel"]["fpPage"]
+    assert page == {"before": "1", "after": "1"}
+    assert panel_steps["initial"]["fpPage"] == {"before": "0", "after": "0"}
+
+
+def test_each_list_row_names_its_pictures(panel_steps: dict) -> None:
+    assert panel_steps["marks"] == ["BD", "BD/FP", "FP"]
+
+
+def test_a_deep_link_to_a_panel_change_opens_the_front_panel(tmp_path: Path) -> None:
+    deep = _run(_panel_viewer(tmp_path, _PANEL_LINK_JS), "#c=3")["deep"]
+    assert deep["picture"] == "front-panel"
+    assert deep["fpPage"]["after"] == "1"
+    assert deep["sel"] == 2
+
+
+def test_a_deep_link_to_a_tab_opens_it_with_no_change_selected(
+    tmp_path: Path,
+) -> None:
+    deep = _run(_panel_viewer(tmp_path, _PANEL_LINK_JS), "#tab=front-panel")["deep"]
+    assert deep["picture"] == "front-panel"
+    assert deep["fpPage"] == {"before": "0", "after": "0"}
+    assert deep["sel"] < 0
