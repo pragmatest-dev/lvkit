@@ -25,11 +25,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from lvkit.graph import load_vi_by_path
+from lvkit.graph.lvnet_named_types import lvnet_ambiguous_named_types
 from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from lvkit.graph.netlist_compare import FIELD_RULES, FieldKind, compare_models
-from lvkit.graph.render_lvnet import lvnet_ambiguous_named_types
 from lvkit.load_mode import LoadMode
 
 REPO = Path(__file__).resolve().parent.parent

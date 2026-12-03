@@ -118,11 +118,11 @@ def test_json_and_lvnet_carry_the_action_and_the_round_trip_keeps_it(
         if line.strip().startswith(("in ", "out ")) and " : " in line
     }
     assert rows == {
-        "plain": "TF  required @0",
-        "stop": "TF  required mech-latch-when-released @1",
-        "go": "TF  required starts-hidden mech-switch-when-released @2",
-        "n": "I32 required @3",
-        "out": "I32 recommended @4",
+        "plain": "Boolean required @0",
+        "stop": "Boolean required mech-latch-when-released @1",
+        "go": "Boolean required starts-hidden mech-switch-when-released @2",
+        "n": "I32     required @3",
+        "out": "I32     recommended @4",
     }
     assert "mech-" not in views.terse
     parsed = parse_lvnet(views.lvnet)

@@ -64,7 +64,7 @@ def test_a_documented_value_is_shown(tmp_path: Path) -> None:
         tmp_path, one_input_primitive(10, ONE_BUTTON_DIALOG, STR, out_type=BOOL)
     )
     assert (
-        '      in   button name ("OK") : String unwired ; default "OK"'
+        '      in   button name ("OK") : String  unwired ; default "OK"'
     ) in views.lvnet
     _round_trips(views)
 
@@ -75,7 +75,7 @@ def test_a_value_that_is_not_of_the_inputs_type_is_reported_and_shown_bare(
     node = one_input_primitive(10, ARRAY_OF_STRINGS_TO_PATH, I32, out_type=BOOL)
     with caplog.at_level(logging.WARNING):
         views = _views(tmp_path, node)
-    assert "      in   1 : I32 unwired\n" in views.lvnet + "\n"
+    assert "      in   1 : I32     unwired\n" in views.lvnet + "\n"
     assert "not a value of its type I32" in caplog.text
     _round_trips(views)
 
@@ -373,8 +373,8 @@ VILIB_CALL_DEFAULTS = [
         [(5, "NumUInt32"), (6, "Boolean"), (7, "Boolean"), (11, "String")],
         [
             "in expected output size (4096) : U32 unwired ; default 4096",
-            "in run minimized? (F) : TF unwired",
-            "in wait until completion? (T) : TF unwired ; default True",
+            "in run minimized? (F) : Boolean unwired",
+            "in wait until completion? (T) : Boolean unwired ; default True",
             "in command line : String unwired",
         ],
         id="System Exec",
@@ -384,7 +384,7 @@ VILIB_CALL_DEFAULTS = [
         ["Utility", "error.llb"],
         [(4, "Boolean"), (7, "String"), (8, "String"), (9, "String"), (10, "String")],
         [
-            "in Allow user to close window? (TRUE) : TF unwired ; default True",
+            "in Allow user to close window? (TRUE) : Boolean unwired ; default True",
             'in Window Title ("") : String unwired',
             'in Right Button Text ("Cancel") : String unwired ; default "Cancel"',
             'in Center Button Text ("No") : String unwired ; default "No"',
@@ -411,7 +411,7 @@ VILIB_CALL_DEFAULTS = [
         ["Analysis", "3filter.llb"],
         [(0, "Boolean"), (4, "NumInt32"), (8, "NumFloat64")],
         [
-            "in init/cont (init:F) : TF unwired",
+            "in init/cont (init:F) : Boolean unwired",
             "in order : I32 unwired ; default 2",
             "in sampling freq: fs : DBL unwired ; default 1",
         ],

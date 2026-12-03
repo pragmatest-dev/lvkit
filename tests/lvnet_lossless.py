@@ -4,9 +4,9 @@ equals the model built from the graph, field by field, except where
 
 from __future__ import annotations
 
+from lvkit.graph.lvnet_named_types import lvnet_ambiguous_named_types
 from lvkit.graph.netlist_compare import compare_models, unexplained
 from lvkit.graph.netlist_models import NetlistModule
-from lvkit.graph.render_lvnet import lvnet_ambiguous_named_types
 
 
 def assert_lossless(

@@ -108,7 +108,7 @@ def _ring_control(
 def test_a_ring_control_default_names_its_item(tmp_path: Path) -> None:
     views = _ring_control(tmp_path, 3)
     assert (
-        "    in   mode : ring{verify = 2, commit = 3, reserve = 4}"
+        "    in   mode : Ring{I32, 'verify'=2, 'commit'=3, 'reserve'=4}"
         " default 3 (commit) @0\n"
     ) in views.lvnet
     assert "= 3 (commit)" in views.describe
@@ -127,7 +127,7 @@ def test_ring_items_with_decimal_commas_read_back(tmp_path: Path) -> None:
     items are separated by ``, `` and the default keeps its item's name."""
     views = _ring_control(tmp_path, 3, ["0,625", "1,25", "2,5"])
     assert (
-        "    in   mode : ring{0,625 = 2, 1,25 = 3, 2,5 = 4} default 3 (1,25) @0\n"
+        "    in   mode : Ring{I32, '0,625'=2, '1,25'=3, '2,5'=4} default 3 (1,25) @0\n"
     ) in views.lvnet
     _round_trips(views)
 
@@ -135,7 +135,6 @@ def test_ring_items_with_decimal_commas_read_back(tmp_path: Path) -> None:
 def test_a_ring_item_with_two_spaces_keeps_them(tmp_path: Path) -> None:
     """#239: ``1  kS/s`` (two spaces) is quoted and reads back with both."""
     views = _ring_control(tmp_path, 3, ["2 kS/s", "1  kS/s", "500 S/s"])
-    assert 'ring{2 kS/s = 2, "1  kS/s" = 3, 500 S/s = 4} default 3 ("1  kS/s")' in (
-        views.lvnet
-    )
+    expected = "Ring{I32, '2 kS/s'=2, '1  kS/s'=3, '500 S/s'=4} default 3 (\"1  kS/s\")"
+    assert expected in views.lvnet
     _round_trips(views)

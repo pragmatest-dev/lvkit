@@ -117,7 +117,8 @@ def test_a_value_that_is_not_the_default_or_an_anonymous_cluster_stays_full(
     project.add(_vi(type_desc, hex_value))
     views = project.views("Const.vi")
     assert "()" not in views.terse
-    assert views.terse.splitlines()[-1].startswith("    out = {'code': ")
+    out_line = next(x for x in views.terse.splitlines() if x.startswith("    out = "))
+    assert out_line.startswith("    out = {'code': ")
 
 
 def test_a_labeled_constant_names_its_type_alone_in_terse(
@@ -125,8 +126,8 @@ def test_a_labeled_constant_names_its_type_alone_in_terse(
 ) -> None:
     project.add(_vi(PAIR, DEFAULT_PAIR, label="Start"))
     views = project.views("Const.vi")
-    assert "constant Start_103 : Pair = Pair()" in views.terse
-    assert f"constant Start_103 : Pair{{code, source}} = {FULL_PAIR}" in views.lvnet
+    assert "constant Start_103 : TypeDef{'Pair.ctl'} = Pair()" in views.terse
+    assert f"constant Start_103 : TypeDef{{'Pair.ctl'}} = {FULL_PAIR}" in views.lvnet
 
 
 @pytest.mark.parametrize("label", [None, "Start"])
@@ -235,30 +236,35 @@ def test_corpus_class_default_is_one_short_line_and_reads_back() -> None:
     module = build_netlist_from_graph(graph, key)
     terse = render_lvnet(module, display_name=path.name)
     verbose = render_lvnet(module, display_name=path.name, verbose=True)
-    assert "in   input cluster  : Item_Interface = Item_Interface()" in terse
+    assert (
+        "in   input cluster  : TypeDef{'Item_Interface.ctl'}"
+        " = Item_Interface()"
+    ) in terse
     assert "= {'Init': Path(\"/\"), 'Exit': Path(\"/\")" in verbose
     # The value is one short line; the type's own definition is in the footnote.
     diagram, _, footnote = terse.partition("\n  types :")
     assert max(len(line) for line in diagram.splitlines()) < 200
-    assert "    Item_Interface = Cluster{" in footnote
+    assert "    type 'Item_Interface.ctl' : Cluster{" in footnote
     for is_verbose, text in ((True, verbose), (False, terse)):
         rebuilt = reconstruct_module(parse_lvnet(text))
         assert render_lvnet(rebuilt, display_name=path.name, verbose=is_verbose) == text
         assert _drive_kinds(rebuilt) == _drive_kinds(module)
 
 
-@pytest.mark.parametrize(
-    "label, defined",
-    [("Start", True), (None, False)],
-)
-def test_terse_defines_the_named_types_of_the_lines_that_carry_a_value(
+
+
+@pytest.mark.parametrize("label", ["Start", None])
+def test_terse_defines_the_named_types_of_the_lines_it_writes(
     project: Project,  # noqa: F811
     label: str | None,
-    defined: bool,
 ) -> None:
-    """A labeled constant is a line with a value, so terse defines its named
-    type; an indicator drive carries no type of its own, so terse defines none."""
+    """The front-panel line writes the named type, so terse defines it with or
+    without a labeled constant."""
     project.add(_vi(PAIR, DEFAULT_PAIR, label=label))
     views = project.views("Const.vi")
-    assert ("\n  types :\n    Pair = Cluster{ code : " in views.terse) is defined
-    assert "\n  types :\n    Pair = Cluster{ code : " in views.lvnet
+    entry = (
+        "\n  types :\n    type 'Pair.ctl' : "
+        "Cluster{'code' : I32, 'source' : String}"
+    )
+    assert entry in views.terse
+    assert entry in views.lvnet

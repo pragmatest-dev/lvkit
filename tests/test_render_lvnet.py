@@ -56,43 +56,43 @@ vi loadTestsFromTestCase.vi :
     subVI TestSuite.lvclass:TestSuite_Init.vi    ; ../TestSuite/TestSuite_Init.vi
   front-panel :
     pattern : 4815
-    in   TestLoader in       : TestLoader.lvclass @11
-    in   TestCase            : TestCase.lvclass   @10
-    in   error in (no error) : Error              @8
-    out  TestLoader out      : TestLoader.lvclass @3
-    out  TestSuite           : TestSuite.lvclass  @2
-    out  error out           : Error              @0
+    in   TestLoader in       : Class{'TestLoader.lvclass'} @11
+    in   TestCase            : Class{'TestCase.lvclass'}   @10
+    in   error in (no error) : Error                       @8
+    out  TestLoader out      : Class{'TestLoader.lvclass'} @3
+    out  TestSuite           : Class{'TestSuite.lvclass'}  @2
+    out  error out           : Error                       @0
   block-diagram :
     case error in (no error) :
       out  out0 : Error
-      out  out1 : TestLoader.lvclass
-      out  out2 : TestSuite.lvclass
+      out  out1 : Class{'TestLoader.lvclass'}
+      out  out2 : Class{'TestSuite.lvclass'}
       frame "No Error" :
         subVI listAllTestMethods_359 : TestCase.lvclass:listAllTestMethods.vi
-          in   TestCase in         : TestCase.lvclass = TestCase
-          in   error in (no error) : Error            = error in (no error)
-          out  TestCase out        : TestCase.lvclass
-          out  test methods        : [String]
+          in   TestCase in         : Class{'TestCase.lvclass'} = TestCase
+          in   error in (no error) : Error                     = error in (no error)
+          out  TestCase out        : Class{'TestCase.lvclass'}
+          out  test methods        : Array{String}
           out  error out           : Error
         for-loop :
           subVI TestCase_Init_772 : TestCase.lvclass:TestCase_Init.vi
-            in   TestCase in            : TestCase.lvclass = listAllTestMethods_359::TestCase out
-            in   methodName ("runTest") : String           = listAllTestMethods_359::test methods
-            in   GUID ("")              : String           unwired
-            in   error in (no error)    : Error            = loop_879::shift0
-            out  TestCase out           : TestCase.lvclass
+            in   TestCase in            : Class{'TestCase.lvclass'} = listAllTestMethods_359::TestCase out
+            in   methodName ("runTest") : String                    = listAllTestMethods_359::test methods
+            in   GUID ("")              : String                    unwired
+            in   error in (no error)    : Error                     = loop_879::shift0
+            out  TestCase out           : Class{'TestCase.lvclass'}
             out  error out              : Error
           shift-register loop_879::shift0 : Error :
             init = listAllTestMethods_359::error out
             each = TestCase_Init_772::error out
-          tunnel loop_879::out0 : [TestCase.lvclass] auto-indexing = TestCase_Init_772::TestCase out
+          tunnel loop_879::out0 : Array{Class{'TestCase.lvclass'}} auto-indexing = TestCase_Init_772::TestCase out
         subVI TestSuite_Init_115 : TestSuite.lvclass:TestSuite_Init.vi
-          in   TestSuite in                    : TestSuite.lvclass unwired
-          in   tests (none)                    : [LabVIEW Object]  = loop_879::out0
-          in   testSuiteStatusChanged EventRef : User Event refnum{suiteStatusChanged : suiteStatusChanged--Cluster} unwired
-          in   GUID ("")                       : String            unwired
-          in   error in (no error)             : Error             = loop_879::shift0
-          out  TestSuite out                   : TestSuite.lvclass
+          in   TestSuite in                    : Class{'TestSuite.lvclass'}     unwired
+          in   tests (none)                    : Array{Class{'LabVIEW Object'}} = loop_879::out0
+          in   testSuiteStatusChanged EventRef : UserEventRefnum{'suiteStatusChanged' : TypeDef{'TestSuite.lvclass:suiteStatusChanged--Cluster.ctl'}} unwired
+          in   GUID ("")                       : String                         unwired
+          in   error in (no error)             : Error                          = loop_879::shift0
+          out  TestSuite out                   : Class{'TestSuite.lvclass'}
           out  error out                       : Error
         case_139::out0 = TestSuite_Init_115::error out
         case_139::out1 = TestLoader in
@@ -103,7 +103,10 @@ vi loadTestsFromTestCase.vi :
         case_139::out2 unwired
     TestLoader out = case_139::out1
     TestSuite = case_139::out2
-    error out = case_139::out0\
+    error out = case_139::out0
+  types :
+    type 'TestSuite.lvclass:suiteStatus--enum.ctl' : Enum{U16, 'suiteStart', 'suiteStop', 'suiteSkip'}
+    type 'TestSuite.lvclass:suiteStatusChanged--Cluster.ctl' : Cluster{'TestSuite' : Class{'LabVIEW Object'}, 'suiteStatus' : TypeDef{'TestSuite.lvclass:suiteStatus--enum.ctl'}}\
 """
 # Divergences from §16's literal markdown text (each verified against the real
 # graph, not guessed) -- captured by ACTUALLY running the renderer against the
@@ -269,36 +272,36 @@ vi loadTestsFromTestCase.vi :
   uses :
     class TestCase.lvclass                       ; ../TestCase/TestCase.lvclass
     subVI TestCase.lvclass:TestCase_Init.vi      ; ../TestCase/TestCase_Init.vi
-      in   TestCase in            : TestCase.lvclass
+      in   TestCase in            : Class{'TestCase.lvclass'}
       in   methodName ("runTest") : String
       in   GUID ("")              : String
       in   error in (no error)    : Error
-      out  TestCase out           : TestCase.lvclass
+      out  TestCase out           : Class{'TestCase.lvclass'}
       out  error out              : Error
     subVI TestCase.lvclass:listAllTestMethods.vi ; ../TestCase/TestCase.lvclass
-      in   TestCase in         : TestCase.lvclass
+      in   TestCase in         : Class{'TestCase.lvclass'}
       in   error in (no error) : Error
-      out  TestCase out        : TestCase.lvclass
-      out  test methods        : [String]
+      out  TestCase out        : Class{'TestCase.lvclass'}
+      out  test methods        : Array{String}
       out  error out           : Error
     class TestLoader.lvclass                     ; ./TestLoader.lvclass
     class TestSuite.lvclass                      ; ../TestSuite/TestSuite.lvclass
     subVI TestSuite.lvclass:TestSuite_Init.vi    ; ../TestSuite/TestSuite_Init.vi
-      in   TestSuite in                    : TestSuite.lvclass
-      in   tests (none)                    : [LabVIEW Object]
+      in   TestSuite in                    : Class{'TestSuite.lvclass'}
+      in   tests (none)                    : Array{Class{'LabVIEW Object'}}
       in   GUID ("")                       : String
-      in   testSuiteStatusChanged EventRef : User Event refnum{suiteStatusChanged : suiteStatusChanged--Cluster}
+      in   testSuiteStatusChanged EventRef : UserEventRefnum{'suiteStatusChanged' : TypeDef{'TestSuite.lvclass:suiteStatusChanged--Cluster.ctl'}}
       in   error in (no error)             : Error
-      out  TestSuite out                   : TestSuite.lvclass
+      out  TestSuite out                   : Class{'TestSuite.lvclass'}
       out  error out                       : Error
   front-panel :
     pattern : 4815
-    in   TestLoader in       : TestLoader.lvclass required @11
-    in   TestCase            : TestCase.lvclass   required @10
-    in   error in (no error) : Error              recommended @8
-    out  TestLoader out      : TestLoader.lvclass recommended @3
-    out  TestSuite           : TestSuite.lvclass  recommended @2
-    out  error out           : Error              recommended @0"""
+    in   TestLoader in       : Class{'TestLoader.lvclass'} required @11
+    in   TestCase            : Class{'TestCase.lvclass'}   required @10
+    in   error in (no error) : Error                       recommended @8
+    out  TestLoader out      : Class{'TestLoader.lvclass'} recommended @3
+    out  TestSuite           : Class{'TestSuite.lvclass'}  recommended @2
+    out  error out           : Error                       recommended @0"""
 
 
 @pytest.mark.needs_samples
@@ -667,14 +670,15 @@ def test_anonymous_cluster_spells_field_types_inline_and_recovers_named() -> Non
     )
     # An anonymous Event Data cluster now spells its field types inline,
     # including the named enum `lveventtype` referenced by name.
-    assert re.search(r"Cluster\{[^}]*\bType : lveventtype\b", text), (
+    assert re.search(r"Cluster\{[^\n]*'Type' : TypeDef\{'lveventtype.ctl'\}", text), (
         "the anonymous Event Data cluster should spell its `Type` field's "
         f"named enum inline:\n{text}"
     )
     # ...and that named enum is recovered into the `types :` footnote (it is
     # reachable ONLY through the anonymous cluster's field), so it round-trips.
     assert any(
-        ln.strip().startswith("lveventtype = enum{") for ln in text.splitlines()
+        ln.strip().startswith("type 'lveventtype.ctl' : Enum{")
+        for ln in text.splitlines()
     ), f"`lveventtype` should appear as a `types :` footnote entry:\n{text}"
 
 

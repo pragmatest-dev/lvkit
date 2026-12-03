@@ -23,10 +23,10 @@ from .lvnet_grammar import (
     _LVNET_UNWIRED,
     LVNET_SETTINGS_BY_KEYWORD,
 )
+from .lvnet_lex import split_top_level
 from .lvnet_quoted import (
     LvnetParseError,
     scan_quoted_literal,
-    split_top_level_commas,
     unescape_lvnet_string,
 )
 from .lvnet_scalar import lvnet_literal_token
@@ -168,7 +168,7 @@ def split_trailing_group(text: str) -> tuple[str, str] | None:
 def _group_items(group: str) -> list[tuple[str, str]] | None:
     """The ``(name, value text)`` items of a group when EVERY item has the
     ``name=value`` shape, else ``None``: only then is the group a settings slot."""
-    parts = split_top_level_commas(group)
+    parts = split_top_level(group, _LVNET_SETTING_ITEM_SEP, quotes='"')
     if not parts:
         return None
     items: list[tuple[str, str]] = []

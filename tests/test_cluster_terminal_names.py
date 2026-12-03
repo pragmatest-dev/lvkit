@@ -19,8 +19,8 @@ from tests.error_diagrams import Project, project  # noqa: F401
 def test_unbundle_names_its_input_cluster(project: Project) -> None:  # noqa: F811
     views = project.views(C.unbundle_error(project))
     for text in (views.lvnet, views.terse):
-        assert "      in   input cluster : Error = error in\n" in text
-        assert "      out  status        : TF\n" in text
+        assert "      in   input cluster : Error   = error in\n" in text
+        assert "      out  status        : Boolean\n" in text
     assert '"terminal":"input cluster"' in json.dumps(views.json, separators=(",", ":"))
 
 
@@ -28,7 +28,7 @@ def test_bundle_names_both_cluster_terminals(project: Project) -> None:  # noqa:
     views = project.views(C.bundle_error(project))
     for text in (views.lvnet, views.terse):
         assert (
-            "      in   input cluster  : Error  = "
+            "      in   input cluster  : Error   = "
             "{'status': False, 'code': 0, 'source': ''}\n"
         ) in text
         assert "      out  output cluster : Error\n" in text
@@ -55,5 +55,8 @@ def test_corpus_unbundle_by_name_is_named() -> None:
         pytest.skip(f"Sample not available: {path}")
     graph, key = load_corpus_vi(path)
     text = render_lvnet(build_netlist_from_graph(graph, key), display_name=path.name)
-    assert "      in   input cluster : references" in text
+    assert (
+        "      in   input cluster : "
+        "TypeDef{'Table Manager.lvlib:Table Manager.lvclass:references.ctl'}"
+    ) in text
     assert "      in   0 " not in text

@@ -65,8 +65,8 @@ def test_a_control_with_no_default_takes_it_from_the_default_data(
     assert from_fill.lvnet == from_default_data.lvnet
     assert {**from_fill.json, "vi": ""} == {**from_default_data.json, "vi": ""}
     assert from_fill.json["connector_pane"]["terminals"][0]["default"] == "[]"
-    assert '    in   indices : [I32] @0' in from_fill.lvnet.splitlines()
-    assert "    in   indices : [I32] @0" in from_fill.terse.splitlines()
+    assert '    in   indices : Array{I32} @0' in from_fill.lvnet.splitlines()
+    assert "    in   indices : Array{I32} @0" in from_fill.terse.splitlines()
 
 
 def test_a_control_whose_slot_holds_its_default_keeps_no_default(

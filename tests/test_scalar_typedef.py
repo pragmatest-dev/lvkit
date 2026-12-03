@@ -106,12 +106,12 @@ def test_neighbouring_named_types_are_unchanged() -> None:
 def test_lvnet_names_the_typedef_and_the_footnote_defines_it() -> None:
     module = _module(COLOR)
     terse = render_lvnet(module, display_name="Check Color.vi")
-    assert "Color in" in terse and ": IEColor" in terse
-    assert "U32" not in terse
-    assert "types :" not in terse
+    assert "Color in" in terse and ": TypeDef{'IEColor.ctl'}" in terse
+    assert "    type 'IEColor.ctl' : U32 ; ./Controls/IEColor.ctl" in terse
     verbose = render_lvnet(module, display_name="Check Color.vi", verbose=True)
     assert "types :" in verbose
-    assert "    IEColor = U32 ; ./Controls/IEColor.ctl" in verbose.splitlines()
+    entry = "    type 'IEColor.ctl' : U32 ; ./Controls/IEColor.ctl"
+    assert entry in verbose.splitlines()
 
 
 def test_plain_u32_has_no_footnote() -> None:

@@ -159,11 +159,11 @@ def test_static_reference_then_call_views_and_source(tmp_path: Path) -> None:
         "## Operations\nCall By Reference"
     )
     assert _lvnet(loaded).endswith(
-        '    constant Callee_10 : VIRefnum = "Callee.vi"\n'
+        "    constant Callee_10 : 'VIRefnum' = \"Callee.vi\"\n"
         "    subVI Call_By_Reference_30 : Call By Reference\n"
-        "      in   0  : ?        = 5\n"
-        "      in   -3 : ?        unwired\n"
-        "      in   -1 : VIRefnum = Callee_10\n"
+        "      in   0  : ?          = 5\n"
+        "      in   -3 : ?          unwired\n"
+        "      in   -1 : 'VIRefnum' = Callee_10\n"
         "      out  1  : ?\n"
         "      out  -4 : ?\n"
         "      out  -2 : ?"
@@ -241,10 +241,10 @@ def test_static_reference_name_open_start_submits_the_call(tmp_path: Path) -> No
         "Open VI Reference [prim 8010]\nStart Asynchronous Call"
     )
     assert _lvnet(loaded).endswith(
-        '    constant Callee_10 : VIRefnum = "Callee.vi"\n'
+        "    constant Callee_10 : 'VIRefnum' = \"Callee.vi\"\n"
         "    property-node Property_Node_60 : VI\n"
-        "      in   0    : VIRefnum = Callee_10\n"
-        "      in   2    : ?        unwired\n"
+        "      in   0    : 'VIRefnum' = Callee_10\n"
+        "      in   2    : ?          unwired\n"
         "      out  1    : ?\n"
         "      out  3    : ?\n"
         "      out  Name : ?\n"

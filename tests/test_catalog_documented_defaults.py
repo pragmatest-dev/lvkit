@@ -214,10 +214,10 @@ def _views(tmp_path: Path, node_xml: str) -> Views:
 def test_move_shows_overwrite_and_prompt(tmp_path: Path) -> None:
     views = _views(tmp_path, primitive(10, 8068, [(9, BOOL), (7, STR)], out_type=BOOL))
     assert (
-        "      in   prompt (Choose or enter target path for move) : String unwired ; "
+        "      in   prompt (Choose or enter target path for move) : String  unwired ; "
         'default "Choose or enter target path for move"' in views.lvnet
     )
-    assert "      in   overwrite (F) : TF     unwired\n" in views.lvnet
+    assert "      in   overwrite (F) : Boolean unwired\n" in views.lvnet
 
 
 def test_obtain_queue_shows_the_unnamed_queue(tmp_path: Path) -> None:

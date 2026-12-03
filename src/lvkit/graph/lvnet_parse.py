@@ -84,10 +84,10 @@ from .lvnet_grammar import (
     LVNET_SETTINGS_BY_KEYWORD,
     split_id_suffix,
 )
+from .lvnet_lex import find_top_level, read_name, split_type_prefix
 from .lvnet_quoted import (
     LvnetParseError,
     scan_quoted_literal,
-    split_top_level_commas,
     unescape_lvnet_string,
 )
 from .lvnet_settings import read_header_settings, settings_absent
@@ -114,6 +114,7 @@ from .selector_text import RANGE_SEPARATOR, StringRangeText
 # at all (terse and verbose both omit it, see ``_lvnet_requirement_trailing``),
 # so it is never a token this parser needs to recognize on a BOUNDARY line
 # (node/call-site terminal lines never carry this axis at all this pass).
+_TYPE_ENTRY_WORD = "type"
 _REQUIREMENT_WORDS = frozenset({"required", "recommended", "optional"})
 
 _HEADER_RE = re.compile(rf"^vi (.+){_LVNET_BLOCK_OPEN}$")
@@ -179,28 +180,6 @@ _INPLACE_SCOPE_HEADER = f"{_LVNET_INPLACE_SCOPE_KEYWORD}{_LVNET_BLOCK_OPEN}"
 # at the very end of the document (see ``_parse_types_block``). Rendered by
 # ``render_lvnet._render_lvnet_types`` -- reuses ``lvnet_grammar._TYPES_HEADER_LINE``
 # directly, never a second hand-spelled copy.
-
-
-def _collapse_padding(text: str) -> str:
-    """``text`` with each run of spaces outside a quoted name or literal made
-    one space and the ends stripped: the column-alignment padding goes, and a
-    quoted name keeps its own spaces (``"triggeredAt  Index (Total)"``)."""
-    out: list[str] = []
-    i, n = 0, len(text)
-    while i < n:
-        ch = text[i]
-        if ch == '"':
-            end = scan_quoted_literal(text, i)
-            out.append(text[i:end])
-            i = end
-        elif ch.isspace():
-            while i < n and text[i].isspace():
-                i += 1
-            out.append(" ")
-        else:
-            out.append(ch)
-            i += 1
-    return "".join(out).strip()
 
 
 def _validate_if_quoted(value: str, line_no: int) -> None:
@@ -276,55 +255,13 @@ class ParsedBoundaryTerminal:
     uid: str | None = None
 
 
-def _top_level_word_index(words: list[str], target: str) -> int:
-    """Index of the first ``target`` word at brace/bracket DEPTH ZERO, or
-    ``-1``. A terminal's ``<Type>`` may now be an inline anonymous composite
-    in the capital lossless grammar (``enum{m = 2}`` / ``Cluster{ a : X }``)
-    whose OWN tokens include bare ``=``/``default``/``:`` -- those live at
-    depth >= 1 and must never be mistaken for the LINE's own ``= <driver>`` /
-    ``default`` operator. Depth is accumulated from the words BEFORE each one
-    (a brace is counted from the word it sits in, so a
-    ``{``/``}`` is its own boundary character within a word), so the
-    separator words that open a driver/default clause are seen at depth 0."""
-    depth = 0
-    for i, w in enumerate(words):
-        if depth == 0 and w == target:
-            return i
-        depth += w.count("{") + w.count("[") - w.count("}") - w.count("]")
-    return -1
-
-
-def _find_top_level_sep(text: str, token: str) -> int:
-    """Index of the first ``token`` substring at brace/bracket DEPTH ZERO and
-    OUTSIDE any quoted literal in ``text``, or ``-1`` -- the string counterpart of
-    ``_top_level_word_index`` for splitters that scan the raw tail (``constant``
-    lines) rather than a word list, so an inline ``enum{m = 2}`` type's own ``=``
-    or a quoted ``(unreadable "a : b")`` reason can't be mistaken for the line's own
-    separator."""
-    depth = 0
-    in_quote = False
-    escaped = False
-    i = 0
-    end = len(text) - len(token)
-    while i <= end:
-        c = text[i]
-        if in_quote:
-            if escaped:
-                escaped = False
-            elif c == "\\":
-                escaped = True
-            elif c == '"':
-                in_quote = False
-        elif c == '"':
-            in_quote = True
-        elif c in "{[":
-            depth += 1
-        elif c in "}]":
-            depth -= 1
-        elif depth == 0 and text.startswith(token, i):
-            return i
-        i += 1
-    return -1
+def _type_prefix(tail: str, line_no: int, line: str) -> tuple[str, str]:
+    """``(the type, the text after it)`` of a line's tail, which starts with a
+    type (spec §10.2); a tail that does not is a grammar violation."""
+    try:
+        return split_type_prefix(tail)
+    except LvnetParseError as e:
+        raise LvnetParseError(f"line {line_no}: {e}: {line!r}") from None
 
 
 class _BoundaryTail(NamedTuple):
@@ -401,15 +338,15 @@ def _split_type_requirement_default(
     LVType descriptor syntax, never LabVIEW vocabulary), and a quoted VALUE's
     own ``default``/``@N`` text is shielded by its surrounding quotes.
     """
-    if _find_top_level_sep(tail, _LVNET_DRIVER_OP) != -1:
+    if not tail.strip():
+        raise LvnetParseError(f"line {line_no}: missing type after ':': {line!r}")
+    type_str, raw = _type_prefix(tail, line_no, line)
+    if find_top_level(raw, _LVNET_DRIVER_OP) != -1:
         raise LvnetParseError(
             f"line {line_no}: boundary terminal line must not carry a "
             f"'= <driver>' clause (§2: the pane is a contract, not a wire): "
             f"{line!r}"
         )
-    raw = tail
-    if not raw.strip():
-        raise LvnetParseError(f"line {line_no}: missing type after ':': {line!r}")
 
     index: int | None = None
     m = _PANE_INDEX_TRAILING_RE.search(raw)
@@ -417,15 +354,10 @@ def _split_type_requirement_default(
         index = int(m.group(1))
         raw = raw[: m.start()]
 
-    if not raw.strip():
-        raise LvnetParseError(
-            f"line {line_no}: empty type after stripping '@index': {line!r}"
-        )
-
     raw, caption, caption_visible = _split_trailing_caption(raw, line_no)
 
     default: str | None = None
-    def_pos = _find_top_level_sep(raw, f" {_LVNET_DEFAULT_KEYWORD}")
+    def_pos = find_top_level(raw, f" {_LVNET_DEFAULT_KEYWORD}")
     if def_pos != -1:
         rest = raw[def_pos + 1 :].rstrip()  # drop the separating space + any pad
         raw = raw[:def_pos]
@@ -435,31 +367,34 @@ def _split_type_requirement_default(
             default = rest[len(_LVNET_DEFAULT_KEYWORD) + 1 :]
             _validate_if_quoted(default, line_no)
 
-    type_str = _collapse_padding(raw)
+    words = raw.split()
     mech_action = 0
-    head, _, last = type_str.rpartition(" ")
-    for value, word in _LVNET_MECH_ACTION_WORDS.items():
-        if last == word:
-            mech_action, type_str = value, head
+    if words:
+        for value, word in _LVNET_MECH_ACTION_WORDS.items():
+            if words[-1] == word:
+                mech_action = value
+                words.pop()
+                break
     enable_state = 0
-    head, _, last = type_str.rpartition(" ")
-    for value, word in _LVNET_STARTS_ENABLE_WORDS.items():
-        if last == word:
-            enable_state, type_str = value, head
+    if words:
+        for value, word in _LVNET_STARTS_ENABLE_WORDS.items():
+            if words[-1] == word:
+                enable_state = value
+                words.pop()
+                break
     starts_hidden = False
-    head, _, last = type_str.rpartition(" ")
-    if last == _LVNET_STARTS_HIDDEN_WORD:
-        starts_hidden, type_str = True, head
+    if words and words[-1] == _LVNET_STARTS_HIDDEN_WORD:
+        starts_hidden = True
+        words.pop()
     requirement: str | None = None
-    head, _, last = type_str.rpartition(" ")
-    if last in _REQUIREMENT_WORDS:
-        requirement, type_str = last, head
-
-    if not type_str:
+    if words and words[-1] in _REQUIREMENT_WORDS:
+        requirement = words.pop()
+    if words:
         raise LvnetParseError(
-            f"line {line_no}: empty type after stripping requirement/default "
-            f"keywords: {line!r}"
+            f"line {line_no}: unexpected text after the type: {' '.join(words)!r}: "
+            f"{line!r}"
         )
+
     return _BoundaryTail(
         type_str,
         requirement,
@@ -495,7 +430,7 @@ def _split_node_terminal_tail(
     at depth 0, so the operator is unambiguous even though the value may
     repeat it.
     """
-    text = tail
+    type_str, text = _type_prefix(tail, line_no, line)
     inverted = False
     inverted_suffix = f"{_LVNET_ANNOTATION_SEP}inverted"
     if text.endswith(inverted_suffix):
@@ -504,11 +439,10 @@ def _split_node_terminal_tail(
 
     driver: str | None = None
     default: str | None = None
-    eq_pos = _find_top_level_sep(text, _LVNET_DRIVER_OP)
+    eq_pos = find_top_level(text, _LVNET_DRIVER_OP)
     unwired_sep = f" {_LVNET_UNWIRED_KEYWORD}"
-    un_pos = _find_top_level_sep(text, unwired_sep)
+    un_pos = find_top_level(text, unwired_sep)
     if un_pos != -1 and (eq_pos == -1 or un_pos < eq_pos):
-        type_str = _collapse_padding(text[:un_pos])
         default = text[un_pos + 1 :]
         if default != _LVNET_UNWIRED_KEYWORD and not default.startswith(
             _LVNET_UNWIRED_NOTE_PREFIX
@@ -519,21 +453,15 @@ def _split_node_terminal_tail(
             )
         _validate_if_quoted(default[len(_LVNET_UNWIRED_NOTE_PREFIX) :], line_no)
     elif eq_pos != -1:
-        # The type before the operator loses the column-ALIGNMENT padding
-        # ``_render_term_group`` inserts (``_collapse_padding``; a quoted name
-        # in it keeps its spaces); the driver value after it is raw.
-        type_str = _collapse_padding(text[:eq_pos])
         driver = text[eq_pos + len(_LVNET_DRIVER_OP) :]
         if not driver:
             raise LvnetParseError(f"line {line_no}: '=' with no driver value: {line!r}")
         _validate_if_quoted(driver, line_no)
-    else:
-        type_str = _collapse_padding(text)
-
-    if not type_str:
+    elif text.strip():
         raise LvnetParseError(
-            f"line {line_no}: empty type after stripping '='/'unwired': {line!r}"
+            f"line {line_no}: unexpected text after the type: {text.strip()!r}"
         )
+
     return type_str, driver, default, inverted
 
 
@@ -973,7 +901,7 @@ def _parse_terminal_line(cursor: _Cursor, indent: int) -> ParsedTerminalLine:
     # Quote-aware ` : ` split: a terminal NAME may be quoted (a control
     # named ``"Image Parameters : Image Type"``), so find the name/type
     # separator OUTSIDE the quoted name, then unquote it.
-    sep_idx = _find_first_top_level(rest, _LVNET_TYPE_SEP)
+    sep_idx = find_top_level(rest, _LVNET_TYPE_SEP)
     if sep_idx == -1:
         raise LvnetParseError(
             f"line {line_no}: missing ' : <Type>' clause (§3): {line!r}"
@@ -982,9 +910,7 @@ def _parse_terminal_line(cursor: _Cursor, indent: int) -> ParsedTerminalLine:
     tail = rest[sep_idx + len(_LVNET_TYPE_SEP) :]
     if not name:
         raise LvnetParseError(f"line {line_no}: empty terminal name: {line!r}")
-    type_str, driver, default, inverted = _split_node_terminal_tail(
-        tail, line_no, line
-    )
+    type_str, driver, default, inverted = _split_node_terminal_tail(tail, line_no, line)
     return ParsedTerminalLine(
         name=name,
         type=type_str,
@@ -1204,9 +1130,7 @@ def _first_unquoted_type_sep(text: str) -> int:
     return -1
 
 
-def _split_shared_variable_access(
-    rest: str, component: str
-) -> tuple[str, str | None]:
+def _split_shared_variable_access(rest: str, component: str) -> tuple[str, str | None]:
     """``read`` / ``write`` followed by an optional ``(unreadable "<reason>")`` mark
     -> ``(access, unreadable reason)``."""
     error = LvnetParseError(
@@ -1348,15 +1272,17 @@ def _parse_constant_line(content: str, line_no: int) -> ParsedConstant:
             f"line {line_no}: constant line missing ' : <Type>' (§7): {content!r}"
         )
     handle = rest[:sep_idx]
-    tail = rest[sep_idx + len(_LVNET_TYPE_SEP) :]
-    eq_idx = _find_top_level_sep(tail, _LVNET_DRIVER_OP)
-    if eq_idx == -1:
+    type_str, after = _type_prefix(
+        rest[sep_idx + len(_LVNET_TYPE_SEP) :], line_no, content
+    )
+    eq_idx = find_top_level(after, _LVNET_DRIVER_OP)
+    if eq_idx == -1 or after[:eq_idx].strip():
         raise LvnetParseError(
             f"line {line_no}: constant line missing ' = <value>' (§7): {content!r}"
         )
-    value = tail[eq_idx + len(_LVNET_DRIVER_OP) :]
+    value = after[eq_idx + len(_LVNET_DRIVER_OP) :]
     _validate_if_quoted(value, line_no)
-    return ParsedConstant(handle=handle, type=tail[:eq_idx], value=value)
+    return ParsedConstant(handle=handle, type=type_str, value=value)
 
 
 class _RegisterBlock(NamedTuple):
@@ -1385,7 +1311,7 @@ def _parse_register_block(
     )
     # A shift register states its type after its net (``<net> : <Type>``).
     net, type_sep, type_text = head.partition(_LVNET_TYPE_SEP)
-    declared_type = _collapse_padding(type_text) if type_sep else None
+    declared_type = type_text.strip() if type_sep else None
     if settings is None:
         settings = settings_absent(LVNET_SETTINGS_BY_KEYWORD[keyword])
     if settings is None:
@@ -1421,15 +1347,6 @@ def _parse_shift_register(
     )
 
 
-def _split_tunnel_type(head: str) -> tuple[str | None, str]:
-    """``(<Type>, <mode>)`` of a tunnel's text between its net's `` : `` and its
-    driver: the mode is the last word, the type is everything before it."""
-    type_text, sep, mode = head.rpartition(" ")
-    if not sep:
-        return None, head
-    return _collapse_padding(type_text), mode
-
-
 def _parse_tunnel(
     cursor: _Cursor, body_indent: int, content: str, line_no: int
 ) -> ParsedTunnel:
@@ -1440,34 +1357,35 @@ def _parse_tunnel(
             f"line {line_no}: tunnel line missing ' : <Type> <mode>' (§8): {content!r}"
         )
     net = rest[:sep_idx]
-    tail = rest[sep_idx + len(_LVNET_TYPE_SEP) :]
-    eq_idx = _find_top_level_sep(tail, _LVNET_DRIVER_OP)
+    type_str, after = _type_prefix(
+        rest[sep_idx + len(_LVNET_TYPE_SEP) :], line_no, content
+    )
+    eq_idx = find_top_level(after, _LVNET_DRIVER_OP)
     unwired_suffix = f" {_LVNET_UNWIRED_KEYWORD}"
-    if eq_idx == -1 and tail.endswith(_LVNET_BLOCK_OPEN):
+    if eq_idx == -1 and after.endswith(_LVNET_BLOCK_OPEN):
         # A Conditional tunnel's block: its value, then its condition.
         child_indent = body_indent + _LVNET_INDENT_WIDTH
         value = _expect_kv_line(cursor, child_indent, "value", required=True)
         assert value is not None
         condition = _expect_kv_line(cursor, child_indent, "condition", required=False)
-        tunnel_type, mode = _split_tunnel_type(tail[: -len(_LVNET_BLOCK_OPEN)])
+        mode = after[: -len(_LVNET_BLOCK_OPEN)].strip()
         return ParsedTunnel(
-            net=net, mode=mode, source=value, condition=condition, type=tunnel_type
+            net=net, mode=mode, source=value, condition=condition, type=type_str
         )
-    if eq_idx == -1 and tail.endswith(unwired_suffix):
-        tunnel_type, mode = _split_tunnel_type(tail[: -len(unwired_suffix)])
+    if eq_idx == -1 and after.endswith(unwired_suffix):
+        mode = after[: -len(unwired_suffix)].strip()
         return ParsedTunnel(
-            net=net, mode=mode, source=_LVNET_UNWIRED_KEYWORD, type=tunnel_type
+            net=net, mode=mode, source=_LVNET_UNWIRED_KEYWORD, type=type_str
         )
     if eq_idx == -1:
         raise LvnetParseError(
             f"line {line_no}: tunnel line missing ' = <source>' (§8): {content!r}"
         )
-    tunnel_type, mode = _split_tunnel_type(tail[:eq_idx])
     return ParsedTunnel(
         net=net,
-        mode=mode,
-        source=tail[eq_idx + len(_LVNET_DRIVER_OP) :],
-        type=tunnel_type,
+        mode=after[:eq_idx].strip(),
+        source=after[eq_idx + len(_LVNET_DRIVER_OP) :],
+        type=type_str,
     )
 
 
@@ -1598,7 +1516,7 @@ def _parse_case_frame_header(
     ``", default"``.
     """
     error = LvnetParseError(
-        f"line {frame_line_no}: expected 'frame \"<value>\"[, \"<value>\"]"
+        f'line {frame_line_no}: expected \'frame "<value>"[, "<value>"]'
         f"[, default] :' or 'frame default :' inside a case scope (§8), "
         f"got {frame_line!r}"
     )
@@ -1878,9 +1796,7 @@ def _parse_drive_line(
     unwired_suffix = f" {_LVNET_UNWIRED_KEYWORD}"
     if content.endswith(unwired_suffix):
         net = content[: -len(unwired_suffix)]
-        if DRIVE_NET_RE.match(net) and _find_first_top_level(
-            content, _LVNET_TYPE_SEP
-        ) == -1:
+        if DRIVE_NET_RE.match(net) and find_top_level(content, _LVNET_TYPE_SEP) == -1:
             kind, structure_uid = classify_drive(net)
             return ParsedDrive(
                 net=net,
@@ -1888,10 +1804,10 @@ def _parse_drive_line(
                 kind=kind,
                 structure_uid=structure_uid,
             )
-    sep = _find_first_top_level(content, _LVNET_DRIVER_OP)
+    sep = find_top_level(content, _LVNET_DRIVER_OP)
     if sep == -1:
         return None
-    type_sep = _find_first_top_level(content, _LVNET_TYPE_SEP)
+    type_sep = find_top_level(content, _LVNET_TYPE_SEP)
     if type_sep != -1 and type_sep < sep:
         return None
     source = content[sep + len(_LVNET_DRIVER_OP) :]
@@ -2045,14 +1961,14 @@ def _parse_dependency_interface(
         # Quote-aware ` : ` split + unquote, same as the node/boundary terminal
         # parsers: a dependency-interface terminal NAME may be quoted (a subVI
         # control named ``"TestResult in (None: Create New)"``).
-        sep_idx = _find_first_top_level(rest, _LVNET_TYPE_SEP)
+        sep_idx = find_top_level(rest, _LVNET_TYPE_SEP)
         if sep_idx == -1:
             raise LvnetParseError(
                 f"line {line_no}: missing ' : <Type>' clause in dependency "
                 f"interface line (§3/§7a): {line!r}"
             )
         name = _unquote_name_token(rest[:sep_idx])
-        type_str = rest[sep_idx + len(_LVNET_TYPE_SEP) :]
+        type_str = rest[sep_idx + len(_LVNET_TYPE_SEP) :].strip()
         if not name:
             raise LvnetParseError(
                 f"line {line_no}: empty terminal name in dependency "
@@ -2101,9 +2017,7 @@ def _parse_uses_block(cursor: _Cursor) -> tuple[ParsedDependency, ...]:
                 f"(expected one of {sorted(_USES_KIND_WORDS)}): {line!r}"
             )
         unreadable_prefix = f'({_LVNET_UNREADABLE_MARK} "'
-        if kind == DependencyKind.ASSEMBLY.value and rest.startswith(
-            unreadable_prefix
-        ):
+        if kind == DependencyKind.ASSEMBLY.value and rest.startswith(unreadable_prefix):
             start = len(unreadable_prefix) - 1
             end = scan_quoted_literal(rest, start)
             if rest[end:] != ")":
@@ -2187,7 +2101,7 @@ def _parse_boundary_terminal_line(
     # rendered QUOTED, so the name/type separator is the first ` : ` OUTSIDE
     # the quoted name; then unquote it. (A name with a bare colon and no
     # surrounding spaces -- ``"txtRuns:"`` -- never matched ` : ` anyway.)
-    sep_idx = _find_first_top_level(rest, _LVNET_TYPE_SEP)
+    sep_idx = find_top_level(rest, _LVNET_TYPE_SEP)
     if sep_idx == -1:
         raise LvnetParseError(
             f"line {line_no}: missing ' : <Type>' clause (§3): {line!r}"
@@ -2289,27 +2203,21 @@ def _parse_block_diagram_block(
 
 
 def _parse_types_block(cursor: _Cursor) -> dict[str, ParsedTypeDef]:
-    """Parse the OPTIONAL bottom-appendix ``types :`` footnote section
-    (§10, verbose-only) -- immediately after the final boundary-output-
-    drive block, at the very end of the document. Absent entirely (``{}``)
-    when the next line isn't exactly the ``types :`` header --
-    ``render_lvnet`` omits the section when the VI has no NAMED types,
-    rather than emit an empty header, so its absence here is never itself
-    an error.
+    """Parse the OPTIONAL ``types :`` section (spec §10.2), at the very end of the
+    document. Absent entirely (``{}``) when the next line isn't exactly the
+    ``types :`` header -- the section is left out when the VI has no named
+    types, so its absence is never itself an error.
 
-    Each entry is ``<Name> = <def>[ ; ./path]`` at 4-space indent (one level
-    deeper than the header's 2 spaces) -- the FIRST `` = `` occurrence is
-    always the real name/def separator (a type's own display name never
-    itself contains `` = ``, matching every other name/value split in this
-    module), and the trailing `` ; ./path`` nav clause (if present) is
-    stripped from the stored def text -- ``;`` never appears inside the
-    lossless grammar itself (``lvnet_type_lossless_def`` never emits one),
-    so this split can never clip real structure.
+    Each entry is ``type '<identity>' : <definition>[ ; ./path]`` at 4-space
+    indent (one level deeper than the header's 2 spaces): the definition is
+    one type, and what follows it is the typedef's recorded path (a leading
+    ``./`` is removed).
     """
     if cursor.peek() != _TYPES_HEADER_LINE:
         return {}
     cursor.take()
     defs: dict[str, ParsedTypeDef] = {}
+    entry_prefix = f"{_TYPE_ENTRY_WORD} "
     while True:
         line = cursor.peek()
         if line is None or _indent_len(line) != 4:
@@ -2317,32 +2225,31 @@ def _parse_types_block(cursor: _Cursor) -> dict[str, ParsedTypeDef]:
         line_no = cursor.line_no
         cursor.take()
         content = line[4:]
-        eq_idx = content.find(_LVNET_DRIVER_OP)
-        if eq_idx == -1:
+        try:
+            if not content.startswith(entry_prefix):
+                raise LvnetParseError("not a type entry")
+            identity, end = read_name(content, len(entry_prefix))
+            if not content.startswith(_LVNET_TYPE_SEP, end):
+                raise LvnetParseError("missing ' : <definition>'")
+            def_text, rest = split_type_prefix(content[end + len(_LVNET_TYPE_SEP) :])
+        except LvnetParseError as e:
             raise LvnetParseError(
                 f"line {line_no}: expected a 'types :' entry "
-                f"'<Name> = <def>' (§10), got {line!r}"
+                f"\"type '<identity>' : <definition>\" (§10.2): {e}: {line!r}"
+            ) from None
+        path: str | None = None
+        if rest:
+            if not rest.startswith(_LVNET_ANNOTATION_SEP):
+                raise LvnetParseError(
+                    f"line {line_no}: text after the definition: {rest!r}"
+                )
+            path_suffix = rest[len(_LVNET_ANNOTATION_SEP) :]
+            path = (
+                path_suffix[len(_LVNET_TYPEDEF_NAV_PREFIX) :]
+                if path_suffix.startswith(_LVNET_TYPEDEF_NAV_PREFIX)
+                else (path_suffix or None)
             )
-        name = content[:eq_idx]
-        rest = content[eq_idx + len(_LVNET_DRIVER_OP) :]
-        # The path follows the first " ; " outside a quoted name or a brace.
-        sep = _find_first_top_level(rest, _LVNET_ANNOTATION_SEP)
-        def_text = rest if sep == -1 else rest[:sep]
-        path_suffix = "" if sep == -1 else rest[sep + len(_LVNET_ANNOTATION_SEP) :]
-        # The nav suffix is the typedef's recorded path: ``./`` and the path as
-        # recorded, or its library path (``<vilib>/...``) as it is
-        # (``render_lvnet._typedef_nav``). Strip a leading ``./`` to recover the
-        # recorded path; a library path is the recorded path already.
-        path = (
-            path_suffix[len(_LVNET_TYPEDEF_NAV_PREFIX) :]
-            if path_suffix.startswith(_LVNET_TYPEDEF_NAV_PREFIX)
-            else (path_suffix or None)
-        )
-        if not name:
-            raise LvnetParseError(
-                f"line {line_no}: empty type name in 'types :' entry: {line!r}"
-            )
-        defs[name] = ParsedTypeDef(def_text=def_text, path=path)
+        defs[identity] = ParsedTypeDef(def_text=def_text, path=path)
     return defs
 
 
@@ -2395,51 +2302,6 @@ def parse_lvnet(text: str) -> ParsedLvnet:
     )
 
 
-def _find_first_top_level(text: str, sep: str) -> int:
-    """Index of the FIRST ``sep`` at brace/bracket depth 0 and OUTSIDE any
-    quoted token, or ``-1`` -- the name/ordinal (`` = ``) and name/type
-    (`` : ``) separator finder for §10 members/fields, so a QUOTED name whose
-    own text embeds the separator (``"a : b" : DBL``) is not mis-split."""
-    depth = 0
-    in_quote = False
-    escaped = False
-    i = 0
-    end = len(text) - len(sep)
-    while i <= end:
-        ch = text[i]
-        if in_quote:
-            if escaped:
-                escaped = False
-            elif ch == "\\":
-                escaped = True
-            elif ch == '"':
-                in_quote = False
-        elif ch == '"':
-            in_quote = True
-        elif ch in "{[":
-            depth += 1
-        elif ch in "}]":
-            depth -= 1
-        elif depth == 0 and text.startswith(sep, i):
-            return i
-        i += 1
-    return -1
-
-
-def _split_event_name(body: str) -> tuple[str | None, str]:
-    """A refnum body's ``(event name, element type text)``: a User Event leads
-    with ``<name-token> : ``; any other refnum body is just the type text (a
-    ``" : "`` only ever sits inside a nested ``Cluster{...}``, never at depth
-    zero), so its name is ``None``."""
-    sep_pos = _find_first_top_level(body, _LVNET_TYPE_SEP)
-    if sep_pos == -1:
-        return None, body.strip()
-    return (
-        _unquote_name_token(body[:sep_pos].strip()),
-        body[sep_pos + len(_LVNET_TYPE_SEP) :].strip(),
-    )
-
-
 def _unquote_name_token(raw: str) -> str:
     """A §10 member/ordinal or field NAME as parsed -> its real value: a
     quoted token is unescaped (``lvnet_name_token``'s inverse), a bare token
@@ -2448,23 +2310,6 @@ def _unquote_name_token(raw: str) -> str:
     if raw.startswith('"'):
         return unescape_lvnet_string(raw)
     return raw
-
-
-def parse_item_labels(body: str) -> tuple[tuple[str, int], ...]:
-    """The ``(name, value)`` items of an ``enum{...}`` or ``ring{...}`` body, in
-    item order: an item is ``name = value``, or just ``name`` for the next of
-    0, 1, 2, .... ``?`` or empty is no items."""
-    body = body.strip()
-    if not body or body == "?":
-        return ()
-    items: list[tuple[str, int]] = []
-    for position, part in enumerate(split_top_level_commas(body)):
-        name, _, value_text = part.rpartition(_LVNET_DRIVER_OP)
-        if name and value_text.strip().lstrip("-").isdigit():
-            items.append((_unquote_name_token(name), int(value_text)))
-        else:
-            items.append((_unquote_name_token(part), position))
-    return tuple(items)
 
 
 _FRAME_ONLY_SCOPE_KINDS = frozenset(

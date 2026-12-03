@@ -15,9 +15,9 @@ from lvkit.graph import InMemoryVIGraph, load_vi_by_path
 from lvkit.graph.describe import describe_vi
 from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
+from lvkit.graph.lvnet_type_write import definition_text
 from lvkit.graph.models import DisableStructureNode, VINode
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
-from lvkit.graph.render_lvnet import lvnet_type_lossless_def
 from lvkit.load_mode import LoadMode
 from lvkit.models import LVTypeKind, TerminalDirection
 from lvkit.pipeline import generate_python
@@ -59,7 +59,7 @@ _SESSION_CALLER = (
     / "measurement-plugin-labview/Source/Runtime/Sessions/niFGEN"
     / "Get Connections - 1Pin MConn.vi"
 )
-_JSON_EXAMPLE =_SAMPLES / "JSONtext/Examples/Example of JOBJ Tag.vi"
+_JSON_EXAMPLE = _SAMPLES / "JSONtext/Examples/Example of JOBJ Tag.vi"
 _PICO_EXAMPLE = (
     _SAMPLES / "picosdk-ni-labview-examples/usbtc08/USBTC08StreamingExample.vi"
 )
@@ -157,8 +157,7 @@ def test_a_vilib_vim_with_catalog_python_is_not_loaded_as_an_instance() -> None:
     [call] = [
         node
         for node in graph.iter_nodes(key)
-        if isinstance(node, VINode)
-        and node.name == "Search Unsorted 1D Array.vim"
+        if isinstance(node, VINode) and node.name == "Search Unsorted 1D Array.vim"
     ]
 
     assert call.is_embedded_instance
@@ -247,8 +246,8 @@ def test_express_vi_instances_load_with_their_own_pane() -> None:
         "1D Dbl 1 Channel to DDT.vi (missing)"
     )
     assert lines[entry + 1 : entry + 3] == [
-        "      in   Array             : [DBL]",
-        "      out  Dynamic Data Type : MeasureData",
+        "      in   Array             : Array{DBL}",
+        "      out  Dynamic Data Type : DynamicData",
     ]
     assert "Instance:" not in text
 
@@ -312,15 +311,16 @@ def test_footnote_names_the_typedefs_own_definition_and_reads_back() -> None:
     )
     definition = graph.typedef_definition(typedef)
     assert definition is not None
-    assert lvnet_type_lossless_def(definition) == (
-        "Cluster{ connection : Connection, session : IVI refnum{ Tag } }"
+    assert definition_text(definition) == (
+        "Cluster{'connection' : TypeDef{'NI Session Management V1 Client.lvlib:"
+        "Session Reservation.lvclass:Connection.ctl'}, "
+        "'session' : IVIRefnum{'Tag'}}"
     )
     assert (
-        "    Connection with Session = " + lvnet_type_lossless_def(definition)
+        "    type 'NI Session Management niDCPower.lvlib:Connection with "
+        "Session.ctl' : " + definition_text(definition)
     ) in text.splitlines()
-    assert_lossless(
-        module, reconstruct_module(parse_lvnet(text)), "saved instances"
-    )
+    assert_lossless(module, reconstruct_module(parse_lvnet(text)), "saved instances")
 
 
 _RESERVATION = (

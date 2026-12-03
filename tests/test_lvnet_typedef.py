@@ -21,7 +21,7 @@ _ICON_API = SAMPLES_ROOT / "ni-labview-icon-editor/vi.lib/LabVIEW Icon API"
 _CLUSTER_CTL = _ICON_API / "API_Test Settings.ctl"
 
 _STRING = LVType(LVTypeKind.PRIMITIVE, underlying_type="String")
-_DBL = LVType(LVTypeKind.PRIMITIVE, underlying_type="DBL")
+_DBL = LVType(LVTypeKind.PRIMITIVE, underlying_type="NumFloat64")
 
 
 def _info(**kw) -> TypedefInfo:
@@ -53,18 +53,18 @@ def test_a_cluster_control_renders_type_and_fields_with_defaults() -> None:
     )
     lines = render_lvnet_typedef(_info(root_type=root, fields=fields)).splitlines()
     assert lines[0] == "typedef Cfg.ctl :"
-    assert "  type : Cluster{ Name : String, Color : Cluster{ R : DBL } }" in lines
+    assert "  type : Cluster{'Name' : String, 'Color' : Cluster{'R' : DBL}}" in lines
     assert "  fields :" in lines
     assert '    Name : String default "abc"' in lines  # a string default is quoted
     assert "    Gain : DBL default 3600.0" in lines
-    assert "    Steps : [DBL] default [1.0, 2.0]" in lines
+    assert "    Steps : Array{DBL, ?} default [1.0, 2.0]" in lines
     assert "      R : DBL default 0.5" in lines  # nested one level in
 
 
 def test_an_enum_control_has_a_type_and_a_default_but_no_fields() -> None:
     enum = LVType(LVTypeKind.ENUM, values={"Read": EnumValue(0), "Write": EnumValue(1)})
     text = render_lvnet_typedef(_info(root_type=enum, default="Write"))
-    assert "  type : enum{Read, Write}" in text
+    assert "  type : Enum{?, 'Read', 'Write'}" in text
     assert "  default Write" in text and "fields :" not in text
 
 
@@ -101,7 +101,7 @@ def test_names_and_string_defaults_are_escaped_like_a_vi_terminal() -> None:
     assert '    "Slope " : DBL default 1.0' in lines
     assert '    Note : String default "say \\"hi\\"\\r\\nnow"' in lines
     assert len(lines) == 6  # a CRLF in a default never adds a physical line
-    assert '    Names : [String] default ["a", "b\\"c"]' in lines
+    assert '    Names : Array{String, ?} default ["a", "b\\"c"]' in lines
 
 
 def test_the_footnote_covers_a_named_type_under_an_array_root() -> None:
@@ -111,8 +111,8 @@ def test_the_footnote_covers_a_named_type_under_an_array_root() -> None:
     )
     root = LVType(LVTypeKind.ARRAY, element_type=named, dimensions=1)
     text = render_lvnet_typedef(_info(root_type=root), verbose=True)
-    assert "  type : [Row]" in text
-    assert "    Row = Cluster{ A : DBL } ; ./Row.ctl" in text
+    assert "  type : Array{TypeDef{'Row.ctl'}}" in text
+    assert "    type 'Row.ctl' : Cluster{'A' : DBL} ; ./Row.ctl" in text
 
 
 def test_the_control_itself_is_not_in_its_own_footnote() -> None:
@@ -141,7 +141,9 @@ def test_the_types_footnote_is_verbose_only_and_lists_named_types() -> None:
     info = _info(root_type=root, fields=fields)
     assert "types :" not in render_lvnet_typedef(info)
     verbose = render_lvnet_typedef(info, verbose=True)
-    assert "  types :\n    Inner = Cluster{ A : DBL } ; ./Inner.ctl" in verbose
+    assert (
+        "  types :\n    type 'Inner.ctl' : Cluster{'A' : DBL} ; ./Inner.ctl"
+    ) in verbose
 
 
 @pytest.mark.needs_samples
@@ -154,7 +156,8 @@ def test_a_real_control_through_describe_and_mcp():
     assert result == {"lvnet": text, "status": "Complete", "problems": []}
     verbose = describe_ctl_file(_CLUSTER_CTL, fmt="lvnet", verbose=True)
     assert isinstance(verbose, str) and "  types :" in verbose
-    assert "    API_Text Colors = Cluster{" in verbose  # the named type, lossless
+    # the named type, lossless
+    assert "    type 'LabVIEW Icon API.lvlib:API_Text Colors.ctl' : Cluster{" in verbose
 
 
 def test_enum_items_and_numbers_are_spelled_like_lvnet_words() -> None:
@@ -165,8 +168,8 @@ def test_enum_items_and_numbers_are_spelled_like_lvnet_words() -> None:
         TypedefField("Gain", _DBL, "-1.5e-06", ()),  # a number: bare
     )
     lines = render_lvnet_typedef(_info(fields=fields)).splitlines()
-    assert '    Mode : enum{"Read, Write"} default "Read, Write"' in lines
-    assert '    Plain : enum{"Read, Write"} default Stop' in lines
+    assert '    Mode : Enum{?, \'Read, Write\'} default "Read, Write"' in lines
+    assert '    Plain : Enum{?, \'Read, Write\'} default Stop' in lines
     assert "    Gain : DBL default -1.5e-06" in lines
 
 

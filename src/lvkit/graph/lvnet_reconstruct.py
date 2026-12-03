@@ -76,29 +76,19 @@ from collections import Counter
 from collections.abc import Sequence
 
 from ..models import (
-    SCALAR_TYPE_DESCRIPTOR,
-    ClusterField,
     DisableStructureKind,
-    EnumValue,
-    LVType,
-    LVTypeKind,
     ScalarValue,
     TunnelMode,
 )
-from ..refnum_kinds import parse_refnum_kind
 from .interface_order import WiringRequirement
 from .lvnet_grammar import (
-    _LVNET_CLUSTER_OPEN,
     _LVNET_DEFAULT_KEYWORD,
     _LVNET_DISABLE_KEYWORD,
-    _LVNET_ENUM_OPEN,
     _LVNET_INPLACE_SCOPE_KEYWORD,
     _LVNET_INSTANCE_KEYWORDS,
     _LVNET_LOOP_CONDITION_TERMINAL,
-    _LVNET_RING_OPEN,
     _LVNET_SCRIPT_KINDS,
     _LVNET_TUNNEL_MODE_WORD,
-    _LVNET_TYPE_SEP,
     _LVNET_UNWIRED_KEYWORD,
     _LVNET_UNWIRED_NOTE_PREFIX,
     lvnet_id_suffix,
@@ -119,15 +109,10 @@ from .lvnet_parse import (
     ParsedScope,
     ParsedShiftRegister,
     ParsedTunnel,
-    ParsedTypeDef,
     ParsedVIServerReference,
-    _find_first_top_level,
-    _split_event_name,
-    _unquote_name_token,
-    parse_item_labels,
     split_shared_variable_component,
 )
-from .lvnet_quoted import split_top_level_commas, unescape_lvnet_string
+from .lvnet_quoted import unescape_lvnet_string
 from .lvnet_reconstruct_common import (
     HandleTarget,
     LvnetReconstructError,
@@ -157,6 +142,7 @@ from .lvnet_reconstruct_scopes import (
     structure_input,
     with_declared_types,
 )
+from .lvnet_type_read import TypeTable
 from .netlist import (
     BoundaryOutput,
     ConnectorPane,
@@ -189,7 +175,7 @@ from .netlist_models import (
     TunnelType,
     WhileLoopSettings,
 )
-from .render_lvnet import _lvnet_type_inline, lvnet_control_name_token
+from .render_lvnet import lvnet_control_name_token
 
 # ============================================================
 # Pass 1: handle -> (name, uid) identity map
@@ -311,212 +297,6 @@ def _index_handles(
 # Net / literal token parsing (the reverse of _render_lvnet_source /
 # lvnet_literal_token)
 # ============================================================
-
-
-def _fill_enum_values(lv: LVType, body: str) -> None:
-    items = parse_item_labels(body)
-    lv.values = {name: EnumValue(value=value) for name, value in items} or None
-
-
-def _fill_cluster_fields(
-    lv: LVType, body: str, types_dict: dict[str, ParsedTypeDef], memo: dict[str, LVType]
-) -> None:
-    body = body.strip()
-    if body == "?":
-        lv.fields = None
-        return
-    if not body:
-        lv.fields = []
-        return
-    fields: list[ClusterField] = []
-    for part in split_top_level_commas(body):
-        sep_pos = _find_first_top_level(part, _LVNET_TYPE_SEP)
-        name = part[:sep_pos] if sep_pos != -1 else part
-        type_text = part[sep_pos + len(_LVNET_TYPE_SEP) :] if sep_pos != -1 else ""
-        field_type = _reconstruct_type_ref(type_text.strip(), types_dict, memo)
-        fields.append(ClusterField(name=_unquote_name_token(name), type=field_type))
-    lv.fields = fields
-
-
-def _reconstruct_named_type(
-    name: str, types_dict: dict[str, ParsedTypeDef], memo: dict[str, LVType]
-) -> LVType:
-    """Build the ONE reconstructed ``LVType`` for a ``types :`` footnote
-    NAME (memoized, cycle-safe -- the in-progress placeholder is stashed in
-    ``memo`` before recursing into its own fields/members). Every real
-    footnote entry's def text always starts with ``Enum{``/``Ring{``/
-    ``Cluster{``, or is a scalar token (a scalar typedef) --
-    ``lvnet_named_stem`` (the module side) only contributes a footnote name
-    for those ``LVType`` kinds, and each one's OWN ``lvnet_type_lossless_def``
-    dispatch is keyed on that same kind -- so any other shape here is a
-    genuine reconstruction gap, raised rather than guessed at.
-    """
-    if name in memo:
-        return memo[name]
-    entry = types_dict[name]
-    def_text = entry.def_text
-    if def_text.startswith(_LVNET_ENUM_OPEN) and def_text.endswith("}"):
-        lv = LVType(kind=LVTypeKind.ENUM, typedef_name=name, typedef_path=entry.path)
-        memo[name] = lv
-        _fill_enum_values(lv, def_text[len(_LVNET_ENUM_OPEN) : -1])
-        return lv
-    if def_text.startswith(_LVNET_RING_OPEN) and def_text.endswith("}"):
-        lv = LVType(kind=LVTypeKind.RING, typedef_name=name, typedef_path=entry.path)
-        memo[name] = lv
-        _fill_enum_values(lv, def_text[len(_LVNET_RING_OPEN) : -1])
-        return lv
-    if def_text.startswith(_LVNET_CLUSTER_OPEN) and def_text.endswith("}"):
-        lv = LVType(kind=LVTypeKind.CLUSTER, typedef_name=name, typedef_path=entry.path)
-        memo[name] = lv
-        _fill_cluster_fields(
-            lv, def_text[len(_LVNET_CLUSTER_OPEN) : -1], types_dict, memo
-        )
-        return lv
-    scalar = _scalar_named_type(name, entry)
-    if scalar is not None:
-        memo[name] = scalar
-        return scalar
-    raise LvnetReconstructError(
-        f"'types :' entry {name!r} has an unexpected def shape: {def_text!r}"
-    )
-
-
-def _scalar_named_type(name: str, entry: ParsedTypeDef) -> LVType | None:
-    """The scalar typedef a ``<Name> = <scalar token>`` footnote entry defines
-    (``IEColor = U32``); None when the def text is not a scalar token. The
-    underlying type is the first one whose descriptor is that token."""
-    token = entry.def_text
-    for underlying, descriptor in SCALAR_TYPE_DESCRIPTOR.items():
-        if descriptor == token:
-            return LVType(
-                kind=LVTypeKind.PRIMITIVE,
-                underlying_type=underlying,
-                typedef_name=name,
-                typedef_path=entry.path,
-            )
-    return None
-
-
-def _reconstruct_type_ref(
-    text: str, types_dict: dict[str, ParsedTypeDef], memo: dict[str, LVType]
-) -> LVType:
-    """The reverse of ``render_lvnet.lvnet_type_ref``/``lvnet_type_lossless_def``:
-    one type-reference TEXT (an inline terminal label, or a nested
-    footnote field/element type) -> a real ``LVType``. Recognizes, in
-    order: an array wrapper (``[...]``); a refnum wrapper (``<ref_type>
-    refnum{...}`` / ``<ref_type> refnum`` / bare ``refnum``); the
-    lossless structural forms (``enum{...}``/``ring{...}``/
-    ``Cluster{...}`` -- these appear only INSIDE a footnote's own def text,
-    an anonymous nested composite, never as a top-level terse inline
-    label); a bare NAME resolving through ``types_dict``; anything else
-    (a scalar token, a class identity, an anonymous lowercase ``cluster{
-    ...}``/``enum{...}`` inline label whose FIELD TYPES aren't visible from
-    text at all) as an opaque leaf, deliberately modeled as
-    ``LVTypeKind.CLASS`` -- a kind ``LVType.type_descriptor()`` (the
-    TOP-LEVEL render path) has no branch for, so it reliably FAILS
-    ``_maybe_attach_lvtype``'s self-check and is never attached to a real
-    terminal (falls back to the terminal's own already-correct raw text)
-    -- while ``lvnet_type_lossless_def`` (the NESTED/footnote render path)
-    DOES have a ``CLASS`` branch (returns ``classname`` verbatim), so a
-    leaf reached while building a NAMED type's own footnote fields still
-    reproduces its exact text.
-    """
-    text = text.strip()
-    if text.startswith("[") and text.endswith("]"):
-        dims = 0
-        inner = text
-        while inner.startswith("[") and inner.endswith("]"):
-            inner = inner[1:-1]
-            dims += 1
-        elem = _reconstruct_type_ref(inner.strip(), types_dict, memo)
-        return LVType(kind=LVTypeKind.ARRAY, dimensions=dims, element_type=elem)
-    refnum_idx = text.find(" refnum{")
-    if (
-        refnum_idx != -1
-        and text.endswith("}")
-        and "{" not in text[:refnum_idx]
-        and "[" not in text[:refnum_idx]
-    ):
-        # A brace before `` refnum{`` means it's nested inside a
-        # ``Cluster{ ... refnum{...} ... }`` field -- the whole text is a
-        # cluster (handled below), not a top-level refnum.
-        ref_type, server_class = parse_refnum_kind(text[:refnum_idx])
-        event_name, inner = _split_event_name(text[refnum_idx + len(" refnum{") : -1])
-        elem = _reconstruct_type_ref(inner, types_dict, memo)
-        return LVType(
-            kind=LVTypeKind.PRIMITIVE,
-            underlying_type="Refnum",
-            ref_type=ref_type,
-            server_class=server_class,
-            element_type=elem,
-            user_event_name=event_name,
-        )
-    if text.endswith(" refnum") and "{" not in text:
-        ref_type, server_class = parse_refnum_kind(text[: -len(" refnum")])
-        return LVType(
-            kind=LVTypeKind.PRIMITIVE,
-            underlying_type="Refnum",
-            ref_type=ref_type,
-            server_class=server_class,
-        )
-    if text == "refnum":
-        return LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="Refnum")
-    if text.startswith(_LVNET_ENUM_OPEN) and text.endswith("}"):
-        lv = LVType(kind=LVTypeKind.ENUM)
-        _fill_enum_values(lv, text[len(_LVNET_ENUM_OPEN) : -1])
-        return lv
-    if text.startswith(_LVNET_RING_OPEN) and text.endswith("}"):
-        lv = LVType(kind=LVTypeKind.RING)
-        _fill_enum_values(lv, text[len(_LVNET_RING_OPEN) : -1])
-        return lv
-    if text.startswith(_LVNET_CLUSTER_OPEN) and text.endswith("}"):
-        lv = LVType(kind=LVTypeKind.CLUSTER)
-        _fill_cluster_fields(lv, text[len(_LVNET_CLUSTER_OPEN) : -1], types_dict, memo)
-        return lv
-    if text in types_dict:
-        return _reconstruct_named_type(text, types_dict, memo)
-    return LVType(kind=LVTypeKind.CLASS, classname=text)
-
-
-def _pane_lv_type(
-    type_text: str, types_dict: dict[str, ParsedTypeDef], memo: dict[str, LVType]
-) -> LVType | None:
-    """The type of a connector-pane terminal. A Path is attached too, since its
-    default is read as a path and not as a string."""
-    attached = _maybe_attach_lvtype(type_text, types_dict, memo)
-    if attached is None and type_text == "Path":
-        return LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="Path")
-    return attached
-
-
-def _maybe_attach_lvtype(
-    type_text: str, types_dict: dict[str, ParsedTypeDef], memo: dict[str, LVType]
-) -> LVType | None:
-    """Reconstruct a REAL ``LVType`` for one terminal's inline type text
-    ONLY when doing so is self-consistent -- ``_lvnet_type_inline(candidate)``
-    must reproduce ``type_text`` exactly, the very renderer ``render_lvnet``
-    applies to a terminal's type on the way out (so an anonymous cluster
-    reconstructed from its ``Cluster{ f : <type> }`` inline text, carrying
-    its rebuilt field types, is attached and re-renders identically -- the
-    check must mirror THAT renderer, not the lossy ``type_descriptor`` an
-    anonymous cluster would fail). Returns ``None`` (never attach) when the
-    text is a plain scalar/class leaf at the TOP level (the
-    ``LVTypeKind.CLASS`` placeholder's ``type_descriptor()`` renders ``"?"``,
-    which can never equal real text) --
-    the terminal's own already-correct raw text is used instead (see
-    ``netlist._lvnet_type_label``'s ``lv_type is None`` fallback), and no
-    named type is ever lost by skipping this: a top-level leaf never wraps
-    a nested named type (only array/refnum/named-cluster wrappers do, and
-    those DO self-check successfully).
-    """
-    candidate = _reconstruct_type_ref(type_text, types_dict, memo)
-    try:
-        rendered = _lvnet_type_inline(candidate)
-    except Exception:
-        return None
-    if rendered != type_text:
-        return None
-    return candidate
 
 
 # ============================================================
@@ -650,8 +430,7 @@ def _reconstruct_global_variable(
 def _reconstruct_instance(
     item: ParsedNode,
     registry: dict[str, HandleTarget],
-    types_dict: dict[str, ParsedTypeDef],
-    memo: dict[str, LVType],
+    types: TypeTable,
     fresh_uid: _UidSource,
 ) -> NetlistInstance:
     assert item.handle is not None
@@ -692,7 +471,7 @@ def _reconstruct_instance(
     in_rank = 0
     out_rank = 0
     for t in item.terminals:
-        lv_type = _maybe_attach_lvtype(t.type, types_dict, memo)
+        lv_type = types.read(t.type)
         if t.direction == "in":
             if t.driver is not None:
                 net = require_netref(parse_source_token(t.driver, registry))
@@ -755,8 +534,7 @@ def _reconstruct_instance(
 def _reconstruct_constant(
     item: ParsedConstant,
     registry: dict[str, HandleTarget],
-    types_dict: dict[str, ParsedTypeDef],
-    memo: dict[str, LVType],
+    types: TypeTable,
 ) -> NetlistConstant:
     target = registry[item.handle]
     return NetlistConstant(
@@ -766,7 +544,7 @@ def _reconstruct_constant(
         type=item.type,
         value=item.value,
         lvnet_value=item.value,
-        lv_type=_maybe_attach_lvtype(item.type, types_dict, memo),
+        lv_type=types.read(item.type),
     )
 
 
@@ -799,19 +577,19 @@ def _reconstruct_feedback(
 
 
 def _declared_type(
-    text: str | None, types_dict: dict[str, ParsedTypeDef], memo: dict[str, LVType]
+    text: str | None,
+    types: TypeTable,
 ) -> TunnelType:
     """The type a register or tunnel header states (``?`` when it states none)."""
     if text is None:
         return TunnelType()
-    return TunnelType(text, _maybe_attach_lvtype(text, types_dict, memo))
+    return TunnelType(text, types.read(text))
 
 
 def _reconstruct_shift_register(
     sr: ParsedShiftRegister,
     registry: dict[str, HandleTarget],
-    types_dict: dict[str, ParsedTypeDef],
-    memo: dict[str, LVType],
+    types: TypeTable,
 ) -> MuMerge:
     init = (
         _uninitialized_register()
@@ -827,15 +605,14 @@ def _reconstruct_shift_register(
         net=structure_terminal(sr.net),
         init=init,
         recur=recur,
-        tunnel_type=_declared_type(sr.type, types_dict, memo),
+        tunnel_type=_declared_type(sr.type, types),
     )
 
 
 def _reconstruct_tunnel(
     t: ParsedTunnel,
     registry: dict[str, HandleTarget],
-    types_dict: dict[str, ParsedTypeDef],
-    memo: dict[str, LVType],
+    types: TypeTable,
 ) -> EtaMerge:
     mode_text = t.mode
     conditional = False
@@ -857,19 +634,18 @@ def _reconstruct_tunnel(
         conditional=conditional,
         value=value,
         condition=condition,
-        tunnel_type=_declared_type(t.type, types_dict, memo),
+        tunnel_type=_declared_type(t.type, types),
     )
 
 
 def _reconstruct_scope_untyped(
     item: ParsedScope,
     registry: dict[str, HandleTarget],
-    types_dict: dict[str, ParsedTypeDef],
-    memo: dict[str, LVType],
+    types: TypeTable,
     fresh_uid: _UidSource,
 ) -> NetlistScope:
     def body_of(parsed_body: tuple[ParsedBodyItem, ...]) -> list[NetlistItem]:
-        return _reconstruct_items(parsed_body, registry, types_dict, memo, fresh_uid)
+        return _reconstruct_items(parsed_body, registry, types, fresh_uid)
 
     inputs = [structure_input(d, registry) for d in item.inputs]
 
@@ -914,12 +690,10 @@ def _reconstruct_scope_untyped(
             label="", value="", is_default=False, body=body_of(item.body)
         )
         mu_list = [
-            _reconstruct_shift_register(sr, registry, types_dict, memo)
+            _reconstruct_shift_register(sr, registry, types)
             for sr in item.shift_registers
         ]
-        eta_list = [
-            _reconstruct_tunnel(t, registry, types_dict, memo) for t in item.tunnels
-        ]
+        eta_list = [_reconstruct_tunnel(t, registry, types) for t in item.tunnels]
         condition_mode = (
             item.settings.stop
             if isinstance(item.settings, ForLoopSettings | WhileLoopSettings)
@@ -1049,15 +823,12 @@ def _reconstruct_scope_untyped(
 def _reconstruct_scope(
     item: ParsedScope,
     registry: dict[str, HandleTarget],
-    types_dict: dict[str, ParsedTypeDef],
-    memo: dict[str, LVType],
+    types: TypeTable,
     fresh_uid: _UidSource,
 ) -> NetlistScope:
     """The structure ``item`` says, each tunnel typed as its header declares it."""
-    scope = _reconstruct_scope_untyped(item, registry, types_dict, memo, fresh_uid)
-    declared = declared_tunnel_types(
-        item, lambda text: _maybe_attach_lvtype(text, types_dict, memo)
-    )
+    scope = _reconstruct_scope_untyped(item, registry, types, fresh_uid)
+    declared = declared_tunnel_types(item, types.read)
     scope.outputs, scope.inputs = with_declared_types(
         scope.outputs, scope.inputs, declared
     )
@@ -1105,16 +876,13 @@ def _check_terminal_line_order(items: tuple[ParsedBodyItem, ...]) -> None:
 def _reconstruct_items(
     items: tuple[ParsedBodyItem, ...],
     registry: dict[str, HandleTarget],
-    types_dict: dict[str, ParsedTypeDef],
-    memo: dict[str, LVType],
+    types: TypeTable,
     fresh_uid: _UidSource,
 ) -> list[NetlistItem]:
     out: list[NetlistItem] = []
     for item in items:
         if isinstance(item, ParsedNode):
-            out.append(
-                _reconstruct_instance(item, registry, types_dict, memo, fresh_uid)
-            )
+            out.append(_reconstruct_instance(item, registry, types, fresh_uid))
         elif isinstance(item, ParsedLocalVariable):
             out.append(_reconstruct_local_variable(item, registry))
         elif isinstance(item, ParsedVIServerReference):
@@ -1122,11 +890,11 @@ def _reconstruct_items(
         elif isinstance(item, ParsedGlobalVariable):
             out.append(_reconstruct_global_variable(item, registry))
         elif isinstance(item, ParsedConstant):
-            out.append(_reconstruct_constant(item, registry, types_dict, memo))
+            out.append(_reconstruct_constant(item, registry, types))
         elif isinstance(item, ParsedFeedback):
             out.append(_reconstruct_feedback(item, registry))
         elif isinstance(item, ParsedScope):
-            out.append(_reconstruct_scope(item, registry, types_dict, memo, fresh_uid))
+            out.append(_reconstruct_scope(item, registry, types, fresh_uid))
         elif isinstance(item, ParsedIndicatorDrive):
             out.append(
                 NetlistIndicatorDrive(
@@ -1164,11 +932,12 @@ class _UidSource:
 
 
 def _reconstruct_dependency(
-    d: ParsedDependency, types_dict: dict[str, ParsedTypeDef], memo: dict[str, LVType]
+    d: ParsedDependency,
+    types: TypeTable,
 ) -> NetlistDependency:
     interface = []
     for t in d.interface:
-        lv_type = _maybe_attach_lvtype(t.type, types_dict, memo)
+        lv_type = types.read(t.type)
         interface.append(
             ConnectorPaneTerminal(
                 name=t.name,
@@ -1194,8 +963,7 @@ def _reconstruct_dependency(
 
 def _pane_terminal_of_row(
     t: ParsedBoundaryTerminal,
-    types_dict: dict[str, ParsedTypeDef],
-    memo: dict[str, LVType],
+    types: TypeTable,
 ) -> ConnectorPaneTerminal:
     """The connector-pane terminal one ``front-panel :`` row says."""
     requirement = (
@@ -1203,7 +971,7 @@ def _pane_terminal_of_row(
         if t.requirement is None
         else WiringRequirement(t.requirement)
     )
-    lv_type = _pane_lv_type(t.type, types_dict, memo)
+    lv_type = types.read(t.type)
     default_scalar: ScalarValue = None
     if t.default is not None:
         if t.default == _LVNET_DEFAULT_KEYWORD:
@@ -1238,8 +1006,7 @@ def reconstruct_module(parsed: ParsedLvnet) -> NetlistModule:
     from a real ``render_lvnet`` output) -- see the module docstring for
     the handle/net/type re-derivation strategy.
     """
-    types_dict = parsed.types
-    memo: dict[str, LVType] = {}
+    types = TypeTable({k: (v.def_text, v.path) for k, v in parsed.types.items()})
     fresh_uid = _UidSource()
 
     registry: dict[str, HandleTarget] = {}
@@ -1258,13 +1025,13 @@ def reconstruct_module(parsed: ParsedLvnet) -> NetlistModule:
             registry[token + lvnet_id_suffix(terminal.uid)] = target
 
     check_shared_references(parsed, registry)
-    body = _reconstruct_items(parsed.body, registry, types_dict, memo, fresh_uid)
+    body = _reconstruct_items(parsed.body, registry, types, fresh_uid)
     mark_read_outputs(body, referenced_terminals(parsed, registry))
 
     # A boundary line with NO ``@<index>`` is an OFF-PANE front-panel
     # control/indicator: a ``connector_pane.terminals`` entry only (an off-pane
     # indicator something drives also has an indicator drive line).
-    panes = [(t, _pane_terminal_of_row(t, types_dict, memo)) for t in parsed.boundary]
+    panes = [(t, _pane_terminal_of_row(t, types)) for t in parsed.boundary]
 
     def rows_of(
         direction: str, *, on_pane: bool
@@ -1332,7 +1099,7 @@ def reconstruct_module(parsed: ParsedLvnet) -> NetlistModule:
         )
         for _, pane in on_pane_inputs
     ]
-    dependencies = [_reconstruct_dependency(d, types_dict, memo) for d in parsed.uses]
+    dependencies = [_reconstruct_dependency(d, types) for d in parsed.uses]
 
     return NetlistModule(
         vi_name=parsed.vi_name,

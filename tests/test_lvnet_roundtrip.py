@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from lvkit.graph.core import InMemoryVIGraph
+from lvkit.graph.lvnet_named_types import lvnet_ambiguous_named_types
 from lvkit.graph.lvnet_parse import (
     LvnetParseError,
     parse_lvnet,
@@ -35,7 +36,6 @@ from lvkit.graph.netlist_models import (
 )
 from lvkit.graph.render_lvnet import (
     _lvnet_const_value_str,
-    lvnet_ambiguous_named_types,
     lvnet_literal_token,
     render_lvnet,
 )
@@ -241,6 +241,7 @@ def test_control_char_string_constant_round_trips_on_one_physical_line() -> None
         # render_netlist-parity text -- unused by render_lvnet.
         value=f"'{control_char_value}'",
         lvnet_value=escaped,
+        lv_type=LVType(LVTypeKind.PRIMITIVE, underlying_type="String"),
     )
     module = NetlistModule(vi_name="Synthetic.vi", inputs=[], outputs=[], body=[const])
 
@@ -414,5 +415,5 @@ def test_a_typedef_field_named_with_a_semicolon_reads_back() -> None:
         ),
     )
     text = render_lvnet(module, verbose=True)
-    assert '    Cfg = Cluster{ "a ; b" : I32 } ; ./Cfg.ctl' in text
+    assert "    type 'Cfg.ctl' : Cluster{'a ; b' : I32} ; ./Cfg.ctl" in text
     assert render_lvnet(reconstruct_module(parse_lvnet(text)), verbose=True) == text

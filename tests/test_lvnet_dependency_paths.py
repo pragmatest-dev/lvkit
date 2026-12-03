@@ -12,6 +12,7 @@ import pytest
 from lvkit.graph import InMemoryVIGraph, NodeType
 from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import _reconstruct_dependency
+from lvkit.graph.lvnet_type_read import TypeTable
 from lvkit.graph.netlist_build import _build_dependency_manifest
 from lvkit.graph.netlist_models import NetlistDependency
 from lvkit.graph.render_lvnet import render_lvnet_uses
@@ -141,7 +142,7 @@ def test_every_entry_reads_back_to_the_built_model(tmp_path: Path) -> None:
         f"vi X :\n  uses :\n{body}\n  front-panel :\n    pattern : 4815\n"
         "  block-diagram :\n"
     )
-    rebuilt = [_reconstruct_dependency(d, {}, {}) for d in parsed.uses]
+    rebuilt = [_reconstruct_dependency(d, TypeTable()) for d in parsed.uses]
     assert rebuilt == deps
 
 
@@ -159,4 +160,4 @@ def test_a_file_name_holding_parentheses_keeps_its_path(tmp_path: Path) -> None:
             f"vi X :\n  uses :\n{body}\n  front-panel :\n    pattern : 4815\n"
             "  block-diagram :\n"
         )
-        assert [_reconstruct_dependency(d, {}, {}) for d in parsed.uses] == deps
+        assert [_reconstruct_dependency(d, TypeTable()) for d in parsed.uses] == deps

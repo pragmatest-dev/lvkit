@@ -19,6 +19,8 @@ from .lvnet_grammar import (
     _LVNET_TERMINAL_SEP,
     _LVNET_UNWIRED,
     _LVNET_UNWIRED_KEYWORD,
+    _TUNNEL_INPUT_NAME_RE,
+    _TUNNEL_OUTPUT_NAME_RE,
 )
 from .lvnet_scalar import lvnet_literal_token
 from .netlist_models import (
@@ -30,8 +32,10 @@ from .netlist_models import (
     NetRef,
     SequenceLocalDrive,
     SequenceLocalUnreadable,
+    TunnelType,
     WhileLoopSettings,
 )
+from .netref_text import terminal_word_of
 
 SourceText = Callable[[NetRef | DefaultValue], str]
 
@@ -82,9 +86,7 @@ def loop_condition_drives(
     if scope.settings.stop is None:
         return []
     source = (
-        render_source(scope.selector)
-        if scope.selector is not None
-        else _LVNET_UNWIRED
+        render_source(scope.selector) if scope.selector is not None else _LVNET_UNWIRED
     )
     return [(lvnet_loop_net(scope, _LVNET_LOOP_CONDITION_TERMINAL), source)]
 
@@ -131,3 +133,25 @@ def frame_drives(
             )
             lines.append((render_source(merge.net), attribute))
     return lines
+
+
+def structure_tunnel_declarations(
+    scope: NetlistScope,
+) -> list[tuple[str, str, TunnelType]]:
+    """The ``(direction, name, type)`` of each tunnel a structure declares under its
+    header (lvnet §8): its output tunnels, then the input tunnels no frame reads.
+    A loop's output tunnels and shift registers state their type on their own
+    line instead."""
+    declared: dict[tuple[str, str], TunnelType] = {}
+    if scope.kind not in ("for", "while"):
+        for out in scope.outputs:
+            if not isinstance(out, GammaMerge | FrameOutputDrive):
+                continue
+            name = terminal_word_of(out.net)
+            if _TUNNEL_OUTPUT_NAME_RE.match(name):
+                declared.setdefault(("out", name), out.tunnel_type)
+    for entry in scope.inputs:
+        name = terminal_word_of(entry.net)
+        if _TUNNEL_INPUT_NAME_RE.match(name):
+            declared.setdefault(("in", name), entry.tunnel_type)
+    return [(d, n, tt) for (d, n), tt in declared.items()]

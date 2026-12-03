@@ -11,9 +11,9 @@ from lvkit.docs.generate import _index_sections
 from lvkit.docs.page_names import PageName, page_names
 from lvkit.graph import InMemoryVIGraph, NodeType
 from lvkit.graph.dependency_path import DependencyPath
+from lvkit.graph.lvnet_named_types import render_lvnet_named_types
 from lvkit.graph.lvnet_typedef import render_lvnet_typedef
 from lvkit.graph.netlist_build import _build_dependency_manifest
-from lvkit.graph.render_lvnet import render_lvnet_named_types
 from lvkit.graph.typedef import TypedefInfo, TypedefRef
 from lvkit.library_folders import library_location
 from lvkit.models import LVType, LVTypeKind

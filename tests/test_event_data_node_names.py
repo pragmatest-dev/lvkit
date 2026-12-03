@@ -113,8 +113,8 @@ def test_timeout_and_value_change_frames_name_their_fields() -> None:
     assert ["Type", "Time"] in outputs  # Timeout: Source's index is not stored
     assert ["Source", "Type", "Time", "CtlRef", "OldVal", "NewVal"] in outputs
     lvnet = render_lvnet(build_netlist_from_graph(graph, name))
-    assert "out  Type : lveventtype" in lvnet
-    assert "out  NewVal : TF" in lvnet
+    assert "out  Type : TypeDef{'lveventtype.ctl'}" in lvnet
+    assert "out  NewVal : Boolean" in lvnet
     assert "out  1 :" not in lvnet
 
 

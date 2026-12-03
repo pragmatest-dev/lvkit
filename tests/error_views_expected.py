@@ -12,31 +12,31 @@ EXPECTED: dict[str, dict[str, str]] = {
         "lvnet": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in   status    : TF     required @0
-    in   code      : I32    required @1
-    in   source    : String required @2
-    out  error out : Error  recommended @3
+    in   status    : Boolean required @0
+    in   code      : I32     required @1
+    in   source    : String  required @2
+    out  error out : Error   recommended @3
   block-diagram :
     function Bundle/Unbundle_By_Name_112 : Bundle/Unbundle By Name
-      in   input cluster  : Error  = {'status': False, 'code': 0, 'source': ''}
-      in   status         : TF     = status
-      in   code           : I32    = code
-      in   source         : String = source
+      in   input cluster  : Error   = {'status': False, 'code': 0, 'source': ''}
+      in   status         : Boolean = status
+      in   code           : I32     = code
+      in   source         : String  = source
       out  output cluster : Error
     error out = Bundle/Unbundle_By_Name_112::output cluster""",
         "terse": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in   status    : TF     @0
-    in   code      : I32    @1
-    in   source    : String @2
-    out  error out : Error  @3
+    in   status    : Boolean @0
+    in   code      : I32     @1
+    in   source    : String  @2
+    out  error out : Error   @3
   block-diagram :
     function Bundle/Unbundle_By_Name_112 : Bundle/Unbundle By Name
-      in   input cluster  : Error  = {'status': False, 'code': 0, 'source': ''}
-      in   status         : TF     = status
-      in   code           : I32    = code
-      in   source         : String = source
+      in   input cluster  : Error   = {'status': False, 'code': 0, 'source': ''}
+      in   status         : Boolean = status
+      in   code           : I32     = code
+      in   source         : String  = source
       out  output cluster : Error
     error out = Bundle/Unbundle_By_Name_112::output cluster""",
         "describe": r"""# Err.vi
@@ -65,14 +65,14 @@ Bundle/Unbundle By Name""",
         "lvnet": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in   file      : Byte Stream File refnum required @0
-    in   error in  : Error                   recommended @1
-    out  path      : Path                    recommended @2
-    out  error out : Error                   recommended @3
+    in   file      : ByteStreamFileRefnum required @0
+    in   error in  : Error                recommended @1
+    out  path      : Path                 recommended @2
+    out  error out : Error                recommended @3
   block-diagram :
     function Close_File_120 : Close File
-      in   error in  : Error                   = error in
-      in   refnum    : Byte Stream File refnum = file
+      in   error in  : Error                = error in
+      in   refnum    : ByteStreamFileRefnum = file
       out  error out : Error
       out  path      : Path
     path = Close_File_120::path
@@ -80,14 +80,14 @@ Bundle/Unbundle By Name""",
         "terse": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in   file      : Byte Stream File refnum @0
-    in   error in  : Error                   @1
-    out  path      : Path                    @2
-    out  error out : Error                   @3
+    in   file      : ByteStreamFileRefnum @0
+    in   error in  : Error                @1
+    out  path      : Path                 @2
+    out  error out : Error                @3
   block-diagram :
     function Close_File_120 : Close File
-      in   error in  : Error                   = error in
-      in   refnum    : Byte Stream File refnum = file
+      in   error in  : Error                = error in
+      in   refnum    : ByteStreamFileRefnum = file
       out  error out : Error
       out  path      : Path
     path = Close_File_120::path
@@ -115,33 +115,33 @@ Close File [prim 8052]""",
         "lvnet": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in   file      : Byte Stream File refnum required @0
-    in   error in  : Error                   recommended @1
-    out  size      : I64                     recommended @2
-    out  error out : Error                   recommended @3
+    in   file      : ByteStreamFileRefnum required @0
+    in   error in  : Error                recommended @1
+    out  size      : I64                  recommended @2
+    out  error out : Error                recommended @3
   block-diagram :
     function Get_File_Size_122 : Get File Size
-      in   error in        : Error                   = error in
-      in   file            : Byte Stream File refnum = file
+      in   error in        : Error                = error in
+      in   file            : ByteStreamFileRefnum = file
       out  error out       : Error
       out  size (in bytes) : I64
-      out  refnum out      : Byte Stream File refnum
+      out  refnum out      : ByteStreamFileRefnum
     size = Get_File_Size_122::size (in bytes)
     error out = Get_File_Size_122::error out""",
         "terse": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in   file      : Byte Stream File refnum @0
-    in   error in  : Error                   @1
-    out  size      : I64                     @2
-    out  error out : Error                   @3
+    in   file      : ByteStreamFileRefnum @0
+    in   error in  : Error                @1
+    out  size      : I64                  @2
+    out  error out : Error                @3
   block-diagram :
     function Get_File_Size_122 : Get File Size
-      in   error in        : Error                   = error in
-      in   file            : Byte Stream File refnum = file
+      in   error in        : Error                = error in
+      in   file            : ByteStreamFileRefnum = file
       out  error out       : Error
       out  size (in bytes) : I64
-      out  refnum out      : Byte Stream File refnum
+      out  refnum out      : ByteStreamFileRefnum
     size = Get_File_Size_122::size (in bytes)
     error out = Get_File_Size_122::error out""",
         "describe": r"""# Err.vi
@@ -190,9 +190,9 @@ Get File Size [prim 8063]""",
       out  r         : I32
       out  error out : Error
     subVI Clear_Errors_138 : Clear Errors.vi
-      in   specific error code to clear (0: all) : I32   unwired
-      in   error in (no error)     : Error = Step_A_120::error out
-      out  specific error cleared? : TF
+      in   specific error code to clear (0: all) : I32     unwired
+      in   error in (no error)     : Error   = Step_A_120::error out
+      out  specific error cleared? : Boolean
       out  error out               : Error
     subVI Step_B_129 : Step B.vi
       in   x         : I32   = x
@@ -219,9 +219,9 @@ Get File Size [prim 8063]""",
       out  r         : I32
       out  error out : Error
     subVI Clear_Errors_138 : Clear Errors.vi
-      in   specific error code to clear (0: all) : I32   unwired
-      in   error in (no error)     : Error = Step_A_120::error out
-      out  specific error cleared? : TF
+      in   specific error code to clear (0: all) : I32     unwired
+      in   error in (no error)     : Error   = Step_A_120::error out
+      out  specific error cleared? : Boolean
       out  error out               : Error
     subVI Step_B_129 : Step B.vi
       in   x         : I32   = x
@@ -283,9 +283,9 @@ Step B.vi(x, error in) -> r, error out""",
       out  r         : I32
       out  error out : Error
     subVI Clear_Errors_138 : Clear Errors.vi
-      in   specific error code to clear (0: all) : I32   = 7
-      in   error in (no error)     : Error = Step_A_120::error out
-      out  specific error cleared? : TF
+      in   specific error code to clear (0: all) : I32     = 7
+      in   error in (no error)     : Error   = Step_A_120::error out
+      out  specific error cleared? : Boolean
       out  error out               : Error
     subVI Step_B_129 : Step B.vi
       in   x         : I32   = x
@@ -312,9 +312,9 @@ Step B.vi(x, error in) -> r, error out""",
       out  r         : I32
       out  error out : Error
     subVI Clear_Errors_138 : Clear Errors.vi
-      in   specific error code to clear (0: all) : I32   = 7
-      in   error in (no error)     : Error = Step_A_120::error out
-      out  specific error cleared? : TF
+      in   specific error code to clear (0: all) : I32     = 7
+      in   error in (no error)     : Error   = Step_A_120::error out
+      out  specific error cleared? : Boolean
       out  error out               : Error
     subVI Step_B_129 : Step B.vi
       in   x         : I32   = x
@@ -514,11 +514,11 @@ Case Structure (2 frames)
     out  error out : Error recommended @1
   block-diagram :
     subVI Error_Cluster_From_Error_Code_118 : Error Cluster From Error Code.vi
-      in   is warning? (False)      : TF     unwired
-      in   show call chain? (False) : TF     unwired
-      in   error message ("")       : String unwired
-      in   error code (0)           : I32    = code
-      in   error in (no error)      : Error  unwired
+      in   is warning? (False)      : Boolean unwired
+      in   show call chain? (False) : Boolean unwired
+      in   error message ("")       : String  unwired
+      in   error code (0)           : I32     = code
+      in   error in (no error)      : Error   unwired
       out  error out                : Error
     error out = Error_Cluster_From_Error_Code_118::error out""",
         "terse": r"""vi Err.vi :
@@ -530,11 +530,11 @@ Case Structure (2 frames)
     out  error out : Error @1
   block-diagram :
     subVI Error_Cluster_From_Error_Code_118 : Error Cluster From Error Code.vi
-      in   is warning? (False)      : TF     unwired
-      in   show call chain? (False) : TF     unwired
-      in   error message ("")       : String unwired
-      in   error code (0)           : I32    = code
-      in   error in (no error)      : Error  unwired
+      in   is warning? (False)      : Boolean unwired
+      in   show call chain? (False) : Boolean unwired
+      in   error message ("")       : String  unwired
+      in   error code (0)           : I32     = code
+      in   error in (no error)      : Error   unwired
       out  error out                : Error
     error out = Error_Cluster_From_Error_Code_118::error out""",
         "describe": r"""# Err.vi
@@ -567,11 +567,11 @@ Error Cluster From Error Code.vi""",
     out  error out : Error recommended @1
   block-diagram :
     subVI Error_Cluster_From_Error_Code_118 : Error Cluster From Error Code.vi
-      in   is warning? (False)      : TF     = True
-      in   show call chain? (False) : TF     unwired
-      in   error message ("")       : String unwired
-      in   error code (0)           : I32    = code
-      in   error in (no error)      : Error  unwired
+      in   is warning? (False)      : Boolean = True
+      in   show call chain? (False) : Boolean unwired
+      in   error message ("")       : String  unwired
+      in   error code (0)           : I32     = code
+      in   error in (no error)      : Error   unwired
       out  error out                : Error
     error out = Error_Cluster_From_Error_Code_118::error out""",
         "terse": r"""vi Err.vi :
@@ -583,11 +583,11 @@ Error Cluster From Error Code.vi""",
     out  error out : Error @1
   block-diagram :
     subVI Error_Cluster_From_Error_Code_118 : Error Cluster From Error Code.vi
-      in   is warning? (False)      : TF     = True
-      in   show call chain? (False) : TF     unwired
-      in   error message ("")       : String unwired
-      in   error code (0)           : I32    = code
-      in   error in (no error)      : Error  unwired
+      in   is warning? (False)      : Boolean = True
+      in   show call chain? (False) : Boolean unwired
+      in   error message ("")       : String  unwired
+      in   error code (0)           : I32     = code
+      in   error in (no error)      : Error   unwired
       out  error out                : Error
     error out = Error_Cluster_From_Error_Code_118::error out""",
         "describe": r"""# Err.vi
@@ -1217,33 +1217,33 @@ Step C.vi(x, error in) -> r, error out""",
         "lvnet": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in   path      : Path                    required @0
-    in   error in  : Error                   recommended @1
-    out  refnum    : Byte Stream File refnum recommended @2
-    out  error out : Error                   recommended @3
+    in   path      : Path                 required @0
+    in   error in  : Error                recommended @1
+    out  refnum    : ByteStreamFileRefnum recommended @2
+    out  error out : Error                recommended @3
   block-diagram :
     function Open/Create/Replace_File_122 : Open/Create/Replace File
-      in   error in               : Error                   = error in
-      in   file path (use dialog) : Path                    = path
+      in   error in               : Error                = error in
+      in   file path (use dialog) : Path                 = path
       out  error out              : Error
-      out  cancelled              : TF
-      out  refnum out             : Byte Stream File refnum
+      out  cancelled              : Boolean
+      out  refnum out             : ByteStreamFileRefnum
     refnum = Open/Create/Replace_File_122::refnum out
     error out = Open/Create/Replace_File_122::error out""",
         "terse": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in   path      : Path                    @0
-    in   error in  : Error                   @1
-    out  refnum    : Byte Stream File refnum @2
-    out  error out : Error                   @3
+    in   path      : Path                 @0
+    in   error in  : Error                @1
+    out  refnum    : ByteStreamFileRefnum @2
+    out  error out : Error                @3
   block-diagram :
     function Open/Create/Replace_File_122 : Open/Create/Replace File
-      in   error in               : Error                   = error in
-      in   file path (use dialog) : Path                    = path
+      in   error in               : Error                = error in
+      in   file path (use dialog) : Path                 = path
       out  error out              : Error
-      out  cancelled              : TF
-      out  refnum out             : Byte Stream File refnum
+      out  cancelled              : Boolean
+      out  refnum out             : ByteStreamFileRefnum
     refnum = Open/Create/Replace_File_122::refnum out
     error out = Open/Create/Replace_File_122::error out""",
         "describe": r"""# Err.vi
@@ -1271,17 +1271,17 @@ Open/Create/Replace File [prim 8050]""",
     subVI Simple Error Handler.vi ; <vilib>/Utility/error.llb/Simple Error Handler.vi (missing)
   front-panel :
     pattern : 4800
-    in   error in  : Error recommended @0
-    out  failed    : TF    recommended @1
-    out  code      : I32   recommended @2
-    out  error out : Error recommended @3
+    in   error in  : Error   recommended @0
+    out  failed    : Boolean recommended @1
+    out  code      : I32     recommended @2
+    out  error out : Error   recommended @3
   block-diagram :
     subVI Simple_Error_Handler_130 : Simple Error Handler.vi
-      in   error code (no error:0)   : I32    unwired
-      in   error source (" ")        : String unwired ; default " "
-      in   type of dialog (OK msg:1) : I32    unwired ; default 1
-      in   error in (no error)       : Error  = error in
-      out  error?                    : TF
+      in   error code (no error:0)   : I32     unwired
+      in   error source (" ")        : String  unwired ; default " "
+      in   type of dialog (OK msg:1) : I32     unwired ; default 1
+      in   error in (no error)       : Error   = error in
+      out  error?                    : Boolean
       out  code out                  : I32
       out  source out                : String
       out  message                   : String
@@ -1294,17 +1294,17 @@ Open/Create/Replace File [prim 8050]""",
     subVI Simple Error Handler.vi ; <vilib>/Utility/error.llb/Simple Error Handler.vi
   front-panel :
     pattern : 4800
-    in   error in  : Error @0
-    out  failed    : TF    @1
-    out  code      : I32   @2
-    out  error out : Error @3
+    in   error in  : Error   @0
+    out  failed    : Boolean @1
+    out  code      : I32     @2
+    out  error out : Error   @3
   block-diagram :
     subVI Simple_Error_Handler_130 : Simple Error Handler.vi
-      in   error code (no error:0)   : I32    unwired
-      in   error source (" ")        : String unwired ; default " "
-      in   type of dialog (OK msg:1) : I32    unwired ; default 1
-      in   error in (no error)       : Error  = error in
-      out  error?                    : TF
+      in   error code (no error:0)   : I32     unwired
+      in   error source (" ")        : String  unwired ; default " "
+      in   type of dialog (OK msg:1) : I32     unwired ; default 1
+      in   error in (no error)       : Error   = error in
+      out  error?                    : Boolean
       out  code out                  : I32
       out  source out                : String
       out  message                   : String
@@ -1342,8 +1342,8 @@ Simple Error Handler.vi""",
     out  result   : I32   recommended @1
   block-diagram :
     function Bundle/Unbundle_By_Name_106 : Bundle/Unbundle By Name
-      in   input cluster : Error = error in
-      out  status        : TF
+      in   input cluster : Error   = error in
+      out  status        : Boolean
     case Bundle/Unbundle_By_Name_106::status (id 111) :
       out  out0 : I32
       frame "False" :
@@ -1358,8 +1358,8 @@ Simple Error Handler.vi""",
     out  result   : I32   @1
   block-diagram :
     function Bundle/Unbundle_By_Name_106 : Bundle/Unbundle By Name
-      in   input cluster : Error = error in
-      out  status        : TF
+      in   input cluster : Error   = error in
+      out  status        : Boolean
     case Bundle/Unbundle_By_Name_106::status :
       out  out0 : I32
       frame "False" :
@@ -1536,26 +1536,26 @@ Step B.vi(x, error in) -> r, error out""",
         "lvnet": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in   error in : Error recommended @0
-    out  failed   : TF    recommended @1
-    out  code     : I32   recommended @2
+    in   error in : Error   recommended @0
+    out  failed   : Boolean recommended @1
+    out  code     : I32     recommended @2
   block-diagram :
     function Bundle/Unbundle_By_Name_109 : Bundle/Unbundle By Name
-      in   input cluster : Error = error in
-      out  status        : TF
+      in   input cluster : Error   = error in
+      out  status        : Boolean
       out  code          : I32
     failed = Bundle/Unbundle_By_Name_109::status
     code = Bundle/Unbundle_By_Name_109::code""",
         "terse": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in   error in : Error @0
-    out  failed   : TF    @1
-    out  code     : I32   @2
+    in   error in : Error   @0
+    out  failed   : Boolean @1
+    out  code     : I32     @2
   block-diagram :
     function Bundle/Unbundle_By_Name_109 : Bundle/Unbundle By Name
-      in   input cluster : Error = error in
-      out  status        : TF
+      in   input cluster : Error   = error in
+      out  status        : Boolean
       out  code          : I32
     failed = Bundle/Unbundle_By_Name_109::status
     code = Bundle/Unbundle_By_Name_109::code""",

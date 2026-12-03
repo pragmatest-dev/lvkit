@@ -78,8 +78,8 @@ def test_format_lvnet_terse_matches_render_lvnet() -> None:
     result = _run_describe("--format", "lvnet")
     assert result.returncode == 0, result.stderr
     assert result.stdout == expected + "\n"
-    # Terse never inlines dependency interfaces or the types appendix.
-    assert "types :" not in result.stdout
+    # Terse lists the named types its lines use.
+    assert "  types :" in result.stdout
 
 
 @pytest.mark.needs_samples

@@ -7,8 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from lvkit.graph.lvnet_parse import ParsedTypeDef
-from lvkit.graph.lvnet_reconstruct import _scalar_named_type
+from lvkit.graph.lvnet_type_read import TypeTable
 from lvkit.lv_type_codes import (
     BOOLEAN_TYPE_NAMES,
     COMPLEX_TYPE_NAMES,
@@ -35,6 +34,6 @@ def test_a_name_sets_entries_are_in_sorted_order(table: dict[str, str]) -> None:
 
 
 def test_a_boolean_typedef_reads_back_as_boolean() -> None:
-    lv_type = _scalar_named_type("Flag", ParsedTypeDef(def_text="TF"))
+    lv_type = TypeTable({"Flag": ("Boolean", None)}).read("TypeDef{'Flag'}")
     assert lv_type is not None
     assert lv_type.underlying_type == "Boolean"

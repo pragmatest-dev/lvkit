@@ -32,7 +32,7 @@ from tests.structure_diagrams import (
 )
 from tests.test_lvnet_identity import _assert_graph_identity
 
-_UNREADABLE = 'Void (unreadable "its type descriptor could not be read")'
+_UNREADABLE = '?(reason="its type descriptor could not be read")'
 _PROPERTY = "Image Parameters : Image Type"
 
 
@@ -114,11 +114,11 @@ def test_an_unreadable_reason_is_a_quoted_literal_whatever_it_says() -> None:
     reason = 'cut off : here, default "q"'
     text = (
         "vi V.vi :\n  front-panel :\n"
-        f'    in   x : I32 (unreadable "{reason.replace(chr(34), chr(92) + chr(34))}")'
+        f'    in   x : ?(reason="{reason.replace(chr(34), chr(92) + chr(34))}")'
         " default 0 @0\n  block-diagram :\n"
     )
     row = parse_lvnet(text).boundary[0]
     assert row.default == "0"
-    assert row.type.startswith('I32 (unreadable "cut off : here, default ')
+    assert row.type.startswith('?(reason="cut off : here, default ')
     assert row.type.endswith('")')
     assert row.index == 0

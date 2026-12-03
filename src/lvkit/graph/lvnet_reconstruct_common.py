@@ -277,7 +277,7 @@ def require_netref(source: NetRef | DefaultValue) -> NetRef:
 
 
 # ============================================================
-# Types (the reverse of lvnet_type_lossless_def / lvnet_type_ref)
+# Source references
 # ============================================================
 
 

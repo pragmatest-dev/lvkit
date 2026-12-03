@@ -25,14 +25,16 @@ from .lvnet_grammar import (
     _TYPE_KEYWORD,
     _TYPEDEF_KEYWORD,
 )
-from .lvnet_named_types import iter_named_subtypes, lvnet_named_stem
+from .lvnet_named_types import (
+    iter_named_subtypes,
+    named_identity,
+    render_lvnet_named_types,
+)
+from .lvnet_type_write import definition_text, type_text
 from .netlist_models import DependencyKind, NetlistDependency
 from .render_lvnet import (
     lvnet_literal_token,
     lvnet_name_token,
-    lvnet_type_lossless_def,
-    lvnet_type_ref,
-    render_lvnet_named_types,
     render_lvnet_uses,
 )
 from .typedef import (
@@ -63,7 +65,7 @@ def _field_lines(fields: tuple[TypedefField, ...], depth: int) -> list[str]:
         f = w.field
         name = lvnet_name_token(f.name)
         line = f"{_LVNET_INDENT * w.depth}{name}{_LVNET_TYPE_SEP}"
-        line += lvnet_type_ref(f.lv_type)
+        line += type_text(f.lv_type)
         literal = field_default_literal(f, lvnet_literal_token, lvnet_name_token)
         if literal is not None:
             line += f" {_LVNET_DEFAULT_KEYWORD} {literal}"
@@ -74,7 +76,7 @@ def _field_lines(fields: tuple[TypedefField, ...], depth: int) -> list[str]:
 def _named_types(root: LVType) -> dict[str, LVType]:
     """Every NAMED type the control's type reaches, by name, excluding the control
     itself (its definition is the ``type :`` line)."""
-    own = lvnet_named_stem(root)
+    own = named_identity(root)
     seen: dict[str, LVType] = {}
     for name, lv_type in iter_named_subtypes(root):
         if name != own:
@@ -93,7 +95,7 @@ def render_lvnet_typedef(info: TypedefInfo, *, verbose: bool = False) -> str:
     render_lvnet_uses(uses, lines, verbose=verbose)
     lines.append(
         f"{_LVNET_INDENT}{_TYPE_KEYWORD}{_LVNET_TYPE_SEP}"
-        f"{lvnet_type_lossless_def(info.root_type)}"
+        f"{definition_text(info.root_type)}"
     )
     root_default = default_literal(
         info.default,

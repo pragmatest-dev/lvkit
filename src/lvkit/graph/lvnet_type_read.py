@@ -1,0 +1,339 @@
+"""lvnet text as a type (spec §10.2): ``Array{I32, 2}`` back to an ``LVType``.
+
+The reverse of ``lvnet_type_write``: every field the writer writes is filled
+(kind, underlying type, reference kind, class, typedef identity and path, fields,
+items with their numbers, dimensions, element, server class, measure flavor,
+registration rows, Map value, event name, .NET type, unreadable reason). A named
+type is read once from its ``types :`` entry and shared by every use of it.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+
+from ..dotnet_types import DotNetType
+from ..measure_flavors import flavor_of
+from ..models import ClusterField, EnumValue, EventRegRow, LVType, LVTypeKind
+from ..refnum_kinds import (
+    GENERIC_BINARY,
+    GENERIC_TYPE_WORD,
+    KIND_BY_TYPE_WORD,
+    RefnumParts,
+    ServerClass,
+)
+from .lvnet_lex import (
+    find_top_level,
+    read_name,
+    scan_type,
+    split_top_level,
+)
+from .lvnet_quoted import LvnetParseError, unescape_lvnet_string
+from .lvnet_type_write import (
+    ARRAY_WORD,
+    CLASS_WORD,
+    CLUSTER_WORD,
+    ENUM_UNDERLYING_BY_REPRESENTATION,
+    ENUM_WORD,
+    ERROR_WORD,
+    MAP_WORD,
+    MEASURE_WORD,
+    RING_WORD,
+    SET_WORD,
+    TYPEDEF_WORD,
+    UNDERLYING_BY_WORD,
+    UNKNOWN,
+    USER_EVENT_CODE,
+    USER_EVENT_NAME,
+)
+
+_TYPE_QUOTES = "'\""
+_POSITION_LABEL = re.compile(r"^@(\d+)$")
+_EVENT_CODE = re.compile(r"^\?0x([0-9A-Fa-f]{8})$")
+_REASON_PREFIX = "reason="
+_FIXED_POINT_WORD = "FixedPoint"
+_TYPED_SEP = " : "
+
+
+def _measure(flavor: str | None) -> LVType:
+    return LVType(
+        kind=LVTypeKind.PRIMITIVE,
+        underlying_type=MEASURE_WORD,
+        measure_flavor=flavor,
+    )
+
+
+def _primitive(underlying: str) -> LVType:
+    return LVType(kind=LVTypeKind.PRIMITIVE, underlying_type=underlying)
+
+
+def _error_cluster() -> LVType:
+    fields = [
+        ClusterField("status", _primitive("Boolean")),
+        ClusterField("code", _primitive("NumInt32")),
+        ClusterField("source", _primitive("String")),
+    ]
+    return LVType(kind=LVTypeKind.CLUSTER, underlying_type="Cluster", fields=fields)
+
+
+def _split_pair(part: str) -> tuple[str, str] | None:
+    """``(before, after)`` of a part's first top-level `` : ``, None without one."""
+    at = find_top_level(part, _TYPED_SEP, quotes=_TYPE_QUOTES)
+    if at == -1:
+        return None
+    return part[:at].strip(), part[at + len(_TYPED_SEP) :].strip()
+
+
+class TypeTable:
+    """The named types of one lvnet document, and the reader of its types.
+
+    ``entries`` maps a typedef identity to its ``types :`` definition text and
+    the path its entry records."""
+
+    def __init__(self, entries: Mapping[str, tuple[str, str | None]] | None = None):
+        self._entries = dict(entries or {})
+        self._named: dict[str, LVType] = {}
+
+    def read(self, text: str) -> LVType | None:
+        """The type ``text`` writes; None for ``?``."""
+        text = text.strip()
+        end = scan_type(text)
+        if end != len(text):
+            raise LvnetParseError(f"text after a type: {text!r}")
+        return self._read(text)
+
+    def _read(self, text: str) -> LVType | None:
+        if text.startswith("'"):
+            name, _ = read_name(text)
+            return _primitive(name)
+        if text.startswith(UNKNOWN):
+            return self._read_unknown(text)
+        brace = text.find("{")
+        word = text if brace == -1 else text[:brace]
+        parts = [] if brace == -1 else split_top_level(text[brace + 1 : -1], ",")
+        return self._read_word(word, parts, text)
+
+    def _read_unknown(self, text: str) -> LVType | None:
+        if text == UNKNOWN:
+            return None
+        inner = text[len(UNKNOWN) :]
+        if inner.startswith("(" + _REASON_PREFIX) and inner.endswith(")"):
+            reason = unescape_lvnet_string(inner[len(_REASON_PREFIX) + 1 : -1])
+            return LVType(kind=LVTypeKind.PRIMITIVE, unreadable=reason)
+        raise LvnetParseError(f"not a type: {text!r}")
+
+    def _part(self, text: str) -> LVType | None:
+        return self.read(text)
+
+    def _read_word(self, word: str, parts: list[str], text: str) -> LVType | None:
+        if word in UNDERLYING_BY_WORD and not parts:
+            return _primitive(UNDERLYING_BY_WORD[word])
+        if word == MEASURE_WORD:
+            return _measure(parts[0] if parts else None)
+        if word == ERROR_WORD and not parts:
+            return _error_cluster()
+        if word == ARRAY_WORD:
+            return self._read_array(parts, text)
+        if word == CLUSTER_WORD:
+            return self._read_cluster(parts)
+        if word in (ENUM_WORD, RING_WORD):
+            return self._read_items(word == ENUM_WORD, parts)
+        if word == SET_WORD and len(parts) == 1:
+            return LVType(
+                kind=LVTypeKind.PRIMITIVE,
+                underlying_type="Set",
+                element_type=self._part(parts[0]),
+            )
+        if word == MAP_WORD and len(parts) == 2:
+            return LVType(
+                kind=LVTypeKind.PRIMITIVE,
+                underlying_type="Map",
+                element_type=self._part(parts[0]),
+                value_type=self._part(parts[1]),
+            )
+        if word == TYPEDEF_WORD and len(parts) == 1:
+            return self._named_type(read_name(parts[0])[0])
+        if word == CLASS_WORD and len(parts) == 1:
+            return LVType(
+                kind=LVTypeKind.PRIMITIVE,
+                underlying_type="Refnum",
+                ref_type="UDClassInst",
+                classname=read_name(parts[0])[0],
+            )
+        if word == GENERIC_TYPE_WORD:
+            return self._read_generic_refnum(parts)
+        kind = KIND_BY_TYPE_WORD.get(word)
+        if kind is not None:
+            return self._read_refnum(word, parts)
+        flavor = self._measure_flavor(word, parts)
+        if flavor is not None:
+            return _measure(flavor)
+        if word == _FIXED_POINT_WORD:
+            raise LvnetParseError(
+                f"{text!r}: the model keeps no sign, word or integer bits for a "
+                "fixed-point type"
+            )
+        raise LvnetParseError(f"not a type word: {word!r} in {text!r}")
+
+    def _measure_flavor(self, word: str, parts: list[str]) -> str | None:
+        """The flavor a type word and its sample type name (None: not a flavor)."""
+        sample: str | None = None
+        if parts:
+            if len(parts) != 1 or parts[0] not in UNDERLYING_BY_WORD:
+                return None
+            sample = UNDERLYING_BY_WORD[parts[0]]
+        return flavor_of(word, sample)
+
+    def _named_type(self, identity: str) -> LVType:
+        known = self._named.get(identity)
+        if known is not None:
+            return known
+        shell = LVType(kind=LVTypeKind.PRIMITIVE, typedef_name=identity)
+        self._named[identity] = shell
+        entry = self._entries.get(identity)
+        if entry is None:
+            return shell
+        definition, path = entry
+        body = self.read(definition)
+        if body is not None:
+            shell.__dict__.update(body.__dict__)
+        shell.typedef_name = identity
+        shell.typedef_path = path
+        return shell
+
+    def _read_array(self, parts: list[str], text: str) -> LVType:
+        if not 1 <= len(parts) <= 2:
+            raise LvnetParseError(f"an array has an element and dimensions: {text!r}")
+        dims: int | None = 1
+        if len(parts) == 2:
+            dims = None if parts[1] == UNKNOWN else int(parts[1])
+        return LVType(
+            kind=LVTypeKind.ARRAY,
+            underlying_type="Array",
+            element_type=self._part(parts[0]),
+            dimensions=dims,
+        )
+
+    def _read_cluster(self, parts: list[str]) -> LVType:
+        if parts == [UNKNOWN]:
+            fields = None
+        else:
+            fields = [self._read_field(part) for part in parts]
+        return LVType(kind=LVTypeKind.CLUSTER, underlying_type="Cluster", fields=fields)
+
+    def _read_field(self, part: str) -> ClusterField:
+        pair = _split_pair(part)
+        if pair is None:
+            raise LvnetParseError(f"a cluster field is `<name> : <type>`: {part!r}")
+        label, type_text = pair
+        field_type = self._part(type_text)
+        position = _POSITION_LABEL.match(label)
+        if position is not None:
+            return ClusterField(f"field_{position.group(1)}", field_type, False)
+        return ClusterField(read_name(label)[0], field_type)
+
+    def _read_items(self, is_enum: bool, parts: list[str]) -> LVType:
+        kind = LVTypeKind.ENUM if is_enum else LVTypeKind.RING
+        if parts == [UNKNOWN] or not parts:
+            return LVType(kind=kind)
+        rep = parts[0]
+        underlying: str | None
+        if rep == UNKNOWN:
+            underlying = None
+        elif rep.startswith("'"):
+            underlying = read_name(rep)[0]
+        elif is_enum:
+            underlying = ENUM_UNDERLYING_BY_REPRESENTATION.get(rep)
+        else:
+            underlying = UNDERLYING_BY_WORD.get(rep)
+        if rep != UNKNOWN and not underlying:
+            raise LvnetParseError(f"not a representation: {rep!r}")
+        values: dict[str, EnumValue] = {}
+        for position, item in enumerate(parts[1:]):
+            name, end = read_name(item)
+            rest = item[end:]
+            number = int(rest[1:]) if rest.startswith("=") else position
+            values[name] = EnumValue(value=number)
+        return LVType(kind=kind, underlying_type=underlying, values=values or None)
+
+    def _read_generic_refnum(self, parts: list[str]) -> LVType:
+        ref_type = GENERIC_BINARY
+        element = None
+        if parts:
+            pair = _split_pair(parts[0])
+            name_text = pair[0] if pair else parts[0]
+            ref_type = read_name(name_text)[0]
+            element = self._part(pair[1]) if pair else None
+        return LVType(
+            kind=LVTypeKind.PRIMITIVE,
+            underlying_type="Refnum",
+            ref_type=ref_type,
+            element_type=element,
+        )
+
+    def _read_refnum(self, word: str, parts: list[str]) -> LVType:
+        kind = KIND_BY_TYPE_WORD[word]
+        made = LVType(
+            kind=LVTypeKind.PRIMITIVE, underlying_type="Refnum", ref_type=kind.binary
+        )
+        if not parts:
+            return made
+        first = parts[0]
+        if kind.parts == RefnumParts.CLASS:
+            pair = _split_pair(first)
+            server_text = pair[0] if pair else first
+            if server_text != UNKNOWN:
+                try:
+                    made.server_class = ServerClass(server_text)
+                except ValueError:
+                    raise LvnetParseError(
+                        f"not a VI Server class this reads: {server_text!r}"
+                    ) from None
+            if pair:
+                made.element_type = self._part(pair[1])
+        elif kind.parts == RefnumParts.DOTNET and first.startswith("'"):
+            made.dotnet_type = DotNetType.from_qualified(read_name(first)[0])
+        elif kind.parts == RefnumParts.EVENT_NAME:
+            pair = _split_pair(first)
+            if pair is not None and pair[0].startswith("'"):
+                made.user_event_name = read_name(pair[0])[0]
+                made.element_type = self._part(pair[1])
+            else:
+                made.element_type = self._part(first)
+        elif kind.parts == RefnumParts.EVENT_ROWS:
+            rows = tuple(self._read_row(part) for part in parts)
+            made.event_rows = rows
+            if len(rows) == 1:
+                made.element_type = rows[0].type
+        else:
+            made.element_type = self._part(first)
+        return made
+
+    def _read_row(self, part: str) -> EventRegRow:
+        pair = _split_pair(part)
+        if pair is None:
+            raise LvnetParseError(
+                f"a registration row is `<row> <event> : <type>`: {part!r}"
+            )
+        head, type_text = pair
+        if head.startswith("'"):
+            name, end = read_name(head)
+            event = head[end:].strip()
+            row_name: str | None = name
+        else:
+            label, _, event = head.partition(" ")
+            if not _POSITION_LABEL.match(label):
+                raise LvnetParseError(f"not a registration row: {part!r}")
+            row_name = None
+        return EventRegRow(row_name, self._event_code(event), self._part(type_text))
+
+    @staticmethod
+    def _event_code(text: str) -> int | None:
+        if text == UNKNOWN:
+            return None
+        if text.startswith("'") and read_name(text)[0] == USER_EVENT_NAME:
+            return USER_EVENT_CODE
+        coded = _EVENT_CODE.match(text)
+        if coded is None:
+            raise LvnetParseError(f"not an event: {text!r}")
+        return int(coded.group(1), 16)

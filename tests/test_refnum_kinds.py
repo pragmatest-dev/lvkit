@@ -6,13 +6,12 @@ from __future__ import annotations
 
 import pytest
 
-from lvkit.graph.lvnet_reconstruct import _reconstruct_type_ref
-from lvkit.graph.render_lvnet import _lvnet_type_inline, lvnet_type_ref
-from lvkit.models import LVType, LVTypeKind
+from lvkit.graph.lvnet_type_read import TypeTable
+from lvkit.graph.lvnet_type_write import type_text
+from lvkit.models import EventRegRow, LVType, LVTypeKind
 from lvkit.refnum_kinds import (
     REFNUM_KINDS,
     ServerClass,
-    parse_refnum_kind,
     refnum_kind_words,
 )
 
@@ -33,6 +32,13 @@ def _refnum(
         element_type=element,
         classname=classname,
         user_event_name=event_name,
+        # An Event Registration lists its events as rows; the parser sets the
+        # element only as the one row's type.
+        event_rows=(
+            (EventRegRow(None, 1, element),)
+            if ref_type == "EventReg" and element is not None
+            else None
+        ),
     )
 
 
@@ -69,14 +75,38 @@ _KIND_WORDS = {
 }
 
 
+_TYPE_WORDS = {
+    "Occurrence": "OccurrenceRefnum",
+    "Menu": "MenuRefnum",
+    "DataSocket": "DataSocketRefnum",
+    "ByteStream": "ByteStreamFileRefnum",
+    "DataLog": "DataLogFileRefnum",
+    "TCPNetConn": "TCPNetworkConnectionRefnum",
+    "UDPNetConn": "UDPNetworkConnectionRefnum",
+    "IrdaNetConn": "IrDANetworkConnectionRefnum",
+    "BluetoothCon": "BluetoothNetworkConnectionRefnum",
+    "DotNet": "NETRefnum",
+    "AutoRef": "AutomationRefnum",
+    "Callback": "EventCallbackRefnum",
+    "Imaq": "IMAQSessionRefnum",
+    "TDMSFile": "TDMSFileRefnum",
+    "Queue": "QueueRefnum",
+    "NotifierRef": "NotifierRefnum",
+    "DataValueRef": "DataValueRefnum",
+    "UserEvent": "UserEventRefnum",
+    "EventReg": "EventRegistrationRefnum",
+    "VisaRef": "VISAResourceNameRefnum",
+    "IVIRef": "IVIRefnum",
+}
+
+
 @pytest.mark.parametrize("binary", sorted(_KIND_WORDS))
 def test_each_kind_prints_its_words_in_every_type_view(binary: str) -> None:
     lv_type = _refnum(binary)
     expected = _KIND_WORDS[binary]
     assert lv_type.type_descriptor() == expected
     assert lv_type.type_descriptor(expand_named=False) == expected
-    assert _lvnet_type_inline(lv_type) == expected
-    assert lvnet_type_ref(lv_type) == expected
+    assert type_text(lv_type) == _TYPE_WORDS[binary]
 
 
 def test_the_table_lists_exactly_the_kinds_these_tests_name() -> None:
@@ -93,15 +123,16 @@ def test_a_generic_vi_server_reference_names_its_class() -> None:
     for server_class, expected in cases:
         lv_type = _refnum("LVObjCtl", server_class=server_class)
         assert lv_type.type_descriptor() == expected
-        assert _lvnet_type_inline(lv_type) == expected
-        assert lvnet_type_ref(lv_type) == expected
+        assert (
+            type_text(lv_type)
+            == f"VIServerRefnum{{{server_class.value if server_class else '?'}}}"
+        )
 
 
 def test_a_refnum_carries_its_type_in_braces() -> None:
     queue = _refnum("Queue", element=_dbl())
     assert queue.type_descriptor() == "Queue refnum{DBL}"
-    assert _lvnet_type_inline(queue) == "Queue refnum{DBL}"
-    assert lvnet_type_ref(queue) == "Queue refnum{ DBL }"
+    assert type_text(queue) == "QueueRefnum{DBL}"
     notifier = _refnum("NotifierRef", element=_string())
     assert notifier.type_descriptor() == "Notifier refnum{String}"
 
@@ -109,21 +140,20 @@ def test_a_refnum_carries_its_type_in_braces() -> None:
 def test_a_user_event_keeps_its_event_name() -> None:
     event = _refnum("UserEvent", element=_dbl(), event_name="stopped")
     assert event.type_descriptor() == "User Event refnum{stopped: DBL}"
-    assert _lvnet_type_inline(event) == "User Event refnum{stopped : DBL}"
+    assert type_text(event) == "UserEventRefnum{'stopped' : DBL}"
 
 
 def test_a_generic_reference_prints_bare_refnum() -> None:
     for ref_type in ("Generic", None):
         lv_type = _refnum(ref_type)
         assert lv_type.type_descriptor() == "refnum"
-        assert _lvnet_type_inline(lv_type) == "refnum"
-        assert lvnet_type_ref(lv_type) == "refnum"
+        assert type_text(lv_type) == "Refnum"
 
 
 def test_a_class_reference_prints_its_class_name_alone() -> None:
     lv_type = _refnum("UDClassInst", classname="Lib.lvlib:Cls.lvclass")
     assert lv_type.type_descriptor() == "Lib.lvlib:Cls.lvclass"
-    assert _lvnet_type_inline(lv_type) == "Lib.lvlib:Cls.lvclass"
+    assert type_text(lv_type) == "Class{'Lib.lvlib:Cls.lvclass'}"
 
 
 def test_a_kind_with_no_ni_name_prints_its_binary_name() -> None:
@@ -141,25 +171,26 @@ def test_every_row_reads_back_to_the_same_type(
 ) -> None:
     for element in (None, _dbl()):
         original = _refnum(binary, server_class=server_class, element=element)
-        text = _lvnet_type_inline(original)
-        rebuilt = _reconstruct_type_ref(text, {}, {})
+        text = type_text(original)
+        rebuilt = TypeTable().read(text)
+        assert rebuilt is not None
         assert rebuilt.ref_type == binary
         assert rebuilt.server_class == server_class
         assert (rebuilt.element_type is not None) == (element is not None)
-        assert lvnet_type_ref(rebuilt) == lvnet_type_ref(original)
+        assert type_text(rebuilt) == text
         assert refnum_kind_words(
             rebuilt.ref_type, rebuilt.server_class
         ) == refnum_kind_words(binary, server_class)
 
 
-def test_unknown_kind_words_read_back_unchanged() -> None:
-    assert parse_refnum_kind("Mystery Thing") == ("Mystery Thing", None)
-    rebuilt = _reconstruct_type_ref("Mystery Thing refnum{DBL}", {}, {})
-    assert rebuilt.ref_type == "Mystery Thing"
-    assert lvnet_type_ref(rebuilt) == "Mystery Thing refnum{ DBL }"
-    bare = _reconstruct_type_ref("Mystery Thing refnum", {}, {})
-    assert bare.ref_type == "Mystery Thing"
-    assert _lvnet_type_inline(bare) == "Mystery Thing refnum"
+def test_an_unknown_kind_reads_back_unchanged() -> None:
+    mystery = _refnum("Mystery Thing", element=_dbl())
+    assert type_text(mystery) == "Refnum{'Mystery Thing' : DBL}"
+    rebuilt = TypeTable().read(type_text(mystery))
+    assert rebuilt is not None and rebuilt.ref_type == "Mystery Thing"
+    bare = _refnum("Mystery Thing")
+    assert type_text(bare) == "Refnum{'Mystery Thing'}"
+    assert TypeTable().read(type_text(bare)) == bare
 
 
 def test_the_machine_kind_stays_the_binary_name() -> None:

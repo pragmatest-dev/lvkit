@@ -106,7 +106,7 @@ def test_an_enum_u8_terminal_keeps_its_enum_type_over_the_declared_u8(
     views = _views(tmp_path, ENUM_U8, U8)
     assert views.diagram.splitlines()[:2] == [
         "    property-node Property_Node_60 : Task",
-        "      out  NumChans : enum{}",
+        "      out  NumChans : Enum{?}",
     ]
     out = next(i for i in views.json["body"] if i["uid"] == "60")["outputs"][0]
     assert out["lv_type"]["underlying_type"] == "UnitUInt8"

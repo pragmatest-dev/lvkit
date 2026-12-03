@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from ..models import ClusterField, EnumValue, LVType
-from .lvnet_named_types import lvnet_named_stem
+from .lvnet_named_types import named_identity
 from .netlist_models import (
     BoundaryOutput,
     ConnectorPaneTerminal,
@@ -145,6 +145,7 @@ FIELD_RULES: dict[_Key, FieldRule] = {
             (NetlistBoundaryInput, "type_descriptor"),
             (TunnelType, "label"),
             (NetlistConstant, "terse_type"),
+            (NetlistConstant, "type"),
         ],
     ),
     **_rules(
@@ -234,23 +235,6 @@ FIELD_RULES: dict[_Key, FieldRule] = {
     **_rules(
         _KL,
         "§10.2",
-        "the reader does not rebuild the structured type",
-        [
-            (NetlistBoundaryInput, "lv_type"),
-            (NetlistConstant, "lv_type"),
-        ],
-        phase="D",
-        tiny=[
-            (ConnectorPaneTerminal, "lv_type"),
-            (BoundaryOutput, "lv_type"),
-            (NetlistOutput, "lv_type"),
-            (NetlistTerminalBinding, "lv_type"),
-            (TunnelType, "lv_type"),
-        ],
-    ),
-    **_rules(
-        _KL,
-        "§10.2",
         "a type reads back different from the one written",
         [
             (LVType, "kind"),
@@ -264,20 +248,22 @@ FIELD_RULES: dict[_Key, FieldRule] = {
             (LVType, "dimensions"),
             (LVType, "element_type"),
             (LVType, "server_class"),
-            (LVType, "measure_flavor"),
             (LVType, "event_rows"),
             (LVType, "value_type"),
-            (ClusterField, "labelled"),
             (ClusterField, "name"),
+            (NetlistOutput, "lv_type"),
+            (NetlistTerminalBinding, "lv_type"),
         ],
         phase="D",
     ),
     **_rules(
         _KL,
         "§10.2",
-        "a reference's tag and a ring's disabled items are not in the text",
+        "a reference's tag, a ring's disabled items and the .NET type of a type "
+        "that is neither a .NET reference nor an array are not in the text",
         [
             (LVType, "refnum_tag"),
+            (LVType, "dotnet_type"),
             (EnumValue, "disabled"),
         ],
         phase="D",
@@ -428,7 +414,7 @@ def compare_models(
     not carried or derived is not compared.
 
     A type whose name is in ``ambiguous_named_types`` (the names
-    ``render_lvnet.lvnet_ambiguous_named_types`` finds in ``original``: one name
+    ``lvnet_named_types.lvnet_ambiguous_named_types`` finds in ``original``: one name
     carrying more than one structure, which the one-entry-per-name ``types :``
     footnote cannot hold, spec §10.2 "A known lossy corner") is compared by name
     alone."""
@@ -459,6 +445,16 @@ def _note(
     found.append(FieldMismatch(path, owner, field, detail, _short(a), _short(b)))
 
 
+def _in_text_order(owner: type, field: str, value: object) -> object:
+    """A node's terminals in the order the text lists them (``pane_rank``); the
+    model lists them by stored index, which the text does not carry, so the two
+    lists are paired in text order."""
+    if owner is NetlistInstance and field in ("inputs", "outputs"):
+        assert isinstance(value, list)
+        return sorted(value, key=lambda terminal: terminal.pane_rank)
+    return value
+
+
 def _walk(
     a: object,
     b: object,
@@ -473,10 +469,10 @@ def _walk(
         return
     if isinstance(a, LVType):
         assert isinstance(b, LVType)
-        name = lvnet_named_stem(a)
+        name = named_identity(a)
         if name is not None and name in ambiguous:
-            if lvnet_named_stem(b) != name:
-                _note(found, path, owner, field, "value", name, lvnet_named_stem(b))
+            if named_identity(b) != name:
+                _note(found, path, owner, field, "value", name, named_identity(b))
             return
     if dataclasses.is_dataclass(a) and not isinstance(a, type):
         cls = type(a)
@@ -485,8 +481,8 @@ def _walk(
             if rule is not None and rule.kind is not FieldKind.KNOWN_LOSS:
                 continue
             _walk(
-                getattr(a, f.name),
-                getattr(b, f.name),
+                _in_text_order(cls, f.name, getattr(a, f.name)),
+                _in_text_order(cls, f.name, getattr(b, f.name)),
                 f"{path}.{f.name}",
                 cls,
                 f.name,

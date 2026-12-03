@@ -13,11 +13,9 @@ string literal (``lvnet_literal_token``), written and read back one way.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from functools import partial
 
-from ..library_folders import library_location
 from ..models import (
     DisableStructureKind,
     LVType,
@@ -26,7 +24,6 @@ from ..models import (
     _is_error_cluster,
 )
 from ..num_format import format_numeric_const
-from ..refnum_kinds import REFNUM_WORD, refnum_head, refnum_kind_words
 from ..vi_files import strip_vi_extension
 from .interface_order import WiringRequirement
 from .lvnet_drives import (
@@ -37,6 +34,7 @@ from .lvnet_drives import (
     loop_condition_drives,
     loop_count_drives,
     structure_input_drives,
+    structure_tunnel_declarations,
 )
 from .lvnet_grammar import (
     _BLOCK_DIAGRAM_HEADER_LINE,
@@ -45,7 +43,6 @@ from .lvnet_grammar import (
     _LVNET_BLOCK_OPEN,
     _LVNET_CAPTION_HIDDEN_KEYWORD,
     _LVNET_CAPTION_KEYWORD,
-    _LVNET_CLUSTER_OPEN,
     _LVNET_DEFAULT_CONSTRUCTOR_SUFFIX,
     _LVNET_DEFAULT_KEYWORD,
     _LVNET_DEP_FOUND_OPEN,
@@ -56,7 +53,6 @@ from .lvnet_grammar import (
     _LVNET_DEP_QUALIFIED_CAP,
     _LVNET_DISABLE_KEYWORD,
     _LVNET_DRIVER_OP,
-    _LVNET_ENUM_OPEN,
     _LVNET_ID_SUFFIX_RE,
     _LVNET_INDENT,
     _LVNET_INPLACE_SCOPE_KEYWORD,
@@ -71,7 +67,6 @@ from .lvnet_grammar import (
     _LVNET_REFERENCE_TARGET_WORDS,
     _LVNET_RESERVED_CONTROL_NAMES,
     _LVNET_RESERVED_CONTROL_PREFIXES,
-    _LVNET_RING_OPEN,
     _LVNET_SCOPE_ID_PREFIX,
     _LVNET_SCRIPT_KINDS,
     _LVNET_STARTS_ENABLE_WORDS,
@@ -80,19 +75,15 @@ from .lvnet_grammar import (
     _LVNET_TERMINAL_SEP,
     _LVNET_TYPE_CAP,
     _LVNET_TYPE_SEP,
-    _LVNET_TYPEDEF_NAV_PREFIX,
     _LVNET_UNREADABLE_MARK,
     _LVNET_UNWIRED_KEYWORD,
-    _TUNNEL_INPUT_NAME_RE,
-    _TUNNEL_OUTPUT_NAME_RE,
-    _TYPES_HEADER_LINE,
     _USES_HEADER_LINE,
     _lvnet_tunnel_mode_word,
     lvnet_id_suffix,
     lvnet_net_separator,
     lvnet_type_specialization_line,
 )
-from .lvnet_named_types import iter_named_subtypes, lvnet_named_stem
+from .lvnet_named_types import collect_named_types, render_lvnet_named_types
 from .lvnet_object_values import (
     class_object_text,
     error_cluster_text,
@@ -105,6 +96,7 @@ from .lvnet_scalar import (
     string_text_of_literal,
 )
 from .lvnet_settings import ends_in_settings_group, lvnet_settings_group
+from .lvnet_type_write import type_text
 from .models import Constant
 from .netlist_models import (
     BoundaryOutput,
@@ -114,8 +106,6 @@ from .netlist_models import (
     DefaultValue,
     EtaMerge,
     FeedbackRef,
-    FrameOutputDrive,
-    GammaMerge,
     InPlaceBorderDrive,
     MuMerge,
     NetlistConstant,
@@ -128,7 +118,6 @@ from .netlist_models import (
     NetlistItem,
     NetlistModule,
     NetlistScope,
-    NetlistTerminalBinding,
     NetRef,
     NodeTerminal,
     ReferenceTarget,
@@ -143,7 +132,6 @@ from .netref_text import (
     node_terminal_name,
     ref_node,
     structure_terminal_text,
-    terminal_word_of,
 )
 from .selector_text import quote_selector_value
 from .typed_default import is_empty_default
@@ -267,410 +255,6 @@ def lvnet_unwired_trailing(dv: DefaultValue) -> str:
         f"{_LVNET_UNWIRED_KEYWORD}{_LVNET_ANNOTATION_SEP}"
         f"{_LVNET_DEFAULT_KEYWORD} {dv.literal}"
     )
-
-
-def _lvnet_type_label(type_str: str, lv_type: LVType | None) -> str:
-    """The type label for a terminal line (§3/§10): a NAMED
-    enum/ring/cluster/typedef renders its bare name alone (``lveventtype``,
-    ``LVPoint32TypeDef``) -- its full structure lives ONCE in the ``types :``
-    footnote; an ANONYMOUS composite (no name to fall back on) renders its
-    full structural form INLINE via the capital lossless grammar
-    (``Cluster{ f : <type> }`` / ``enum{m = 2}``), so its field/member
-    TYPES -- and any named type reachable only through one of its fields --
-    are text-recoverable (closing the §10 anonymous-cluster gap). Recurses
-    into containers (an array's element, a parametrized refnum's element),
-    so ``[NamedThing]`` / ``refnum{NamedThing}`` collapse the same way one
-    level down, and ``[cluster{a, b}]`` expands its element. See
-    ``_lvnet_type_inline`` for the exact leaf/structural split.
-
-    Falls back to the already-flattened ``type_str`` untouched when
-    ``lv_type`` isn't available (``render_lvnet`` only ever consumes
-    ``build_netlist_from_graph``'s output, which always sets it, so this is
-    a defensive fallback, never an expected path) -- and NEVER guesses a
-    name from the string alone (the no-string-matching law).
-    """
-    if lv_type is None:
-        return type_str
-    return _lvnet_type_inline(lv_type)
-
-
-# ============================================================
-# §10 lossless ``types :`` footnotes (verbose-only) -- the type-REHYDRATION
-# counterpart to ``_lvnet_type_label``'s by-name terse/verbose-inline label.
-# A NAMED enum/ring/cluster/typedef always renders by bare name inline
-# (above); its FULL structure -- enum ordinals, cluster field TYPES (not
-# just names), a refnum's inner type -- lives ONCE, here, in a bottom
-# appendix. A scalar ``.ctl`` typedef gets an entry too (``IEColor = U32``);
-# an unwrapped primitive and class IDENTITIES never do: a primitive has no
-# structure beyond its own faithful token, and a class is identified by
-# ``classname``, never ``typedef_name`` -- see ``lvnet_named_stem``
-# (``lvnet_named_types.py``), the single source of truth for what counts as
-# "named".
-# ============================================================
-
-
-def _dotnet_array_type(lv_type: LVType) -> str | None:
-    """An array of .NET objects names its .NET type (its element type is the
-    generic refnum); ``None`` for every other type."""
-    if lv_type.kind == LVTypeKind.ARRAY and lv_type.dotnet_type is not None:
-        return lv_type.type_descriptor(expand_named=False)
-    return None
-
-    if lv_type.kind == LVTypeKind.ARRAY and lv_type.dotnet_type is not None:
-        return lv_type.type_descriptor(expand_named=False)
-    return None
-
-
-def lvnet_type_ref(lv_type: LVType | None) -> str:
-    """One type REFERENCE inside the §10 lossless grammar -- a cluster
-    field's type, an array's element, a refnum's inner type: a NAMED type
-    renders BY NAME alone (its own definition lives in its own ``types :``
-    entry -- never re-inlined here, so every footnote stays FLAT, one entry
-    per name, and a cyclic/self-referential named type can't recurse
-    forever); an ANONYMOUS composite renders its own full structural
-    definition recursively (``lvnet_type_lossless_def`` -- nothing else
-    faithful to show, mirroring ``type_descriptor``'s own "anonymous still
-    expands" rule); ``None`` (no type resolved) is the honest ``"?"``.
-    """
-    if lv_type is None:
-        return "?"
-    if (dotnet_array := _dotnet_array_type(lv_type)) is not None:
-        return dotnet_array
-    name = lvnet_named_stem(lv_type)
-    if name is not None:
-        return name
-    return lvnet_type_lossless_def(lv_type)
-
-
-def lvnet_type_lossless_def(lv_type: LVType) -> str:
-    """The FULL lossless structural definition (§10's ``types :`` footnote
-    grammar) for one ``LVType`` -- the type-REHYDRATION form, distinct from
-    ``type_descriptor()`` (terse-faithful but intentionally lossy: no field
-    types, no enum ordinals). Used both as a NAMED type's own top-level
-    footnote entry (called directly on that type -- it never re-collapses
-    to its own bare name) and, via ``lvnet_type_ref``, recursively for an
-    ANONYMOUS nested composite.
-
-    - enum/ring: ``enum{m0, m1, ...}`` / ``ring{m0 = 2, m1 = 3, ...}``, items
-      in item order (``LVType.item_labels``), values listed only when they are
-      not 0, 1, 2, ....
-    - cluster/typedef_ref: ``Cluster{ f0 : <type-ref>, f1 : <type-ref>, ... }``
-      -- each field's own faithful type via ``lvnet_type_ref`` (by name if
-      named, structural if anonymous, a scalar token otherwise).
-    - array: ``[<type-ref>]``, nested once per ``dimensions``.
-    - refnum: a class refnum shows its class name verbatim; a parametrized
-      refnum shows ``<kind words> refnum{ <type-ref> }``; otherwise
-      ``<kind words> refnum`` / ``"refnum"`` (the words come from
-      ``refnum_kinds``).
-    - any other primitive: its own faithful scalar token
-      (``type_descriptor``'s scalar path -- unaffected by ``expand_named``).
-    - class identity: its ``classname`` verbatim.
-
-    Never fabricates: a cluster/typedef_ref with no ``fields`` loaded (e.g.
-    an unresolved ``TYPEDEF_REF`` placeholder) or an enum/ring with no
-    ``values`` loaded renders the honest ``Cluster{ ? }`` / ``enum{?}``
-    rather than guessing a member/field list.
-    """
-    if lv_type.kind in (LVTypeKind.ENUM, LVTypeKind.RING):
-        is_enum = lv_type.kind == LVTypeKind.ENUM
-        open_token = _LVNET_ENUM_OPEN if is_enum else _LVNET_RING_OPEN
-        if not lv_type.values:
-            return f"{open_token}?}}"
-        return f"{open_token}{', '.join(lv_type.item_labels(lvnet_name_token))}}}"
-    if lv_type.kind in (LVTypeKind.CLUSTER, LVTypeKind.TYPEDEF_REF):
-        if not lv_type.fields:
-            return f"{_LVNET_CLUSTER_OPEN} ? }}"
-        body = ", ".join(
-            f"{lvnet_name_token(f.name)}{_LVNET_TYPE_SEP}{lvnet_type_ref(f.type)}"
-            for f in lv_type.fields
-        )
-        return f"{_LVNET_CLUSTER_OPEN} {body} }}"
-    if lv_type.kind == LVTypeKind.ARRAY:
-        dims = lv_type.dimensions or 1
-        inner = lvnet_type_ref(lv_type.element_type) if lv_type.element_type else "?"
-        return "[" * dims + inner + "]" * dims
-    if lv_type.kind == LVTypeKind.PRIMITIVE:
-        if lv_type.underlying_type == "Refnum":
-            if lv_type.classname:
-                return lv_type.classname
-            head = refnum_head(lv_type.ref_type, lv_type.server_class)
-            if head != REFNUM_WORD and lv_type.element_type is not None:
-                return (
-                    f"{head}{{ "
-                    f"{_lvnet_event_name_prefix(lv_type)}"
-                    f"{lvnet_type_ref(lv_type.element_type)} }}"
-                )
-            return head
-        if lv_type.is_named_scalar():
-            return lv_type.scalar_descriptor()
-        return lv_type.type_descriptor(expand_named=False)
-    if lv_type.kind == LVTypeKind.CLASS:
-        return lv_type.classname or "?"
-    return "?"
-
-
-def _lvnet_event_name_prefix(lv_type: LVType) -> str:
-    """A User Event refnum's ``<name-token> : `` lead (the event name, quoted
-    per the name-safety rule); empty when the refnum carries no event name."""
-    if not lv_type.user_event_name:
-        return ""
-    return f"{lvnet_name_token(lv_type.user_event_name)}{_LVNET_TYPE_SEP}"
-
-
-def _lvnet_type_inline(lv_type: LVType) -> str:
-    """The TOP-LEVEL inline type label for a terminal (§3): identical to
-    ``type_descriptor(expand_named=False)`` for everything it already renders
-    losslessly -- a NAMED type (bare name), an error cluster (``"Error"``), a
-    scalar, and an array/refnum WRAPPER around any of those (so the ubiquitous
-    ``[NamedThing]`` / ``Queue refnum{Error}`` labels stay byte-unchanged) --
-    EXCEPT a genuinely ANONYMOUS, non-error cluster/enum/ring, whose field/
-    member TYPES ``type_descriptor`` drops (rendering names only): those expand
-    INLINE in the capital lossless grammar (``Cluster{ f : <ref> }`` /
-    ``enum{m = 2}``).
-
-    An anonymous cluster's FIELDS render via ``lvnet_type_ref`` (a named field by
-    name, an anonymous field structurally, a nested error cluster EXPANDED),
-    matching how a NAMED cluster's own footnote renders its fields. A
-    refnum/array WRAPPER's element instead recurses through ``_lvnet_type_inline``
-    (still the top-level context, so a ``refnum{Error}`` element stays
-    ``"Error"``).
-    """
-    if (dotnet_array := _dotnet_array_type(lv_type)) is not None:
-        return dotnet_array
-    if lv_type.kind == LVTypeKind.ARRAY and lv_type.element_type is not None:
-        dims = lv_type.dimensions or 1
-        return "[" * dims + _lvnet_type_inline(lv_type.element_type) + "]" * dims
-    if (
-        lv_type.kind == LVTypeKind.PRIMITIVE
-        and lv_type.underlying_type == "Refnum"
-        and lv_type.classname is None
-        and refnum_kind_words(lv_type.ref_type, lv_type.server_class) is not None
-        and lv_type.element_type is not None
-    ):
-        return (
-            f"{refnum_head(lv_type.ref_type, lv_type.server_class)}"
-            f"{{{_lvnet_event_name_prefix(lv_type)}"
-            f"{_lvnet_type_inline(lv_type.element_type)}}}"
-        )
-    if lvnet_named_stem(lv_type) is not None:
-        return lv_type.type_descriptor(expand_named=False)
-    if lv_type.kind in (LVTypeKind.ENUM, LVTypeKind.RING) and lv_type.values:
-        return lvnet_type_lossless_def(lv_type)
-    if (
-        lv_type.kind in (LVTypeKind.CLUSTER, LVTypeKind.TYPEDEF_REF)
-        and lv_type.fields
-        and not _is_error_cluster(lv_type)
-    ):
-        body = ", ".join(
-            f"{lvnet_name_token(f.name)}{_LVNET_TYPE_SEP}{lvnet_type_ref(f.type)}"
-            for f in lv_type.fields
-        )
-        return f"{_LVNET_CLUSTER_OPEN} {body} }}"
-    return lv_type.type_descriptor(expand_named=False)
-
-
-def _iter_lv_types_in_items(items: list[NetlistItem]) -> Iterator[LVType]:
-    """Every structured ``LVType`` reachable from a body item's own
-    terminals -- an INSTANCE's input/output terminal types (``NetlistScope``
-    recurses into its frames'/loop's own body). A ``NetlistFeedback``/
-    ``NetlistConstant`` carries no structured ``LVType`` (only an already-
-    flattened label string), so neither yields anything here -- matching
-    the ``types :`` footnote's documented scope (boundary, body terminals,
-    dependency interfaces; never a constant's own type or a case/loop
-    merge's synthesized type), apart from the types a structure's header,
-    registers and tunnels declare."""
-    for item in items:
-        if isinstance(item, NetlistInstance):
-            for b in item.inputs:
-                if b.lv_type is not None:
-                    yield b.lv_type
-            for o in item.outputs:
-                if o.lv_type is not None:
-                    yield o.lv_type
-        elif isinstance(item, NetlistScope):
-            # Every scope kind's contents live in ``frames`` -- a loop's
-            # single implicit body is ``frames[0].body`` (the
-            # same convention in every reader), a case/sequence/disabled/event
-            # scope has one frame per branch/event.
-            for frame in item.frames:
-                yield from _iter_lv_types_in_items(frame.body)
-            # The types the structure's header, its registers and its tunnels state.
-            for _, _, declared in structure_tunnel_declarations(item):
-                if declared.lv_type is not None:
-                    yield declared.lv_type
-            for out in item.outputs:
-                if isinstance(out, EtaMerge | MuMerge) and (
-                    out.tunnel_type.lv_type is not None
-                ):
-                    yield out.tunnel_type.lv_type
-
-
-# The node kinds that write no ``in``/``out`` terminal lines (a variable's write is
-# ``write = <source>``).
-_LVNET_NO_TERMINAL_LINE_KINDS = frozenset(
-    {
-        NetlistInstanceKind.LOCAL_VARIABLE,
-        NetlistInstanceKind.GLOBAL_VARIABLE,
-        NetlistInstanceKind.VI_SERVER_REFERENCE,
-    }
-)
-
-
-def _carries_value(binding: NetlistTerminalBinding, handles: _LvnetHandles) -> bool:
-    """Whether an input line carries a value: a literal wired to it, or the note
-    of an unwired input (``unwired ; default <value>``)."""
-    net = binding.net
-    if net is None:
-        return binding.default is not None and (
-            lvnet_unwired_trailing(binding.default) != _LVNET_UNWIRED_KEYWORD
-        )
-    if isinstance(
-        net,
-        NodeTerminal | UnresolvedRef | ControlRef | StructureTerminal | FeedbackRef,
-    ):
-        return False
-    if net.constant_uid in handles.by_uid:
-        return False
-    text = lvnet_net_separator(net.value_text)
-    return _LVNET_STRUCTURE_NET_TEXT_RE.match(text) is None
-
-
-def _spelled_named_types(lv_type: LVType, label: str) -> Iterator[LVType]:
-    """The named types of ``lv_type`` whose name the line's own type text ``label``
-    spells (a typedef of a bare scalar is written by its scalar, so it is not one)."""
-    for name, named in iter_named_subtypes(lv_type):
-        if name in label:
-            yield named
-
-
-def _iter_value_line_types(
-    items: list[NetlistItem], handles: _LvnetHandles
-) -> Iterator[LVType]:
-    """The named types spelled on every line of the body that carries a value: a
-    ``constant`` line and an input with a literal or a note."""
-    for item in items:
-        if isinstance(item, NetlistInstance):
-            if item.kind in _LVNET_NO_TERMINAL_LINE_KINDS:
-                continue
-            for b in item.inputs:
-                if b.lv_type is not None and _carries_value(b, handles):
-                    yield from _spelled_named_types(
-                        b.lv_type, _lvnet_type_label(b.type, b.lv_type)
-                    )
-        elif isinstance(item, NetlistConstant):
-            if item.lv_type is not None:
-                yield from _spelled_named_types(
-                    item.lv_type, item.terse_type or item.type
-                )
-        elif isinstance(item, NetlistScope):
-            for frame in item.frames:
-                yield from _iter_value_line_types(frame.body, handles)
-
-
-def _collect_lvnet_named_types(
-    module: NetlistModule, handles: _LvnetHandles | None = None
-) -> dict[str, LVType]:
-    """Every NAMED type (§10) reachable ANYWHERE in ``module`` -- the
-    connector pane (covers both boundary in/out, positionally), every
-    ``uses :`` ``subVI`` dependency's own inline interface, and every
-    instance's own terminals throughout the body (recursing structures) --
-    keyed by stripped display name (first-seen ``LVType`` wins on a name
-    collision; the same typedef has the same structure everywhere it's
-    referenced, so this never actually loses information in practice),
-    sorted for a deterministic render/collection order.
-    """
-    seen: dict[str, LVType] = {}
-    sources: list[LVType] = []
-    if handles is None:
-        sources = [
-            t.lv_type for t in module.connector_pane.terminals if t.lv_type is not None
-        ]
-        for dep in module.dependencies:
-            sources.extend(t.lv_type for t in dep.interface if t.lv_type is not None)
-        sources.extend(_iter_lv_types_in_items(module.body))
-    else:
-        sources.extend(_iter_value_line_types(module.body, handles))
-    for lv_type in sources:
-        for name, t in iter_named_subtypes(lv_type, claimed=seen):
-            seen.setdefault(name, t)
-    return dict(sorted(seen.items()))
-
-
-def _typedef_nav(typedef_path: str) -> str:
-    """A typedef's recorded path as the ``types :`` footnote shows it: its
-    library path when it was recorded from an installation folder
-    (``<vilib>/...``), else ``./`` and the path as recorded."""
-    library = library_location(None, (), typedef_path)
-    if library is not None:
-        return "/".join(library)
-    return _LVNET_TYPEDEF_NAV_PREFIX + typedef_path
-
-
-def render_lvnet_named_types(named: dict[str, LVType], lines: list[str]) -> None:
-    """The §10.2 ``types :`` footnote for ``named`` (name -> type): one
-    ``<Name> = <lossless-def>[ ; ./path]`` line per entry, in the given order.
-    Appends nothing (no empty header) when ``named`` is empty. Shared by a VI's
-    footnote and a ``.ctl`` typedef document's, so an entry has one spelling."""
-    if not named:
-        return
-    lines.append(_TYPES_HEADER_LINE)
-    for name, lv_type in named.items():
-        body = lvnet_type_lossless_def(lv_type)
-        path = (
-            f"{_LVNET_ANNOTATION_SEP}{_typedef_nav(lv_type.typedef_path)}"
-            if lv_type.typedef_path
-            else ""
-        )
-        lines.append(f"    {name}{_LVNET_DRIVER_OP}{body}{path}")
-
-
-def _render_lvnet_types(
-    module: NetlistModule, lines: list[str], handles: _LvnetHandles | None = None
-) -> None:
-    """Render the §10 ``types :`` footnote section (verbose-only, a bottom
-    appendix -- LAYOUT PROVISIONAL like ``uses :``, its own small function,
-    trivial to move once the maintainer settles final placement): one
-    ``<Name> = <lossless-def>[ ; ./path]`` line per NAMED type reachable
-    anywhere in the module, sorted by name. Omitted entirely (no lines
-    appended) when the VI has no named types -- never an empty header. No
-    leading blank-line separator (Phase 2 dropped those everywhere -- every
-    section is self-delimiting by its own header line + indent, never a
-    blank line, so the parser never has to special-case skipping one).
-    """
-    render_lvnet_named_types(_collect_lvnet_named_types(module, handles), lines)
-
-
-def lvnet_ambiguous_named_types(module: NetlistModule) -> frozenset[str]:
-    """Every §10 NAMED type name that resolves to MORE THAN ONE DISTINCT
-    structure somewhere in ``module`` -- the SAME nominal typedef (e.g. a
-    User Event's Variant-typed data field) genuinely carrying a different
-    concrete structure at different call sites, observed on a real corpus
-    VI (``WaveGen.vi``'s ``Event Data.ctl``, whose ``Value`` field resolves
-    to ``Gen Action`` at one occurrence and ``Gen Params`` at another).
-
-    The ``types :`` footnote emits exactly ONE entry per name (§10's "flat, one
-    entry per name" rule -- see ``_collect_lvnet_named_types``, which keeps the
-    first-seen occurrence), so for one of these names that single entry cannot be
-    faithful to every occurrence. ``compare_models`` takes this set and compares
-    such a name by name alone (spec §10.2, "A known lossy corner").
-    """
-    seen_defs: dict[str, str] = {}
-    ambiguous: set[str] = set()
-    sources: list[LVType] = [
-        t.lv_type for t in module.connector_pane.terminals if t.lv_type is not None
-    ]
-    for dep in module.dependencies:
-        sources.extend(t.lv_type for t in dep.interface if t.lv_type is not None)
-    sources.extend(_iter_lv_types_in_items(module.body))
-    for lv_type in sources:
-        for name, t in iter_named_subtypes(lv_type):
-            def_text = lvnet_type_lossless_def(t)
-            prior = seen_defs.get(name)
-            if prior is None:
-                seen_defs[name] = def_text
-            elif prior != def_text:
-                ambiguous.add(name)
-    return frozenset(ambiguous)
 
 
 def _lvnet_handle_base(name: str) -> str:
@@ -861,9 +445,7 @@ def _render_lvnet_source(source: NetRef | DefaultValue, handles: _LvnetHandles) 
             )
             return lvnet_control_name_token(source.name) + lvnet_id_suffix(uid)
         case StructureTerminal():
-            return structure_terminal_text(
-                source, handles.names, _LVNET_TERMINAL_SEP
-            )
+            return structure_terminal_text(source, handles.names, _LVNET_TERMINAL_SEP)
         case FeedbackRef():
             return feedback_ref_text(source, handles.names)
         case ConstantRef():
@@ -990,12 +572,12 @@ def _render_lvnet_instance(
         else:
             assert b.default is not None
             trailing = lvnet_unwired_trailing(b.default)
-        type_label = _lvnet_type_label(b.type, b.lv_type)
+        type_label = type_text(b.lv_type)
         entries.append(_TermLine("in ", b.terminal, type_label, trailing))
     for o in sorted(instance.outputs, key=lambda o: o.pane_rank):
         if is_dead_slot(o.type, o.read):
             continue
-        type_label = _lvnet_type_label(o.type, o.lv_type)
+        type_label = type_text(o.lv_type)
         entries.append(_TermLine("out", node_terminal_name(o.net), type_label, None))
     lines.extend(_render_term_group(entries, indent + _LVNET_INDENT))
 
@@ -1168,10 +750,9 @@ def _render_lvnet_constant(
     (lvnet-escaped, md §2.2/§10.3) rather than ``const.value`` (the
     ``netlist_to_dict``-parity text, unescaped)."""
     handle = handles.by_uid[const.uid]
-    type_label = const.type
+    type_label = type_text(const.lv_type)
     value = const.lvnet_value
     if not handles.show_ids:
-        type_label = const.terse_type or const.type
         if const.default_type is not None:
             value = f"{const.default_type}{_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX}"
     lines.append(
@@ -1337,34 +918,12 @@ def _render_lvnet_case_scope(
 
 def _tunnel_type_label(tunnel_type: TunnelType) -> str:
     """The type a tunnel is declared with, as a terminal line writes it."""
-    return _lvnet_type_label(tunnel_type.label, tunnel_type.lv_type)
+    return type_text(tunnel_type.lv_type)
 
 
 def _tunnel_type_clause(tunnel_type: TunnelType) -> str:
     """`` : <Type>``, the type a register or tunnel header states."""
     return f"{_LVNET_TYPE_SEP}{_tunnel_type_label(tunnel_type)}"
-
-
-def structure_tunnel_declarations(
-    scope: NetlistScope,
-) -> list[tuple[str, str, TunnelType]]:
-    """The ``(direction, name, type)`` of each tunnel a structure declares under its
-    header (lvnet §8): its output tunnels, then the input tunnels no frame reads.
-    A loop's output tunnels and shift registers state their type on their own
-    line instead."""
-    declared: dict[tuple[str, str], TunnelType] = {}
-    if scope.kind not in ("for", "while"):
-        for out in scope.outputs:
-            if not isinstance(out, GammaMerge | FrameOutputDrive):
-                continue
-            name = terminal_word_of(out.net)
-            if _TUNNEL_OUTPUT_NAME_RE.match(name):
-                declared.setdefault(("out", name), out.tunnel_type)
-    for entry in scope.inputs:
-        name = terminal_word_of(entry.net)
-        if _TUNNEL_INPUT_NAME_RE.match(name):
-            declared.setdefault(("in", name), entry.tunnel_type)
-    return [(d, n, tt) for (d, n), tt in declared.items()]
 
 
 def _render_tunnel_declarations(
@@ -1929,7 +1488,7 @@ def _render_lvnet_front_panel(
         return _TermLine(
             keyword,
             name,
-            _lvnet_type_label(pane.type, pane.lv_type),
+            type_text(pane.lv_type),
             _lvnet_boundary_trailing(pane, verbose=verbose),
             control=True,
             uid=_shared_terminal_uid(
@@ -1993,7 +1552,7 @@ def _render_lvnet_dependency_interface(
         _TermLine(
             "in " if t.direction == "input" else "out",
             t.name,
-            _lvnet_type_label(t.type, t.lv_type),
+            type_text(t.lv_type),
             None,
         )
         for t in interface
@@ -2160,6 +1719,6 @@ def render_lvnet(
                 _lvnet_indicator_drive_line(o, body_indent, handles, verbose=verbose)
             )
 
-    _render_lvnet_types(module, lines, None if verbose else handles)
+    render_lvnet_named_types(collect_named_types(module, verbose=verbose), lines)
 
     return "\n".join(lines)

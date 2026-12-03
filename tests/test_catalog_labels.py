@@ -37,11 +37,11 @@ def test_a_label_with_default_parentheticals_and_an_enum_default(
     lvnet quotes the one that holds ``, ``."""
     views = _views(tmp_path, 1165, [(8, STR), (9, I32), (10, BOOL), (11, STR)], STR)
     assert views.diagram.splitlines()[1:] == [
-        "      in   error in (no error) : String unwired",
-        '      in   "byte order (0:big-endian, network order)" : I32    unwired',
-        "      in   data includes array or string size? (T) : TF     "
+        "      in   error in (no error) : String  unwired",
+        '      in   "byte order (0:big-endian, network order)" : I32     unwired',
+        "      in   data includes array or string size? (T) : Boolean "
         "unwired ; default True",
-        "      in   binary string       : String unwired",
+        "      in   binary string       : String  unwired",
         "      out  error out           : String",
     ]
     assert [t["name"] for t in views.json["components"][0]["inputs"]] == [

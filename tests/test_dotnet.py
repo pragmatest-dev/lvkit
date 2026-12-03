@@ -21,10 +21,10 @@ from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.describe import describe_vi
 from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
+from lvkit.graph.lvnet_type_write import type_text
 from lvkit.graph.models import PrimitiveNode, VINode
 from lvkit.graph.netlist import NetlistModule, build_netlist_from_graph, render_lvnet
 from lvkit.graph.netlist_json import netlist_to_dict
-from lvkit.graph.render_lvnet import lvnet_type_ref
 from lvkit.load_mode import LoadMode
 from lvkit.models import LVType, LVTypeKind, Terminal
 from lvkit.parser import vi as vi_parser
@@ -158,9 +158,7 @@ def test_records_follow_alignment_and_version_layout(
     version: LinkTableVersion, lead: int
 ) -> None:
     dnva = build_dnva_record(offset=lead, version=version)
-    dnda = build_dnda_record(
-        offset=lead + len(dnva), node_uids=[7, 8], version=version
-    )
+    dnda = build_dnda_record(offset=lead + len(dnva), node_uids=[7, 8], version=version)
     data = b"\x00" * lead + dnva + dnda
     table = decode_dotnet_assemblies(data, version)
     assert table.failures == []
@@ -327,9 +325,9 @@ def test_a_dotnet_array_terminal_reads_like_a_dotnet_refnum(tmp_path: Path) -> N
     text = render_lvnet(build_netlist_from_graph(graph, vi), display_name="DotNet.vi")
     assert (
         "    function Call_Library_10 : Call Library\n"
-        "      in   error info : .NET refnum{MccDaq.ErrorInfo} unwired\n"
-        "      out  inventory  : .NET refnum{MccDaq.DaqDeviceDescriptor[]}\n"
-        "      out  counts     : [I32]"
+        f"      in   error info : NETRefnum{{'{ERROR_INFO_TYPE}'}} unwired\n"
+        f"      out  inventory  : NETRefnum{{'{INVENTORY_TYPE}'}}\n"
+        "      out  counts     : Array{I32}"
     ) in text
 
 
@@ -484,7 +482,6 @@ def test_lvnet_lists_the_assembly_under_uses_and_round_trips(
         assert f"    assembly {MCCDAQ_ASSEMBLY}\n" in text
         parsed = parse_lvnet(text)
         assert any(d.kind == "assembly" for d in parsed.uses)
-    assert "MccDaq.ErrorInfo" in text
     rebuilt: NetlistModule = reconstruct_module(parse_lvnet(text))
     assert render_lvnet(rebuilt, display_name="SV Sample.vi", verbose=True) == text
     assert_lossless(module, rebuilt, "SV Sample.vi")
@@ -604,4 +601,4 @@ def test_dotnet_type_names_only_an_array_in_lvnet() -> None:
         underlying_type="EnumU16",
         dotnet_type="MccDaq.DaqDeviceInterface, MccDaq",
     )
-    assert lvnet_type_ref(dotnet_enum) == lvnet_type_ref(plain_enum)
+    assert type_text(dotnet_enum) == type_text(plain_enum)
