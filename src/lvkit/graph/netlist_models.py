@@ -932,8 +932,10 @@ class ConnectorPaneTerminal:
     # replacement for the old ``is_required: bool`` (kept below as a derived
     # property so existing bool consumers keep working unchanged).
     wiring_requirement: WiringRequirement
-    default: ScalarValue  # terminal default value, None when it has none
-    # The default equals the data type's default: lvnet does not write it (§3).
+    # The saved default value; None when it has none, when it equals the data
+    # type's default (``default_is_type_default``: not written) or when lvkit does
+    # not read it.
+    default: ScalarValue
     default_is_type_default: bool = False
     # Mirrors ``NetlistTerminalBinding.lv_type`` -- see there.
     lv_type: LVType | None = None

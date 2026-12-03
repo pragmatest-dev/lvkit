@@ -161,7 +161,7 @@ from .render_lvnet import (
 )
 from .saved_copy_dependencies import copy_type_specializations, saved_copy_calls
 from .shift_registers import pair_by_position
-from .type_default_value import holds_default_value, terminal_holds_default
+from .type_default_value import holds_default_value
 from .unwired_default import instance_default, pane_default
 
 if TYPE_CHECKING:
@@ -336,8 +336,8 @@ def _pane_terminal(
         direction=direction,
         index=None if off_pane else t.index,
         wiring_requirement=requirement_state(t, direction),
-        default=pane_default(t),
-        default_is_type_default=terminal_holds_default(t),
+        default=None if t.default_is_type_default else pane_default(t),
+        default_is_type_default=t.default_is_type_default,
         lv_type=t.lv_type,
         caption=caption,
         caption_visible=caption_visible,

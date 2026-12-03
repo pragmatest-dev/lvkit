@@ -1947,7 +1947,7 @@ def _lvnet_boundary_trailing(
             parts.append(_LVNET_STARTS_ENABLE_WORDS[pane.enable_state])
         if pane.mechanical_action in _LVNET_MECH_ACTION_WORDS:
             parts.append(_LVNET_MECH_ACTION_WORDS[pane.mechanical_action])
-        if pane.default is not None and not pane.default_is_type_default:
+        if pane.default is not None:
             parts.append(
                 f"{_LVNET_DEFAULT_KEYWORD} "
                 f"{lvnet_value_token(pane.default, pane.lv_type)}"

@@ -732,6 +732,10 @@ class ParsedFPControl:
     # class instance: a class's private data is decoded once the class is loaded,
     # which happens after this parse (see ``graph.core._enrich_type``).
     default_raw: bytes | None = None
+    # Whether the bytes ``default_value`` is read from equal the default of
+    # ``lv_type`` (the bytes it saves when no ``DefaultData`` is written): decided
+    # here once, by bytes, for every view. False when the default is not read.
+    default_is_type_default: bool = False
     # A developer-set CAPTION (partID 82, see extract_caption) -- a display-
     # only alias, distinct from `name` (the LABEL, partID 16). Most controls
     # have none: a caption is something a developer sets deliberately, for a

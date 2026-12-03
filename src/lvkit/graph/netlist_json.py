@@ -547,6 +547,7 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
                     "index": p.index,
                     "required": p.is_required,
                     "default": p.default,
+                    "default_is_type_default": p.default_is_type_default,
                     "caption": p.caption,
                     "caption_visible": p.caption_visible,
                     "starts_hidden": p.starts_hidden,

@@ -928,6 +928,7 @@ def test_non_verbose_output_omits_all_new_verbose_fields():
         "index": 0,
         "required": True,
         "default": None,
+        "default_is_type_default": False,
         "caption": None,
         "caption_visible": False,
         "starts_hidden": False,

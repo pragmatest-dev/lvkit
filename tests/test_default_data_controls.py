@@ -7,11 +7,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.diff import diff_uid
+from lvkit.graph.netlist import build_netlist_from_graph
+from lvkit.graph.netlist_json import netlist_to_dict
 from tests.structure_diagrams import Views, root_diagram, srn
 from tests.test_default_data_values import (
     ARRAY,
     BOOL,
+    ENUM,
+    REFNUM_CLUSTER,
     _data,
     _front_panel,
     _generate,
@@ -67,7 +72,9 @@ def test_a_control_with_no_default_takes_it_from_the_default_data(
     assert from_fill.terse == from_default_data.terse
     assert from_fill.lvnet == from_default_data.lvnet
     assert {**from_fill.json, "vi": ""} == {**from_default_data.json, "vi": ""}
-    assert from_fill.json["connector_pane"]["terminals"][0]["default"] == "[]"
+    # JSON: a default equal to the type's is null, with the field true
+    terminal = from_fill.json["connector_pane"]["terminals"][0]
+    assert (terminal["default"], terminal["default_is_type_default"]) == (None, True)
     # a default equal to the type's is not written
     assert "    in   indices : [I32] @0" in from_fill.lvnet.splitlines()
     assert "    in   indices : [I32] @0" in from_fill.terse.splitlines()
@@ -96,8 +103,13 @@ def test_a_control_of_a_vi_saved_before_8_6_takes_no_default_from_the_default_da
     saved_8_6 = _control_vi(tmp_path / "v86", offset, slots, version=(8, 6))
     saved_9_0 = _control_vi(tmp_path / "v90", offset, slots, version=(9, 0))
     assert "  indices: [I32]" in saved_8_5.describe.splitlines()
-    assert saved_8_5.json["connector_pane"]["terminals"][0]["default"] is None
-    assert saved_8_6.json["connector_pane"]["terminals"][0]["default"] == "[]"
+    unread = saved_8_5.json["connector_pane"]["terminals"][0]
+    assert (unread["default"], unread["default_is_type_default"]) == (None, False)
+    type_default = saved_8_6.json["connector_pane"]["terminals"][0]
+    assert (type_default["default"], type_default["default_is_type_default"]) == (
+        None,
+        True,
+    )
     # describe writes no default equal to the type's
     assert "  indices: [I32]" in saved_8_6.describe.splitlines()
     assert saved_8_6.describe == saved_9_0.describe
@@ -119,7 +131,8 @@ def test_an_indicator_with_no_heap_default_holds_its_types_default(
     assert bare.describe == saved.describe
     assert bare.lvnet == saved.lvnet
     assert {**bare.json, "vi": ""} == {**saved.json, "vi": ""}
-    assert bare.json["connector_pane"]["terminals"][0]["default"] == "[]"
+    terminal = bare.json["connector_pane"]["terminals"][0]
+    assert (terminal["default"], terminal["default_is_type_default"]) == (None, True)
     assert "    in   indices : [I32] @0" in bare.lvnet.splitlines()
 
 
@@ -157,7 +170,8 @@ def test_a_boolean_with_no_saved_default_reads_false_in_every_view(
 ) -> None:
     bare = _flag_vi(tmp_path / "bare", "", (10, 0))
     assert "  flag: TF" in bare.describe.splitlines()
-    assert bare.json["connector_pane"]["terminals"][0]["default"] is False
+    terminal = bare.json["connector_pane"]["terminals"][0]
+    assert (terminal["default"], terminal["default_is_type_default"]) == (None, True)
     # lvnet writes no default equal to the data type's default
     assert "    in   flag : TF @0" in bare.lvnet.splitlines()
     assert "    in   flag : TF @0" in bare.terse.splitlines()
@@ -196,3 +210,84 @@ def test_a_boolean_of_a_vi_saved_before_8_6_with_no_default_stays_unknown(
     )
     assert old.json["connector_pane"]["terminals"][0]["default"] is None
     assert "  flag: TF = " not in old.describe
+
+
+def _typed_vi(
+    folder: Path, type_id: int, ddo_class: str, version: tuple[int, int] | None
+) -> Views:
+    """A VI with one control ``value`` of ``type_id`` that saves no default."""
+    folder.mkdir()
+    fp = _front_panel(
+        _indicator(30, "value", type_id, ddo_class, "", indicator=False), {0: 30}
+    )
+    xml = root_diagram(
+        [],
+        [
+            srn(
+                800,
+                [
+                    '<SL__arrayElement class="fPTerm" uid="5030">'
+                    '<dco uid="30"/></SL__arrayElement>'
+                ],
+            )
+        ],
+        [],
+    )
+    return _load(folder, xml, [("slot", None)], fp, version)
+
+
+def test_a_cluster_of_refnums_with_no_saved_default_has_none_in_every_view(
+    tmp_path: Path,
+) -> None:
+    """A reference is never saved, so a cluster holding two has no literal value:
+    describe and lvnet write no default and JSON is null with the field false."""
+    views = _typed_vi(tmp_path / "refs", REFNUM_CLUSTER, "stdClust", (10, 0))
+    assert not any(
+        " = " in line for line in views.describe.splitlines() if "value" in line
+    )
+    assert "default" not in views.lvnet
+    assert "default" not in views.terse
+    terminal = views.json["connector_pane"]["terminals"][0]
+    assert (terminal["default"], terminal["default_is_type_default"]) == (None, False)
+
+
+def test_an_enum_at_its_first_item_with_no_saved_default_holds_the_type_default(
+    tmp_path: Path,
+) -> None:
+    views = _typed_vi(tmp_path / "enum", ENUM, "stdEnum", (10, 0))
+    assert "default" not in views.lvnet
+    assert "default" not in views.terse
+    assert "  value: enum{first, second}" in views.describe.splitlines()
+    terminal = views.json["connector_pane"]["terminals"][0]
+    assert (terminal["default"], terminal["default_is_type_default"]) == (None, True)
+
+
+def test_a_vi_with_no_data_space_does_not_claim_the_type_default(
+    tmp_path: Path,
+) -> None:
+    """With no main XML the VI's version is not known, so a control with no saved
+    default holds an unknown default: JSON is null with the field false."""
+    tmp_path.mkdir(exist_ok=True)
+    fp = _front_panel(
+        _indicator(30, "flag", BOOL, "stdBool", "", indicator=False), {0: 30}
+    )
+    xml = root_diagram(
+        [],
+        [
+            srn(
+                800,
+                [
+                    '<SL__arrayElement class="fPTerm" uid="5030">'
+                    '<dco uid="30"/></SL__arrayElement>'
+                ],
+            )
+        ],
+        [],
+    )
+    (tmp_path / "T_BDHb.xml").write_text(xml, encoding="utf-8")
+    (tmp_path / "T_FPHb.xml").write_text(fp, encoding="utf-8")
+    graph = InMemoryVIGraph()
+    graph.load_vi(tmp_path / "T_BDHb.xml")
+    module = build_netlist_from_graph(graph, graph.list_vis()[0])
+    terminal = netlist_to_dict(module, verbose=True)["connector_pane"]["terminals"][0]
+    assert (terminal["default"], terminal["default_is_type_default"]) == (None, False)

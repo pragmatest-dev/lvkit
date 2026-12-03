@@ -24,7 +24,6 @@ from typing import TYPE_CHECKING, Protocol
 
 from lvkit.conversion_gap import ConversionGap
 from lvkit.graph.models import Constant
-from lvkit.graph.type_default_value import terminal_holds_default
 from lvkit.lv_type_codes import is_variant_type_name
 from lvkit.models import LVType, LVTypeKind, Terminal
 
@@ -142,7 +141,7 @@ def _saved_composite_default(
         or control.default_structured is None
         or control.unwritable is not None
         or holds_class(lv_type)
-        or terminal_holds_default(control)
+        or control.default_is_type_default
     ):
         return None
     constant = Constant(

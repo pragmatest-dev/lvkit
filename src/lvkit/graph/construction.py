@@ -613,6 +613,9 @@ class ConstructionMixin:
                 control_type=ctrl.control_type if ctrl else None,
                 default_value=default_value,
                 default_structured=default_structured,
+                default_is_type_default=(
+                    ctrl.default_is_type_default if ctrl else False
+                ),
                 unwritable=ctrl.unwritable if ctrl else None,
                 enum_values=ctrl.enum_values if ctrl else [],
                 undecoded_strings=ctrl.undecoded_strings if ctrl else 0,
@@ -1397,6 +1400,7 @@ class ConstructionMixin:
             control_type=ctrl.control_type,
             default_value=default_value,
             default_structured=default_structured,
+            default_is_type_default=ctrl.default_is_type_default,
             unwritable=ctrl.unwritable,
             enum_values=ctrl.enum_values,
             undecoded_strings=ctrl.undecoded_strings,

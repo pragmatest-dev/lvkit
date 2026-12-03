@@ -76,6 +76,7 @@ from .constants import (
 from .data_fill import (
     DefaultDataSpace,
     read_default_data_space,
+    type_default_bytes,
     unsaved_control_default,
 )
 from .expression_text import resolve_expression_texts
@@ -557,10 +558,10 @@ def _parse_dataspace(
     ``tdOffset`` (a TM80 client index) to its absolute DataFill TypeID (see
     _apply_selector_tables)."""
     if main_xml_path is None:
-        return [], DefaultDataSpace()
+        return [], DefaultDataSpace(controls_hold_value=False)
     main_xml = Path(main_xml_path)
     if not main_xml.exists():
-        return [], DefaultDataSpace()
+        return [], DefaultDataSpace(controls_hold_value=False)
     root = parsed_xml(main_xml)
     return parse_selector_tables(root), read_default_data_space(root)
 
@@ -741,6 +742,8 @@ def _parse_front_panel(
         default_value = None
         field_defaults = None
         default_raw: bytes | None = None
+        # The bytes the control's default is read from, whichever way it is saved.
+        default_bytes: bytes | None = None
         default_elem = fpdco.find("DefaultData")
         if default_elem is not None and default_elem.text:
             # Strip only the wrapping quotes — NOT clean_labview_string, which
@@ -759,6 +762,7 @@ def _parse_front_panel(
             default_value, field_defaults = _decode_default_data(
                 raw_data, control_type, lv_type
             )
+            default_bytes = decode_xml_entities_to_bytes(raw_data)
         else:
             # No heap value: the default is the type's (a VI from LabVIEW 10.0
             # on stores only a default that differs), or is in the VI's default
@@ -766,6 +770,7 @@ def _parse_front_panel(
             stored_bytes = unsaved_control_default(
                 default_space, fpdco.findtext("tdOffset"), lv_type
             )
+            default_bytes = stored_bytes
             if stored_bytes is not None:
                 default_value, field_defaults = _decode_default_bytes(
                     stored_bytes, ddo.get("class", "unknown"), lv_type
@@ -794,6 +799,10 @@ def _parse_front_panel(
             ):
                 default_raw = decode_xml_entities_to_bytes(raw_data)
             control.default_raw = default_raw
+            control.default_is_type_default = (
+                default_bytes is not None
+                and default_bytes == type_default_bytes(lv_type)
+            )
             controls.append(control)
 
     # The heap root's <ddoList> names every fPDCO in DCO-table order -- the

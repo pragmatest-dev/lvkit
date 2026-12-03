@@ -2566,9 +2566,8 @@ def _module_default_token(
 
 def _pane_default_token(pane: ConnectorPaneTerminal) -> str | None:
     """The comparable ``default`` token of a boundary terminal: none when the
-    default is the data type's, which the text does not write."""
-    if pane.default_is_type_default:
-        return None
+    default is the data type's, which the text does not write (the pane holds no
+    default then)."""
     return _module_default_token(pane.default, pane.lv_type)
 
 

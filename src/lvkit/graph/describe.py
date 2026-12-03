@@ -85,7 +85,6 @@ from .tunnel_names import (
     outer_tunnels,
     tunnel_kind_name,
 )
-from .type_default_value import terminal_holds_default
 
 if TYPE_CHECKING:
     from .core import InMemoryVIGraph
@@ -355,7 +354,7 @@ def _pane_terminal_line(t: Terminal, direction: str, verbose: bool) -> str:
             line += " (disabled and grayed out)"
         if t.mechanical_action:
             line += f" ({MECHANICAL_ACTION_NAMES[t.mechanical_action].lower()})"
-    if not terminal_holds_default(t):
+    if not t.default_is_type_default:
         line += default_suffix(t.default_value, t.lv_type)
     if verbose and t.index is not None and t.index >= 0:
         line += f" [idx {t.index}]"

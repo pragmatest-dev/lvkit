@@ -32,7 +32,7 @@ from ..lv_type_codes import (
 from ..models import LVType, LVTypeKind
 from ..refnum_kinds import refnum_head
 from ..text_encoding import xml_text_encoding
-from .refnum_value import holds_handle
+from .refnum_value import contains_reference, holds_handle
 from .utils import saved_version
 
 # The TM80 flag that marks a type whose value is its default (no DataFill).
@@ -104,9 +104,10 @@ class DefaultDataSpace:
 
     ``index_shift`` is None for a VI whose ``TM80`` section is not decoded (or
     absent); no object of such a VI can be looked up. ``controls_hold_value`` is
-    False for a VI saved before LabVIEW 8.6: its constants keep their values
-    here, but the entry at a front-panel control's ``tdOffset`` is not the
-    control's value.
+    False for a VI saved before LabVIEW 8.6, and for a VI with no data space (its
+    version is not known): its constants keep their values here, but the entry at
+    a front-panel control's ``tdOffset`` is not the control's value, and a control
+    with no saved default is not known to hold its type's.
     """
 
     index_shift: int | None = None
@@ -373,15 +374,16 @@ def unsaved_control_default(
     equal it; where a 9.0 VI has both a ``DefaultData`` and a ``DataFill`` the
     controls without a ``DefaultData`` hold the type's default in 410 of 410, the
     empty path included). So a control with no ``tdOffset`` and no ``DefaultData``
-    holds the default of its type; a refnum has no value. One with a ``tdOffset``
+    holds the default of its type; a type that holds a refnum or a class anywhere
+    has no value to default to. One with a ``tdOffset``
     reads its default data (``DefaultDataSpace.fill_value``). A VI saved before
     8.6 is not read, and neither is a control whose default data has no entry
     (67 of 477 in the 9.0 sample)."""
     if space is not None and not space.controls_hold_value:
         return None
     if td_offset is None:
-        # A refnum has no value to default to: it is not a value of the control.
-        return None if holds_handle(lv_type) else type_default_bytes(lv_type)
+        # A reference has no value to default to: it is never saved.
+        return None if contains_reference(lv_type) else type_default_bytes(lv_type)
     if space is None:
         return None
     stored = space.fill_value(td_offset)
