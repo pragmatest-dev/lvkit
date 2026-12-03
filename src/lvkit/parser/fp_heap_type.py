@@ -112,11 +112,15 @@ def ring_item_values(
     return default_space.ring_item_values(ctrl.findtext("ringTdOffset"))
 
 
-def typedef_default_matches(typedef: ET.Element) -> bool:
+def typedef_default_matches(typedef: ET.Element) -> bool | None:
     """Whether a ``typeDef`` ddo's instance default value equals the type
-    definition's: its ``<kSLHDefaultValueMatchesCtlVI>`` flag (``True`` on every
-    flagged element in the corpus, absent otherwise)."""
-    return (typedef.findtext("kSLHDefaultValueMatchesCtlVI") or "").strip() == "True"
+    definition's, from its ``<kSLHDefaultValueMatchesCtlVI>`` flag: ``True``
+    (``True`` text), ``False`` (an empty element, which is how a False heap
+    boolean is written) or ``None`` (no element: the file stores no flag)."""
+    flag = typedef.find("kSLHDefaultValueMatchesCtlVI")
+    if flag is None:
+        return None
+    return (flag.text or "").strip() == "True"
 
 
 def _wrapped_control(typedef: ET.Element) -> ET.Element | None:

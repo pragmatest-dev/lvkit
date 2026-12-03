@@ -131,17 +131,15 @@ def _extract_ring(
 _COLLAPSED_FLAG = 0x10000000  # DDO objFlags bit: "View As Icon" (collapsed)
 
 
-def _extract_default_matches_typedef(dco: ET.Element) -> bool:
+def _extract_default_matches_typedef(dco: ET.Element) -> bool | None:
     """Whether the constant's own ``typeDef`` ddo (for an array, its element's)
     carries the flag that its default value matches the type definition's."""
     ddo = dco.find("ddo")
     if ddo is not None and ddo.get("class") == "indArr":
         ddo = ddo.find("ddo")
-    return (
-        ddo is not None
-        and ddo.get("class") == "typeDef"
-        and typedef_default_matches(ddo)
-    )
+    if ddo is None or ddo.get("class") != "typeDef":
+        return None
+    return typedef_default_matches(ddo)
 
 
 def _extract_collapsed(dco: ET.Element) -> bool:

@@ -1269,9 +1269,10 @@ class FPTerminal(Terminal):
     # A Boolean control's Mechanical Action (0-5, NI's order); None for any other
     # control, or when the flags name none.
     mechanical_action: int | None = None
-    # A ``typeDef`` control whose instance default value matches the type
-    # definition's (the ddo's ``kSLHDefaultValueMatchesCtlVI``).
-    default_matches_typedef: bool = False
+    # A ``typeDef`` control's stored flag that its instance default value matches
+    # the type definition's (the ddo's ``kSLHDefaultValueMatchesCtlVI``): True,
+    # False, or None when the file stores none.
+    default_matches_typedef: bool | None = None
     # The keys bound to the control, in file order; empty for none.
     key_bindings: tuple[KeyBinding, ...] = ()
     control_type: str | None = None
