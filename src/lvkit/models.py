@@ -29,6 +29,7 @@ from .control_classes import vi_server_class
 from .conversion_gap import ConversionGap
 from .dotnet_types import DotNetType
 from .dynamic_data import DYNAMIC_DATA_ANNOTATION, DYNAMIC_DATA_FLAVOR
+from .event_source import EventSourceKind, event_source_kind
 from .lv_type_codes import (
     BOOLEAN_TYPE_NAMES,
     COMPLEX_TYPE_NAMES,
@@ -778,10 +779,15 @@ class EnumValue:
 
     value: int
     description: str | None = None
+    # A ring item shown disabled (its number is in the ring's
+    # ``ringDisabledIndicies``): it cannot be chosen. Always False for an enum.
+    disabled: bool = False
 
 
 def enum_values_from_labels(
-    labels: list[str], values: list[int] | None = None
+    labels: list[str],
+    values: list[int] | None = None,
+    disabled: list[int] | None = None,
 ) -> dict[str, EnumValue]:
     """An ordered label list -> ``{label: EnumValue(value)}``. The one place
     enum/ring members get their values, shared by every type reconstructor
@@ -791,10 +797,15 @@ def enum_values_from_labels(
     its default-data slot, see ``parser.fp_heap_type.ring_item_values``),
     parallel to ``labels``.
     Without them, or when the two lists don't line up, each item's value is
-    its ordinal, as for an enum."""
+    its ordinal, as for an enum. ``disabled`` are the 0-based item numbers
+    (positions in ``labels``, not values) the ring shows disabled."""
     if not values or len(values) != len(labels):
         values = list(range(len(labels)))
-    return {label: EnumValue(value=v) for label, v in zip(labels, values)}
+    off = set(disabled or ())
+    return {
+        label: EnumValue(value=v, disabled=i in off)
+        for i, (label, v) in enumerate(zip(labels, values))
+    }
 
 
 @dataclass
@@ -1486,6 +1497,21 @@ class FrameEvent(BaseModel):
     # ``Timeout``), set by the parser; empty when the event has no control and no
     # type code.
     label: str = ""
+    # The event's ``source`` as the file stores it (``EventSourceKind`` names the
+    # four values the corpus has); None when the file stores none.
+    source_code: int | None = None
+    # Edit Events "Lock panel until the event case completes" (bit 0x1 of
+    # ``regFlags``); None when the file stores no ``regFlags``.
+    lock_panel: bool | None = None
+    # The ``regFlags`` bits other than the lock-panel bit, as the unsigned 32-bit
+    # number the file stores them in (0 when none, or when there is no
+    # ``regFlags``).
+    reg_flags_other: int = 0
+
+    @property
+    def source(self) -> EventSourceKind | None:
+        """``source_code`` as a member; None for an absent or unlisted value."""
+        return event_source_kind(self.source_code)
 
 
 class EventFrame(Frame):

@@ -1264,6 +1264,7 @@ class QueryMixin:
                         name=to_node.name if to_node else None,
                         parent_kind=to_kind or None,
                     ),
+                    description=edata.get("description", ""),
                 )
 
                 if is_internal:

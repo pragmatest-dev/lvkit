@@ -54,6 +54,7 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from lvkit.event_source import REG_FLAG_LOCK_PANEL, REG_FLAGS_MASK
 from lvkit.models import EventFrame, FrameEvent, Tunnel
 
 from ..constants import TUNNEL_CLASS_EVENT_DYNAMIC, TUNNEL_CLASS_EVENT_TIMEOUT
@@ -255,6 +256,14 @@ def _frame_extra_node_uids(
     return extra
 
 
+def _signed_int(text: str | None) -> int | None:
+    """A stored whole number (``regFlags`` is a signed 32-bit number, so a set
+    top bit reads negative); None when the tag is absent or not a number."""
+    if text is None or not text.strip().lstrip("-").isdigit():
+        return None
+    return int(text)
+
+
 def _extract_event_specs(
     elem: ET.Element, fp_root: ET.Element | None
 ) -> dict[int, list[FrameEvent]]:
@@ -279,7 +288,17 @@ def _extract_event_specs(
         type_text = spec_elem.findtext("type")
         dyn_text = spec_elem.findtext("dynIndex")
         dyn_index = int(dyn_text) if dyn_text and dyn_text.isdigit() else 0
+        reg_flags = _signed_int(spec_elem.findtext("regFlags"))
         event = FrameEvent(
+            source_code=_signed_int(spec_elem.findtext("source")),
+            lock_panel=(
+                None if reg_flags is None else bool(reg_flags & REG_FLAG_LOCK_PANEL)
+            ),
+            reg_flags_other=(
+                0
+                if reg_flags is None
+                else (reg_flags & REG_FLAGS_MASK) & ~REG_FLAG_LOCK_PANEL
+            ),
             dyn_index=dyn_index or None,
             source_ddo_uid=ddo_uid if ddo_uid and ddo_uid != "0" else None,
             type_code=(

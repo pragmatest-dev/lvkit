@@ -125,14 +125,18 @@ def _string_display_value(raw_bytes: bytes) -> str | None:
 
 
 def _ring_type(
-    lv_type: LVType | None, labels: list[str], values: list[int]
+    lv_type: LVType | None,
+    labels: list[str],
+    values: list[int],
+    disabled: list[int] | None = None,
 ) -> LVType | None:
     """A ring control's or constant's type, with its items.
 
     The VI's type map records a ring as its bare integer (``NumUInt16``,
     ``NumInt32``, ...): unlike an enum's, a ring's items are not part of its
     type, only of its heap ddo (``labels`` from the ``multiLabel``, ``values``
-    from ``ringSparseValues``, empty when they are the ordinals). This returns
+    from ``ringSparseValues``, empty when they are the ordinals; ``disabled``
+    from ``ringDisabledIndicies``). This returns
     a RING of that same representation carrying the items, so every view can
     name them -- or, for an array of rings, the array with its element made a
     ring. Anything that isn't an integer (an enum, which already carries its
@@ -141,7 +145,7 @@ def _ring_type(
     if lv_type is None or not labels:
         return lv_type
     if lv_type.kind == LVTypeKind.ARRAY and lv_type.element_type is not None:
-        element = _ring_type(lv_type.element_type, labels, values)
+        element = _ring_type(lv_type.element_type, labels, values, disabled)
         if element is lv_type.element_type:
             return lv_type
         return dataclasses.replace(lv_type, element_type=element)
@@ -152,7 +156,7 @@ def _ring_type(
     return dataclasses.replace(
         lv_type,
         kind=LVTypeKind.RING,
-        values=enum_values_from_labels(labels, values),
+        values=enum_values_from_labels(labels, values, disabled),
     )
 
 
@@ -185,7 +189,9 @@ def _control_ring_type(lv_type: LVType | None, ctrl: Any) -> LVType | None:
         if all(new.type is old.type for new, old in zip(fields, lv_type.fields)):
             return lv_type
         return dataclasses.replace(lv_type, fields=fields)
-    return _ring_type(lv_type, ctrl.enum_values, ctrl.ring_values)
+    return _ring_type(
+        lv_type, ctrl.enum_values, ctrl.ring_values, ctrl.ring_disabled
+    )
 
 
 def _default_for(
@@ -690,7 +696,9 @@ class ConstructionMixin:
             term_info = bd.terminal_info.get(const.uid)
             if term_info and term_info.parsed_type:
                 lv_type = self._enrich_type(term_info.parsed_type, vi_key)
-            lv_type = _ring_type(lv_type, const.ring_labels, const.ring_values)
+            lv_type = _ring_type(
+                lv_type, const.ring_labels, const.ring_values, const.ring_disabled
+            )
             lv_type = self.with_class_levels(lv_type)
 
             decoded = decode_constant(const, lv_type=lv_type)
@@ -1311,6 +1319,7 @@ class ConstructionMixin:
                 source=src_end,
                 dest=dst_end,
                 vi=vi_key,
+                description=wire.description,
             )
 
         # === 7. Connect SubVI call terminals to callee FP terminals ===

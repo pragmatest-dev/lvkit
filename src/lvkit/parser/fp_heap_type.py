@@ -70,8 +70,25 @@ def ring_sparse_values(ctrl: ET.Element) -> list[int]:
     length (its ``HeapNodeStdInt`` encoding) -- so ``0400`` is 1024 and ``FF``
     is -1. An element that isn't hex drops the whole list (``[]``) rather than
     leave the values misaligned with the labels."""
+    return _heap_integers(ctrl, "ringSparseValues")
+
+
+def ring_disabled_items(ctrl: ET.Element) -> list[int]:
+    """The item numbers (0-based positions in the item list) a ring, or a
+    polymorphic VI's instance selector, shows disabled, from its
+    ``<ringDisabledIndicies>``, in the ascending order the file lists them;
+    ``[]`` for none. The elements are heap integers in hex, read as
+    ``ring_sparse_values`` reads its elements (the corpus stores each as one
+    byte); an element that isn't hex drops the whole list."""
+    return _heap_integers(ctrl, "ringDisabledIndicies")
+
+
+def _heap_integers(ctrl: ET.Element, tag: str) -> list[int]:
+    """The integers of the ``SL__arrayElement`` children of ``ctrl``'s ``tag``,
+    each a hex heap integer (big-endian, signed, minimal length); ``[]`` when
+    any element is not hex or is empty."""
     values: list[int] = []
-    for elem in ctrl.findall("ringSparseValues/SL__arrayElement"):
+    for elem in ctrl.findall(f"{tag}/SL__arrayElement"):
         try:
             raw = bytes.fromhex(elem.text or "")
         except ValueError:
@@ -177,7 +194,9 @@ def reconstruct_control_lvtype(
         return LVType(
             kind=LVTypeKind.ENUM,
             underlying_type="Ring",
-            values=enum_values_from_labels(items, ring_sparse_values(ctrl)),
+            values=enum_values_from_labels(
+                items, ring_sparse_values(ctrl), ring_disabled_items(ctrl)
+            ),
         )
 
     if cls == "stdClust":

@@ -115,6 +115,7 @@ class CtlRefConstHandler(RefBuildHandler):
             control_name=control_name,
             control_terminal_id=(fp_wire_end.terminal_id if fp_wire_end else None),
             is_write=is_write,
+            object_method_id=node.object_method_id or None,
         )
         ctx.graph.add_node(q_node_uid, node=local_var_node)
         ctx.vi_node_uids.add(q_node_uid)

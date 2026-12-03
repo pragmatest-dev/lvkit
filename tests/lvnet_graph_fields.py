@@ -71,6 +71,9 @@ def known_loss(where: str, note: str, s18: str | None = None) -> GraphFieldRule:
     return GraphFieldRule(FieldKind.KNOWN_LOSS, None, where, f"{note} [{tail}]")
 
 
+_PHASE_D = "phase D: not in the lvnet text yet"
+
+
 def _rows(cls: type, **rules: GraphFieldRule) -> dict[tuple[type, str], GraphFieldRule]:
     return {(cls, name): rule for name, rule in rules.items()}
 
@@ -274,6 +277,10 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "with the file name it is the qualified name, which is carried "
             "(NetlistInstance.qualified_name); the chain is not a model field",
         ),
+        poly_selector_disabled=known_loss(
+            "graph/models.py:127-130",
+            "the instance selector's disabled item numbers; " + _PHASE_D,
+        ),
         poly_variant_name=known_loss(
             "graph/unwired_default.py:101-102",
             "read only to look up a catalog default; the variant a call runs "
@@ -375,6 +382,10 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             ROW_LAYOUT,
             "graph/models.py:221-227",
             "the glyph's row pairing (render/nodes.py)",
+        ),
+        event_row_codes=known_loss(
+            "graph/models.py:230-232",
+            "each registered row's stored code; " + _PHASE_D,
         ),
         xnode_row_names=known_loss(
             "graph/models.py:228-234", "render-only name fallback; no netlist read"
@@ -483,6 +494,11 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
     **_rows(
         gm.DisableStructureNode,
         frames=carried("NetlistScope.frames", f"{_BUILD}:1905-1922"),
+        default_frame=known_loss(
+            "graph/models.py:440-443",
+            "the stored default subdiagram (the frame with no condition in a "
+            "Conditional Disable); " + _PHASE_D,
+        ),
         active_frame=carried(
             "NetlistFrame.label",
             "graph/models.py:431-433",
@@ -573,6 +589,15 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         known_loss(
             f"{_BUILD}:1945-1962",
             "no model field holds the events of a frame (only EventFrame.event_label)",
+            "Event `<source>` not read",
+        ),
+    ),
+    **_same(
+        m.FrameEvent,
+        ["source_code", "lock_panel", "reg_flags_other"],
+        known_loss(
+            "models.py:1500-1514",
+            "the event's stored source and regFlags; " + _PHASE_D,
             "Event `<source>` not read",
         ),
     ),
@@ -683,6 +708,11 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "an ordinary local variable shows its control by name",
         ),
         is_write=carried("NetlistInstance.access", f"{_BUILD}:1431-1435"),
+        object_method_id=known_loss(
+            "graph/models.py:566-569",
+            "a Control Reference constant's stored object-model class id; "
+            + _PHASE_D,
+        ),
     ),
     **_rows(
         gm.GlobalVIRef,
@@ -751,6 +781,12 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "NetlistTerminalBinding.net",
             f"{_BUILD}:1368",
             "the sink is the binding the net is on",
+        ),
+        description=known_loss(
+            "graph/models.py:691-692",
+            "the wire's Description text; " + _PHASE_D,
+            "Descriptions: multi-line VI description, control descriptions, wire "
+            "descriptions",
         ),
     ),
     **_rows(
@@ -1236,6 +1272,15 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "NetlistTerminalBinding.lv_type",
             f"{_BUILD}:1372",
             f"inside LVType.fields; {_OBJECT_COPY}",
+        ),
+    ),
+    **_rows(
+        m.EnumValue,
+        disabled=carried(
+            "NetlistTerminalBinding.lv_type",
+            f"{_BUILD}:1372",
+            f"inside LVType.values; {_OBJECT_COPY}; the lvnet text does not show "
+            "a ring item as disabled yet (phase D)",
         ),
     ),
     **_same(

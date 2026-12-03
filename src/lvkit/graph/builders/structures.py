@@ -425,6 +425,7 @@ class DisableBuildHandler(StructureBuildHandler):
         disable_struct = ctx.disable_by_uid.get(node.uid)
         disable_frames: list[CaseFrame] = []
         active_frame: int | None = None
+        default_frame: int | None = None
         displayed_frame: int | None = None
         kind = DisableStructureKind.DIAGRAM
 
@@ -433,6 +434,7 @@ class DisableBuildHandler(StructureBuildHandler):
             parser_tunnels = disable_struct.tunnels
             disable_frames = list(disable_struct.frames)
             active_frame = disable_struct.active_frame
+            default_frame = disable_struct.default_frame
             displayed_frame = disable_struct.displayed_frame
             kind = disable_struct.kind
 
@@ -452,6 +454,7 @@ class DisableBuildHandler(StructureBuildHandler):
             terminals=structure_terminals,
             frames=disable_frames,
             active_frame=active_frame,
+            default_frame=default_frame,
             displayed_frame=displayed_frame,
             kind=kind,
             bg_color=_first_frame_bg_color(disable_frames),

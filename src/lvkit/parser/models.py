@@ -120,6 +120,8 @@ class ParsedConstant:
     # for every other constant.
     ring_labels: list[str] = field(default_factory=list)
     ring_values: list[int] = field(default_factory=list)
+    # The ring's disabled item numbers (``ringDisabledIndicies``); empty for none.
+    ring_disabled: list[int] = field(default_factory=list)
 
 
 @dataclass
@@ -129,6 +131,9 @@ class ParsedWire:
     uid: str
     from_term: str
     to_term: str
+    # The text typed into the wire's Description box ("" for none). A signal with
+    # several destinations is several wires, each carrying the signal's text.
+    description: str = ""
 
 
 @dataclass
@@ -346,6 +351,10 @@ class ParsedDisableStructure:
     # dropped); None only when the value was present but unparseable/out of
     # range. Drives the frame LABELS.
     active_frame: int | None = None
+    # Index into ``frames`` of the default subdiagram (heap ``defaultDiag``, hex;
+    # absent means 0, ``FF`` means none, which reads None). In a Conditional
+    # Disable it is the frame with no condition.
+    default_frame: int | None = None
     # Frame LabVIEW last displayed (heap ``dIdx``, range-checked) -- the saved
     # visible frame, which for a Conditional Disable can differ from the
     # enabled one. None for an out-of-range legacy ``dIdx``. See issue #30.
@@ -749,6 +758,10 @@ class ParsedFPControl:
     # its ring ELEMENT's. Empty for a ring numbered 0, 1, 2, ... and for every
     # non-ring control.
     ring_values: list[int] = field(default_factory=list)
+    # The ring's disabled item numbers (``ringDisabledIndicies``, 0-based
+    # positions in ``enum_values``); empty for none and for every non-ring
+    # control.
+    ring_disabled: list[int] = field(default_factory=list)
     ddo_uid: str | None = None  # UID of the inner ddo element (for ctlRefConst lookup)
     children: list[ParsedFPControl] = field(default_factory=list)  # For clusters
     # Constituent parts with control-local geometry (array index display /

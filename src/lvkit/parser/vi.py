@@ -93,6 +93,7 @@ from .fp_heap_type import (
     _direct_fields,
     _wrapped_control,
     reconstruct_control_lvtype,
+    ring_disabled_items,
     ring_item_values,
 )
 from .fp_listbox import read_listbox
@@ -206,6 +207,7 @@ from .utils import (
     saved_window_bounds,
     strip_surrounding_quotes,
 )
+from .wire_description import wire_description
 from .xml_trees import parsed_xml, xml_scope
 from .xnode_links import name_terminals_by_id, resolve_xnode_libraries
 
@@ -1035,6 +1037,7 @@ def _extract_wires(root: ET.Element) -> list[ParsedWire]:
                         uid=f"{uid}_{i}" if i > 0 else uid,
                         from_term=source,
                         to_term=dest,
+                        description=wire_description(sig),
                     )
                 )
 
@@ -2315,6 +2318,7 @@ def _parse_ddo(
     # (no real corpus instance found with one).
     enum_values: list[str] = []
     ring_values: list[int] = []
+    ring_disabled: list[int] = []
     if control_type in ("stdEnum", "stdRing", "stdComboBox"):
         enum_values = _enum_labels_of(ddo)
     undecoded_strings = (
@@ -2330,6 +2334,7 @@ def _parse_ddo(
         )
     if control_type == "stdRing":
         ring_values = ring_item_values(ddo, default_space)
+        ring_disabled = ring_disabled_items(ddo)
 
     # A Slide's own recorded range, straight off its ddo (no VCTP needed).
     slide_min = slide_max = None
@@ -2466,6 +2471,7 @@ def _parse_ddo(
                     enum_values = _enum_labels_of(element)
                 if element_class == "stdRing":
                     ring_values = ring_item_values(element, default_space)
+                    ring_disabled = ring_disabled_items(element)
                 element_default_value = (
                     elem_defaults if isinstance(elem_defaults, str) else None
                 )
@@ -2498,6 +2504,7 @@ def _parse_ddo(
         undecoded_strings=undecoded_strings,
         starting_properties=read_starting_properties(ddo, control_type),
         ring_values=ring_values,
+        ring_disabled=ring_disabled,
         cluster_geom=cluster_geom,
         element_default_value=element_default_value,
         element_lv_type=element_lv_type,

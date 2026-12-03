@@ -95,6 +95,19 @@ class ExtFuncCall:
     # Set when ``function`` is 31 characters (LabVIEW cuts a node's name to 31) and
     # no link record gave the whole name: why, naming what it matches.
     cut_name: str | None = None
+    # The names of the functions the node's Callbacks tab sets, run when the
+    # top-level VI is reserved, unreserved and aborted (NI, "Configuring the
+    # Call Library Function Node"); "" for none. Every node of the sample corpus
+    # has all three empty.
+    reserve_callback: str = ""
+    unreserve_callback: str = ""
+    abort_callback: str = ""
+    # The ``Tag0000`` flag of each ``paramInfo`` row, in file order (the rows are
+    # the node's ``extFuncArg`` rows, return value first). Set on 145 of 5855
+    # rows in the sample corpus, never on a return-value row. NI's "Configuring
+    # the Call Library Function Node" page lists no per-parameter option that
+    # matches it, so the flag is kept as stored.
+    row_stored_flag_0: tuple[bool, ...] = ()
 
 
 NUMERIC_C_TYPES = {

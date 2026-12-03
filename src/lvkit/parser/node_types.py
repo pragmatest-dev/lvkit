@@ -18,6 +18,7 @@ from typing import Any
 from ..models import MAP_ACCESS_NODE_TYPE, LVType, PropertyDef, PropertySegment
 from ..text_encoding import decode_labview_text
 from .error_ring import ErrorRing
+from .event_reg_item import event_row_codes
 from .extfunc import (
     ExtFuncRow,
     extfunc_call,
@@ -26,6 +27,7 @@ from .extfunc import (
 )
 from .extfunc_prototype import ExtFuncCall
 from .flags import is_output_terminal
+from .fp_heap_type import ring_disabled_items
 from .layout import _rect
 from .models import ParsedNode
 from .nodes.base import extract_label
@@ -53,6 +55,9 @@ class SubVINode(ParsedNode):
 
     vi_path: str | None = None
     poly_variant_name: str | None = None  # Resolved variant for polyIUse
+    # polyIUse: the item numbers (0-based positions in the instance selector's
+    # item list) the selector shows disabled (``ringDisabledIndicies``).
+    poly_selector_disabled: tuple[int, ...] = ()
     # Dynamic-dispatch call: uid of its ``dynLink`` child, the id the block-diagram
     # link table's ``DyOM`` record lists the call under.
     dyn_link_uid: str | None = None
@@ -141,6 +146,10 @@ class CtlRefConstNode(ParsedNode):
     """
 
     ddo_uid: str | None = None
+    # The ``oMId`` the file stores for the node, as stored (4 hex digits): the
+    # object-model class id of the referenced control, in the id space of the
+    # ``oMId`` of Invoke and Property nodes. "" when the heap has none.
+    object_method_id: str = ""
 
 
 @dataclass
@@ -377,7 +386,16 @@ class PolySubVIHandler(NodeTypeHandler):
     def parse(self, elem: ET.Element) -> SubVINode:
         common = self._extract_common(elem)
         variant_name = self._extract_poly_variant(elem)
-        return SubVINode(**common, poly_variant_name=variant_name)
+        selector = next(
+            (e for e in elem.iter() if e.get("class") == "polySelector"), None
+        )
+        return SubVINode(
+            **common,
+            poly_variant_name=variant_name,
+            poly_selector_disabled=(
+                tuple(ring_disabled_items(selector)) if selector is not None else ()
+            ),
+        )
 
     def _extract_poly_variant(self, elem: ET.Element) -> str | None:
         """Extract the selected polymorphic variant name.
@@ -891,6 +909,9 @@ class EventRegNode(ParsedNode):
     # <dcoList> re-expressed as TERMINAL uids, one per registered event
     # source, in heap order -- each is a growable row's own INPUT terminal.
     event_row_terminal_uids: list[str] = field(default_factory=list)
+    # Each row's ``eventRegItem`` ``code`` as stored, aligned with
+    # ``event_row_terminal_uids`` (None for a row with no code).
+    event_row_codes: tuple[int | None, ...] = ()
 
 
 @dataclass
@@ -1111,6 +1132,7 @@ class EventRegNodeHandler(NodeTypeHandler):
             object_name=clean_labview_string(elem.findtext("nodeName")),
             object_method_id=elem.findtext("oMId") or "",
             event_row_terminal_uids=_dco_list_terminal_uids(elem),
+            event_row_codes=event_row_codes(elem),
         )
 
 
@@ -1704,7 +1726,11 @@ class CtlRefConstHandler(NodeTypeHandler):
         common = self._extract_common(elem)
         ddo_elem = elem.find("ddo")
         ddo_uid = ddo_elem.get("uid") if ddo_elem is not None else None
-        return CtlRefConstNode(**common, ddo_uid=ddo_uid)
+        return CtlRefConstNode(
+            **common,
+            ddo_uid=ddo_uid,
+            object_method_id=elem.findtext("oMId") or "",
+        )
 
 
 class GRefHandler(NodeTypeHandler):

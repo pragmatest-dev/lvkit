@@ -124,6 +124,9 @@ class VINode(GraphNode):
     # the callee resolves). With the file name it is the VI's qualified name.
     owning_libraries: list[str] = []
     poly_variant_name: str | None = None
+    # On a polymorphic call node, the item numbers (0-based positions in the
+    # instance selector's item list) the selector shows disabled.
+    poly_selector_disabled: tuple[int, ...] = ()
     # Fully qualified on-disk path components joined with /, e.g.
     # "<vilib>/Utility/error.llb/Error Cluster From Error Code.vi".
     # Set on SubVI call nodes when the parser captured a path ref.
@@ -224,6 +227,9 @@ class PrimitiveNode(GraphNode):
     # ``property_value_terminal_ids``/``invoke_row_terminal_ids``. See
     # render/nodes.py:_event_reg_node_glyph.
     event_row_terminal_ids: list[str] = []
+    # Register-For-Events node only: each row's ``eventRegItem`` ``code`` as the
+    # file stores it, aligned with ``event_row_terminal_ids`` (None: no code).
+    event_row_codes: tuple[int | None, ...] = ()
     # XNode only (#107): per-row param/property names decoded from the
     # node's own <StateData> blob (parser.node_types.XNodeNode.
     # state_row_names) -- the FALLBACK name source for an XNode class that
@@ -431,6 +437,10 @@ class DisableStructureNode(StructureNode):
     # drives the frame LABELS. Absent-means-0; None only if present-but-
     # unparseable.
     active_frame: int | None = None
+    # Index of the default subdiagram (heap ``defaultDiag``); None when the
+    # file stores "none" (``FF``). For a Conditional Disable it is the frame
+    # with no condition.
+    default_frame: int | None = None
     # Frame LabVIEW last displayed (heap ``dIdx``, range-checked) -- the saved
     # visible frame, which for a Conditional Disable can differ from the enabled
     # one. Preferred as the initial view when present; None for an out-of-range
@@ -553,6 +563,10 @@ class LocalVariableNode(GraphNode):
     control_name: str | None = None
     control_terminal_id: str | None = None
     is_write: bool = False
+    # A Control Reference constant only: the ``oMId`` the file stores for it
+    # (4 hex digits), the object-model class id of the referenced control; None
+    # for a local variable or a constant with none.
+    object_method_id: str | None = None
 
 
 class GlobalVIRef(BaseModel):
@@ -674,6 +688,8 @@ class Wire(BaseModel):
 
     source: WireEnd
     dest: WireEnd
+    # The text typed into the wire's Description box; "" for none.
+    description: str = ""
 
     @classmethod
     def from_terminals(

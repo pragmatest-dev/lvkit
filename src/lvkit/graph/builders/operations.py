@@ -209,6 +209,7 @@ class PrimitiveBuildHandler(NodeBuildHandler):
                 prim_kwargs["event_row_terminal_ids"] = [
                     ctx.qid(uid) for uid in node.event_row_terminal_uids
                 ]
+                prim_kwargs["event_row_codes"] = node.event_row_codes
         elif isinstance(node, ExtFuncNode):
             prim_kwargs["ext_func_rows"] = [
                 (r.top, r.bottom, r.has_input, r.has_output, r.fixed) for r in node.rows
@@ -308,6 +309,9 @@ class SubVIBuildHandler(NodeBuildHandler):
             terminals=node_terminals,
             description=description,
             poly_variant_name=poly_variant,
+            poly_selector_disabled=(
+                node.poly_selector_disabled if isinstance(node, SubVINode) else ()
+            ),
             qualified_path=ctx.iuse_to_qpath.get(node.uid),
             qualified_name=qualified_name,
             callee_key=callee_key,
