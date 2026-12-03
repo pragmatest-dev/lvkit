@@ -7,10 +7,13 @@ from __future__ import annotations
 import struct
 from pathlib import Path
 
+import pytest
+
 from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.describe import describe_vi
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from lvkit.graph.netlist_json import netlist_to_dict
+from lvkit.parser.text_records import read_text_record
 from tests.structure_diagrams import fp_terminal, main_xml, root_diagram, srn
 from tests.test_fp_diff import _control, _fp_xml
 
@@ -56,3 +59,17 @@ def test_a_label_in_a_text_record_names_the_control(tmp_path: Path) -> None:
 def test_a_label_whose_record_is_missing_stays_unnamed(tmp_path: Path) -> None:
     graph, vi = _load(tmp_path, "<textRec>2</textRec>", with_record=False)
     assert "Remove temp files" not in describe_vi(graph, vi)
+
+
+def test_a_record_is_decoded_with_the_vi_text_encoding(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A Windows-1252 save: 0x93 / 0x94 are curly quotes there, C1 controls in
+    # Latin-1.
+    monkeypatch.setenv("LVKIT_TEXT_ENCODING", "cp1252")
+    heap = tmp_path / "T_FPHb.xml"
+    raw = b"\x93raw\x94 gain"
+    (tmp_path / "T_TRec2.bin").write_bytes(
+        b"\x00" * 72 + struct.pack(">I", len(raw)) + raw
+    )
+    assert read_text_record(heap, 2) == "“raw” gain"
