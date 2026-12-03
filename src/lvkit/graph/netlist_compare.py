@@ -202,7 +202,7 @@ FIELD_RULES: dict[_Key, FieldRule] = {
         "a node terminal's index is not in the text",
         [],
         phase="D",
-        tiny=[(NodeTerminal, "index")],
+        tiny=[(NodeTerminal, "index"), (NetlistTerminalBinding, "index")],
     ),
     **_rules(
         _KL,

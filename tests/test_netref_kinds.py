@@ -115,6 +115,20 @@ def test_a_node_output_is_a_node_terminal(tmp_path: Path) -> None:
     assert (back.node_uid, back.name, back.index) == ("10", "x+1", None)
 
 
+def test_an_input_binding_holds_its_terminals_index(tmp_path: Path) -> None:
+    """The builder fills the binding's index from the terminal (terminal 23 of
+    Increment_20 is its input, index 1; its output is 0); the reader leaves it None."""
+    xml = root_diagram(
+        [increment(10), increment(20)],
+        [srn(800, [constant(701, I32, 7)])],
+        [wire(901, 701, 13), wire(902, 11, 23)],
+    )
+    views = load(tmp_path, xml)
+    built, rebuilt = _modules(views)
+    assert _instance(built, "20").inputs[0].index == 1
+    assert _instance(rebuilt, "20").inputs[0].index is None
+
+
 def test_a_constant_is_a_constant_reference(tmp_path: Path) -> None:
     xml = root_diagram(
         [increment(10)], [srn(800, [constant(701, I32, 7)])], [wire(901, 701, 13)]

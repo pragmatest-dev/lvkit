@@ -1288,6 +1288,7 @@ def _build_instance_gn(
             inverted=t.inverted,
             pane_rank=pane_rank_by_id.get(t.id, t.index),
             lv_type=t.lv_type,
+            index=t.index,
         )
         for t in terminals
         if t.direction == "input"

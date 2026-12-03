@@ -173,6 +173,9 @@ class NetlistTerminalBinding:
     # output, which always sets it; ``netlist_to_dict`` never reads this
     # field.
     lv_type: LVType | None = None
+    # The input terminal's own index on its node (``Terminal.index``). The
+    # builder fills it; the reader leaves ``None`` (the text does not write it).
+    index: int | None = None
 
 
 @dataclass(frozen=True)

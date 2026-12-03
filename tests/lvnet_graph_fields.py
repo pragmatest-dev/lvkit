@@ -789,7 +789,8 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         index=carried(
             "NodeTerminal.index",
             f"{_BUILD}:236-248",
-            "a node terminal's own index (None when read back from text); a "
+            "a node terminal's own index (None when read back from text; an input "
+            "also in NetlistTerminalBinding.index); a "
             "front-panel terminal's index is ConnectorPaneTerminal.index (:341)",
         ),
         direction=carried(
