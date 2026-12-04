@@ -61,8 +61,8 @@ def _two(tmp_path: Path, before: str, after: str) -> tuple[Views, Views]:
 
 def test_a_compound_arithmetic_mode_change_is_a_modified_node(tmp_path: Path) -> None:
     before, after = _two(tmp_path, _compound_vi(_AND), _compound_vi(_OR))
-    assert "Compound Arithmetic (mode=and)" in before.diagram
-    assert "Compound Arithmetic (mode=or)" in after.diagram
+    assert "function 'Compound Arithmetic'#500 (mode=and)" in before.diagram
+    assert "function 'Compound Arithmetic'#500 (mode=or)" in after.diagram
     data = diff_to_dict(before.graph, after.graph, before.vi, after.vi)
     (change,) = data["changes"]
     assert (change["uid"], change["kind"], change["change"]) == (

@@ -70,8 +70,8 @@ def test_wires_from_the_named_terminals_round_trip(project: Project) -> None:  #
 
     project.add(lifecycle_vi())
     views = project.views("Stopper.vi")
-    assert "= Reg_Events_128::'event registration refnum'" in views.lvnet
-    assert "= Reg_Events_128::'error out'" in views.lvnet
+    assert "= 'Reg Events'#128::'event registration refnum'" in views.lvnet
+    assert "= 'Reg Events'#128::'error out'" in views.lvnet
     for verbose, text in ((True, views.lvnet), (False, views.terse)):
         rebuilt = reconstruct_module(parse_lvnet(text))
         assert render_lvnet(rebuilt, display_name="Stopper.vi", verbose=verbose) == text

@@ -451,7 +451,7 @@ function errorHtml(title, message) {
 // come from the editor's own token-color theme vars (see textHtml's CSS).
 const _LVNET_HDR = new Set(['vi', 'uses', 'front-panel', 'block-diagram', 'case', 'frame', 'types']);
 const _LVNET_DIR = new Set(['in', 'out']);
-const _LVNET_REF = new Set(['subVI', 'typedef']);
+const _LVNET_REF = new Set(['subvi', 'typedef']);
 function highlightLvnet(text) {
   return String(text).split('\n').map((line) => {
     const m = line.match(/^(\s*)(\S+)(.*)$/);

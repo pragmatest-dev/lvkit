@@ -273,7 +273,7 @@ def test_compound_arithmetic_mode_round_trips(mode: CompoundMode | None) -> None
     module = _module(["a"], [_function("Compound Arithmetic", FunctionSettings(mode))])
     text, rebuilt = _round_trip(module)
     shown = "?" if mode is None else mode.value
-    assert f": Compound Arithmetic (mode={shown})\n" in text
+    assert f"function 'Compound Arithmetic'#12 (mode={shown}) :\n" in text
     instance = rebuilt.body[0]
     assert isinstance(instance, NetlistInstance)
     assert instance.settings == FunctionSettings(mode)
@@ -283,7 +283,7 @@ def test_compound_arithmetic_mode_round_trips(mode: CompoundMode | None) -> None
 def test_a_function_without_settings_has_no_group() -> None:
     module = _module(["a"], [_function("Not", None)])
     text, rebuilt = _round_trip(module)
-    assert ": Not\n" in text
+    assert "function 'Not'#12 :\n" in text
     instance = rebuilt.body[0]
     assert isinstance(instance, NetlistInstance) and instance.settings is None
 
@@ -291,11 +291,11 @@ def test_a_function_without_settings_has_no_group() -> None:
 def test_a_function_named_with_an_ordinary_group_stays_bare_and_round_trips() -> None:
     module = _module(["a"], [_function("Tick Count (ms)", None)])
     text, rebuilt = _round_trip(module)
-    assert ": Tick Count (ms)\n" in text
+    assert "function 'Tick Count (ms)'#12 :\n" in text
     _assert_graph_identity(module, rebuilt, "synthetic")
 
 
-def test_a_function_named_with_a_settings_shaped_group_is_quoted() -> None:
+def test_a_function_named_with_a_settings_shaped_group_is_one_quoted_name() -> None:
     module = _module(
         ["a"],
         [
@@ -304,12 +304,12 @@ def test_a_function_named_with_a_settings_shaped_group_is_quoted() -> None:
         ],
     )
     text, rebuilt = _round_trip(module)
-    assert ': "Foo (a=b)"\n' in text
-    assert ': "Bar (a=b)" (mode=or)\n' in text
+    assert "function 'Foo (a=b)'#12 :\n" in text
+    assert "function 'Bar (a=b)'#13 (mode=or) :\n" in text
     parsed = parse_lvnet(text)
-    assert [getattr(item, "component") for item in parsed.body] == [
-        '"Foo (a=b)"',
-        '"Bar (a=b)"',
+    assert [getattr(item, "handle") for item in parsed.body] == [
+        "'Foo (a=b)'#12",
+        "'Bar (a=b)'#13",
     ]
     assert [
         item.settings for item in rebuilt.body if isinstance(item, NetlistInstance)
@@ -491,16 +491,16 @@ def _shared_variable(settings: SharedVariableSettings, unreadable: str | None = 
 @pytest.mark.parametrize(
     ("settings", "unreadable", "tail"),
     [
-        (SharedVariableSettings(), None, "SV.lvlib::Value : read\n"),
+        (SharedVariableSettings(), None, "SV.lvlib::Value : read :\n"),
         (
             SharedVariableSettings(path="\\\\host\\SV\\Value"),
             None,
-            'SV.lvlib::Value : read (path="\\\\\\\\host\\\\SV\\\\Value")\n',
+            'SV.lvlib::Value : read (path="\\\\\\\\host\\\\SV\\\\Value") :\n',
         ),
         (
             SharedVariableSettings(),
             "bad record",
-            'Value : read (unreadable "bad record")\n',
+            'Value : read (unreadable "bad record") :\n',
         ),
     ],
 )

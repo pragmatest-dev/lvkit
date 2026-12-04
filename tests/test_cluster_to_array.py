@@ -48,7 +48,7 @@ def test_resolver_terminals() -> None:
 def test_describe_and_lvnet_name_the_function(tmp_path: Path) -> None:
     text, lvnet = describe_and_lvnet(tmp_path, 1169, [(0, True), (1, False)])
     assert text.endswith("## Operations\nCluster To Array [prim 1169]")
-    assert "function Cluster_To_Array_10 : Cluster To Array" in lvnet
+    assert "function 'Cluster To Array'#10 :" in lvnet
 
 
 def test_anonymous_cluster_is_its_fields_in_order() -> None:

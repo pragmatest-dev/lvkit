@@ -84,10 +84,10 @@ def test_text_views_declare_the_library_call_not_the_caller() -> None:
     uses = [
         ln.strip()
         for ln in lvnet.splitlines()
-        if ln.startswith("    subVI") and " : " not in ln
+        if ln.startswith("    subvi") and "#" not in ln
     ]
     assert [" ".join(u.split()) for u in uses] == [
-        "subVI NI Measurement Plug-In SDK.lvlib:Post-Build Action.vi ; "
+        "subvi NI Measurement Plug-In SDK.lvlib:Post-Build Action.vi ; "
         "<vilib>/Plug-In SDKs/Measurements/Build Assets/Post-Build Action.vi"
     ]
     described = describe_vi(graph, key)

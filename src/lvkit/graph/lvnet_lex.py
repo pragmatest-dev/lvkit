@@ -22,6 +22,7 @@ _OPEN = "{[("
 _CLOSE = "}])"
 _LINE_OPEN = "{["
 _LINE_CLOSE = "}]"
+_UID_RE = re.compile(r"#\d+")
 
 
 def scan_name(text: str, start: int) -> int:
@@ -38,6 +39,20 @@ def scan_name(text: str, start: int) -> int:
             return i + 1
         i += 1
     raise LvnetParseError(f"unterminated quoted name: {text[start:]!r}")
+
+
+def scan_name_handle(text: str, start: int) -> int | None:
+    """The index one past the ``'<name>'#<uid>`` that opens at ``text[start]``, or
+    ``None`` when the text there is not one: it does not open with a quote, the
+    quote never closes, or ``#`` and at least one digit do not follow it."""
+    if text[start : start + 1] != _NAME_QUOTE:
+        return None
+    try:
+        end = scan_name(text, start)
+    except LvnetParseError:
+        return None
+    found = _UID_RE.match(text, end)
+    return None if found is None else found.end()
 
 
 def unescape_name(token: str) -> str:
@@ -185,9 +200,11 @@ _MASK = "_"
 
 def mask_terminal_names(text: str) -> str:
     """``text`` with every quoted name a ``::`` introduces (a node terminal's
-    token, ``H::'x = 0?'.'y'@2``) blanked out to ``_``, character for character,
-    so a scan for a separator reads the line's own text only. Other names are bare
-    in a line and may hold an apostrophe, so only these are read as quoted."""
+    token, ``H::'x = 0?'.'y'@2``) and every ``'<name>'#<uid>`` handle blanked out to
+    ``_``, character for character, so a scan for a separator reads the line's own
+    text only. Other names are bare in a line and may hold an apostrophe, so only
+    these are read as quoted; a handle is one only where a token starts (the
+    start of the text or after a space or ``(``)."""
     out: list[str] = []
     i = 0
     n = len(text)
@@ -198,6 +215,12 @@ def mask_terminal_names(text: str) -> str:
             out.append(text[i:end])
             i = end
             continue
+        if ch == _NAME_QUOTE and (i == 0 or text[i - 1] in " ("):
+            end = scan_name_handle(text, i)
+            if end is not None:
+                out.append(_MASK * (end - i))
+                i = end
+                continue
         out.append(ch)
         i += 1
         if ch == ":" and text[i : i + 1] == ":":

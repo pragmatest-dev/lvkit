@@ -38,11 +38,11 @@ def test_a_match_regular_expression_xnode_is_named_by_its_library(
     project.add(vi)
     views = project.views(NAME)
     block = (
-        "    function Match_Regular_Expression_112 : Match Regular Expression\n"
+        "    function 'Match Regular Expression'#112 :\n"
         "      in 'input string' : String = text\n"
         "      in 'regular expression' : String = \"^\"\n"
         "      out 'whole match' : String\n"
-        "    whole = Match_Regular_Expression_112::'whole match'"
+        "    whole = 'Match Regular Expression'#112::'whole match'"
     )
     assert views.diagram == block
     assert views.terse == (
@@ -87,4 +87,4 @@ def test_an_xnode_of_another_library_is_not_named_by_its_ids(
     project.add(vi)
     views = project.views(NAME)
     assert "input string" not in views.diagram
-    assert "function Invoke_Method_" in views.diagram
+    assert "function 'Invoke Method'#" in views.diagram

@@ -75,7 +75,7 @@ def test_this_vi_names_the_vi_by_its_decoded_class(tmp_path: Path) -> None:
     views = _views(tmp_path, "This VI", THIS_VI_TYPE, read=True)
     assert views.diagram == (
         "    vi-server-reference This_VI_80 : This VI\n"
-        "    function Increment_810 : Increment\n"
+        "    function 'Increment'#810 :\n"
         "      out 'x+1' : I32\n"
         "      in 'x' : I32 = This_VI_80::This VI"
     )

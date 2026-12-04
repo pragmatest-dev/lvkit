@@ -84,6 +84,7 @@ from .lvnet_grammar import (
     LVNET_SETTINGS_BY_KEYWORD,
     split_id_suffix,
 )
+from .lvnet_handles import has_name_handle, read_name_handle
 from .lvnet_lex import (
     find_top_level,
     mask_terminal_names,
@@ -112,6 +113,7 @@ from .netlist_models import (
     FeedbackSettings,
     ForLoopSettings,
     FunctionSettings,
+    NetlistInstanceKind,
     NodeSettings,
     ReferenceTarget,
     ReferenceTargetKind,
@@ -139,7 +141,7 @@ _HEADER_RE = re.compile(rf"^vi (.+){_LVNET_BLOCK_OPEN}$")
 _USES_ENTRY_RE = re.compile(r"^    (\S+)\s+(.+)$")
 # Reuses ``render_lvnet``'s OWN kind enum directly, rather than a second
 # hand-maintained word list that could drift from it.
-_USES_KIND_WORDS = frozenset(k.value for k in DependencyKind)
+_USES_KIND_WORDS = frozenset(k.lvnet_word for k in DependencyKind)
 # The ``in ``/``out`` terminal-line shape, matched against already
 # indent-stripped CONTENT -- reused for every node's own terminal block AND
 # (Phase 2) the ``front-panel :`` section's boundary block, both of which
@@ -165,6 +167,12 @@ _PANE_INDEX_TRAILING_RE = re.compile(
 # ``render_lvnet``'s OWN keyword table directly, rather than a second
 # hand-maintained list that could drift from it).
 _NODE_KEYWORDS: tuple[str, ...] = tuple(_LVNET_INSTANCE_KEYWORDS.values())
+# The keywords of the nodes whose handle is ``'<name>'#<uid>``, and the one of
+# them whose header may add the callee's identity.
+_NAME_HANDLE_KEYWORDS = frozenset(
+    word for kind, word in _LVNET_INSTANCE_KEYWORDS.items() if has_name_handle(kind)
+)
+_SUBVI_KEYWORD = _LVNET_INSTANCE_KEYWORDS[NetlistInstanceKind.SUBVI]
 
 # §8's sequence/disabled/event-structure family headers, as rendered
 # verbatim by ``_render_lvnet_sequence_scope``/``_render_lvnet_disabled_scope``/
@@ -512,8 +520,10 @@ class ParsedTerminalLine:
 
 @dataclass(frozen=True)
 class ParsedNode:
-    """One node declaration (§7): ``<kind> <handle> : <component>`` plus its
-    terminal block. ``local-variable`` is NOT one of these -- its ``read``/
+    """One node declaration (§7): ``<kind> <handle> [: <component>] [:]`` plus
+    its terminal block. A ``subvi`` / ``function`` handle is ``'<name>'#<uid>``
+    and its ``component`` is the identity a ``subvi`` writes when it differs from
+    the name, unquoted. ``local-variable`` is NOT one of these -- its ``read``/
     ``write`` shape carries no component and no terminal block, so it parses
     to its own ``ParsedLocalVariable`` instead (see there).
 
@@ -521,7 +531,7 @@ class ParsedNode:
     has no ``component`` (``None``); its header is ``<kind> <handle>``.
     """
 
-    kind: str  # the §7 header keyword, e.g. "subVI", "function"
+    kind: str  # the §7 header keyword, e.g. "subvi", "function"
     handle: str | None
     component: str | None
     # A Compound Arithmetic function's or Shared Variable's ``(<settings>)``; the
@@ -1000,34 +1010,63 @@ def _parse_tunnel_declarations(
 # ============================================================
 
 
+def _split_name_handle_header(
+    rest: str, kw: str, line_no: int, content: str
+) -> tuple[str, str | None]:
+    """``(handle, identity)`` of a ``subvi`` / ``function`` header (the text after
+    its keyword, without settings or closing `` :``): ``'<name>'#<uid>`` and, for a
+    ``subvi``, ``: '<identity>'`` when the identity differs from the name."""
+    where = f"line {line_no}: {content!r}"
+    found = read_name_handle(rest)
+    if found is None:
+        raise LvnetParseError(f"{where}: a {kw} handle is '<name>'#<uid> (§7/§9)")
+    handle, end = rest[: found[1]], found[1]
+    after = rest[end:]
+    if not after:
+        return handle, None
+    if kw != _SUBVI_KEYWORD or not after.startswith(_LVNET_TYPE_SEP):
+        raise LvnetParseError(f"{where}: unexpected text after the {kw} handle")
+    identity_text = after[len(_LVNET_TYPE_SEP) :]
+    try:
+        identity, identity_end = read_name(identity_text)
+    except LvnetParseError as error:
+        raise LvnetParseError(f"{where}: {error}") from error
+    if identity_end != len(identity_text):
+        raise LvnetParseError(f"{where}: the identity of a {kw} is one quoted name")
+    return handle, identity
+
+
 def _parse_node(
     cursor: _Cursor, indent: int, kw: str, content: str, line_no: int
 ) -> ParsedNode:
     rest = content[len(kw) + 1 :]
-    sep_idx = rest.find(_LVNET_TYPE_SEP)
-    component: str | None
-    if sep_idx != -1:
-        handle = rest[:sep_idx]
-        component = rest[sep_idx + len(_LVNET_TYPE_SEP) :]
-    elif kw in _LVNET_SCRIPT_KEYWORDS:
-        handle, component = rest, None
-    else:
-        raise LvnetParseError(
-            f"line {line_no}: node declaration missing ' : <component>' "
-            f"(§7): {content!r}"
-        )
-    if not handle or " " in handle:
-        raise LvnetParseError(
-            f"line {line_no}: node handle must be a single space-free "
-            f"token (§7/§9): {content!r}"
-        )
+    if rest.endswith(_LVNET_BLOCK_OPEN):
+        rest = rest[: -len(_LVNET_BLOCK_OPEN)]
     settings: NodeSettings | None = None
-    if component is not None and kw in LVNET_SETTINGS_BY_KEYWORD:
-        component, settings = read_header_settings(
-            kw, component, f"line {line_no}: {content!r}"
-        )
+    if kw in LVNET_SETTINGS_BY_KEYWORD:
+        rest, settings = read_header_settings(kw, rest, f"line {line_no}: {content!r}")
         if settings is None:
             settings = settings_absent(LVNET_SETTINGS_BY_KEYWORD[kw])
+    component: str | None
+    if kw in _NAME_HANDLE_KEYWORDS:
+        handle, component = _split_name_handle_header(rest, kw, line_no, content)
+    else:
+        sep_idx = rest.find(_LVNET_TYPE_SEP)
+        if sep_idx != -1:
+            handle = rest[:sep_idx]
+            component = rest[sep_idx + len(_LVNET_TYPE_SEP) :]
+        elif kw in _LVNET_SCRIPT_KEYWORDS:
+            handle, component = rest, None
+        else:
+            raise LvnetParseError(
+                f"line {line_no}: node declaration missing ' : <component>' "
+                f"(§7): {content!r}"
+            )
+        if not handle or " " in handle:
+            raise LvnetParseError(
+                f"line {line_no}: node handle must be a single space-free "
+                f"token (§7/§9): {content!r}"
+            )
     assert settings is None or isinstance(
         settings, FunctionSettings | SharedVariableSettings
     )
@@ -2085,7 +2124,9 @@ def _parse_uses_block(cursor: _Cursor) -> tuple[ParsedDependency, ...]:
                 f"(expected one of {sorted(_USES_KIND_WORDS)}): {line!r}"
             )
         unreadable_prefix = f'({_LVNET_UNREADABLE_MARK} "'
-        if kind == DependencyKind.ASSEMBLY.value and rest.startswith(unreadable_prefix):
+        if kind == DependencyKind.ASSEMBLY.lvnet_word and rest.startswith(
+            unreadable_prefix
+        ):
             start = len(unreadable_prefix) - 1
             end = scan_quoted_literal(rest, start)
             if rest[end:] != ")":

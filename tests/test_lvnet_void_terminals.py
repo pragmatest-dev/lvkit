@@ -66,10 +66,10 @@ def test_a_wired_void_keeps_its_line_and_an_unwired_one_does_not(
 ) -> None:
     views = _void_chain(tmp_path)
     assert views.diagram.splitlines()[:4] == [
-        "    function Increment_10 : Increment",
+        "    function 'Increment'#10 :",
         "      out 'x+1' : Void",
-        "    function Increment_20 : Increment",
-        "      in 'x'@1 : Void = Increment_10::'x+1'",
+        "    function 'Increment'#20 :",
+        "      in 'x'@1 : Void = 'Increment'#10::'x+1'",
     ]
     _round_trips(views)
 
@@ -79,12 +79,12 @@ def test_a_type_the_file_cannot_read_keeps_its_line_and_says_why(
 ) -> None:
     views = _void_chain(tmp_path)
     assert views.diagram.splitlines()[4:] == [
-        "    function Increment_30 : Increment",
+        "    function 'Increment'#30 :",
         f"      out 'x+1' : {_UNREADABLE}",
         "      in 'x' : I32 unwired",
-        "    function Increment_40 : Increment",
+        "    function 'Increment'#40 :",
         f"      out 'x+1' : {_UNREADABLE}",
-        f"      in 'x' : {_UNREADABLE} = Increment_30::'x+1'",
+        f"      in 'x' : {_UNREADABLE} = 'Increment'#30::'x+1'",
     ]
     out = next(
         i

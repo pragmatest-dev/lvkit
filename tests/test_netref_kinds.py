@@ -109,7 +109,7 @@ def test_a_node_output_is_a_node_terminal(tmp_path: Path) -> None:
         ref_render(ref, names, qualified=True)
         == "Increment#1.x+1"
     )
-    assert "      in 'x' : I32 = Increment_10::'x+1'" in views.lvnet
+    assert "      in 'x' : I32 = 'Increment'#10::'x+1'" in views.lvnet
     back = _input_net(rebuilt, "20")
     assert isinstance(back, NodeTerminal)
     assert (back.node_uid, back.name, back.index) == ("10", "x+1", 0)

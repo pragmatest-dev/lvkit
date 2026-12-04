@@ -283,15 +283,16 @@ FIELD_RULES: dict[_Key, FieldRule] = {
     **_rules(
         _KL,
         "§9",
-        "a node's or terminal's name reads back as its handle",
+        "a name reads back as its handle's text, except a subvi's and a function's, "
+        "whose handle is the name",
         [
             (NetlistInstance, "name"),
+            (NetlistInstance, "qualified_name"),
             (NetlistConstant, "name"),
             (NetlistTerminalBinding, "name"),
             (NodeTerminal, "name"),
         ],
         phase="D",
-        tiny=[(NetlistInstance, "qualified_name")],
     ),
     **_rules(
         _KL,

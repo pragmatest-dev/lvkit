@@ -128,7 +128,7 @@ def test_unwired_pane_wired_indicators_get_drive_lines() -> None:
     text = render_lvnet(module, display_name=_ZORDER_VI.name)
     block = text.split("block-diagram :")[1]
     assert "String out = String in" in block
-    assert "x+y = Add_" in block
+    assert "x+y = 'Add'#" in block
     outputs = netlist_to_dict(module)["outputs"]
     assert {o["name"] for o in outputs} == {"String out", "x+y"}
     assert all(o["source"] is not None for o in outputs)
@@ -200,7 +200,7 @@ def test_partly_wired_vi_drives_its_off_pane_indicator() -> None:
     module = build_netlist_from_graph(graph, key)
     assert [o.name for o in module.off_pane_outputs] == ["Deleted Line"]
     text = render_lvnet(module, display_name=vi.name, verbose=True)
-    assert "Deleted Line = Get_Line_Name_" in text
+    assert "Deleted Line = 'Get Line Name" in text
     payload = json.loads(json.dumps(netlist_to_dict(module)))
     assert "Deleted Line" in [o["name"] for o in payload["outputs"]]
     rebuilt = reconstruct_module(parse_lvnet(text))

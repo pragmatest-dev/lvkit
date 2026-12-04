@@ -20,6 +20,7 @@ from ..models import (
     LVType,
     ScalarValue,
 )
+from ..string_literal import quote_name
 from ..terminal_default import DefaultBehavior
 from ..vi_files import strip_vi_extension
 from .interface_order import WiringRequirement
@@ -77,6 +78,7 @@ from .lvnet_grammar import (
     lvnet_id_suffix,
     lvnet_type_specialization_line,
 )
+from .lvnet_handles import has_name_handle, name_handle_text
 from .lvnet_named_types import (
     collect_named_types,
     iter_named_subtypes,
@@ -337,11 +339,18 @@ class _LvnetHandles:
     output_indices: dict[str, frozenset[int]] = field(default_factory=dict)
 
 
+def _instance_handle(instance: NetlistInstance) -> str:
+    """An instance's handle (§9): ``'<name>'#<uid>`` for a node that calls
+    something named, else ``<base>_<uid>``."""
+    if has_name_handle(instance.kind):
+        return name_handle_text(instance.name, instance.uid)
+    return f"{_lvnet_handle_base(instance.name)}_{instance.uid}"
+
+
 def _collect_lvnet_handle_targets(items: list[NetlistItem]) -> list[tuple[str, str]]:
     """Every PRODUCING instance and every ``constant`` body item under
-    ``items``, as ``(uid, base)`` pairs: ``base`` is the strip-extension+
-    despace form of its display ``name`` (``_lvnet_handle_base``), and
-    ``uid`` (Phase 3) is the node's own stable BD uid -- globally unique, so
+    ``items``, as ``(uid, handle)`` pairs: ``uid`` (Phase 3) is the node's own
+    stable BD uid -- globally unique, so
     this needs no VI-wide grouping or visitation order to stay
     collision-free. §9: every producing node gets a handle, CLOSED or OPEN
     -- so every
@@ -360,9 +369,9 @@ def _collect_lvnet_handle_targets(items: list[NetlistItem]) -> list[tuple[str, s
     for item in items:
         match item:
             case NetlistInstance():
-                found.append((item.uid, _lvnet_handle_base(item.name)))
+                found.append((item.uid, _instance_handle(item)))
             case NetlistConstant():
-                found.append((item.uid, _lvnet_handle_base(item.name)))
+                found.append((item.uid, f"{_lvnet_handle_base(item.name)}_{item.uid}"))
             case NetlistScope():
                 for frame in item.frames:
                     found.extend(_collect_lvnet_handle_targets(frame.body))
@@ -402,14 +411,14 @@ def _collect_output_indices(items: list[NetlistItem]) -> dict[str, frozenset[int
 
 def _assign_lvnet_handles(module: NetlistModule) -> _LvnetHandles:
     """Build the ONE handle map for this module (lvnet §7/§9): every CLOSED
-    instance/constant gets ``<base>_<uid>`` -- Phase 3: ``uid`` is the
+    instance/constant gets its handle -- Phase 3: ``uid`` is the
     node's own stable BD uid (``uid_of``), not a positional occurrence
     counter, so every instance carries its handle regardless of whether its
     base name repeats elsewhere in the VI (a uid is globally unique on its
     own, so no VI-wide grouping/visitation-order bookkeeping is needed to
     stay collision-free)."""
     targets = _collect_lvnet_handle_targets(module.body)
-    by_uid = {uid: f"{base}_{uid}" for uid, base in targets}
+    by_uid = dict(targets)
     shared = _shared_labels(module)
     return _LvnetHandles(
         by_uid=by_uid,
@@ -535,15 +544,19 @@ def _lvnet_component(instance: NetlistInstance) -> str | None:
     ``<ObjectClass>.<Method>`` (the method IS the node's identity, since
     LabVIEW stores no per-call param names to distinguish it otherwise);
     a Formula Node's / Expression Node's formula text as one quoted literal
-    (``None`` when the VI stores none, so the header has no component);
-    everything else (``function``) -- §7's table gives no OTHER identity to
-    spell for these, so the node's own display ``name`` is used, exactly like a
-    primitive's LabVIEW name.
+    (``None`` when the VI stores none, so the header has no component). A
+    ``function`` has none: its name is its handle. A subVI writes its identity
+    only when that differs from the handle's name.
     """
     if instance.kind in _LVNET_SCRIPT_KINDS:
         return None if instance.script is None else lvnet_literal_token(instance.script)
     if instance.kind == NetlistInstanceKind.SUBVI:
-        return instance.qualified_name or instance.name
+        identity = instance.qualified_name
+        if not identity or identity == instance.name:
+            return None
+        return quote_name(identity)
+    if instance.kind == NetlistInstanceKind.FUNCTION:
+        return None
     if instance.kind == NetlistInstanceKind.PROPERTY_NODE:
         return instance.object_name or "?"
     if instance.kind == NetlistInstanceKind.INVOKE_NODE:
@@ -559,7 +572,7 @@ def _lvnet_component(instance: NetlistInstance) -> str | None:
             f"{lvnet_shared_variable_target(instance.library, instance.name)}"
             f"{_LVNET_TYPE_SEP}{instance.access or '?'}{mark}"
         )
-    return lvnet_header_name_token(instance.name)
+    raise AssertionError(f"{instance.kind} has no header component")
 
 
 def _render_lvnet_instance(
@@ -613,11 +626,15 @@ def _render_lvnet_instance(
     header = f"{indent}{header_kw} {handle}"
     if component is not None:
         header += f"{_LVNET_TYPE_SEP}{component}"
-    lines.append(header + lvnet_settings_group(instance.settings))
+    header += lvnet_settings_group(instance.settings)
+    planned_terminals = plan_terminals(instance)
+    if planned_terminals:
+        header += _LVNET_BLOCK_OPEN
+    lines.append(header)
 
     inputs = {b.index: b for b in instance.inputs}
     outputs = {o.net.index: o for o in instance.outputs}
-    for planned in plan_terminals(instance):
+    for planned in planned_terminals:
         if planned.direction == "in":
             b = inputs[planned.index]
             line = _node_input_line(b, planned, handles)
@@ -1375,15 +1392,6 @@ def lvnet_name_token(name: str) -> str:
     return lvnet_literal_token(name)
 
 
-def lvnet_header_name_token(name: str) -> str:
-    """A node's name as the component of its header: bare, unless it opens with a
-    quote or ends in a settings-shaped group (see ``_lvnet_name_is_safe_bare``), in
-    which case it is quoted like a string literal."""
-    if name.startswith('"') or ends_in_settings_group(name):
-        return lvnet_literal_token(name)
-    return name
-
-
 def _lvnet_name_reads_as_literal(name: str) -> bool:
     """Whether a front-panel control NAME would read as something other than
     a net where a net is expected (§2.2): a Boolean / Not-a-Path / number
@@ -1665,9 +1673,9 @@ def render_lvnet_uses(
         return
     lines.append(_USES_HEADER_LINE)
     under_cap_kinds = [
-        len(d.kind.value)
+        len(d.kind.lvnet_word)
         for d in dependencies
-        if len(d.kind.value) <= _LVNET_DEP_KIND_CAP
+        if len(d.kind.lvnet_word) <= _LVNET_DEP_KIND_CAP
     ]
     kind_width = (max(under_cap_kinds) if under_cap_kinds else 0) + 1
     needs_path_pad = any(d.path is not None for d in dependencies)
@@ -1680,7 +1688,9 @@ def render_lvnet_uses(
         ]
         qualified_width = (max(under_cap_q) if under_cap_q else 0) + 1
     for dep in dependencies:
-        kind_part = _lvnet_capped_pad(dep.kind.value, kind_width, _LVNET_DEP_KIND_CAP)
+        kind_part = _lvnet_capped_pad(
+            dep.kind.lvnet_word, kind_width, _LVNET_DEP_KIND_CAP
+        )
         if dep.unreadable is not None:
             lines.append(
                 f"    {kind_part}({_LVNET_UNREADABLE_MARK} "

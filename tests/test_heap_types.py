@@ -281,7 +281,7 @@ def test_lv82_case_selector_is_found_and_named_in_lvnet():
         verbose=False,
     )
     assert "case ? :" not in text
-    assert "case Bundle/Unbundle_By_Name_510::'image depth'@1 :" in text
+    assert "case 'Bundle/Unbundle By Name'#510::'image depth'@1 :" in text
 
 
 def test_a_measure_data_descriptor_keeps_its_flavor_and_label():

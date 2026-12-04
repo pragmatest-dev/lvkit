@@ -37,7 +37,7 @@ def test_resolver_terminals() -> None:
 def test_describe_and_lvnet_name_the_function(tmp_path: Path) -> None:
     text, lvnet = describe_and_lvnet(tmp_path, 1055, [(0, True), (1, False)])
     assert text.endswith("## Operations\nRound To Nearest [prim 1055]")
-    assert "function Round_To_Nearest_10 : Round To Nearest" in lvnet
+    assert "function 'Round To Nearest'#10 :" in lvnet
 
 
 def test_a_tie_goes_to_the_nearest_even_integer() -> None:

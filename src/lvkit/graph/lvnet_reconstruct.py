@@ -24,9 +24,10 @@ derivation) and §10 (types) for the grammar this reverses, and
 ``netlist.py``'s ``render_lvnet``/``_assign_lvnet_handles``/
 ``_render_lvnet_types`` for exactly what must be re-derived:
 
-- **Handles**: Phase 3: ``render_lvnet`` derives an instance's HANDLE from
-  its display ``name`` (extension stripped, despaced) plus the node's own
-  stable BD uid (``<base>_<uid>``, ``_assign_lvnet_handles``). We already
+- **Handles**: a ``subvi`` / ``function`` HANDLE is its name and the node's own
+  stable BD uid, ``'<name>'#<uid>`` (``lvnet_handles``). Every other kind's is its
+  display ``name`` (extension stripped, despaced) plus that uid
+  (``<base>_<uid>``, ``_assign_lvnet_handles``). We already
   HAVE the handle text in every
   declaration (``ParsedNode.handle`` / ``ParsedConstant.handle``), so
   instead of trying to re-derive a name that happens to hash to the same
@@ -94,8 +95,10 @@ from .lvnet_grammar import (
     _LVNET_UNWIRED_KEYWORD,
     lvnet_id_suffix,
 )
+from .lvnet_handles import require_name_handle
 from .lvnet_parse import (
     _FRAME_ONLY_SCOPE_KINDS,
+    _NAME_HANDLE_KEYWORDS,
     ParsedBodyItem,
     ParsedBoundaryTerminal,
     ParsedConstant,
@@ -216,35 +219,17 @@ def _derive_instance_name(kind: str, handle: str, component: str | None) -> str:
     ``_lvnet_handle_base(name)`` reproduces the SAME base ``_assign_lvnet_
     handles`` would have used to mint this handle (see module docstring).
 
-    - ``function``: ``.name`` IS the rendered component text verbatim
-      (``_lvnet_component``'s fallback branch returns ``instance.name``
-      directly), so it must be the full component text, unstripped -- the SAME
-      field the original render derived the handle from, so its base always
-      matches by construction (no separate "display name" concept here).
-    - ``subVI``/``property-node``/``invoke-node``/``formula-node``/
-      ``expression-node``: ``.name`` is never read by ``_lvnet_component`` for
-      these (it reads ``qualified_name``/``object_name``/``method_name``/
-      ``script`` instead) -- and for ``subVI``
-      specifically, a REAL VI's own display name (what actually drove the
-      original handle) can genuinely differ from its qualified/component
-      text: a polymorphic VI's call site shows the SPECIFIC resolved
-      instance name (e.g. ``I32 Changed__ogtk.vi``) while the HANDLE was
-      minted from the polymorphic VI's OWN generic icon name (e.g. ``Data
-      Changed.vi``) -- two different strings, neither recoverable from the
-      other by text alone (a genuine losslessness gap, see the
-      implementation report). So for all three of these kinds we don't
-      try to recover the "true" display name at all -- the handle's own
-      base (the part before its final ``_<uid>``) is used directly as
-      ``.name``; it already has no extension/spaces to strip, and since
-      ``.name`` is invisible to rendering for these kinds, this always
-      reproduces the identical handle with no loss.
+    - ``subvi``/``function``: the name the handle ``'<name>'#<uid>`` writes.
+    - ``property-node``/``invoke-node``/``formula-node``/``expression-node``:
+      ``.name`` is never read by ``_lvnet_component`` for these (it reads
+      ``object_name``/``method_name``/``script`` instead), so the handle's own
+      base (the part before its final ``_<uid>``) is used directly as ``.name``;
+      it already has no extension/spaces to strip, and since ``.name`` is
+      invisible to rendering for these kinds, this always reproduces the
+      identical handle with no loss.
     """
-    if kind == "function":
-        assert component is not None
-        # A name quoted by ``lvnet_header_name_token`` reads back as its own text.
-        if component.startswith('"'):
-            return unescape_lvnet_string(component)
-        return component
+    if kind in _NAME_HANDLE_KEYWORDS:
+        return require_name_handle(handle, "a node handle").name
     if kind == NetlistInstanceKind.SHARED_VARIABLE.value:
         assert component is not None
         # The component is ``<library>::<variable name> : <read|write>``; the
@@ -269,7 +254,10 @@ def _index_handles(
         if isinstance(item, ParsedNode):
             assert item.handle is not None
             name = _derive_instance_name(item.kind, item.handle, item.component)
-            _, uid = _handle_base_and_suffix(item.handle)
+            if item.kind in _NAME_HANDLE_KEYWORDS:
+                uid = require_name_handle(item.handle, "a node handle").uid
+            else:
+                _, uid = _handle_base_and_suffix(item.handle)
             registry[item.handle] = HandleTarget(
                 name=name,
                 uid=uid,
@@ -499,6 +487,10 @@ def _reconstruct_instance(
     component = item.component
     if kind_enum in _LVNET_SCRIPT_KINDS:
         script = None if component is None else unescape_lvnet_string(component)
+    elif kind_enum is NetlistInstanceKind.FUNCTION:
+        qualified_name = target.name
+    elif kind_enum is NetlistInstanceKind.SUBVI:
+        qualified_name = target.name if component is None else component
     elif component is None:
         raise LvnetReconstructError(
             f"node {item.handle!r} has no ' : <component>' (§7)"
@@ -507,8 +499,6 @@ def _reconstruct_instance(
         shared = split_shared_variable_component(component)
         library, access = shared.library, shared.access
         library_unreadable = shared.library_unreadable
-    elif kind_enum is NetlistInstanceKind.SUBVI:
-        qualified_name = component
     elif kind_enum is NetlistInstanceKind.PROPERTY_NODE:
         object_name = component
     elif kind_enum is NetlistInstanceKind.INVOKE_NODE:
@@ -1007,7 +997,7 @@ def _reconstruct_dependency(
             )
         )
     return NetlistDependency(
-        kind=DependencyKind(d.kind),
+        kind=DependencyKind.from_lvnet_word(d.kind),
         qualified=d.qualified,
         path=d.path,
         interface=interface,

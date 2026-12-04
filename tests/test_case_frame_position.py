@@ -244,19 +244,19 @@ def test_describe_shows_each_node_once_in_its_own_frame(tmp_path: Path) -> None:
 
 
 _LVNET_CASE = """\
-    case Random_Number_(0-1)_400::'number: 0 to 1' :
+    case 'Random Number (0-1)'#400::'number: 0 to 1' :
       frame "1" :
-        function Random_Number_(0-1)_500 : Random Number (0-1)
+        function 'Random Number (0-1)'#500 :
           out 'number: 0 to 1' : ?
-        function Wait_(ms)_520 : Wait (ms)
+        function 'Wait (ms)'#520 :
           out 'millisecond timer value' : ?
-          in 'milliseconds to wait' : ? = Random_Number_(0-1)_500::'number: 0 to 1'
+          in 'milliseconds to wait' : ? = 'Random Number (0-1)'#500::'number: 0 to 1'
       frame "1" :
-        function Tick_Count_(ms)_510 : Tick Count (ms)
+        function 'Tick Count (ms)'#510 :
           out 'millisecond timer value' : ?
-        function Wait_(ms)_530 : Wait (ms)
+        function 'Wait (ms)'#530 :
           out 'millisecond timer value' : ?
-          in 'milliseconds to wait' : ? = Tick_Count_(ms)_510::'millisecond timer value'
+          in 'milliseconds to wait' : ? = 'Tick Count (ms)'#510::'millisecond timer value'
 """  # noqa: E501 (the lvnet line is one long line)
 
 
@@ -320,7 +320,8 @@ def test_frames_with_different_names_keep_their_names(tmp_path: Path) -> None:
     text = render_lvnet(build_netlist_from_graph(graph, vi_name))
     assert f"{text}\n".endswith(
         _LVNET_CASE.replace(
-            'frame "1" :\n        function Tick', 'frame "2" :\n        function Tick'
+            "frame \"1\" :\n        function 'Tick",
+            "frame \"2\" :\n        function 'Tick",
         )
     )
     source = without_panel_attributes(
@@ -335,20 +336,20 @@ def test_frames_with_different_names_keep_their_names(tmp_path: Path) -> None:
 
 _LVNET_TUNNEL_CASE = """\
       frame "1" :
-        function Random_Number_(0-1)_500 : Random Number (0-1)
+        function 'Random Number (0-1)'#500 :
           out 'number: 0 to 1' : ?
-        function Wait_(ms)_520 : Wait (ms)
+        function 'Wait (ms)'#520 :
           out 'millisecond timer value' : ?
-          in 'milliseconds to wait' : ? = Random_Number_(0-1)_500::'number: 0 to 1'
-        case_600::out0 = Random_Number_(0-1)_500::'number: 0 to 1'
+          in 'milliseconds to wait' : ? = 'Random Number (0-1)'#500::'number: 0 to 1'
+        case_600::out0 = 'Random Number (0-1)'#500::'number: 0 to 1'
       frame "1" :
-        function Tick_Count_(ms)_510 : Tick Count (ms)
+        function 'Tick Count (ms)'#510 :
           out 'millisecond timer value' : ?
-        function Wait_(ms)_530 : Wait (ms)
+        function 'Wait (ms)'#530 :
           out 'millisecond timer value' : ?
-          in 'milliseconds to wait' : ? = Tick_Count_(ms)_510::'millisecond timer value'
-        case_600::out0 = Tick_Count_(ms)_510::'millisecond timer value'
-    function Wait_(ms)_700 : Wait (ms)
+          in 'milliseconds to wait' : ? = 'Tick Count (ms)'#510::'millisecond timer value'
+        case_600::out0 = 'Tick Count (ms)'#510::'millisecond timer value'
+    function 'Wait (ms)'#700 :
       out 'millisecond timer value' : ?
       in 'milliseconds to wait' : ? = case_600::out0
 """  # noqa: E501 (the lvnet line is one long line)

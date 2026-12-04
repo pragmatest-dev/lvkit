@@ -120,18 +120,18 @@ def _entry(lines: list[str], qualified: str) -> str:
 
 def test_terse_writes_the_stored_path_and_no_marks(tmp_path: Path) -> None:
     lines = _text(_manifest(tmp_path), verbose=False)
-    assert _entry(lines, "B.vi") == "subVI B.vi ; ./B.vi"
-    assert _entry(lines, "L.vi") == "subVI L.vi ; <userlib>/_OpenG.lib/L.vi"
-    assert _entry(lines, "G.vi") == "subVI G.vi ; <vilib>/Utility/G.vi"
-    assert _entry(lines, "D.vi") == "subVI D.vi ; ./D.vi"
+    assert _entry(lines, "B.vi") == "subvi B.vi ; ./B.vi"
+    assert _entry(lines, "L.vi") == "subvi L.vi ; <userlib>/_OpenG.lib/L.vi"
+    assert _entry(lines, "G.vi") == "subvi G.vi ; <vilib>/Utility/G.vi"
+    assert _entry(lines, "D.vi") == "subvi D.vi ; ./D.vi"
     assert not any("(missing)" in ln or "(found" in ln for ln in lines)
 
 
 def test_verbose_marks_a_missing_file_and_one_found_elsewhere(tmp_path: Path) -> None:
     lines = _text(_manifest(tmp_path), verbose=True)
-    assert _entry(lines, "G.vi") == "subVI G.vi ; <vilib>/Utility/G.vi (missing)"
-    assert _entry(lines, "D.vi") == "subVI D.vi ; ./D.vi (found ./sub/D.vi)"
-    assert _entry(lines, "B.vi") == "subVI B.vi ; ./B.vi"
+    assert _entry(lines, "G.vi") == "subvi G.vi ; <vilib>/Utility/G.vi (missing)"
+    assert _entry(lines, "D.vi") == "subvi D.vi ; ./D.vi (found ./sub/D.vi)"
+    assert _entry(lines, "B.vi") == "subvi B.vi ; ./B.vi"
 
 
 def test_every_entry_reads_back_to_the_built_model(tmp_path: Path) -> None:

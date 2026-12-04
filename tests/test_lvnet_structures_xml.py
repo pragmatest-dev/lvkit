@@ -32,7 +32,7 @@ def _round_trips(views: Views) -> None:
 
 
 _INCREMENT = (
-    "    function Increment_810 : Increment\n"
+    "    function 'Increment'#810 :\n"
     "      out 'x+1' : I32\n"
     "      in 'x' : I32 = {net}"
 )
@@ -189,7 +189,7 @@ def test_a_stacked_sequence_counts_every_input_tunnel_read_or_not(
         "      in   in1  : I32\n"
         "      sequence_2000::in1 = 9\n"
         "      frame [0] :\n"
-        "        function Increment_820 : Increment\n"
+        "        function 'Increment'#820 :\n"
         "          out 'x+1' : I32\n"
         "          in 'x' : I32 = 7\n"
         "      frame [1] :\n"
@@ -230,7 +230,7 @@ def test_an_event_structure_has_a_timeout_and_one_dynamic_net(tmp_path: Path) ->
         "        event_4000::out0 = 3\n"
         "        event_4000::dynamic (constant-type=I32) = 9\n"
         + _INCREMENT.format(net="event_4000::out0")
-        + "\n    function Increment_820 : Increment\n"
+        + "\n    function 'Increment'#820 :\n"
         "      out 'x+1' : I32\n"
         "      in 'x' : I32 = event_4000::dynamic"
     )
@@ -428,7 +428,7 @@ def test_a_value_handed_from_one_flat_sequence_frame_to_the_next_is_one_net(
         "      frame [0] :\n"
         "        sequence_1000::out0 = 3\n"
         "      frame [1] :\n"
-        "        function Increment_820 : Increment\n"
+        "        function 'Increment'#820 :\n"
         "          out 'x+1' : I32\n"
         "          in 'x' : I32 = sequence_1000::out0"
     )

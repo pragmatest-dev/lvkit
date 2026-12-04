@@ -82,7 +82,7 @@ def test_describe_and_lvnet_name_the_function(project: Project) -> None:  # noqa
     project.add(vi)
     views = project.views(NAME)
     assert "Set Variant Attribute [prim 8204]" in views.describe
-    assert ": Set Variant Attribute\n" in views.lvnet
+    assert "function 'Set Variant Attribute'#114 :\n" in views.lvnet
 
 
 def _table(package, **attributes):

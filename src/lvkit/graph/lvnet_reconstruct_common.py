@@ -20,6 +20,7 @@ from .lvnet_grammar import (
     _LVNET_UNWIRED_NOTE_PREFIX,
     split_id_suffix,
 )
+from .lvnet_handles import split_reference
 from .lvnet_parse import (
     DRIVE_NET_RE,
     ParsedBodyItem,
@@ -268,8 +269,9 @@ def source_reference(
         and _LVNET_TERMINAL_SEP not in text
     ):
         return LiteralToken(text)
-    if _LVNET_TERMINAL_SEP in text:
-        handle_part, _, terminal = text.partition(_LVNET_TERMINAL_SEP)
+    reference = split_reference(text)
+    if reference is not None:
+        handle_part, terminal = reference
         terminal_text = terminal
         if terminal.startswith('"'):
             terminal = _unquote_name_token(terminal)

@@ -75,10 +75,10 @@ def test_a_wire_from_a_control_with_a_shared_label_names_its_terminal(
 ) -> None:
     views = _two_controls_with_one_label(tmp_path)
     assert views.diagram == (
-        "    function Increment_10 : Increment\n"
+        "    function 'Increment'#10 :\n"
         "      out 'x+1' : I32\n"
         "      in 'x' : I32 = x (id 5020)\n"
-        "    function Increment_20 : Increment\n"
+        "    function 'Increment'#20 :\n"
         "      out 'x+1' : I32\n"
         "      in 'x' : I32 = x (id 5030)"
     )

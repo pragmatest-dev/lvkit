@@ -1033,6 +1033,17 @@ class DependencyKind(StrEnum):
     SHARED_VARIABLE_LIBRARY = "library"
     ASSEMBLY = "assembly"
 
+    @property
+    def lvnet_word(self) -> str:
+        """The word a ``uses :`` line writes: the keyword of the node kind that
+        calls such a file for a subVI, else the value."""
+        return "subvi" if self is DependencyKind.SUBVI else self.value
+
+    @classmethod
+    def from_lvnet_word(cls, word: str) -> DependencyKind:
+        """The kind a ``uses :`` line's word names."""
+        return next(kind for kind in cls if kind.lvnet_word == word)
+
     @classmethod
     def for_node_type(cls, node_type: NodeType) -> DependencyKind:
         """The manifest kind of a dependency-graph node a file can depend on: a

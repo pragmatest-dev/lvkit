@@ -290,7 +290,7 @@ _LVNET_REFERENCE_TARGET_WORDS: dict[ReferenceTargetKind, str] = {
 # ``lvnet_parse._NODE_KEYWORDS`` match the ``in-place-element (id N) :`` scope
 # header as a node line before the scope dispatch ever saw it.
 _LVNET_INSTANCE_KEYWORDS: dict[NetlistInstanceKind, str] = {
-    NetlistInstanceKind.SUBVI: "subVI",
+    NetlistInstanceKind.SUBVI: "subvi",
     NetlistInstanceKind.FUNCTION: "function",
     NetlistInstanceKind.PROPERTY_NODE: "property-node",
     NetlistInstanceKind.INVOKE_NODE: "invoke-node",

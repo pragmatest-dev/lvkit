@@ -140,6 +140,6 @@ def test_selector_from_an_event_data_node_names_the_field_in_every_view() -> Non
     assert "gated on Event Data Node.Continuous" in text
     assert "Event Data Node output" not in text
     lvnet = render_lvnet(build_netlist_from_graph(graph, name))
-    assert "case Event_Data_Node_3146::'Closed'@2" in lvnet
+    assert "case 'Event Data Node'#3146::'Closed'@2" in lvnet
     as_json = str(netlist_to_dict(build_netlist_from_graph(graph, name)))
     assert "'Continuous'" in as_json

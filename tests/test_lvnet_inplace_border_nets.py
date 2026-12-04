@@ -70,7 +70,7 @@ def test_both_faces_render_as_structure_scoped_nets() -> None:
     text = render_lvnet(_module(), display_name="Synthetic.vi", verbose=True)
     assert f"in-place-element (id {_IPES_UID}) :" in text
     assert f"= inplace_{_IPES_UID}::get0" in text
-    assert f"inplace_{_IPES_UID}::put0 = Increment_{_READER_UID}::'out'" in text
+    assert f"inplace_{_IPES_UID}::put0 = 'Increment'#{_READER_UID}::'out'" in text
 
 
 def test_both_faces_round_trip_with_graph_identity() -> None:
