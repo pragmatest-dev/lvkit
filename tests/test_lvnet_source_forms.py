@@ -43,7 +43,8 @@ def test_an_unnamed_control_is_read_under_the_name_of_its_row(tmp_path: Path) ->
         [wire(901, 5010, 13)],
     )
     views = load(tmp_path, xml)
-    assert "    in 'input' : I32 (visible=?, disabled=?) ; default ?\n" in views.lvnet
+    row = "    in 'input'#5010 : I32 (visible=?, disabled=?) ; default ?\n"
+    assert row in views.lvnet
     assert "      in 'x' : I32 = front-panel::'input'" in views.lvnet
     _round_trips(views)
 

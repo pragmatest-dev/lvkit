@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .border_kind import terminal_word
+from .border_kind import BorderKind, terminal_word
 from .lvnet_handles import feedback_reference_text
 from .lvnet_value_write import value_text
 from .netlist_models import (
@@ -29,7 +29,7 @@ from .netlist_models import (
     StructureTerminal,
     UnresolvedRef,
 )
-from .netlist_structure_io import net_word
+from .structure_words import structure_handle, structure_word
 
 
 class NetRefError(ValueError):
@@ -39,12 +39,15 @@ class NetRefError(ValueError):
 @dataclass(frozen=True)
 class NetNames:
     """What a module says about the nodes and structures its references name:
-    the display name and the ``#n`` count of each instance and the net-vocabulary
-    word of each structure, by uid."""
+    the display name and the ``#n`` count of each instance, the net-vocabulary
+    word of each structure by uid, and the wire into each input tunnel of a
+    structure (``input_sources``), which a view that names the producer behind a
+    tunnel follows (``hop_input_tunnels``)."""
 
     names_by_uid: dict[str, str]
     occurrence_by_uid: dict[str, int | None]
     structure_word_by_uid: dict[str, str] = field(default_factory=dict)
+    input_sources: dict[StructureTerminal, NetRef] = field(default_factory=dict)
 
 
 def net_names(module: NetlistModule) -> NetNames:
@@ -53,6 +56,7 @@ def net_names(module: NetlistModule) -> NetNames:
     names: dict[str, str] = {}
     occurrences: dict[str, int | None] = {}
     words: dict[str, str] = {}
+    input_sources: dict[StructureTerminal, NetRef] = {}
 
     def walk(items: list[NetlistItem]) -> None:
         for item in items:
@@ -60,21 +64,40 @@ def net_names(module: NetlistModule) -> NetNames:
                 names[item.uid] = item.name
                 occurrences[item.uid] = item.occurrence
             elif isinstance(item, NetlistScope):
-                words[item.uid] = net_word(item.kind)
+                words[item.uid] = structure_word(
+                    item.kind,
+                    sequence_is_flat=item.sequence_is_flat,
+                    disable_kind=item.disable_kind,
+                )
+                input_sources.update(
+                    (t.net, t.source)
+                    for t in item.terminals
+                    if t.net.kind is BorderKind.STRUCTURE_INPUT
+                    and isinstance(t.source, NetRef)
+                )
                 for frame in item.frames:
                     walk(frame.body)
 
     walk(module.body)
-    return NetNames(names, occurrences, words)
+    return NetNames(names, occurrences, words, input_sources)
+
+
+def hop_input_tunnels(ref: NetRef, names: NetNames) -> NetRef:
+    """The producer behind ``ref``: a structure's input tunnel is replaced by the
+    wire into it, through every structure it passes."""
+    while isinstance(ref, StructureTerminal) and ref in names.input_sources:
+        ref = names.input_sources[ref]
+    return ref
 
 
 def terminal_word_of(ref: StructureTerminal) -> str:
     """The border's name after its structure's: ``out0``, ``shift1``, ``i``."""
-    return terminal_word(ref.kind, ref.ordinal)
+    return terminal_word(ref.kind, ref.ordinal, ref.back)
 
 
 def structure_handle_text(uid: str, names: NetNames) -> str:
-    """A structure's handle, ``<word>_<uid>`` (``case_7``, ``loop_3``)."""
+    """A structure's handle, ``<word>#<uid>`` (``case-structure#7``,
+    ``while-loop#3``)."""
     try:
         word = names.structure_word_by_uid[uid]
     except KeyError:
@@ -82,14 +105,14 @@ def structure_handle_text(uid: str, names: NetNames) -> str:
             f"a net reference names structure {uid!r}, which the module holds no "
             f"structure of"
         ) from None
-    return f"{word}_{uid}"
+    return structure_handle(word, uid)
 
 
 def structure_terminal_text(
     ref: StructureTerminal, names: NetNames, separator: str = "."
 ) -> str:
     """A structure border as its net is written: ``<handle><separator><name>``
-    (``case_7.out0``, ``loop_3::shift0``)."""
+    (``case-structure#7.out0``, ``while-loop#3::shift0``)."""
     handle = structure_handle_text(ref.structure_uid, names)
     return f"{handle}{separator}{terminal_word_of(ref)}"
 

@@ -136,8 +136,8 @@ def structure_terminal(text: str) -> StructureTerminal:
             f"{_LVNET_TERMINAL_SEP}<out<K> | shift<K> | i | local<K> | get<K> | "
             f"put<K> | in<K> | timeout | dynamic>"
         )
-    kind, ordinal = parsed
-    return StructureTerminal(m["uid"], kind, ordinal)
+    kind, ordinal, back = parsed
+    return StructureTerminal(m["uid"], kind, ordinal, back=back)
 
 
 def parse_pane_default(
@@ -179,7 +179,22 @@ def control_reference(
     target = registry.get(control_reference_text(reference.name, reference.uid))
     if target is None or not target.is_boundary:
         raise LvnetReconstructError(f"{text!r} names no control of the front panel")
-    return ControlRef(name=reference.name, terminal_uid=reference.uid)
+    return ControlRef(
+        name=reference.name,
+        terminal_uid=control_uid(reference.name, reference.uid, registry),
+    )
+
+
+def control_uid(
+    name: str, uid: str | None, registry: dict[str, HandleTarget]
+) -> str | None:
+    """The uid of the control a reference names: the one the reference writes (a
+    shared label), else the uid of the only ``front-panel :`` row with that label,
+    when verbose text writes it there."""
+    if uid is not None:
+        return uid
+    target = registry.get(control_reference_text(name, None))
+    return (target.uid or None) if target is not None else None
 
 
 def node_terminal(node_uid: str, token: str) -> NodeTerminal:
@@ -397,15 +412,8 @@ def _item_sources(item: ParsedBodyItem) -> Iterator[str]:
     elif isinstance(item, ParsedIndicatorDrive):
         yield item.source
     elif isinstance(item, ParsedScope):
-        if item.selector is not None:
-            yield item.selector
-        for sr in item.shift_registers:
-            yield from (x for x in (sr.init, sr.each) if x is not None)
-        for tunnel in item.tunnels:
-            yield tunnel.source
-            if tunnel.condition is not None:
-                yield tunnel.condition
-        yield from (d.source for d in (*item.drives, *item.inputs))
+        yield from (t.driver for t in item.terminals if t.driver is not None)
+        yield from (d.source for d in (*item.drives, *item.init_back))
         for frame in item.frames:
             yield from (d.source for d in frame.drives)
             for inner in frame.body:

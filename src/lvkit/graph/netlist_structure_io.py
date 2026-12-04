@@ -1,16 +1,16 @@
 """What flows through a structure's border, as netlist model entries.
 
-A structure's output tunnels are driven per frame, its input tunnels that no
-frame reads are lines of the structure's own block, and an Event Structure has a
-timeout and a dynamic-terminal pair. This module builds those entries from the
-structure node's terminals; the wire lookups it needs are handed in as
-``StructureWires`` (the builder in ``netlist_build`` owns wire resolution).
+A structure declares its terminals on lines of its own block (``ScopeTerminal``),
+its output tunnels are driven per frame, and an Event Structure has a timeout and
+a dynamic-terminal pair. This module builds those entries from the structure
+node's terminals; the wire lookups it needs are handed in as ``StructureWires``
+(the builder in ``netlist_build`` owns wire resolution).
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from ..models import Terminal, TunnelTerminal
 from ..parser.constants import (
@@ -28,7 +28,6 @@ from .models import (
     CaseStructureNode,
     DisableStructureNode,
     EventStructureNode,
-    InPlaceNode,
     LoopNode,
     SequenceNode,
 )
@@ -40,36 +39,24 @@ from .netlist_models import (
     NetlistFrame,
     NetRef,
     ScopeOutput,
-    StructureInput,
+    ScopeTerminal,
     StructureTerminal,
     TunnelType,
 )
 from .operations import frame_key
 
-# The net-vocabulary word of each structure kind: ``<word>_<uid>.out<K>``.
-FRAME_ONLY_NET_PREFIX: dict[type, str] = {
-    SequenceNode: "sequence",
-    DisableStructureNode: "disabled",
-    EventStructureNode: "event",
-}
-STRUCTURE_NET_PREFIX: dict[type, str] = {
-    **FRAME_ONLY_NET_PREFIX,
-    CaseStructureNode: "case",
-    LoopNode: "loop",
-    InPlaceNode: "inplace",
-}
-STRUCTURE_NET_WORDS = frozenset(STRUCTURE_NET_PREFIX.values())
+# The structures whose frames are all there is to them (no merge model of their own).
+FRAME_ONLY_STRUCTURES: tuple[type, ...] = (
+    SequenceNode,
+    DisableStructureNode,
+    EventStructureNode,
+)
 
-
-def net_word(scope_kind: str) -> str:
-    """The net-vocabulary word of a ``NetlistScope`` of ``scope_kind``: a For Loop
-    and a While Loop are both ``loop``, every other kind is its own word."""
-    return "loop" if scope_kind in ("for", "while") else scope_kind
 
 # Tunnel classes that are not plain input tunnels: a loop's shift register and
 # count, a Feedback Node initializer, an Event Structure's timeout and dynamic
 # pair, a Case structure's selector. A structure's ``in<K>`` numbering skips them.
-_NON_PLAIN_INPUT_TUNNELS = frozenset(
+NON_PLAIN_INPUT_TUNNELS = frozenset(
     {
         TUNNEL_CLASS_CASE_SEL,
         TUNNEL_CLASS_LEFT_SR,
@@ -129,7 +116,7 @@ def _input_tunnel_outers(node: AnyGraphNode) -> list[TunnelTerminal]:
         if isinstance(t, TunnelTerminal)
         and t.boundary == "outer"
         and t.direction == "input"
-        and t.tunnel_type not in _NON_PLAIN_INPUT_TUNNELS
+        and t.tunnel_type not in NON_PLAIN_INPUT_TUNNELS
     ]
 
 
@@ -156,47 +143,141 @@ def _event_outers(
     ]
 
 
-def build_structure_inputs(
+def output_tunnel_outers(node: AnyGraphNode) -> list[TunnelTerminal]:
+    """The outer faces of a structure's output tunnels in terminal order: ``K`` of
+    its ``out<K>``. A case has every output tunnel, a loop its ``lpTun`` ones (its
+    shift registers are not tunnels), the frame-only structures theirs
+    (``frame_output_tunnel_outers``)."""
+    if isinstance(node, CaseStructureNode):
+        return [
+            t
+            for t in node.terminals
+            if isinstance(t, TunnelTerminal)
+            and t.boundary == "outer"
+            and t.direction == "output"
+        ]
+    if isinstance(node, LoopNode):
+        return [
+            t
+            for t in node.terminals
+            if isinstance(t, TunnelTerminal)
+            and t.tunnel_type == "lpTun"
+            and t.boundary == "outer"
+            and t.direction == "output"
+        ]
+    return [
+        t for t in frame_output_tunnel_outers(node) if isinstance(t, TunnelTerminal)
+    ]
+
+
+def input_tunnel_outers(node: AnyGraphNode) -> list[TunnelTerminal]:
+    """A structure's plain input tunnels (outer faces), in terminal order: ``K`` of
+    its ``in<K>``."""
+    return _input_tunnel_outers(node)
+
+
+def _declared_input(
+    wires: StructureWires, outer: TunnelTerminal, faces: list[TunnelTerminal]
+) -> NetRef | DefaultValue:
+    """The wire into an input tunnel's outer face, the type default when unwired."""
+    return wires.wire_or_default(outer.id, faces[0] if faces else None, outer)
+
+
+def build_tunnel_terminals(
     wires: StructureWires, node: AnyGraphNode
-) -> list[StructureInput]:
-    """The wires into ``node`` that no frame reads (a plain input tunnel whose
-    inner faces feed nothing) plus, for an Event Structure, its timeout and the
-    wire into the left terminal of its dynamic pair. A Flat Sequence tunnel that
-    hands a value from one frame to the next is not an input: it is wired from the
-    structure's own output (`out<K>`), which the producing frame writes and later
-    frames read."""
+) -> list[ScopeTerminal]:
+    """The input tunnels then the output tunnels of ``node``, each declared with its
+    type, a loop tunnel with its mode (and an output one whether it is
+    Conditional)."""
     uid = uid_of(node.id)
-    inputs: list[StructureInput] = []
+    is_loop = isinstance(node, LoopNode)
+    terminals: list[ScopeTerminal] = []
     for k, outer in enumerate(_input_tunnel_outers(node)):
-        if any(wires.has_reader(i.id) for i in inner_faces(node, outer)):
-            continue
-        value = wires.wire(outer.id)
-        if value is not None and wires.source_node(outer.id) != node.id:
-            inputs.append(
-                StructureInput(
-                    net=StructureTerminal(uid, BorderKind.STRUCTURE_INPUT, k),
-                    value=value,
-                    tunnel_type=tunnel_type_of(
-                        outer, *inner_faces(node, outer)
-                    ),
+        faces = inner_faces(node, outer)
+        terminals.append(
+            ScopeTerminal(
+                net=StructureTerminal(uid, BorderKind.STRUCTURE_INPUT, k),
+                direction="in",
+                declared=tunnel_type_of(outer, *faces),
+                source=_declared_input(wires, outer, faces),
+                mode=outer.mode if is_loop else None,
+            )
+        )
+    for k, outer in enumerate(output_tunnel_outers(node)):
+        faces = inner_faces(node, outer)
+        kind = (
+            _OUTPUT_BORDER_OF[type(node)]
+            if type(node) in _OUTPUT_BORDER_OF
+            else (BorderKind.FRAME_OUTPUT)
+        )
+        terminals.append(
+            ScopeTerminal(
+                net=StructureTerminal(uid, kind, k),
+                direction="out",
+                declared=tunnel_type_of(outer, *faces),
+                mode=outer.mode if is_loop else None,
+                conditional=outer.conditional if is_loop else False,
+            )
+        )
+    return terminals
+
+
+_OUTPUT_BORDER_OF: dict[type, BorderKind] = {
+    CaseStructureNode: BorderKind.CASE_OUTPUT,
+    LoopNode: BorderKind.LOOP_OUTPUT,
+}
+
+# What an Event Structure's timeout terminal holds when nothing is wired to it:
+# -1, never time out (NI, Event Structure,
+# docs-be.ni.com/api/bundle/labview-api-ref/page/structures/event-structure.html).
+EVENT_TIMEOUT_DEFAULT = "-1"
+
+
+def build_selector_terminal(
+    wires: StructureWires, node: CaseStructureNode
+) -> list[ScopeTerminal]:
+    """A case's selector, declared with its type and the wire into it."""
+    if not node.selector_terminal:
+        return []
+    face = next((t for t in node.terminals if t.id == node.selector_terminal), None)
+    return [
+        ScopeTerminal(
+            net=StructureTerminal(uid_of(node.id), BorderKind.SELECTOR, None),
+            direction="in",
+            declared=tunnel_type_of(face),
+            source=wires.wire_or_default(node.selector_terminal, face, None),
+        )
+    ]
+
+
+def build_event_terminals(
+    wires: StructureWires, node: EventStructureNode
+) -> list[ScopeTerminal]:
+    """An Event Structure's timeout and the left terminal of its dynamic pair, each
+    declared with its type and the wire into it."""
+    uid = uid_of(node.id)
+    terminals: list[ScopeTerminal] = []
+    for tunnel_class, kind in (
+        (TUNNEL_CLASS_EVENT_TIMEOUT, BorderKind.EVENT_TIMEOUT),
+        (TUNNEL_CLASS_EVENT_DYNAMIC, BorderKind.EVENT_DYNAMIC),
+    ):
+        for outer in _event_outers(node, tunnel_class, "input"):
+            faces = inner_faces(node, outer)
+            source = _declared_input(wires, outer, faces)
+            if kind is BorderKind.EVENT_TIMEOUT and isinstance(source, DefaultValue):
+                source = replace(source, value=EVENT_TIMEOUT_DEFAULT)
+            terminals.append(
+                ScopeTerminal(
+                    net=StructureTerminal(uid, kind, None),
+                    direction="in",
+                    declared=tunnel_type_of(outer, *faces),
+                    source=source,
                 )
             )
-    if isinstance(node, EventStructureNode):
-        for tunnel_class, kind in (
-            (TUNNEL_CLASS_EVENT_TIMEOUT, BorderKind.EVENT_TIMEOUT),
-            (TUNNEL_CLASS_EVENT_DYNAMIC, BorderKind.EVENT_DYNAMIC),
-        ):
-            for outer in _event_outers(node, tunnel_class, "input"):
-                value = wires.wire(outer.id)
-                if value is not None:
-                    net = StructureTerminal(uid, kind, None)
-                    inputs.append(StructureInput(net=net, value=value))
-    return inputs
+    return terminals
 
 
-def _frame_inner(
-    node: AnyGraphNode, outer: Terminal, position: int
-) -> Terminal | None:
+def _frame_inner(node: AnyGraphNode, outer: Terminal, position: int) -> Terminal | None:
     """The inner face of ``outer`` in the frame at ``position``: a Disable
     structure's by the frame's :func:`frame_key`, a Sequence's and an Event
     Structure's by the frame position the file records."""
@@ -226,7 +307,6 @@ def build_frame_output_drives(
                         frame=frame.value,
                         value=value,
                         position=i,
-                        tunnel_type=tunnel_type_of(inner, outer),
                     )
                 )
     return drives
@@ -255,7 +335,6 @@ def build_gamma_outputs(
                 net=StructureTerminal(uid, BorderKind.FRAME_OUTPUT, k),
                 selector=None,
                 cases=cases,
-                tunnel_type=tunnel_type_of(outer, *inner_faces(node, outer)),
             )
         )
     return outputs

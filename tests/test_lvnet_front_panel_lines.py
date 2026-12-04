@@ -245,11 +245,15 @@ def test_a_shared_label_names_its_terminal_in_both_modes() -> None:
         source=ControlRef("Rate", "5020"),
     )
     terse, verbose = _views(module)
-    assert terse == verbose
     assert _front_panel_lines(terse) == [
         "in 'Rate'#5020@1 : I32",
         "out 'Rate'#5030@2 : I32",
         "in 'Other'@3 : I32",
+    ]
+    assert _front_panel_lines(verbose) == [
+        "in 'Rate'#5020@1 : I32",
+        "out 'Rate'#5030@2 : I32",
+        "in 'Other'#5040@3 : I32",
     ]
     assert "in 'x' : I32 = front-panel::'Rate'#5020" in terse
     assert _diagram(terse).splitlines()[-1] == (

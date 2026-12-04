@@ -22,14 +22,12 @@ from ..models import (
 from ..string_literal import quote_name
 from ..terminal_default import DefaultBehavior
 from ..vi_files import strip_vi_extension
+from .border_kind import BorderKind, terminal_word
 from .lvnet_drives import (
     SourceText,
     drive_line,
     frame_drives,
-    loop_condition_drives,
-    loop_count_drives,
-    structure_input_drives,
-    structure_tunnel_declarations,
+    terminal_type,
 )
 from .lvnet_front_panel_line import dependency_line_text, front_panel_line_text
 from .lvnet_grammar import (
@@ -40,22 +38,18 @@ from .lvnet_grammar import (
     _LVNET_DEFAULT_CONSTRUCTOR_SUFFIX,
     _LVNET_DEFAULT_KEYWORD,
     _LVNET_DEP_INTERFACE_INDENT,
-    _LVNET_DISABLE_KEYWORD,
     _LVNET_DRIVER_OP,
     _LVNET_INDENT,
-    _LVNET_INPLACE_SCOPE_KEYWORD,
     _LVNET_INSTANCE_KEYWORDS,
     _LVNET_PATTERN_KEYWORD,
     _LVNET_READ_KEYWORD,
     _LVNET_REFERENCE_VALUE,
     _LVNET_REQUIRED_KEYWORD,
-    _LVNET_SCOPE_ID_PREFIX,
     _LVNET_SCRIPT_KINDS,
     _LVNET_TERMINAL_SEP,
     _LVNET_TYPE_SEP,
     _LVNET_UNWIRED_KEYWORD,
     _USES_HEADER_LINE,
-    _lvnet_tunnel_mode_word,
     lvnet_type_specialization_line,
 )
 from .lvnet_handles import (
@@ -89,11 +83,11 @@ from .lvnet_settings import (
     settings_before_operator,
     with_inverted,
 )
+from .lvnet_structure_write import scope_terminal_lines, sink_text
 from .lvnet_terminal_line import (
     PlannedTerminal,
     TerminalLine,
     plan_terminals,
-    structure_terminal_line_text,
     terminal_line_text,
     terminal_token,
 )
@@ -110,6 +104,7 @@ from .netlist_models import (
     DefaultValue,
     EtaMerge,
     FeedbackRef,
+    ForLoopSettings,
     HandleText,
     InPlaceBorderDrive,
     MuMerge,
@@ -128,11 +123,11 @@ from .netlist_models import (
     NodeTerminal,
     StructureTerminal,
     TerminalSettings,
-    TunnelType,
     TypeText,
     UidText,
     UnknownDefault,
     UnresolvedRef,
+    WhileLoopSettings,
 )
 from .netlist_value import default_type_label
 from .netref_text import (
@@ -145,6 +140,7 @@ from .netref_text import (
     structure_terminal_text,
 )
 from .selector_text import quote_selector_value
+from .structure_terminal_types import fixed_terminal_type
 from .type_default_value import holds_default_value
 
 # ============================================================
@@ -510,9 +506,7 @@ def _render_lvnet_instance(
         else:
             o = outputs[planned.index]
             line = TerminalLine(planned, type_text(o.lv_type))
-        lines.append(
-            f"{indent}{_LVNET_INDENT}{terminal_line_text(line)}"
-        )
+        lines.append(f"{indent}{_LVNET_INDENT}{terminal_line_text(line)}")
 
 
 def _node_input_line(
@@ -579,28 +573,23 @@ def _render_lvnet_constant(
     )
 
 
-def _lvnet_scope_id_suffix(uid: str, *, verbose: bool) -> str:
-    """The OPTIONAL trailing `` (id <uid>)`` annotation on a scope header
-    line (§8) -- the structure's own real BD ``uid`` (``NetlistScope.uid``),
-    the SAME identity ``index_module``/``diff.py`` key a case/loop/sequence/
-    disabled/event structure by. VERBOSE-ONLY: this is the render-
-    rehydration axis (md §11), exactly like the ``types :`` footnote or a
-    ``uses :`` entry's inlined interface -- never a readability nicety, so
-    terse output stays byte-identical to before this helper existed.
-
-    Without this, a structure that never spells its own uid into a net name
-    (a case/loop with no output tunnel/shift register; every sequence/
-    disabled/event structure, which never carries ANY ``case_UID::``/
-    ``loop_UID::``-shaped net at all) has no way for
-    ``lvnet_reconstruct.py`` to recover ``NetlistScope.uid`` from the text
-    alone -- verified against the real corpus, not a theoretical gap: see
-    ``_LVNET_SCOPE_ID_PREFIX``'s own docstring in ``lvnet_grammar.py``.
-    """
-    return f"{_LVNET_SCOPE_ID_PREFIX}{uid})" if verbose else ""
+def _scope_header(scope: NetlistScope, indent: str, handles: _LvnetHandles) -> str:
+    """``<word>#<uid>[ (<settings>)] :`` -- a structure's header is its handle,
+    ``case-structure#487``, ``while-loop#11697`` (§8)."""
+    handle = structure_handle_text(scope.uid, handles.names)
+    return f"{indent}{handle}{lvnet_settings_group(scope.settings)}{_LVNET_BLOCK_OPEN}"
 
 
-def _lvnet_loop_keyword(scope: NetlistScope) -> str:
-    return "while-loop" if scope.kind == "while" else "for-loop"
+def _render_terminal_lines(
+    scope: NetlistScope, indent: str, lines: list[str], handles: _LvnetHandles
+) -> None:
+    """The Terminal lines a structure's block opens with (§8), each shift register
+    followed by its ``init-back`` wires."""
+    handle = structure_handle_text(scope.uid, handles.names)
+    for line in scope_terminal_lines(
+        scope, handle, lvnet_source_text(handles), lvnet_unwired_trailing
+    ):
+        lines.append(f"{indent}{line}")
 
 
 def _render_lvnet_loop_scope(
@@ -611,76 +600,60 @@ def _render_lvnet_loop_scope(
     *,
     verbose: bool,
 ) -> None:
-    """``for-loop :`` / ``while-loop (stop=if-true) :`` (§8) -- a single implicit
-    body, followed by its border constructs (``shift-register``/``tunnel``, §8) at
-    the SAME indent as the body's own items (the golden shows
-    ``shift-register loop_42::shift0 :`` as a sibling of ``subVI
-    TestCase_Init_1``, not nested deeper).
-
-    A loop's own wires are drive lines in its block: the For Loop's count wire
-    first (``loop_<uid>::N = <source>``, an input of the loop), the wire on the
-    conditional terminal after the body (``loop_<uid>::condition = <source>``).
-    The header's settings say how the conditional terminal reads its Boolean
-    (``stop=if-true`` / ``stop=if-false``, absent on a For Loop with no conditional
-    terminal) and, on a For Loop, its parallel options.
-
-    ``merge.net`` (``MuMerge``/``EtaMerge``) is a ``StructureTerminal``, written
-    with lvnet's ``::`` separator by ``_render_lvnet_source`` (§9).
-    """
-    id_suffix = _lvnet_scope_id_suffix(scope.uid, verbose=verbose)
-    header = _lvnet_loop_keyword(scope) + lvnet_settings_group(scope.settings)
-    lines.append(f"{indent}{header}{id_suffix}{_LVNET_BLOCK_OPEN}")
+    """``for-loop#<uid> :`` / ``while-loop#<uid> (stop=if-true) :`` (§8) -- a single
+    implicit body. The block opens with the loop's Terminal lines (``in N``,
+    ``in condition``, ``out i``, its tunnels and shift registers). The wires that
+    leave the body follow it: the conditional terminal
+    (``<handle>::condition = <source>``), each register's next value
+    (``<handle>::shift0-next``) and each output tunnel (``<handle>::out0`` with its
+    ``out0-condition`` when Conditional). The header's settings say how the
+    conditional terminal reads its Boolean and, on a For Loop, its parallel
+    options."""
+    lines.append(_scope_header(scope, indent, handles))
     body_indent = indent + _LVNET_INDENT
-    _render_tunnel_declarations(scope, body_indent, lines)
-    _render_structure_input_lines(scope, body_indent, lines, handles)
-    for net, source in loop_count_drives(scope, lvnet_source_text(handles)):
-        lines.append(f"{body_indent}{net}{_LVNET_DRIVER_OP}{source}")
+    _render_terminal_lines(scope, body_indent, lines, handles)
     _render_lvnet_items(
         scope.frames[0].body, body_indent, lines, handles, verbose=verbose
     )
-    for net, source in loop_condition_drives(scope, lvnet_source_text(handles)):
-        lines.append(f"{body_indent}{net}{_LVNET_DRIVER_OP}{source}")
+    handle = structure_handle_text(scope.uid, handles.names)
+    source_text = lvnet_source_text(handles)
+    if scope.condition is not None or _loop_has_condition(scope):
+        sink = sink_text(handle, terminal_word(BorderKind.CONDITION, None))
+        if scope.condition is None:
+            lines.append(f"{body_indent}{sink} {_LVNET_UNWIRED_KEYWORD}")
+        else:
+            site = fixed_terminal_type("condition")
+            lines.append(
+                f"{body_indent}{drive_line(sink, source_text(scope.condition, site))}"
+            )
     for merge in scope.outputs:
         if isinstance(merge, MuMerge):
-            net = _render_lvnet_source(merge.net, handles)
-            attribute = lvnet_settings_group(merge.settings)
-            lines.append(
-                f"{body_indent}shift-register {net}"
-                f"{_tunnel_type_clause(merge.tunnel_type)}{attribute}"
-                f"{_LVNET_BLOCK_OPEN}"
-            )
-            kv_indent = body_indent + _LVNET_INDENT
-            if not isinstance(merge.init, DefaultValue):
-                init_str = _render_lvnet_source(
-                    merge.init, handles, merge.tunnel_type.lv_type
-                )
-                lines.append(f"{kv_indent}init{_LVNET_DRIVER_OP}{init_str}")
-            if merge.recur is not None:
-                recur_str = _render_lvnet_source(
-                    merge.recur, handles, merge.tunnel_type.lv_type
-                )
-                lines.append(f"{kv_indent}each{_LVNET_DRIVER_OP}{recur_str}")
-        elif isinstance(merge, EtaMerge):
-            mode_word = _lvnet_tunnel_mode_word(merge.mode)
-            value_str = _render_lvnet_source(
-                merge.value, handles, merge.tunnel_type.lv_type
-            )
-            net = _render_lvnet_source(merge.net, handles)
-            header = (
-                f"{body_indent}tunnel {net}{_LVNET_TYPE_SEP}"
-                f"{_tunnel_type_label(merge.tunnel_type)} {mode_word}"
-            )
-            if not merge.conditional:
-                lines.append(drive_line(header, value_str))
+            if merge.recur is None:
                 continue
-            # A Conditional tunnel is a block (§8): its value, then the wire
-            # on its condition terminal (omitted when that is unwired).
-            lines.append(f"{header}+conditional{_LVNET_BLOCK_OPEN}")
-            kv_indent = body_indent + _LVNET_INDENT
-            lines.append(drive_line(f"{kv_indent}value", value_str))
+            sink = sink_text(handle, terminal_word(merge.net.kind, merge.net.ordinal))
+            site = terminal_type(scope, merge.net)
+            wire = drive_line(f"{sink}-next", source_text(merge.recur, site))
+            lines.append(f"{body_indent}{wire}")
+        elif isinstance(merge, EtaMerge):
+            sink = source_text(merge.net)
+            site = terminal_type(scope, merge.net)
+            value = (
+                _LVNET_UNWIRED_KEYWORD
+                if isinstance(merge.value, DefaultValue)
+                else source_text(merge.value, site)
+            )
+            lines.append(f"{body_indent}{drive_line(sink, value)}")
             if merge.condition is not None:
-                condition_str = _render_lvnet_source(merge.condition, handles)
-                lines.append(f"{kv_indent}condition{_LVNET_DRIVER_OP}{condition_str}")
+                wire = drive_line(f"{sink}-condition", source_text(merge.condition))
+                lines.append(f"{body_indent}{wire}")
+
+
+def _loop_has_condition(scope: NetlistScope) -> bool:
+    """Whether the loop has a conditional terminal (its ``stop`` setting)."""
+    return (
+        isinstance(scope.settings, ForLoopSettings | WhileLoopSettings)
+        and scope.settings.stop is not None
+    )
 
 
 def _lvnet_case_header(values: tuple[str, ...], is_default: bool) -> str:
@@ -701,40 +674,22 @@ def _render_lvnet_case_scope(
     *,
     verbose: bool,
 ) -> None:
-    """``case <selector-net> :`` (§8) -- ``frame "<value>" :`` per case, each
-    followed (at the SAME indent as its own body items -- the golden shows
-    ``case_7::out0 = ...`` as a sibling of ``subVI TestSuite_Init_1``, not
-    nested deeper) by that frame's contribution to every case-output tunnel,
-    REDISTRIBUTED from the ``GammaMerge``/``GammaCase`` model built once per
-    scope into per-frame ``case_UID::outK = <source>`` lines (§8's "each frame
-    declares what it drives onto the structure's output nets, INSIDE the
-    frame", not in one line at the bottom of the scope). ``gamma.net`` is written
-    with ``::`` the same way as the loop scope's ``merge.net`` above.
+    """``case-structure#<uid> :`` (§8): its Terminal lines (``in selector``, its
+    tunnels), then ``frame "<value>" :`` per case, each followed (at the SAME indent
+    as its own body items) by that frame's contribution to every case-output
+    tunnel, REDISTRIBUTED from the ``GammaMerge``/``GammaCase`` model built once per
+    scope into per-frame ``<handle>::outK = <source>`` lines.
 
     A case frame's header is the comma list of its selector values, each a
     quoted literal (``frame "0", "43" :``). ``is_default`` is encoded IN that
-    list, mirroring LabVIEW's own ``"Error", Default`` selector convention -- it
-    is NOT a separate keyword line, and it does NOT apply to the frame-only
-    families below (sequence/disabled/event keep their plain ``frame <label> :``
-    header): ``default`` (the bare, unquoted ``_LVNET_DEFAULT_KEYWORD``) is
-    appended as the list's last entry when ``frame.is_default``, and is the
-    SOLE entry when the frame matches no value of its own (``frame default :``).
-    An Error-cluster default frame keeps its value (``frame "Error", default :``),
-    so two frames both labeled ``"Error"`` stay distinguishable."""
-    sel_str = (
-        _render_lvnet_source(
-            scope.selector,
-            handles,
-            scope.selector.lv_type if isinstance(scope.selector, ConstantRef) else None,
-        )
-        if scope.selector is not None
-        else "?"
-    )
-    id_suffix = _lvnet_scope_id_suffix(scope.uid, verbose=verbose)
-    settings = lvnet_settings_group(scope.settings)
-    lines.append(f"{indent}case {sel_str}{settings}{id_suffix}{_LVNET_BLOCK_OPEN}")
-    _render_tunnel_declarations(scope, indent + _LVNET_INDENT, lines)
-    _render_structure_input_lines(scope, indent + _LVNET_INDENT, lines, handles)
+    list, mirroring LabVIEW's own ``"Error", Default`` selector convention: the
+    bare ``_LVNET_DEFAULT_KEYWORD`` is appended as the list's last entry when
+    ``frame.is_default``, and is the SOLE entry when the frame matches no value of
+    its own (``frame default :``). An Error-cluster default frame keeps its value
+    (``frame "Error", default :``), so two frames both labeled ``"Error"`` stay
+    distinguishable."""
+    lines.append(_scope_header(scope, indent, handles))
+    _render_terminal_lines(scope, indent + _LVNET_INDENT, lines, handles)
     body_indent = indent + _LVNET_INDENT * 2
     for pos, frame in enumerate(scope.frames):
         header = _lvnet_case_header(frame.values, frame.is_default)
@@ -742,33 +697,6 @@ def _render_lvnet_case_scope(
         _render_lvnet_items(frame.body, body_indent, lines, handles, verbose=verbose)
         for net, source_str in frame_drives(scope, pos, lvnet_source_text(handles)):
             lines.append(f"{body_indent}{drive_line(net, source_str)}")
-
-
-def _tunnel_type_label(tunnel_type: TunnelType) -> str:
-    """The type a tunnel is declared with, as a terminal line writes it."""
-    return type_text(tunnel_type.lv_type)
-
-
-def _tunnel_type_clause(tunnel_type: TunnelType) -> str:
-    """`` : <Type>``, the type a register or tunnel header states."""
-    return f"{_LVNET_TYPE_SEP}{_tunnel_type_label(tunnel_type)}"
-
-
-def _render_tunnel_declarations(
-    scope: NetlistScope, indent: str, lines: list[str]
-) -> None:
-    for direction, name, tunnel_type in structure_tunnel_declarations(scope):
-        text = structure_terminal_line_text(
-            direction, name, _tunnel_type_label(tunnel_type)
-        )
-        lines.append(f"{indent}{text}")
-
-
-def _render_structure_input_lines(
-    scope: NetlistScope, indent: str, lines: list[str], handles: _LvnetHandles
-) -> None:
-    for net, source in structure_input_drives(scope, lvnet_source_text(handles)):
-        lines.append(f"{indent}{net}{_LVNET_DRIVER_OP}{source}")
 
 
 def _render_lvnet_sequence_scope(
@@ -785,12 +713,9 @@ def _render_lvnet_sequence_scope(
     (``SequenceNode.is_flat``), never inferred from the ambiguous
     ``displayed_frame`` proxy (None for both a flat sequence and an
     out-of-range legacy stacked one)."""
-    keyword = "flat-sequence" if scope.sequence_is_flat else "stacked-sequence"
-    id_suffix = _lvnet_scope_id_suffix(scope.uid, verbose=verbose)
-    lines.append(f"{indent}{keyword}{id_suffix}{_LVNET_BLOCK_OPEN}")
+    lines.append(_scope_header(scope, indent, handles))
     body_indent = indent + _LVNET_INDENT
-    _render_tunnel_declarations(scope, body_indent, lines)
-    _render_structure_input_lines(scope, body_indent, lines, handles)
+    _render_terminal_lines(scope, body_indent, lines, handles)
     for pos, frame in enumerate(scope.frames):
         lines.append(f"{body_indent}frame [{frame.value}]{_LVNET_BLOCK_OPEN}")
         _render_lvnet_items(
@@ -818,13 +743,10 @@ def _render_lvnet_disabled_scope(
     those exact tokens); a Conditional Disable frame's decoded symbol
     condition (``SYMBOL==VALUE`` / ``Default``) is quoted, matching §8's
     ``frame "<symbol cond>" :``."""
-    keyword = _LVNET_DISABLE_KEYWORD[scope.disable_kind]
-    id_suffix = _lvnet_scope_id_suffix(scope.uid, verbose=verbose)
-    lines.append(f"{indent}{keyword}{id_suffix}{_LVNET_BLOCK_OPEN}")
+    lines.append(_scope_header(scope, indent, handles))
     body_indent = indent + _LVNET_INDENT
     quote_labels = scope.disable_kind is DisableStructureKind.CONDITIONAL
-    _render_tunnel_declarations(scope, body_indent, lines)
-    _render_structure_input_lines(scope, body_indent, lines, handles)
+    _render_terminal_lines(scope, body_indent, lines, handles)
     for pos, frame in enumerate(scope.frames):
         label = lvnet_literal_token(frame.label) if quote_labels else frame.label
         # A disable structure's ACTIVE frame (the enabled diagram-disable
@@ -857,11 +779,9 @@ def _render_lvnet_event_scope(
     frame ends with the values it drives onto the structure's output tunnels
     (``event_<uid>::out<K> = ...``) and, when it wires the inside right terminal
     of the dynamic pair, ``event_<uid>::dynamic = ...``."""
-    id_suffix = _lvnet_scope_id_suffix(scope.uid, verbose=verbose)
-    lines.append(f"{indent}event-structure{id_suffix}{_LVNET_BLOCK_OPEN}")
+    lines.append(_scope_header(scope, indent, handles))
     body_indent = indent + _LVNET_INDENT
-    _render_tunnel_declarations(scope, body_indent, lines)
-    _render_structure_input_lines(scope, body_indent, lines, handles)
+    _render_terminal_lines(scope, body_indent, lines, handles)
     for pos, frame in enumerate(scope.frames):
         label = lvnet_literal_token(frame.label)
         lines.append(f"{body_indent}frame {label}{_LVNET_BLOCK_OPEN}")
@@ -893,10 +813,7 @@ def _render_lvnet_inplace_scope(
     ``(id <uid>)`` header suffix (verbose-only) is what lets
     ``lvnet_reconstruct`` recover ``NetlistScope.uid`` when no drive line
     spells it."""
-    id_suffix = _lvnet_scope_id_suffix(scope.uid, verbose=verbose)
-    lines.append(
-        f"{indent}{_LVNET_INPLACE_SCOPE_KEYWORD}{id_suffix}{_LVNET_BLOCK_OPEN}"
-    )
+    lines.append(_scope_header(scope, indent, handles))
     body_indent = indent + _LVNET_INDENT
     _render_lvnet_items(
         scope.frames[0].body, body_indent, lines, handles, verbose=verbose
@@ -1012,7 +929,9 @@ def _render_lvnet_items(
                 )
 
 
-def _render_lvnet_front_panel(module: NetlistModule, lines: list[str]) -> None:
+def _render_lvnet_front_panel(
+    module: NetlistModule, lines: list[str], *, verbose: bool
+) -> None:
     """Render the ``front-panel :`` section: the VI's wiring ``pattern :`` (§2's
     ``ConnectorPane.pattern_id``, the conId, left out when unknown) and one line per
     control and indicator (§3, ``front_panel_line_text``): the connector-pane inputs,
@@ -1032,7 +951,7 @@ def _render_lvnet_front_panel(module: NetlistModule, lines: list[str]) -> None:
             f"{content_indent}{_LVNET_PATTERN_KEYWORD}{_LVNET_TYPE_SEP}{pattern_id}"
         )
     for pane in panes:
-        uid = pane.terminal_uid if pane.name in shared else None
+        uid = pane.terminal_uid if verbose or pane.name in shared else None
         lines.append(f"{content_indent}{front_panel_line_text(pane, uid)}")
 
 
@@ -1139,7 +1058,7 @@ def render_lvnet(
     header_name = display_name if display_name is not None else module.vi_name
     lines: list[str] = [f"vi {header_name}{_LVNET_BLOCK_OPEN}"]
     render_lvnet_uses(module.dependencies, lines, verbose=verbose)
-    _render_lvnet_front_panel(module, lines)
+    _render_lvnet_front_panel(module, lines, verbose=verbose)
 
     lines.append(_BLOCK_DIAGRAM_HEADER_LINE)
     body_indent = _LVNET_INDENT * 2

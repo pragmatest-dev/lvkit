@@ -5,11 +5,10 @@ A node that calls something named, a ``subvi`` or a ``function``, is
 ``'<name>'#<uid>``: the node's own name, quoted, and its block-diagram uid. The
 reference to one of its terminals is ``<handle>::<terminal>``. A Feedback Node is
 ``feedback-node#<uid>``. A variable, a VI Server reference and a formula are
-``<kind>#<uid>``, the kind's keyword and the uid. Every other kind keeps the
-``<base>_<uid>`` handle of ``render_lvnet`` until its name has a setting to live
-in. A constant with a line of its own is ``constant#<uid>``. A control or indicator
-of the VI's own front panel is ``front-panel::'<label>'``, with ``#<uid>`` when the
-label is shared.
+``<kind>#<uid>``, the kind's keyword and the uid. A structure is ``<word>#<uid>``
+(``case-structure#7``). A constant with a line of its own is ``constant#<uid>``. A
+control or indicator of the VI's own front panel is ``front-panel::'<label>'``, with
+``#<uid>`` when the label is shared.
 """
 
 from __future__ import annotations
@@ -150,11 +149,11 @@ def read_feedback_handle(text: str) -> str | None:
     return uid if uid.isascii() and uid.isdigit() else None
 
 
-_STRUCTURE_HANDLE_RE = re.compile(rf"^(?:{_STRUCTURE_WORDS_PATTERN})_(?P<uid>\d+)$")
+_STRUCTURE_HANDLE_RE = re.compile(rf"^(?:{_STRUCTURE_WORDS_PATTERN})#(?P<uid>\d+)$")
 
 
 def read_structure_handle(text: str) -> str | None:
-    """The uid of the structure handle ``<word>_<uid>`` that is the whole of
+    """The uid of the structure handle ``<word>#<uid>`` that is the whole of
     ``text``, or ``None`` when ``text`` is not one."""
     found = _STRUCTURE_HANDLE_RE.match(text)
     return found["uid"] if found is not None else None

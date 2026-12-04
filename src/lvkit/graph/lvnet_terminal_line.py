@@ -156,11 +156,3 @@ def terminal_line_text(line: TerminalLine) -> str:
     elif line.unwired is not None:
         text += f" {line.unwired}"
     return text
-
-
-def structure_terminal_line_text(
-    direction: str, terminal_id: str, type_text: str
-) -> str:
-    """``in|out <terminal id> : <type>``: a structure's Terminal line, named by the
-    bare id of the terminal it declares (§8)."""
-    return f"{direction} {terminal_id} : {type_text}"

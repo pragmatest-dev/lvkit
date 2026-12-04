@@ -22,7 +22,7 @@ import would be a fragile, import-order-dependent circular import).
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
@@ -45,8 +45,9 @@ from ..models import (
 )
 from ..parser.constants import (
     NODE_CLASS_EXPRESSION,
+    TUNNEL_CLASS_CASE_SEL,
     TUNNEL_CLASS_EVENT_DYNAMIC,
-    TUNNEL_CLASS_LMAX,
+    TUNNEL_CLASS_EVENT_TIMEOUT,
 )
 from ..parser.node_types import get_display_name
 from .border_kind import BorderKind
@@ -81,6 +82,10 @@ from .netlist_fp_placement import (
     FrontPanelPlacements,
     PlacedTerminals,
     PlacementKey,
+)
+from .netlist_loop_terminals import (
+    build_loop_head_terminals,
+    build_shift_register_terminals,
 )
 from .netlist_models import (
     BoundaryOutput,
@@ -118,7 +123,6 @@ from .netlist_models import (
     NetlistPropertyAccess,
     NetlistScope,
     NetlistTerminalBinding,
-    NetlistTunnelInfo,
     NetRef,
     NodeTerminal,
     ReferenceTarget,
@@ -132,15 +136,18 @@ from .netlist_models import (
     WhileLoopSettings,
 )
 from .netlist_structure_io import (
-    FRAME_ONLY_NET_PREFIX,
+    FRAME_ONLY_STRUCTURES,
+    NON_PLAIN_INPUT_TUNNELS,
     StructureWires,
     build_event_outputs,
+    build_event_terminals,
     build_frame_output_drives,
     build_gamma_outputs,
-    build_structure_inputs,
+    build_selector_terminal,
+    build_tunnel_terminals,
     frame_output_tunnel_outers,
-    inner_faces,
-    tunnel_type_of,
+    input_tunnel_outers,
+    output_tunnel_outers,
 )
 from .netlist_value import constant_model_value, pane_saved_default
 from .node_kinds import NodeType
@@ -161,7 +168,7 @@ from .reference_target import (
     variable_target,
 )
 from .saved_copy_dependencies import copy_type_specializations, saved_copy_calls
-from .shift_registers import pair_by_position
+from .shift_registers import group_by_depth
 from .type_default_value import default_structured_value
 from .unwired_default import instance_default
 
@@ -444,23 +451,14 @@ def _tunnels_from_terminals_gn(terminals: list[Terminal]) -> list[Tunnel]:
     return tunnels
 
 
-def _case_output_tunnel_outers_gn(node: AnyGraphNode) -> list[Terminal]:
-    """Every OUTER-boundary output tunnel terminal on a case structure --
-    one per case output (gamma) merge."""
-    return [
-        t
-        for t in node.terminals
-        if isinstance(t, TunnelTerminal)
-        and t.boundary == "outer"
-        and t.direction == "output"
-    ]
-
-
-def _is_gamma_output_tunnel_gn(node: AnyGraphNode, term: Terminal) -> bool:
-    """True when ``term`` is a case output tunnel genuinely fed by MORE THAN
-    ONE frame (a real gamma merge, not a single-source hop-through) -- finds
-    the ">1 paired inner" shape directly off ``node.terminals`` (inner
-    tunnel terminals whose ``paired_id`` names this outer)."""
+def _is_gamma_output_tunnel_gn(
+    node: AnyGraphNode, term: Terminal, *, every_tunnel: bool = False
+) -> bool:
+    """True when ``term`` is a case output tunnel. Without ``every_tunnel`` only
+    one fed by MORE THAN ONE frame counts (a real gamma merge, not a
+    single-source hop-through) -- found directly off ``node.terminals`` (inner
+    tunnel terminals whose ``paired_id`` names this outer); with it, every case
+    output tunnel."""
     if not isinstance(node, CaseStructureNode) or not isinstance(term, TunnelTerminal):
         return False
     if term.boundary != "outer" or term.direction != "output":
@@ -472,20 +470,7 @@ def _is_gamma_output_tunnel_gn(node: AnyGraphNode, term: Terminal) -> bool:
         and t.boundary == "inner"
         and t.paired_id == term.id
     }
-    return len(inners) > 1
-
-
-def _loop_output_tunnel_outers_gn(node: AnyGraphNode) -> list[Terminal]:
-    """Every OUTER-boundary output loop tunnel terminal on a loop -- one per
-    loop output (eta) merge."""
-    return [
-        t
-        for t in node.terminals
-        if isinstance(t, TunnelTerminal)
-        and t.tunnel_type == "lpTun"
-        and t.boundary == "outer"
-        and t.direction == "output"
-    ]
+    return every_tunnel or len(inners) > 1
 
 
 def _is_eta_output_tunnel_gn(node: AnyGraphNode, term: Terminal) -> bool:
@@ -511,16 +496,15 @@ def _is_mu_shift_register_read_gn(node: AnyGraphNode, term: Terminal) -> bool:
     return term.tunnel_type == "rSR" and term.boundary == "outer"
 
 
-def _loop_shift_register_pairs_gn(
+def _loop_shift_register_groups_gn(
     node: AnyGraphNode,
-) -> list[tuple[Tunnel, Tunnel | None]]:
-    """Every shift register on a loop, paired left (``lSR``) terminal with
-    its matching right (``rSR``) terminal by position (``None`` when a
-    left has no matching right)."""
+) -> list[tuple[list[Tunnel], Tunnel | None]]:
+    """Every shift register on a loop: its left (``lSR``) elements, as many as
+    its depth, with its right (``rSR``) terminal (``None`` when it has none)."""
     tunnels = _tunnels_from_terminals_gn(node.terminals)
     lsrs = [t for t in tunnels if t.tunnel_type == "lSR"]
     rsrs = [t for t in tunnels if t.tunnel_type == "rSR"]
-    return pair_by_position(lsrs, rsrs)
+    return group_by_depth(lsrs, rsrs, lambda t: t.sr_stack_depth or 1)
 
 
 def _paired_tunnel_id_gn(term: Terminal) -> str | None:
@@ -541,10 +525,10 @@ def _paired_tunnel_id_gn(term: Terminal) -> str | None:
 def _tunnel_terminal_gn(
     node: AnyGraphNode,
     term: Terminal,
-    outers_fn: Callable[[AnyGraphNode], list[Terminal]],
+    outers_fn: Callable[[AnyGraphNode], Sequence[Terminal]],
     kind: BorderKind,
 ) -> StructureTerminal:
-    """A structure's output tunnel as a net: the structure's own stable BD uid
+    """A structure's tunnel as a net: the structure's own stable BD uid
     (``uid_of``, the SAME id ``NetlistScope.uid`` already uses) and the tunnel's
     position among ``outers_fn(node)``."""
     outers = outers_fn(node)
@@ -552,18 +536,28 @@ def _tunnel_terminal_gn(
     return StructureTerminal(uid_of(node.id), kind, k)
 
 
+def _input_tunnel_terminal_gn(node: AnyGraphNode, term: Terminal) -> StructureTerminal:
+    """The inner face of an input tunnel as a net: ``<structure>::in<K>``."""
+    paired = _paired_tunnel_id_gn(term)
+    outers = input_tunnel_outers(node)
+    k = next(i for i, t in enumerate(outers) if t.id == paired)
+    return StructureTerminal(uid_of(node.id), BorderKind.STRUCTURE_INPUT, k)
+
+
 def _shift_register_terminal_gn(
     node: AnyGraphNode, term: Terminal
 ) -> StructureTerminal:
-    """A loop's shift register as a net: its position among the loop's pairs."""
-    pairs = _loop_shift_register_pairs_gn(node)
-    k = next(
-        i
-        for i, (lsr, rsr) in enumerate(pairs)
-        if lsr.inner_terminal_uid == term.id
-        or (rsr is not None and rsr.outer_terminal_uid == term.id)
-    )
-    return StructureTerminal(uid_of(node.id), BorderKind.SHIFT_REGISTER, k)
+    """A shift register's value as a net: ``shift<K>`` (``shift<K>-back<J>`` for an
+    earlier element of a stacked one) read inside the loop, ``shift<K>-out`` for its
+    right terminal read after it."""
+    uid = uid_of(node.id)
+    for k, (lefts, rsr) in enumerate(_loop_shift_register_groups_gn(node)):
+        for j, lsr in enumerate(lefts):
+            if lsr.inner_terminal_uid == term.id:
+                return StructureTerminal(uid, BorderKind.SHIFT_REGISTER, k, back=j)
+        if rsr is not None and rsr.outer_terminal_uid == term.id:
+            return StructureTerminal(uid, BorderKind.SHIFT_OUT, k)
+    raise ValueError(f"terminal {term.id!r} is not a shift register terminal")
 
 
 def _is_loop_iteration_terminal_gn(node: AnyGraphNode, term: Terminal) -> bool:
@@ -608,7 +602,7 @@ def _is_frame_output_tunnel_gn(node: AnyGraphNode, term: Terminal) -> bool:
     STRUCTURE, not to whichever frame happens to drive it" rule case/loop
     already apply uniformly to their own output tunnels (``_tunnel_terminal_gn``),
     extended to the frame-only kinds that never got a merge model to carry it."""
-    if type(node) not in FRAME_ONLY_NET_PREFIX:
+    if not isinstance(node, FRAME_ONLY_STRUCTURES):
         return False
     return (
         isinstance(term, TunnelTerminal)
@@ -820,6 +814,9 @@ class StructureBorder(Enum):
     IN_PLACE_OUTPUT = "In Place Element output"
     FEEDBACK_NODE = "Feedback Node"
     EVENT_DYNAMIC = "Event Structure dynamic terminal"
+    CASE_SELECTOR = "case selector"
+    EVENT_TIMEOUT = "Event Structure timeout terminal"
+    INPUT_TUNNEL = "structure input tunnel"
 
 
 @dataclass(frozen=True)
@@ -840,12 +837,52 @@ class TracedSource:
     boundary: Terminal | None = None
 
 
+_INNER_INPUT_STRUCTURES = (
+    CaseStructureNode,
+    LoopNode,
+    SequenceNode,
+    DisableStructureNode,
+    EventStructureNode,
+)
+
+
+def _input_face_border_gn(
+    owner: AnyGraphNode, term: Terminal
+) -> StructureBorder | None:
+    """Which border the inner face of one of a structure's input terminals is (the
+    value the structure hands to its subdiagram): the case selector, the Event
+    Structure's timeout, or an input tunnel. ``None`` for any other terminal."""
+    if not isinstance(owner, _INNER_INPUT_STRUCTURES):
+        return None
+    if not isinstance(term, TunnelTerminal):
+        return None
+    if term.boundary != "inner" or term.direction != "output":
+        return None
+    if term.tunnel_type == TUNNEL_CLASS_CASE_SEL:
+        return StructureBorder.CASE_SELECTOR
+    if term.tunnel_type == TUNNEL_CLASS_EVENT_TIMEOUT:
+        return StructureBorder.EVENT_TIMEOUT
+    if term.tunnel_type in NON_PLAIN_INPUT_TUNNELS:
+        return None
+    return StructureBorder.INPUT_TUNNEL
+
+
 def _border_of_gn(
-    graph: InMemoryVIGraph, owner: AnyGraphNode, term: Terminal
+    graph: InMemoryVIGraph,
+    owner: AnyGraphNode,
+    term: Terminal,
+    *,
+    stop_at_tunnels: bool = False,
 ) -> StructureBorder | None:
     """Which structure-border value ``term`` is, or ``None`` when it is an
-    ordinary node terminal."""
-    if _is_gamma_output_tunnel_gn(owner, term):
+    ordinary node terminal. With ``stop_at_tunnels`` every case output tunnel and
+    the inner face of every input tunnel is a border; without it a tunnel fed from
+    a single place is looked through to what feeds it."""
+    if stop_at_tunnels:
+        face = _input_face_border_gn(owner, term)
+        if face is not None:
+            return face
+    if _is_gamma_output_tunnel_gn(owner, term, every_tunnel=stop_at_tunnels):
         return StructureBorder.CASE_OUTPUT_TUNNEL
     if _is_eta_output_tunnel_gn(owner, term):
         return StructureBorder.LOOP_OUTPUT_TUNNEL
@@ -875,12 +912,18 @@ def _border_terminal_gn(
     match border:
         case StructureBorder.CASE_OUTPUT_TUNNEL:
             return _tunnel_terminal_gn(
-                owner, term, _case_output_tunnel_outers_gn, BorderKind.CASE_OUTPUT
+                owner, term, output_tunnel_outers, BorderKind.CASE_OUTPUT
             )
         case StructureBorder.LOOP_OUTPUT_TUNNEL:
             return _tunnel_terminal_gn(
-                owner, term, _loop_output_tunnel_outers_gn, BorderKind.LOOP_OUTPUT
+                owner, term, output_tunnel_outers, BorderKind.LOOP_OUTPUT
             )
+        case StructureBorder.INPUT_TUNNEL:
+            return _input_tunnel_terminal_gn(owner, term)
+        case StructureBorder.CASE_SELECTOR:
+            return StructureTerminal(uid, BorderKind.SELECTOR, None)
+        case StructureBorder.EVENT_TIMEOUT:
+            return StructureTerminal(uid, BorderKind.EVENT_TIMEOUT, None)
         case StructureBorder.SHIFT_REGISTER:
             return _shift_register_terminal_gn(owner, term)
         case StructureBorder.ITERATION_TERMINAL:
@@ -908,9 +951,12 @@ def trace_source_gn(
     ctx: VIContext,
     vi_name: str,
     terminal_id: str,
+    *,
+    stop_at_tunnels: bool = False,
 ) -> TracedSource | None:
     """Follow the wire feeding a terminal back to its real source, hopping
-    through single-source structure tunnels. Resolves a wire's producing node
+    through single-source structure tunnels (a structure's border is the source
+    instead when ``stop_at_tunnels``). Resolves a wire's producing node
     via ``_owning_node_gn`` (``graph.get_graph_node``-backed) -- no
     precomputed node-tree index needed. ``None`` when nothing is wired."""
     seen: set[str] = set()
@@ -939,7 +985,7 @@ def trace_source_gn(
             else None
         )
         if owner is not None and term is not None:
-            border = _border_of_gn(graph, owner, term)
+            border = _border_of_gn(graph, owner, term, stop_at_tunnels=stop_at_tunnels)
             if border is not None:
                 return TracedSource(src, owner=owner, term=term, border=border)
             paired = _paired_tunnel_id_gn(term)
@@ -982,7 +1028,7 @@ def _resolve_net_gn(
     terminal_id: str,
     build_ctx: _GraphBuildCtx,
 ) -> NetRef | None:
-    traced = trace_source_gn(graph, ctx, vi_name, terminal_id)
+    traced = trace_source_gn(graph, ctx, vi_name, terminal_id, stop_at_tunnels=True)
     if traced is None:
         return None
     src = traced.wire_end
@@ -1593,7 +1639,7 @@ def _build_case_outputs_gn(
     """Build one ``GammaMerge`` per case output tunnel, with one
     ``GammaCase`` per frame (the source that tunnel resolves to when that
     frame runs)."""
-    outers = _case_output_tunnel_outers_gn(node)
+    outers = output_tunnel_outers(node)
     gammas: list[GammaMerge] = []
     for k, outer in enumerate(outers):
         cases: list[GammaCase] = []
@@ -1628,7 +1674,6 @@ def _build_case_outputs_gn(
                 net=StructureTerminal(case_uid, BorderKind.CASE_OUTPUT, k),
                 selector=selector,
                 cases=cases,
-                tunnel_type=tunnel_type_of(outer, *inner_faces(node, outer)),
             )
         )
     return gammas
@@ -1690,14 +1735,17 @@ def _build_case_scope_gn(
             graph, ctx, vi_name, node, build_ctx, case_uid, selector, frames
         ),
     ]
+    wires = _wires_gn(graph, ctx, vi_name, build_ctx)
     return NetlistScope(
         uid=uid_of(node.id),
         kind="case",
-        selector=selector,
         frames=frames,
         outputs=outputs,
         settings=CaseSettings(case_insensitive=node.case_insensitive),
-        inputs=build_structure_inputs(_wires_gn(graph, ctx, vi_name, build_ctx), node),
+        terminals=[
+            *build_selector_terminal(wires, node),
+            *build_tunnel_terminals(wires, node),
+        ],
     )
 
 
@@ -1753,10 +1801,9 @@ def _build_disabled_scope_gn(
     return NetlistScope(
         uid=uid_of(node.id),
         kind="disabled",
-        selector=None,
         frames=frames,
         disable_kind=node.kind,
-        inputs=build_structure_inputs(wires, node),
+        terminals=build_tunnel_terminals(wires, node),
         outputs=build_gamma_outputs(wires, node, frames),
     )
 
@@ -1793,9 +1840,11 @@ def _build_event_scope_gn(
     return NetlistScope(
         uid=uid_of(node.id),
         kind="event",
-        selector=None,
         frames=frames,
-        inputs=build_structure_inputs(wires, node),
+        terminals=[
+            *build_event_terminals(wires, node),
+            *build_tunnel_terminals(wires, node),
+        ],
         outputs=build_event_outputs(wires, node, frames),
     )
 
@@ -1856,11 +1905,10 @@ def _build_sequence_scope_gn(
     return NetlistScope(
         uid=seq_uid,
         kind="sequence",
-        selector=None,
         frames=frames,
         outputs=[*drives, *build_frame_output_drives(wires, node, frames)],
         sequence_is_flat=node.is_flat,
-        inputs=build_structure_inputs(wires, node),
+        terminals=build_tunnel_terminals(wires, node),
     )
 
 
@@ -1871,23 +1919,11 @@ def _build_loop_shift_registers_gn(
     node: LoopNode,
     build_ctx: _GraphBuildCtx,
     loop_uid: str,
-    term_by_id: dict[str, Terminal],
 ) -> list[MuMerge]:
-    """Build one ``MuMerge`` per shift register on a loop, pairing each
-    left/right terminal into its ``init``/``recur`` sources."""
+    """Build one ``MuMerge`` per shift register on a loop: the source wired into
+    its right terminal."""
     merges: list[MuMerge] = []
-    for k, (lsr, rsr) in enumerate(_loop_shift_register_pairs_gn(node)):
-        outer_t = term_by_id.get(lsr.outer_terminal_uid)
-        inner_t = term_by_id.get(lsr.inner_terminal_uid)
-        init = _resolve_or_default_gn(
-            graph,
-            ctx,
-            vi_name,
-            build_ctx,
-            lsr.outer_terminal_uid if lsr.sr_initialized else None,
-            outer_t,
-            inner_t,
-        )
+    for k, (_lefts, rsr) in enumerate(_loop_shift_register_groups_gn(node)):
         recur = (
             _resolve_source_gn(graph, ctx, vi_name, rsr.inner_terminal_uid, build_ctx)
             if rsr is not None
@@ -1896,9 +1932,7 @@ def _build_loop_shift_registers_gn(
         merges.append(
             MuMerge(
                 net=StructureTerminal(loop_uid, BorderKind.SHIFT_REGISTER, k),
-                init=init,
                 recur=recur,
-                tunnel_type=tunnel_type_of(outer_t, inner_t),
             )
         )
     return merges
@@ -1918,7 +1952,7 @@ def _build_loop_outputs_gn(
     tunnel_by_outer = {
         t.outer_terminal_uid: t for t in tunnels if t.tunnel_type == "lpTun"
     }
-    outers = _loop_output_tunnel_outers_gn(node)
+    outers = output_tunnel_outers(node)
     merges: list[EtaMerge] = []
     for k, outer in enumerate(outers):
         tunnel = tunnel_by_outer[outer.id]
@@ -1929,13 +1963,10 @@ def _build_loop_outputs_gn(
         merges.append(
             EtaMerge(
                 net=StructureTerminal(loop_uid, BorderKind.LOOP_OUTPUT, k),
-                mode=tunnel.mode,
-                conditional=tunnel.conditional,
                 value=value,
                 condition=_selector_ref_gn(
                     graph, ctx, vi_name, build_ctx, tunnel.condition_terminal_uid
                 ),
-                tunnel_type=tunnel_type_of(outer, inner_t),
             )
         )
     return merges
@@ -1966,34 +1997,6 @@ def _loop_settings_gn(node: LoopNode) -> ForLoopSettings | WhileLoopSettings:
     )
 
 
-def _loop_count_ref_gn(
-    graph: InMemoryVIGraph,
-    ctx: VIContext,
-    vi_name: str,
-    node: LoopNode,
-    build_ctx: _GraphBuildCtx,
-) -> NetRef | None:
-    """The wire into a For Loop's count terminal (N), or ``None`` when nothing is
-    wired to it."""
-    count_outer = next(
-        (
-            t
-            for t in node.terminals
-            if isinstance(t, TunnelTerminal)
-            and t.tunnel_type == TUNNEL_CLASS_LMAX
-            and t.boundary == "outer"
-        ),
-        None,
-    )
-    return _selector_ref_gn(
-        graph,
-        ctx,
-        vi_name,
-        build_ctx,
-        count_outer.id if count_outer is not None else None,
-    )
-
-
 def _build_loop_scope_gn(
     graph: InMemoryVIGraph,
     ctx: VIContext,
@@ -2005,8 +2008,11 @@ def _build_loop_scope_gn(
     body frame, plus its shift-register (mu) and output-tunnel (eta)
     merges."""
     kind = "while" if node.loop_type == "whileLoop" else "for"
-    selector = _selector_ref_gn(
-        graph, ctx, vi_name, build_ctx, node.stop_condition_terminal
+    settings = _loop_settings_gn(node)
+    condition = (
+        _selector_ref_gn(graph, ctx, vi_name, build_ctx, node.stop_condition_terminal)
+        if settings.stop is not None
+        else None
     )
     body = _build_items_gn(
         graph,
@@ -2024,37 +2030,35 @@ def _build_loop_scope_gn(
         body=body,
         passthrough=_has_output_tunnel_gn(node),
     )
-    tunnels = _tunnels_from_terminals_gn(node.terminals)
-    term_by_id = {t.id: t for t in node.terminals}
-    tunnel_info = [
-        NetlistTunnelInfo(
-            tunnel_type=t.tunnel_type,
-            direction=term_by_id[t.outer_terminal_uid].direction,
-            mode=t.mode,
-            conditional=t.conditional,
-            sr_initialized=t.sr_initialized,
-            sr_stack_depth=t.sr_stack_depth,
-        )
-        for t in tunnels
-    ]
     loop_uid = uid_of(node.id)
+    wires = _wires_gn(graph, ctx, vi_name, build_ctx)
     outputs: list[ScopeOutput] = [
-        *_build_loop_shift_registers_gn(
-            graph, ctx, vi_name, node, build_ctx, loop_uid, term_by_id
-        ),
+        *_build_loop_shift_registers_gn(graph, ctx, vi_name, node, build_ctx, loop_uid),
         *_build_loop_outputs_gn(
-            graph, ctx, vi_name, node, build_ctx, loop_uid, term_by_id
+            graph,
+            ctx,
+            vi_name,
+            node,
+            build_ctx,
+            loop_uid,
+            {t.id: t for t in node.terminals},
         ),
     ]
     return NetlistScope(
-        uid=uid_of(node.id),
+        uid=loop_uid,
         kind=kind,
-        selector=selector,
         frames=[frame],
-        inputs=build_structure_inputs(_wires_gn(graph, ctx, vi_name, build_ctx), node),
-        settings=_loop_settings_gn(node),
-        count=_loop_count_ref_gn(graph, ctx, vi_name, node, build_ctx),
-        tunnels=tunnel_info,
+        settings=settings,
+        terminals=[
+            *build_loop_head_terminals(
+                wires, node, conditional=settings.stop is not None
+            ),
+            *build_tunnel_terminals(wires, node),
+            *build_shift_register_terminals(
+                wires, node, _loop_shift_register_groups_gn(node)
+            ),
+        ],
+        condition=condition,
         outputs=outputs,
     )
 
@@ -2144,7 +2148,6 @@ def _build_inplace_scope_gn(
     return NetlistScope(
         uid=uid_of(node.id),
         kind="inplace",
-        selector=None,
         frames=[frame],
         outputs=[*drives],
     )

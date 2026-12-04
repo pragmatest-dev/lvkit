@@ -13,13 +13,6 @@ from dataclasses import asdict as _dataclass_asdict
 from typing import Any
 
 from ..models import LVType, TunnelMode, keeps_default_bytes
-from ..parser.constants import (
-    TUNNEL_CLASS_INIT_FEEDBACK,
-    TUNNEL_CLASS_LEFT_SR,
-    TUNNEL_CLASS_LMAX,
-    TUNNEL_CLASS_LOOP_TUNNEL,
-    TUNNEL_CLASS_RIGHT_SR,
-)
 from .lvnet_grammar import _LVNET_SCRIPT_KINDS
 from .lvnet_node_settings import node_header_settings
 from .lvnet_settings import settings_to_json
@@ -56,9 +49,9 @@ from .netlist_models import (
     NetRef,
     ReferenceTargetKind,
     ScopeOutput,
+    ScopeTerminal,
     SequenceLocalDrive,
     SequenceLocalUnreadable,
-    StructureInput,
 )
 from .netlist_value import default_value_text
 from .netref_text import (
@@ -129,16 +122,6 @@ def _mode_to_json(mode: TunnelMode | None) -> str | None:
     return mode.value.lower() if mode is not None else None
 
 
-# A loop border terminal's heap class -> what LabVIEW calls it.
-_LOOP_BORDER_KIND: dict[str, str] = {
-    TUNNEL_CLASS_LOOP_TUNNEL: "tunnel",
-    TUNNEL_CLASS_LEFT_SR: "shift_register",
-    TUNNEL_CLASS_RIGHT_SR: "shift_register",
-    TUNNEL_CLASS_LMAX: "count_terminal",
-    TUNNEL_CLASS_INIT_FEEDBACK: "feedback_node_initializer",
-}
-
-
 def _gamma_to_dict(gamma: GammaMerge, names: NetNames) -> dict[str, Any]:
     return {
         "net": structure_terminal_text(gamma.net, names),
@@ -154,8 +137,6 @@ def _mu_to_dict(mu: MuMerge, names: NetNames) -> dict[str, Any]:
     return {
         "net": structure_terminal_text(mu.net, names),
         "kind": "shift_register",
-        "settings": settings_to_json(mu.settings),
-        "initial_value": _merge_source_to_dict(mu.init, names),
         "next_value": (
             _netref_to_dict(mu.recur, names) if mu.recur is not None else None
         ),
@@ -166,8 +147,6 @@ def _eta_to_dict(eta: EtaMerge, names: NetNames) -> dict[str, Any]:
     return {
         "net": structure_terminal_text(eta.net, names),
         "kind": "tunnel",
-        "mode": _mode_to_json(eta.mode),
-        "conditional": eta.conditional,
         "condition": (
             _netref_to_dict(eta.condition, names) if eta.condition is not None else None
         ),
@@ -216,10 +195,24 @@ def _frame_output_drive_to_dict(
     }
 
 
-def _structure_input_to_dict(item: StructureInput, names: NetNames) -> dict[str, Any]:
+def _terminal_to_dict(terminal: ScopeTerminal, names: NetNames) -> dict[str, Any]:
+    """A Terminal line of a structure: its net, direction, declared type, hidden
+    flag, the wire into it (the type default when unwired; absent for an output) and
+    a loop tunnel's mode and a shift register's depth and extra initializers."""
     return {
-        "net": structure_terminal_text(item.net, names),
-        "value": _netref_to_dict(item.value, names),
+        "net": structure_terminal_text(terminal.net, names),
+        "direction": terminal.direction,
+        "type": terminal.declared.label,
+        "hidden": terminal.hidden,
+        "source": (
+            _merge_source_to_dict(terminal.source, names)
+            if terminal.source is not None
+            else None
+        ),
+        "mode": _mode_to_json(terminal.mode),
+        "conditional": terminal.conditional,
+        "depth": terminal.depth,
+        "initial_values_back": [_merge_source_to_dict(b, names) for b in terminal.back],
     }
 
 
@@ -503,7 +496,7 @@ def _item_to_dict(
         "uid": item.uid,
         "scope_kind": item.kind,
         "settings": settings_to_json(item.settings),
-        "selector": (_netref_to_dict(item.selector, names) if item.selector else None),
+        "terminals": [_terminal_to_dict(t, names) for t in item.terminals],
         "frames": [_frame_to_dict(f, names, verbose=verbose) for f in item.frames],
         # Always present (empty for sequence/disabled/event scopes) -- see
         # NetlistScope.outputs docstring: a case scope's GammaMerge, or a
@@ -514,21 +507,10 @@ def _item_to_dict(
     # Loop-only facts (see NetlistScope docstring) -- omitted for non-loop
     # scope kinds rather than always-present-but-empty, to keep the JSON
     # shape for case/sequence/disabled/event scopes unchanged.
-    if item.inputs:
-        d["inputs"] = [_structure_input_to_dict(i, names) for i in item.inputs]
     if item.kind in ("for", "while"):
-        d["count"] = _netref_to_dict(item.count, names) if item.count else None
-        d["tunnels"] = [
-            {
-                "kind": _LOOP_BORDER_KIND[t.tunnel_type],
-                "direction": t.direction,
-                "mode": _mode_to_json(t.mode),
-                "conditional": t.conditional,
-                "sr_initialized": t.sr_initialized,
-                "sr_stack_depth": t.sr_stack_depth,
-            }
-            for t in item.tunnels
-        ]
+        d["condition"] = (
+            _netref_to_dict(item.condition, names) if item.condition else None
+        )
     return d
 
 

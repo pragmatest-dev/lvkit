@@ -127,7 +127,7 @@ def _ring_control(
 def test_a_ring_control_default_names_its_item(tmp_path: Path) -> None:
     views = _ring_control(tmp_path, 3)
     assert (
-        "    in 'mode'@0 : Ring{I32, 'verify'=2, 'commit'=3, 'reserve'=4}"
+        "    in 'mode'#5020@0 : Ring{I32, 'verify'=2, 'commit'=3, 'reserve'=4}"
         " ? ; default 3 'commit'\n"
     ) in views.lvnet
     assert "= 3 (commit)" in views.describe
@@ -146,7 +146,7 @@ def test_ring_items_with_decimal_commas_read_back(tmp_path: Path) -> None:
     items are separated by ``, `` and the default keeps its item's name."""
     views = _ring_control(tmp_path, 3, ["0,625", "1,25", "2,5"])
     assert (
-        "    in 'mode'@0 : Ring{I32, '0,625'=2, '1,25'=3, '2,5'=4}"
+        "    in 'mode'#5020@0 : Ring{I32, '0,625'=2, '1,25'=3, '2,5'=4}"
         " ? ; default 3 '1,25'\n"
     ) in views.lvnet
     _round_trips(views)

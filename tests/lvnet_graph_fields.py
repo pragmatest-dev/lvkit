@@ -273,7 +273,7 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "NetlistInstance.inputs",
             f"{_BUILD}:1360-1387",
             "an instance's terminals are its inputs and outputs; a structure's "
-            "are NetlistScope.inputs / outputs / tunnels",
+            "are NetlistScope.terminals / outputs",
         ),
         description=derived(
             "graph/construction.py:1446-1449",
@@ -472,7 +472,7 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
     ),
     **_rows(
         gm.CaseStructureNode,
-        selector_terminal=carried("NetlistScope.selector", f"{_BUILD}:1836"),
+        selector_terminal=carried("NetlistScope.terminals", f"{_BUILD}:1836"),
         frames=carried("NetlistScope.frames", f"{_BUILD}:1839-1857"),
         displayed_frame=_DISPLAYED,
         case_insensitive=carried("CaseSettings.case_insensitive", f"{_BUILD}:1870"),
@@ -480,7 +480,9 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
     **_rows(
         gm.LoopNode,
         loop_type=carried("NetlistScope.kind", f"{_BUILD}:2178"),
-        stop_condition_terminal=carried("NetlistScope.selector", f"{_BUILD}:2179-2181"),
+        stop_condition_terminal=carried(
+            "NetlistScope.condition", f"{_BUILD}:2179-2181"
+        ),
         stop_condition_inverted=carried(
             "WhileLoopSettings.stop", f"{_BUILD}:2121-2132"
         ),
@@ -1036,13 +1038,13 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             f"{_BUILD}:457-499", "a structure's tunnels are its TunnelTerminals"
         ),
         tunnel_type=carried(
-            "NetlistTunnelInfo.tunnel_type",
+            "ScopeTerminal.declared",
             f"{_BUILD}:2200-2208",
             "loops; another structure's tunnel names its net by structure kind "
             "(:695-700)",
         ),
         boundary=carried(
-            "NetlistScope.tunnels",
+            "NetlistScope.terminals",
             f"{_BUILD}:475-482,2203",
             "outer / inner decides a net's side (inputs, outputs, merges)",
         ),
@@ -1054,11 +1056,11 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         frame=carried(
             "GammaCase.position", f"{_BUILD}:1775-1785", "the frame an inner face is in"
         ),
-        mode=carried("EtaMerge.mode", f"{_BUILD}:2103"),
-        conditional=carried("EtaMerge.conditional", f"{_BUILD}:2104"),
+        mode=carried("ScopeTerminal.mode", f"{_BUILD}:2103"),
+        conditional=carried("ScopeTerminal.conditional", f"{_BUILD}:2104"),
         condition_terminal=carried("EtaMerge.condition", f"{_BUILD}:2106-2108"),
-        sr_initialized=carried("NetlistTunnelInfo.sr_initialized", f"{_BUILD}:2206"),
-        sr_stack_depth=carried("NetlistTunnelInfo.sr_stack_depth", f"{_BUILD}:2207"),
+        sr_initialized=carried("ScopeTerminal.source", f"{_BUILD}:2206"),
+        sr_stack_depth=carried("ScopeTerminal.depth", f"{_BUILD}:2207"),
         frame_position=carried(
             "FrameOutputDrive.position", "graph/netlist_structure_io.py:197"
         ),

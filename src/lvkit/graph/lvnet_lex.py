@@ -22,7 +22,7 @@ _OPEN = "{[("
 _CLOSE = "}])"
 _LINE_OPEN = "{["
 _LINE_CLOSE = "}]"
-_UID_RE = re.compile(r"#\d+")
+_UID_RE = re.compile(r"#(?:fp)?\d+")
 
 
 def scan_name(text: str, start: int) -> int:
@@ -55,8 +55,9 @@ def scan_name_handle(text: str, start: int) -> int | None:
 
 
 def scan_uid(text: str, start: int) -> int | None:
-    """The index one past the ``#<digits>`` at ``text[start]``, or ``None`` when
-    the text there is not one."""
+    """The index one past the ``#<digits>`` (``#fp<digits>`` for a control that has
+    no block-diagram terminal) at ``text[start]``, or ``None`` when the text there
+    is not one."""
     found = _UID_RE.match(text, start)
     return None if found is None else found.end()
 

@@ -334,13 +334,9 @@ def read_header_settings(
 ) -> tuple[str, NodeSettings | None]:
     """A header's text split into ``(head, settings)`` for the kind ``keyword``
     names: the text before the trailing ``(<settings>)`` group and the settings
-    it holds, or ``(text, None)`` when the text ends in no such group. A case
-    header's selector may be an inline constant, which ends in a group of its own:
-    that group stays with the selector."""
+    it holds, or ``(text, None)`` when the text ends in no such group."""
     head, items = split_settings(text)
     if items is None:
-        return text, None
-    if keyword == "case" and _inline_constant_group(text) is not None:
         return text, None
     return head, read_settings(LVNET_SETTINGS_BY_KEYWORD[keyword], items, where)
 

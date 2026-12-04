@@ -591,24 +591,26 @@ vi Stopper.vi :
       in 'error in'@3 : Error = 'Reg Events'#128::'error out'
       out 'user event out'@8 : UserEventRefnum{Boolean}
       out 'error out'@11 : Error
-    while-loop (stop=if-true) :
-      in in1 : Error
-      loop_147::in1 = 'Generate User Event'#141::'error out'@11
-      event-structure :
-        out out0 : Boolean
-        event_158::dynamic = 'Reg Events'#128::'event registration refnum'
+    while-loop#147 (stop=if-true) :
+      in condition : Boolean
+      tunnel in0 : EventRegistrationRefnum{'Stop' 'User Event' : UserEventRefnum{Boolean}} = 'Reg Events'#128::'event registration refnum'
+      tunnel in1 : Error = 'Generate User Event'#141::'error out'@11
+      event-structure#158 :
+        in timeout : I32 unwired ; default -1
+        in dynamic : EventRegistrationRefnum{'Stop' 'User Event' : UserEventRefnum{Boolean}} = while-loop#147::in0
+        tunnel out0 : Boolean
         frame "[0] Timeout" :
           function 'Event Data Node'#175 :
             in @0 : Cluster{'Source' : U32, 'Type' : U32, 'Time' : U32} unwired ; default ?
           front-panel::'Timed Out' = True
-          event_158::out0 = True
+          event-structure#158::out0 = True
         frame "[1] <Stop>: User Event" :
           function 'Event Data Node'#178 :
             in @0 : Cluster{'Source' : U32, 'Type' : U32, 'Time' : U32, 'UsrEvtRef' : UserEventRefnum, 'Stop' : Boolean} unwired ; default ?
             out 'Stop'@1 : Boolean
           front-panel::'Stop Seen' = 'Event Data Node'#178::'Stop'@1
-          event_158::out0 = True
-      loop_147::condition = event_158::out0"""  # noqa: E501
+          event-structure#158::out0 = True
+      while-loop#147::condition = event-structure#158::out0"""  # noqa: E501
 
 
 def test_the_views_of_a_user_event_vi_are_what_they_were_before_code_generation(

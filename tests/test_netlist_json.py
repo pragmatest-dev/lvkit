@@ -39,6 +39,7 @@ from lvkit.graph.netlist_models import (
     FeedbackSettings,
     FunctionSettings,
     NodeTerminal,
+    ScopeTerminal,
     StructureTerminal,
 )
 from lvkit.graph.op_walk import ComponentPort
@@ -85,7 +86,13 @@ def test_instance_and_scope_are_kind_tagged_and_nested():
     scope = NetlistScope(
         uid="3",
         kind="case",
-        selector=_ref("Sel", "sel"),
+        terminals=[
+            ScopeTerminal(
+                net=StructureTerminal("3", BorderKind.SELECTOR, None),
+                direction="in",
+                source=_ref("Sel", "sel"),
+            )
+        ],
         frames=[
             NetlistFrame(
                 label="True",
@@ -171,7 +178,10 @@ def test_instance_and_scope_are_kind_tagged_and_nested():
 
     sc = d["body"][1]
     assert sc["scope_kind"] == "case"
-    assert sc["selector"]["bare"] == "sel"
+    assert [(t["net"], t["direction"]) for t in sc["terminals"]] == [
+        ("case-structure#3.selector", "in")
+    ]
+    assert sc["terminals"][0]["source"]["bare"] == "sel"
     # Frames nest their body recursively, also kind-tagged.
     assert sc["frames"][0]["label"] == "True"
     assert sc["frames"][0]["body"][0]["kind"] == "instance"
@@ -242,7 +252,6 @@ def test_case_scope_outputs_carries_output_tunnel_shape():
     scope = NetlistScope(
         uid="9",
         kind="case",
-        selector=_ref("Sel2", "sel2"),
         frames=[
             NetlistFrame(
                 label="True",
@@ -293,7 +302,7 @@ def test_case_scope_outputs_carries_output_tunnel_shape():
     assert len(sc["outputs"]) == 1
 
     tunnel = sc["outputs"][0]
-    assert tunnel["net"] == "case_9.out0"
+    assert tunnel["net"] == "case-structure#9.out0"
     assert tunnel["kind"] == "tunnel"
     assert tunnel["selector"]["bare"] == "sel2"
     assert len(tunnel["cases"]) == 2
@@ -316,29 +325,45 @@ def test_loop_scope_outputs_carries_shift_register_and_tunnel_shape():
     scope = NetlistScope(
         uid="12",
         kind="for",
-        selector=None,
+        terminals=[
+            ScopeTerminal(
+                net=StructureTerminal("12", BorderKind.SHIFT_REGISTER, 0),
+                direction="in",
+                source=DefaultValue(value="0", type_descriptor="I32", lv_type=_I32),
+            ),
+            ScopeTerminal(
+                net=StructureTerminal("12", BorderKind.SHIFT_REGISTER, 1),
+                direction="in",
+                source=_ref("Seed", "seed_net"),
+            ),
+            ScopeTerminal(
+                net=StructureTerminal("12", BorderKind.LOOP_OUTPUT, 0),
+                direction="out",
+                mode=TunnelMode.INDEXING,
+            ),
+            ScopeTerminal(
+                net=StructureTerminal("12", BorderKind.LOOP_OUTPUT, 1),
+                direction="out",
+                mode=TunnelMode.LAST_VALUE,
+                conditional=True,
+            ),
+        ],
         frames=[NetlistFrame(label="", value="", is_default=False, body=[])],
         outputs=[
             MuMerge(
                 net=StructureTerminal("12", BorderKind.SHIFT_REGISTER, 0),
-                init=DefaultValue(value="0", type_descriptor="I32", lv_type=_I32),
                 recur=_ref("Increment", "result"),
             ),
             MuMerge(
                 net=StructureTerminal("12", BorderKind.SHIFT_REGISTER, 1),
-                init=_ref("Seed", "seed_net"),
                 recur=None,
             ),
             EtaMerge(
                 net=StructureTerminal("12", BorderKind.LOOP_OUTPUT, 0),
-                mode=TunnelMode.INDEXING,
-                conditional=False,
                 value=_ref("Accumulate", "result"),
             ),
             EtaMerge(
                 net=StructureTerminal("12", BorderKind.LOOP_OUTPUT, 1),
-                mode=TunnelMode.LAST_VALUE,
-                conditional=True,
                 value=_ref("Accumulate", "result"),
                 condition=_ref("Not", "not_x"),
             ),
@@ -358,32 +383,36 @@ def test_loop_scope_outputs_carries_shift_register_and_tunnel_shape():
     assert len(sc["outputs"]) == 4
 
     sr0 = sc["outputs"][0]
-    assert sr0["net"] == "loop_12.shift0"
+    assert sr0["net"] == "for-loop#12.shift0"
     assert sr0["kind"] == "shift_register"
-    assert sr0["initial_value"] == {"kind": "default", "type": "I32", "literal": "0"}
     assert sr0["next_value"]["bare"] == "result"
     assert "kind" not in sr0["next_value"]
 
     sr1 = sc["outputs"][1]
     assert sr1["kind"] == "shift_register"
-    assert sr1["initial_value"]["bare"] == "seed_net"
-    assert "kind" not in sr1["initial_value"]
+    initial = {t["net"]: t["source"] for t in sc["terminals"]}
+    assert initial["for-loop#12.shift0"] == {
+        "kind": "default",
+        "type": "I32",
+        "literal": "0",
+    }
+    assert initial["for-loop#12.shift1"]["bare"] == "seed_net"
+    assert "kind" not in initial["for-loop#12.shift1"]
     # A shift register genuinely never written to has a null next value -- not
     # an unresolved placeholder.
     assert sr1["next_value"] is None
 
     out0 = sc["outputs"][2]
-    assert out0["net"] == "loop_12.out0"
+    assert out0["net"] == "for-loop#12.out0"
     assert out0["kind"] == "tunnel"
-    assert out0["mode"] == "indexing"
-    assert out0["conditional"] is False
+    modes = {t["net"]: (t["mode"], t["conditional"]) for t in sc["terminals"]}
+    assert modes["for-loop#12.out0"] == ("indexing", False)
+    assert modes["for-loop#12.out1"] == ("last_value", True)
     assert out0["condition"] is None
     assert out0["value"]["bare"] == "result"
     assert "kind" not in out0["value"]
 
     out1 = sc["outputs"][3]
-    assert out1["mode"] == "last_value"
-    assert out1["conditional"] is True
     assert out1["condition"]["bare"] == "not_x"
 
 
@@ -685,7 +714,6 @@ def test_non_case_scope_outputs_is_empty_list():
     scope = NetlistScope(
         uid="2",
         kind="sequence",
-        selector=None,
         frames=[NetlistFrame(label="0", value="0", is_default=False, body=[])],
     )
     module = NetlistModule(vi_name="s2.vi", inputs=[], outputs=[], body=[scope])
@@ -693,7 +721,7 @@ def test_non_case_scope_outputs_is_empty_list():
     assert d["body"][0]["outputs"] == []
 
 
-def test_scope_without_selector_serializes_null():
+def test_scope_without_terminals_serializes_an_empty_list():
     module = NetlistModule(
         vi_name="s.vi",
         inputs=[],
@@ -702,7 +730,6 @@ def test_scope_without_selector_serializes_null():
             NetlistScope(
                 uid="1",
                 kind="sequence",
-                selector=None,
                 frames=[
                     NetlistFrame(
                         label="0",
@@ -715,7 +742,7 @@ def test_scope_without_selector_serializes_null():
         ],
     )
     d = netlist_to_dict(module)
-    assert d["body"][0]["selector"] is None
+    assert d["body"][0]["terminals"] == []
 
 
 # ============================================================

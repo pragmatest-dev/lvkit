@@ -448,18 +448,18 @@ def test_the_border_nodes_are_nets_of_the_structure_in_the_views(
         tmp_path, (tmp_path / "T_BDHb.xml").read_text(encoding="utf-8"), MAP_TYPES
     )
     assert views.diagram == (
-        "    in-place-element (id 100) :\n"
+        "    in-place-element#100 :\n"
         "      function 'Increment'#150 (primitive-id=1057) :\n"
         "        out 'x+1' : I32\n"
-        "        in 'x' : I32 = inplace_100::get0\n"
-        "      inplace_100::put0 = front-panel::'m'\n"
-        "      inplace_100::put1 = front-panel::'k'\n"
-        "      inplace_100::put2 = front-panel::'d'\n"
-        "      inplace_100::put3 = 'Increment'#150::'x+1'\n"
-        "      inplace_100::put4 (constant=#700, constant-type=I32) = 1\n"
-        "    front-panel::'mo' = inplace_100::out0\n"
-        "    front-panel::'ko' = inplace_100::out1\n"
-        "    front-panel::'nf' = inplace_100::out2"
+        "        in 'x' : I32 = in-place-element#100::get0\n"
+        "      in-place-element#100::put0 = front-panel::'m'\n"
+        "      in-place-element#100::put1 = front-panel::'k'\n"
+        "      in-place-element#100::put2 = front-panel::'d'\n"
+        "      in-place-element#100::put3 = 'Increment'#150::'x+1'\n"
+        "      in-place-element#100::put4 (constant=#700, constant-type=I32) = 1\n"
+        "    front-panel::'mo' = in-place-element#100::out0\n"
+        "    front-panel::'ko' = in-place-element#100::out1\n"
+        "    front-panel::'nf' = in-place-element#100::out2"
     )
     assert "Map Get Value" not in views.describe
 

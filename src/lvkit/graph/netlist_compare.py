@@ -22,17 +22,14 @@ from .lvnet_named_types import named_identity
 from .netlist_models import (
     BoundaryOutput,
     ConnectorPaneTerminal,
-    ControlRef,
     GammaCase,
     GammaMerge,
     NetlistBoundaryInput,
     NetlistConstant,
-    NetlistControlRead,
     NetlistFrame,
     NetlistInstance,
     NetlistModule,
     NetlistOutput,
-    NetlistScope,
     NetlistTerminalBinding,
     NodeTerminal,
     TunnelType,
@@ -200,13 +197,6 @@ FIELD_RULES: dict[_Key, FieldRule] = {
     ),
     **_rules(
         _KL,
-        "§9",
-        "a control's uid is written only when its label is shared",
-        [(ControlRef, "terminal_uid")],
-        phase="D",
-    ),
-    **_rules(
-        _KL,
         "§10.2",
         "a type reads back different from the one written",
         [
@@ -249,23 +239,10 @@ FIELD_RULES: dict[_Key, FieldRule] = {
     ),
     **_rules(
         _KL,
-        "§3",
-        "a front-panel terminal's uid is not read back",
-        [
-            (NetlistBoundaryInput, "terminal_uid"),
-        ],
-        phase="D",
-        tiny=[
-            (ConnectorPaneTerminal, "terminal_uid"),
-            (BoundaryOutput, "terminal_uid"),
-            (NetlistControlRead, "terminal_uid"),
-        ],
-    ),
-    **_rules(
-        _KL,
         "§7a",
         "a `uses :` connector-pane line does not carry it",
         [
+            (ConnectorPaneTerminal, "terminal_uid"),
             (ConnectorPaneTerminal, "caption"),
             (ConnectorPaneTerminal, "caption_visible"),
             (ConnectorPaneTerminal, "mechanical_action"),
@@ -307,14 +284,6 @@ FIELD_RULES: dict[_Key, FieldRule] = {
             (GammaCase, "frame_key"),
             (GammaMerge, "selector"),
         ],
-    ),
-    **_rules(
-        _KL,
-        "§8.1",
-        "a loop tunnel's declaration is not read back",
-        [],
-        phase="D",
-        tiny=[(NetlistScope, "tunnels")],
     ),
     **_rules(
         _KL,

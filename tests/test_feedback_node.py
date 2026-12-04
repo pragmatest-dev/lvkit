@@ -207,7 +207,7 @@ def test_the_views_show_an_initializer_on_the_loop_border(
     _running_sum(project, on_border=True, start=3)
     views = project.views(NAME)
     assert "feedback-node#" in views.lvnet
-    assert ": I32 (delay=1, initializer-on=loop_" in views.lvnet
+    assert ": I32 (delay=1, initializer-on=while-loop#" in views.lvnet
     assert "::init (constant=#150) = " in views.lvnet
     assert "unwired" not in views.lvnet.split("feedback-node#")[1]
     assert json_body(views)
@@ -220,7 +220,7 @@ def test_the_views_show_the_initializer_on_the_loop_border(
     as they do one wired to the node."""
     _running_sum(project, on_border=True, start=5)
     views = project.views(NAME)
-    assert ": I32 (delay=1, initializer-on=loop_" in views.diagram
+    assert ": I32 (delay=1, initializer-on=while-loop#" in views.diagram
     assert "::init (constant=#150) = " in views.diagram
 
 

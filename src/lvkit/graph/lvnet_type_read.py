@@ -268,6 +268,13 @@ class TypeTable:
                 if kind is None
                 else self._read_refnum(word, rest)
             )
+            if (
+                kind is not None
+                and kind.parts == RefnumParts.EVENT_ROWS
+                and not rest
+                and "{" in text
+            ):
+                made.event_rows = ()
             if tag_text is not None:
                 made.refnum_tag = read_tag(tag_text)
             return made

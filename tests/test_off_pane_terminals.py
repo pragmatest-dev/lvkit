@@ -154,7 +154,7 @@ def test_slot_zero_keeps_its_wiring_rule() -> None:
     assert by_name["error out"].wiring_rule == ParsedWiringRule.RECOMMENDED
     module = build_netlist_from_graph(graph, key)
     text = render_lvnet(module, display_name=vi.name, verbose=True)
-    assert "out 'error out'@0 : Error" in text
+    assert "out 'error out'#136@0 : Error" in text
 
 
 @pytest.mark.xfail(

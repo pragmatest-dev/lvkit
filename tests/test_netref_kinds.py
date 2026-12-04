@@ -169,7 +169,7 @@ def test_a_front_panel_control_is_a_control_reference(tmp_path: Path) -> None:
     assert "      in 'x' : I32 = front-panel::'gain'" in views.lvnet
     back = _input_net(rebuilt, "10")
     assert isinstance(back, ControlRef)
-    assert (back.name, back.terminal_uid) == ("gain", None)
+    assert (back.name, back.terminal_uid) == ("gain", "5010")
 
 
 def test_a_structure_terminal_is_a_structure_net(tmp_path: Path) -> None:
@@ -181,9 +181,9 @@ def test_a_structure_terminal_is_a_structure_net(tmp_path: Path) -> None:
     assert ref == StructureTerminal("600", BorderKind.CASE_OUTPUT, 0)
     names = net_names(built)
     assert ref_node(ref, names.names_by_uid) is None
-    assert ref_bare(ref, names) == "case_600.out0"
-    assert structure_terminal_text(ref, names, "::") == "case_600::out0"
-    assert "      in 'x' : I32 = case_600::out0" in views.lvnet
+    assert ref_bare(ref, names) == "case-structure#600.out0"
+    assert structure_terminal_text(ref, names, "::") == "case-structure#600::out0"
+    assert "      in 'x' : I32 = case-structure#600::out0" in views.lvnet
     back = _input_net(rebuilt, "810")
     assert back == ref
 

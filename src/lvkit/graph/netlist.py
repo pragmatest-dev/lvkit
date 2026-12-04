@@ -158,9 +158,6 @@ from .netlist_models import (
     NetlistTerminalBinding as NetlistTerminalBinding,  # noqa: F401 -- re-exported for external callers
 )
 from .netlist_models import (
-    NetlistTunnelInfo as NetlistTunnelInfo,  # noqa: F401 -- re-exported for external callers
-)
-from .netlist_models import (
     NetRef as NetRef,  # noqa: F401 -- re-exported for external callers
 )
 from .render_lvnet import (

@@ -48,18 +48,23 @@ _TWO_FRAMES = (
 @pytest.mark.parametrize(
     ("kind", "header", "first", "second"),
     [
-        ("case", "    case ? (id 600) :\n", '"False"', '"True"'),
+        (
+            "case",
+            "    case-structure#600 :\n      in selector : Boolean unwired\n",
+            '"False"',
+            '"True"',
+        ),
         (
             "event",
-            "    event-structure (id 4000) :\n",
+            "    event-structure#4000 :\n",
             '"[0] Timeout"',
             '"[1] Value Change"',
         ),
-        ("flat", "    flat-sequence (id 1000) :\n", "[0]", "[1]"),
-        ("stacked", "    stacked-sequence (id 2000) :\n", "[0]", "[1]"),
+        ("flat", "    flat-sequence#1000 :\n", "[0]", "[1]"),
+        ("stacked", "    stacked-sequence#2000 :\n", "[0]", "[1]"),
         (
             "disable",
-            "    diagram-disable (id 3000) :\n",
+            "    diagram-disable#3000 :\n",
             "Enabled, default",
             "Disabled",
         ),
@@ -79,11 +84,11 @@ def test_a_terminal_in_a_frame_is_a_line_of_that_frame(
     [
         (
             "whileLoop",
-            "while-loop (stop=if-true) (id 400) :",
-            "      loop_400::condition = ?\n",
+            "while-loop#400 (stop=if-true) :\n      in condition : Boolean",
+            "      while-loop#400::condition unwired\n",
         ),
-        ("forLoop", "for-loop (id 400) :", ""),
-        ("inplace", "in-place-element (id 5000) :", ""),
+        ("forLoop", "for-loop#400 :", ""),
+        ("inplace", "in-place-element#5000 :", ""),
     ],
 )
 def test_a_terminal_in_a_single_body_is_a_line_of_that_body(
@@ -103,13 +108,15 @@ def test_a_terminal_in_a_loop_in_a_frame_is_a_line_of_the_loop(
 ) -> None:
     views = _views(tmp_path, cases.nested_xml())
     assert views.diagram == (
-        "    case ? (id 600) :\n"
+        "    case-structure#600 :\n"
+        "      in selector : Boolean unwired\n"
         '      frame "False" :\n'
         "        read front-panel::'Gain'\n"
         '      frame "True" :\n'
-        "        while-loop (stop=if-true) (id 400) :\n"
+        "        while-loop#400 (stop=if-true) :\n"
+        "          in condition : Boolean\n"
         "          front-panel::'Rate' (constant=#1040) = 3\n"
-        "          loop_400::condition = ?\n"
+        "          while-loop#400::condition unwired\n"
         "    front-panel::'Total' (constant=#709) = 9"
     )
     _round_trips(views)
@@ -150,7 +157,8 @@ def test_a_vi_with_no_placed_terminal_prints_what_it_always_did(
         cases.case_in_without_terminals(),
     )
     assert views.diagram == (
-        "    case ? (id 600) :\n"
+        "    case-structure#600 :\n"
+        "      in selector : Boolean unwired\n"
         '      frame "False" :\n'
         '      frame "True" :\n'
         "    front-panel::'Total' (constant=#709) = 9"
@@ -179,7 +187,8 @@ def test_two_indicators_with_one_label_keep_their_own_sources(tmp_path: Path) ->
         "    out 'x'#5030@1 : I32 ? ; default ?",
     ]
     assert views.diagram == (
-        "    case ? (id 600) :\n"
+        "    case-structure#600 :\n"
+        "      in selector : Boolean unwired\n"
         '      frame "False" :\n'
         '      frame "True" :\n'
         "        front-panel::'x'#5020 (constant=#1040) = 2\n"
@@ -205,7 +214,8 @@ def test_two_indicators_with_one_label_keep_their_own_sources(tmp_path: Path) ->
 def test_two_controls_with_one_label_say_which_is_read(tmp_path: Path) -> None:
     views = _shared(tmp_path, indicators=False)
     assert views.diagram == (
-        "    case ? (id 600) :\n"
+        "    case-structure#600 :\n"
+        "      in selector : Boolean unwired\n"
         '      frame "False" :\n'
         '      frame "True" :\n'
         "        read front-panel::'x'#5020"
@@ -229,9 +239,13 @@ def test_terse_text_says_which_of_two_same_label_terminals(
     assert [b.terminal_uid for b in boundary] == ["5020", "5030"]
 
 
-def test_an_unshared_label_has_no_identity_in_the_text(tmp_path: Path) -> None:
+def test_an_unshared_label_has_its_identity_only_in_verbose_text(
+    tmp_path: Path,
+) -> None:
     views = _views(tmp_path, cases.placement_xml("case"))
-    assert "#50" not in views.lvnet
+    assert "#50" not in views.terse
+    assert "out 'Rate'#5020@0 : I32 ? ; default ?" in views.lvnet
+    assert "in 'Gain'#5010 : I32 ; default ?" in views.lvnet
 
 
 def test_a_name_that_ends_like_an_identity_is_quoted(tmp_path: Path) -> None:
@@ -247,7 +261,7 @@ def test_a_name_that_ends_like_an_identity_is_quoted(tmp_path: Path) -> None:
 def test_a_read_of_no_control_is_an_error() -> None:
     text = (
         "vi V.vi :\n  block-diagram :\n"
-        "    for-loop :\n      read front-panel::'Missing'\n"
+        "    for-loop#1 :\n      read front-panel::'Missing'\n"
     )
     with pytest.raises(LvnetReconstructError, match="names no control"):
         reconstruct_module(parse_lvnet(text))
@@ -264,7 +278,7 @@ _PANE = "vi V.vi :\n  front-panel :\n    in 'Gain' : I32\n    out 'Rate' : I32\n
 def test_a_read_after_an_indicator_drive_is_an_error() -> None:
     text = (
         _PANE
-        + "  block-diagram :\n    for-loop :\n      front-panel::'Rate' = 3\n"
+        + "  block-diagram :\n    for-loop#1 :\n      front-panel::'Rate' = 3\n"
         + "      read front-panel::'Gain'\n    front-panel::'Rate' = 1\n"
     )
     with pytest.raises(LvnetReconstructError, match="first and its indicator"):
@@ -274,7 +288,7 @@ def test_a_read_after_an_indicator_drive_is_an_error() -> None:
 def test_a_control_is_read_once_in_a_body() -> None:
     text = (
         _PANE
-        + "  block-diagram :\n    for-loop :\n      read front-panel::'Gain'\n"
+        + "  block-diagram :\n    for-loop#1 :\n      read front-panel::'Gain'\n"
         + "      read front-panel::'Gain'\n    front-panel::'Rate' = 1\n"
     )
     with pytest.raises(LvnetReconstructError, match="appears twice"):

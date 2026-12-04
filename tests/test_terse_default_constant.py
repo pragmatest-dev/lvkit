@@ -170,7 +170,7 @@ def test_a_shift_register_started_from_the_default_keeps_its_constant(
     vi.wire(register.right_outer, out)
     project.add(vi)
     views = project.views("Register.vi")
-    assert "init = Pair()" in views.terse
+    assert "(depth=1) = Pair()" in views.terse
     assert "Pair()" not in views.lvnet
     module = _module(project, "Register.vi")
     _assert_same_graph(module, views.terse)
@@ -212,7 +212,7 @@ def test_an_unwired_output_tunnel_still_reads_back_unwired(
     vi.wire(loop.tunnels[0].outer, out)
     project.add(vi)
     views = project.views("Unwired.vi")
-    assert "last-value unwired" in views.terse
+    assert "for-loop#106::out0 unwired" in views.terse
     module = _module(project, "Unwired.vi")
     assert "default" in {kind for _, kind in _drive_kinds(module)}
     _assert_same_graph(module, views.terse)

@@ -61,47 +61,53 @@ vi loadTestsFromTestCase.vi :
     out 'TestSuite'@2 : Class{'TestSuite.lvclass'}
     out 'error out'@0 : Error
   block-diagram :
-    case front-panel::'error in (no error)' :
-      out out0 : Error
-      out out1 : Class{'TestLoader.lvclass'}
-      out out2 : Class{'TestSuite.lvclass'}
+    case-structure#139 :
+      in selector : Error = front-panel::'error in (no error)'
+      tunnel in0 : Class{'TestLoader.lvclass'} = front-panel::'TestLoader in'
+      tunnel in1 : Class{'TestCase.lvclass'} = front-panel::'TestCase'
+      tunnel out0 : Error
+      tunnel out1 : Class{'TestLoader.lvclass'}
+      tunnel out2 : Class{'TestSuite.lvclass'}
       frame "No Error" :
         subvi 'listAllTestMethods.vi'#359 : 'TestCase.lvclass:listAllTestMethods.vi' :
           out 'error out' : Error
           out 'test methods'@2 : Array{String}
           out 'TestCase out' : Class{'TestCase.lvclass'}
-          in 'error in (no error)'@8 : Error = front-panel::'error in (no error)'
-          in 'TestCase in'@11 : Class{'TestCase.lvclass'} = front-panel::'TestCase'
-        for-loop :
+          in 'error in (no error)'@8 : Error = case-structure#139::selector
+          in 'TestCase in'@11 : Class{'TestCase.lvclass'} = case-structure#139::in1
+        for-loop#879 :
+          in N : I32 unwired
+          tunnel in0 : Class{'TestCase.lvclass'} = 'listAllTestMethods.vi'#359::'TestCase out'
+          tunnel in1 : Array{String} (mode=indexing) = 'listAllTestMethods.vi'#359::'test methods'@2
+          tunnel out0 : Array{Class{'TestCase.lvclass'}} (mode=indexing)
+          shift-register shift0 : Error (depth=1) = 'listAllTestMethods.vi'#359::'error out'
           subvi 'TestCase_Init.vi'#772 : 'TestCase.lvclass:TestCase_Init.vi' :
             out 'error out' : Error
             out 'TestCase out'@3 : Class{'TestCase.lvclass'}
             in 'GUID ("")'@7 : String unwired
-            in 'error in (no error)' : Error = loop_879::shift0
-            in 'methodName ("runTest")'@10 : String = 'listAllTestMethods.vi'#359::'test methods'@2
-            in 'TestCase in' : Class{'TestCase.lvclass'} = 'listAllTestMethods.vi'#359::'TestCase out'
-          shift-register loop_879::shift0 : Error :
-            init = 'listAllTestMethods.vi'#359::'error out'
-            each = 'TestCase_Init.vi'#772::'error out'
-          tunnel loop_879::out0 : Array{Class{'TestCase.lvclass'}} auto-indexing = 'TestCase_Init.vi'#772::'TestCase out'@3
+            in 'error in (no error)' : Error = for-loop#879::shift0
+            in 'methodName ("runTest")'@10 : String = for-loop#879::in1
+            in 'TestCase in' : Class{'TestCase.lvclass'} = for-loop#879::in0
+          for-loop#879::shift0-next = 'TestCase_Init.vi'#772::'error out'
+          for-loop#879::out0 = 'TestCase_Init.vi'#772::'TestCase out'@3
         subvi 'TestSuite_Init.vi'#115 : 'TestSuite.lvclass:TestSuite_Init.vi' :
           out 'error out' : Error
           out 'TestSuite out'@3 : Class{'TestSuite.lvclass'}
           in 'GUID ("")'@7 : String unwired
-          in 'error in (no error)' : Error = loop_879::shift0
+          in 'error in (no error)' : Error = for-loop#879::shift0-out
           in 'testSuiteStatusChanged EventRef' : UserEventRefnum{'suiteStatusChanged' : TypeDef{'TestSuite.lvclass:suiteStatusChanged--Cluster.ctl'}} unwired
-          in 'tests (none)' : Array{Class{'LabVIEW Object'}} = loop_879::out0
+          in 'tests (none)' : Array{Class{'LabVIEW Object'}} = for-loop#879::out0
           in 'TestSuite in' : Class{'TestSuite.lvclass'} unwired
-        case_139::out0 = 'TestSuite_Init.vi'#115::'error out'
-        case_139::out1 = front-panel::'TestLoader in'
-        case_139::out2 = 'TestSuite_Init.vi'#115::'TestSuite out'@3
+        case-structure#139::out0 = 'TestSuite_Init.vi'#115::'error out'
+        case-structure#139::out1 = case-structure#139::in0
+        case-structure#139::out2 = 'TestSuite_Init.vi'#115::'TestSuite out'@3
       frame "Error" :
-        case_139::out0 = front-panel::'error in (no error)'
-        case_139::out1 = front-panel::'TestLoader in'
-        case_139::out2 unwired
-    front-panel::'TestLoader out' = case_139::out1
-    front-panel::'TestSuite' = case_139::out2
-    front-panel::'error out' = case_139::out0
+        case-structure#139::out0 = case-structure#139::selector
+        case-structure#139::out1 = case-structure#139::in0
+        case-structure#139::out2 unwired
+    front-panel::'TestLoader out' = case-structure#139::out1
+    front-panel::'TestSuite' = case-structure#139::out2
+    front-panel::'error out' = case-structure#139::out0
   types :
     type 'TestSuite.lvclass:suiteStatus--enum.ctl' : Enum{U16, 'suiteStart', 'suiteStop', 'suiteSkip'}
     type 'TestSuite.lvclass:suiteStatusChanged--Cluster.ctl' : Cluster{'TestSuite' : Class{'LabVIEW Object'}, 'suiteStatus' : TypeDef{'TestSuite.lvclass:suiteStatus--enum.ctl'}}\
@@ -293,12 +299,12 @@ vi loadTestsFromTestCase.vi :
       out 'error out'@0 : Error
   front-panel :
     pattern : 4815
-    in 'TestLoader in'@11 : Class{'TestLoader.lvclass'} required
-    in 'TestCase'@10 : Class{'TestCase.lvclass'} required
-    in 'error in (no error)'@8 : Error
-    out 'TestLoader out'@3 : Class{'TestLoader.lvclass'}
-    out 'TestSuite'@2 : Class{'TestSuite.lvclass'}
-    out 'error out'@0 : Error"""
+    in 'TestLoader in'#218@11 : Class{'TestLoader.lvclass'} required
+    in 'TestCase'#212@10 : Class{'TestCase.lvclass'} required
+    in 'error in (no error)'#133@8 : Error
+    out 'TestLoader out'#262@3 : Class{'TestLoader.lvclass'}
+    out 'TestSuite'#482@2 : Class{'TestSuite.lvclass'}
+    out 'error out'#136@0 : Error"""
 
 
 @pytest.mark.needs_samples
@@ -601,7 +607,11 @@ def test_local_variable_reads_and_writes_render_and_unalias_consumers() -> None:
 
     # The case selector reads the LOCAL-VARIABLE read node's own output, never the
     # raw "Running" control.
-    assert "case local-variable#1480::'Running' :" in stripped_lines
+    assert any(
+        ln.startswith("in selector : ")
+        and ln.endswith("= local-variable#1480::'Running'")
+        for ln in stripped_lines
+    )
     # The Bundle/Unbundle By Name input likewise resolves through the Gen Params
     # read node, never the bare "Gen Params" boundary terminal.
     assert any(

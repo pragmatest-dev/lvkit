@@ -64,18 +64,6 @@ def read_terminal_token(text: str, start: int = 0) -> tuple[TerminalToken, int]:
     )
 
 
-def read_structure_terminal_id(text: str) -> tuple[str, int]:
-    """``(the terminal id, the index after it)`` of the structure terminal id at
-    the start of ``text``: the bare id (``in0``, ``selector``, ``shift0-back2``) up
-    to the space before `` : ``."""
-    end = text.find(" ")
-    if end == -1:
-        end = len(text)
-    if end == 0:
-        raise LvnetParseError(f"expected a structure terminal id at {text!r}")
-    return text[:end], end
-
-
 @dataclass(frozen=True)
 class WrittenTerminal:
     """What the reader recovers for one terminal line: its index on the node and

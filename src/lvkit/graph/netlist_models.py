@@ -66,6 +66,9 @@ class StructureTerminal:
     kind: BorderKind
     ordinal: int | None
     description: str = field(default="", compare=False)
+    # A stacked shift register's earlier element read: ``shift<k>-back<back>``
+    # (0 is the register's own ``shift<k>``).
+    back: int = 0
 
 
 @dataclass(frozen=True)
@@ -375,9 +378,31 @@ class FeedbackSettings(NodeLabelSettings):
 
 @dataclass(frozen=True)
 class ShiftRegisterSettings:
-    """Shift register: ``initialized`` is False when its initializer is unwired."""
+    """A shift register's state a diff compares: ``initialized`` is False when its
+    initializer is unwired, ``depth`` how many elements it stacks."""
 
     initialized: bool = True
+    depth: int = 1
+
+
+class TunnelModeSetting(StrEnum):
+    """The ``mode`` setting of a loop tunnel (spec §8.1): indexing disabled is not
+    written, and on an output it is Last Value."""
+
+    INDEXING = "indexing"
+    CONCATENATING = "concatenating"
+
+
+@dataclass(frozen=True)
+class StructureTerminalSettings:
+    """The settings of a structure's terminal line (spec §8): ``hidden`` is a
+    loop terminal hidden by Visible Items; ``mode`` and ``conditional`` are a loop
+    tunnel's; ``depth`` a shift register's."""
+
+    hidden: bool = False
+    mode: TunnelModeSetting | None = None
+    conditional: bool = False
+    depth: int | None = None
 
 
 @dataclass(frozen=True)
@@ -462,6 +487,7 @@ NodeSettings = (
     | CaseSettings
     | FeedbackSettings
     | ShiftRegisterSettings
+    | StructureTerminalSettings
     | SharedVariableSettings
     | ConstantSettings
     | TerminalSettings
@@ -624,23 +650,6 @@ class NetlistFrame:
     values: tuple[str, ...] = ()
 
 
-@dataclass(frozen=True)
-class NetlistTunnelInfo:
-    """One loop tunnel's structural facts -- JSON-only (``netlist_to_dict``
-    / the MCP ``get_context`` tool), never rendered as text (tunnels are
-    otherwise dissolved into wire resolution, not surfaced as their own
-    items -- see ``_build_loop_scope_gn``). Mirrors ``models.Tunnel``'s fields
-    directly, plus ``direction`` from its outer ``TunnelTerminal``.
-    """
-
-    tunnel_type: str
-    direction: str  # "input" | "output", as seen from outside the loop
-    mode: TunnelMode | None
-    conditional: bool
-    sr_initialized: bool | None
-    sr_stack_depth: int | None
-
-
 class UnknownDefault(Enum):
     """The default of an unwired input or tunnel that nothing records."""
 
@@ -711,7 +720,6 @@ class GammaMerge:
     net: StructureTerminal
     selector: NetRef | None
     cases: list[GammaCase]
-    tunnel_type: TunnelType = TunnelType()
 
 
 @dataclass(frozen=True)
@@ -725,27 +733,15 @@ class MuMerge:
     rarer -- a consumer OUTSIDE the loop reading the RIGHT (``rSR``)
     terminal directly (see ``_is_mu_shift_register_read_gn``).
 
-    ``init`` is the outer source when the SR is initialized
-    (``Tunnel.sr_initialized``), else the type ``DefaultValue`` -- LabVIEW
-    seeds an uninitialized shift register to its type's default on the VI's
-    first call, never fabricated, mirroring ``GammaCase.source``'s "use
-    default if unwired" treatment. ``recur`` is the source wired into the
-    RIGHT (``rSR``) terminal inside the loop, or ``None`` when the shift
-    register is genuinely never written to -- a real, faithful state (the
-    value never changes across iterations), NOT an unresolved placeholder,
-    so it is never defaulted the way ``init`` is.
+    ``recur`` is the source wired into the RIGHT (``rSR``) terminal inside the
+    loop, or ``None`` when the shift register is genuinely never written to -- a
+    real, faithful state (the value never changes across iterations), NOT an
+    unresolved placeholder. The register's own declaration (its type, its
+    initializer, its depth) is its ``ScopeTerminal`` in ``NetlistScope.terminals``.
     """
 
     net: StructureTerminal
-    init: NetRef | DefaultValue
     recur: NetRef | None
-    tunnel_type: TunnelType = TunnelType()
-
-    @property
-    def settings(self) -> ShiftRegisterSettings:
-        return ShiftRegisterSettings(
-            initialized=not isinstance(self.init, DefaultValue)
-        )
 
 
 @dataclass(frozen=True)
@@ -755,22 +751,17 @@ class EtaMerge:
     never a single hop-through to one iteration's producer (netlist.py's
     loop finding: which values actually reach a downstream consumer depends
     on the tunnel's aggregation mode, so a loop output tunnel is a genuine
-    merge across iterations, not a plain wire). ``mode`` is the tunnel's BASE
-    ``TunnelMode`` (indexing / last value / concatenating) and ``conditional``
-    the orthogonal Conditional modifier (aggregate/keep a value only on
-    iterations where a per-iteration boolean holds); ``condition`` is the net
-    wired to that boolean condition terminal (None when not Conditional, or
-    when the condition terminal is unwired). ``value`` is the inner
+    merge across iterations, not a plain wire). The tunnel's mode and its
+    Conditional modifier are its ``ScopeTerminal``'s; ``condition`` is the net
+    wired to the Boolean condition terminal of a Conditional tunnel (None when
+    not Conditional, or when the condition terminal is unwired). ``value`` is the inner
     PER-ITERATION producer feeding this tunnel -- the type ``DefaultValue`` on
     the rare unwired/broken-wire case, never omitted.
     """
 
     net: StructureTerminal
-    mode: TunnelMode | None
-    conditional: bool  # LabVIEW's Conditional modifier, orthogonal to mode
     value: NetRef | DefaultValue
     condition: NetRef | None = None
-    tunnel_type: TunnelType = TunnelType()
 
 
 @dataclass(frozen=True)
@@ -832,20 +823,37 @@ class FrameOutputDrive:
     frame: str
     value: NetRef
     position: int
-    tunnel_type: TunnelType = TunnelType()
 
 
 @dataclass(frozen=True)
-class StructureInput:
-    """A wire into a structure that is written as a line of the structure's own
-    block: an input tunnel no frame reads (``sequence_<uid>.in<K>``, ``K``
-    counting ALL of the structure's input tunnels), an Event Structure's timeout
-    (``event_<uid>.timeout``) and the wire into the left terminal of its dynamic
-    pair (``event_<uid>.dynamic``)."""
+class ScopeTerminal:
+    """One terminal a structure declares on its own line (spec §8): ``net`` is its
+    identity (the structure's uid and which border it is), ``direction`` ``"in"`` or
+    ``"out"``, ``declared`` its type, ``hidden`` whether Visible Items hides it.
+    ``source`` is the wire into an input terminal (a case's selector, a For Loop's
+    count, an input tunnel, an Event Structure's timeout or dynamic input, a shift
+    register's initializer), the type default when it is unwired, and ``None`` for a
+    terminal with no outside source (an output, ``condition``, ``i``). A loop tunnel
+    has a ``mode``, an output one may be ``conditional``; a shift register has a
+    ``depth`` and, when stacked, ``back``: the initializers of its extra left
+    elements."""
 
     net: StructureTerminal
-    value: NetRef
-    tunnel_type: TunnelType = TunnelType()
+    direction: str
+    declared: TunnelType = TunnelType()
+    hidden: bool = False
+    source: NetRef | DefaultValue | None = None
+    mode: TunnelMode | None = None
+    conditional: bool = False
+    depth: int = 1
+    back: tuple[NetRef | DefaultValue, ...] = ()
+
+    @property
+    def shift_state(self) -> ShiftRegisterSettings:
+        """A shift register's state a diff compares."""
+        return ShiftRegisterSettings(
+            initialized=not isinstance(self.source, DefaultValue), depth=self.depth
+        )
 
 
 ScopeOutput = (
@@ -875,8 +883,6 @@ class NetlistScope:
 
     uid: str
     kind: str  # "case"|"for"|"while"|"sequence"|"disabled"|"event"|"inplace"
-    # A case's selector; a loop's conditional-terminal wire (None when unwired).
-    selector: NetRef | None
     frames: list[NetlistFrame]
     # Sequence-only (kind == "sequence") sub-kind: the EXPLICIT flat-vs-
     # stacked discriminator surfaced from the parser's XML class
@@ -896,13 +902,13 @@ class NetlistScope:
     # The structure's own settings (``CaseSettings`` / ``ForLoopSettings`` /
     # ``WhileLoopSettings``) -- ``None`` for every other scope kind.
     settings: CaseSettings | ForLoopSettings | WhileLoopSettings | None = None
-    # For-Loop-only: the wire into the count terminal (N); ``None`` when
-    # nothing is wired (an auto-indexing input tunnel then sets the count).
-    count: NetRef | None = None
-    # Wires into the structure written as lines first in its block -- see
-    # ``StructureInput``.
-    inputs: list[StructureInput] = field(default_factory=list)
-    tunnels: list[NetlistTunnelInfo] = field(default_factory=list)
+    # Every terminal the structure declares, in the order its block lists them:
+    # selector, count, condition, iteration, timeout, dynamic, the input tunnels,
+    # the output tunnels, then the shift registers.
+    terminals: list[ScopeTerminal] = field(default_factory=list)
+    # A loop's conditional terminal: the wire into it, written inside the body;
+    # ``None`` when unwired (and for a loop with no conditional terminal).
+    condition: NetRef | None = None
     # One merge per structural value-merge point on this scope: a case
     # (kind == "case") carries one ``GammaMerge`` per output tunnel (see
     # ``_build_case_outputs_gn``); a loop (kind in ("for", "while")) carries

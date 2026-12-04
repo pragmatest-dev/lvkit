@@ -243,8 +243,9 @@ class _IdentityCtx:
     names_rebuilt: NetNames = NetNames({}, {})
 
     def shown_uid(self, direction: str, name: str, uid: str | None) -> str | None:
-        """A front-panel terminal's uid as the text keeps it."""
-        return uid if name in self.shared_names else None
+        """A front-panel terminal's uid as the text keeps it: verbose text writes it on
+        every front-panel row."""
+        return uid
 
 
 def _collect_declared_uids(items: list[NetlistItem]) -> _IdentityCtx:
@@ -419,14 +420,11 @@ def _compare_instance(
             errors.append(f"{path}: reference presence mismatch: {ra!r} vs {rb!r}")
         else:
             ca, cb = ra.control, rb.control
-            shown = (
-                ca.terminal_uid if ca and ca.name in ctx.shared_names else None
-            )
-            if (
-                ra.kind,
-                ca and ca.name,
-                shown,
-            ) != (rb.kind, cb and cb.name, cb and cb.terminal_uid):
+            if (ra.kind, ca and ca.name, ca and ca.terminal_uid) != (
+                rb.kind,
+                cb and cb.name,
+                cb and cb.terminal_uid,
+            ):
                 errors.append(f"{path}: reference mismatch: {ra!r} vs {rb!r}")
     if a.kind in (
         NetlistInstanceKind.GLOBAL_VARIABLE,
@@ -498,23 +496,35 @@ def _compare_scope(
 
     if a.settings != b.settings:
         errors.append(f"{path}: settings mismatch: {a.settings!r} vs {b.settings!r}")
-    if a.kind == "case":
-        _compare_net(a.selector, b.selector, f"{path}.selector", errors, ctx)
     if a.kind in ("for", "while"):
-        _compare_net(a.selector, b.selector, f"{path}.condition", errors, ctx)
-        _compare_net(a.count, b.count, f"{path}.count", errors, ctx)
+        _compare_net(a.condition, b.condition, f"{path}.condition", errors, ctx)
 
-    if len(a.inputs) != len(b.inputs):
+    if len(a.terminals) != len(b.terminals):
         errors.append(
-            f"{path}: input count mismatch: {len(a.inputs)} vs {len(b.inputs)}"
+            f"{path}: terminal count mismatch: {len(a.terminals)} vs "
+            f"{len(b.terminals)}"
         )
     else:
-        for i, (ia, ib) in enumerate(zip(a.inputs, b.inputs)):
-            if ia.net != ib.net:
-                errors.append(
-                    f"{path}.inputs[{i}]: net mismatch: {ia.net!r} vs {ib.net!r}"
-                )
-            _compare_net(ia.value, ib.value, f"{path}.inputs[{i}]", errors, ctx)
+        for i, (ta, tb) in enumerate(zip(a.terminals, b.terminals)):
+            where = f"{path}.terminals[{i}]"
+            if (ta.net, ta.direction, ta.hidden, ta.mode, ta.conditional, ta.depth) != (
+                tb.net,
+                tb.direction,
+                tb.hidden,
+                tb.mode,
+                tb.conditional,
+                tb.depth,
+            ):
+                errors.append(f"{where}: terminal mismatch: {ta!r} vs {tb!r}")
+            if (ta.source is None) != (tb.source is None) or len(ta.back) != len(
+                tb.back
+            ):
+                errors.append(f"{where}: source mismatch: {ta!r} vs {tb!r}")
+                continue
+            if ta.source is not None and tb.source is not None:
+                _compare_net(ta.source, tb.source, where, errors, ctx)
+            for j, (ba, bb) in enumerate(zip(ta.back, tb.back)):
+                _compare_net(ba, bb, f"{where}.back[{j}]", errors, ctx)
     if len(a.frames) != len(b.frames):
         errors.append(
             f"{path}: frame count mismatch: {len(a.frames)} vs {len(b.frames)}"
@@ -571,7 +581,6 @@ def _compare_scope(
             continue
         if isinstance(ma, MuMerge):
             assert isinstance(mb, MuMerge)
-            _compare_net(ma.init, mb.init, f"{merge_path}.init", errors, ctx)
             _compare_net(ma.recur, mb.recur, f"{merge_path}.recur", errors, ctx)
         elif isinstance(ma, EtaMerge):
             assert isinstance(mb, EtaMerge)

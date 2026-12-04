@@ -244,7 +244,8 @@ def test_describe_shows_each_node_once_in_its_own_frame(tmp_path: Path) -> None:
 
 
 _LVNET_CASE = """\
-    case 'Random Number (0-1)'#400::'number: 0 to 1' :
+    case-structure#600 :
+      in selector : ? = 'Random Number (0-1)'#400::'number: 0 to 1'
       frame "1" :
         function 'Random Number (0-1)'#500 :
           out 'number: 0 to 1' : ?
@@ -341,17 +342,17 @@ _LVNET_TUNNEL_CASE = """\
         function 'Wait (ms)'#520 :
           out 'millisecond timer value' : ?
           in 'milliseconds to wait' : ? = 'Random Number (0-1)'#500::'number: 0 to 1'
-        case_600::out0 = 'Random Number (0-1)'#500::'number: 0 to 1'
+        case-structure#600::out0 = 'Random Number (0-1)'#500::'number: 0 to 1'
       frame "1" :
         function 'Tick Count (ms)'#510 :
           out 'millisecond timer value' : ?
         function 'Wait (ms)'#530 :
           out 'millisecond timer value' : ?
           in 'milliseconds to wait' : ? = 'Tick Count (ms)'#510::'millisecond timer value'
-        case_600::out0 = 'Tick Count (ms)'#510::'millisecond timer value'
+        case-structure#600::out0 = 'Tick Count (ms)'#510::'millisecond timer value'
     function 'Wait (ms)'#700 :
       out 'millisecond timer value' : ?
-      in 'milliseconds to wait' : ? = case_600::out0
+      in 'milliseconds to wait' : ? = case-structure#600::out0
 """  # noqa: E501 (the lvnet line is one long line)
 
 

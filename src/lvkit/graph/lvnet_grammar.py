@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 
-from ..models import DisableStructureKind, TunnelMode
+from ..models import DisableStructureKind
 from .netlist_models import (
     CaseSettings,
     FeedbackSettings,
@@ -25,15 +25,15 @@ from .netlist_models import (
     NodeSettings,
     ReferenceTargetKind,
     SharedVariableSettings,
-    ShiftRegisterSettings,
+    StructureTerminalSettings,
     SubviSettings,
     WhileLoopSettings,
 )
-from .netlist_structure_io import STRUCTURE_NET_WORDS
+from .structure_words import STRUCTURE_WORDS_PATTERN
 
-# The structure words (``case``, ``loop``, ...) a structure-scoped net name
-# starts with: the net-vocabulary words of ``STRUCTURE_NET_PREFIX``.
-_STRUCTURE_WORDS_PATTERN = "|".join(sorted(STRUCTURE_NET_WORDS))
+# The structure words (``case-structure``, ``while-loop``, ...) a structure
+# handle starts with.
+_STRUCTURE_WORDS_PATTERN = STRUCTURE_WORDS_PATTERN
 
 # ------------------------------------------------------------------
 # Grammar delimiters -- the exact punctuation/keyword literals §2-§10 is
@@ -90,16 +90,14 @@ LVNET_SETTINGS_BY_KEYWORD: dict[str, type[NodeSettings]] = {
     "vi-server-reference": NodeLabelSettings,
     "while-loop": WhileLoopSettings,
     "for-loop": ForLoopSettings,
-    "case": CaseSettings,
+    "case-structure": CaseSettings,
     "feedback-node": FeedbackSettings,
-    "shift-register": ShiftRegisterSettings,
+    "shift-register": StructureTerminalSettings,
+    "tunnel": StructureTerminalSettings,
+    "in": StructureTerminalSettings,
+    "out": StructureTerminalSettings,
     "shared-variable": SharedVariableSettings,
 }
-# The terminal names of a loop's drive lines: ``loop_<uid>::N`` (a For Loop's
-# count wire) and ``loop_<uid>::condition`` (the wire on its conditional
-# terminal).
-_LVNET_LOOP_COUNT_TERMINAL = "N"
-_LVNET_LOOP_CONDITION_TERMINAL = "condition"
 # The unwired mark in a drive position that has no value to show.
 _LVNET_UNWIRED = "?"
 
@@ -200,20 +198,11 @@ def split_id_suffix(token: str) -> tuple[str, str | None]:
     return (token[: m.start()], m.group(1)) if m is not None else (token, None)
 
 
-# A structure-scoped net name in its ``.`` form (``case_UID.outK``/
-# ``loop_UID.shiftK``/``loop_UID.outK``/``sequence_UID.outK``/
-# ``disabled_UID.outK``/``event_UID.outK``, as ``structure_terminal_text`` writes
-# it by default; ``UID`` is the structure's own stable BD uid) always has this
-# exact ``<prefix>_<uid>.<rest>`` shape -- ONE dot, never more. A boundary
-# control's bare name and a feedback net (``fbK``) have no dot at all and never
-# match.
-_LVNET_STRUCTURE_NET_RE = re.compile(rf"^((?:{_STRUCTURE_WORDS_PATTERN})_\d+)\.(.+)$")
-
 # A front-panel control name that spells a RENDERED structure net
 # (``case_UID::outK``, ``loop_UID::i``, ...) or a Feedback Node net (``fbK``)
 # would be read back as that net, so it renders quoted.
 _LVNET_STRUCTURE_NET_TEXT_RE = re.compile(
-    rf"^(?:(?:{_STRUCTURE_WORDS_PATTERN})_\d+::|fb\d+$)"
+    rf"^(?:(?:{_STRUCTURE_WORDS_PATTERN})#\d+::|fb\d+$)"
 )
 
 # ``VI_SERVER_REFERENCE``: a Control Reference constant, one line
@@ -268,21 +257,6 @@ _LVNET_SCRIPT_KEYWORDS = frozenset(
     _LVNET_INSTANCE_KEYWORDS[kind] for kind in _LVNET_SCRIPT_KINDS
 )
 
-# ``EtaMerge.mode`` -> lvnet §8's border-construct WORD ("mode: auto-indexing |
-# last-value | concatenating | pass-through"). Purely a display remap; a mode-less
-# tunnel renders the honest ``"?"``.
-_LVNET_TUNNEL_MODE_WORD: dict[TunnelMode, str] = {
-    TunnelMode.INDEXING: "auto-indexing",
-    TunnelMode.LAST_VALUE: "last-value",
-    TunnelMode.CONCATENATING: "concatenating",
-    TunnelMode.PASSTHROUGH: "pass-through",
-}
-
-
-def _lvnet_tunnel_mode_word(mode: TunnelMode | None) -> str:
-    return _LVNET_TUNNEL_MODE_WORD[mode] if mode is not None else "?"
-
-
 # ``DisableStructureKind`` -> lvnet §8's disable-family structure KEYWORD.
 # Straight from the §8 table -- no invented word.
 _LVNET_DISABLE_KEYWORD: dict[DisableStructureKind, str] = {
@@ -320,19 +294,3 @@ def lvnet_type_specialization_line(frame: int, uid: str) -> str:
     """The ``uses :`` line for one Type Specialization Structure of a saved copy
     (see ``_LVNET_DEP_TYPE_SPEC_RE``, its reader)."""
     return f"{_LVNET_DEP_TYPE_SPEC_WORD} (frame={frame}) (id {uid})"
-
-
-def lvnet_net_separator(bare: str) -> str:
-    """Reformat the separator of a string in a structure-scoped net's ``.`` form
-    to lvnet's ``::`` (§9); any other text passes through unchanged."""
-    m = _LVNET_STRUCTURE_NET_RE.match(bare)
-    if m is None:
-        return bare
-    prefix, rest = m.groups()
-    return f"{prefix}{_LVNET_TERMINAL_SEP}{rest}"
-
-
-# The name of a structure's plain input tunnel (``in0``), which a header declares.
-_TUNNEL_INPUT_NAME_RE = re.compile(r"^in\d+$")
-# The name of a structure's output tunnel (``out1``), which a header declares.
-_TUNNEL_OUTPUT_NAME_RE = re.compile(r"^out\d+$")

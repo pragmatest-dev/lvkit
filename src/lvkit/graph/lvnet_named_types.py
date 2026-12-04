@@ -15,7 +15,6 @@ from collections.abc import Iterator
 from ..library_folders import library_location
 from ..models import LVType, LVTypeKind, _is_error_cluster, _strip_typedef_stem
 from ..string_literal import quote_name
-from .lvnet_drives import structure_tunnel_declarations
 from .lvnet_grammar import (
     _LVNET_ANNOTATION_SEP,
     _LVNET_INDENT,
@@ -25,8 +24,6 @@ from .lvnet_grammar import (
 )
 from .lvnet_type_write import definition_text
 from .netlist_models import (
-    EtaMerge,
-    MuMerge,
     NetlistConstant,
     NetlistInstance,
     NetlistItem,
@@ -126,14 +123,9 @@ def _body_types(items: list[NetlistItem]) -> Iterator[LVType]:
         elif isinstance(item, NetlistScope):
             for frame in item.frames:
                 yield from _body_types(frame.body)
-            for _, _, declared in structure_tunnel_declarations(item):
-                if declared.lv_type is not None:
-                    yield declared.lv_type
-            for out in item.outputs:
-                if isinstance(out, EtaMerge | MuMerge) and (
-                    out.tunnel_type.lv_type is not None
-                ):
-                    yield out.tunnel_type.lv_type
+            for terminal in item.terminals:
+                if terminal.declared.lv_type is not None:
+                    yield terminal.declared.lv_type
 
 
 def module_types(module: NetlistModule, *, verbose: bool) -> Iterator[LVType]:

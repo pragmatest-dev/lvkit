@@ -194,12 +194,14 @@ class TestTunnelMode:
         d = netlist_to_dict(build_netlist_from_graph(g, vi_name))
         scope = _find_scope(d["body"], "848")
         assert scope is not None
-        conditional = [o for o in scope["outputs"] if o["conditional"]]
+        conditional = [t for t in scope["terminals"] if t["conditional"]]
         assert len(conditional) == 1
-        assert conditional[0]["kind"] == "tunnel"
+        assert conditional[0]["direction"] == "out"
         assert conditional[0]["mode"] == "last_value"
-        assert conditional[0]["condition"]["node"] == "Not"
-        assert conditional[0]["condition"]["terminal"] == ".not. x?"
+        (drive,) = [o for o in scope["outputs"] if o["net"] == conditional[0]["net"]]
+        assert drive["kind"] == "tunnel"
+        assert drive["condition"]["node"] == "Not"
+        assert drive["condition"]["terminal"] == ".not. x?"
 
     def test_describe_text_lists_the_loop_tunnels(self) -> None:
         """Plain-text describe lists a loop's tunnels in LabVIEW's words, each
@@ -225,8 +227,7 @@ class TestTunnelMode:
         d = netlist_to_dict(build_netlist_from_graph(g, vi_name))
         scope = _find_scope(d["body"], "287")
         assert scope is not None
-        modes = {t["kind"]: t["mode"] for t in scope["tunnels"]}
-        assert modes["tunnel"] == "indexing"
+        assert "indexing" in {t["mode"] for t in scope["terminals"]}
 
 
 def test_conditional_tunnel_links_its_condition_terminal() -> None:
@@ -455,13 +456,15 @@ class TestShiftRegister:
         _skip_if_missing(FILTER_MPA_VI)
         g, vi_name = _load(FILTER_MPA_VI)
         d = netlist_to_dict(build_netlist_from_graph(g, vi_name))
-        rsr_entries = [
+        registers = [
             t
             for scope in _iter_scopes(d["body"])
-            for t in scope.get("tunnels", [])
-            if t["kind"] == "shift_register" and t["direction"] == "output"
+            for t in scope.get("terminals", [])
+            if ".shift" in t["net"]
         ]
-        assert any(t["sr_stack_depth"] == 20 for t in rsr_entries)
+        assert any(t["depth"] == 20 for t in registers)
+        stacked = next(t for t in registers if t["depth"] == 20)
+        assert len(stacked["initial_values_back"]) == 19
 
 
 def _collect_loops(

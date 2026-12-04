@@ -96,6 +96,6 @@ def test_constants_labelled_with_quotes_are_lines_of_their_own_and_round_trip() 
         name = "Merge Diff Images.vi"
         text = render_lvnet(module, display_name=name, verbose=verbose)
         assert ('constant#612 : U8 (label="225\\" observed to represent green"') in text
-        assert "in 'f' : U8 = constant#2291::value" in text
+        assert "tunnel in2 : U8 = constant#2291::value" in text
         rebuilt = reconstruct_module(parse_lvnet(text))
         assert render_lvnet(rebuilt, display_name=name, verbose=verbose) == text

@@ -1,7 +1,7 @@
 """An In Place Element structure's border nodes (Unbundle/Bundle Elements) are
 named nets inside the structure: a value a border node supplies to the body is
-``inplace_<uid>::get<k>``, and a value the body wires into a border node's
-input is the drive line ``inplace_<uid>::put<k> = <source>``.
+``in-place-element#<uid>::get<k>``, and a value the body wires into a border node's
+input is the drive line ``in-place-element#<uid>::put<k> = <source>``.
 
 Hand-built model so both faces are pinned independently of the sample corpus:
 render, parse, reconstruct, and the JSON projection must all carry them.
@@ -57,7 +57,6 @@ def _module() -> NetlistModule:
     scope = NetlistScope(
         uid=_IPES_UID,
         kind="inplace",
-        selector=None,
         frames=[frame],
         outputs=[InPlaceBorderDrive(
             net=StructureTerminal(_IPES_UID, BorderKind.IN_PLACE_PUT, 0), value=result
@@ -68,9 +67,10 @@ def _module() -> NetlistModule:
 
 def test_both_faces_render_as_structure_scoped_nets() -> None:
     text = render_lvnet(_module(), display_name="Synthetic.vi", verbose=True)
-    assert f"in-place-element (id {_IPES_UID}) :" in text
-    assert f"= inplace_{_IPES_UID}::get0" in text
-    assert f"inplace_{_IPES_UID}::put0 = 'Increment'#{_READER_UID}::'out'" in text
+    assert f"in-place-element#{_IPES_UID} :" in text
+    assert f"= in-place-element#{_IPES_UID}::get0" in text
+    put = f"in-place-element#{_IPES_UID}::put0"
+    assert f"{put} = 'Increment'#{_READER_UID}::'out'" in text
 
 
 def test_both_faces_round_trip_with_graph_identity() -> None:
@@ -96,7 +96,7 @@ def test_json_carries_the_drive_as_a_border_input() -> None:
     scope = netlist_to_dict(_module())["body"][0]
     assert scope["scope_kind"] == "inplace"
     [drive] = scope["outputs"]
-    assert drive["net"] == f"inplace_{_IPES_UID}.put0"
+    assert drive["net"] == f"in-place-element#{_IPES_UID}.put0"
     assert drive["kind"] == "border_input"
     assert drive["value"]["bare"] == "out"
 
@@ -116,4 +116,4 @@ def test_in_element_port_value_drives_the_border_node_input() -> None:
         display_name=vi_path.name,
         verbose=True,
     )
-    assert "inplace_2331::put0 = " in text
+    assert "in-place-element#2331::put0 = " in text

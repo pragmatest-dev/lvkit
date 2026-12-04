@@ -9,23 +9,22 @@ structure family's share, in the order the structure's builder makes it.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Sequence
-from dataclasses import replace
 
-from ..models import DisableStructureKind, LVType
+from ..models import DisableStructureKind, LVType, TunnelMode
+from .border_kind import BorderKind, parse_terminal_word
 from .lvnet_grammar import (
-    _LVNET_LOOP_CONDITION_TERMINAL,
-    _LVNET_LOOP_COUNT_TERMINAL,
     _LVNET_SEQUENCE_LOCAL_UNREADABLE,
-    _LVNET_UNWIRED,
-    _TUNNEL_INPUT_NAME_RE,
-    _TUNNEL_OUTPUT_NAME_RE,
+    _LVNET_TERMINAL_SEP,
+    _LVNET_UNWIRED_KEYWORD,
 )
 from .lvnet_parse import (
     DriveKind,
     ParsedDrive,
     ParsedFrame,
     ParsedScope,
+    ParsedStructureTerminal,
 )
 from .lvnet_quoted import unescape_lvnet_string
 from .lvnet_reconstruct_common import (
@@ -34,89 +33,225 @@ from .lvnet_reconstruct_common import (
     parse_source_token,
     require_netref,
     structure_terminal,
+    unwired_default,
 )
 from .netlist_models import (
+    DefaultValue,
+    EtaMerge,
     FrameOutputDrive,
     GammaCase,
     GammaMerge,
+    MuMerge,
     NetRef,
     ScopeOutput,
+    ScopeTerminal,
     SequenceLocalDrive,
     SequenceLocalUnreadable,
-    StructureInput,
     StructureTerminal,
+    TunnelModeSetting,
     TunnelType,
 )
 from .netref_text import terminal_word_of
 from .structure_terminal_types import fixed_terminal_type
+from .structure_words import LOOP_WORDS
 
 Registry = dict[str, HandleTarget]
 FrameDrive = SequenceLocalDrive | SequenceLocalUnreadable | FrameOutputDrive
 Tunnels = dict[tuple[str, str], TunnelType]
 
 
+def _direction(terminal: ParsedStructureTerminal) -> str:
+    """``"in"`` or ``"out"``: a ``tunnel`` says it with its id (``in0``, ``out0``),
+    a shift register is an input."""
+    if terminal.head == "tunnel":
+        return "out" if terminal.id.startswith("out") else "in"
+    return "in" if terminal.head == "shift-register" else terminal.head
+
+
 def declared_tunnel_types(
     scope: ParsedScope, attach: Callable[[str], LVType | None]
 ) -> dict[tuple[str, str], TunnelType]:
-    """The type each tunnel the structure's header declares (``out1``, ``in0``) is
-    declared with, by ``(direction, name)``."""
-    declared: dict[tuple[str, str], TunnelType] = {}
-    for d in scope.declared:
-        assert d.name is not None  # a tunnel declaration is named by its id
-        declared[(d.direction, d.name)] = TunnelType(d.type, attach(d.type))
-    return declared
+    """The type each Terminal line of the structure declares, by ``(direction,
+    id)``."""
+    return {
+        (_direction(t), t.id): TunnelType(t.type, attach(t.type))
+        for t in scope.terminals
+    }
 
 
-def with_declared_types(
-    outputs: list[ScopeOutput],
-    inputs: list[StructureInput],
-    declared: dict[tuple[str, str], TunnelType],
-) -> tuple[list[ScopeOutput], list[StructureInput]]:
-    """``outputs`` and ``inputs`` with the type their tunnel is declared with. A
-    tunnel the text drives but does not declare is an error."""
-
-    def declared_type(direction: str, net: StructureTerminal) -> TunnelType:
-        name = terminal_word_of(net)
-        key = (direction, name)
-        if key not in declared:
-            raise LvnetReconstructError(
-                f"the {direction} tunnel {name!r} of structure "
-                f"{net.structure_uid!r} is not declared under its "
-                f"structure's header (§8)"
-            )
-        return declared[key]
-
-    typed: list[ScopeOutput] = [
-        replace(o, tunnel_type=declared_type("out", o.net))
-        if isinstance(o, GammaMerge | FrameOutputDrive)
-        and _TUNNEL_OUTPUT_NAME_RE.match(terminal_word_of(o.net))
-        else o
-        for o in outputs
-    ]
-    return typed, [
-        replace(i, tunnel_type=declared_type("in", i.net))
-        if _TUNNEL_INPUT_NAME_RE.match(terminal_word_of(i.net))
-        else i
-        for i in inputs
-    ]
+_MODE_OF_SETTING = {
+    TunnelModeSetting.INDEXING: TunnelMode.INDEXING,
+    TunnelModeSetting.CONCATENATING: TunnelMode.CONCATENATING,
+}
+_INIT_BACK_RE = re.compile(r"^shift(\d+)-init-back(\d+)$")
+_SHIFT_NEXT_RE = re.compile(r"^shift(\d+)-next$")
+_OUT_CONDITION_RE = re.compile(r"^out(\d+)-condition$")
 
 
-def structure_input(
-    drive: ParsedDrive, registry: Registry, tunnels: Tunnels
-) -> StructureInput:
-    """A structure's opening ``<kind>_<uid>::in<K>`` / ``::timeout`` /
-    ``::dynamic`` line."""
-    return StructureInput(
-        net=structure_terminal(drive.net),
-        value=require_netref(
-            parse_source_token(
-                drive.source,
-                registry,
-                fixed_terminal_type(terminal_word_of(structure_terminal(drive.net)))
-                or _tunnel_type(tunnels, "in", drive.net),
-            )
-        ),
+def _loop_mode(terminal: ParsedStructureTerminal) -> TunnelMode | None:
+    """A loop tunnel's mode: what its line states, else the mode that is not
+    written (Last Value for an output, pass-through for an input)."""
+    if terminal.head != "tunnel":
+        return None
+    if terminal.settings.mode is not None:
+        return _MODE_OF_SETTING[terminal.settings.mode]
+    return (
+        TunnelMode.LAST_VALUE
+        if _direction(terminal) == "out"
+        else TunnelMode.PASSTHROUGH
     )
+
+
+def _source(
+    terminal: ParsedStructureTerminal, registry: Registry, lv_type: LVType | None
+) -> NetRef | DefaultValue | None:
+    if terminal.driver is not None:
+        return parse_source_token(terminal.driver, registry, lv_type)
+    if terminal.default is not None:
+        return unwired_default(terminal.default, lv_type)
+    return None
+
+
+def _init_back_sources(
+    scope: ParsedScope, registry: Registry, lv_types: dict[int, LVType | None]
+) -> dict[int, list[NetRef | DefaultValue]]:
+    """The wires into each stacked shift register's extra left elements, in order
+    of their ``init-back<J>``."""
+    found: dict[int, dict[int, NetRef | DefaultValue]] = {}
+    for d in scope.init_back:
+        m = _INIT_BACK_RE.match(d.net.split(_LVNET_TERMINAL_SEP, 1)[1])
+        if m is None:
+            raise LvnetReconstructError(f"not an init-back wire: {d.net!r}")
+        k, j = int(m[1]), int(m[2])
+        found.setdefault(k, {})[j] = parse_source_token(
+            d.source, registry, lv_types.get(k)
+        )
+    return {k: [by_j[j] for j in sorted(by_j)] for k, by_j in found.items()}
+
+
+def scope_terminals(
+    scope: ParsedScope, registry: Registry, attach: Callable[[str], LVType | None]
+) -> list[ScopeTerminal]:
+    """The structure's Terminal lines as the model keeps them."""
+    is_loop = scope.kind in LOOP_WORDS
+    shift_types = {
+        int(t.id.removeprefix("shift")): attach(t.type)
+        for t in scope.terminals
+        if t.head == "shift-register"
+    }
+    back = _init_back_sources(scope, registry, shift_types)
+    terminals: list[ScopeTerminal] = []
+    for t in scope.terminals:
+        parsed = parse_terminal_word(t.id, scope.kind)
+        if parsed is None:
+            raise LvnetReconstructError(
+                f"{t.id!r} is not a terminal of a {scope.kind}: {t.head} {t.id} : "
+                f"{t.type}"
+            )
+        kind, ordinal, _ = parsed
+        lv_type = attach(t.type)
+        source = _source(t, registry, lv_type)
+        if (
+            source is None
+            and _direction(t) == "in"
+            and kind is not BorderKind.CONDITION
+        ):
+            raise LvnetReconstructError(
+                f"{t.head} {t.id} of {scope.kind}#{scope.uid} has no "
+                f"'= <source>' and is not 'unwired'"
+            )
+        terminals.append(
+            ScopeTerminal(
+                net=StructureTerminal(scope.uid, kind, ordinal),
+                direction=_direction(t),
+                declared=TunnelType(t.type, lv_type),
+                hidden=t.settings.hidden,
+                source=source,
+                mode=_loop_mode(t) if is_loop else None,
+                conditional=t.settings.conditional,
+                depth=(t.settings.depth or 1)
+                if kind is BorderKind.SHIFT_REGISTER
+                else 1,
+                back=tuple(back.get(ordinal or 0, ()))
+                if kind is BorderKind.SHIFT_REGISTER
+                else (),
+            )
+        )
+    return terminals
+
+
+def _terminal_type(
+    terminals: Sequence[ScopeTerminal], net: StructureTerminal
+) -> LVType | None:
+    return next((t.declared.lv_type for t in terminals if t.net == net), None)
+
+
+def loop_outputs(
+    scope: ParsedScope, terminals: Sequence[ScopeTerminal], registry: Registry
+) -> tuple[list[ScopeOutput], NetRef | None, bool]:
+    """A loop's ``(outputs, condition, has a condition line)``: the shift registers'
+    next values and the output tunnels' values, in the order the builder makes
+    them (every register, then every tunnel), from the wire lines after the
+    body."""
+    nexts: dict[int, str] = {}
+    values: dict[int, str] = {}
+    out_conditions: dict[int, str] = {}
+    condition: NetRef | None = None
+    has_condition = False
+    for d in scope.drives:
+        word = d.net.split(_LVNET_TERMINAL_SEP, 1)[1]
+        if d.kind is DriveKind.LOOP_CONDITION:
+            has_condition = True
+            if d.source != _LVNET_UNWIRED_KEYWORD:
+                condition = require_netref(
+                    parse_source_token(
+                        d.source, registry, fixed_terminal_type("condition")
+                    )
+                )
+        elif d.kind is DriveKind.SHIFT_NEXT:
+            nexts[int(_SHIFT_NEXT_RE.match(word)[1])] = d.source  # type: ignore[index]
+        elif d.kind is DriveKind.OUTPUT_CONDITION:
+            out_conditions[int(_OUT_CONDITION_RE.match(word)[1])] = d.source  # type: ignore[index]
+        elif d.kind is DriveKind.OUTPUT:
+            net = structure_terminal(d.net)
+            values[net.ordinal or 0] = d.source
+        else:
+            raise LvnetReconstructError(
+                f"unrecognized wire line in a {scope.kind} body: {d.net!r}"
+            )
+    outputs: list[ScopeOutput] = []
+    for t in terminals:
+        if t.net.kind is BorderKind.SHIFT_REGISTER:
+            k = t.net.ordinal or 0
+            outputs.append(
+                MuMerge(
+                    net=t.net,
+                    recur=require_netref(
+                        parse_source_token(nexts[k], registry, t.declared.lv_type)
+                    )
+                    if k in nexts
+                    else None,
+                )
+            )
+    for t in terminals:
+        if t.net.kind is BorderKind.LOOP_OUTPUT:
+            k = t.net.ordinal or 0
+            if k not in values:
+                raise LvnetReconstructError(
+                    f"the output tunnel out{k} of loop {scope.uid} has no wire line"
+                )
+            outputs.append(
+                EtaMerge(
+                    net=t.net,
+                    value=parse_source_token(values[k], registry, t.declared.lv_type),
+                    condition=require_netref(
+                        parse_source_token(out_conditions[k], registry)
+                    )
+                    if k in out_conditions
+                    else None,
+                )
+            )
+    return outputs, condition, has_condition
 
 
 def disabled_frame_value(label: str, kind: DisableStructureKind) -> str:
@@ -130,7 +265,10 @@ def disabled_frame_value(label: str, kind: DisableStructureKind) -> str:
 def _tunnel_type(tunnels: Tunnels, direction: str, net: str) -> LVType | None:
     """The type the structure's header declares for the tunnel ``net`` names, or
     None for a net it declares none for."""
-    declared = tunnels.get((direction, terminal_word_of(structure_terminal(net))))
+    word = terminal_word_of(structure_terminal(net))
+    declared = tunnels.get((direction, word)) or tunnels.get(
+        ("in" if direction == "out" else "out", word)
+    )
     return declared.lv_type if declared is not None else None
 
 
@@ -211,6 +349,22 @@ def sequence_outputs(
     return _in_tunnel_order(drives)
 
 
+def check_outputs_declared(scope: ParsedScope) -> None:
+    """Every output tunnel (and an Event Structure's dynamic terminal) a wire line
+    drives has its own Terminal line in the structure's block."""
+    declared = {t.id for t in scope.terminals}
+    drives = [*scope.drives, *(d for f in scope.frames for d in f.drives)]
+    for d in drives:
+        if d.kind not in (DriveKind.OUTPUT, DriveKind.EVENT_DYNAMIC):
+            continue
+        word = terminal_word_of(structure_terminal(d.net))
+        if word not in declared:
+            raise LvnetReconstructError(
+                f"{d.net} is driven but {word!r} is not declared in the block of "
+                f"{scope.kind}#{scope.uid}"
+            )
+
+
 def case_outputs(
     frames: Sequence[ParsedFrame],
     keys: list[str],
@@ -266,45 +420,3 @@ def event_outputs(
         tunnels,
     )
     return [*scope_outputs, *dynamic]
-
-
-class LoopWires:
-    """What a loop's body-level drive lines say: its structure inputs, the
-    count wire (``count``), the conditional-terminal wire (``selector``,
-    ``None`` for ``?``) and whether the line is present."""
-
-    def __init__(
-        self, scope: ParsedScope, registry: Registry, tunnels: Tunnels
-    ) -> None:
-        self.inputs: list[StructureInput] = []
-        self.count: NetRef | None = None
-        self.selector: NetRef | None = None
-        self.has_condition = False
-        self.structure_uid: str | None = None
-        for d in scope.drives:
-            if d.kind is DriveKind.STRUCTURE_INPUT:
-                self.inputs.append(structure_input(d, registry, tunnels))
-                continue
-            if d.kind not in (DriveKind.LOOP_COUNT, DriveKind.LOOP_CONDITION):
-                raise LvnetReconstructError(
-                    f"unrecognized drive line in a {scope.kind} body: {d.net!r}"
-                )
-            self.structure_uid = self.structure_uid or d.structure_uid
-            if d.kind is DriveKind.LOOP_COUNT:
-                self.count = require_netref(
-                    parse_source_token(
-                        d.source,
-                        registry,
-                        fixed_terminal_type(_LVNET_LOOP_COUNT_TERMINAL),
-                    )
-                )
-                continue
-            self.has_condition = True
-            if d.source != _LVNET_UNWIRED:
-                self.selector = require_netref(
-                    parse_source_token(
-                        d.source,
-                        registry,
-                        fixed_terminal_type(_LVNET_LOOP_CONDITION_TERMINAL),
-                    )
-                )

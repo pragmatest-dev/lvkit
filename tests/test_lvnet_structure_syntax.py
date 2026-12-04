@@ -12,7 +12,7 @@ from lvkit.graph.border_kind import BorderKind
 from lvkit.graph.interface_order import WiringRequirement
 from lvkit.graph.lvnet_handles import control_reference_text
 from lvkit.graph.lvnet_parse import LvnetParseError, parse_lvnet
-from lvkit.graph.lvnet_reconstruct import reconstruct_module
+from lvkit.graph.lvnet_reconstruct import LvnetReconstructError, reconstruct_module
 from lvkit.graph.lvnet_scalar import lvnet_typed_scalar
 from lvkit.graph.lvnet_value_write import value_text
 from lvkit.graph.models import Constant
@@ -42,7 +42,7 @@ from lvkit.graph.netlist_models import (
     FrameOutputDrive,
     LoopCondition,
     ScopeOutput,
-    StructureInput,
+    ScopeTerminal,
     StructureTerminal,
     TunnelType,
     WhileLoopSettings,
@@ -55,6 +55,7 @@ from .test_lvnet_identity import _assert_graph_identity
 _BOOLEAN = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="Boolean")
 _I32 = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumInt32")
 _DBL = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumFloat64")
+_STRING = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="String")
 _STRINGS = LVType(
     kind=LVTypeKind.ARRAY,
     underlying_type="Array",
@@ -128,8 +129,8 @@ _RESERVED_CONTROL_NAMES = [
     "tunnel t",
     "shift-register s",
     "(default TF)",
-    "case_951::out1",
-    "loop_146::i",
+    "case-structure#951::out1",
+    "for-loop#146::i",
     "fb0",
     "a::b",
     "case x",
@@ -187,11 +188,32 @@ def _loop(
     selector: NetRef | None = None,
     count: NetRef | None = None,
     outputs: list[ScopeOutput] | None = None,
+    registers: list[ScopeTerminal] | None = None,
 ) -> NetlistScope:
+    terminals: list[ScopeTerminal] = []
+    if count is not None:
+        terminals.append(
+            ScopeTerminal(
+                net=StructureTerminal(uid, BorderKind.COUNT, None),
+                direction="in",
+                declared=TunnelType("I32", _I32),
+                source=count,
+            )
+        )
+    if mode is not None or kind == "while":
+        terminals.append(
+            ScopeTerminal(
+                net=StructureTerminal(uid, BorderKind.CONDITION, None),
+                direction="in",
+                declared=TunnelType("TF", _BOOLEAN),
+            )
+        )
+    terminals.extend(registers or [])
     return NetlistScope(
         uid=uid,
         kind=kind,
-        selector=selector,
+        terminals=terminals,
+        condition=selector,
         frames=[NetlistFrame(label="", value="", is_default=False, body=[])],
         outputs=outputs or [],
         settings=(
@@ -199,7 +221,6 @@ def _loop(
             if kind == "while" and mode is not None
             else ForLoopSettings(stop=mode)
         ),
-        count=count,
     )
 
 
@@ -215,24 +236,25 @@ def _identity_round_trip(module: NetlistModule) -> tuple[str, NetlistModule]:
 def test_a_while_loop_header_says_how_its_condition_reads(mode: LoopCondition) -> None:
     loop = _loop("43", "while", mode=mode, selector=_control_ref("stop"))
     text, rebuilt = _identity_round_trip(_module(["stop"], [loop]))
-    assert f"while-loop (stop={mode.value}) (id 43) :" in text
-    assert "loop_43::condition = front-panel::'stop'" in text
+    assert f"while-loop#43 (stop={mode.value}) :" in text
+    assert "while-loop#43::condition = front-panel::'stop'" in text
     scope = rebuilt.body[0]
     assert isinstance(scope, NetlistScope)
     assert scope.settings == WhileLoopSettings(stop=mode)
-    assert isinstance(scope.selector, ControlRef) and scope.selector.name == "stop"
+    assert isinstance(scope.condition, ControlRef) and scope.condition.name == "stop"
 
 
 def test_a_for_loop_without_a_conditional_terminal_has_no_setting() -> None:
     loop = _loop("7", "for", mode=None, count=_control_ref("n"))
     text, rebuilt = _identity_round_trip(_module(["n"], [loop]))
-    assert "for-loop (id 7) :" in text
-    assert "loop_7::N = front-panel::'n'" in text
+    assert "for-loop#7 :" in text
+    assert "in N : I32 = front-panel::'n'" in text
     assert "condition" not in text
     scope = rebuilt.body[0]
     assert isinstance(scope, NetlistScope)
-    assert scope.settings == ForLoopSettings() and scope.selector is None
-    assert isinstance(scope.count, ControlRef) and scope.count.name == "n"
+    assert scope.settings == ForLoopSettings() and scope.condition is None
+    (count,) = [t for t in scope.terminals if t.net.kind is BorderKind.COUNT]
+    assert isinstance(count.source, ControlRef) and count.source.name == "n"
 
 
 def test_a_for_loop_with_a_conditional_terminal_carries_the_setting() -> None:
@@ -244,28 +266,30 @@ def test_a_for_loop_with_a_conditional_terminal_carries_the_setting() -> None:
         count=_control_ref("n"),
     )
     text, rebuilt = _identity_round_trip(_module(["n", "done"], [loop]))
-    assert "for-loop (stop=if-true) (id 8) :" in text
+    assert "for-loop#8 (stop=if-true) :" in text
     scope = rebuilt.body[0]
     assert isinstance(scope, NetlistScope)
     assert scope.settings == ForLoopSettings(stop=LoopCondition.STOP_IF_TRUE)
-    assert scope.count is not None and scope.selector is not None
+    kinds = [t.net.kind for t in scope.terminals]
+    assert kinds == [BorderKind.COUNT, BorderKind.CONDITION]
+    assert scope.condition is not None
 
 
 def test_an_unwired_conditional_terminal_is_a_visible_gap() -> None:
     loop = _loop("9", "while", mode=LoopCondition.STOP_IF_TRUE, selector=None)
     text, rebuilt = _identity_round_trip(_module([], [loop]))
-    assert "loop_9::condition = ?" in text
+    assert "while-loop#9::condition unwired" in text
     scope = rebuilt.body[0]
     assert isinstance(scope, NetlistScope)
-    assert scope.selector is None
+    assert scope.condition is None
     assert scope.settings == WhileLoopSettings(stop=LoopCondition.STOP_IF_TRUE)
 
 
-def test_a_terse_loop_still_recovers_its_uid_from_its_lines() -> None:
+def test_a_terse_loop_keeps_its_uid_in_its_handle() -> None:
     loop = _loop("43", "while", mode=LoopCondition.STOP_IF_TRUE)
     module = _module([], [loop])
-    text = render_lvnet(module)  # terse: no "(id 43)"
-    assert "(id 43)" not in text
+    text = render_lvnet(module)
+    assert "while-loop#43 (stop=if-true) :" in text
     scope = reconstruct_module(parse_lvnet(text)).body[0]
     assert isinstance(scope, NetlistScope) and scope.uid == "43"
 
@@ -275,83 +299,73 @@ def test_loop_header_errors_are_loud() -> None:
     with pytest.raises(LvnetParseError):
         parse_lvnet(base + "    while-loop :\n")
     with pytest.raises(LvnetParseError):
-        parse_lvnet(base + "    while-loop (sometimes) :\n")
+        parse_lvnet(base + "    while-loop#1 (sometimes) :\n")
 
 
 def _shift(
     init: NetRef | DefaultValue,
     each: NetRef | None,
     lv_type: LVType | None = None,
-) -> MuMerge:
+) -> tuple[ScopeTerminal, MuMerge]:
     net = StructureTerminal("5", BorderKind.SHIFT_REGISTER, 0)
-    return MuMerge(
-        net=net, init=init, recur=each, tunnel_type=TunnelType(lv_type=lv_type)
+    register = ScopeTerminal(
+        net=net,
+        direction="in",
+        declared=TunnelType("", lv_type or _I32),
+        source=init,
     )
+    return register, MuMerge(net=net, recur=each)
 
 
-def test_an_uninitialized_shift_register_has_no_init_line() -> None:
+def test_an_uninitialized_shift_register_is_unwired() -> None:
+    register, merge = _shift(
+        DefaultValue([], "[String]", _STRINGS), _control_ref("x"), _STRINGS
+    )
     loop = _loop(
         "5",
         "while",
         mode=LoopCondition.STOP_IF_TRUE,
-        outputs=[
-            _shift(
-                DefaultValue([], "[String]", _STRINGS), _control_ref("x"), _STRINGS
-            )
-        ],
+        outputs=[merge],
+        registers=[register],
     )
     text, rebuilt = _identity_round_trip(_module(["x"], [loop]))
-    header = (
-        "shift-register loop_5::shift0 : Array{String, dimensions=?} "
-        "(initialized=False) :"
+    assert (
+        "shift-register shift0 : Array{String, dimensions=?} (depth=1) unwired" in text
     )
-    assert header in text
-    assert "init =" not in text
-    assert "each = front-panel::'x'" in text
+    assert "while-loop#5::shift0-next = front-panel::'x'" in text
     scope = rebuilt.body[0]
     assert isinstance(scope, NetlistScope)
-    register = scope.outputs[0]
-    assert isinstance(register, MuMerge) and isinstance(register.init, DefaultValue)
+    (read,) = [t for t in scope.terminals if t.net.kind is BorderKind.SHIFT_REGISTER]
+    assert isinstance(read.source, DefaultValue)
 
 
-def test_an_initialized_shift_register_keeps_its_init_line() -> None:
+def test_an_initialized_shift_register_keeps_its_source() -> None:
+    register, merge = _shift(_control_ref("seed"), _control_ref("x"))
     loop = _loop(
         "5",
         "while",
         mode=LoopCondition.STOP_IF_TRUE,
-        outputs=[_shift(_control_ref("seed"), _control_ref("x"))],
+        outputs=[merge],
+        registers=[register],
     )
     text, rebuilt = _identity_round_trip(_module(["seed", "x"], [loop]))
-    assert "shift-register loop_5::shift0 :" in text
-    assert "init = front-panel::'seed'" in text
+    assert "shift-register shift0 : I32 (depth=1) = front-panel::'seed'" in text
     scope = rebuilt.body[0]
     assert isinstance(scope, NetlistScope)
-    register = scope.outputs[0]
-    assert isinstance(register, MuMerge) and isinstance(register.init, ControlRef)
+    (read,) = [t for t in scope.terminals if t.net.kind is BorderKind.SHIFT_REGISTER]
+    assert isinstance(read.source, ControlRef)
 
 
-def test_an_uninitialized_register_with_an_init_line_is_a_parse_error() -> None:
+def test_a_shift_register_line_without_a_source_is_a_parse_error() -> None:
     text = (
         "vi V.vi :\n  block-diagram :\n"
-        "    while-loop (stop=if-true) :\n"
-        "      loop_1::condition = ?\n"
-        "      shift-register loop_1::shift0 (initialized=False) :\n"
-        "        init = 0\n"
+        "    while-loop#1 (stop=if-true) :\n"
+        "      in condition : Boolean\n"
+        "      shift-register shift0 : I32 (depth=1)\n"
+        "      while-loop#1::condition unwired\n"
     )
-    with pytest.raises(LvnetParseError):
-        parse_lvnet(text)
-
-
-def test_an_initialized_register_without_an_init_line_is_a_parse_error() -> None:
-    text = (
-        "vi V.vi :\n  block-diagram :\n"
-        "    while-loop (stop=if-true) :\n"
-        "      loop_1::condition = ?\n"
-        "      shift-register loop_1::shift0 :\n"
-        "        each = 1\n"
-    )
-    with pytest.raises(LvnetParseError):
-        parse_lvnet(text)
+    with pytest.raises(LvnetReconstructError):
+        reconstruct_module(parse_lvnet(text))
 
 
 @pytest.mark.parametrize("uninitialized", [True, False])
@@ -405,19 +419,30 @@ def test_every_unwired_drive_position_says_unwired() -> None:
             GammaCase("A", wired_false, 0),
             GammaCase("B", DefaultValue("False", "TF", _BOOLEAN), 1),
         ],
-        tunnel_type=TunnelType(lv_type=_BOOLEAN),
     )
     scope = NetlistScope(
         uid="5",
         kind="case",
         settings=CaseSettings(),
-        selector=_control_ref("sel"),
+        terminals=[
+            ScopeTerminal(
+                net=StructureTerminal("5", BorderKind.SELECTOR, None),
+                direction="in",
+                declared=TunnelType("String", _STRING),
+                source=_control_ref("sel"),
+            ),
+            ScopeTerminal(
+                net=StructureTerminal("5", BorderKind.CASE_OUTPUT, 0),
+                direction="out",
+                declared=TunnelType("TF", _BOOLEAN),
+            ),
+        ],
         frames=frames,
         outputs=[merge],
     )
     text, rebuilt = _identity_round_trip(_module(["sel"], [scope]))
-    assert "case_5::out0 = False" in text
-    assert "case_5::out0 unwired" in text
+    assert "case-structure#5::out0 = False" in text
+    assert "case-structure#5::out0 unwired" in text
     out = rebuilt.body[0].outputs[0]  # type: ignore[union-attr]
     assert isinstance(out, GammaMerge)
     assert isinstance(out.cases[0].source, ConstantRef)
@@ -434,7 +459,6 @@ def test_event_frames_drive_their_tunnels_and_the_dynamic_pair() -> None:
             GammaCase(labels[0], DefaultValue("False", "TF", _BOOLEAN), 0),
             GammaCase(labels[1], _control_ref("v"), 1),
         ],
-        tunnel_type=TunnelType(lv_type=_BOOLEAN),
     )
     dynamic = FrameOutputDrive(
         net=StructureTerminal("70", BorderKind.EVENT_DYNAMIC, None),
@@ -445,26 +469,34 @@ def test_event_frames_drive_their_tunnels_and_the_dynamic_pair() -> None:
     scope = NetlistScope(
         uid="70",
         kind="event",
-        selector=None,
         frames=frames,
         outputs=[out0, dynamic],
-        inputs=[
-            StructureInput(
-                StructureTerminal("70", BorderKind.EVENT_TIMEOUT, None),
-                _control_ref("t"),
+        terminals=[
+            ScopeTerminal(
+                net=StructureTerminal("70", BorderKind.EVENT_TIMEOUT, None),
+                direction="in",
+                declared=TunnelType("I32", _I32),
+                source=_control_ref("t"),
             ),
-            StructureInput(
-                StructureTerminal("70", BorderKind.EVENT_DYNAMIC, None),
-                _control_ref("d"),
+            ScopeTerminal(
+                net=StructureTerminal("70", BorderKind.EVENT_DYNAMIC, None),
+                direction="in",
+                declared=TunnelType("TF", _BOOLEAN),
+                source=_control_ref("d"),
+            ),
+            ScopeTerminal(
+                net=StructureTerminal("70", BorderKind.FRAME_OUTPUT, 0),
+                direction="out",
+                declared=TunnelType("TF", _BOOLEAN),
             ),
         ],
     )
     text, rebuilt = _identity_round_trip(_module(["v", "w", "t", "d"], [scope]))
     assert 'frame "[1] \\"stop\\": Value Change" :' in text
-    assert text.index("event_70::timeout = front-panel::'t'") < text.index("frame ")
-    assert "event_70::dynamic = front-panel::'d'" in text
-    assert "event_70::out0 unwired" in text
-    assert text.count("event_70::dynamic = ") == 2
+    assert text.index("in timeout : I32 = front-panel::'t'") < text.index("frame ")
+    assert "in dynamic : Boolean = front-panel::'d'" in text
+    assert "event-structure#70::out0 unwired" in text
+    assert text.count("event-structure#70::dynamic = ") == 1
     event = rebuilt.body[0]
     assert isinstance(event, NetlistScope)
     assert [f.label for f in event.frames] == labels
@@ -479,7 +511,19 @@ def test_a_sequence_drives_a_tunnel_only_in_the_frame_that_wires_it() -> None:
     scope = NetlistScope(
         uid="9",
         kind="sequence",
-        selector=None,
+        terminals=[
+            ScopeTerminal(
+                net=StructureTerminal("9", BorderKind.STRUCTURE_INPUT, 0),
+                direction="in",
+                declared=TunnelType("TF", _BOOLEAN),
+                source=_control_ref("u"),
+            ),
+            ScopeTerminal(
+                net=StructureTerminal("9", BorderKind.FRAME_OUTPUT, 0),
+                direction="out",
+                declared=TunnelType("TF", _BOOLEAN),
+            ),
+        ],
         frames=frames,
         outputs=[
             FrameOutputDrive(
@@ -489,17 +533,14 @@ def test_a_sequence_drives_a_tunnel_only_in_the_frame_that_wires_it() -> None:
                 1,
             )
         ],
-        inputs=[
-            StructureInput(
-                StructureTerminal("9", BorderKind.STRUCTURE_INPUT, 0), _control_ref("u")
-            )
-        ],
         sequence_is_flat=True,
     )
     text, rebuilt = _identity_round_trip(_module(["u", "v"], [scope]))
-    assert "sequence_9::in0 = front-panel::'u'" in text
-    assert text.count("sequence_9::out0 = front-panel::'v'") == 1
-    assert text.index("frame [1]") < text.index("sequence_9::out0 = front-panel::'v'")
+    assert "tunnel in0 : Boolean = front-panel::'u'" in text
+    assert text.count("flat-sequence#9::out0 = front-panel::'v'") == 1
+    assert text.index("frame [1]") < text.index(
+        "flat-sequence#9::out0 = front-panel::'v'"
+    )
     rebuilt_scope = rebuilt.body[0]
     assert isinstance(rebuilt_scope, NetlistScope)
     assert [type(o).__name__ for o in rebuilt_scope.outputs] == ["FrameOutputDrive"]

@@ -6,6 +6,7 @@ tiny diagram whose generated package is imported and run."""
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -114,7 +115,7 @@ def test_json_and_lvnet_carry_the_action_and_the_round_trip_keeps_it(
         ("out", 0),
     ]
     rows = [
-        line.strip()
+        re.sub(r"#\d+@", "@", line.strip())
         for line in views.lvnet.split("  block-diagram :")[0].splitlines()
         if line.strip().startswith(("in ", "out "))
     ]

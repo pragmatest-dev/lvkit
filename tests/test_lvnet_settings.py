@@ -49,23 +49,31 @@ from lvkit.graph.netlist_models import (
     NodeLabelSettings,
     NodeSettings,
     NodeTerminal,
+    ScopeTerminal,
     SharedVariableSettings,
     ShiftRegisterSettings,
     StructureTerminal,
+    StructureTerminalSettings,
     SubviSettings,
+    TunnelModeSetting,
+    TunnelType,
     WhileLoopSettings,
 )
 from lvkit.graph.netref_text import net_names
+from lvkit.models import LVType, LVTypeKind
 
 from .test_lvnet_identity import _assert_graph_identity
 from .test_lvnet_structure_syntax import (
     _BOOLEAN,
     _DBL,
+    _I32,
     _control_ref,
     _frames,
     _module,
     _round_trip,
 )
+
+_STRING = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="String")
 
 # ---------------------------------------------------------------------------
 # The writer and the reader, one kind at a time
@@ -103,22 +111,36 @@ _SETTING_CASES: list[tuple[str, NodeSettings, str]] = [
         ),
         " (stop=if-false, parallel=True, parallel-instances=4)",
     ),
-    ("case", CaseSettings(), ""),
-    ("case", CaseSettings(case_insensitive=True), " (case-insensitive=True)"),
+    ("case-structure", CaseSettings(), ""),
+    (
+        "case-structure",
+        CaseSettings(case_insensitive=True),
+        " (case-insensitive=True)",
+    ),
     ("feedback-node", FeedbackSettings(delay=1), " (delay=1)"),
     ("feedback-node", FeedbackSettings(delay=3), " (delay=3)"),
     ("feedback-node", FeedbackSettings(delay=None), " (delay=?)"),
     (
         "feedback-node",
-        FeedbackSettings(delay=1, initializer_on=HandleText("loop_7")),
-        " (delay=1, initializer-on=loop_7)",
+        FeedbackSettings(delay=1, initializer_on=HandleText("for-loop#7")),
+        " (delay=1, initializer-on=for-loop#7)",
     ),
-    ("shift-register", ShiftRegisterSettings(), ""),
+    ("shift-register", StructureTerminalSettings(), ""),
+    ("shift-register", StructureTerminalSettings(depth=2), " (depth=2)"),
     (
-        "shift-register",
-        ShiftRegisterSettings(initialized=False),
-        " (initialized=False)",
+        "tunnel",
+        StructureTerminalSettings(mode=TunnelModeSetting.INDEXING),
+        " (mode=indexing)",
     ),
+    (
+        "tunnel",
+        StructureTerminalSettings(
+            mode=TunnelModeSetting.CONCATENATING, conditional=True
+        ),
+        " (mode=concatenating, conditional=True)",
+    ),
+    ("in", StructureTerminalSettings(hidden=True), " (hidden=True)"),
+    ("out", StructureTerminalSettings(), ""),
     ("shared-variable", SharedVariableSettings(), ""),
     (
         "shared-variable",
@@ -188,9 +210,13 @@ def test_a_kind_with_a_setting_that_has_no_default_has_no_absent_settings() -> N
         ("for-loop", "(parallel-instances=many)", "cannot be 'many'"),
         ("for-loop", "(parallel-instances=?)", "cannot be '?'"),
         ("feedback-node", "(delay=many)", "'delay' cannot be 'many'"),
-        ("feedback-node", "(initializer-on=loop_7)", "a required setting is missing"),
+        (
+            "feedback-node",
+            "(initializer-on=for-loop#7)",
+            "a required setting is missing",
+        ),
         ("shared-variable", "(path=x)", "'path' cannot be 'x'"),
-        ("case", "(case-insensitive=maybe)", "cannot be 'maybe'"),
+        ("case-structure", "(case-insensitive=maybe)", "cannot be 'maybe'"),
     ],
 )
 def test_a_bad_settings_group_is_an_error_naming_the_allowed_settings(
@@ -344,14 +370,32 @@ def test_a_function_named_with_a_settings_shaped_group_is_one_quoted_name() -> N
 
 
 def _loop(uid: str, kind: str, settings, outputs=None, count=None, selector=None):
+    terminals = []
+    if count is not None:
+        terminals.append(
+            ScopeTerminal(
+                net=StructureTerminal(uid, BorderKind.COUNT, None),
+                direction="in",
+                declared=TunnelType("I32", _I32),
+                source=count,
+            )
+        )
+    if kind == "while" or selector is not None:
+        terminals.append(
+            ScopeTerminal(
+                net=StructureTerminal(uid, BorderKind.CONDITION, None),
+                direction="in",
+                declared=TunnelType("TF", _BOOLEAN),
+            )
+        )
     return NetlistScope(
         uid=uid,
         kind=kind,
-        selector=selector,
+        terminals=terminals,
+        condition=selector,
         frames=[NetlistFrame(label="", value="", is_default=False, body=[])],
         outputs=outputs or [],
         settings=settings,
-        count=count,
     )
 
 
@@ -362,7 +406,7 @@ def test_while_loop_stop_round_trips(stop: LoopCondition) -> None:
     loop = _loop("43", "while", WhileLoopSettings(stop), selector=_control_ref("s"))
     module = _module(["s"], [loop])
     text, rebuilt = _round_trip(module)
-    assert f"while-loop (stop={stop.value}) (id 43) :" in text
+    assert f"while-loop#43 (stop={stop.value}) :" in text
     assert rebuilt.body[0].settings == WhileLoopSettings(stop)  # type: ignore[union-attr]
     _assert_graph_identity(module, rebuilt, "synthetic")
 
@@ -370,15 +414,15 @@ def test_while_loop_stop_round_trips(stop: LoopCondition) -> None:
 @pytest.mark.parametrize(
     ("settings", "header"),
     [
-        (ForLoopSettings(), "for-loop (id 7) :"),
-        (ForLoopSettings(parallel=True), "for-loop (parallel=True) (id 7) :"),
+        (ForLoopSettings(), "for-loop#7 :"),
+        (ForLoopSettings(parallel=True), "for-loop#7 (parallel=True) :"),
         (
             ForLoopSettings(parallel=True, parallel_instances=4),
-            "for-loop (parallel=True, parallel-instances=4) (id 7) :",
+            "for-loop#7 (parallel=True, parallel-instances=4) :",
         ),
         (
             ForLoopSettings(parallel_instances=8),
-            "for-loop (parallel-instances=8) (id 7) :",
+            "for-loop#7 (parallel-instances=8) :",
         ),
     ],
 )
@@ -393,7 +437,7 @@ def test_for_loop_parallel_options_round_trip(
     _assert_graph_identity(module, rebuilt, "synthetic")
 
 
-def test_a_terse_for_loop_keeps_its_settings_without_an_id() -> None:
+def test_a_terse_for_loop_keeps_its_settings_and_its_handle() -> None:
     loop = _loop(
         "7",
         "for",
@@ -401,7 +445,7 @@ def test_a_terse_for_loop_keeps_its_settings_without_an_id() -> None:
         count=_control_ref("n"),
     )
     text = render_lvnet(_module(["n"], [loop]))
-    assert "for-loop (parallel=True, parallel-instances=4) :" in text
+    assert "for-loop#7 (parallel=True, parallel-instances=4) :" in text
 
 
 @pytest.mark.parametrize("insensitive", [False, True])
@@ -413,15 +457,22 @@ def test_case_insensitive_round_trips(insensitive: bool) -> None:
         uid="5",
         kind="case",
         settings=CaseSettings(case_insensitive=insensitive),
-        selector=_control_ref("sel"),
+        terminals=[
+            ScopeTerminal(
+                net=StructureTerminal("5", BorderKind.SELECTOR, None),
+                direction="in",
+                declared=TunnelType("String", _STRING),
+                source=_control_ref("sel"),
+            )
+        ],
         frames=frames,
     )
     module = _module(["sel"], [scope])
     text, rebuilt = _round_trip(module)
     header = (
-        "case front-panel::'sel' (case-insensitive=True) (id 5) :"
+        "case-structure#5 (case-insensitive=True) :"
         if insensitive
-        else ("case front-panel::'sel' (id 5) :")
+        else "case-structure#5 :"
     )
     assert header in text
     assert rebuilt.body[0].settings == CaseSettings(insensitive)  # type: ignore[union-attr]
@@ -456,32 +507,32 @@ def test_feedback_node_settings_round_trip(
     _assert_graph_identity(module, rebuilt, "synthetic")
 
 
-
 @pytest.mark.parametrize("initialized", [True, False])
 def test_shift_register_initialized_round_trips(initialized: bool) -> None:
-    init = _control_ref("seed") if initialized else DefaultValue("0", "TF")
-    register = MuMerge(
-        net=StructureTerminal("5", BorderKind.SHIFT_REGISTER, 0),
-        init=init,
-        recur=_control_ref("x"),
+    init = _control_ref("seed") if initialized else DefaultValue("0", "TF", _BOOLEAN)
+    net = StructureTerminal("5", BorderKind.SHIFT_REGISTER, 0)
+    register = ScopeTerminal(
+        net=net, direction="in", declared=TunnelType("TF", _BOOLEAN), source=init
     )
     loop = _loop(
         "5",
         "while",
         WhileLoopSettings(LoopCondition.STOP_IF_TRUE),
-        outputs=[register],
+        outputs=[MuMerge(net=net, recur=_control_ref("x"))],
     )
+    loop.terminals.append(register)
     module = _module(["seed", "x"], [loop])
     text, rebuilt = _round_trip(module)
-    header = "shift-register loop_5::shift0 : ?" + (
-        "" if initialized else " (initialized=False)"
-    )
-    assert f"{header} :" in text
     scope = rebuilt.body[0]
     assert isinstance(scope, NetlistScope)
-    merge = scope.outputs[0]
-    assert isinstance(merge, MuMerge)
-    assert merge.settings == ShiftRegisterSettings(initialized)
+    (read,) = [t for t in scope.terminals if t.net.kind is BorderKind.SHIFT_REGISTER]
+    assert read.shift_state == ShiftRegisterSettings(initialized)
+    assert (
+        "shift-register shift0 : Boolean (depth=1) = front-panel::'seed'" in text
+    ) is (initialized)
+    assert ("shift-register shift0 : Boolean (depth=1) unwired" in text) is (
+        not initialized
+    )
 
 
 _NO_LABEL = {"label": None, "label-visible": None, "caption": None}
@@ -516,7 +567,7 @@ def _shared_variable(settings: SharedVariableSettings, unreadable: str | None = 
         (
             SharedVariableSettings(),
             "bad record",
-            'shared-variable#9 : ?(reason="bad record")::\'Value\' :\n',
+            "shared-variable#9 : ?(reason=\"bad record\")::'Value' :\n",
         ),
     ],
 )
@@ -531,7 +582,6 @@ def test_shared_variable_path_and_unreadable_mark_round_trip(
     assert instance.settings == settings
     assert instance.library_unreadable == unreadable
     _assert_graph_identity(module, rebuilt, "synthetic")
-
 
 
 # ---------------------------------------------------------------------------
@@ -576,18 +626,27 @@ def test_json_carries_every_setting_by_its_lvnet_name() -> None:
     }
 
 
-def test_a_shift_register_in_json_carries_its_settings() -> None:
-    register = MuMerge(
-        net=StructureTerminal("5", BorderKind.SHIFT_REGISTER, 0),
-        init=DefaultValue("0", "TF"),
-        recur=_control_ref("x"),
-    )
+def test_a_shift_register_in_json_carries_its_state() -> None:
+    net = StructureTerminal("5", BorderKind.SHIFT_REGISTER, 0)
     loop = _loop(
-        "5", "while", WhileLoopSettings(LoopCondition.STOP_IF_TRUE), [register]
+        "5",
+        "while",
+        WhileLoopSettings(LoopCondition.STOP_IF_TRUE),
+        [MuMerge(net=net, recur=_control_ref("x"))],
+    )
+    loop.terminals.append(
+        ScopeTerminal(
+            net=net,
+            direction="in",
+            declared=TunnelType("TF", _BOOLEAN),
+            source=DefaultValue("0", "TF", _BOOLEAN),
+        )
     )
     scope = netlist_to_dict(_module(["x"], [loop]))["body"][0]
     assert scope["settings"] == {"stop": "if-true"}
-    assert scope["outputs"][0]["settings"] == {"initialized": False}
+    register = next(t for t in scope["terminals"] if t["net"].endswith("shift0"))
+    assert register["source"]["kind"] == "default"
+    assert register["depth"] == 1
 
 
 def test_the_diff_shows_the_settings_and_what_changed() -> None:

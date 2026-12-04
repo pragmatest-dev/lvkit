@@ -14,6 +14,7 @@ existing ``from ...graph.netlist import ambiguous_bares`` (etc.) call site --
 
 from __future__ import annotations
 
+from .border_kind import BorderKind
 from .lvnet_settings import settings_items
 from .netlist_models import (
     NetlistConstant,
@@ -30,6 +31,7 @@ from .netlist_models import (
 from .netref_text import (
     NetNames,
     binding_terminal_name,
+    hop_input_tunnels,
     net_names,
     ref_bare,
     ref_node,
@@ -39,7 +41,7 @@ from .netref_text import (
 )
 
 
-def _collect_refs(items: list[NetlistItem]) -> list[NetRef]:
+def _collect_refs(items: list[NetlistItem], names: NetNames) -> list[NetRef]:
     """Every NetRef appearing anywhere in a body (inputs, outputs, and
     scope selectors), for global bare-name disambiguation.
 
@@ -61,13 +63,21 @@ def _collect_refs(items: list[NetlistItem]) -> list[NetRef]:
                 # never a disambiguation source, so skip it here exactly as
                 # it was always absent before Phase A (when it was dropped
                 # from ``inputs`` entirely).
-                refs.extend(b.net for b in item.inputs if b.net is not None)
+                refs.extend(
+                    hop_input_tunnels(b.net, names)
+                    for b in item.inputs
+                    if b.net is not None
+                )
                 refs.extend(o.net for o in item.outputs)
             case NetlistScope():
-                if item.selector is not None:
-                    refs.append(item.selector)
+                refs.extend(
+                    hop_input_tunnels(t.source, names)
+                    for t in item.terminals
+                    if t.net.kind is BorderKind.SELECTOR
+                    and isinstance(t.source, NetRef)
+                )
                 for frame in item.frames:
-                    refs.extend(_collect_refs(frame.body))
+                    refs.extend(_collect_refs(frame.body, names))
             case NetlistFeedback():
                 pass
             case NetlistConstant():
@@ -93,7 +103,7 @@ def ambiguous_bares(module: NetlistModule) -> set[str]:
     """
     names = net_names(module)
     bare_to_identities: dict[str, set[tuple[str | None, int | None, str]]] = {}
-    for ref in _collect_refs(module.body):
+    for ref in _collect_refs(module.body, names):
         identity = (
             ref_node(ref, names.names_by_uid),
             ref_occurrence(ref, names.occurrence_by_uid),
@@ -152,8 +162,10 @@ def _instance_name_display(instance: NetlistInstance) -> str:
 
 
 def _ref_text(ref: NetRef, names: NetNames, ambiguous: set[str] | None) -> str:
-    """``ref`` as the netlist shows it: qualified when its short name is in
-    ``ambiguous`` (``None``: never qualified)."""
+    """``ref`` as the netlist shows it, naming the producer behind a structure's
+    input tunnel: qualified when its short name is in ``ambiguous`` (``None``:
+    never qualified)."""
+    ref = hop_input_tunnels(ref, names)
     bare = ref_bare(ref, names)
     return ref_render(
         ref,
@@ -229,6 +241,17 @@ def scope_header(scope: NetlistScope, ambiguous: set[str], names: NetNames) -> s
     if scope.kind == "sequence":
         return "sequence:"
     sel_str = None
-    if scope.selector is not None:
-        sel_str = _ref_text(scope.selector, names, ambiguous)
+    selector = next(
+        (
+            t.source
+            for t in scope.terminals
+            if t.net.kind in (BorderKind.SELECTOR, BorderKind.CONDITION)
+            and isinstance(t.source, NetRef)
+        ),
+        None,
+    )
+    if selector is None and scope.condition is not None:
+        selector = scope.condition
+    if selector is not None:
+        sel_str = _ref_text(selector, names, ambiguous)
     return f"{scope.kind} ({sel_str}):" if sel_str else f"{scope.kind}:"

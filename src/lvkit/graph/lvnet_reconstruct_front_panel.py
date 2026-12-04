@@ -19,6 +19,7 @@ from .lvnet_parse import ParsedBoundaryTerminal, ParsedIndicatorDrive
 from .lvnet_reconstruct_common import (
     HandleTarget,
     LvnetReconstructError,
+    control_uid,
     indicator_type_key,
     parse_source_token,
     require_netref,
@@ -63,7 +64,7 @@ def indicator_drive_output(
         type_descriptor="",
         source=source,
         placed=placed,
-        terminal_uid=item.uid,
+        terminal_uid=control_uid(item.name, item.uid, registry),
     )
 
 

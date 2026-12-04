@@ -42,24 +42,13 @@ derivation) and §10 (types) for the grammar this reverses, and
   SAME handle string on the way back out. This also recovers the node's
   REAL identity: the reconstructed ``NetlistInstance.uid`` is the same BD
   uid the original graph carried, not a fresh mint.
-- **Structural nets** (``case_UID::outK``, ``loop_UID::shiftK``,
-  ``loop_UID::outK``, ``sequence_UID::outK``, ``disabled_UID::outK``,
-  ``event_UID::outK``, ``fbK``): read into a ``StructureTerminal`` (the
-  structure's uid, the kind of border and its ordinal); a Feedback Node's
-  ``fbK`` is its handle, resolved through ``HandleTarget.is_feedback``.
-- **Structure identity** (Phase 4, the graph-IDENTITY round-trip gate,
-  stronger still than Phase 3's byte-identity re-render): a case/loop/
-  sequence/disabled/event structure's own real BD ``uid``
-  (``NetlistScope.uid``) is recovered from its header's own OPTIONAL
-  trailing ``(id <uid>)`` annotation (``ParsedScope.uid``, set by
-  ``lvnet_parse._split_scope_header_id``) -- preferred over the uid its
-  first output net names (``_first_structure_uid``; a structure that drives
-  NO output tunnel or shift register has no such net) in every
-  ``_reconstruct_*_scope`` branch below. This closes a real gap verified
-  against the corpus: WITHOUT the header annotation, a case/loop with no such
-  output net, and a sequence/disabled/event structure that likewise drives no
-  output tunnel, reconstructed with a freshly-minted uid instead of the
-  original's.
+- **Structural nets** (``case-structure#UID::outK``, ``while-loop#UID::shiftK``,
+  ``for-loop#UID::outK``, ``flat-sequence#UID::outK``, ...): read into a
+  ``StructureTerminal`` (the structure's uid, the kind of border and its
+  ordinal); a Feedback Node's ``fbK`` is its handle, resolved through
+  ``HandleTarget.is_feedback``.
+- **Structure identity**: a structure's own real BD ``uid`` (``NetlistScope.uid``)
+  is the uid of its header's handle (``ParsedScope.uid``).
 - **Types**: a real ``LVType`` is reconstructed for a terminal's type text
   ONLY when doing so is both possible (the text is a bare name resolvable
   through the ``types :`` footnote, an array/refnum wrapper around one, or an
@@ -74,13 +63,11 @@ derivation) and §10 (types) for the grammar this reverses, and
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Sequence
 from dataclasses import replace
 
 from ..models import (
     DisableStructureKind,
     LVType,
-    TunnelMode,
 )
 from ..parser.constants import (
     NODE_CLASS_CTL_REF_CONST,
@@ -91,12 +78,8 @@ from ..parser.constants import (
 from ..parser.node_types import get_display_name
 from .lvnet_front_panel_line import pane_values
 from .lvnet_grammar import (
-    _LVNET_DISABLE_KEYWORD,
-    _LVNET_INPLACE_SCOPE_KEYWORD,
     _LVNET_INSTANCE_KEYWORDS,
-    _LVNET_LOOP_CONDITION_TERMINAL,
     _LVNET_SCRIPT_KINDS,
-    _LVNET_TUNNEL_MODE_WORD,
     _LVNET_UNWIRED_KEYWORD,
 )
 from .lvnet_handles import (
@@ -114,7 +97,6 @@ from .lvnet_node_target import (
     read_shared_target,
 )
 from .lvnet_parse import (
-    _FRAME_ONLY_SCOPE_KINDS,
     _KIND_HANDLE_KEYWORDS,
     _NAME_HANDLE_KEYWORDS,
     ParsedBodyItem,
@@ -127,9 +109,7 @@ from .lvnet_parse import (
     ParsedLvnet,
     ParsedNode,
     ParsedScope,
-    ParsedShiftRegister,
     ParsedTerminalLine,
-    ParsedTunnel,
 )
 from .lvnet_quoted import unescape_lvnet_string
 from .lvnet_reconstruct_common import (
@@ -138,6 +118,7 @@ from .lvnet_reconstruct_common import (
     HandleTarget,
     LvnetReconstructError,
     check_shared_references,
+    control_uid,
     parse_pane_default,
     parse_source_token,
     read_declared_value,
@@ -156,14 +137,14 @@ from .lvnet_reconstruct_front_panel import (
     placed_drives,
 )
 from .lvnet_reconstruct_scopes import (
-    LoopWires,
     case_outputs,
+    check_outputs_declared,
     declared_tunnel_types,
     disabled_frame_value,
     event_outputs,
+    loop_outputs,
+    scope_terminals,
     sequence_outputs,
-    structure_input,
-    with_declared_types,
 )
 from .lvnet_terminal_line import is_row_kind
 from .lvnet_terminal_line_read import (
@@ -178,9 +159,7 @@ from .netlist import (
     ConnectorPaneTerminal,
     DefaultValue,
     DependencyKind,
-    EtaMerge,
     InPlaceBorderDrive,
-    MuMerge,
     NetlistBoundaryInput,
     NetlistConstant,
     NetlistDependency,
@@ -200,12 +179,17 @@ from .netlist_models import (
     NetlistIndicatorDrive,
     NodeTerminal,
     ReferenceTarget,
-    ScopeOutput,
-    StructureInput,
-    TunnelType,
     WhileLoopSettings,
 )
-from .structure_terminal_types import CASE_SELECTOR_TERMINAL
+from .structure_words import (
+    CASE_WORD,
+    DISABLE_WORDS,
+    EVENT_WORD,
+    FLAT_SEQUENCE_WORD,
+    IN_PLACE_WORD,
+    LOOP_WORDS,
+    SEQUENCE_WORDS,
+)
 
 # ============================================================
 # Pass 1: handle -> (name, uid) identity map
@@ -329,9 +313,8 @@ def _index_handles(
                 ),
                 value_terminal=(
                     NodeTerminal(node_uid=uid, name=name, index=0)
-                    if item.kind == _LVNET_INSTANCE_KEYWORDS[
-                        NetlistInstanceKind.VI_SERVER_REFERENCE
-                    ]
+                    if item.kind
+                    == _LVNET_INSTANCE_KEYWORDS[NetlistInstanceKind.VI_SERVER_REFERENCE]
                     else None
                 ),
             )
@@ -355,10 +338,10 @@ def _index_handles(
                 name=handle, uid=item.uid, is_constant=False, is_feedback=True
             )
         elif isinstance(item, ParsedScope):
-            if item.kind == "case" or item.kind in _FRAME_ONLY_SCOPE_KINDS:
+            if item.frames:
                 for frame in item.frames:
                     _index_handles(frame.body, registry, types)
-            else:  # for-loop / while-loop -- single implicit body
+            else:  # a loop, an In Place Element -- single implicit body
                 _index_handles(item.body, registry, types)
 
 
@@ -375,11 +358,8 @@ def _index_handles(
 _REVERSE_INSTANCE_KEYWORDS: dict[str, NetlistInstanceKind] = {
     word: kind for kind, word in _LVNET_INSTANCE_KEYWORDS.items()
 }
-_REVERSE_TUNNEL_MODE_WORD: dict[str, TunnelMode] = {
-    word: mode for mode, word in _LVNET_TUNNEL_MODE_WORD.items()
-}
 _REVERSE_DISABLE_KEYWORD: dict[str, DisableStructureKind] = {
-    word: kind for kind, word in _LVNET_DISABLE_KEYWORD.items()
+    word: kind for kind, word in DISABLE_WORDS.items()
 }
 
 
@@ -444,6 +424,21 @@ def _reconstruct_instance(
         NetlistInstanceKind.VI_SERVER_REFERENCE,
     ):
         reference = read_control_target(component, where)
+        if (
+            kind_enum is NetlistInstanceKind.VI_SERVER_REFERENCE
+            and reference.control is not None
+        ):
+            reference = replace(
+                reference,
+                control=replace(
+                    reference.control,
+                    terminal_uid=control_uid(
+                        reference.control.name,
+                        reference.control.terminal_uid,
+                        registry,
+                    ),
+                ),
+            )
     elif kind_enum is NetlistInstanceKind.PROPERTY_NODE:
         object_name = component
     elif kind_enum is NetlistInstanceKind.INVOKE_NODE:
@@ -590,84 +585,23 @@ def _reconstruct_feedback(
     )
 
 
-def _declared_type(
-    text: str | None,
-    types: TypeTable,
-) -> TunnelType:
-    """The type a register or tunnel header states (``?`` when it states none)."""
-    if text is None:
-        return TunnelType()
-    return TunnelType(text, types.read(text))
-
-
-def _reconstruct_shift_register(
-    sr: ParsedShiftRegister,
-    registry: dict[str, HandleTarget],
-    types: TypeTable,
-) -> MuMerge:
-    lv_type = types.read(sr.type) if sr.type is not None else None
-    init = (
-        _uninitialized_register(lv_type)
-        if sr.init is None
-        else require_netref(parse_source_token(sr.init, registry, lv_type))
-    )
-    recur = (
-        require_netref(parse_source_token(sr.each, registry, lv_type))
-        if sr.each is not None
-        else None
-    )
-    return MuMerge(
-        net=structure_terminal(sr.net),
-        init=init,
-        recur=recur,
-        tunnel_type=_declared_type(sr.type, types),
-    )
-
-
-def _reconstruct_tunnel(
-    t: ParsedTunnel,
-    registry: dict[str, HandleTarget],
-    types: TypeTable,
-) -> EtaMerge:
-    mode_text = t.mode
-    conditional = False
-    if mode_text.endswith("+conditional"):
-        conditional = True
-        mode_text = mode_text[: -len("+conditional")]
-    mode = _REVERSE_TUNNEL_MODE_WORD.get(mode_text)
-    if mode is None:
-        raise LvnetReconstructError(f"unrecognized tunnel mode word: {t.mode!r}")
-    value = parse_source_token(
-        t.source, registry, types.read(t.type) if t.type is not None else None
-    )
-    condition = (
-        require_netref(parse_source_token(t.condition, registry))
-        if t.condition is not None
-        else None
-    )
-    return EtaMerge(
-        net=structure_terminal(t.net),
-        mode=mode,
-        conditional=conditional,
-        value=value,
-        condition=condition,
-        tunnel_type=_declared_type(t.type, types),
-    )
-
-
-def _reconstruct_scope_untyped(
+def _reconstruct_scope(
     item: ParsedScope,
     registry: dict[str, HandleTarget],
     types: TypeTable,
     fresh_uid: _UidSource,
 ) -> NetlistScope:
+    """The structure ``item`` says: its Terminal lines, frames and wires."""
+
     def body_of(parsed_body: tuple[ParsedBodyItem, ...]) -> list[NetlistItem]:
         return _reconstruct_items(parsed_body, registry, types, fresh_uid)
 
     tunnels = declared_tunnel_types(item, types.read)
-    inputs = [structure_input(d, registry, tunnels) for d in item.inputs]
+    terminals = scope_terminals(item, registry, types.read)
+    if item.kind != IN_PLACE_WORD:
+        check_outputs_declared(item)
 
-    if item.kind == "case":
+    if item.kind == CASE_WORD:
         frames = [
             NetlistFrame(
                 label=f.label,
@@ -687,91 +621,57 @@ def _reconstruct_scope_untyped(
             registry,
             tunnels,
         )
-        selector = None
-        declared_selector = tunnels.get(("in", CASE_SELECTOR_TERMINAL))
-        selector_type = declared_selector.lv_type if declared_selector else None
-        if item.selector is not None and item.selector != "?":
-            selector = require_netref(
-                parse_source_token(
-                    item.selector,
-                    registry,
-                    selector_type,
-                )
-            )
-        case_uid = item.uid
-        if case_uid is None:
-            case_uid = _first_structure_uid(outputs)
         return NetlistScope(
-            uid=case_uid if case_uid is not None else fresh_uid.next("case"),
+            uid=item.uid,
             kind="case",
-            selector=selector,
             frames=frames,
             outputs=outputs,
-            inputs=inputs,
+            terminals=terminals,
             settings=item.settings,
         )
 
-    if item.kind in ("for-loop", "while-loop"):
-        kind = "while" if item.kind == "while-loop" else "for"
+    if item.kind in LOOP_WORDS:
         frame = NetlistFrame(
             label="", value="", is_default=False, body=body_of(item.body)
         )
-        mu_list = [
-            _reconstruct_shift_register(sr, registry, types)
-            for sr in item.shift_registers
-        ]
-        eta_list = [_reconstruct_tunnel(t, registry, types) for t in item.tunnels]
+        outputs, condition, has_condition = loop_outputs(item, terminals, registry)
         condition_mode = (
             item.settings.stop
             if isinstance(item.settings, ForLoopSettings | WhileLoopSettings)
             else None
         )
-        wires = LoopWires(item, registry, tunnels)
-        if (condition_mode is not None) != wires.has_condition:
+        if (condition_mode is not None) != has_condition:
             raise LvnetReconstructError(
                 f"a {item.kind} with a conditional terminal needs exactly one "
-                f"'{_LVNET_LOOP_CONDITION_TERMINAL}' line, and one without has none"
-            )
-        loop_uid = item.uid
-        if loop_uid is None:
-            loop_uid = (
-                _first_structure_uid([*mu_list, *eta_list]) or wires.structure_uid
+                f"'{item.kind}#{item.uid}::condition' line, and one without has none"
             )
         return NetlistScope(
-            uid=loop_uid if loop_uid is not None else fresh_uid.next("loop"),
-            kind=kind,
-            selector=wires.selector,
+            uid=item.uid,
+            kind="while" if item.kind == "while-loop" else "for",
             frames=[frame],
-            outputs=[*mu_list, *eta_list],
-            inputs=wires.inputs,
+            outputs=outputs,
+            terminals=terminals,
+            condition=condition,
             settings=item.settings,
-            count=wires.count,
         )
 
-    if item.kind in ("flat-sequence", "stacked-sequence"):
+    if item.kind in SEQUENCE_WORDS:
         values = [_sequence_frame_value(f.label) for f in item.frames]
         frames = [
             NetlistFrame(label=v, value=v, is_default=False, body=body_of(f.body))
             for f, v in zip(item.frames, values, strict=True)
         ]
-        outputs = sequence_outputs(item.frames, values, registry, tunnels)
-        sequence_uid = item.uid or _first_structure_uid([*outputs, *inputs])
         return NetlistScope(
-            uid=sequence_uid
-            if sequence_uid is not None
-            else fresh_uid.next("sequence"),
+            uid=item.uid,
             kind="sequence",
-            selector=None,
             frames=frames,
-            outputs=outputs,
-            sequence_is_flat=(item.kind == "flat-sequence"),
-            inputs=inputs,
+            outputs=sequence_outputs(item.frames, values, registry, tunnels),
+            sequence_is_flat=(item.kind == FLAT_SEQUENCE_WORD),
+            terminals=terminals,
         )
 
-    if item.kind in ("diagram-disable", "conditional-disable", "type-specialization"):
-        disable_kind = _REVERSE_DISABLE_KEYWORD.get(item.kind)
-        if disable_kind is None:
-            raise LvnetReconstructError(f"unrecognized disable kind: {item.kind!r}")
+    if item.kind in _REVERSE_DISABLE_KEYWORD:
+        disable_kind = _REVERSE_DISABLE_KEYWORD[item.kind]
         labels = [disabled_frame_value(f.label, disable_kind) for f in item.frames]
         frames = [
             NetlistFrame(
@@ -782,26 +682,21 @@ def _reconstruct_scope_untyped(
             )
             for f, label in zip(item.frames, labels, strict=True)
         ]
-        disabled_outputs = case_outputs(
-            item.frames,
-            ["default" if f.is_default else f.label for f in frames],
-            registry,
-            tunnels,
-        )
-        disabled_uid = item.uid or _first_structure_uid([*disabled_outputs, *inputs])
         return NetlistScope(
-            uid=disabled_uid
-            if disabled_uid is not None
-            else fresh_uid.next("disabled"),
+            uid=item.uid,
             kind="disabled",
-            selector=None,
             frames=frames,
             disable_kind=disable_kind,
-            outputs=disabled_outputs,
-            inputs=inputs,
+            outputs=case_outputs(
+                item.frames,
+                ["default" if f.is_default else f.label for f in frames],
+                registry,
+                tunnels,
+            ),
+            terminals=terminals,
         )
 
-    if item.kind == "event-structure":
+    if item.kind == EVENT_WORD:
         labels = [unescape_lvnet_string(f.label) for f in item.frames]
         frames = [
             NetlistFrame(
@@ -809,23 +704,17 @@ def _reconstruct_scope_untyped(
             )
             for f, label in zip(item.frames, labels, strict=True)
         ]
-        event_outs = event_outputs(item.frames, labels, registry, tunnels)
-        event_uid = item.uid or _first_structure_uid([*event_outs, *inputs])
         return NetlistScope(
-            uid=event_uid if event_uid is not None else fresh_uid.next("event"),
+            uid=item.uid,
             kind="event",
-            selector=None,
             frames=frames,
-            outputs=event_outs,
-            inputs=inputs,
+            outputs=event_outputs(item.frames, labels, registry, tunnels),
+            terminals=terminals,
         )
 
-    if item.kind == _LVNET_INPLACE_SCOPE_KEYWORD:
+    if item.kind == IN_PLACE_WORD:
         # A single implicit body (like a loop) plus one drive per
-        # ``inplace_<uid>::put<k> = <source>`` line. The header's verbose
-        # ``(id <uid>)`` suffix is the preferred uid source; a drive net
-        # spells it too, and a fresh uid is the honest fallback when the text
-        # was terse and drove nothing.
+        # ``<handle>::put<k> = <source>`` line.
         frame = NetlistFrame(
             label="", value="", is_default=False, body=body_of(item.body)
         )
@@ -836,31 +725,11 @@ def _reconstruct_scope_untyped(
             )
             for d in item.drives
         ]
-        inplace_uid = item.uid or _first_structure_uid(border_drives)
         return NetlistScope(
-            uid=inplace_uid if inplace_uid is not None else fresh_uid.next("inplace"),
-            kind="inplace",
-            selector=None,
-            frames=[frame],
-            outputs=[*border_drives],
+            uid=item.uid, kind="inplace", frames=[frame], outputs=[*border_drives]
         )
 
     raise LvnetReconstructError(f"unrecognized scope kind: {item.kind!r}")
-
-
-def _reconstruct_scope(
-    item: ParsedScope,
-    registry: dict[str, HandleTarget],
-    types: TypeTable,
-    fresh_uid: _UidSource,
-) -> NetlistScope:
-    """The structure ``item`` says, each tunnel typed as its header declares it."""
-    scope = _reconstruct_scope_untyped(item, registry, types, fresh_uid)
-    declared = declared_tunnel_types(item, types.read)
-    scope.outputs, scope.inputs = with_declared_types(
-        scope.outputs, scope.inputs, declared
-    )
-    return scope
 
 
 def _sequence_frame_value(label: str) -> str:
@@ -868,15 +737,6 @@ def _sequence_frame_value(label: str) -> str:
     if label.startswith("[") and label.endswith("]"):
         return label[1:-1]
     return label
-
-
-def _first_structure_uid(
-    nets: Sequence[ScopeOutput | StructureInput],
-) -> str | None:
-    """The structure uid the first of a structure's own nets names: terse text
-    writes no ``(id <uid>)`` on the header, but every net of the structure
-    (``event_<uid>::out0``, ``sequence_<uid>::in1``) spells it."""
-    return nets[0].net.structure_uid if nets else None
 
 
 def _check_terminal_line_order(items: tuple[ParsedBodyItem, ...]) -> None:
@@ -924,7 +784,11 @@ def _reconstruct_items(
                 )
             )
         elif isinstance(item, ParsedControlRead):
-            out.append(NetlistControlRead(item.name, item.uid))
+            out.append(
+                NetlistControlRead(
+                    item.name, control_uid(item.name, item.uid, registry)
+                )
+            )
         else:  # pragma: no cover -- exhaustive over ParsedBodyItem
             raise LvnetReconstructError(f"unrecognized parsed body item: {item!r}")
     _check_terminal_line_order(items)
@@ -1031,6 +895,7 @@ def reconstruct_module(parsed: ParsedLvnet) -> NetlistModule:
     )
     _index_handles(parsed.body, registry, types)
 
+    label_counts = Counter(t.name for t in parsed.boundary)
     for terminal in parsed.boundary:
         target = HandleTarget(
             name=terminal.name,
@@ -1038,7 +903,10 @@ def reconstruct_module(parsed: ParsedLvnet) -> NetlistModule:
             is_constant=False,
             is_boundary=True,
         )
-        registry.setdefault(control_reference_text(terminal.name, None), target)
+        registry.setdefault(
+            control_reference_text(terminal.name, None),
+            target if label_counts[terminal.name] == 1 else replace(target, uid=""),
+        )
         if terminal.uid is not None:
             registry[control_reference_text(terminal.name, terminal.uid)] = target
         if terminal.direction == "out":

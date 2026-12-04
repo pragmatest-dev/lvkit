@@ -6,6 +6,8 @@ describe, generated and called."""
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from lvkit.graph.lvnet_parse import ParsedLvnet, parse_lvnet
@@ -230,7 +232,7 @@ def test_lvnet_writes_the_start_state_and_the_round_trip_keeps_it(
     project.add(_states_vi())
     views = project.views(NAME)
     rows = [
-        line.strip()
+        re.sub(r"#\d+@", "@", line.strip())
         for line in views.lvnet.split("  block-diagram :")[0].splitlines()
         if line.strip().startswith(("in ", "out "))
     ]
