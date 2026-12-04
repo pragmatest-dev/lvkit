@@ -357,6 +357,21 @@ FIELD_RULES: dict[_Key, FieldRule] = {
 }
 
 
+# Pane-terminal fields the front-panel line carries but a `uses :` line does not
+# (§7a): their rule explains a difference only inside a dependency's interface.
+_USES_LINE_ONLY: frozenset[_Key] = frozenset(
+    (ConnectorPaneTerminal, name)
+    for name in (
+        "index",
+        "wiring_requirement",
+        "caption",
+        "caption_visible",
+        "mechanical_action",
+    )
+)
+_DEPENDENCY_PATH = ".dependencies["
+
+
 @dataclass(frozen=True)
 class FieldMismatch:
     """One difference between the two models.
@@ -375,7 +390,10 @@ class FieldMismatch:
 
     @property
     def rule(self) -> FieldRule | None:
-        return FIELD_RULES.get((self.owner, self.field))
+        key = (self.owner, self.field)
+        if key in _USES_LINE_ONLY and _DEPENDENCY_PATH not in self.path:
+            return None
+        return FIELD_RULES.get(key)
 
     @property
     def key(self) -> str:

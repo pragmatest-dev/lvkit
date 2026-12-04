@@ -1,10 +1,11 @@
 """Which ``front-panel :`` row a drive line or ``read`` line belongs to.
 
 An indicator's drive line and a control's ``read`` line name their terminal by
-its label; a terminal whose label another terminal shares also carries its uid
-(verbose text: ``Rate (id 5020) = 3``). A row is claimed by uid when the text has
-one, else by label in document order. Terse text cannot say which of two
-same-labelled terminals a line inside a structure is for, so that is an error.
+its label, ``front-panel::'<label>'``; a terminal whose label another control or
+indicator shares also carries its uid (``front-panel::'Rate'#5020 = 3``). A row is
+claimed by uid when the text has one, else by label in document order. A line
+inside a structure that gives no uid for a shared label cannot say which of the
+same-labelled terminals it is for, so that is an error.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from collections import Counter
 from dataclasses import replace
 
 from ..models import LVType
-from .lvnet_grammar import _LVNET_UNWIRED
+from .lvnet_grammar import _LVNET_UNWIRED_KEYWORD
 from .lvnet_parse import ParsedBoundaryTerminal, ParsedIndicatorDrive
 from .lvnet_reconstruct_common import (
     HandleTarget,
@@ -31,7 +32,6 @@ from .netlist_models import (
     NetlistScope,
 )
 from .netref_text import terminal_key
-from .render_lvnet import lvnet_control_name_token
 
 
 def _indicator_type(
@@ -39,7 +39,7 @@ def _indicator_type(
 ) -> LVType | None:
     """The type the ``front-panel :`` row of the indicator a drive line names
     declares."""
-    target = registry.get(indicator_type_key(lvnet_control_name_token(item.name)))
+    target = registry.get(indicator_type_key(item.name))
     return target.lv_type if target is not None else None
 
 
@@ -53,7 +53,7 @@ def indicator_drive_output(
     type and caption come from the ``front-panel :`` row it is claimed by."""
     source = (
         None
-        if item.source == _LVNET_UNWIRED
+        if item.source == _LVNET_UNWIRED_KEYWORD
         else require_netref(
             parse_source_token(item.source, registry, _indicator_type(item, registry))
         )
@@ -105,8 +105,7 @@ def claim_indicator_drives(
             if any(d.placed and d.name == row.name for d in drives):
                 raise LvnetReconstructError(
                     f"{row.name!r} labels several indicators and one is driven "
-                    f"inside a structure: terse text cannot say which; "
-                    f"use verbose text, which gives each its terminal id"
+                    f"inside a structure without a #<uid>: it cannot say which"
                 )
         at = next(
             (
@@ -142,8 +141,7 @@ def check_control_reads(
         if read.terminal_uid is None and read.name in shared:
             raise LvnetReconstructError(
                 f"{read.name!r} labels several controls and one is read inside a "
-                f"structure: terse text cannot say which; use verbose text, "
-                f"which gives each its terminal id"
+                f"structure without a #<uid>: it cannot say which"
             )
         key = (read.name, read.terminal_uid)
         if key in seen:

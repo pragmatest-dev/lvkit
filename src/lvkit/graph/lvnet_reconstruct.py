@@ -84,8 +84,8 @@ from ..models import (
     TunnelMode,
 )
 from .interface_order import WiringRequirement
+from .lvnet_front_panel_line import pane_values
 from .lvnet_grammar import (
-    _LVNET_DEFAULT_KEYWORD,
     _LVNET_DISABLE_KEYWORD,
     _LVNET_INPLACE_SCOPE_KEYWORD,
     _LVNET_INSTANCE_KEYWORDS,
@@ -93,9 +93,8 @@ from .lvnet_grammar import (
     _LVNET_SCRIPT_KINDS,
     _LVNET_TUNNEL_MODE_WORD,
     _LVNET_UNWIRED_KEYWORD,
-    lvnet_id_suffix,
 )
-from .lvnet_handles import require_name_handle
+from .lvnet_handles import control_reference_text, require_name_handle
 from .lvnet_parse import (
     _FRAME_ONLY_SCOPE_KINDS,
     _NAME_HANDLE_KEYWORDS,
@@ -191,7 +190,6 @@ from .netlist_models import (
     TunnelType,
     WhileLoopSettings,
 )
-from .render_lvnet import lvnet_control_name_token
 from .structure_terminal_types import CASE_SELECTOR_TERMINAL
 
 # ============================================================
@@ -911,7 +909,7 @@ def _check_terminal_line_order(items: tuple[ParsedBodyItem, ...]) -> None:
             else 1
         )
         if here < stage:
-            line = "'read <Control>'" if here == 0 else "an item"
+            line = "'read front-panel::<label>'" if here == 0 else "an item"
             after = "an indicator drive" if stage == 2 else "another item"
             raise LvnetReconstructError(
                 f"{line} comes after {after}: a body writes its 'read' lines "
@@ -1013,37 +1011,28 @@ def _pane_terminal_of_row(
     types: TypeTable,
 ) -> ConnectorPaneTerminal:
     """The connector-pane terminal one ``front-panel :`` row says."""
-    requirement = (
-        WiringRequirement.UNKNOWN
-        if t.requirement is None
-        else WiringRequirement(t.requirement)
-    )
     lv_type = types.read(t.type)
     default_scalar: ScalarValue = None
     default_structured: StructuredValue = None
     if t.default is not None:
-        if t.default == _LVNET_DEFAULT_KEYWORD:
-            raise LvnetReconstructError(
-                f"boundary terminal {t.name!r} has a bare 'default' "
-                f"keyword with no value -- not a shape a boundary line "
-                f"is expected to carry (only a NODE terminal line's "
-                f"default can be bare)"
-            )
         default_scalar, default_structured = parse_pane_default(t.default, lv_type)
+    caption, caption_visible, starts_hidden, enable_state, mechanical_action = (
+        pane_values(t.settings)
+    )
     return ConnectorPaneTerminal(
         name=t.name,
         type=t.type,
         direction="input" if t.direction == "in" else "output",
         index=t.index,
-        wiring_requirement=requirement,
+        wiring_requirement=t.requirement,
         default=default_scalar,
         lv_type=lv_type,
         default_structured=default_structured,
-        caption=t.caption,
-        caption_visible=t.caption_visible,
-        starts_hidden=t.starts_hidden,
-        enable_state=t.enable_state,
-        mechanical_action=t.mechanical_action,
+        caption=caption,
+        caption_visible=caption_visible,
+        starts_hidden=starts_hidden,
+        enable_state=enable_state,
+        mechanical_action=mechanical_action,
         terminal_uid=t.uid,
     )
 
@@ -1063,19 +1052,18 @@ def reconstruct_module(parsed: ParsedLvnet) -> NetlistModule:
     _index_handles(parsed.body, registry, types)
 
     for terminal in parsed.boundary:
-        token = lvnet_control_name_token(terminal.name)
         target = HandleTarget(
             name=terminal.name,
             uid=terminal.uid or "",
             is_constant=False,
             is_boundary=True,
         )
-        registry.setdefault(token, target)
+        registry.setdefault(control_reference_text(terminal.name, None), target)
         if terminal.uid is not None:
-            registry[token + lvnet_id_suffix(terminal.uid)] = target
+            registry[control_reference_text(terminal.name, terminal.uid)] = target
         if terminal.direction == "out":
             registry.setdefault(
-                indicator_type_key(token),
+                indicator_type_key(terminal.name),
                 HandleTarget(
                     name=terminal.name,
                     uid=terminal.uid or "",
@@ -1129,7 +1117,8 @@ def reconstruct_module(parsed: ParsedLvnet) -> NetlistModule:
         if drive is None:
             raise LvnetReconstructError(
                 f"output {t.name!r} has no drive line (§2): write "
-                f"'{lvnet_control_name_token(t.name)} = <source>' or '= ?'"
+                f"'{control_reference_text(t.name, t.uid)} = <source>' or "
+                f"'{control_reference_text(t.name, t.uid)} unwired'"
             )
         outputs.append(_complete_indicator(drive, pane))
     off_pane_outputs = [

@@ -571,8 +571,8 @@ _TERSE = """\
 vi Stopper.vi :
   front-panel :
     pattern : 4800
-    out  Stop Seen : Boolean @0
-    out  Timed Out : Boolean @1
+    out 'Stop Seen'@0 : Boolean
+    out 'Timed Out'@1 : Boolean
   block-diagram :
     function 'Create User Event'#114 :
       in 'user event datatype' : Boolean = False
@@ -600,13 +600,13 @@ vi Stopper.vi :
         frame "[0] Timeout" :
           function 'Event Data Node'#175 :
             in @0 : Cluster{'Source' : U32, 'Type' : U32, 'Time' : U32} unwired
-          Timed Out = True
+          front-panel::'Timed Out' = True
           event_158::out0 = True
         frame "[1] <Stop>: User Event" :
           function 'Event Data Node'#178 :
             in @0 : Cluster{'Source' : U32, 'Type' : U32, 'Time' : U32, 'UsrEvtRef' : UserEventRefnum, 'Stop' : Boolean} unwired
             out 'Stop'@1 : Boolean
-          Stop Seen = 'Event Data Node'#178::'Stop'@1
+          front-panel::'Stop Seen' = 'Event Data Node'#178::'Stop'@1
           event_158::out0 = True
       loop_147::condition = event_158::out0"""  # noqa: E501
 

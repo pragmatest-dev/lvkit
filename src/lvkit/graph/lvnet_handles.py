@@ -5,7 +5,8 @@ A node that calls something named, a ``subvi`` or a ``function``, is
 ``'<name>'#<uid>``: the node's own name, quoted, and its block-diagram uid. The
 reference to one of its terminals is ``<handle>::<terminal>``. Every other kind
 keeps the ``<base>_<uid>`` handle of ``render_lvnet`` until its name has a
-setting to live in.
+setting to live in. A control or indicator of the VI's own front panel is
+``front-panel::'<label>'``, with ``#<uid>`` when the label is shared.
 """
 
 from __future__ import annotations
@@ -13,7 +14,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..string_literal import quote_name
-from .lvnet_lex import read_name, scan_name_handle
+from .lvnet_grammar import _LVNET_FRONT_PANEL_WORD
+from .lvnet_lex import read_name, scan_name_handle, scan_uid
 from .lvnet_quoted import LvnetParseError
 from .netlist_models import NetlistInstanceKind
 
@@ -78,3 +80,42 @@ def split_reference(text: str) -> tuple[str, str] | None:
         return text[:end], text[end + len(_TERMINAL_SEP) :]
     handle, sep, terminal = text.partition(_TERMINAL_SEP)
     return (handle, terminal) if sep else None
+
+
+_CONTROL_PREFIX = f"{_LVNET_FRONT_PANEL_WORD}{_TERMINAL_SEP}"
+
+
+def control_reference_text(name: str, uid: str | None) -> str:
+    """``front-panel::'<label>'``, with ``#<uid>`` after the label when another
+    control or indicator has it too (spec §9)."""
+    text = f"{_CONTROL_PREFIX}{quote_name(name)}"
+    return text if uid is None else f"{text}{_UID_MARK}{uid}"
+
+
+@dataclass(frozen=True)
+class ControlReference:
+    """A read ``front-panel::'<label>'[#<uid>]``."""
+
+    name: str
+    uid: str | None
+
+
+def read_control_reference(
+    text: str, start: int = 0
+) -> tuple[ControlReference, int] | None:
+    """``(the reference, the index after it)`` of the control reference at
+    ``text[start]``, or ``None`` when the text there does not open with
+    ``front-panel::``. A reference that opens that way and is malformed is a grammar
+    violation."""
+    if not text.startswith(_CONTROL_PREFIX, start):
+        return None
+    at = start + len(_CONTROL_PREFIX)
+    name, end = read_name(text, at)
+    uid: str | None = None
+    if text[end : end + len(_UID_MARK)] == _UID_MARK:
+        uid_end = scan_uid(text, end)
+        if uid_end is None:
+            raise LvnetParseError(f"a control's #<uid> is digits: {text[start:]!r}")
+        uid = text[end + len(_UID_MARK) : uid_end]
+        end = uid_end
+    return ControlReference(name, uid), end

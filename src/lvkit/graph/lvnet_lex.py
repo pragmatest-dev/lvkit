@@ -51,7 +51,13 @@ def scan_name_handle(text: str, start: int) -> int | None:
         end = scan_name(text, start)
     except LvnetParseError:
         return None
-    found = _UID_RE.match(text, end)
+    return scan_uid(text, end)
+
+
+def scan_uid(text: str, start: int) -> int | None:
+    """The index one past the ``#<digits>`` at ``text[start]``, or ``None`` when
+    the text there is not one."""
+    found = _UID_RE.match(text, start)
     return None if found is None else found.end()
 
 

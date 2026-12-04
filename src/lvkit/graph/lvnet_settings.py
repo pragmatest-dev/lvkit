@@ -217,7 +217,7 @@ def _bare_type(annotation: Any) -> Any:
 def _read_value(annotation: Any, field: dataclasses.Field[Any], text: str) -> Any:
     kind = _bare_type(annotation)
     nullable = type(None) in typing.get_args(annotation)
-    if text == _LVNET_UNWIRED and nullable and not _has_default(field):
+    if text == _LVNET_UNWIRED and nullable and field.default is not None:
         return None
     if kind is bool:
         if text in ("True", "False"):

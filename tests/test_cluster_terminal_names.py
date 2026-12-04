@@ -19,7 +19,7 @@ from tests.error_diagrams import Project, project  # noqa: F401
 def test_unbundle_names_its_input_cluster(project: Project) -> None:  # noqa: F811
     views = project.views(C.unbundle_error(project))
     for text in (views.lvnet, views.terse):
-        assert "      in 'input cluster' : Error = error in\n" in text
+        assert "      in 'input cluster' : Error = front-panel::'error in'\n" in text
         assert "      out 'status'@1 : Boolean\n" in text
     assert '"terminal":"input cluster"' in json.dumps(views.json, separators=(",", ":"))
 

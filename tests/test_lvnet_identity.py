@@ -239,11 +239,8 @@ class _IdentityCtx:
 
     instance_uids: frozenset[str]
     constant_uids: frozenset[str]
-    # ``(direction, label)`` of every front-panel label two terminals share: the
-    # terminals whose uid the text keeps.
-    shared_labels: frozenset[tuple[str, str]] = frozenset()
-    # The labels more than one terminal has in either direction (a reference to a
-    # control names it by uid then).
+    # The labels more than one terminal of the front panel has, in either
+    # direction: the terminals whose uid the text keeps.
     shared_names: frozenset[str] = frozenset()
     # What each module says about the structures and Feedback Nodes its
     # references name, to write a structure border as its net text.
@@ -252,7 +249,7 @@ class _IdentityCtx:
 
     def shown_uid(self, direction: str, name: str, uid: str | None) -> str | None:
         """A front-panel terminal's uid as the text keeps it."""
-        return uid if (direction, name) in self.shared_labels else None
+        return uid if name in self.shared_names else None
 
 
 def _collect_declared_uids(items: list[NetlistItem]) -> _IdentityCtx:
@@ -713,13 +710,6 @@ def _assert_graph_identity(
     # ``_IdentityCtx``'s own docstring).
     ctx = replace(
         _collect_declared_uids(orig.body),
-        shared_labels=frozenset(
-            key
-            for key, n in Counter(
-                (t.direction, t.name) for t in orig.connector_pane.terminals
-            ).items()
-            if n > 1
-        ),
         names_original=net_names(orig),
         names_rebuilt=net_names(recon),
         shared_names=frozenset(

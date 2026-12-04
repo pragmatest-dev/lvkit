@@ -79,7 +79,7 @@ class FeedbackRef:
 class ControlRef:
     """A wire whose source is a front-panel control: ``name`` is its label and
     ``terminal_uid`` its terminal on the block diagram, which tells two controls
-    with one label apart (written ` (id <uid>)` then)."""
+    with one label apart (written ``#<uid>`` after the label then)."""
 
     name: str
     terminal_uid: str | None
@@ -342,6 +342,42 @@ class InlineConstantSettings:
     constant_type: TypeText | None = None
 
 
+class DisabledState(StrEnum):
+    """The values of LabVIEW's Disabled property a control starts with (NI's
+    DisabledEnum); the value is the item lvnet writes."""
+
+    ENABLED = "enabled"
+    DISABLED = "disabled"
+    DISABLED_AND_GRAYED_OUT = "disabled-and-grayed-out"
+
+
+class MechanicalAction(StrEnum):
+    """A Boolean control's Mechanical Action, in the order of NI's values 0-5 (the
+    Boolean shortcut menu, top left to bottom right); the value is the item lvnet
+    writes."""
+
+    SWITCH_WHEN_PRESSED = "switch-when-pressed"
+    SWITCH_WHEN_RELEASED = "switch-when-released"
+    SWITCH_UNTIL_RELEASED = "switch-until-released"
+    LATCH_WHEN_PRESSED = "latch-when-pressed"
+    LATCH_WHEN_RELEASED = "latch-when-released"
+    LATCH_UNTIL_RELEASED = "latch-until-released"
+
+
+@dataclass(frozen=True)
+class FrontPanelSettings:
+    """The settings of a front-panel terminal line: the control's ``caption`` and
+    whether it is shown, whether the control starts ``visible``, its starting
+    ``disabled`` value and a Boolean's ``mechanical_action``; ``None`` is a value
+    the file does not record, written ``?``."""
+
+    caption: str | None = None
+    caption_visible: bool = True
+    visible: bool | None = True
+    disabled: DisabledState | None = DisabledState.ENABLED
+    mechanical_action: MechanicalAction | None = MechanicalAction.SWITCH_WHEN_PRESSED
+
+
 NodeSettings = (
     FunctionSettings
     | WhileLoopSettings
@@ -352,6 +388,7 @@ NodeSettings = (
     | SharedVariableSettings
     | ConstantSettings
     | InlineConstantSettings
+    | FrontPanelSettings
 )
 
 
@@ -861,8 +898,8 @@ class NetlistConstant:
 @dataclass(frozen=True)
 class NetlistIndicatorDrive:
     """The drive line of a front-panel indicator whose terminal sits inside a
-    structure: ``Rate = Subtract_3734::difference`` as a line of the loop body
-    or case frame that holds the terminal. ``output`` is the SAME
+    structure: ``front-panel::'Rate' = 'Subtract'#3734::'difference'`` as a line
+    of the loop body or case frame that holds the terminal. ``output`` is the SAME
     ``BoundaryOutput`` the module lists (its ``placed`` flag is set), so the
     name, type and source are never written twice."""
 
@@ -871,8 +908,8 @@ class NetlistIndicatorDrive:
 
 @dataclass(frozen=True)
 class NetlistControlRead:
-    """``read <Control>``: a front-panel control whose terminal sits inside a
-    structure is read in that scope -- once per frame run, or every iteration
+    """``read front-panel::'<label>'``: a front-panel control whose terminal sits
+    inside a structure is read in that scope -- once per frame run, or every iteration
     of a loop. A control on the VI's own diagram has no such item.
     ``terminal_uid`` is the control's terminal on the block diagram, which tells
     two controls with one label apart."""
@@ -986,12 +1023,13 @@ class ConnectorPaneTerminal:
     caption_visible: bool = False
     # How the control starts (``FPTerminal.starts_hidden`` / ``enable_state``):
     # hidden, and its Disabled value (0 enabled, 1 disabled, 2 disabled and
-    # grayed out).
-    starts_hidden: bool = False
-    enable_state: int = 0
+    # grayed out); None where the file does not record it.
+    starts_hidden: bool | None = False
+    enable_state: int | None = 0
     # A Boolean's Mechanical Action (``FPTerminal.mechanical_action``, NI's 0-5;
-    # 0 Switch When Pressed, also for every control that is not a Boolean).
-    mechanical_action: int = 0
+    # 0 Switch When Pressed, also for every control that is not a Boolean); None
+    # for a Boolean whose flags the file does not record.
+    mechanical_action: int | None = 0
     # The control's or indicator's terminal on the block diagram -- see
     # ``BoundaryOutput``.
     terminal_uid: str | None = None

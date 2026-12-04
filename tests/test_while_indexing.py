@@ -82,8 +82,8 @@ def test_the_views_show_the_auto_indexing_input_tunnels(
         "    in  indexing tunnel (stops)\n    out last value tunnel (last)"
     ) in views.describe
     assert (
-        "      loop_109::condition = stops\n"
-        "      tunnel loop_109::out0 : I32 last-value = values\n"
+        "      loop_109::condition = front-panel::'stops'\n"
+        "      tunnel loop_109::out0 : I32 last-value = front-panel::'values'\n"
     ) in views.lvnet
     assert json_body(views)
 

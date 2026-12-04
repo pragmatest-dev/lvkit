@@ -18,9 +18,12 @@ from .lvnet_grammar import (
     _LVNET_TERMINAL_SEP,
     _LVNET_UNWIRED_KEYWORD,
     _LVNET_UNWIRED_NOTE_PREFIX,
-    split_id_suffix,
 )
-from .lvnet_handles import split_reference
+from .lvnet_handles import (
+    control_reference_text,
+    read_control_reference,
+    split_reference,
+)
 from .lvnet_parse import (
     DRIVE_NET_RE,
     ParsedBodyItem,
@@ -153,8 +156,26 @@ def parse_pane_default(
     return parse_lvnet_value(token, lv_type), None
 
 
-def _control_ref(control: HandleTarget, uid: str | None) -> ControlRef:
-    return ControlRef(name=control.name, terminal_uid=uid)
+def control_reference(
+    text: str, registry: dict[str, HandleTarget]
+) -> ControlRef | None:
+    """The control ``text`` names when it is ``front-panel::'<label>'[#<uid>]``,
+    else ``None``; a control the front panel does not declare is an error."""
+    try:
+        found = read_control_reference(text)
+    except LvnetParseError as error:
+        raise LvnetReconstructError(str(error)) from error
+    if found is None:
+        return None
+    reference, end = found
+    if end != len(text):
+        raise LvnetReconstructError(
+            f"unexpected text after the control {text[:end]!r}: {text[end:]!r}"
+        )
+    target = registry.get(control_reference_text(reference.name, reference.uid))
+    if target is None or not target.is_boundary:
+        raise LvnetReconstructError(f"{text!r} names no control of the front panel")
+    return ControlRef(name=reference.name, terminal_uid=reference.uid)
 
 
 def node_terminal(node_uid: str, token: str) -> NodeTerminal:
@@ -244,22 +265,15 @@ def source_reference(
         return LiteralToken(text)
     if text == _LVNET_UNWIRED_KEYWORD:
         return DefaultValue(value=UnknownDefault.UNKNOWN, type_descriptor="?")
-    named, uid = split_id_suffix(text)
-    if uid is not None:
-        # A control named by its terminal (its label is shared).
-        control = registry.get(text)
-        if control is None or not control.is_boundary:
-            raise LvnetReconstructError(f"{named!r} names no control (id {uid})")
-        return _control_ref(control, uid)
+    control = control_reference(text, registry)
+    if control is not None:
+        return control
     if text.startswith('"'):
         end = scan_quoted_literal(text, 0)
         if end != len(text):
             raise LvnetReconstructError(
                 f"trailing text after quoted literal in source: {text!r}"
             )
-        control = registry.get(text)
-        if control is not None and control.is_boundary:
-            return _control_ref(control, None)
         return LiteralToken(text)
     if _is_literal_text(text):
         return LiteralToken(text)
@@ -297,8 +311,6 @@ def source_reference(
             lv_type=target.lv_type,
             display_format=target.display_format,
         )
-    if target is not None and target.is_boundary:
-        return _control_ref(target, None)
     if target is not None and target.is_feedback:
         return FeedbackRef(target.uid)
     if _LVNET_STRUCTURE_NET_TEXT_RE.match(text):
@@ -394,9 +406,9 @@ def referenced_terminals(
 def check_shared_references(
     parsed: ParsedLvnet, registry: dict[str, HandleTarget]
 ) -> None:
-    """A label that several controls share is named by terminal wherever a wire
-    reads it; terse text names none, so it cannot be read back."""
-    counts = Counter(r.name for r in parsed.boundary if r.direction == "in")
+    """A label that several controls and indicators share is named with its ``#<uid>``
+    wherever a wire reads it (spec §9); a reference without one is ambiguous."""
+    counts = Counter(r.name for r in parsed.boundary)
     shared = {n for n, k in counts.items() if k > 1}
     if not shared:
         return
@@ -410,9 +422,9 @@ def check_shared_references(
             and ref.name in shared
         ):
             raise LvnetReconstructError(
-                f"{ref.name!r} labels several controls and a wire reads it: "
-                f"terse text cannot say which; use verbose text, which gives "
-                f"each its terminal id"
+                f"{ref.name!r} labels several controls and indicators and a wire "
+                f"reads it without a #<uid>: write "
+                f"{control_reference_text(ref.name, '<uid>')}"
             )
 
 
@@ -454,7 +466,7 @@ def unwired_default(
     return DefaultValue(value=content, type_descriptor=descriptor, lv_type=lv_type)
 
 
-def indicator_type_key(token: str) -> str:
+def indicator_type_key(name: str) -> str:
     """The registry key of the type the ``front-panel :`` row of the indicator
-    named ``token`` declares; no control name starts with the NUL character."""
-    return f"\x00{token}"
+    labelled ``name`` declares; no handle starts with the NUL character."""
+    return f"\x00indicator {name}"

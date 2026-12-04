@@ -44,13 +44,13 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import NamedTuple, TypeVar
 
+from .interface_order import WiringRequirement
+from .lvnet_front_panel_line import read_front_panel_line
 from .lvnet_grammar import (
     _BLOCK_DIAGRAM_HEADER_LINE,
     _FRONT_PANEL_HEADER_LINE,
     _LVNET_ANNOTATION_SEP,
     _LVNET_BLOCK_OPEN,
-    _LVNET_CAPTION_HIDDEN_KEYWORD,
-    _LVNET_CAPTION_KEYWORD,
     _LVNET_DEFAULT_KEYWORD,
     _LVNET_DEP_FOUND_OPEN,
     _LVNET_DEP_MISSING,
@@ -62,16 +62,12 @@ from .lvnet_grammar import (
     _LVNET_INSTANCE_KEYWORDS,
     _LVNET_LOOP_CONDITION_TERMINAL,
     _LVNET_LOOP_COUNT_TERMINAL,
-    _LVNET_MECH_ACTION_WORDS,
-    _LVNET_PANE_INDEX_PREFIX,
     _LVNET_PATTERN_KEYWORD,
     _LVNET_READ_KEYWORD,
     _LVNET_REFERENCE_KEYWORD,
     _LVNET_REFERENCE_TARGET_WORDS,
     _LVNET_SCOPE_ID_PREFIX,
     _LVNET_SCRIPT_KEYWORDS,
-    _LVNET_STARTS_ENABLE_WORDS,
-    _LVNET_STARTS_HIDDEN_WORD,
     _LVNET_TERMINAL_SEP,
     _LVNET_TYPE_SEP,
     _LVNET_TYPEDEF_NAV_PREFIX,
@@ -84,7 +80,12 @@ from .lvnet_grammar import (
     LVNET_SETTINGS_BY_KEYWORD,
     split_id_suffix,
 )
-from .lvnet_handles import has_name_handle, read_name_handle
+from .lvnet_handles import (
+    ControlReference,
+    has_name_handle,
+    read_control_reference,
+    read_name_handle,
+)
 from .lvnet_lex import (
     find_top_level,
     mask_terminal_names,
@@ -112,6 +113,7 @@ from .netlist_models import (
     ControlRef,
     FeedbackSettings,
     ForLoopSettings,
+    FrontPanelSettings,
     FunctionSettings,
     NetlistInstanceKind,
     NodeSettings,
@@ -124,12 +126,7 @@ from .netlist_models import (
 )
 from .selector_text import RANGE_SEPARATOR, StringRangeText
 
-# lvnet §5's three real dispositions -- ``unknown`` never renders a keyword
-# at all (terse and verbose both omit it, see ``_lvnet_requirement_trailing``),
-# so it is never a token this parser needs to recognize on a BOUNDARY line
-# (node/call-site terminal lines never carry this axis at all this pass).
 _TYPE_ENTRY_WORD = "type"
-_REQUIREMENT_WORDS = frozenset({"required", "recommended", "optional"})
 
 _HEADER_RE = re.compile(rf"^vi (.+){_LVNET_BLOCK_OPEN}$")
 # The OPTIONAL ``uses :`` dependency-manifest header (§7a) --
@@ -149,20 +146,6 @@ _USES_KIND_WORDS = frozenset(k.lvnet_word for k in DependencyKind)
 # boundary block, one level deeper than a node's own declaration for a
 # node's terminals).
 _TERMINAL_CONTENT_RE = re.compile(r"^(in|out)\s+(.+)$")
-# Phase 2's unconditional ``@<index>`` trailing column on a boundary
-# terminal row (``render_lvnet._lvnet_pane_index_suffix``) -- an ON-PANE
-# terminal's connector-pane slot index, always the RIGHTMOST token on the
-# line when present (peeled off before requirement/default extraction, see
-# ``_split_type_requirement_default``).
-_PANE_INDEX_RE = re.compile(rf"^{re.escape(_LVNET_PANE_INDEX_PREFIX)}(\d+)$")
-# The same ``@<index>`` token as the LAST whitespace-delimited token of a raw
-# line tail -- used to peel it off WITHOUT ``str.split()`` (which would collapse
-# a multi-space default VALUE). A quoted value ends with ``"``, so a trailing
-# ``@<digits>`` preceded by whitespace is unambiguously the pane-index column.
-_PANE_INDEX_TRAILING_RE = re.compile(
-    rf"\s{re.escape(_LVNET_PANE_INDEX_PREFIX)}(\d+)\s*$"
-)
-
 # The §7 header keywords a node-DECLARATION line can open with (reusing
 # ``render_lvnet``'s OWN keyword table directly, rather than a second
 # hand-maintained list that could drift from it).
@@ -229,49 +212,19 @@ def _validate_if_quoted(value: str, line_no: int) -> None:
 
 @dataclass(frozen=True)
 class ParsedBoundaryTerminal:
-    """One parsed ``in ``/``out`` boundary line (lvnet §3's terminal-line
-    grammar, applied to the VI's own connector pane): ``(name, type,
-    direction, requirement, default, index)`` -- the same facts §3 composes a
-    terminal line from, minus the ``= <driver>`` clause (§2: a boundary line
-    never carries one -- it's the pane CONTRACT, not a wire).
-
-    ``requirement`` is the bare §5 keyword text (``"required"`` /
-    ``"recommended"`` / ``"optional"``), or ``None`` when the line carries
-    none (terse mode, or an ``unknown``/unresolved wiring rule -- both
-    render identically, see ``_lvnet_requirement_trailing``).
-
-    ``default`` is the raw VALUE text following the ``default`` keyword
-    (e.g. ``'""'``, ``'"1"'``), the literal string ``"default"`` for the BARE
-    keyword (§4.1: a class/refnum type with no literal default), or ``None``
-    when the line carries no default clause at all.
-
-    ``index`` is the Phase 2 ``@<index>`` pane-slot column
-    (``ConnectorPaneTerminal.index``), or ``None`` when the row carried none
-    -- an OFF-PANE front-panel control/indicator (a control/indicator that
-    exists on the front panel but isn't wired onto the connector pane, see
-    ``render_lvnet._lvnet_pane_index_suffix``).
-    ``_parse_front_panel_block`` doesn't otherwise distinguish an on-pane
-    row from an off-pane one -- both are just
-    ``in``/``out`` lines at the same indent -- so this ``index`` field IS
-    the on-pane/off-pane discriminator downstream (``reconstruct_module``).
-    """
+    """One parsed ``in ``/``out`` front-panel line (§3, §5): the label, its
+    ``#<uid>`` when the label is shared, the ``@<k>`` connector-pane slot (``None``
+    for a control that is not on the pane, which is how ``reconstruct_module`` tells
+    an on-pane row from an off-pane one), the type, the requirement, the settings
+    and the text after ``; default``."""
 
     name: str
     type: str
     direction: str  # "in" | "out"
-    requirement: str | None
+    requirement: WiringRequirement
     default: str | None
+    settings: FrontPanelSettings
     index: int | None = None
-    # The front-panel caption (unescaped text; None when the row has no
-    # ``caption`` clause) and whether it is shown (no ``hidden`` marker).
-    caption: str | None = None
-    caption_visible: bool = False
-    # How the control starts: a ``starts-hidden`` word, and the Disabled value of
-    # a ``starts-disabled`` (1) / ``starts-grayed-out`` (2) word (0 with neither).
-    starts_hidden: bool = False
-    enable_state: int = 0
-    mechanical_action: int = 0
-    # The ` (id <uid>)` after the name, when the label is shared (verbose text).
     uid: str | None = None
 
 
@@ -284,156 +237,12 @@ def _type_prefix(tail: str, line_no: int, line: str) -> tuple[str, str]:
         raise LvnetParseError(f"line {line_no}: {e}: {line!r}") from None
 
 
-class _BoundaryTail(NamedTuple):
-    """The pieces of a BOUNDARY terminal line's post-``:`` tail."""
-
-    type: str
-    requirement: str | None
-    default: str | None
-    caption: str | None
-    caption_visible: bool
-    index: int | None
-    starts_hidden: bool = False
-    enable_state: int = 0
-    mechanical_action: int = 0
-
-
-def _split_trailing_caption(raw: str, line_no: int) -> tuple[str, str | None, bool]:
-    """Peel a trailing ``caption [hidden] "<text>"`` clause off ``raw`` (the
-    tail with ``@<index>`` already removed): ``(rest, caption, visible)``.
-
-    The clause ends with an escaped string literal, so its opening quote is
-    found scanning BACKWARD for the first ``"`` preceded by an even number of
-    backslashes (``lvnet_literal_token`` escapes every ``"`` and ``\\`` in the
-    text). A trailing quoted literal that is not preceded by the ``caption``
-    keyword (a ``default "..."`` value) is left untouched."""
-    stripped = raw.rstrip()
-    if not stripped.endswith('"') or len(stripped) < 2:
-        return raw, None, False
-    i = len(stripped) - 2
-    while i >= 0:
-        if stripped[i] == '"':
-            backslashes = 0
-            j = i - 1
-            while j >= 0 and stripped[j] == "\\":
-                backslashes += 1
-                j -= 1
-            if backslashes % 2 == 0:
-                break
-        i -= 1
-    if i < 0:
-        return raw, None, False
-    before = stripped[:i]
-    hidden_marker = f" {_LVNET_CAPTION_KEYWORD} {_LVNET_CAPTION_HIDDEN_KEYWORD} "
-    plain_marker = f" {_LVNET_CAPTION_KEYWORD} "
-    if before.endswith(hidden_marker):
-        rest, visible = before[: -len(hidden_marker)], False
-    elif before.endswith(plain_marker):
-        rest, visible = before[: -len(plain_marker)], True
-    else:
-        return raw, None, False
-    token = stripped[i:]
-    _validate_if_quoted(token, line_no)
-    return rest, unescape_lvnet_string(token), visible
-
-
-def _split_type_requirement_default(
-    tail: str, line_no: int, line: str
-) -> _BoundaryTail:
-    """Split a BOUNDARY terminal line's post-``:`` tail into ``(type,
-    requirement, default, caption, index)`` per §3's ``<Type> [<requirement>]
-    [default <value>] [caption [hidden] "<text>"] [@<index>]`` order -- no
-    ``= <driver>`` clause is ever expected here (§2: the pane is a contract,
-    not a wire).
-
-    The ``default`` VALUE is taken as a RAW substring (never
-    ``" ".join(split())``) so a multi-space UI status literal survives
-    verbatim; the TYPE (and the requirement keyword) lose
-    ``_render_term_group``'s column-alignment padding (``_collapse_padding``),
-    and a quoted name inside the type keeps its own spaces. Columns are peeled
-    right-to-left in ``render_lvnet``'s own append order: ``@<index>``
-    (outermost) first, then the ``caption`` clause, then the ``default`` clause
-    at brace
-    DEPTH ZERO -- a ``<Type>`` never contains the bare word ``default`` (it is
-    LVType descriptor syntax, never LabVIEW vocabulary), and a quoted VALUE's
-    own ``default``/``@N`` text is shielded by its surrounding quotes.
-    """
-    if not tail.strip():
-        raise LvnetParseError(f"line {line_no}: missing type after ':': {line!r}")
-    type_str, raw = _type_prefix(tail, line_no, line)
-    if find_top_level(raw, _LVNET_DRIVER_OP) != -1:
-        raise LvnetParseError(
-            f"line {line_no}: boundary terminal line must not carry a "
-            f"'= <driver>' clause (§2: the pane is a contract, not a wire): "
-            f"{line!r}"
-        )
-
-    index: int | None = None
-    m = _PANE_INDEX_TRAILING_RE.search(raw)
-    if m is not None:
-        index = int(m.group(1))
-        raw = raw[: m.start()]
-
-    raw, caption, caption_visible = _split_trailing_caption(raw, line_no)
-
-    default: str | None = None
-    def_pos = find_top_level(raw, f" {_LVNET_DEFAULT_KEYWORD}")
-    if def_pos != -1:
-        rest = raw[def_pos + 1 :].rstrip()  # drop the separating space + any pad
-        raw = raw[:def_pos]
-        if rest == _LVNET_DEFAULT_KEYWORD:
-            default = _LVNET_DEFAULT_KEYWORD
-        else:
-            default = rest[len(_LVNET_DEFAULT_KEYWORD) + 1 :]
-            _validate_if_quoted(default, line_no)
-
-    words = raw.split()
-    mech_action = 0
-    if words:
-        for value, word in _LVNET_MECH_ACTION_WORDS.items():
-            if words[-1] == word:
-                mech_action = value
-                words.pop()
-                break
-    enable_state = 0
-    if words:
-        for value, word in _LVNET_STARTS_ENABLE_WORDS.items():
-            if words[-1] == word:
-                enable_state = value
-                words.pop()
-                break
-    starts_hidden = False
-    if words and words[-1] == _LVNET_STARTS_HIDDEN_WORD:
-        starts_hidden = True
-        words.pop()
-    requirement: str | None = None
-    if words and words[-1] in _REQUIREMENT_WORDS:
-        requirement = words.pop()
-    if words:
-        raise LvnetParseError(
-            f"line {line_no}: unexpected text after the type: {' '.join(words)!r}: "
-            f"{line!r}"
-        )
-
-    return _BoundaryTail(
-        type_str,
-        requirement,
-        default,
-        caption,
-        caption_visible,
-        index,
-        starts_hidden,
-        enable_state,
-        mech_action,
-    )
-
-
 def _split_node_terminal_tail(
     tail: str, line_no: int, line: str
 ) -> tuple[str, str | None, str | None, bool]:
     """Split a NODE terminal line's post-``:`` tail into ``(type, driver,
     default, inverted)`` -- the node-call counterpart of
-    ``_split_type_requirement_default``: every INPUT line carries EXACTLY
+    a front-panel line: every INPUT line carries EXACTLY
     one of ``= <driver>`` / ``default <value>`` (never both, never neither
     -- ``_render_lvnet_instance``'s own invariant), optionally suffixed
     `` ; inverted`` (the spec's form is the §3 setting `inverted=True`); an
@@ -641,18 +450,20 @@ class ParsedDrive:
 
 @dataclass(frozen=True)
 class ParsedIndicatorDrive:
-    """``<Indicator> = <source>``: the drive line of a front-panel indicator --
+    """``front-panel::'<label>' = <source>``, or ``front-panel::'<label>' unwired``
+    (``source`` is then ``unwired``): the drive line of a front-panel indicator --
     at the end of the diagram, or inside the structure that holds its terminal.
-    Its sink is a control name, never a ``<structure>_<uid>::<terminal>`` net."""
+    Its sink is a control, never a ``<structure>_<uid>::<terminal>`` net."""
 
     name: str
     source: str
-    uid: str | None = None  # the ` (id <uid>)` after the name, when the label is shared
+    uid: str | None = None  # the ``#<uid>`` after the label, when it is shared
 
 
 @dataclass(frozen=True)
 class ParsedControlRead:
-    """``read <Control>``: a control whose terminal sits inside this structure."""
+    """``read front-panel::'<label>'``: a control whose terminal sits inside this
+    structure."""
 
     name: str
     uid: str | None = None
@@ -1903,14 +1714,22 @@ def _parse_drive_line(
     masked = mask_terminal_names(content)
     if content.endswith(unwired_suffix):
         net = content[: -len(unwired_suffix)]
-        if DRIVE_NET_RE.match(net) and find_top_level(masked, _LVNET_TYPE_SEP) == -1:
-            kind, structure_uid = classify_drive(net)
-            return ParsedDrive(
-                net=net,
-                source=_LVNET_UNWIRED_KEYWORD,
-                kind=kind,
-                structure_uid=structure_uid,
-            )
+        if find_top_level(masked, _LVNET_TYPE_SEP) == -1:
+            control = _control_sink(net, line_no)
+            if control is not None:
+                return ParsedIndicatorDrive(
+                    name=control.name,
+                    source=_LVNET_UNWIRED_KEYWORD,
+                    uid=control.uid,
+                )
+            if DRIVE_NET_RE.match(net):
+                kind, structure_uid = classify_drive(net)
+                return ParsedDrive(
+                    net=net,
+                    source=_LVNET_UNWIRED_KEYWORD,
+                    kind=kind,
+                    structure_uid=structure_uid,
+                )
     sep = find_top_level(masked, _LVNET_DRIVER_OP)
     if sep == -1:
         return None
@@ -1919,16 +1738,35 @@ def _parse_drive_line(
         return None
     source = content[sep + len(_LVNET_DRIVER_OP) :]
     _validate_if_quoted(source, line_no)
-    sink, uid = split_id_suffix(content[:sep])
-    net = _unquote_name_token(sink)
-    # A structure net is never quoted and always holds ``::``; a control name
-    # that holds it is written quoted (``lvnet_control_name_token``).
-    if uid is None and not sink.startswith('"') and _LVNET_TERMINAL_SEP in net:
-        kind, structure_uid = classify_drive(net)
-        return ParsedDrive(
-            net=net, source=source, kind=kind, structure_uid=structure_uid
+    sink = content[:sep]
+    control = _control_sink(sink, line_no)
+    if control is not None:
+        return ParsedIndicatorDrive(
+            name=control.name, source=source, uid=control.uid
         )
-    return ParsedIndicatorDrive(name=net, source=source, uid=uid)
+    if _LVNET_TERMINAL_SEP not in sink:
+        raise LvnetParseError(
+            f"line {line_no}: a drive line's sink is a structure's "
+            f"<structure>_<uid>::<terminal> or front-panel::'<label>': {content!r}"
+        )
+    kind, structure_uid = classify_drive(sink)
+    return ParsedDrive(net=sink, source=source, kind=kind, structure_uid=structure_uid)
+
+
+def _control_sink(text: str, line_no: int) -> ControlReference | None:
+    """The control ``text`` is, when it is exactly ``front-panel::'<label>'[#<uid>]``;
+    ``None`` when it does not open that way."""
+    try:
+        found = read_control_reference(text)
+    except LvnetParseError as error:
+        raise LvnetParseError(f"line {line_no}: {error}") from error
+    if found is None:
+        return None
+    if found[1] != len(text):
+        raise LvnetParseError(
+            f"line {line_no}: unexpected text after the control {text[: found[1]]!r}"
+        )
+    return found[0]
 
 
 def _parse_one_item_or_drive(
@@ -1938,8 +1776,13 @@ def _parse_one_item_or_drive(
     if drive is not None:
         return drive
     if content.startswith(f"{_LVNET_READ_KEYWORD} "):
-        token, uid = split_id_suffix(content[len(_LVNET_READ_KEYWORD) + 1 :])
-        return ParsedControlRead(name=_unquote_name_token(token), uid=uid)
+        control = _control_sink(content[len(_LVNET_READ_KEYWORD) + 1 :], line_no)
+        if control is None:
+            raise LvnetParseError(
+                f"line {line_no}: 'read' names a control, front-panel::'<label>': "
+                f"{content!r}"
+            )
+        return ParsedControlRead(name=control.name, uid=control.uid)
     if content.startswith("local-variable "):
         return _parse_local_variable(content, line_no)
     if content.startswith(f"{_LVNET_REFERENCE_KEYWORD} "):
@@ -2195,45 +2038,20 @@ def _split_dependency_marks(rest: str) -> tuple[str, bool, str | None]:
 def _parse_boundary_terminal_line(
     content: str, line_no: int, line: str
 ) -> ParsedBoundaryTerminal:
-    """Parse one already indent-stripped ``in ``/``out`` boundary CONTENT
-    line (§3, applied to the connector pane) -- shared by
-    ``_parse_front_panel_block``."""
-    m = _TERMINAL_CONTENT_RE.match(content)
-    if m is None:
-        raise LvnetParseError(
-            f"line {line_no}: expected an 'in '/'out' boundary terminal "
-            f"line, got {line!r}"
-        )
-    direction, rest = m.group(1), m.group(2)
-    # Quote-aware ` : ` split: a terminal NAME that contains the structural
-    # ``" : "`` (a control named ``"Image Parameters : Image Type"``) is
-    # rendered QUOTED, so the name/type separator is the first ` : ` OUTSIDE
-    # the quoted name; then unquote it. (A name with a bare colon and no
-    # surrounding spaces -- ``"txtRuns:"`` -- never matched ` : ` anyway.)
-    sep_idx = find_top_level(rest, _LVNET_TYPE_SEP)
-    if sep_idx == -1:
-        raise LvnetParseError(
-            f"line {line_no}: missing ' : <Type>' clause (§3): {line!r}"
-        )
-    name_token, uid = split_id_suffix(rest[:sep_idx].rstrip())
-    name = _unquote_name_token(name_token)
-    tail = rest[sep_idx + len(_LVNET_TYPE_SEP) :]
-    if not name:
-        raise LvnetParseError(f"line {line_no}: empty terminal name: {line!r}")
-    split = _split_type_requirement_default(tail, line_no, line)
+    """Parse one already indent-stripped ``in ``/``out`` front-panel CONTENT line
+    (§3, §5), shared by ``_parse_front_panel_block``."""
+    row = read_front_panel_line(content, f"line {line_no}")
+    if row.default is not None:
+        _validate_if_quoted(row.default, line_no)
     return ParsedBoundaryTerminal(
-        name=name,
-        type=split.type,
-        direction=direction,
-        requirement=split.requirement,
-        default=split.default,
-        index=split.index,
-        caption=split.caption,
-        caption_visible=split.caption_visible,
-        starts_hidden=split.starts_hidden,
-        enable_state=split.enable_state,
-        mechanical_action=split.mechanical_action,
-        uid=uid,
+        name=row.name,
+        type=row.type,
+        direction="in" if row.direction == "input" else "out",
+        requirement=row.requirement,
+        default=row.default,
+        settings=row.settings,
+        index=row.index,
+        uid=row.uid,
     )
 
 
@@ -2394,8 +2212,8 @@ def parse_lvnet(text: str) -> ParsedLvnet:
         )
     if any(isinstance(item, ParsedControlRead) for item in body_items):
         raise LvnetParseError(
-            "'read <Control>' belongs inside a structure (§8): a control on the "
-            "VI's own diagram has no line"
+            "'read front-panel::<label>' belongs inside a structure (§8): a control "
+            "on the VI's own diagram has no line"
         )
 
     return ParsedLvnet(

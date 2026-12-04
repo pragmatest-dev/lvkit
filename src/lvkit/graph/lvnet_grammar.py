@@ -14,7 +14,6 @@ from __future__ import annotations
 import re
 
 from ..models import DisableStructureKind, TunnelMode
-from ..parser.flags import MECHANICAL_ACTION_NAMES
 from .netlist_models import (
     CaseSettings,
     FeedbackSettings,
@@ -143,24 +142,6 @@ _LVNET_RESERVED_CONTROL_PREFIXES = (
     "shift-register ",
     "tunnel ",
 )
-# The §5 boundary-row front-panel caption clause: ``caption "<text>"``, or
-# ``caption hidden "<text>"`` when the caption is set but not shown.
-_LVNET_CAPTION_KEYWORD = "caption"
-_LVNET_CAPTION_HIDDEN_KEYWORD = "hidden"
-# The §5 boundary-row start-state words, written between the requirement and
-# the ``default`` clause: ``starts-hidden`` for a control hidden when the VI
-# starts, and ``starts-disabled`` / ``starts-grayed-out`` for a Disabled value
-# of 1 / 2 (``FPTerminal.starts_hidden`` / ``enable_state``).
-_LVNET_STARTS_HIDDEN_WORD = "starts-hidden"
-_LVNET_STARTS_ENABLE_WORDS = {1: "starts-disabled", 2: "starts-grayed-out"}
-# A Boolean's Mechanical Action other than Switch When Pressed (0), written after
-# the start-state words: ``mech-switch-when-released`` ...
-# ``mech-latch-until-released`` for the values 1-5 (``FPTerminal.mechanical_action``).
-_LVNET_MECH_ACTION_WORDS = {
-    value: "mech-" + name.lower().replace(" ", "-")
-    for value, name in enumerate(MECHANICAL_ACTION_NAMES)
-    if value
-}
 # The OPTIONAL bottom-appendix `types :` footnote section header (§10) and
 # the OPTIONAL `uses :` dependency-manifest header (§7a) -- each its own
 # full line (2-space indent), matched verbatim by lvnet_parse.py.
@@ -175,17 +156,13 @@ _FIELDS_HEADER_LINE = f"{_LVNET_INDENT}fields{_LVNET_BLOCK_OPEN}"
 # ALWAYS present). Both are 2-space-indent section headers, exactly like
 # `uses :`/`types :` above -- their own content nests one level deeper (4
 # spaces), matched verbatim by lvnet_parse.py.
-_FRONT_PANEL_HEADER_LINE = f"{_LVNET_INDENT}front-panel :"
-_BLOCK_DIAGRAM_HEADER_LINE = f"{_LVNET_INDENT}block-diagram :"
-# The `front-panel :` section's own `pattern : <conId>` line keyword (§2's
-# connector-pane identity) and the unconditional `@<index>` trailing column
-# every ON-PANE boundary terminal row gains (present in BOTH terse and
-# verbose -- pane slot identity is structural, not a lossless-verbosity
-# nicety, unlike the `<requirement>`/`default <value>` clause it sits next
-# to). OFF-PANE terminals (a front-panel control not on the connector pane)
-# are not surfaced by this pass -- deferred, needs build-side plumbing.
+# The word of a control or indicator reference, ``front-panel::'<label>'``, and of
+# the section that declares them (§9); the section's own ``pattern : <conId>`` line
+# keyword (§2's connector-pane identity).
+_LVNET_FRONT_PANEL_WORD = "front-panel"
 _LVNET_PATTERN_KEYWORD = "pattern"
-_LVNET_PANE_INDEX_PREFIX = "@"
+_FRONT_PANEL_HEADER_LINE = f"{_LVNET_INDENT}{_LVNET_FRONT_PANEL_WORD} :"
+_BLOCK_DIAGRAM_HEADER_LINE = f"{_LVNET_INDENT}block-diagram :"
 
 # Column-alignment caps (lvnet §14: "density is a view concern"). A single
 # outlier terminal -- a named enum with ~300 members shown structurally

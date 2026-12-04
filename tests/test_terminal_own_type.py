@@ -92,4 +92,4 @@ def test_neighbours_keep_their_types(project: ProjectType) -> None:  # noqa: F81
         "Error()\n"
     ) in lvnet
     assert "      in 'code'@2 : I32 = 5" in lvnet
-    assert "    code = 3\n" in lvnet
+    assert "    front-panel::'code' = 3\n" in lvnet

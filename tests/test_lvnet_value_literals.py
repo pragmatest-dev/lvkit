@@ -43,8 +43,8 @@ def test_a_string_constant_is_its_text_in_quotes_once(
     vi.wire(vi.constant(STR, _string_hex(text)), out)
     project.add(vi)
     views = project.views(NAME)
-    assert f"out = {shown}" in views.lvnet
-    assert f"out = {shown}" in views.terse
+    assert f"front-panel::'out' = {shown}" in views.lvnet
+    assert f"front-panel::'out' = {shown}" in views.terse
     _round_trips(views)
     assert project.generate(NAME).function().out == text
 
@@ -65,7 +65,7 @@ def test_a_string_controls_saved_default_is_its_text_in_quotes_once(
     project.add(vi)
     views = project.views(NAME)
     row = " ".join(
-        next(ln for ln in views.lvnet.splitlines() if "in   text" in ln).split()
+        next(ln for ln in views.lvnet.splitlines() if "in 'text'" in ln).split()
     )
     assert 'default "it\'s saved"' in row, row
     _round_trips(views)
@@ -88,7 +88,7 @@ def test_an_array_control_default_is_written_as_an_array_constant_is(
     project.add(vi)
     views = project.views(NAME)
     row = " ".join(
-        next(ln for ln in views.lvnet.splitlines() if "in   values" in ln).split()
+        next(ln for ln in views.lvnet.splitlines() if "in 'values'" in ln).split()
     )
     assert " default" not in row, row
     assert '"[]"' not in views.lvnet
@@ -109,7 +109,7 @@ def test_a_cluster_field_name_with_an_apostrophe_is_quoted_so_it_reads_back(
     project.add(vi)
     views = project.views(NAME)
     row = " ".join(
-        next(ln for ln in views.lvnet.splitlines() if "in   data" in ln).split()
+        next(ln for ln in views.lvnet.splitlines() if "in 'data'" in ln).split()
     )
     assert " default" not in row, row
     _round_trips(views)

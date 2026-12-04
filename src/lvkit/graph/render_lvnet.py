@@ -18,12 +18,10 @@ from dataclasses import dataclass, field, replace
 from ..models import (
     DisableStructureKind,
     LVType,
-    ScalarValue,
 )
 from ..string_literal import quote_name
 from ..terminal_default import DefaultBehavior
 from ..vi_files import strip_vi_extension
-from .interface_order import WiringRequirement
 from .lvnet_drives import (
     SourceText,
     drive_line,
@@ -33,13 +31,12 @@ from .lvnet_drives import (
     structure_input_drives,
     structure_tunnel_declarations,
 )
+from .lvnet_front_panel_line import front_panel_line_text
 from .lvnet_grammar import (
     _BLOCK_DIAGRAM_HEADER_LINE,
     _FRONT_PANEL_HEADER_LINE,
     _LVNET_ANNOTATION_SEP,
     _LVNET_BLOCK_OPEN,
-    _LVNET_CAPTION_HIDDEN_KEYWORD,
-    _LVNET_CAPTION_KEYWORD,
     _LVNET_DEFAULT_CONSTRUCTOR_SUFFIX,
     _LVNET_DEFAULT_KEYWORD,
     _LVNET_DEP_FOUND_OPEN,
@@ -54,9 +51,7 @@ from .lvnet_grammar import (
     _LVNET_INDENT,
     _LVNET_INPLACE_SCOPE_KEYWORD,
     _LVNET_INSTANCE_KEYWORDS,
-    _LVNET_MECH_ACTION_WORDS,
     _LVNET_NAME_CAP,
-    _LVNET_PANE_INDEX_PREFIX,
     _LVNET_PATTERN_KEYWORD,
     _LVNET_READ_KEYWORD,
     _LVNET_REFERENCE_KEYWORD,
@@ -65,8 +60,6 @@ from .lvnet_grammar import (
     _LVNET_RESERVED_CONTROL_PREFIXES,
     _LVNET_SCOPE_ID_PREFIX,
     _LVNET_SCRIPT_KINDS,
-    _LVNET_STARTS_ENABLE_WORDS,
-    _LVNET_STARTS_HIDDEN_WORD,
     _LVNET_STRUCTURE_NET_TEXT_RE,
     _LVNET_TERMINAL_SEP,
     _LVNET_TYPE_CAP,
@@ -78,7 +71,7 @@ from .lvnet_grammar import (
     lvnet_id_suffix,
     lvnet_type_specialization_line,
 )
-from .lvnet_handles import has_name_handle, name_handle_text
+from .lvnet_handles import control_reference_text, has_name_handle, name_handle_text
 from .lvnet_named_types import (
     collect_named_types,
     iter_named_subtypes,
@@ -101,7 +94,7 @@ from .lvnet_terminal_line import (
 )
 from .lvnet_type_write import definition_text, type_text
 from .lvnet_value_read import is_scalar_value_text
-from .lvnet_value_write import opens_value_constructor, pane_default_text, value_text
+from .lvnet_value_write import opens_value_constructor, value_text
 from .netlist_models import (
     BoundaryOutput,
     ConnectorPaneTerminal,
@@ -145,7 +138,6 @@ from .netref_text import (
 )
 from .selector_text import quote_selector_value
 from .type_default_value import holds_default_value
-from .typed_default import is_empty_default
 
 # ============================================================
 # render_lvnet -- the lvnet surface (docs/_internal/design/netlist-language.md)
@@ -168,12 +160,6 @@ class _TermLine:
     name: str
     type: str
     trailing: str | None
-    # A front-panel control/indicator row: its name is also read as a net
-    # reference, so it is quoted when it would read as a literal (§2.2).
-    control: bool = False
-    # The terminal's identity, written ` (id <uid>)` after the name when two
-    # terminals of a direction share the label (verbose only).
-    uid: str | None = None
 
 
 def _lvnet_capped_pad(text: str, width: int, cap: int) -> str:
@@ -223,18 +209,7 @@ def _render_term_group(entries: list[_TermLine], indent: str) -> list[str]:
     # Alignment uses the SAME display form (widths from the quoted name), so
     # render and reconstruct-render stay byte-identical. An ordinary name has
     # no unsafe char and renders bare, unchanged.
-    display = [
-        (
-            e,
-            (
-                lvnet_control_name_token(e.name)
-                if e.control
-                else lvnet_name_token(e.name)
-            )
-            + lvnet_id_suffix(e.uid),
-        )
-        for e in entries
-    ]
+    display = [(e, lvnet_name_token(e.name)) for e in entries]
     under_cap_names = [len(n) for _e, n in display if len(n) <= _LVNET_NAME_CAP]
     name_width = (max(under_cap_names) if under_cap_names else 0) + 1
     needs_type_pad = any(e.trailing is not None for e in entries)
@@ -322,13 +297,11 @@ class _LvnetHandles:
     # handle is written under), the word of every structure and the net of every
     # Feedback Node, by uid.
     names: NetNames = NetNames({}, {})
-    # ``(direction, label)`` of every front-panel label two terminals share: the
-    # ones whose rows, drive lines and ``read`` lines carry ` (id <uid>)`.
-    shared_labels: frozenset[tuple[str, str]] = frozenset()
-    # The labels more than one front-panel terminal has, in either direction.
+    # The labels more than one front-panel terminal has, in either direction: the
+    # ones whose rows and references carry ``#<uid>`` (spec §9).
     shared_names: frozenset[str] = frozenset()
-    # Whether a front-panel terminal is named by its uid where its label is shared
-    # (verbose text).
+    # Whether this is verbose text: a constant then shows its settings and its own
+    # line.
     show_ids: bool = False
     # The definition the ``types :`` section of verbose text holds under each
     # named type's identity.
@@ -419,7 +392,6 @@ def _assign_lvnet_handles(module: NetlistModule) -> _LvnetHandles:
     stay collision-free)."""
     targets = _collect_lvnet_handle_targets(module.body)
     by_uid = dict(targets)
-    shared = _shared_labels(module)
     return _LvnetHandles(
         by_uid=by_uid,
         names=net_names(module),
@@ -428,34 +400,19 @@ def _assign_lvnet_handles(module: NetlistModule) -> _LvnetHandles:
             identity: definition_text(named)
             for identity, named in collect_named_types(module, verbose=True).items()
         },
-        shared_labels=shared,
-        shared_names=frozenset(
-            name
-            for name, n in Counter(
-                t.name for t in module.connector_pane.terminals
-            ).items()
-            if n > 1
-        ),
+        shared_names=_shared_labels(module),
     )
 
 
-def _shared_labels(module: NetlistModule) -> frozenset[tuple[str, str]]:
-    """The ``(direction, label)`` pairs more than one front-panel terminal has."""
-    counts = Counter((t.direction, t.name) for t in module.connector_pane.terminals)
-    return frozenset(key for key, n in counts.items() if n > 1)
+def _shared_labels(module: NetlistModule) -> frozenset[str]:
+    """The labels more than one control or indicator of the front panel has."""
+    counts = Counter(t.name for t in module.connector_pane.terminals)
+    return frozenset(name for name, n in counts.items() if n > 1)
 
 
-def _shared_terminal_uid(
-    shared: frozenset[tuple[str, str]],
-    direction: str,
-    name: str,
-    uid: str | None,
-    *,
-    verbose: bool,
-) -> str | None:
-    """The uid a front-panel terminal's line carries: only in verbose text, and
-    only when another terminal of that direction has the same label."""
-    return uid if verbose and (direction, name) in shared else None
+def _control_reference(name: str, uid: str | None, handles: _LvnetHandles) -> str:
+    """``front-panel::'<label>'``, with ``#<uid>`` when the label is shared."""
+    return control_reference_text(name, uid if name in handles.shared_names else None)
 
 
 def lvnet_source_text(handles: _LvnetHandles) -> SourceText:
@@ -510,14 +467,7 @@ def _render_lvnet_source(
             terminal = lvnet_name_token(source.terminal)
             return f"{source.node_name}{_LVNET_TERMINAL_SEP}{terminal}"
         case ControlRef():
-            uid = _shared_terminal_uid(
-                handles.shared_labels,
-                "input",
-                source.name,
-                source.terminal_uid,
-                verbose=handles.show_ids,
-            )
-            return lvnet_control_name_token(source.name) + lvnet_id_suffix(uid)
+            return _control_reference(source.name, source.terminal_uid, handles)
         case StructureTerminal():
             return structure_terminal_text(source, handles.names, _LVNET_TERMINAL_SEP)
         case FeedbackRef():
@@ -1261,25 +1211,19 @@ def _render_lvnet_feedback(
 
 
 def _lvnet_indicator_drive_line(
-    output: BoundaryOutput, indent: str, handles: _LvnetHandles, *, verbose: bool
+    output: BoundaryOutput, indent: str, handles: _LvnetHandles
 ) -> str:
-    """``<Indicator> = <source>`` (``?`` when nothing drives it): at the end of
-    the diagram, or in the structure that holds the indicator's terminal."""
+    """``front-panel::'<label>' = <source>`` (``unwired`` when nothing drives it): at
+    the end of the diagram, or in the structure that holds the indicator's
+    terminal."""
     source = (
         _render_lvnet_source(output.source, handles, output.lv_type)
         if output.source is not None
-        else "?"
+        else _LVNET_UNWIRED_KEYWORD
     )
-    uid = _shared_terminal_uid(
-        handles.shared_labels,
-        "output",
-        output.name,
-        output.terminal_uid,
-        verbose=verbose,
-    )
-    return (
-        f"{indent}{lvnet_control_name_token(output.name)}{lvnet_id_suffix(uid)}"
-        f"{_LVNET_DRIVER_OP}{source}"
+    return drive_line(
+        f"{indent}{_control_reference(output.name, output.terminal_uid, handles)}",
+        source,
     )
 
 
@@ -1303,48 +1247,15 @@ def _render_lvnet_items(
                 _render_lvnet_feedback(item, indent, lines, handles)
             case NetlistIndicatorDrive():
                 lines.append(
-                    _lvnet_indicator_drive_line(
-                        item.output, indent, handles, verbose=verbose
-                    )
+                    _lvnet_indicator_drive_line(item.output, indent, handles)
                 )
             case NetlistControlRead():
-                name = lvnet_control_name_token(item.name)
-                uid = _shared_terminal_uid(
-                    handles.shared_labels,
-                    "input",
-                    item.name,
-                    item.terminal_uid,
-                    verbose=verbose,
-                )
                 lines.append(
-                    f"{indent}{_LVNET_READ_KEYWORD} {name}{lvnet_id_suffix(uid)}"
+                    f"{indent}{_LVNET_READ_KEYWORD} "
+                    f"{_control_reference(item.name, item.terminal_uid, handles)}"
                 )
 
 
-def _lvnet_requirement_trailing(term: ConnectorPaneTerminal) -> str | None:
-    """The §5 bare requirement keyword (``required``/``recommended``/
-    ``optional``) for a boundary terminal line, verbose-only. ``None`` for
-    an UNKNOWN (unresolved) wiring rule -- §5: terse omits the keyword, and
-    an unresolved rule has no keyword to show even in verbose, so it
-    renders exactly like terse there.
-    """
-    if term.wiring_requirement == WiringRequirement.UNKNOWN:
-        return None
-    return term.wiring_requirement.value
-
-
-# What makes a NAME (a terminal, enum/ring member, or cluster field) unsafe to
-# render BARE in the lvnet grammar. The real collisions are the delimiter
-# SEQUENCES that separate the surrounding columns -- `` : `` (name/type,
-# name/ordinal), ``, `` (member/field), `` = `` (ordinal), `` ; `` (a
-# ``types :`` entry's file) -- NOT a bare
-# ``:``/``,``/``=`` a name may legitimately carry with no surrounding spaces
-# (``TestResult in (None: Create New)``, ``getData(a,b)``): keying on the
-# sequences avoids needlessly quoting those. A structural brace/bracket or the
-# quote/escape chars themselves are always unsafe, as is any leading/trailing
-# whitespace. An unsafe name is quoted + backslash-escaped exactly like a
-# string literal, so e.g. ``big-endian, network order`` and a control named
-# ``Image Parameters : Image Type`` round-trip.
 _LVNET_NAME_UNSAFE_SEQS = (" : ", ", ", " = ", " ; ")
 
 
@@ -1428,175 +1339,28 @@ def lvnet_control_name_token(name: str) -> str:
     return lvnet_name_token(name)
 
 
-def pane_default_is_written(default: ScalarValue, lv_type: LVType | None) -> bool:
-    """Whether a front-panel control's saved default is written: only a value that
-    is not the type's empty value."""
-    return default is not None and not is_empty_default(default, lv_type)
-
-
-def _lvnet_pane_index_suffix(pane: ConnectorPaneTerminal) -> str | None:
-    """The Phase 2 ``@<index>`` trailing column (the connector-pane identity
-    surfacing this pass adds) for an ON-PANE boundary terminal row --
-    rendered in BOTH terse and verbose, unlike the requirement/default
-    clause ``_lvnet_boundary_trailing`` composes below: the pane SLOT index
-    is structural identity (the same fact ``front-panel : / pattern :``
-    names), not a lossless-verbosity nicety.
-
-    ``None`` only when ``ConnectorPaneTerminal.index`` is genuinely
-    unassigned -- never fabricated. This is also the seam an OFF-PANE
-    terminal (a front-panel control/indicator not on the connector pane)
-    uses: ``build_netlist_from_graph`` appends those after the on-pane
-    terminals with ``index`` forced ``None`` (``netlist_build._pane_terminal``'s
-    ``off_pane=True``), so this same helper renders their row with no ``@``
-    at all -- see ``_render_lvnet_front_panel``, which emits them as a
-    second, separate term-group right after the on-pane block.
+def _render_lvnet_front_panel(module: NetlistModule, lines: list[str]) -> None:
+    """Render the ``front-panel :`` section: the VI's wiring ``pattern :`` (§2's
+    ``ConnectorPane.pattern_id``, the conId, left out when unknown) and one line per
+    control and indicator (§3, ``front_panel_line_text``): the connector-pane inputs,
+    then its outputs, then every control and indicator that is not on the pane
+    (``ConnectorPaneTerminal.index is None``). Omitted entirely (no header, no
+    lines) when there is nothing to show -- same convention as ``uses :``/``types :``.
     """
-    if pane.index is None:
-        return None
-    return f"{_LVNET_PANE_INDEX_PREFIX}{pane.index}"
-
-
-def _lvnet_caption_trailing(pane: ConnectorPaneTerminal) -> str | None:
-    """The verbose ``caption "<text>"`` clause of a boundary row (``caption
-    hidden "<text>"`` when the caption is set but not shown), or ``None`` when
-    the control has no caption. The text uses the string-literal escaping, so
-    a multi-line caption stays on one physical line."""
-    if pane.caption is None:
-        return None
-    text = lvnet_literal_token(pane.caption)
-    if pane.caption_visible:
-        return f"{_LVNET_CAPTION_KEYWORD} {text}"
-    return f"{_LVNET_CAPTION_KEYWORD} {_LVNET_CAPTION_HIDDEN_KEYWORD} {text}"
-
-
-def _lvnet_boundary_trailing(
-    pane: ConnectorPaneTerminal, *, verbose: bool
-) -> str | None:
-    """The trailing text for a BOUNDARY (connector-pane) terminal line: the
-    §5 requirement keyword, the control's own §4 ``default <value>``
-    clause and its front-panel ``caption`` clause (all VERBOSE-only,
-    space-joined in that order -- §5's own worked
-    example composes exactly this way: ``error in (no error) : Error
-    optional default``), followed by the Phase 2 ``@<index>``
-    column (``_lvnet_pane_index_suffix``, unconditional -- present in terse
-    too). Terse (``verbose=False``) renders ONLY the index column.
-
-    Closes the round-trip harness's Gap #1 (see
-    ``lvkit.graph.lvnet_parse``'s module docstring / the round-trip report):
-    until an earlier pass, a boundary line NEVER rendered
-    ``ConnectorPaneTerminal.default`` at all, even in verbose mode -- a
-    connector-pane control's authored default (e.g. a real ``U16`` output
-    defaulting to ``"1"`` in ``Graphical Test Runner - Main UI - .vi``) was
-    silently dropped from the lossless surface.
-    """
-    parts: list[str] = []
-    if verbose:
-        requirement = _lvnet_requirement_trailing(pane)
-        if requirement is not None:
-            parts.append(requirement)
-        if pane.starts_hidden:
-            parts.append(_LVNET_STARTS_HIDDEN_WORD)
-        if pane.enable_state in _LVNET_STARTS_ENABLE_WORDS:
-            parts.append(_LVNET_STARTS_ENABLE_WORDS[pane.enable_state])
-        if pane.mechanical_action in _LVNET_MECH_ACTION_WORDS:
-            parts.append(_LVNET_MECH_ACTION_WORDS[pane.mechanical_action])
-        if pane.default_structured is not None:
-            if not holds_default_value(pane.default_structured, pane.lv_type):
-                shown = value_text(pane.default_structured, pane.lv_type)
-                parts.append(f"{_LVNET_DEFAULT_KEYWORD} {shown}")
-        elif pane_default_is_written(pane.default, pane.lv_type):
-            shown = pane_default_text(pane.default, pane.lv_type)
-            parts.append(f"{_LVNET_DEFAULT_KEYWORD} {shown}")
-        caption = _lvnet_caption_trailing(pane)
-        if caption is not None:
-            parts.append(caption)
-    index_suffix = _lvnet_pane_index_suffix(pane)
-    if index_suffix is not None:
-        parts.append(index_suffix)
-    return " ".join(parts) if parts else None
-
-
-def _render_lvnet_front_panel(
-    module: NetlistModule, lines: list[str], *, verbose: bool
-) -> None:
-    """Render the Phase 2 ``front-panel :`` section: the LV-mirroring home
-    for the VI's own connector pane -- its wiring ``pattern :`` (§2's
-    ``ConnectorPane.pattern_id``, the conId, OMITTED entirely when unknown)
-    followed by the boundary ``in``/``out`` terminal block, each row now
-    carrying a trailing ``@<index>`` pane-slot column
-    (``_lvnet_pane_index_suffix``). Omitted entirely (no header, no lines)
-    when there is NOTHING to show -- no pattern AND no boundary terminals
-    AND no off-pane terminals (a top-level/main VI) -- never an empty
-    header, same convention as ``uses :``/``types :``.
-
-    ``connector_pane.terminals`` is built (by ``build_netlist_from_graph``)
-    as on-pane inputs, then on-pane outputs -- walked over the SAME
-    ``ctx.inputs``/``ctx.outputs`` lists used to build
-    ``module.inputs``/``module.outputs``, so it lines up POSITIONALLY, 1:1,
-    with the on-pane boundary entries below -- followed by every OFF-PANE
-    front-panel control/indicator (a control/indicator that exists on the
-    front panel but was never wired onto the connector pane,
-    ``ConnectorPaneTerminal.index is None`` -- ``netlist_build.
-    _pane_terminal``'s ``off_pane=True``), which has no counterpart in
-    ``module.inputs``/``.outputs`` (a wired off-pane indicator is also in
-    ``module.off_pane_outputs``, for its drive line). Rendered as its OWN
-    ``_render_term_group`` call, after the on-pane block: a separate column-
-    alignment group (§16's "per group, never globally" rule) so an off-pane
-    name/type never widens or narrows the on-pane block's own columns --
-    on-pane rows stay byte-identical whether or not this VI has any
-    off-pane controls at all.
-    """
-    pane_terminals = module.connector_pane.terminals
-    n_in = len(module.inputs)
-    n_out = len(module.outputs)
-    input_panes = pane_terminals[:n_in]
-    output_panes = pane_terminals[n_in : n_in + n_out]
-    off_pane_panes = pane_terminals[n_in + n_out :]
-
-    shared = _shared_labels(module)
-
-    def row(keyword: str, name: str, pane: ConnectorPaneTerminal) -> _TermLine:
-        return _TermLine(
-            keyword,
-            name,
-            type_text(pane.lv_type),
-            _lvnet_boundary_trailing(pane, verbose=verbose),
-            control=True,
-            uid=_shared_terminal_uid(
-                shared, pane.direction, pane.name, pane.terminal_uid, verbose=verbose
-            ),
-        )
-
-    boundary_entries: list[_TermLine] = [
-        row("in ", inp.name, pane)
-        for inp, pane in zip(module.inputs, input_panes, strict=True)
-    ] + [
-        row("out", o.name, pane)
-        for o, pane in zip(module.outputs, output_panes, strict=True)
-    ]
-
-    # An off-pane row shares the exact same terminal-line shape as an
-    # on-pane one (name/type/§5 requirement/§4 default) minus the ``@<index>``
-    # column -- `_lvnet_boundary_trailing` already renders that correctly
-    # with no extra branching, since `pane.index` is `None` here.
-    off_pane_entries: list[_TermLine] = [
-        row("in " if pane.direction == "input" else "out", pane.name, pane)
-        for pane in off_pane_panes
-    ]
-
+    panes = module.connector_pane.terminals
     pattern_id = module.connector_pane.pattern_id
-    if pattern_id is None and not boundary_entries and not off_pane_entries:
+    if pattern_id is None and not panes:
         return
+    shared = _shared_labels(module)
     lines.append(_FRONT_PANEL_HEADER_LINE)
     content_indent = _LVNET_INDENT * 2
     if pattern_id is not None:
         lines.append(
             f"{content_indent}{_LVNET_PATTERN_KEYWORD}{_LVNET_TYPE_SEP}{pattern_id}"
         )
-    if boundary_entries:
-        lines.extend(_render_term_group(boundary_entries, content_indent))
-    if off_pane_entries:
-        lines.extend(_render_term_group(off_pane_entries, content_indent))
+    for pane in panes:
+        uid = pane.terminal_uid if pane.name in shared else None
+        lines.append(f"{content_indent}{front_panel_line_text(pane, uid)}")
 
 
 def _render_lvnet_dependency_interface(
@@ -1771,7 +1535,7 @@ def render_lvnet(
     header_name = display_name if display_name is not None else module.vi_name
     lines: list[str] = [f"vi {header_name}{_LVNET_BLOCK_OPEN}"]
     render_lvnet_uses(module.dependencies, lines, verbose=verbose)
-    _render_lvnet_front_panel(module, lines, verbose=verbose)
+    _render_lvnet_front_panel(module, lines)
 
     lines.append(_BLOCK_DIAGRAM_HEADER_LINE)
     body_indent = _LVNET_INDENT * 2
@@ -1788,9 +1552,7 @@ def render_lvnet(
     # ``lvnet_parse._parse_items``/``_parse_one_item_or_drive``).
     for o in (*module.outputs, *module.off_pane_outputs):
         if not o.placed:
-            lines.append(
-                _lvnet_indicator_drive_line(o, body_indent, handles, verbose=verbose)
-            )
+            lines.append(_lvnet_indicator_drive_line(o, body_indent, handles))
 
     render_lvnet_named_types(collect_named_types(module, verbose=verbose), lines)
 

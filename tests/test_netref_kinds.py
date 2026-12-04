@@ -166,7 +166,7 @@ def test_a_front_panel_control_is_a_control_reference(tmp_path: Path) -> None:
     names = net_names(built)
     assert ref_node(ref, names.names_by_uid) is None
     assert ref_bare(ref, names) == "gain"
-    assert "      in 'x' : I32 = gain" in views.lvnet
+    assert "      in 'x' : I32 = front-panel::'gain'" in views.lvnet
     back = _input_net(rebuilt, "10")
     assert isinstance(back, ControlRef)
     assert (back.name, back.terminal_uid) == ("gain", None)

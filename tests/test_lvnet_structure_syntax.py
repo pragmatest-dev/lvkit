@@ -10,6 +10,7 @@ import pytest
 
 from lvkit.graph.border_kind import BorderKind
 from lvkit.graph.interface_order import WiringRequirement
+from lvkit.graph.lvnet_handles import control_reference_text
 from lvkit.graph.lvnet_parse import LvnetParseError, parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.lvnet_scalar import lvnet_typed_scalar
@@ -47,7 +48,6 @@ from lvkit.graph.netlist_models import (
     WhileLoopSettings,
 )
 from lvkit.graph.netlist_value import constant_model_value
-from lvkit.graph.render_lvnet import lvnet_literal_token
 from lvkit.models import LVType, LVTypeKind
 
 from .test_lvnet_identity import _assert_graph_identity
@@ -137,19 +137,14 @@ _RESERVED_CONTROL_NAMES = [
 ]
 
 
-_QUOTED_CONTROL_NAMES = [
-    n for n in _RESERVED_CONTROL_NAMES if n not in {"condition", "case x", "constant c"}
-]
-
-
 @pytest.mark.parametrize("name", _RESERVED_CONTROL_NAMES)
 def test_a_control_named_like_a_reserved_form_is_its_own_net(name: str) -> None:
-    """A control named like a literal or reserved form renders quoted, and the
-    indicator it drives resolves back to that control, not to a literal."""
+    """A control named like a literal or reserved form is a `front-panel::` reference
+    to its quoted label, and the indicator it drives resolves back to that
+    control, not to a literal."""
     module = _module([name])
     text, rebuilt = _round_trip(module)
-    if name in _QUOTED_CONTROL_NAMES:
-        assert f"= {lvnet_literal_token(name)}" in text
+    assert f"= {control_reference_text(name, None)}" in text
     source = rebuilt.outputs[0].source
     assert source is not None
     assert isinstance(source, ControlRef) and source.name == name
@@ -221,7 +216,7 @@ def test_a_while_loop_header_says_how_its_condition_reads(mode: LoopCondition) -
     loop = _loop("43", "while", mode=mode, selector=_control_ref("stop"))
     text, rebuilt = _identity_round_trip(_module(["stop"], [loop]))
     assert f"while-loop (stop={mode.value}) (id 43) :" in text
-    assert "loop_43::condition = stop" in text
+    assert "loop_43::condition = front-panel::'stop'" in text
     scope = rebuilt.body[0]
     assert isinstance(scope, NetlistScope)
     assert scope.settings == WhileLoopSettings(stop=mode)
@@ -232,7 +227,7 @@ def test_a_for_loop_without_a_conditional_terminal_has_no_setting() -> None:
     loop = _loop("7", "for", mode=None, count=_control_ref("n"))
     text, rebuilt = _identity_round_trip(_module(["n"], [loop]))
     assert "for-loop (id 7) :" in text
-    assert "loop_7::N = n" in text
+    assert "loop_7::N = front-panel::'n'" in text
     assert "condition" not in text
     scope = rebuilt.body[0]
     assert isinstance(scope, NetlistScope)
@@ -312,7 +307,7 @@ def test_an_uninitialized_shift_register_has_no_init_line() -> None:
     )
     assert header in text
     assert "init =" not in text
-    assert "each = x" in text
+    assert "each = front-panel::'x'" in text
     scope = rebuilt.body[0]
     assert isinstance(scope, NetlistScope)
     register = scope.outputs[0]
@@ -328,7 +323,7 @@ def test_an_initialized_shift_register_keeps_its_init_line() -> None:
     )
     text, rebuilt = _identity_round_trip(_module(["seed", "x"], [loop]))
     assert "shift-register loop_5::shift0 :" in text
-    assert "init = seed" in text
+    assert "init = front-panel::'seed'" in text
     scope = rebuilt.body[0]
     assert isinstance(scope, NetlistScope)
     register = scope.outputs[0]
@@ -375,7 +370,8 @@ def test_a_feedback_node_marks_an_unwired_initializer(uninitialized: bool) -> No
     if uninitialized:
         assert header in text and "init =" not in text
     else:
-        assert "feedback-node fb0 (delay=1) :" in text and "init = seed" in text
+        assert "feedback-node fb0 (delay=1) :" in text
+        assert "init = front-panel::'seed'" in text
     rebuilt_fb = rebuilt.body[0]
     assert isinstance(rebuilt_fb, NetlistFeedback)
     assert isinstance(rebuilt_fb.init, DefaultValue) is uninitialized
@@ -466,8 +462,8 @@ def test_event_frames_drive_their_tunnels_and_the_dynamic_pair() -> None:
     )
     text, rebuilt = _identity_round_trip(_module(["v", "w", "t", "d"], [scope]))
     assert 'frame "[1] \\"stop\\": Value Change" :' in text
-    assert text.index("event_70::timeout = t") < text.index("frame ")
-    assert "event_70::dynamic = d" in text
+    assert text.index("event_70::timeout = front-panel::'t'") < text.index("frame ")
+    assert "event_70::dynamic = front-panel::'d'" in text
     assert "event_70::out0 unwired" in text
     assert text.count("event_70::dynamic = ") == 2
     event = rebuilt.body[0]
@@ -502,9 +498,9 @@ def test_a_sequence_drives_a_tunnel_only_in_the_frame_that_wires_it() -> None:
         sequence_is_flat=True,
     )
     text, rebuilt = _identity_round_trip(_module(["u", "v"], [scope]))
-    assert "sequence_9::in0 = u" in text
-    assert text.count("sequence_9::out0 = v") == 1
-    assert text.index("frame [1]") < text.index("sequence_9::out0 = v")
+    assert "sequence_9::in0 = front-panel::'u'" in text
+    assert text.count("sequence_9::out0 = front-panel::'v'") == 1
+    assert text.index("frame [1]") < text.index("sequence_9::out0 = front-panel::'v'")
     rebuilt_scope = rebuilt.body[0]
     assert isinstance(rebuilt_scope, NetlistScope)
     assert [type(o).__name__ for o in rebuilt_scope.outputs] == ["FrameOutputDrive"]

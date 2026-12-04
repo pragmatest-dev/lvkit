@@ -43,8 +43,8 @@ def test_an_unnamed_control_is_read_under_the_name_of_its_row(tmp_path: Path) ->
         [wire(901, 5010, 13)],
     )
     views = load(tmp_path, xml)
-    assert "    in   input : I32\n" in views.lvnet
-    assert "      in 'x' : I32 = input" in views.lvnet
+    assert "    in 'input' : I32 (visible=?, disabled=?)\n" in views.lvnet
+    assert "      in 'x' : I32 = front-panel::'input'" in views.lvnet
     _round_trips(views)
 
 
@@ -77,10 +77,10 @@ def test_a_wire_from_a_control_with_a_shared_label_names_its_terminal(
     assert views.diagram == (
         "    function 'Increment'#10 :\n"
         "      out 'x+1' : I32\n"
-        "      in 'x' : I32 = x (id 5020)\n"
+        "      in 'x' : I32 = front-panel::'x'#5020\n"
         "    function 'Increment'#20 :\n"
         "      out 'x+1' : I32\n"
-        "      in 'x' : I32 = x (id 5030)"
+        "      in 'x' : I32 = front-panel::'x'#5030"
     )
     _round_trips(views)
     rebuilt = reconstruct_module(parse_lvnet(views.lvnet))
@@ -88,8 +88,15 @@ def test_a_wire_from_a_control_with_a_shared_label_names_its_terminal(
     assert reads == ["5020", "5030"]
 
 
-def test_terse_text_cannot_say_which_control_a_wire_reads(tmp_path: Path) -> None:
+def test_terse_text_says_which_control_a_wire_reads(tmp_path: Path) -> None:
     views = _two_controls_with_one_label(tmp_path)
-    assert "(id" not in views.terse
-    with pytest.raises(LvnetReconstructError, match="gives each its terminal id"):
-        reconstruct_module(parse_lvnet(views.terse))
+    rebuilt = reconstruct_module(parse_lvnet(views.terse))
+    reads = [i.inputs[0].net.terminal_uid for i in rebuilt.body]  # type: ignore[union-attr]
+    assert reads == ["5020", "5030"]
+
+
+def test_a_shared_label_read_without_its_terminal_is_an_error(tmp_path: Path) -> None:
+    views = _two_controls_with_one_label(tmp_path)
+    text = views.lvnet.replace("front-panel::'x'#5020", "front-panel::'x'")
+    with pytest.raises(LvnetReconstructError, match="without a #<uid>"):
+        reconstruct_module(parse_lvnet(text))

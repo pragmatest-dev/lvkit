@@ -105,7 +105,7 @@ def _module(caption: str | None, *, visible: bool) -> NetlistModule:
 def test_caption_round_trips_by_bytes_and_identity(caption: str, visible: bool) -> None:
     module = _module(caption, visible=visible)
     text = render_lvnet(module, display_name="Synthetic.vi", verbose=True)
-    row = next(line for line in text.splitlines() if " txt " in line and "@3" in line)
+    row = next(line for line in text.splitlines() if "'txt'@3" in line)
     assert "\n" not in row and "\r" not in row
     parsed = parse_lvnet(text)
     assert isinstance(parsed, ParsedLvnet)
@@ -114,8 +114,8 @@ def test_caption_round_trips_by_bytes_and_identity(caption: str, visible: bool) 
     _assert_graph_identity(module, rebuilt, "Synthetic.vi")
     assert_lossless(module, rebuilt, "Synthetic.vi")
     boundary = parsed.boundary[0]
-    assert boundary.caption == caption
-    assert boundary.caption_visible is visible
+    assert boundary.settings.caption == caption
+    assert boundary.settings.caption_visible is visible
     assert boundary.default == '"fallback"'
 
 
@@ -123,19 +123,26 @@ def test_lvnet_clause_order_and_hidden_marker() -> None:
     text = render_lvnet(
         _module("Last Run:", visible=True), display_name="S.vi", verbose=True
     )
-    assert '"fallback" caption "Last Run:" @3' in text
+    assert (
+        "in 'txt'@3 : String ? (caption=\"Last Run:\") ; default \"fallback\"" in text
+    )
     hidden = render_lvnet(
         _module("Last Run:", visible=False), display_name="S.vi", verbose=True
     )
-    assert '"fallback" caption hidden "Last Run:" @3' in hidden
+    assert (
+        "in 'txt'@3 : String ? (caption=\"Last Run:\", caption-visible=False) "
+        "; default \"fallback\"" in hidden
+    )
 
 
-def test_unset_caption_emits_nothing_and_terse_hides_captions() -> None:
+def test_unset_caption_emits_nothing_and_terse_writes_captions_like_verbose() -> None:
     assert "caption" not in render_lvnet(
         _module(None, visible=False), display_name="S.vi", verbose=True
     )
-    assert "caption" not in render_lvnet(
+    assert render_lvnet(
         _module("Last Run:", visible=True), display_name="S.vi"
+    ) == render_lvnet(
+        _module("Last Run:", visible=True), display_name="S.vi", verbose=True
     )
 
 
@@ -177,9 +184,11 @@ def test_main_ui_shows_the_caption_in_describe_json_and_lvnet() -> None:
     assert runs["caption_visible"] is True
 
     verbose = render_lvnet(module, display_name=_MAIN_UI.name, verbose=True)
-    assert 'txtRuns:' in verbose
-    assert 'caption "Last Run:"' in verbose
-    assert "caption" not in render_lvnet(module, display_name=_MAIN_UI.name)
+    assert "'txtRuns:'" in verbose
+    assert 'caption="Last Run:"' in verbose
+    assert render_lvnet(module, display_name=_MAIN_UI.name).count(
+        'caption="Last Run:"'
+    ) == verbose.count('caption="Last Run:"')
 
     rebuilt = reconstruct_module(parse_lvnet(verbose))
     assert render_lvnet(rebuilt, display_name=_MAIN_UI.name, verbose=True) == verbose

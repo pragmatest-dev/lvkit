@@ -261,6 +261,16 @@ def _fp_caption(t: Terminal) -> tuple[str | None, bool]:
     return None, False
 
 
+def _pane_mechanical_action(t: Terminal) -> int | None:
+    """A Boolean's Mechanical Action as the file records it (None when it records
+    none); 0 for a control that is not a Boolean, which has no such property."""
+    recorded = t.mechanical_action if isinstance(t, FPTerminal) else None
+    if recorded is not None:
+        return recorded
+    is_boolean = t.lv_type is not None and t.lv_type.underlying_type == "Boolean"
+    return None if is_boolean else 0
+
+
 def _pane_terminal(
     t: Terminal, direction: str, *, off_pane: bool = False
 ) -> ConnectorPaneTerminal:
@@ -285,11 +295,9 @@ def _pane_terminal(
         default_structured=structured,
         caption=caption,
         caption_visible=caption_visible,
-        starts_hidden=isinstance(t, FPTerminal) and bool(t.starts_hidden),
-        enable_state=(t.enable_state or 0) if isinstance(t, FPTerminal) else 0,
-        mechanical_action=(
-            (t.mechanical_action or 0) if isinstance(t, FPTerminal) else 0
-        ),
+        starts_hidden=t.starts_hidden if isinstance(t, FPTerminal) else None,
+        enable_state=t.enable_state if isinstance(t, FPTerminal) else None,
+        mechanical_action=_pane_mechanical_action(t),
         terminal_uid=_fp_terminal_uid(t),
     )
 

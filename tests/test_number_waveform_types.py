@@ -117,8 +117,8 @@ def _shown_type(views: Views, text: str, described: str | None = None) -> None:
     """The type ``text`` is the output ``result``'s type in every view; describe
     and the JSON show ``described`` when they spell the type their own way."""
     assert f"  result: {described or text}" in views.describe.splitlines()
-    assert f"    out  result : {text} @0" in views.terse.splitlines()
-    assert f"    out  result : {text} @0" in views.lvnet.splitlines()
+    assert f"    out 'result'@0 : {text} ?" in views.terse.splitlines()
+    assert f"    out 'result'@0 : {text} ?" in views.lvnet.splitlines()
     assert views.json["outputs"][0]["type"] == (described or text)
 
 
@@ -239,12 +239,12 @@ def test_the_shortest_decimal_of_an_extended_reads_back_to_its_bytes() -> None:
 def test_a_double_and_a_single_constant_are_unchanged(tmp_path: Path) -> None:
     views = _views(tmp_path, [DBL], 0, "3FF8000000000000")
     assert "  (unnamed): DBL = 1.5" in views.describe.splitlines()
-    assert "    result = 1.5" in views.terse.splitlines()
+    assert "    front-panel::'result' = 1.5" in views.terse.splitlines()
     other = tmp_path / "other"
     other.mkdir()
     views = _views(other, [SGL], 0, "3FC00000")
     assert "  (unnamed): SGL = 1.5" in views.describe.splitlines()
-    assert "    result = 1.5" in views.terse.splitlines()
+    assert "    front-panel::'result' = 1.5" in views.terse.splitlines()
 
 
 @pytest.mark.parametrize(
@@ -563,7 +563,7 @@ def test_an_empty_two_dimensional_array_keeps_its_other_size(
     views = _views(tmp_path, _array(VARIABLE, VARIABLE), 1, raw)
     assert f"  (unnamed): [[I32]] = {shown}" in views.describe.splitlines()
     terse = "Array(dimension-sizes=[0, 3])" if isinstance(value, EmptyArray) else shown
-    assert f"    result = {terse}" in views.terse.splitlines()
+    assert f"    front-panel::'result' = {terse}" in views.terse.splitlines()
     assert _constant(views) == value
     function, source, gaps = _generate(views)
     assert gaps == []
@@ -574,7 +574,7 @@ def test_an_empty_two_dimensional_array_keeps_its_other_size(
 def test_an_empty_one_dimensional_array_is_a_plain_list(tmp_path: Path) -> None:
     views = _views(tmp_path, _array(VARIABLE), 1, "00000000")
     assert _constant(views) == []
-    assert "    result = []" in views.terse.splitlines()
+    assert "    front-panel::'result' = []" in views.terse.splitlines()
 
 
 def _plain(value: object) -> object:

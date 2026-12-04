@@ -395,9 +395,9 @@ def test_case_insensitive_round_trips(insensitive: bool) -> None:
     module = _module(["sel"], [scope])
     text, rebuilt = _round_trip(module)
     header = (
-        "case sel (case-insensitive=True) (id 5) :"
+        "case front-panel::'sel' (case-insensitive=True) (id 5) :"
         if insensitive
-        else ("case sel (id 5) :")
+        else ("case front-panel::'sel' (id 5) :")
     )
     assert header in text
     assert rebuilt.body[0].settings == CaseSettings(insensitive)  # type: ignore[union-attr]
@@ -427,7 +427,7 @@ def test_feedback_node_settings_round_trip(
     module = _module(["seed", "x"], [feedback])
     text, rebuilt = _round_trip(module)
     assert header in text
-    assert ("init = seed" in text) is initialized
+    assert ("init = front-panel::'seed'" in text) is initialized
     assert rebuilt.body[0].settings == FeedbackSettings(delay, initialized)  # type: ignore[union-attr]
     _assert_graph_identity(module, rebuilt, "synthetic")
 

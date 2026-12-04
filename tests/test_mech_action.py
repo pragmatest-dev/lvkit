@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from lvkit.codegen.gaps import Gap
+from lvkit.graph.lvnet_front_panel_line import pane_values
 from lvkit.graph.lvnet_parse import ParsedLvnet, parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.models import GraphNode, VIContext
@@ -112,22 +113,23 @@ def test_json_and_lvnet_carry_the_action_and_the_round_trip_keeps_it(
         ("n", 0),
         ("out", 0),
     ]
-    rows = {
-        line.split(" : ")[0].split()[1]: line.split(" : ", 1)[1]
+    rows = [
+        line.strip()
         for line in views.lvnet.split("  block-diagram :")[0].splitlines()
-        if line.strip().startswith(("in ", "out ")) and " : " in line
-    }
-    assert rows == {
-        "plain": "Boolean required @0",
-        "stop": "Boolean required mech-latch-when-released @1",
-        "go": "Boolean required starts-hidden mech-switch-when-released @2",
-        "n": "I32     required @3",
-        "out": "I32     recommended @4",
-    }
-    assert "mech-" not in views.terse
+        if line.strip().startswith(("in ", "out "))
+    ]
+    assert rows == [
+        "in 'plain'@0 : Boolean required",
+        "in 'stop'@1 : Boolean required (mechanical-action=latch-when-released)",
+        "in 'go'@2 : Boolean required "
+        "(visible=False, mechanical-action=switch-when-released)",
+        "in 'n'@3 : I32 required",
+        "out 'out'@4 : I32",
+    ]
+    assert "mechanical-action=latch-when-released" in views.terse
     parsed = parse_lvnet(views.lvnet)
     assert isinstance(parsed, ParsedLvnet)
-    assert {t.name: t.mechanical_action for t in parsed.boundary} == {
+    assert {t.name: pane_values(t.settings)[4] for t in parsed.boundary} == {
         "plain": 0,
         "stop": 4,
         "go": 1,

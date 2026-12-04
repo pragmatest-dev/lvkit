@@ -98,9 +98,9 @@ def test_a_path_control_default_is_written_by_its_type(
     if text == 'Path("/")':
         # The empty path (what LabVIEW holds when it stores no value for a path)
         # is the type's empty value: no default is written. Not a Path is not.
-        assert "    in   p : Path @0\n" in views.lvnet, name
+        assert "    in 'p'@0 : Path ?\n" in views.lvnet, name
     else:
-        assert f" default {text} @0\n" in views.lvnet, name
+        assert f" ? ; default {text}\n" in views.lvnet, name
     _round_trips(views)
 
 

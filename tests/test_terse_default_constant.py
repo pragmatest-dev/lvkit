@@ -99,8 +99,8 @@ def test_a_default_valued_named_cluster_is_shortened_in_terse(
 ) -> None:
     project.add(_vi(PAIR, DEFAULT_PAIR))
     views = project.views("Const.vi")
-    assert "    out = Pair()\n" in views.terse + "\n"
-    assert f"    out = {FULL_PAIR}" in views.lvnet
+    assert "    front-panel::'out' = Pair()\n" in views.terse + "\n"
+    assert f"    front-panel::'out' = {FULL_PAIR}" in views.lvnet
     assert "Pair()" not in views.lvnet
     assert FULL_PAIR in json.dumps(views.json)
 
@@ -117,8 +117,12 @@ def test_a_value_that_is_not_the_default_or_an_anonymous_cluster_stays_full(
     project.add(_vi(type_desc, hex_value))
     views = project.views("Const.vi")
     assert "Pair()" not in views.terse
-    out_line = next(x for x in views.terse.splitlines() if x.startswith("    out = "))
-    assert out_line.startswith("    out = Cluster(")
+    out_line = next(
+        x
+        for x in views.terse.splitlines()
+        if x.startswith("    front-panel::'out' = ")
+    )
+    assert out_line.startswith("    front-panel::'out' = Cluster(")
 
 
 def test_a_labeled_constant_names_its_type_alone_in_terse(

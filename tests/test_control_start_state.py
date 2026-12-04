@@ -229,29 +229,36 @@ def test_lvnet_writes_the_start_state_and_the_round_trip_keeps_it(
 ) -> None:
     project.add(_states_vi())
     views = project.views(NAME)
-    rows = {
-        line.split(" : ")[0].split()[1]: line.split(" : ", 1)[1]
+    rows = [
+        line.strip()
         for line in views.lvnet.split("  block-diagram :")[0].splitlines()
-        if line.strip().startswith(("in ", "out ")) and " : " in line
-    }
-    assert rows == {
-        "shown": "I32 required @0",
-        "hidden": "I32 required starts-hidden @1",
-        "open": "I32 required starts-disabled @2",
-        "greyed": "I32 required starts-grayed-out @3",
-        "both": "I32 required starts-hidden starts-grayed-out @4",
-        "out": "I32 recommended @5",
-    }
-    assert "starts-" not in views.terse
+        if line.strip().startswith(("in ", "out "))
+    ]
+    assert rows == [
+        "in 'shown'@0 : I32 required",
+        "in 'hidden'@1 : I32 required (visible=False)",
+        "in 'open'@2 : I32 required (disabled=disabled)",
+        "in 'greyed'@3 : I32 required (disabled=disabled-and-grayed-out)",
+        "in 'both'@4 : I32 required (visible=False, disabled=disabled-and-grayed-out)",
+        "out 'out'@5 : I32",
+    ]
+    assert [
+        line.strip()
+        for line in views.terse.split("  block-diagram :")[0].splitlines()
+        if line.strip().startswith(("in ", "out "))
+    ] == rows
     parsed = parse_lvnet(views.lvnet)
     assert isinstance(parsed, ParsedLvnet)
-    assert {t.name: (t.starts_hidden, t.enable_state) for t in parsed.boundary} == {
-        "shown": (False, 0),
-        "hidden": (True, 0),
-        "open": (False, 1),
-        "greyed": (False, 2),
-        "both": (True, 2),
-        "out": (False, 0),
+    assert {
+        t.name: (not t.settings.visible, t.settings.disabled.value)
+        for t in parsed.boundary
+    } == {
+        "shown": (False, "enabled"),
+        "hidden": (True, "enabled"),
+        "open": (False, "disabled"),
+        "greyed": (False, "disabled-and-grayed-out"),
+        "both": (True, "disabled-and-grayed-out"),
+        "out": (False, "enabled"),
     }
     rebuilt = reconstruct_module(parsed)
     assert render_lvnet(rebuilt, display_name=NAME, verbose=True) == views.lvnet

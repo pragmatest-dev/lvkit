@@ -96,7 +96,7 @@ def test_the_register_is_read_after_the_loop_in_lvnet(
 ) -> None:
     views = _views(tmp_path, listed=listed)
     assert "shift-register loop_400::shift0 :" in views.lvnet
-    assert "\n    result = loop_400::shift0" in views.lvnet
+    assert "\n    front-panel::'result' = loop_400::shift0" in views.lvnet
     assert "400::442" not in views.lvnet
     assert views.describe.endswith(
         "## Operations\nFor Loop\n  Increment [prim 1057]\n  Tunnels:\n"

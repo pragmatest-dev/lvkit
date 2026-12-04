@@ -114,8 +114,8 @@ def test_an_unreadable_reason_is_a_quoted_literal_whatever_it_says() -> None:
     reason = 'cut off : here, default "q"'
     text = (
         "vi V.vi :\n  front-panel :\n"
-        f'    in   x : ?(reason="{reason.replace(chr(34), chr(92) + chr(34))}")'
-        " default 0 @0\n  block-diagram :\n"
+        f'    in \'x\'@0 : ?(reason="{reason.replace(chr(34), chr(92) + chr(34))}")'
+        " ; default 0\n  block-diagram :\n"
     )
     row = parse_lvnet(text).boundary[0]
     assert row.default == "0"

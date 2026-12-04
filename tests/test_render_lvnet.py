@@ -26,14 +26,12 @@ import pytest
 from lvkit.graph import load_vi_by_path
 from lvkit.graph.core import InMemoryVIGraph
 from lvkit.graph.interface_order import WiringRequirement
+from lvkit.graph.lvnet_front_panel_line import front_panel_line_text
 from lvkit.graph.netlist import (
     ConnectorPaneTerminal,
     build_netlist_from_graph,
 )
 from lvkit.graph.render_lvnet import (
-    _lvnet_requirement_trailing,
-    _render_term_group,
-    _TermLine,
     render_lvnet,
 )
 from lvkit.load_mode import LoadMode
@@ -56,14 +54,14 @@ vi loadTestsFromTestCase.vi :
     subvi TestSuite.lvclass:TestSuite_Init.vi    ; ../TestSuite/TestSuite_Init.vi
   front-panel :
     pattern : 4815
-    in   TestLoader in       : Class{'TestLoader.lvclass'} @11
-    in   TestCase            : Class{'TestCase.lvclass'}   @10
-    in   error in (no error) : Error                       @8
-    out  TestLoader out      : Class{'TestLoader.lvclass'} @3
-    out  TestSuite           : Class{'TestSuite.lvclass'}  @2
-    out  error out           : Error                       @0
+    in 'TestLoader in'@11 : Class{'TestLoader.lvclass'} required
+    in 'TestCase'@10 : Class{'TestCase.lvclass'} required
+    in 'error in (no error)'@8 : Error
+    out 'TestLoader out'@3 : Class{'TestLoader.lvclass'}
+    out 'TestSuite'@2 : Class{'TestSuite.lvclass'}
+    out 'error out'@0 : Error
   block-diagram :
-    case error in (no error) :
+    case front-panel::'error in (no error)' :
       out  out0 : Error
       out  out1 : Class{'TestLoader.lvclass'}
       out  out2 : Class{'TestSuite.lvclass'}
@@ -72,8 +70,8 @@ vi loadTestsFromTestCase.vi :
           out 'error out' : Error
           out 'test methods'@2 : Array{String}
           out 'TestCase out' : Class{'TestCase.lvclass'}
-          in 'error in (no error)'@8 : Error = error in (no error)
-          in 'TestCase in'@11 : Class{'TestCase.lvclass'} = TestCase
+          in 'error in (no error)'@8 : Error = front-panel::'error in (no error)'
+          in 'TestCase in'@11 : Class{'TestCase.lvclass'} = front-panel::'TestCase'
         for-loop :
           subvi 'TestCase_Init.vi'#772 : 'TestCase.lvclass:TestCase_Init.vi' :
             out 'error out' : Error
@@ -95,15 +93,15 @@ vi loadTestsFromTestCase.vi :
           in 'tests (none)' : Array{Class{'LabVIEW Object'}} = loop_879::out0
           in 'TestSuite in' : Class{'TestSuite.lvclass'} unwired
         case_139::out0 = 'TestSuite_Init.vi'#115::'error out'
-        case_139::out1 = TestLoader in
+        case_139::out1 = front-panel::'TestLoader in'
         case_139::out2 = 'TestSuite_Init.vi'#115::'TestSuite out'@3
       frame "Error" :
-        case_139::out0 = error in (no error)
-        case_139::out1 = TestLoader in
+        case_139::out0 = front-panel::'error in (no error)'
+        case_139::out1 = front-panel::'TestLoader in'
         case_139::out2 unwired
-    TestLoader out = case_139::out1
-    TestSuite = case_139::out2
-    error out = case_139::out0
+    front-panel::'TestLoader out' = case_139::out1
+    front-panel::'TestSuite' = case_139::out2
+    front-panel::'error out' = case_139::out0
   types :
     type 'TestSuite.lvclass:suiteStatus--enum.ctl' : Enum{U16, 'suiteStart', 'suiteStop', 'suiteSkip'}
     type 'TestSuite.lvclass:suiteStatusChanged--Cluster.ctl' : Cluster{'TestSuite' : Class{'LabVIEW Object'}, 'suiteStatus' : TypeDef{'TestSuite.lvclass:suiteStatus--enum.ctl'}}\
@@ -295,12 +293,12 @@ vi loadTestsFromTestCase.vi :
       out  error out                       : Error
   front-panel :
     pattern : 4815
-    in   TestLoader in       : Class{'TestLoader.lvclass'} required @11
-    in   TestCase            : Class{'TestCase.lvclass'}   required @10
-    in   error in (no error) : Error                       recommended @8
-    out  TestLoader out      : Class{'TestLoader.lvclass'} recommended @3
-    out  TestSuite           : Class{'TestSuite.lvclass'}  recommended @2
-    out  error out           : Error                       recommended @0"""
+    in 'TestLoader in'@11 : Class{'TestLoader.lvclass'} required
+    in 'TestCase'@10 : Class{'TestCase.lvclass'} required
+    in 'error in (no error)'@8 : Error
+    out 'TestLoader out'@3 : Class{'TestLoader.lvclass'}
+    out 'TestSuite'@2 : Class{'TestSuite.lvclass'}
+    out 'error out'@0 : Error"""
 
 
 @pytest.mark.needs_samples
@@ -329,59 +327,46 @@ def test_golden_verbose_boundary_shows_recommended_and_omits_unknown() -> None:
     assert terse == _GOLDEN_LVNET
 
 
-def test_verbose_requirement_keyword_required_and_optional() -> None:
+def test_requirement_word_required_optional_unknown_and_recommended() -> None:
     """`required`/`optional` on real `ConnectorPaneTerminal`s, exercised
-    directly against the SAME functions `render_lvnet` calls
-    (`_lvnet_requirement_trailing` + `_render_term_group`).
+    directly against the SAME function `render_lvnet` calls
+    (`front_panel_line_text`), in both modes (one line per terminal).
 
     Not sourced from a real VI: a bounded scan of `loadTestsFromTestCase.vi`
     plus ~8 Create/Init-style top-level VIs across 3 other sample corpora
-    (JKI-VI-Tester, LabVIEW-OOP-Classes, actor-framework -- see
-    `.tmp/scan_requirement_states*.py`) found only `Recommended`/`Unknown`
-    wiring rules ever authored at a top-level connector pane -- never an
-    explicit Required INPUT or an Optional terminal. `Recommended`/`Unknown`
-    are already covered against real data by
-    `test_golden_verbose_boundary_shows_recommended_and_omits_unknown`
-    above; this test covers the two states real corpus data didn't exercise,
-    against the real rendering code path.
+    (JKI-VI-Tester, LabVIEW-OOP-Classes, actor-framework) found only
+    `Recommended`/`Unknown` wiring rules ever authored at a top-level connector
+    pane -- never an explicit Required INPUT or an Optional terminal. This test
+    covers the states real corpus data didn't exercise, against the real
+    rendering code path; Recommended, LabVIEW's default, is not written.
     """
-    required = ConnectorPaneTerminal(
-        name="in1",
-        type="DBL",
-        direction="input",
-        index=0,
-        wiring_requirement=WiringRequirement.REQUIRED,
-        default=None,
-    )
-    optional = ConnectorPaneTerminal(
-        name="in2",
-        type="String",
-        direction="input",
-        index=1,
-        wiring_requirement=WiringRequirement.OPTIONAL,
-        default="",
-    )
-    unknown = ConnectorPaneTerminal(
-        name="in3",
-        type="Boolean",
-        direction="input",
-        index=2,
-        wiring_requirement=WiringRequirement.UNKNOWN,
-        default=False,
-    )
-    assert _lvnet_requirement_trailing(required) == "required"
-    assert _lvnet_requirement_trailing(optional) == "optional"
-    assert _lvnet_requirement_trailing(unknown) is None
 
-    entries = [
-        _TermLine("in ", t.name, t.type, _lvnet_requirement_trailing(t))
-        for t in (required, optional, unknown)
-    ]
-    lines = _render_term_group(entries, "  ")
-    assert lines == [
-        "  in   in1 : DBL     required",
-        "  in   in2 : String  optional",
-        "  in   in3 : Boolean",
+    def pane(name: str, type_name: str, index: int, rule: WiringRequirement):
+        return ConnectorPaneTerminal(
+            name=name,
+            type=type_name,
+            direction="input",
+            index=index,
+            wiring_requirement=rule,
+            default=None,
+        )
+
+    assert [
+        front_panel_line_text(pane("in1", "DBL", 0, WiringRequirement.REQUIRED), None),
+        front_panel_line_text(
+            pane("in2", "String", 1, WiringRequirement.OPTIONAL), None
+        ),
+        front_panel_line_text(
+            pane("in3", "Boolean", 2, WiringRequirement.UNKNOWN), None
+        ),
+        front_panel_line_text(
+            pane("in4", "Boolean", 3, WiringRequirement.RECOMMENDED), None
+        ),
+    ] == [
+        "in 'in1'@0 : ? required",
+        "in 'in2'@1 : ? optional",
+        "in 'in3'@2 : ? ?",
+        "in 'in4'@3 : ?",
     ]
 
 

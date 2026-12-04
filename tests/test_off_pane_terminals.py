@@ -127,8 +127,8 @@ def test_unwired_pane_wired_indicators_get_drive_lines() -> None:
     module = build_netlist_from_graph(graph, key)
     text = render_lvnet(module, display_name=_ZORDER_VI.name)
     block = text.split("block-diagram :")[1]
-    assert "String out = String in" in block
-    assert "x+y = 'Add'#" in block
+    assert "front-panel::'String out' = front-panel::'String in'" in block
+    assert "front-panel::'x+y' = 'Add'#" in block
     outputs = netlist_to_dict(module)["outputs"]
     assert {o["name"] for o in outputs} == {"String out", "x+y"}
     assert all(o["source"] is not None for o in outputs)
@@ -154,7 +154,7 @@ def test_slot_zero_keeps_its_wiring_rule() -> None:
     assert by_name["error out"].wiring_rule == ParsedWiringRule.RECOMMENDED
     module = build_netlist_from_graph(graph, key)
     text = render_lvnet(module, display_name=vi.name, verbose=True)
-    assert "recommended @0" in text
+    assert "out 'error out'@0 : Error" in text
 
 
 @pytest.mark.xfail(
@@ -188,7 +188,7 @@ def test_partly_wired_vi_names_off_pane_net_by_its_label() -> None:
     module = build_netlist_from_graph(graph, key)
     text = render_lvnet(module, display_name=vi.name)
     assert "::/" not in text
-    assert "= Data to Write" in text
+    assert "= front-panel::'Data to Write'" in text
 
 
 @pytest.mark.needs_samples
@@ -200,7 +200,7 @@ def test_partly_wired_vi_drives_its_off_pane_indicator() -> None:
     module = build_netlist_from_graph(graph, key)
     assert [o.name for o in module.off_pane_outputs] == ["Deleted Line"]
     text = render_lvnet(module, display_name=vi.name, verbose=True)
-    assert "Deleted Line = 'Get Line Name" in text
+    assert "front-panel::'Deleted Line' = 'Get Line Name" in text
     payload = json.loads(json.dumps(netlist_to_dict(module)))
     assert "Deleted Line" in [o["name"] for o in payload["outputs"]]
     rebuilt = reconstruct_module(parse_lvnet(text))
@@ -369,8 +369,9 @@ def _duplicate_indicator_module(wired: tuple[bool, bool]) -> NetlistModule:
                 type_descriptor="String",
                 source=source if is_wired else None,
                 lv_type=string,
+                terminal_uid=f"90{n}",
             )
-            for is_wired in wired
+            for n, is_wired in enumerate(wired)
         ],
         connector_pane=ConnectorPane(
             pattern_id=None,
@@ -383,8 +384,9 @@ def _duplicate_indicator_module(wired: tuple[bool, bool]) -> NetlistModule:
                     wiring_requirement=WiringRequirement.UNKNOWN,
                     default=None,
                     lv_type=string,
+                    terminal_uid=f"90{n}",
                 )
-                for _ in wired
+                for n, _ in enumerate(wired)
             ],
         ),
     )
@@ -396,7 +398,7 @@ def test_duplicate_off_pane_labels_keep_their_drive_lines_distinct(
 ) -> None:
     module = _duplicate_indicator_module(wired)
     text = render_lvnet(module, display_name="Dup.vi", verbose=True)
-    assert text.count("Result = ") == 2
+    assert text.count("front-panel::'Result'#90") == 2
     rebuilt = reconstruct_module(parse_lvnet(text))
     assert render_lvnet(rebuilt, display_name="Dup.vi", verbose=True) == text
     assert [o.source is not None for o in rebuilt.off_pane_outputs] == list(wired)
@@ -409,7 +411,10 @@ def test_reconstruct_rejects_a_drive_line_that_cannot_be_matched_to_one_row() ->
         verbose=True,
     )
     lines = text.splitlines()
-    lines.remove(next(line for line in lines if line.strip().startswith("Result =")))
+    drive = next(
+        line for line in lines if line.strip().startswith("front-panel::'Result'")
+    )
+    lines.remove(drive)
     with pytest.raises(LvnetReconstructError, match="cannot be matched"):
         reconstruct_module(parse_lvnet("\n".join(lines)))
 
@@ -461,16 +466,28 @@ def _label_module(label: str, *, on_pane: bool) -> NetlistModule:
             wiring_requirement=WiringRequirement.UNKNOWN,
             default=None,
             lv_type=string,
+            terminal_uid="81" if direction == "input" else "82",
         )
 
-    source = ControlRef(name=label, terminal_uid=None)
+    source = ControlRef(name=label, terminal_uid="81")
     indicator = BoundaryOutput(
-        name=label, type_descriptor="String", source=source, lv_type=string
+        name=label,
+        type_descriptor="String",
+        source=source,
+        lv_type=string,
+        terminal_uid="82",
     )
     return NetlistModule(
         vi_name="Names.vi",
         inputs=(
-            [NetlistBoundaryInput(name=label, type_descriptor="String", lv_type=string)]
+            [
+                NetlistBoundaryInput(
+                    name=label,
+                    type_descriptor="String",
+                    lv_type=string,
+                    terminal_uid="81",
+                )
+            ]
             if on_pane
             else []
         ),
