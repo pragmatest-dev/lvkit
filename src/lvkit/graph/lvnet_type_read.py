@@ -10,7 +10,7 @@ type is read once from its ``types :`` entry and shared by every use of it.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 from ..dotnet_types import DotNetType
 from ..measure_flavors import flavor_of
@@ -21,6 +21,7 @@ from ..models import (
     FixedPointFormat,
     LVType,
     LVTypeKind,
+    StructuredValue,
 )
 from ..parser.fixed_point import FIXED_POINT_TYPE_NAME
 from ..refnum_kinds import (
@@ -37,12 +38,15 @@ from .lvnet_lex import (
     split_top_level,
 )
 from .lvnet_quoted import LvnetParseError, unescape_lvnet_string
+from .lvnet_tag_text import TAG_KEY, read_tag
 from .lvnet_type_write import (
     ARRAY_WORD,
     CLASS_WORD,
     CLUSTER_WORD,
     DIMENSION_SIZES_KEY,
     DIMENSIONS_KEY,
+    DISABLED_ITEMS_KEY,
+    ELEMENT_DEFAULT_KEY,
     ENUM_UNDERLYING_BY_REPRESENTATION,
     ENUM_WORD,
     ERROR_WORD,
@@ -82,6 +86,26 @@ def _measure(flavor: str | None) -> LVType:
 
 def _primitive(underlying: str) -> LVType:
     return LVType(kind=LVTypeKind.PRIMITIVE, underlying_type=underlying)
+
+
+def _split_tag(parts: list[str]) -> tuple[str | None, list[str]]:
+    """The text of the ``tag=`` part among ``parts``, and the other parts."""
+    tag_text = None
+    rest = []
+    for part in parts:
+        pair = keyword_part(part)
+        if pair is not None and pair[0] == TAG_KEY:
+            tag_text = pair[1]
+        else:
+            rest.append(part)
+    return tag_text, rest
+
+
+def _read_item_names(text: str, part: str) -> list[str]:
+    """The names of ``['<item>', …]``."""
+    if not (text.startswith("[") and text.endswith("]")):
+        raise LvnetParseError(f"expected [...] in {part!r}")
+    return [read_name(item)[0] for item in split_top_level(text[1:-1], ",")]
 
 
 def _keyword_parts(
@@ -161,8 +185,13 @@ class TypeTable:
     ``entries`` maps a typedef identity to its ``types :`` definition text and
     the path its entry records."""
 
-    def __init__(self, entries: Mapping[str, tuple[str, str | None]] | None = None):
+    def __init__(
+        self,
+        entries: Mapping[str, tuple[str, str | None]] | None = None,
+        read_value: Callable[[str, LVType | None], StructuredValue] | None = None,
+    ):
         self._entries = dict(entries or {})
+        self._read_value = read_value
         self._named: dict[str, LVType] = {}
 
     def read(self, text: str) -> LVType | None:
@@ -231,11 +260,17 @@ class TypeTable:
                 ref_type="UDClassInst",
                 classname=read_name(parts[0])[0],
             )
-        if word == GENERIC_TYPE_WORD:
-            return self._read_generic_refnum(parts)
         kind = KIND_BY_TYPE_WORD.get(word)
-        if kind is not None:
-            return self._read_refnum(word, parts)
+        if word == GENERIC_TYPE_WORD or kind is not None:
+            tag_text, rest = _split_tag(parts)
+            made = (
+                self._read_generic_refnum(rest)
+                if kind is None
+                else self._read_refnum(word, rest)
+            )
+            if tag_text is not None:
+                made.refnum_tag = read_tag(tag_text)
+            return made
         flavor = self._measure_flavor(word, parts)
         if flavor is not None:
             return _measure(flavor)
@@ -284,7 +319,9 @@ class TypeTable:
     def _read_array(self, parts: list[str], text: str) -> LVType:
         if not parts:
             raise LvnetParseError(f"an array has an element type: {text!r}")
-        named = _keyword_parts(parts[1:], (DIMENSIONS_KEY, DIMENSION_SIZES_KEY), text)
+        named = _keyword_parts(
+            parts[1:], (DIMENSIONS_KEY, DIMENSION_SIZES_KEY, ELEMENT_DEFAULT_KEY), text
+        )
         dims: int | None = 1
         if DIMENSIONS_KEY in named:
             shown = named[DIMENSIONS_KEY]
@@ -296,12 +333,21 @@ class TypeTable:
             sizes = _read_dimension_sizes(named[DIMENSION_SIZES_KEY], dims)
         else:
             sizes = None if dims is None else (None,) * dims
+        element = self._part(parts[0])
+        element_default = None
+        if ELEMENT_DEFAULT_KEY in named:
+            if self._read_value is None:
+                raise LvnetParseError(
+                    f"an array's element default needs a value reader: {text!r}"
+                )
+            element_default = self._read_value(named[ELEMENT_DEFAULT_KEY], element)
         return LVType(
             kind=LVTypeKind.ARRAY,
             underlying_type="Array",
-            element_type=self._part(parts[0]),
+            element_type=element,
             dimensions=dims,
             dimension_sizes=sizes,
+            element_default=element_default,
         )
 
     def _read_map(self, parts: list[str], text: str) -> LVType:
@@ -354,11 +400,19 @@ class TypeTable:
         if rep != UNKNOWN and not underlying:
             raise LvnetParseError(f"not a representation: {rep!r}")
         values: dict[str, EnumValue] = {}
-        for position, item in enumerate(parts[1:]):
+        disabled: set[str] = set()
+        items = []
+        for item in parts[1:]:
+            pair = keyword_part(item)
+            if pair is not None and pair[0] == DISABLED_ITEMS_KEY:
+                disabled = set(_read_item_names(pair[1], item))
+            else:
+                items.append(item)
+        for position, item in enumerate(items):
             name, end = read_name(item)
             rest = item[end:]
             number = int(rest[1:]) if rest.startswith("=") else position
-            values[name] = EnumValue(value=number)
+            values[name] = EnumValue(value=number, disabled=name in disabled)
         return LVType(kind=kind, underlying_type=underlying, values=values or None)
 
     def _read_generic_refnum(self, parts: list[str]) -> LVType:

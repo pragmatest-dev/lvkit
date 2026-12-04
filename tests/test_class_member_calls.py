@@ -170,7 +170,7 @@ def test_method_the_class_declares_itself_is_not_the_parents(tree: _Tree) -> Non
     (call,) = _calls(graph, key)
     assert call.callee_key == _key(tree, "Over/Stop.vi")
     assert _uses(tree, "caller_over.vi") == [
-        "subvi Over.lvclass:Stop.vi ; ./Over/Over.lvclass"
+        "subvi 'Over.lvclass:Stop.vi' (path=\"./Over/Over.lvclass\")"
     ]
 
 
@@ -349,7 +349,7 @@ def test_files_of_a_class_name_differing_only_in_case_make_the_call_missing(
     assert "differ only in case" in reason
     assert "Amb/AMB.lvclass" in reason and "Amb/amb.lvclass" in reason
     text = render_lvnet(build_netlist_from_graph(graph, key), display_name="X")
-    assert "subvi Amb.lvclass:Run.vi" in text
+    assert "subvi 'Amb.lvclass:Run.vi'" in text
     assert str(tree.root) not in text and str(tree.root) not in reason
     # The reason reaches the run's report: one load problem, on the stub, whose
     # VI is the class method as a user sees it (never an absolute path).

@@ -184,6 +184,7 @@ def _lv_type_rows() -> dict[tuple[type, str], GraphFieldRule]:
         "value_type",
         "dimensions",
         "dimension_sizes",
+        "element_default",
         "fixed_point",
         "typedef_path",
         "typedef_name",
@@ -209,8 +210,7 @@ def _lv_type_rows() -> dict[tuple[type, str], GraphFieldRule]:
             refnum_tag=carried(
                 "NetlistTerminalBinding.lv_type",
                 f"{_BUILD}:1372",
-                f"{_OBJECT_COPY}; the lvnet text does not show a reference "
-                "control's tag yet (phase D)",
+                f"{_OBJECT_COPY}; the type's `tag=` part (§10.2)",
             ),
             description=carried(
                 "NetlistTerminalBinding.lv_type",
@@ -1341,8 +1341,8 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         disabled=carried(
             "NetlistTerminalBinding.lv_type",
             f"{_BUILD}:1372",
-            f"inside LVType.values; {_OBJECT_COPY}; the lvnet text does not show "
-            "a ring item as disabled yet (phase D)",
+            f"inside LVType.values; {_OBJECT_COPY}; the type's `disabled-items=` "
+            "part (§10.2)",
         ),
     ),
     **_same(

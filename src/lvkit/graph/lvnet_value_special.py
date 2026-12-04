@@ -67,7 +67,7 @@ def read_variant(
             continue
         if position != 0:
             raise LvnetParseError(f"the value comes first in a Variant: {token!r}")
-        value_type = TypeTable().read(label)
+        value_type = TypeTable(read_value=read).read(label)
         if value_type is None:
             raise LvnetParseError(f"a Variant's value needs a type: {item!r}")
         held = read(text, value_type)

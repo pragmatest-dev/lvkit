@@ -68,7 +68,7 @@ def test_a_member_is_named_by_its_class_file_in_every_line() -> None:
         build_netlist_from_graph(graph, key), display_name=graph.vi_display_name(key)
     )
     assert lvnet.startswith("vi Daqmx Module editor node.lvclass:Main Editor UI.vi :")
-    assert "subvi   Daqmx Module editor node.lvclass:Add New Line.vi" in lvnet
+    assert "subvi 'Daqmx Module editor node.lvclass:Add New Line.vi'" in lvnet
     assert (
         "subvi 'Define Columns.vi'#4311 : "
         "'Daqmx Module editor node.lvclass:Define Columns.vi' :" in lvnet

@@ -39,12 +39,7 @@ from .lvnet_grammar import (
     _LVNET_BLOCK_OPEN,
     _LVNET_DEFAULT_CONSTRUCTOR_SUFFIX,
     _LVNET_DEFAULT_KEYWORD,
-    _LVNET_DEP_FOUND_OPEN,
     _LVNET_DEP_INTERFACE_INDENT,
-    _LVNET_DEP_KIND_CAP,
-    _LVNET_DEP_MISSING,
-    _LVNET_DEP_PATH_SEP,
-    _LVNET_DEP_QUALIFIED_CAP,
     _LVNET_DISABLE_KEYWORD,
     _LVNET_DRIVER_OP,
     _LVNET_ID_SUFFIX_RE,
@@ -92,6 +87,7 @@ from .lvnet_terminal_line import (
     terminal_token,
 )
 from .lvnet_type_write import definition_text, type_text
+from .lvnet_uses_entry import uses_entry_text
 from .lvnet_value_read import is_scalar_value_text
 from .lvnet_value_write import opens_value_constructor, value_text
 from .netlist_models import (
@@ -144,19 +140,6 @@ from .type_default_value import holds_default_value
 # Emits ONLY the §2-§10 CLOSED grammar; every character traces to a rule in
 # that spec.
 # ============================================================
-
-
-def _lvnet_capped_pad(text: str, width: int, cap: int) -> str:
-    """Left-justify ``text`` to ``width`` -- UNLESS it exceeds ``cap``, in
-    which case it renders as-is plus exactly ONE trailing space (never
-    zero -- the guard against a column's next part touching it) instead of
-    stretching to ``width``. ``width`` itself is computed by the caller
-    from only the entries that fit under the cap, so an overflowing entry never
-    influences its siblings' alignment either.
-    """
-    if len(text) > cap:
-        return text + " "
-    return text.ljust(width)
 
 
 def lvnet_unwired_trailing(dv: DefaultValue) -> str:
@@ -1170,9 +1153,7 @@ def _render_lvnet_items(
             case NetlistFeedback():
                 _render_lvnet_feedback(item, indent, lines, handles)
             case NetlistIndicatorDrive():
-                lines.append(
-                    _lvnet_indicator_drive_line(item.output, indent, handles)
-                )
+                lines.append(_lvnet_indicator_drive_line(item.output, indent, handles))
             case NetlistControlRead():
                 lines.append(
                     f"{indent}{_LVNET_READ_KEYWORD} "
@@ -1301,37 +1282,19 @@ def _render_lvnet_dependency_interface(
     )
 
 
-def _lvnet_dependency_marks(dep: NetlistDependency) -> str:
-    """The verbose-only ending of a ``uses :`` entry: ``(missing)`` and
-    ``(found <path>)``."""
-    marks = _LVNET_DEP_MISSING if dep.missing else ""
-    if dep.found is not None:
-        marks += f"{_LVNET_DEP_FOUND_OPEN}{dep.found})"
-    return marks
-
-
 def render_lvnet_uses(
     dependencies: list[NetlistDependency], lines: list[str], *, verbose: bool
 ) -> None:
     """Render the lvnet ``uses :`` dependency manifest (§7a,
-    ``docs/_internal/design/netlist-language.md``) -- the first "element" of
-    the terse/verbose design: a plain reference list of every external file
-    this VI directly depends on, present in BOTH modes. Appends directly to
-    ``lines`` immediately after the ``vi <name> :`` header -- LAYOUT IS
-    PROVISIONAL (the maintainer decides final section placement once every
-    element exists), so this is its own small function, trivial to move.
-    Omitted entirely (no lines appended) when the VI has no dependencies --
-    never an empty ``uses :`` header.
+    ``docs/_internal/design/netlist-language.md``): a plain reference list of
+    every external file this document directly depends on, in both modes. Appends
+    to ``lines`` after the header; nothing is appended (no empty ``uses :``) when
+    there are no dependencies.
 
-    Every entry spells the path the VI stores for the dependency
-    (``stored_path``). ``verbose`` also ends an entry with ``(missing)`` and
-    ``(found <path>)``; terse is the documented reduction without them.
-
-    ``verbose`` gates the SECOND, later element §7a documents: each ``subVI``
-    entry's own inline connector-pane interface
-    (``_render_lvnet_dependency_interface``), indented right under that
-    entry's line. Terse (``verbose=False``) renders the plain reference list
-    only -- byte-identical to before this element existed.
+    Each entry is ``uses_entry_text``: the stored path in both modes, ``missing``
+    and ``found`` in verbose. ``verbose`` also writes each ``subvi`` entry's own
+    connector-pane interface (``_render_lvnet_dependency_interface``) indented right
+    under its line.
     """
     if not verbose:
         # Terse shows no connector pane, so the copies of one file read alike.
@@ -1342,42 +1305,9 @@ def render_lvnet_uses(
     if not dependencies:
         return
     lines.append(_USES_HEADER_LINE)
-    under_cap_kinds = [
-        len(d.kind.lvnet_word)
-        for d in dependencies
-        if len(d.kind.lvnet_word) <= _LVNET_DEP_KIND_CAP
-    ]
-    kind_width = (max(under_cap_kinds) if under_cap_kinds else 0) + 1
-    needs_path_pad = any(d.path is not None for d in dependencies)
-    qualified_width = 0
-    if needs_path_pad:
-        under_cap_q = [
-            len(d.qualified)
-            for d in dependencies
-            if len(d.qualified) <= _LVNET_DEP_QUALIFIED_CAP
-        ]
-        qualified_width = (max(under_cap_q) if under_cap_q else 0) + 1
     for dep in dependencies:
-        kind_part = _lvnet_capped_pad(
-            dep.kind.lvnet_word, kind_width, _LVNET_DEP_KIND_CAP
-        )
-        if dep.unreadable is not None:
-            lines.append(
-                f"    {kind_part}({_LVNET_UNREADABLE_MARK} "
-                f"{lvnet_literal_token(dep.unreadable)})"
-            )
-            continue
-        marks = _lvnet_dependency_marks(dep) if verbose else ""
-        if dep.path is not None:
-            qualified_part = _lvnet_capped_pad(
-                dep.qualified, qualified_width, _LVNET_DEP_QUALIFIED_CAP
-            )
-            lines.append(
-                f"    {kind_part}{qualified_part}{_LVNET_DEP_PATH_SEP}{dep.path}{marks}"
-            )
-        else:
-            lines.append(f"    {kind_part}{dep.qualified}{marks}")
-        if verbose:
+        lines.append(f"    {uses_entry_text(dep, verbose=verbose)}")
+        if verbose and dep.unreadable is None:
             _render_lvnet_dependency_interface(dep.interface, lines)
             lines.extend(
                 f"{_LVNET_DEP_INTERFACE_INDENT}"

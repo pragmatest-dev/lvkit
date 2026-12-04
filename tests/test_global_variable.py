@@ -93,7 +93,7 @@ def test_lv_icon_lvnet_lists_the_global_and_keeps_its_real_locals() -> None:
     assert "global-variable Debug_18698 : read Data.vi::Debug" in text
     write = "global-variable Debug_19484 : write Data.vi::Debug"
     assert f"{write} (constant-type=Boolean) = False" in text
-    assert "    global  Data.vi" in text
+    assert "    global 'Data.vi'" in text
     assert not any(
         isinstance(n, LocalVariableNode) and n.control_name == "Debug"
         for n in graph.iter_nodes(key)

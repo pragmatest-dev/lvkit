@@ -166,13 +166,13 @@ Get File Size [prim 8063]""",
     "clear_errors": {
         "lvnet": r"""vi Err.vi :
   uses :
-    subvi Clear Errors.vi ; <vilib>/Utility/error.llb/Clear Errors.vi (missing)
-    subvi Step A.vi       ; ./Step A.vi
+    subvi 'Clear Errors.vi' (path="<vilib>/Utility/error.llb/Clear Errors.vi", missing=True)
+    subvi 'Step A.vi' (path="./Step A.vi")
       in 'x'@0 : I32 required
       in 'error in'@1 : Error
       out 'r'@2 : I32
       out 'error out'@3 : Error
-    subvi Step B.vi       ; ./Step B.vi
+    subvi 'Step B.vi' (path="./Step B.vi")
       in 'x'@0 : I32 required
       in 'error in'@1 : Error
       out 'r'@2 : I32
@@ -203,9 +203,9 @@ Get File Size [prim 8063]""",
     front-panel::'error out' = 'Step B.vi'#129::'error out'""",
         "terse": r"""vi Err.vi :
   uses :
-    subvi Clear Errors.vi ; <vilib>/Utility/error.llb/Clear Errors.vi
-    subvi Step A.vi       ; ./Step A.vi
-    subvi Step B.vi       ; ./Step B.vi
+    subvi 'Clear Errors.vi' (path="<vilib>/Utility/error.llb/Clear Errors.vi")
+    subvi 'Step A.vi' (path="./Step A.vi")
+    subvi 'Step B.vi' (path="./Step B.vi")
   front-panel :
     pattern : 4800
     in 'x'@0 : I32 required ; default ?
@@ -259,13 +259,13 @@ Step B.vi(x, error in) -> r, error out""",
     "clear_errors_code": {
         "lvnet": r"""vi Err.vi :
   uses :
-    subvi Clear Errors.vi ; <vilib>/Utility/error.llb/Clear Errors.vi (missing)
-    subvi Step A.vi       ; ./Step A.vi
+    subvi 'Clear Errors.vi' (path="<vilib>/Utility/error.llb/Clear Errors.vi", missing=True)
+    subvi 'Step A.vi' (path="./Step A.vi")
       in 'x'@0 : I32 required
       in 'error in'@1 : Error
       out 'r'@2 : I32
       out 'error out'@3 : Error
-    subvi Step B.vi       ; ./Step B.vi
+    subvi 'Step B.vi' (path="./Step B.vi")
       in 'x'@0 : I32 required
       in 'error in'@1 : Error
       out 'r'@2 : I32
@@ -296,9 +296,9 @@ Step B.vi(x, error in) -> r, error out""",
     front-panel::'error out' = 'Step B.vi'#129::'error out'""",
         "terse": r"""vi Err.vi :
   uses :
-    subvi Clear Errors.vi ; <vilib>/Utility/error.llb/Clear Errors.vi
-    subvi Step A.vi       ; ./Step A.vi
-    subvi Step B.vi       ; ./Step B.vi
+    subvi 'Clear Errors.vi' (path="<vilib>/Utility/error.llb/Clear Errors.vi")
+    subvi 'Step A.vi' (path="./Step A.vi")
+    subvi 'Step B.vi' (path="./Step B.vi")
   front-panel :
     pattern : 4800
     in 'x'@0 : I32 required ; default ?
@@ -355,7 +355,7 @@ Step B.vi(x, error in) -> r, error out""",
     "error_case_codes": {
         "lvnet": r"""vi Err.vi :
   uses :
-    subvi Step A.vi ; ./Step A.vi
+    subvi 'Step A.vi' (path="./Step A.vi")
       in 'x'@0 : I32 required
       in 'error in'@1 : Error
       out 'r'@2 : I32
@@ -384,7 +384,7 @@ Step B.vi(x, error in) -> r, error out""",
     front-panel::'error out' = 'Step A.vi'#120::'error out'""",
         "terse": r"""vi Err.vi :
   uses :
-    subvi Step A.vi ; ./Step A.vi
+    subvi 'Step A.vi' (path="./Step A.vi")
   front-panel :
     pattern : 4800
     in 'x'@0 : I32 required ; default ?
@@ -507,7 +507,7 @@ Case Structure (2 frames)
     "error_cluster_from_error_code": {
         "lvnet": r"""vi Err.vi :
   uses :
-    subvi Error Cluster From Error Code.vi ; <vilib>/Utility/error.llb/Error Cluster From Error Code.vi (missing)
+    subvi 'Error Cluster From Error Code.vi' (path="<vilib>/Utility/error.llb/Error Cluster From Error Code.vi", missing=True)
   front-panel :
     pattern : 4800
     in 'code'@0 : I32 required ; default ?
@@ -523,7 +523,7 @@ Case Structure (2 frames)
     front-panel::'error out' = 'Error Cluster From Error Code.vi'#118::'error out'""",
         "terse": r"""vi Err.vi :
   uses :
-    subvi Error Cluster From Error Code.vi ; <vilib>/Utility/error.llb/Error Cluster From Error Code.vi
+    subvi 'Error Cluster From Error Code.vi' (path="<vilib>/Utility/error.llb/Error Cluster From Error Code.vi")
   front-panel :
     pattern : 4800
     in 'code'@0 : I32 required ; default ?
@@ -560,7 +560,7 @@ Error Cluster From Error Code.vi""",
     "error_cluster_from_warning_code": {
         "lvnet": r"""vi Err.vi :
   uses :
-    subvi Error Cluster From Error Code.vi ; <vilib>/Utility/error.llb/Error Cluster From Error Code.vi (missing)
+    subvi 'Error Cluster From Error Code.vi' (path="<vilib>/Utility/error.llb/Error Cluster From Error Code.vi", missing=True)
   front-panel :
     pattern : 4800
     in 'code'@0 : I32 required ; default ?
@@ -576,7 +576,7 @@ Error Cluster From Error Code.vi""",
     front-panel::'error out' = 'Error Cluster From Error Code.vi'#118::'error out'""",
         "terse": r"""vi Err.vi :
   uses :
-    subvi Error Cluster From Error Code.vi ; <vilib>/Utility/error.llb/Error Cluster From Error Code.vi
+    subvi 'Error Cluster From Error Code.vi' (path="<vilib>/Utility/error.llb/Error Cluster From Error Code.vi")
   front-panel :
     pattern : 4800
     in 'code'@0 : I32 required ; default ?
@@ -712,7 +712,7 @@ Error Cluster From Error Code.vi""",
     "error_local_variable": {
         "lvnet": r"""vi Err.vi :
   uses :
-    subvi Step A.vi ; ./Step A.vi
+    subvi 'Step A.vi' (path="./Step A.vi")
       in 'x'@0 : I32 required
       in 'error in'@1 : Error
       out 'r'@2 : I32
@@ -737,7 +737,7 @@ Error Cluster From Error Code.vi""",
     front-panel::'saved' = saved_115::saved""",
         "terse": r"""vi Err.vi :
   uses :
-    subvi Step A.vi ; ./Step A.vi
+    subvi 'Step A.vi' (path="./Step A.vi")
   front-panel :
     pattern : 4800
     in 'x'@0 : I32 required ; default ?
@@ -785,7 +785,7 @@ Step A.vi(x, error in) -> r, error out""",
     "error_loop_tunnel": {
         "lvnet": r"""vi Err.vi :
   uses :
-    subvi Step A.vi ; ./Step A.vi
+    subvi 'Step A.vi' (path="./Step A.vi")
       in 'x'@0 : I32 required
       in 'error in'@1 : Error
       out 'r'@2 : I32
@@ -809,7 +809,7 @@ Step A.vi(x, error in) -> r, error out""",
     front-panel::'error out' = loop_112::out0""",
         "terse": r"""vi Err.vi :
   uses :
-    subvi Step A.vi ; ./Step A.vi
+    subvi 'Step A.vi' (path="./Step A.vi")
   front-panel :
     pattern : 4800
     in 'x'@0 : I32 required ; default ?
@@ -864,7 +864,7 @@ For Loop
     "error_shift_register": {
         "lvnet": r"""vi Err.vi :
   uses :
-    subvi Step A.vi ; ./Step A.vi
+    subvi 'Step A.vi' (path="./Step A.vi")
       in 'x'@0 : I32 required
       in 'error in'@1 : Error
       out 'r'@2 : I32
@@ -890,7 +890,7 @@ For Loop
     front-panel::'error out' = loop_112::shift0""",
         "terse": r"""vi Err.vi :
   uses :
-    subvi Step A.vi ; ./Step A.vi
+    subvi 'Step A.vi' (path="./Step A.vi")
   front-panel :
     pattern : 4800
     in 'x'@0 : I32 required ; default ?
@@ -947,12 +947,12 @@ For Loop
     "forked_error": {
         "lvnet": r"""vi Err.vi :
   uses :
-    subvi Step A.vi ; ./Step A.vi
+    subvi 'Step A.vi' (path="./Step A.vi")
       in 'x'@0 : I32 required
       in 'error in'@1 : Error
       out 'r'@2 : I32
       out 'error out'@3 : Error
-    subvi Step B.vi ; ./Step B.vi
+    subvi 'Step B.vi' (path="./Step B.vi")
       in 'x'@0 : I32 required
       in 'error in'@1 : Error
       out 'r'@2 : I32
@@ -982,8 +982,8 @@ For Loop
     front-panel::'error out b' = 'Step B.vi'#135::'error out'""",
         "terse": r"""vi Err.vi :
   uses :
-    subvi Step A.vi ; ./Step A.vi
-    subvi Step B.vi ; ./Step B.vi
+    subvi 'Step A.vi' (path="./Step A.vi")
+    subvi 'Step B.vi' (path="./Step B.vi")
   front-panel :
     pattern : 4800
     in 'x'@0 : I32 required ; default ?
@@ -1036,7 +1036,7 @@ Step B.vi(x, error in) -> r, error out""",
     "loop_stops_on_error": {
         "lvnet": r"""vi Err.vi :
   uses :
-    subvi Step A.vi ; ./Step A.vi
+    subvi 'Step A.vi' (path="./Step A.vi")
       in 'x'@0 : I32 required
       in 'error in'@1 : Error
       out 'r'@2 : I32
@@ -1060,7 +1060,7 @@ Step B.vi(x, error in) -> r, error out""",
     front-panel::'error out' = loop_112::out0""",
         "terse": r"""vi Err.vi :
   uses :
-    subvi Step A.vi ; ./Step A.vi
+    subvi 'Step A.vi' (path="./Step A.vi")
   front-panel :
     pattern : 4800
     in 'x'@0 : I32 required ; default ?
@@ -1110,17 +1110,17 @@ While Loop
     "merge_errors": {
         "lvnet": r"""vi Err.vi :
   uses :
-    subvi Step A.vi ; ./Step A.vi
+    subvi 'Step A.vi' (path="./Step A.vi")
       in 'x'@0 : I32 required
       in 'error in'@1 : Error
       out 'r'@2 : I32
       out 'error out'@3 : Error
-    subvi Step B.vi ; ./Step B.vi
+    subvi 'Step B.vi' (path="./Step B.vi")
       in 'x'@0 : I32 required
       in 'error in'@1 : Error
       out 'r'@2 : I32
       out 'error out'@3 : Error
-    subvi Step C.vi ; ./Step C.vi
+    subvi 'Step C.vi' (path="./Step C.vi")
       in 'x'@0 : I32 required
       in 'error in'@1 : Error
       out 'r'@2 : I32
@@ -1155,9 +1155,9 @@ While Loop
     front-panel::'error out' = 'Step C.vi'#138::'error out'""",
         "terse": r"""vi Err.vi :
   uses :
-    subvi Step A.vi ; ./Step A.vi
-    subvi Step B.vi ; ./Step B.vi
-    subvi Step C.vi ; ./Step C.vi
+    subvi 'Step A.vi' (path="./Step A.vi")
+    subvi 'Step B.vi' (path="./Step B.vi")
+    subvi 'Step C.vi' (path="./Step C.vi")
   front-panel :
     pattern : 4800
     in 'x'@0 : I32 required ; default ?
@@ -1268,7 +1268,7 @@ Open/Create/Replace File [prim 8050]""",
     "simple_error_handler": {
         "lvnet": r"""vi Err.vi :
   uses :
-    subvi Simple Error Handler.vi ; <vilib>/Utility/error.llb/Simple Error Handler.vi (missing)
+    subvi 'Simple Error Handler.vi' (path="<vilib>/Utility/error.llb/Simple Error Handler.vi", missing=True)
   front-panel :
     pattern : 4800
     in 'error in'@0 : Error ; default ?
@@ -1291,7 +1291,7 @@ Open/Create/Replace File [prim 8050]""",
     front-panel::'error out' = 'Simple Error Handler.vi'#130::'error out'""",
         "terse": r"""vi Err.vi :
   uses :
-    subvi Simple Error Handler.vi ; <vilib>/Utility/error.llb/Simple Error Handler.vi
+    subvi 'Simple Error Handler.vi' (path="<vilib>/Utility/error.llb/Simple Error Handler.vi")
   front-panel :
     pattern : 4800
     in 'error in'@0 : Error ; default ?
@@ -1395,7 +1395,7 @@ Case Structure (2 frames)
     "subvi_call": {
         "lvnet": r"""vi Err.vi :
   uses :
-    subvi Step A.vi ; ./Step A.vi
+    subvi 'Step A.vi' (path="./Step A.vi")
       in 'x'@0 : I32 required
       in 'error in'@1 : Error
       out 'r'@2 : I32
@@ -1416,7 +1416,7 @@ Case Structure (2 frames)
     front-panel::'error out' = 'Step A.vi'#120::'error out'""",
         "terse": r"""vi Err.vi :
   uses :
-    subvi Step A.vi ; ./Step A.vi
+    subvi 'Step A.vi' (path="./Step A.vi")
   front-panel :
     pattern : 4800
     in 'x'@0 : I32 required ; default ?
@@ -1456,12 +1456,12 @@ Step A.vi(x, error in) -> r, error out""",
     "subvi_chain": {
         "lvnet": r"""vi Err.vi :
   uses :
-    subvi Step A.vi ; ./Step A.vi
+    subvi 'Step A.vi' (path="./Step A.vi")
       in 'x'@0 : I32 required
       in 'error in'@1 : Error
       out 'r'@2 : I32
       out 'error out'@3 : Error
-    subvi Step B.vi ; ./Step B.vi
+    subvi 'Step B.vi' (path="./Step B.vi")
       in 'x'@0 : I32 required
       in 'error in'@1 : Error
       out 'r'@2 : I32
@@ -1487,8 +1487,8 @@ Step A.vi(x, error in) -> r, error out""",
     front-panel::'error out' = 'Step B.vi'#129::'error out'""",
         "terse": r"""vi Err.vi :
   uses :
-    subvi Step A.vi ; ./Step A.vi
-    subvi Step B.vi ; ./Step B.vi
+    subvi 'Step A.vi' (path="./Step A.vi")
+    subvi 'Step B.vi' (path="./Step B.vi")
   front-panel :
     pattern : 4800
     in 'x'@0 : I32 required ; default ?
@@ -1580,12 +1580,12 @@ Bundle/Unbundle By Name""",
     "unwired_error_in": {
         "lvnet": r"""vi Err.vi :
   uses :
-    subvi Step A.vi ; ./Step A.vi
+    subvi 'Step A.vi' (path="./Step A.vi")
       in 'x'@0 : I32 required
       in 'error in'@1 : Error
       out 'r'@2 : I32
       out 'error out'@3 : Error
-    subvi Step B.vi ; ./Step B.vi
+    subvi 'Step B.vi' (path="./Step B.vi")
       in 'x'@0 : I32 required
       in 'error in'@1 : Error
       out 'r'@2 : I32
@@ -1611,8 +1611,8 @@ Bundle/Unbundle By Name""",
     front-panel::'error out' = 'Step B.vi'#129::'error out'""",
         "terse": r"""vi Err.vi :
   uses :
-    subvi Step A.vi ; ./Step A.vi
-    subvi Step B.vi ; ./Step B.vi
+    subvi 'Step A.vi' (path="./Step A.vi")
+    subvi 'Step B.vi' (path="./Step B.vi")
   front-panel :
     pattern : 4800
     in 'x'@0 : I32 required ; default ?

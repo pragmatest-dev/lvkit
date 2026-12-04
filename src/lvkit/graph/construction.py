@@ -71,6 +71,7 @@ from .builders import (
     GraphBuildContext,
 )
 from .builders.operations import callee_keys
+from .control_default import default_for
 from .core import _graph_node_to_op_kind, _node_order_key
 from .held_values import mark_held_outputs
 from .models import (
@@ -224,23 +225,6 @@ def _control_ring_type(lv_type: LVType | None, ctrl: Any) -> LVType | None:
         _ring_type(lv_type, ctrl.enum_values, ctrl.ring_values, ctrl.ring_disabled),
         ctrl.refnum_tag,
     )
-
-
-def _default_for(
-    ctrl: ParsedFPControl | None, lv_type: LVType | None
-) -> tuple[str | None, object]:
-    """A control's default value and, for a cluster or array, its decoded parts
-    (``Terminal.default_structured``). A default holding a class instance is read
-    again with the class's private-data fields, which are known only once the class
-    is loaded (``lv_type`` carries them); every other default is as the parse read
-    it."""
-    if ctrl is None:
-        return None, None
-    if ctrl.default_raw is not None and lv_type is not None:
-        value, _, structured = _decode_element(ctrl.default_raw, lv_type)
-        if value is not None:
-            return value, structured
-    return ctrl.default_value, None
 
 
 class DecodedConstant(NamedTuple):
@@ -627,7 +611,7 @@ class ConstructionMixin:
                     vi_key, ctrl.unwritable, f"the control {ctrl.name or fp_term.uid!r}"
                 )
             q_term_uid = self._qid(vi_key, fp_term.uid)
-            default_value, default_structured = _default_for(ctrl, lv_type)
+            default_value, default_structured = default_for(ctrl, lv_type)
             terminal = FPTerminal(
                 id=q_term_uid,
                 index=slot_index,
@@ -1427,7 +1411,7 @@ class ConstructionMixin:
             lv_type = control_type_to_lvtype(ctrl.control_type)
         lv_type = _control_ring_type(lv_type, ctrl)
         lv_type = self.with_class_levels(lv_type)
-        default_value, default_structured = _default_for(ctrl, lv_type)
+        default_value, default_structured = default_for(ctrl, lv_type)
         return FPTerminal(
             id=self._qid(vi_key, f"fp{ctrl.uid}"),
             index=None,

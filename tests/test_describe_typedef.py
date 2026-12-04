@@ -44,11 +44,19 @@ def test_a_cluster_lists_its_fields_with_typed_defaults() -> None:
     fields = (
         TypedefField("Name", _STRING, "abc", ()),
         TypedefField("Gain", _DBL, "3600.0", ()),
-        TypedefField("Steps", LVType(LVTypeKind.ARRAY, element_type=_DBL), None, (),
-                     ("1.0", "2.0")),
-        TypedefField("Sub", LVType(LVTypeKind.CLUSTER), None, (
-            TypedefField("Inner", _DBL, "0.5", ()),
-        )),
+        TypedefField(
+            "Steps",
+            LVType(LVTypeKind.ARRAY, element_type=_DBL),
+            None,
+            (),
+            ("1.0", "2.0"),
+        ),
+        TypedefField(
+            "Sub",
+            LVType(LVTypeKind.CLUSTER),
+            None,
+            (TypedefField("Inner", _DBL, "0.5", ()),),
+        ),
     )
     text = describe_typedef(_info(fields=fields))
     lines = text.splitlines()
@@ -106,4 +114,6 @@ def test_the_cli_describes_a_control(monkeypatch, capsys):
         sys, "argv", ["lvkit", "describe", str(_ENUM_CTL), "--format", "lvnet"]
     )
     assert cli.main() == 0
-    assert capsys.readouterr().out.startswith("typedef Permissions Enum.ctl :")
+    assert capsys.readouterr().out.startswith(
+        "control-file 'Permissions Enum.ctl' (status="
+    )

@@ -1002,6 +1002,7 @@ def _reconstruct_dependency(
         unreadable=d.unreadable,
         missing=d.missing,
         found=d.found,
+        strict=d.strict,
         type_specializations=list(d.type_specializations),
     )
 

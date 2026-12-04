@@ -56,9 +56,6 @@ from .lvnet_grammar import (
     _LVNET_ANNOTATION_SEP,
     _LVNET_BLOCK_OPEN,
     _LVNET_DEFAULT_KEYWORD,
-    _LVNET_DEP_FOUND_OPEN,
-    _LVNET_DEP_MISSING,
-    _LVNET_DEP_PATH_SEP,
     _LVNET_DEP_TYPE_SPEC_RE,
     _LVNET_DRIVER_OP,
     _LVNET_INDENT_WIDTH,
@@ -108,9 +105,7 @@ from .lvnet_settings import (
     settings_after_value,
 )
 from .lvnet_terminal_line_read import read_structure_terminal_id, read_terminal_token
-from .netlist import (
-    DependencyKind,
-)
+from .lvnet_uses_entry import read_uses_entry
 from .netlist_models import (
     CaseSettings,
     ConstantSettings,
@@ -135,14 +130,8 @@ _TYPE_ENTRY_WORD = "type"
 _HEADER_RE = re.compile(rf"^vi (.+){_LVNET_BLOCK_OPEN}$")
 # The OPTIONAL ``uses :`` dependency-manifest header (§7a) --
 # immediately after the ``vi <name> :`` header, before the boundary block
-# (see ``_parse_uses_block``). Rendered by ``render_lvnet_uses`` -- reuses
+# (see ``parse_uses_block``). Rendered by ``render_lvnet_uses`` -- reuses
 # ``netlist._USES_HEADER_LINE`` directly, never a second hand-spelled copy.
-# One dependency entry: 4-space indent, then the kind keyword, then at least
-# one space, then the qualified identity (+ optional ``; ./path`` nav).
-_USES_ENTRY_RE = re.compile(r"^    (\S+)\s+(.+)$")
-# Reuses ``render_lvnet``'s OWN kind enum directly, rather than a second
-# hand-maintained word list that could drift from it.
-_USES_KIND_WORDS = frozenset(k.lvnet_word for k in DependencyKind)
 # The ``in ``/``out`` terminal-line shape, matched against already
 # indent-stripped CONTENT -- reused for every node's own terminal block AND
 # (Phase 2) the ``front-panel :`` section's boundary block, both of which
@@ -184,7 +173,7 @@ _INPLACE_SCOPE_HEADER = f"{_LVNET_INPLACE_SCOPE_KEYWORD}{_LVNET_BLOCK_OPEN}"
 
 # The OPTIONAL bottom-appendix ``types :`` footnote section header (§10,
 # verbose-only) -- immediately after the final boundary-output-drive block,
-# at the very end of the document (see ``_parse_types_block``). Rendered by
+# at the very end of the document (see ``parse_types_block``). Rendered by
 # ``render_lvnet._render_lvnet_types`` -- reuses ``lvnet_grammar._TYPES_HEADER_LINE``
 # directly, never a second hand-spelled copy.
 
@@ -601,8 +590,8 @@ ParsedBodyItem = (
 class ParsedDependency:
     """One parsed ``uses :`` entry (§7a) -- the exact fields
     ``NetlistDependency`` renders: the §7 kind keyword (``subVI``/
-    ``typedef``/``class``), the fully-qualified identity, the optional
-    ``; ./path`` nav annotation (``None`` when the line carried none), and
+    ``type-def``/``class``), the fully-qualified identity, the stored path
+    (``None`` when the line carried none), and
     (§7a, verbose-only) the ordered inline connector-pane interface a
     ``subVI`` entry may carry right under its own line -- ``()`` for a
     ``class``/``typedef`` entry, an unresolved ``subVI`` dependency, or
@@ -615,6 +604,7 @@ class ParsedDependency:
     unreadable: str | None = None
     missing: bool = False
     found: str | None = None
+    strict: bool = False
     type_specializations: tuple[TypeSpecialization, ...] = ()
 
 
@@ -662,7 +652,7 @@ class ParsedLvnet:
 # ============================================================
 
 
-class _Cursor:
+class Cursor:
     """A position into the text's ``splitlines()`` list -- shared by every
     parsing function below so nested constructs (a case frame's own body, a
     node's own terminal block) can consume exactly as many lines as they
@@ -692,7 +682,7 @@ def _indent_len(line: str) -> int:
 
 
 def _expect_kv_line(
-    cursor: _Cursor, indent: int, keyword: str, *, required: bool
+    cursor: Cursor, indent: int, keyword: str, *, required: bool
 ) -> str | None:
     """Read one ``<keyword> = <value>`` child line (a shift-register's or
     feedback-node's ``init``/``each``) at EXACTLY ``indent`` spaces, or
@@ -720,7 +710,7 @@ def _expect_kv_line(
 
 
 def _parse_terminal_line(
-    cursor: _Cursor, indent: int, *, node: bool
+    cursor: Cursor, indent: int, *, node: bool
 ) -> ParsedTerminalLine:
     """Read one ``in ``/``out`` terminal line at EXACTLY ``indent`` spaces: a
     node's (``'name'@k``, §3) or, with ``node`` false, a structure's tunnel
@@ -767,7 +757,7 @@ def _parse_terminal_line(
     )
 
 
-def _parse_terminal_block(cursor: _Cursor, indent: int) -> list[ParsedTerminalLine]:
+def _parse_terminal_block(cursor: Cursor, indent: int) -> list[ParsedTerminalLine]:
     """Read a node's own ``in ``/``out`` terminal block at EXACTLY
     ``indent`` spaces, stopping at the first line that ISN'T one (a dedent,
     or a blank line)."""
@@ -781,7 +771,7 @@ def _parse_terminal_block(cursor: _Cursor, indent: int) -> list[ParsedTerminalLi
 
 
 def _parse_tunnel_declarations(
-    cursor: _Cursor, indent: int
+    cursor: Cursor, indent: int
 ) -> tuple[ParsedTerminalLine, ...]:
     """The ``in in0 : <Type>`` / ``out out1 : <Type>`` lines a structure
     declares its tunnels with (§8), ahead of everything else in its block."""
@@ -831,7 +821,7 @@ def _split_name_handle_header(
 
 
 def _parse_node(
-    cursor: _Cursor, indent: int, kw: str, content: str, line_no: int
+    cursor: Cursor, indent: int, kw: str, content: str, line_no: int
 ) -> ParsedNode:
     rest = content[len(kw) + 1 :]
     if rest.endswith(_LVNET_BLOCK_OPEN):
@@ -1194,7 +1184,7 @@ class _RegisterBlock(NamedTuple):
 
 
 def _parse_register_block(
-    cursor: _Cursor, indent: int, keyword: str, content: str, line_no: int
+    cursor: Cursor, indent: int, keyword: str, content: str, line_no: int
 ) -> _RegisterBlock:
     """``<keyword> <net> (<settings>) :`` + its ``init`` / ``each`` lines, for a
     ``feedback-node`` (§7) or a ``shift-register`` (§8). The settings'
@@ -1224,7 +1214,7 @@ def _parse_register_block(
 
 
 def _parse_feedback(
-    cursor: _Cursor, indent: int, content: str, line_no: int
+    cursor: Cursor, indent: int, content: str, line_no: int
 ) -> ParsedFeedback:
     net, settings, init, each, declared_type = _parse_register_block(
         cursor, indent, "feedback-node", content, line_no
@@ -1236,7 +1226,7 @@ def _parse_feedback(
 
 
 def _parse_shift_register(
-    cursor: _Cursor, body_indent: int, content: str, line_no: int
+    cursor: Cursor, body_indent: int, content: str, line_no: int
 ) -> ParsedShiftRegister:
     net, settings, init, each, declared_type = _parse_register_block(
         cursor, body_indent, "shift-register", content, line_no
@@ -1248,7 +1238,7 @@ def _parse_shift_register(
 
 
 def _parse_tunnel(
-    cursor: _Cursor, body_indent: int, content: str, line_no: int
+    cursor: Cursor, body_indent: int, content: str, line_no: int
 ) -> ParsedTunnel:
     rest = content[len("tunnel ") :]
     sep_idx = rest.find(_LVNET_TYPE_SEP)
@@ -1350,7 +1340,7 @@ def _split_loop_header(
 
 
 def _parse_loop_scope(
-    cursor: _Cursor,
+    cursor: Cursor,
     indent: int,
     kind: str,
     settings: ForLoopSettings | WhileLoopSettings,
@@ -1470,7 +1460,7 @@ def _split_trailing_default(header: str) -> tuple[str, bool]:
 
 
 def _parse_case_scope(
-    cursor: _Cursor, indent: int, content: str, line_no: int, uid: str | None
+    cursor: Cursor, indent: int, content: str, line_no: int, uid: str | None
 ) -> ParsedScope:
     selector, settings = read_header_settings(
         "case",
@@ -1529,7 +1519,7 @@ def _parse_case_scope(
 
 
 def _parse_block_inputs(
-    cursor: _Cursor, frame_indent: int
+    cursor: Cursor, frame_indent: int
 ) -> tuple[tuple[ParsedTerminalLine, ...], list[ParsedDrive]]:
     """The lines that open a frame-bearing structure's block ahead of its first
     ``frame`` header: its tunnel declarations, then the drive lines of the wires
@@ -1552,7 +1542,7 @@ def _parse_block_inputs(
 
 
 def _parse_labeled_frames(
-    cursor: _Cursor,
+    cursor: Cursor,
     frame_indent: int,
     body_indent: int,
 ) -> tuple[tuple[ParsedTerminalLine, ...], list[ParsedDrive], list[ParsedFrame]]:
@@ -1598,7 +1588,7 @@ def _parse_labeled_frames(
 
 
 def _parse_sequence_scope(
-    cursor: _Cursor, indent: int, content: str, line_no: int, uid: str | None
+    cursor: Cursor, indent: int, content: str, line_no: int, uid: str | None
 ) -> ParsedScope:
     """``flat-sequence :`` / ``stacked-sequence :`` (§8) -- ``frame [i] :``
     per frame, matching ``_render_lvnet_sequence_scope`` exactly."""
@@ -1622,7 +1612,7 @@ def _parse_sequence_scope(
 
 
 def _parse_disabled_scope(
-    cursor: _Cursor, indent: int, content: str, line_no: int, uid: str | None
+    cursor: Cursor, indent: int, content: str, line_no: int, uid: str | None
 ) -> ParsedScope:
     """``diagram-disable :`` / ``conditional-disable :`` / ``type-
     specialization :`` (§8), matching ``_render_lvnet_disabled_scope``
@@ -1646,7 +1636,7 @@ def _parse_disabled_scope(
 
 
 def _parse_inplace_scope(
-    cursor: _Cursor, indent: int, content: str, line_no: int, uid: str | None
+    cursor: Cursor, indent: int, content: str, line_no: int, uid: str | None
 ) -> ParsedScope:
     """``in-place-element :`` (§8) -- a single implicit body (like a loop, via
     ``body``, NOT ``frames``), matching ``_render_lvnet_inplace_scope``
@@ -1665,7 +1655,7 @@ def _parse_inplace_scope(
 
 
 def _parse_event_scope(
-    cursor: _Cursor, indent: int, content: str, line_no: int, uid: str | None
+    cursor: Cursor, indent: int, content: str, line_no: int, uid: str | None
 ) -> ParsedScope:
     """``event-structure :`` (§8) -- ``frame "<event>" :`` per event case,
     matching ``_render_lvnet_event_scope`` exactly."""
@@ -1724,9 +1714,7 @@ def _parse_drive_line(
     sink = content[:sep]
     control = _control_sink(sink, line_no)
     if control is not None:
-        return ParsedIndicatorDrive(
-            name=control.name, source=source, uid=control.uid
-        )
+        return ParsedIndicatorDrive(name=control.name, source=source, uid=control.uid)
     if _LVNET_TERMINAL_SEP not in sink:
         raise LvnetParseError(
             f"line {line_no}: a drive line's sink is a structure's "
@@ -1753,7 +1741,7 @@ def _control_sink(text: str, line_no: int) -> ControlReference | None:
 
 
 def _parse_one_item_or_drive(
-    cursor: _Cursor, indent: int, content: str, line_no: int
+    cursor: Cursor, indent: int, content: str, line_no: int
 ) -> ParsedBodyItem | ParsedDrive:
     drive = _parse_drive_line(content, line_no)
     if drive is not None:
@@ -1803,7 +1791,7 @@ def _parse_one_item_or_drive(
     raise LvnetParseError(f"line {line_no}: unrecognized body line: {content!r}")
 
 
-def _should_stop(cursor: _Cursor, indent: int, stop_prefixes: tuple[str, ...]) -> bool:
+def _should_stop(cursor: Cursor, indent: int, stop_prefixes: tuple[str, ...]) -> bool:
     line = cursor.peek()
     if line is None or line.strip() == "":
         return True
@@ -1820,7 +1808,7 @@ def _should_stop(cursor: _Cursor, indent: int, stop_prefixes: tuple[str, ...]) -
 
 
 def _parse_items(
-    cursor: _Cursor, indent: int, stop_prefixes: tuple[str, ...] = ()
+    cursor: Cursor, indent: int, stop_prefixes: tuple[str, ...] = ()
 ) -> tuple[list[ParsedBodyItem], list[ParsedDrive]]:
     """Parse a run of sibling body items (+ any bare drive lines interleaved
     among them, §8's per-frame case-output drives) at EXACTLY ``indent``
@@ -1852,7 +1840,7 @@ _USES_INTERFACE_INDENT = 6
 
 
 def _parse_dependency_interface(
-    cursor: _Cursor, indent: int
+    cursor: Cursor, indent: int
 ) -> tuple[tuple[FrontPanelLine, ...], tuple[TypeSpecialization, ...]]:
     """Read a ``subvi`` ``uses :`` entry's inline connector-pane interface (lvnet
     §7a, verbose-only), immediately following that entry's own line, at EXACTLY
@@ -1885,20 +1873,17 @@ def _parse_dependency_interface(
     return tuple(terminals), tuple(specializations)
 
 
-def _parse_uses_block(cursor: _Cursor) -> tuple[ParsedDependency, ...]:
-    """Parse the OPTIONAL ``uses :`` dependency manifest (§7a) --
-    immediately after the ``vi <name> :`` header, before the boundary block.
-    Absent entirely (``()``) when the next line isn't exactly the ``uses :``
-    header -- ``render_lvnet`` omits the section when the VI has no
-    dependencies, rather than emit an empty header, so its absence is never
-    itself an error.
+def parse_uses_block(cursor: Cursor) -> tuple[ParsedDependency, ...]:
+    """Parse the OPTIONAL ``uses :`` dependency manifest (§7a), immediately after
+    the ``vi <name> :`` header, before the boundary block. Absent entirely (``()``)
+    when the next line isn't exactly the ``uses :`` header: ``render_lvnet`` leaves
+    the section out when there are no dependencies, so its absence is never an
+    error.
 
-    Once inside a confirmed ``uses :`` block, every entry line is expected at
-    EXACTLY 4-space indent (one level deeper than the header's 2 spaces) --
-    the boundary block's own ``in ``/``out`` lines are always 2-space (never
-    4-space), so indent alone unambiguously ends this block with no blank-line
-    separator needed (matching ``render_lvnet``'s own header-to-boundary
-    style, which has none either).
+    Once inside a confirmed ``uses :`` block, every entry line is at EXACTLY
+    4-space indent (one level deeper than the header's 2 spaces); the boundary
+    block's own ``in ``/``out`` lines are 2-space, so indent alone ends this block.
+    Each entry is read by ``read_uses_entry``.
     """
     if cursor.peek() != _USES_HEADER_LINE:
         return ()
@@ -1908,61 +1893,24 @@ def _parse_uses_block(cursor: _Cursor) -> tuple[ParsedDependency, ...]:
         line = cursor.peek()
         if line is None or _indent_len(line) != 4:
             break
-        line_no = cursor.line_no
+        where = f"line {cursor.line_no}"
         cursor.take()
-        m = _USES_ENTRY_RE.match(line)
-        if m is None:
-            raise LvnetParseError(
-                f"line {line_no}: expected a 'uses :' dependency entry, got {line!r}"
-            )
-        kind, rest = m.group(1), m.group(2)
-        if kind not in _USES_KIND_WORDS:
-            raise LvnetParseError(
-                f"line {line_no}: unrecognized 'uses :' kind {kind!r} "
-                f"(expected one of {sorted(_USES_KIND_WORDS)}): {line!r}"
-            )
-        unreadable_prefix = f'({_LVNET_UNREADABLE_MARK} "'
-        if kind == DependencyKind.ASSEMBLY.lvnet_word and rest.startswith(
-            unreadable_prefix
-        ):
-            start = len(unreadable_prefix) - 1
-            end = scan_quoted_literal(rest, start)
-            if rest[end:] != ")":
-                raise LvnetParseError(
-                    f"line {line_no}: expected '(unreadable \"<reason>\")': {line!r}"
-                )
-            entries.append(
-                ParsedDependency(
-                    kind=kind,
-                    qualified="",
-                    unreadable=unescape_lvnet_string(rest[start:end]),
-                )
-            )
-            continue
-        rest, missing, found = _split_dependency_marks(rest)
-        sep_idx = rest.find(_LVNET_DEP_PATH_SEP)
-        if sep_idx == -1:
-            qualified, path = rest.strip(), None
-        else:
-            qualified, path = (
-                rest[:sep_idx].rstrip(),
-                rest[sep_idx + len(_LVNET_DEP_PATH_SEP) :],
-            )
-        if not qualified:
-            raise LvnetParseError(
-                f"line {line_no}: empty qualified identity in 'uses :' entry: {line!r}"
-            )
-        interface, specializations = _parse_dependency_interface(
-            cursor, _USES_INTERFACE_INDENT
+        entry = read_uses_entry(line[4:], where)
+        interface, specializations = (
+            ((), ())
+            if entry.unreadable is not None
+            else _parse_dependency_interface(cursor, _USES_INTERFACE_INDENT)
         )
         entries.append(
             ParsedDependency(
-                kind=kind,
-                qualified=qualified,
-                path=path,
+                kind=entry.kind.lvnet_word,
+                qualified=entry.qualified,
+                path=entry.path,
                 interface=interface,
-                missing=missing,
-                found=found,
+                unreadable=entry.unreadable,
+                missing=entry.missing,
+                found=entry.found,
+                strict=entry.strict,
                 type_specializations=specializations,
             )
         )
@@ -1971,23 +1919,6 @@ def _parse_uses_block(cursor: _Cursor) -> tuple[ParsedDependency, ...]:
             "'uses :' header present but the block has no dependency entries"
         )
     return tuple(entries)
-
-
-_DEP_FOUND_RE = re.compile(re.escape(_LVNET_DEP_FOUND_OPEN) + r"(.+)\)$")
-
-
-def _split_dependency_marks(rest: str) -> tuple[str, bool, str | None]:
-    """``rest`` of a ``uses :`` entry without its verbose-only ending, and what
-    the ending said: ``(missing)`` and ``(found <path>)``. A mark is only read at
-    the END of the line, so a file name holding parentheses is left whole."""
-    found = None
-    m = _DEP_FOUND_RE.search(rest)
-    if m is not None:
-        found, rest = m.group(1), rest[: m.start()]
-    missing = rest.endswith(_LVNET_DEP_MISSING)
-    if missing:
-        rest = rest[: -len(_LVNET_DEP_MISSING)]
-    return rest, missing, found
 
 
 def _parse_boundary_terminal_line(
@@ -2011,7 +1942,7 @@ def _parse_boundary_terminal_line(
 
 
 def _parse_front_panel_block(
-    cursor: _Cursor,
+    cursor: Cursor,
 ) -> tuple[int | None, list[ParsedBoundaryTerminal]]:
     """Parse the OPTIONAL Phase 2 ``front-panel :`` section (the VI's own
     connector pane): the ``pattern : <conId>`` line (OPTIONAL -- omitted by
@@ -2059,7 +1990,7 @@ def _parse_front_panel_block(
 
 
 def _parse_block_diagram_block(
-    cursor: _Cursor,
+    cursor: Cursor,
 ) -> tuple[list[ParsedBodyItem], list[ParsedDrive]]:
     """Parse the Phase 2 ``block-diagram :`` section (ALWAYS present,
     unlike ``front-panel :``/``uses :``/``types :`` -- every VI has a
@@ -2084,7 +2015,7 @@ def _parse_block_diagram_block(
     return _parse_items(cursor, content_indent)
 
 
-def _parse_types_block(cursor: _Cursor) -> dict[str, ParsedTypeDef]:
+def parse_types_block(cursor: Cursor) -> dict[str, ParsedTypeDef]:
     """Parse the OPTIONAL ``types :`` section (spec §10.2), at the very end of the
     document. Absent entirely (``{}``) when the next line isn't exactly the
     ``types :`` header -- the section is left out when the VI has no named
@@ -2155,11 +2086,11 @@ def parse_lvnet(text: str) -> ParsedLvnet:
         )
     vi_name = header_match.group(1)
 
-    cursor = _Cursor([settings_after_value(line) for line in lines], pos=1)
-    uses = _parse_uses_block(cursor)
+    cursor = Cursor([settings_after_value(line) for line in lines], pos=1)
+    uses = parse_uses_block(cursor)
     pattern_id, boundary = _parse_front_panel_block(cursor)
     body_items, structure_drives = _parse_block_diagram_block(cursor)
-    type_defs = _parse_types_block(cursor)
+    type_defs = parse_types_block(cursor)
     if structure_drives:
         raise LvnetParseError(
             f"the diagram drives {structure_drives[0].net!r}, which is a "

@@ -554,6 +554,10 @@ class LVType:
     # dimension of variable size, the fixed size otherwise. None for every other
     # type, and for an array whose file stores no dimension.
     dimension_sizes: tuple[int | None, ...] | None = None
+    # The cluster a new element of an array of clusters holds when it differs
+    # from the cluster's own default (the array control's template, a control
+    # file's own); None for every other type.
+    element_default: object = None
     typedef_path: str | None = None
     typedef_name: str | None = None
     # The typedef's ``.ctl`` file name and the class's ``.lvclass`` file name,

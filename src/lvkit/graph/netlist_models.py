@@ -1076,8 +1076,9 @@ class DependencyKind(StrEnum):
     @property
     def lvnet_word(self) -> str:
         """The word a ``uses :`` line writes: the keyword of the node kind that
-        calls such a file for a subVI, else the value."""
-        return "subvi" if self is DependencyKind.SUBVI else self.value
+        calls such a file for a subVI, NI's "Type Def." for a typedef, else the
+        value."""
+        return _LVNET_WORD_OF_KIND.get(self, self.value)
 
     @classmethod
     def from_lvnet_word(cls, word: str) -> DependencyKind:
@@ -1095,6 +1096,21 @@ class DependencyKind(StrEnum):
         except KeyError:
             raise ValueError(f"a {node_type.value} is not a dependency kind") from None
 
+    @property
+    def node_type(self) -> NodeType:
+        """The dependency-graph node type of a file of this kind: the inverse of
+        ``for_node_type``. ValueError for a kind that names no such file of its own
+        (a Global VI, a library, an assembly)."""
+        for node_type, kind in _DEPENDENCY_KIND_OF_NODE_TYPE.items():
+            if kind is self:
+                return node_type
+        raise ValueError(f"a {self.lvnet_word} entry names no file of its own")
+
+
+_LVNET_WORD_OF_KIND = {
+    DependencyKind.SUBVI: "subvi",
+    DependencyKind.TYPEDEF: "type-def",
+}
 
 _DEPENDENCY_KIND_OF_NODE_TYPE = {
     NodeType.VI: DependencyKind.SUBVI,
@@ -1150,10 +1166,12 @@ class NetlistDependency:
     interface: list[ConnectorPaneTerminal] = field(default_factory=list)
     # Why a link record could not be read (``assembly`` only): the entry then
     # names no assembly (``qualified`` is empty) and lvnet spells it
-    # ``assembly (unreadable "<reason>")``.
+    # ``assembly ?(reason="<reason>")``.
     unreadable: str | None = None
     missing: bool = False
     found: str | None = None
+    # The file is a strict type definition (``status=strict-type-def``, §7a).
+    strict: bool = False
     # The frames the copy of a malleable VI this entry is the pane of runs (one
     # per Type Specialization Structure, in document order); verbose lvnet and JSON
     # show them. Empty for any other dependency.

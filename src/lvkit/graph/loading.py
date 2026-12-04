@@ -115,6 +115,7 @@ from .recorded_paths import (
 )
 from .retie_types import retie_unresolved_types
 from .type_records import NamedRecord, TypeRecords, type_names
+from .typedef_defaults import control_file_type
 
 logger = logging.getLogger(__name__)
 
@@ -2156,11 +2157,18 @@ class LoadingMixin:
                 else [],
                 ctl_path.name,
             )
+            controls = front_panel.controls if front_panel is not None else []
+            saved = None
+            if controls:
+                # The file is the control: its type carries a ring's items and an
+                # array's template, and its saved default is typed by that type.
+                root, saved = control_file_type(root, controls[0])
             self._dep_graph.add_node(
                 ctl_key,
                 node_type=NodeType.TYPEDEF,
                 fields=root.fields,
                 root_type=root,
+                saved_default=saved,
                 front_panel=front_panel,
             )
             self._register_dep_node(ctl_key, ctl_path_r, ctl_path.name, qname)

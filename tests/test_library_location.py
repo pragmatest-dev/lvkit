@@ -149,7 +149,7 @@ def test_a_ctl_uses_line_and_types_footnote_show_library_paths() -> None:
         used_by=(),
     )
     lines = render_lvnet_typedef(info).splitlines()
-    assert lines[2].split() == ["typedef", "Dir.ctl", ";", "<vilib>/Utility/Dir.ctl"]
+    assert lines[2] == "    type-def 'Dir.ctl' (path=\"<vilib>/Utility/Dir.ctl\")"
     footnote: list[str] = []
     render_lvnet_named_types(
         {

@@ -68,6 +68,7 @@ from .models import (
     SequenceLocalLink,
     SequenceNode,
     SharedVariableNode,
+    TypedefStatus,
     VIContext,
     VINode,
     WireEnd,
@@ -2502,6 +2503,7 @@ def _build_dependency_manifest(
                 path=stored.stored,
                 missing=stored.missing,
                 found=stored.found,
+                strict=graph.typedef_status(key) is TypedefStatus.STRICT_TYPEDEF,
                 interface=_dependency_interface(graph, kind, pane),
                 type_specializations=copy_type_specializations(graph, pane)
                 if pane != key

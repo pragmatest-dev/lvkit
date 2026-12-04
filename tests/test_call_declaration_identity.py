@@ -86,9 +86,10 @@ def test_text_views_declare_the_library_call_not_the_caller() -> None:
         for ln in lvnet.splitlines()
         if ln.startswith("    subvi") and "#" not in ln
     ]
-    assert [" ".join(u.split()) for u in uses] == [
-        "subvi NI Measurement Plug-In SDK.lvlib:Post-Build Action.vi ; "
-        "<vilib>/Plug-In SDKs/Measurements/Build Assets/Post-Build Action.vi"
+    assert uses == [
+        "subvi 'NI Measurement Plug-In SDK.lvlib:Post-Build Action.vi' "
+        '(path="<vilib>/Plug-In SDKs/Measurements/Build Assets/'
+        'Post-Build Action.vi")'
     ]
     described = describe_vi(graph, key)
     assert "NI Measurement Plug-In SDK.lvlib:Post-Build Action.vi" in described
@@ -128,15 +129,14 @@ def test_absent_class_declared_by_its_stored_machine_path() -> None:
         / "measurement-plugin-labview/Source/Generator"
         / "Measurement Plug-In Template/Measurement"
     )
-    graph, key = load_corpus_vi(
-        template / "Build Assets" / "Post-Build Action.vi")
+    graph, key = load_corpus_vi(template / "Build Assets" / "Post-Build Action.vi")
     lvnet = render_lvnet(build_netlist_from_graph(graph, key), display_name="X")
     sdk_class = "NI Measurement Plug-In SDK.lvlib:Measurement Plugin Service.lvclass"
     stored = (
         "C:/Program Files/National Instruments/LabVIEW 2024/vi.lib/Plug-In SDKs/"
         "Measurements/Measurement Plugin Service/Measurement Plugin Service.lvclass"
     )
-    assert f"    class {sdk_class} ; {stored}\n" in lvnet
+    assert f"    class '{sdk_class}' (path=\"{stored}\")\n" in lvnet
     as_json = netlist_to_dict(build_netlist_from_graph(graph, key), verbose=True)
     assert sdk_class in {d["qualified"] for d in as_json["dependencies"]}
 
@@ -160,12 +160,12 @@ def test_method_kept_in_a_class_subfolder_is_declared_once_by_its_file() -> None
         )
     ]
     (call,) = [
-        n
-        for n in graph.iter_nodes(key)
-        if isinstance(n, VINode) and n.id != n.vi_path
+        n for n in graph.iter_nodes(key) if isinstance(n, VINode) and n.id != n.vi_path
     ]
     assert call.callee_key is not None
     assert Path(call.callee_key).exists()
-    assert Path(call.callee_key).as_posix().endswith(
-        "/MeasurementService/Server API/Destroy.vi"
+    assert (
+        Path(call.callee_key)
+        .as_posix()
+        .endswith("/MeasurementService/Server API/Destroy.vi")
     )
