@@ -75,6 +75,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Sequence
+from dataclasses import replace
 
 from ..models import (
     DisableStructureKind,
@@ -93,7 +94,9 @@ from .lvnet_grammar import (
 )
 from .lvnet_handles import (
     control_reference_text,
+    feedback_handle_text,
     read_constant_handle,
+    read_structure_handle,
     require_name_handle,
 )
 from .lvnet_parse import (
@@ -307,12 +310,9 @@ def _index_handles(
                 label_visible=_label_is_shown(item),
             )
         elif isinstance(item, ParsedFeedback):
-            # Its handle is its own `fbK` net; the text writes no uid for it.
-            registry[item.net] = HandleTarget(
-                name=item.net,
-                uid=f"fb_{item.net}",
-                is_constant=False,
-                is_feedback=True,
+            handle = feedback_handle_text(item.uid)
+            registry[handle] = HandleTarget(
+                name=handle, uid=item.uid, is_constant=False, is_feedback=True
             )
         elif isinstance(item, ParsedScope):
             if item.kind == "case" or item.kind in _FRAME_ONLY_SCOPE_KINDS:
@@ -462,7 +462,10 @@ def _written_lines(
     kind = _REVERSE_INSTANCE_KEYWORDS.get(item.kind)
     row = kind is not None and is_row_kind(kind)
     written = written_terminals(
-        [(t.direction, TerminalToken(t.name, t.path, t.index)) for t in item.terminals],
+        [
+            (t.direction, TerminalToken(t.name, t.path, t.index), t.hidden)
+            for t in item.terminals
+        ],
         row=row,
     )
     return list(zip(item.terminals, written, strict=True))
@@ -520,6 +523,9 @@ def _reconstruct_instance(
             elif t.default is not None:
                 net = None
                 default = unwired_default(t.default, lv_type)
+            elif t.hidden:
+                net = None
+                default = None
             else:
                 raise LvnetReconstructError(
                     f"input terminal {t.name!r} on {item.handle!r} has "
@@ -537,6 +543,7 @@ def _reconstruct_instance(
                     index=written.index,
                     path=t.path,
                     element=written.element,
+                    hidden=t.hidden,
                 )
             )
         else:
@@ -547,7 +554,9 @@ def _reconstruct_instance(
                 path=t.path,
                 element=written.element,
             )
-            outputs.append(NetlistOutput(net=ref, type=t.type, lv_type=lv_type))
+            outputs.append(
+                NetlistOutput(net=ref, type=t.type, lv_type=lv_type, hidden=t.hidden)
+            )
 
     return NetlistInstance(
         uid=target.uid,
@@ -604,20 +613,30 @@ def _reconstruct_feedback(
     held = types.read(item.type) if item.type is not None else None
     init = (
         _uninitialized_register(held)
-        if item.init is None
+        if item.init == _LVNET_UNWIRED_KEYWORD
         else require_netref(parse_source_token(item.init, registry, held))
     )
     recur = (
-        require_netref(parse_source_token(item.each, registry, held))
-        if item.each is not None
+        require_netref(parse_source_token(item.next, registry, held))
+        if item.next is not None
         else None
     )
+    settings = item.settings
+    initializer_on: str | None = None
+    if settings.initializer_on is not None:
+        initializer_on = read_structure_handle(str(settings.initializer_on))
+        if initializer_on is None:
+            raise LvnetReconstructError(
+                f"initializer-on={settings.initializer_on} is not a loop handle"
+            )
+        settings = replace(settings, initializer_on=None)
     return NetlistFeedback(
-        uid=registry[item.net].uid,
-        net=item.net,
+        uid=item.uid,
         init=init,
         recur=recur,
-        settings=item.settings,
+        settings=settings,
+        lv_type=held,
+        initializer_on=initializer_on,
     )
 
 

@@ -176,15 +176,14 @@ def test_instance_and_scope_are_kind_tagged_and_nested():
 
 def test_feedback_item_is_kind_tagged_with_shift_register_shape():
     """A Feedback Node body item is discriminated by ``kind="feedback"`` and
-    carries the net name, the delay, and -- like a shift register -- its
+    carries the text of a wire from it, the delay, and -- like a shift register -- its
     ``initial_value`` (a merge source that may be a type default) and
     ``next_value`` (a NetRef or null)."""
     fb = NetlistFeedback(
         uid="3719",
-        net="fb0",
         init=DefaultValue(value="0.0", type_descriptor="DBL", lv_type=_DBL),
         recur=_ref("now", "0"),
-        settings=FeedbackSettings(delay=1, initialized=False),
+        settings=FeedbackSettings(delay=1),
     )
     module = NetlistModule(
         vi_name="m.vi", inputs=[], outputs=[], body=[fb, _producer("now", "now")]
@@ -194,8 +193,8 @@ def test_feedback_item_is_kind_tagged_with_shift_register_shape():
     assert [item["kind"] for item in d["body"]] == ["feedback", "instance"]
     item = d["body"][0]
     assert item["uid"] == "3719"
-    assert item["net"] == "fb0"
-    assert item["settings"] == {"delay": 1, "initialized": False}
+    assert item["net"] == "feedback-node#3719::value"
+    assert item["settings"] == {"delay": 1, "initializer-on": None}
     # The initial value is a type-default merge source (never a fabricated wire).
     assert item["initial_value"] == {
         "kind": "default",
@@ -207,7 +206,6 @@ def test_feedback_item_is_kind_tagged_with_shift_register_shape():
     # A never-written Feedback Node's next value serializes as null, not omitted.
     fb2 = NetlistFeedback(
         uid="9",
-        net="fb1",
         init=_control("seed"),
         recur=None,
         settings=FeedbackSettings(delay=None),
@@ -216,7 +214,7 @@ def test_feedback_item_is_kind_tagged_with_shift_register_shape():
         NetlistModule(vi_name="m.vi", inputs=[], outputs=[], body=[fb2])
     )
     assert d2["body"][0]["next_value"] is None
-    assert d2["body"][0]["settings"] == {"delay": None, "initialized": True}
+    assert d2["body"][0]["settings"] == {"delay": None, "initializer-on": None}
 
 
 def test_case_scope_outputs_carries_output_tunnel_shape():

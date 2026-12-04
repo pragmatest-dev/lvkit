@@ -86,18 +86,18 @@ class WrittenTerminal:
 
 
 def written_terminals(
-    lines: Sequence[tuple[str, TerminalToken]], *, row: bool
+    lines: Sequence[tuple[str, TerminalToken, bool]], *, row: bool
 ) -> list[WrittenTerminal]:
-    """Each line's index and element flag, from its ``(direction, token)`` in text
-    order: the inverse of ``plan_terminals``. A line without ``@k`` has the
-    previous line's index plus one; an ``@k`` that no empty name, repeat or gap
-    explains is an element's, unless the node's terminals are all rows."""
+    """Each line's index and element flag, from its ``(direction, token, hidden)``
+    in text order: the inverse of ``plan_terminals``. A line without ``@k`` has the
+    index of the previous line written plus one; an ``@k`` that no empty name,
+    repeat or gap explains is an element's, unless the node's terminals are all rows."""
     counts = Counter(
-        (direction, terminal_names(t.name, t.path)) for direction, t in lines
+        (direction, terminal_names(t.name, t.path)) for direction, t, _ in lines
     )
     result: list[WrittenTerminal] = []
     previous = -1
-    for direction, token in lines:
+    for direction, token, _ in lines:
         index = previous + 1 if token.index is None else token.index
         explained = needs_index(
             names=terminal_names(token.name, token.path),

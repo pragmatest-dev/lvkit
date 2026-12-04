@@ -41,6 +41,7 @@ from lvkit.graph.netlist_models import (
     FeedbackSettings,
     ForLoopSettings,
     FunctionSettings,
+    HandleText,
     LoopCondition,
     MuMerge,
     NodeSettings,
@@ -105,8 +106,8 @@ _SETTING_CASES: list[tuple[str, NodeSettings, str]] = [
     ("feedback-node", FeedbackSettings(delay=None), " (delay=?)"),
     (
         "feedback-node",
-        FeedbackSettings(delay=1, initialized=False),
-        " (delay=1, initialized=False)",
+        FeedbackSettings(delay=1, initializer_on=HandleText("loop_7")),
+        " (delay=1, initializer-on=loop_7)",
     ),
     ("shift-register", ShiftRegisterSettings(), ""),
     (
@@ -161,8 +162,8 @@ def test_a_kind_with_a_setting_that_has_no_default_has_no_absent_settings() -> N
         ("for-loop", "(parallel=yes)", "'parallel' cannot be 'yes'"),
         ("for-loop", "(parallel-instances=many)", "cannot be 'many'"),
         ("for-loop", "(parallel-instances=?)", "cannot be '?'"),
-        ("feedback-node", "(delay=1, initialized=1)", "'initialized' cannot be '1'"),
-        ("feedback-node", "(initialized=False)", "a required setting is missing"),
+        ("feedback-node", "(delay=many)", "'delay' cannot be 'many'"),
+        ("feedback-node", "(initializer-on=loop_7)", "a required setting is missing"),
         ("shared-variable", "(path=x)", "'path' cannot be 'x'"),
         ("case", "(case-insensitive=maybe)", "cannot be 'maybe'"),
     ],
@@ -407,11 +408,10 @@ def test_case_insensitive_round_trips(insensitive: bool) -> None:
 @pytest.mark.parametrize(
     ("delay", "initialized", "header"),
     [
-        (1, True, "feedback-node fb0 (delay=1) :"),
-        (3, True, "feedback-node fb0 (delay=3) :"),
-        (None, True, "feedback-node fb0 (delay=?) :"),
-        (1, False, "feedback-node fb0 : DBL (delay=1, initialized=False) :"),
-        (None, False, "feedback-node fb0 : DBL (delay=?, initialized=False) :"),
+        (1, True, "feedback-node#12 : DBL (delay=1)"),
+        (3, True, "feedback-node#12 : DBL (delay=3)"),
+        (None, True, "feedback-node#12 : DBL (delay=?)"),
+        (1, False, "feedback-node#12 : DBL (delay=1)"),
     ],
 )
 def test_feedback_node_settings_round_trip(
@@ -419,30 +419,19 @@ def test_feedback_node_settings_round_trip(
 ) -> None:
     feedback = NetlistFeedback(
         uid="12",
-        net="fb0",
         init=_control_ref("seed") if initialized else DefaultValue("0.0", "DBL", _DBL),
         recur=_control_ref("x"),
-        settings=FeedbackSettings(delay=delay, initialized=initialized),
+        settings=FeedbackSettings(delay=delay),
+        lv_type=_DBL,
     )
     module = _module(["seed", "x"], [feedback])
     text, rebuilt = _round_trip(module)
     assert header in text
-    assert ("init = front-panel::'seed'" in text) is initialized
-    assert rebuilt.body[0].settings == FeedbackSettings(delay, initialized)  # type: ignore[union-attr]
+    assert ("feedback-node#12::init = front-panel::'seed'" in text) is initialized
+    assert ("feedback-node#12::init unwired" in text) is not initialized
+    assert rebuilt.body[0].settings == FeedbackSettings(delay)  # type: ignore[union-attr]
     _assert_graph_identity(module, rebuilt, "synthetic")
 
-
-def test_a_feedback_node_whose_initializer_disagrees_with_its_setting_is_refused() -> (
-    None
-):
-    with pytest.raises(ValueError, match="initialized exactly when"):
-        NetlistFeedback(
-            uid="12",
-            net="fb0",
-            init=DefaultValue("0.0", "DBL"),
-            recur=None,
-            settings=FeedbackSettings(delay=1, initialized=True),
-        )
 
 
 @pytest.mark.parametrize("initialized", [True, False])
@@ -517,6 +506,7 @@ def test_shared_variable_path_and_unreadable_mark_round_trip(
     _assert_graph_identity(module, rebuilt, "synthetic")
 
 
+
 # ---------------------------------------------------------------------------
 # The views that are not text
 # ---------------------------------------------------------------------------
@@ -525,7 +515,6 @@ def test_shared_variable_path_and_unreadable_mark_round_trip(
 def test_json_carries_every_setting_by_its_lvnet_name() -> None:
     feedback = NetlistFeedback(
         uid="12",
-        net="fb0",
         init=_control_ref("seed"),
         recur=None,
         settings=FeedbackSettings(delay=2),
@@ -548,7 +537,7 @@ def test_json_carries_every_setting_by_its_lvnet_name() -> None:
         {"mode": "xor"},
         {},
         {"path": "p"},
-        {"delay": 2, "initialized": True},
+        {"delay": 2, "initializer-on": None},
         {"stop": None, "parallel": True, "parallel-instances": 4},
     ]
     assert settings_to_json(None) == {}

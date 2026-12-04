@@ -32,6 +32,7 @@ from .netlist_models import (
     ConnectorPaneTerminal,
     DefaultValue,
     EtaMerge,
+    FeedbackRef,
     FrameOutputDrive,
     GammaCase,
     GammaMerge,
@@ -62,6 +63,7 @@ from .netlist_value import default_value_text
 from .netref_text import (
     NetNames,
     binding_terminal_name,
+    feedback_ref_text,
     net_names,
     ref_bare,
     ref_node,
@@ -256,18 +258,18 @@ def _property_access_to_dict(
 
 def _feedback_to_dict(fb: NetlistFeedback, names: NetNames) -> dict[str, Any]:
     """A standalone Feedback Node body item -- the JSON counterpart of
-    ``render_lvnet``'s ``feedback-node <handle> (delay=<N>) :`` text
-    (see ``_render_lvnet_feedback``). ``net``
-    leads (matching ``_gamma_to_dict``/``_mu_to_dict``/``_eta_to_dict``'s key
-    order -- a Feedback Node IS a standalone mu merge, see ``NetlistFeedback``'s
-    docstring), then the ``kind`` discriminator (here always ``"feedback"``,
+    ``render_lvnet``'s ``feedback-node#<uid>`` lines (see
+    ``_render_lvnet_feedback``). ``net`` leads (matching ``_gamma_to_dict`` /
+    ``_mu_to_dict`` / ``_eta_to_dict``'s key order): the text of a wire from the
+    node, then the ``kind`` discriminator (here always ``"feedback"``,
     distinguishing this from the ``instance``/``scope`` body-item kinds
     ``_item_to_dict`` also tags)."""
     return {
-        "net": fb.net,
+        "net": feedback_ref_text(FeedbackRef(fb.uid)),
         "kind": "feedback",
         "uid": fb.uid,
         "settings": settings_to_json(fb.settings),
+        "initializer_on": fb.initializer_on,
         "initial_value": _merge_source_to_dict(fb.init, names),
         "next_value": (
             _netref_to_dict(fb.recur, names) if fb.recur is not None else None

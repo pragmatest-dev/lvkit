@@ -365,7 +365,6 @@ class _GraphBuildCtx:
 
     occurrence_by_uid: dict[str, int]
     const_by_id: dict[str, Constant]
-    feedback_id_by_uid: dict[str, int]
     # The front-panel terminals that sit inside a structure; filled once the
     # boundary terminals are built (see ``FrontPanelPlacements``).
     placements: FrontPanelPlacements
@@ -866,7 +865,7 @@ def _border_terminal_gn(
     border: StructureBorder, owner: AnyGraphNode, term: Terminal
 ) -> StructureTerminal | FeedbackRef:
     """The reference to a structure-border value (a Feedback Node is named by its own
-    uid; its ``fb<k>`` text comes from its ``NetlistFeedback``)."""
+    uid)."""
     uid = uid_of(owner.id)
     match border:
         case StructureBorder.CASE_OUTPUT_TUNNEL:
@@ -1205,14 +1204,20 @@ def _build_instance_gn(
             name=_terminal_display_name(t) or None,
             type=t.type_descriptor() or "?",
             net=(net := _input_ref_gn(graph, ctx, vi_name, build_ctx, t)),
-            default=None if net is not None else instance_default(graph, node, t, name),
+            default=(
+                None
+                if net is not None or t.hidden
+                else instance_default(graph, node, t, name)
+            ),
             inverted=t.inverted,
             required=net is None
+            and not t.hidden
             and requirement_state(t, "input") == WiringRequirement.REQUIRED,
             lv_type=t.lv_type,
             index=t.index,
             path=t.field_path,
             element=t.nmux_role == "list",
+            hidden=t.hidden,
         )
         for t in terminals
         if t.direction == "input"
@@ -1223,6 +1228,7 @@ def _build_instance_gn(
             type=t.type_descriptor() or "?",
             lv_type=t.lv_type,
             read=bool(graph.outgoing_edges(t.id)),
+            hidden=t.hidden,
         )
         for t in terminals
         if t.direction == "output"
@@ -1301,7 +1307,6 @@ def _build_feedback_gn(
     fb = graph.get_feedback_info(node.id)
     assert fb is not None
     _, partner_uid, delay = fb
-    k = build_ctx.feedback_id_by_uid[uid_of(node.id)]
 
     init_term = next((t for t in node.terminals if t.direction == "input"), None)
     out_term = next((t for t in node.terminals if t.direction == "output"), None)
@@ -1309,6 +1314,9 @@ def _build_feedback_gn(
     # face, not to the node.
     border = graph.get_feedback_init_tunnel(node.id)
     init_id = border[0] if border is not None else None
+    initializer_on = (
+        uid_of(graph.terminal_node_id(border[0])) if border is not None else None
+    )
     if init_term is not None:
         init_id = init_term.id
     init = _resolve_or_default_gn(
@@ -1324,12 +1332,11 @@ def _build_feedback_gn(
 
     return NetlistFeedback(
         uid=uid_of(node.id),
-        net=f"fb{k}",
         init=init,
         recur=recur,
-        settings=FeedbackSettings(
-            delay=delay, initialized=not isinstance(init, DefaultValue)
-        ),
+        settings=FeedbackSettings(delay=delay),
+        lv_type=out_term.lv_type if out_term is not None else None,
+        initializer_on=initializer_on,
     )
 
 
@@ -1487,21 +1494,6 @@ def _assign_occurrences_gn(
             running[name] = running.get(name, 0) + 1
             occurrence_by_uid[uid_of(node.id)] = running[name]
     return occurrence_by_uid
-
-
-def _assign_sequential_ids_gn(
-    flat: list[AnyGraphNode],
-    predicate: Callable[[AnyGraphNode], bool],
-) -> dict[str, int]:
-    """A 0-based sequential id per node matching ``predicate``, in flat
-    source order."""
-    ids: dict[str, int] = {}
-    next_id = 0
-    for node in flat:
-        if predicate(node):
-            ids[uid_of(node.id)] = next_id
-            next_id += 1
-    return ids
 
 
 def _build_constant_gn(node: ConstantNode) -> NetlistConstant:
@@ -2533,14 +2525,6 @@ def build_netlist_from_graph(graph: InMemoryVIGraph, vi_name: str) -> NetlistMod
     build_ctx = _GraphBuildCtx(
         occurrence_by_uid=_assign_occurrences_gn(graph, flat),
         const_by_id={c.id: c for c in ctx.constants},
-        feedback_id_by_uid=_assign_sequential_ids_gn(
-            flat,
-            lambda n: (
-                isinstance(n, GraphPrimitiveNode)
-                and (fb := graph.get_feedback_info(n.id)) is not None
-                and fb[0]
-            ),
-        ),
         placements=FrontPanelPlacements(),
     )
 

@@ -418,10 +418,9 @@ def _assert_no_invented_open_syntax(text: str) -> dict[str, int]:
     - ``property-node``/``invoke-node`` are now fully designed: their header
       carries `` : <more-specific-type>`` (the object class [+ method]) and is
       never immediately followed by a TODO.
-    - ``feedback-node`` is fully designed too, but is a state REGISTER, so it
-      has NO more-specific-type: its header is
-      ``feedback-node <handle> (delay=<N>) :`` (the trailing ``:`` opens
-      its ``init``/``each`` block), and is never followed by a TODO.
+    - ``feedback-node`` is fully designed too: its header is
+      ``feedback-node#<uid> : <type> (delay=<N>)`` and its ``::init`` wire line
+      follows, never a TODO.
     - ``formula-node``/``expression-node`` are fully designed too: their
       header's component is the formula text as one quoted literal (or absent),
       never followed by a TODO.
@@ -458,7 +457,11 @@ def _assert_no_invented_open_syntax(text: str) -> dict[str, int]:
             continue
 
         for kw in _FULLY_DESIGNED_KEYWORDS:
-            if stripped.startswith(kw + " "):
+            if stripped.startswith(kw + " ") or (
+                kw == "feedback-node"
+                and stripped.startswith("feedback-node#")
+                and "::" not in stripped.split(" ")[0]
+            ):
                 counts[kw] += 1
                 assert i + 1 < len(lines), f"{kw!r} header has no following line"
                 next_line = lines[i + 1].strip()
@@ -467,21 +470,11 @@ def _assert_no_invented_open_syntax(text: str) -> dict[str, int]:
                     f"TODO, got {next_line!r}"
                 )
                 if kw == "feedback-node":
-                    # a state register: NO more-specific-type; the trailing
-                    # `:` opens its init/each block (md §7).
-                    assert stripped.endswith(":"), (
-                        f"feedback-node header must open a block: {stripped!r}"
+                    # its init wire line follows the header (md §7).
+                    assert next_line.startswith(stripped.split(" ")[0] + "::init"), (
+                        f"feedback-node must be followed by its init wire, "
+                        f"got {next_line!r}"
                     )
-                    if "initialized=False" in stripped:
-                        assert not next_line.startswith("init ="), (
-                            f"an uninitialized feedback-node has no init line, "
-                            f"got {next_line!r}"
-                        )
-                    else:
-                        assert next_line.startswith("init ="), (
-                            f"feedback-node must be followed by its init line, "
-                            f"got {next_line!r}"
-                        )
                 elif kw in _SCRIPT_KEYWORDS:
                     if " : " in stripped:
                         _, _, component = stripped.partition(" : ")
@@ -551,10 +544,8 @@ def test_generating_code_does_not_change_what_lvnet_shows() -> None:
 @pytest.mark.needs_samples
 def test_feedback_node_renders_handle_component_init_each() -> None:
     """A real split Feedback Node (1-iteration): renders
-    `feedback-node <net> (delay=<N>) :` (a state register -- no
-    more-specific-type; the count is a parenthetical attribute; the handle IS
-    its own `fbK` net, §7), then `each =` (this node's initializer is unwired,
-    so it is `uninitialized` and has no `init =`) -- never a TODO."""
+    `feedback-node#<uid> : <type> (delay=<N>)`, then `::init unwired` (this
+    node's initializer is unwired) and its `::next` wire -- never a TODO."""
     if not _FEEDBACK_VI.exists():
         pytest.skip("lv-flex-channel-examples sample corpus not present")
     graph, vi_name = load_vi_by_path(
@@ -569,14 +560,16 @@ def test_feedback_node_renders_handle_component_init_each() -> None:
 
     lines = text.splitlines()
     idx = next(
-        i for i, ln in enumerate(lines) if ln.strip().startswith("feedback-node ")
+        i for i, ln in enumerate(lines) if ln.strip().startswith("feedback-node#")
     )
+    header = lines[idx].strip()
+    handle = header.split(" ")[0]
+    assert header == f"{handle} : DBL (delay=1)"
+    assert lines[idx + 1].strip() == f"{handle}::init unwired"
     assert (
-        lines[idx].strip() == "feedback-node fb0 : DBL (delay=1, initialized=False) :"
-    )
-    assert (
-        lines[idx + 1].strip()
-        == "each = 'High Resolution Relative Seconds.vi'#3710::'relative seconds'"
+        lines[idx + 2].strip()
+        == f"{handle}::next = 'High Resolution Relative Seconds.vi'#3710::"
+        "'relative seconds'"
     )
 
 

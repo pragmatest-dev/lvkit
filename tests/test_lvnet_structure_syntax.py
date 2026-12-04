@@ -358,20 +358,19 @@ def test_an_initialized_register_without_an_init_line_is_a_parse_error() -> None
 def test_a_feedback_node_marks_an_unwired_initializer(uninitialized: bool) -> None:
     feedback = NetlistFeedback(
         uid="12",
-        net="fb0",
         init=(
             DefaultValue("0.0", "DBL", _DBL) if uninitialized else _control_ref("seed")
         ),
         recur=_control_ref("x"),
-        settings=FeedbackSettings(delay=1, initialized=not uninitialized),
+        settings=FeedbackSettings(delay=1),
+        lv_type=_DBL,
     )
     text, rebuilt = _identity_round_trip(_module(["seed", "x"], [feedback]))
-    header = "feedback-node fb0 : DBL (delay=1, initialized=False) :"
+    assert "feedback-node#12 : DBL (delay=1)" in text
     if uninitialized:
-        assert header in text and "init =" not in text
+        assert "feedback-node#12::init unwired" in text
     else:
-        assert "feedback-node fb0 (delay=1) :" in text
-        assert "init = front-panel::'seed'" in text
+        assert "feedback-node#12::init = front-panel::'seed'" in text
     rebuilt_fb = rebuilt.body[0]
     assert isinstance(rebuilt_fb, NetlistFeedback)
     assert isinstance(rebuilt_fb.init, DefaultValue) is uninitialized

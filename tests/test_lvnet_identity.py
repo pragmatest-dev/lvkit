@@ -31,12 +31,8 @@ positionally (beside the field-by-field ``compare_models`` of
   resolves to the SAME producer by identity (``NodeTerminal.node_uid``/
   ``constant_uid``, not display text).
 
-``NetlistFeedback.uid`` is deliberately EXCLUDED from this comparator --
-``lvnet_reconstruct``'s own module docstring documents it as a field
-``render_lvnet`` never reads and is free to invent (a Feedback Node's own
-identity is carried by its ``net`` string, e.g. ``fb0``, not by a separate
-handle+uid the way every other node kind is) -- asserting it here would be
-asserting a losslessness property the format was never designed to have.
+A Feedback Node's uid is written in its handle, ``feedback-node#<uid>``, and is
+compared like every other node's.
 
 This gate found a REAL gap on first run (not a theoretical one): a
 case/loop with no output tunnel/shift-register, and every sequence/
@@ -92,7 +88,6 @@ from lvkit.graph.netlist_models import (
 )
 from lvkit.graph.netref_text import (
     NetNames,
-    feedback_ref_text,
     net_names,
     node_terminal_name,
     ref_bare,
@@ -271,8 +266,6 @@ def _collect_declared_uids(items: list[NetlistItem]) -> _IdentityCtx:
             elif isinstance(item, NetlistScope):
                 for frame in item.frames:
                     walk(frame.body)
-            # NetlistFeedback carries no declared handle of its own (its
-            # `net` string IS its identity) -- nothing to collect.
 
     walk(items)
     return _IdentityCtx(
@@ -327,11 +320,7 @@ def _compare_net(
             errors.append(f"{path}: structure net mismatch: {a!r} vs {b!r}")
         return
     if isinstance(a, FeedbackRef) and isinstance(b, FeedbackRef):
-        # A Feedback Node's uid is not written; its net text (``fb<k>``) says
-        # which one it is.
-        if feedback_ref_text(a, ctx.names_original) != feedback_ref_text(
-            b, ctx.names_rebuilt
-        ):
+        if a != b:
             errors.append(f"{path}: feedback net mismatch: {a!r} vs {b!r}")
         return
     a_bare = _bare(a)
@@ -623,12 +612,8 @@ def _compare_feedback(
     errors: list[str],
     ctx: _IdentityCtx,
 ) -> None:
-    # `.uid` deliberately NOT compared -- ``lvnet_reconstruct``'s own module
-    # docstring documents it as a field ``render_lvnet`` never reads and is
-    # free to invent (a Feedback Node's identity is carried by its `net`
-    # string, e.g. `fb0`, not by a separate handle+uid).
-    if a.net != b.net:
-        errors.append(f"{path}: feedback net mismatch: {a.net!r} vs {b.net!r}")
+    if (a.uid, a.initializer_on, a.lv_type) != (b.uid, b.initializer_on, b.lv_type):
+        errors.append(f"{path}: feedback node mismatch: {a!r} vs {b!r}")
     if a.settings != b.settings:
         errors.append(f"{path}: settings mismatch: {a.settings!r} vs {b.settings!r}")
     _compare_net(a.init, b.init, f"{path}.init", errors, ctx)

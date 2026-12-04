@@ -186,6 +186,9 @@ class NetlistTerminalBinding:
     index: int | None = None
     path: tuple[str, ...] = ()
     element: bool = False
+    # The terminal is hidden (objFlags bit 0x800000): it cannot be wired, so it has
+    # no ``net`` and no ``default`` (spec §3, §4.1).
+    hidden: bool = False
 
 
 @dataclass(frozen=True)
@@ -233,6 +236,8 @@ class NetlistOutput:
     # Whether a wire leaves this output. A ``Void`` output nothing reads is a
     # dead connector-pane slot and is not shown; one that is read keeps its line.
     read: bool = False
+    # The terminal is hidden (objFlags bit 0x800000), see ``NetlistTerminalBinding``.
+    hidden: bool = False
 
 
 class LoopCondition(StrEnum):
@@ -265,6 +270,19 @@ class CompoundMode(StrEnum):
 # header while it holds that default. A field without a default is always
 # written; ``None`` in one is written ``?`` (the file's value could not be read).
 # ============================================================
+
+
+class TypeText(str):
+    """The text of a type, as a setting's value: written as it is, never quoted."""
+
+
+class UidText(str):
+    """A block-diagram uid, as a setting's value: written ``#<uid>``, never quoted."""
+
+
+class HandleText(str):
+    """A node or structure handle, as a setting's value: written as it is, never
+    quoted."""
 
 
 @dataclass(frozen=True)
@@ -309,10 +327,11 @@ class CaseSettings:
 class FeedbackSettings:
     """Feedback Node: ``delay`` is the number of iterations it hands the value
     back across (``None`` when the file's depth could not be read);
-    ``initialized`` is False when its initializer terminal is unwired."""
+    ``initializer_on`` is the handle of the enclosing loop whose edge holds its
+    initializer, when it sits there (spec §7)."""
 
     delay: int | None
-    initialized: bool = True
+    initializer_on: HandleText | None = None
 
 
 @dataclass(frozen=True)
@@ -341,14 +360,6 @@ class ConstantSettings:
     label: str | None = None
     label_visible: bool | None = None
     format: str | None = None
-
-
-class TypeText(str):
-    """The text of a type, as a setting's value: written as it is, never quoted."""
-
-
-class UidText(str):
-    """A block-diagram uid, as a setting's value: written ``#<uid>``, never quoted."""
 
 
 @dataclass(frozen=True)
@@ -854,37 +865,28 @@ class NetlistScope:
 
 @dataclass(frozen=True)
 class NetlistFeedback:
-    """A LabVIEW Feedback Node (z^-N) projected as Gated-SSA's classic mu --
-    the SAME merge a loop shift register gets (see ``MuMerge``), but a
-    STANDALONE body item rather than a loop-scope output, because a Feedback
-    Node is its own node (it may sit anywhere, even outside a loop, carrying
-    state across VI calls). ONE named net (``fb{k}``) carries ``init`` (the
-    value before the first iteration) then ``recur`` (the value fed back for
-    the NEXT iteration).
+    """A LabVIEW Feedback Node (z^-N): a STANDALONE body item that holds a value
+    across iterations like a loop shift register (see ``MuMerge``). It is its own
+    node (it may sit anywhere, even outside a loop, carrying state across VI
+    calls). ``uid`` is the master node's block-diagram uid; a wire from it is a
+    ``FeedbackRef`` of that uid.
 
-    ``init`` is the source wired into the master's INITIALIZER terminal, or
-    the type ``DefaultValue`` when unwired -- LabVIEW seeds an uninitialized
-    Feedback Node to its type default, never fabricated, mirroring
-    ``MuMerge.init``. ``recur`` is the source wired into the linked write side
-    (``slaveFBInputNode``'s ``rightFeedback`` input), or ``None`` when the
-    Feedback Node is genuinely never written to (a real, faithful state, not
-    an unresolved placeholder). ``settings.delay`` is the z^-N depth
-    (``feedbackNodeDelay``); ``None`` when absent. A downstream consumer
-    reading the output resolves to ``fb{k}`` via ``_resolve_source_gn`` -- see
-    ``_is_feedback_output_read_gn``. ``uid`` is the master node's trailing UID.
+    ``init`` is the source wired into the master's INITIALIZER terminal, or the
+    type ``DefaultValue`` when unwired (not initialized: the value it held when the
+    VI last ran, never fabricated). ``recur`` is the source wired into the linked
+    write side (``slaveFBInputNode``'s ``rightFeedback`` input), or ``None`` when
+    the Feedback Node is genuinely never written to. ``lv_type`` is the type of the
+    value it holds, ``settings.delay`` the z^-N depth (``feedbackNodeDelay``) and
+    ``initializer_on`` the uid of the enclosing loop whose edge holds the
+    initializer, ``None`` when it sits on the node.
     """
 
     uid: str
-    net: str
     init: NetRef | DefaultValue
     recur: NetRef | None
     settings: FeedbackSettings
-
-    def __post_init__(self) -> None:
-        if self.settings.initialized == isinstance(self.init, DefaultValue):
-            raise ValueError(
-                "a Feedback Node is initialized exactly when its initializer is wired"
-            )
+    lv_type: LVType | None = None
+    initializer_on: str | None = None
 
 
 @dataclass(frozen=True)

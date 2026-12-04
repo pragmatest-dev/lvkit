@@ -11,8 +11,10 @@ nothing records a default for.
 
 from __future__ import annotations
 
+import ast
 import logging
 
+from ..control_properties import tree_method
 from ..lv_type_codes import (
     INTEGER_TYPE_NAMES,
     REAL_FLOAT_TYPE_NAMES,
@@ -25,6 +27,7 @@ from ..models import (
     ScalarValue,
     Terminal,
     TerminalDirection,
+    keeps_default_bytes,
 )
 from ..primitive_resolver import PrimitiveResolver
 from ..terminal_default import (
@@ -39,8 +42,13 @@ from .index_array_plan import IndexUse, plan_index_array
 from .lvnet_scalar import lvnet_typed_scalar, string_text_of_literal
 from .models import AnyGraphNode, PrimitiveNode, VINode
 from .netlist_models import DefaultValue, UnknownDefault
+from .netlist_value import pane_saved_default
 from .terminal_layout import LaidOutTerminal, lay_out_node
-from .type_default_value import fixed_default, unstored_default
+from .type_default_value import (
+    default_structured_value,
+    fixed_default,
+    unstored_default,
+)
 from .typed_default import typed_default
 
 BARE = "?"
@@ -175,6 +183,25 @@ def _pane_terminal_at(
     return None
 
 
+# A Tree method's parameter ``k`` is the Invoke Node's input ``6 + 2k``
+# (``codegen/nodes/tree_methods.py``).
+_TREE_FIRST_PARAMETER = 6
+
+
+def _tree_method_default(node: AnyGraphNode, terminal: Terminal) -> DefaultData:
+    """The default NI's page gives the Tree method parameter ``terminal`` is
+    (``tree_methods`` of ``control_properties.json``), or None when ``node`` is
+    not a Tree method or the parameter's default is not a plain value."""
+    if not isinstance(node, PrimitiveNode):
+        return None
+    method = tree_method(node.method_code)
+    offset = terminal.index - _TREE_FIRST_PARAMETER
+    if method is None or offset < 0 or offset % 2 or offset // 2 >= len(method.params):
+        return None
+    value = ast.literal_eval(method.params[offset // 2][1])
+    return value if isinstance(value, bool | int | float | str) else None
+
+
 def instance_default(
     graph: InMemoryVIGraph, node: AnyGraphNode, terminal: Terminal, function: str
 ) -> DefaultValue:
@@ -202,14 +229,23 @@ def instance_default(
         behavior = _behavior(entry, placed, laid_out)
         if behavior is not None:
             return DefaultValue(value=behavior, type_descriptor=label, lv_type=lv_type)
+        if entry.default_of_type:
+            held = default_structured_value(lv_type)
+            if held is None:
+                return bare
+            return DefaultValue(value=held, type_descriptor=label, lv_type=lv_type)
         wired = {
             t.index
             for t in node.terminals
             if t.direction == "input" and graph.incoming_edges(t.id)
         }
         value, name = default_for_wiring(entry, wired), getattr(entry, "name", name)
-    elif isinstance(node, VINode):
+    if value is None and isinstance(node, VINode):
         pane = _pane_terminal_at(graph, node, terminal.index)
+        if pane is not None and keeps_default_bytes(pane.lv_type):
+            held = pane_saved_default(pane)
+            if isinstance(held, dict | list):
+                return DefaultValue(value=held, type_descriptor=label, lv_type=lv_type)
         if pane is not None:
             value, name = pane_default(pane), pane.name
             if value is None and pane.default_value is None:
@@ -218,6 +254,8 @@ def instance_default(
                     return DefaultValue(
                         value=kept, type_descriptor=label, lv_type=lv_type
                     )
+    if value is None:
+        value = _tree_method_default(node, terminal)
     saved = instance_saved_default(node, terminal)
     if saved is not None:
         value = saved

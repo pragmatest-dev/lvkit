@@ -306,8 +306,7 @@ def test_a_feedback_node_output_is_a_feedback_reference(
     project: Project,  # noqa: F811
 ) -> None:
     """``count`` is a Feedback Node's value plus one: Increment reads the node's
-    output, which is ``fb0`` in the text. The reader names the node by the handle
-    ``fb0`` (the node's own uid is not written)."""
+    output, which is ``feedback-node#<uid>::value`` in the text."""
     vi = Vi("Fb.vi")
     count = vi.indicator("count", _ERROR_I32)
     fb = vi.feedback_node(_ERROR_I32, initializer=False)
@@ -324,9 +323,9 @@ def test_a_feedback_node_output_is_a_feedback_reference(
         b.net for i in reads for b in i.inputs if isinstance(b.net, FeedbackRef)
     }
     assert ref == FeedbackRef(feedback_uid=feedback.uid)
-    assert feedback.net == "fb0"
-    assert feedback_ref_text(ref, net_names(built)) == "fb0"
-    assert "= fb0\n" in views.lvnet
+    text = f"feedback-node#{feedback.uid}::value"
+    assert feedback_ref_text(ref) == text
+    assert f"= {text}\n" in views.lvnet
     (rebuilt_feedback,) = (i for i in rebuilt.body if isinstance(i, NetlistFeedback))
     back = {
         b.net
@@ -336,7 +335,7 @@ def test_a_feedback_node_output_is_a_feedback_reference(
         if isinstance(b.net, FeedbackRef)
     }
     assert back == {FeedbackRef(feedback_uid=rebuilt_feedback.uid)}
-    assert feedback_ref_text(next(iter(back)), net_names(rebuilt)) == "fb0"
+    assert feedback_ref_text(next(iter(back))) == text
 
 
 def test_a_sequence_local_reads_back_as_itself(tmp_path: Path) -> None:

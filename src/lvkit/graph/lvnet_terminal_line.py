@@ -7,9 +7,11 @@ structure's, whose ``<terminal>`` is its bare terminal id (``in0``, ``selector``
 Name element inside a nested cluster is named by its path, ``'Support'.'Action'@4``.
 ``@k``, the terminal's index on its node, is written when the name is empty or
 repeats among the node's terminals in its direction, on every element and every
-Property / Invoke Node row, and after a gap the node's unwired ``Void`` slots leave
-(they have no line). A line without ``@k`` has the previous line's index plus one,
-and the first line index 0, so every index is recoverable from the text.
+Property / Invoke Node row, and after a gap the node's unwired ``Void`` slots or
+its hidden terminals leave (an unwired ``Void`` slot has no line; a hidden terminal's
+line is verbose-only, ``(hidden=True)``). A line without ``@k`` has the index of the
+previous VISIBLE terminal plus one, and the first line index 0, so every index is
+recoverable from either mode and a line is spelled the same in both.
 
 The writer (``plan_terminals``, ``terminal_token``, ``terminal_line_text``) and the
 reader (``lvnet_terminal_line_read``) share ``needs_index``: what the writer needs
@@ -78,34 +80,44 @@ class PlannedTerminal:
     name: str | None
     path: tuple[str, ...]
     at_index: bool
+    hidden: bool = False
 
     @property
     def token(self) -> str:
         return terminal_token(self.name, self.path, self.index, self.at_index)
 
 
-def plan_terminals(instance: NetlistInstance) -> list[PlannedTerminal]:
+def plan_terminals(
+    instance: NetlistInstance, *, verbose: bool = True
+) -> list[PlannedTerminal]:
     """The terminals ``instance`` writes, in index order across both directions: an
-    unwired ``Void`` slot (``is_dead_slot``) has no line."""
+    unwired ``Void`` slot (``is_dead_slot``) has no line, and an unwired hidden
+    terminal has its line in verbose text only. The index a line follows is the one
+    of the previous line written, hidden or not, so a verbose line after a hidden one
+    carries ``@k`` only for the reasons any line does."""
     row = is_row_kind(instance.kind)
-    # (index, direction, name, path, element)
-    facts: list[tuple[int, str, str | None, tuple[str, ...], bool]] = []
+    # (index, direction, name, path, element, hidden)
+    facts: list[tuple[int, str, str | None, tuple[str, ...], bool, bool]] = []
     for b in instance.inputs:
         if is_dead_slot(b.type, b.net is not None):
             continue
+        if b.hidden and b.net is None and not verbose:
+            continue
         assert b.index is not None
-        facts.append((b.index, "in", b.name, b.path, b.element))
+        facts.append((b.index, "in", b.name, b.path, b.element, b.hidden))
     for o in instance.outputs:
         if is_dead_slot(o.type, o.read):
             continue
+        if o.hidden and not o.read and not verbose:
+            continue
         n = o.net
         assert n.index is not None
-        facts.append((n.index, "out", n.name, n.path, n.element))
+        facts.append((n.index, "out", n.name, n.path, n.element, o.hidden))
     facts.sort(key=lambda f: f[0])
     counts = Counter((f[1], terminal_names(f[2], f[3])) for f in facts)
     planned: list[PlannedTerminal] = []
     previous = -1
-    for index, direction, name, path, element in facts:
+    for index, direction, name, path, element, hidden in facts:
         names = terminal_names(name, path)
         at_index = needs_index(
             names=names,
@@ -114,7 +126,7 @@ def plan_terminals(instance: NetlistInstance) -> list[PlannedTerminal]:
             element=element,
             row=row,
         )
-        planned.append(PlannedTerminal(direction, index, name, path, at_index))
+        planned.append(PlannedTerminal(direction, index, name, path, at_index, hidden))
         previous = index
     return planned
 
@@ -132,9 +144,14 @@ class TerminalLine:
     unwired: str | None = None
 
 
+HIDDEN_SETTING = "(hidden=True)"
+
+
 def terminal_line_text(line: TerminalLine) -> str:
-    """``in|out <terminal> : <type>[ = <source> | <unwired>]``."""
+    """``in|out <terminal> : <type>[ (hidden=True)][ = <source> | <unwired>]``."""
     text = f"{line.terminal.direction} {line.terminal.token} : {line.type_text}"
+    if line.terminal.hidden:
+        text += f" {HIDDEN_SETTING}"
     if line.source is not None:
         text += f" = {line.source}"
     elif line.unwired is not None:

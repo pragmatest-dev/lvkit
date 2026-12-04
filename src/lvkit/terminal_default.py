@@ -56,6 +56,11 @@ class TerminalDefault(BaseModel):
 
     default: DefaultData = None
     default_behavior: DefaultBehavior | None = None
+    # NI documents the default as the data type's own (Scan From String's
+    # ``default value``: "0 or an empty string, depending on the output data type";
+    # Bundle's unwired ``cluster``: "the function creates a cluster"): the value is
+    # whatever the call's type holds by default.
+    default_of_type: bool = False
     # A default NI states for when another input of the node is not wired (Set
     # File Position: ``from`` is 2 when ``offset`` is unwired, else ``default``).
     # Keyed by the other input's catalog index; the lowest unwired index decides.

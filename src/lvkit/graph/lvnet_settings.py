@@ -31,7 +31,13 @@ from .lvnet_quoted import (
     unescape_lvnet_string,
 )
 from .lvnet_scalar import lvnet_literal_token
-from .netlist_models import NodeSettings, TerminalSettings, TypeText, UidText
+from .netlist_models import (
+    HandleText,
+    NodeSettings,
+    TerminalSettings,
+    TypeText,
+    UidText,
+)
 
 _S = TypeVar("_S", bound=NodeSettings)
 
@@ -68,7 +74,7 @@ def _value_token(value: object) -> str:
         return _LVNET_UNWIRED
     if isinstance(value, Enum):
         return str(value.value)
-    if isinstance(value, TypeText):
+    if isinstance(value, TypeText | HandleText):
         return str(value)
     if isinstance(value, UidText):
         return f"#{value}"
@@ -229,6 +235,9 @@ def _read_value(annotation: Any, field: dataclasses.Field[Any], text: str) -> An
     elif kind is TypeText:
         if text:
             return TypeText(text)
+    elif kind is HandleText:
+        if text:
+            return HandleText(text)
     elif kind is UidText:
         if text.startswith("#") and text[1:].isascii() and text[1:].isdigit():
             return UidText(text[1:])

@@ -13,12 +13,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .border_kind import terminal_word
+from .lvnet_handles import feedback_reference_text
 from .lvnet_value_write import value_text
 from .netlist_models import (
     ConstantRef,
     ControlRef,
     FeedbackRef,
-    NetlistFeedback,
     NetlistInstance,
     NetlistItem,
     NetlistModule,
@@ -39,38 +39,33 @@ class NetRefError(ValueError):
 @dataclass(frozen=True)
 class NetNames:
     """What a module says about the nodes and structures its references name:
-    the display name and the ``#n`` count of each instance, the net-vocabulary
-    word of each structure and the ``fb<k>`` text of each Feedback Node, by uid."""
+    the display name and the ``#n`` count of each instance and the net-vocabulary
+    word of each structure, by uid."""
 
     names_by_uid: dict[str, str]
     occurrence_by_uid: dict[str, int | None]
     structure_word_by_uid: dict[str, str] = field(default_factory=dict)
-    feedback_net_by_uid: dict[str, str] = field(default_factory=dict)
 
 
 def net_names(module: NetlistModule) -> NetNames:
-    """The names and ``#n`` counts of every instance of ``module``, the words of
-    its structures and the nets of its Feedback Nodes, nested structures
-    included."""
+    """The names and ``#n`` counts of every instance of ``module`` and the words of
+    its structures, nested structures included."""
     names: dict[str, str] = {}
     occurrences: dict[str, int | None] = {}
     words: dict[str, str] = {}
-    feedback: dict[str, str] = {}
 
     def walk(items: list[NetlistItem]) -> None:
         for item in items:
             if isinstance(item, NetlistInstance):
                 names[item.uid] = item.name
                 occurrences[item.uid] = item.occurrence
-            elif isinstance(item, NetlistFeedback):
-                feedback[item.uid] = item.net
             elif isinstance(item, NetlistScope):
                 words[item.uid] = net_word(item.kind)
                 for frame in item.frames:
                     walk(frame.body)
 
     walk(module.body)
-    return NetNames(names, occurrences, words, feedback)
+    return NetNames(names, occurrences, words)
 
 
 def terminal_word_of(ref: StructureTerminal) -> str:
@@ -78,30 +73,30 @@ def terminal_word_of(ref: StructureTerminal) -> str:
     return terminal_word(ref.kind, ref.ordinal)
 
 
+def structure_handle_text(uid: str, names: NetNames) -> str:
+    """A structure's handle, ``<word>_<uid>`` (``case_7``, ``loop_3``)."""
+    try:
+        word = names.structure_word_by_uid[uid]
+    except KeyError:
+        raise NetRefError(
+            f"a net reference names structure {uid!r}, which the module holds no "
+            f"structure of"
+        ) from None
+    return f"{word}_{uid}"
+
+
 def structure_terminal_text(
     ref: StructureTerminal, names: NetNames, separator: str = "."
 ) -> str:
-    """A structure border as its net is written: ``<word>_<uid><separator><name>``
+    """A structure border as its net is written: ``<handle><separator><name>``
     (``case_7.out0``, ``loop_3::shift0``)."""
-    try:
-        word = names.structure_word_by_uid[ref.structure_uid]
-    except KeyError:
-        raise NetRefError(
-            f"a net reference names the {ref.kind.value} of {ref.structure_uid!r}, "
-            f"which the module holds no structure of"
-        ) from None
-    return f"{word}_{ref.structure_uid}{separator}{terminal_word_of(ref)}"
+    handle = structure_handle_text(ref.structure_uid, names)
+    return f"{handle}{separator}{terminal_word_of(ref)}"
 
 
-def feedback_ref_text(ref: FeedbackRef, names: NetNames) -> str:
-    """A Feedback Node's net, ``fb<k>``."""
-    try:
-        return names.feedback_net_by_uid[ref.feedback_uid]
-    except KeyError:
-        raise NetRefError(
-            f"a net reference names Feedback Node {ref.feedback_uid!r}, which the "
-            f"module does not hold"
-        ) from None
+def feedback_ref_text(ref: FeedbackRef) -> str:
+    """A Feedback Node's value as a wire reads it: ``feedback-node#<uid>::value``."""
+    return feedback_reference_text(ref.feedback_uid)
 
 
 def ref_node(ref: NetRef, names_by_uid: dict[str, str]) -> str | None:
@@ -152,7 +147,7 @@ def ref_terminal(ref: NetRef, names: NetNames) -> str:
         case StructureTerminal():
             return structure_terminal_text(ref, names)
         case FeedbackRef():
-            return feedback_ref_text(ref, names)
+            return feedback_ref_text(ref)
         case ControlRef():
             return ref.name
         case ConstantRef():

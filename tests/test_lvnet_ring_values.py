@@ -11,13 +11,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from lvkit.graph.lvnet_name_token import lvnet_control_name_token
 from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.lvnet_reconstruct_common import parse_source_token
 from lvkit.graph.lvnet_value_write import value_text
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from lvkit.graph.netlist_models import ConstantRef
-from lvkit.graph.render_lvnet import lvnet_control_name_token
 from tests.structure_diagrams import (
     Views,
     fp_terminal,

@@ -42,7 +42,6 @@ from .lvnet_grammar import (
     _LVNET_DEP_INTERFACE_INDENT,
     _LVNET_DISABLE_KEYWORD,
     _LVNET_DRIVER_OP,
-    _LVNET_ID_SUFFIX_RE,
     _LVNET_INDENT,
     _LVNET_INPLACE_SCOPE_KEYWORD,
     _LVNET_INSTANCE_KEYWORDS,
@@ -51,11 +50,8 @@ from .lvnet_grammar import (
     _LVNET_REFERENCE_KEYWORD,
     _LVNET_REFERENCE_TARGET_WORDS,
     _LVNET_REQUIRED_KEYWORD,
-    _LVNET_RESERVED_CONTROL_NAMES,
-    _LVNET_RESERVED_CONTROL_PREFIXES,
     _LVNET_SCOPE_ID_PREFIX,
     _LVNET_SCRIPT_KINDS,
-    _LVNET_STRUCTURE_NET_TEXT_RE,
     _LVNET_TERMINAL_SEP,
     _LVNET_TYPE_SEP,
     _LVNET_UNREADABLE_MARK,
@@ -69,9 +65,11 @@ from .lvnet_handles import (
     constant_handle_text,
     constant_reference_text,
     control_reference_text,
+    feedback_handle_text,
     has_name_handle,
     name_handle_text,
 )
+from .lvnet_name_token import lvnet_control_name_token, lvnet_name_token
 from .lvnet_named_types import (
     collect_named_types,
     iter_named_subtypes,
@@ -81,7 +79,6 @@ from .lvnet_scalar import (
     lvnet_literal_token,
 )
 from .lvnet_settings import (
-    ends_in_settings_group,
     lvnet_settings_group,
     settings_before_operator,
     with_inverted,
@@ -96,8 +93,7 @@ from .lvnet_terminal_line import (
 )
 from .lvnet_type_write import definition_text, type_text
 from .lvnet_uses_entry import uses_entry_text
-from .lvnet_value_read import is_scalar_value_text
-from .lvnet_value_write import opens_value_constructor, value_text
+from .lvnet_value_write import value_text
 from .lvnet_wire_description import expand_wire_descriptions, tag_source
 from .netlist_models import (
     BoundaryOutput,
@@ -108,6 +104,7 @@ from .netlist_models import (
     DefaultValue,
     EtaMerge,
     FeedbackRef,
+    HandleText,
     InPlaceBorderDrive,
     MuMerge,
     NetlistConstant,
@@ -139,6 +136,7 @@ from .netref_text import (
     net_names,
     node_terminal_name,
     ref_node,
+    structure_handle_text,
     structure_terminal_text,
 )
 from .selector_text import quote_selector_value
@@ -406,7 +404,7 @@ def _source_text(
         case StructureTerminal():
             return structure_terminal_text(source, handles.names, _LVNET_TERMINAL_SEP)
         case FeedbackRef():
-            return feedback_ref_text(source, handles.names)
+            return feedback_ref_text(source)
         case ConstantRef():
             uid = source.constant_uid
             if uid is not None and uid in handles.by_uid:
@@ -511,7 +509,7 @@ def _render_lvnet_instance(
     if component is not None:
         header += f"{_LVNET_TYPE_SEP}{component}"
     header += lvnet_settings_group(instance.settings)
-    planned_terminals = plan_terminals(instance)
+    planned_terminals = plan_terminals(instance, verbose=verbose)
     if planned_terminals:
         header += _LVNET_BLOCK_OPEN
     lines.append(header)
@@ -541,6 +539,8 @@ def _node_input_line(
         if b.inverted:
             net_str = with_inverted(net_str)
         return TerminalLine(planned, type_label, source=net_str)
+    if b.hidden:
+        return TerminalLine(planned, type_label)
     assert b.default is not None
     unwired = lvnet_unwired_trailing(b.default)
     if b.required:
@@ -1103,48 +1103,39 @@ def _render_lvnet_scope(
 def _render_lvnet_feedback(
     feedback: NetlistFeedback, indent: str, lines: list[str], handles: _LvnetHandles
 ) -> None:
-    """``feedback-node <handle> (delay=<N>) :`` (§7) --
-    the SAME ``init``/``each`` shape as a loop's own ``shift-register`` border
-    construct (§8), since a Feedback Node holds a value across iterations
-    exactly like a shift register (see ``NetlistFeedback``'s own docstring).
+    """``feedback-node#<uid> [: <type>] (<settings>)`` and its wires (§7): the
+    node has no Terminal lines, so its initializer and its next value are Wire
+    lines under it, ``feedback-node#<uid>::init = <source>`` (``unwired`` when it
+    is not initialized: the value it held when the VI last ran) and
+    ``feedback-node#<uid>::next = <source>`` (left out when nothing is written to
+    it). A wire from the node reads ``feedback-node#<uid>::value``
+    (``feedback_ref_text``).
 
-    The handle IS the Feedback Node's own ``net`` (e.g. ``fb0``) -- already
-    a globally-unique id assigned elsewhere (``_assign_sequential_ids_gn``),
-    so unlike every other kind this needs NO lookup in ``_LvnetHandles`` at
-    all: every downstream reference to it is a ``StructureTerminal`` of kind
-    ``FEEDBACK``, which ``structure_terminal_text`` writes as this same ``net``.
-
-    A Feedback Node is a state REGISTER, not a computation, so (like a
-    ``shift-register``) it has no component after the keyword -- the ``:`` opens
-    its ``init``/``each`` block. Its settings -- the number of
-    ITERATIONS it hands the value back across (``delay``, ``feedbackNodeDelay``) and
-    ``initialized`` -- ride in the header's ``(<settings>)`` group, ``delay`` always
-    (``?`` when the depth was not parsed; LabVIEW enforces a delay >= 1, so it is
-    never a fabricated count). ``each`` is omitted when ``recur`` is ``None``
-    (never written to -- a real, faithful state per the model's own docstring),
-    mirroring ``shift-register``'s optional ``each`` line. A Feedback Node whose
-    initializer is unwired is ``(delay=1, initialized=False)`` and has no ``init``
-    line: it starts from the value it held when the VI last ran. A header states
-    the type of the value it holds when its initializer is a constant or unwired
-    (``feedback-node fb0 : DBL (...) :``), as a ``shift-register``'s does; that
-    type is the one a constant on ``init`` or ``each`` is read as.
-    """
-    attr = lvnet_settings_group(feedback.settings)
-    held = (
-        feedback.init.lv_type
-        if isinstance(feedback.init, DefaultValue | ConstantRef)
-        else None
-    )
+    ``delay`` is how many ITERATIONS the value is handed back across
+    (``feedbackNodeDelay``), ``?`` when the depth was not parsed (LabVIEW enforces a
+    delay >= 1, so it is never a fabricated count); ``initializer-on`` names the
+    loop whose edge holds the initializer."""
+    held = feedback.lv_type
     declared = f"{_LVNET_TYPE_SEP}{type_text(held)}" if held is not None else ""
-    lines.append(
-        f"{indent}feedback-node {feedback.net}{declared}{attr}{_LVNET_BLOCK_OPEN}"
+    settings = feedback.settings
+    if feedback.initializer_on is not None:
+        settings = replace(
+            settings,
+            initializer_on=HandleText(
+                structure_handle_text(feedback.initializer_on, handles.names)
+            ),
+        )
+    handle = feedback_handle_text(feedback.uid)
+    lines.append(f"{indent}{handle}{declared}{lvnet_settings_group(settings)}")
+    init = (
+        _LVNET_UNWIRED_KEYWORD
+        if isinstance(feedback.init, DefaultValue)
+        else _render_lvnet_source(feedback.init, handles, held)
     )
-    if not isinstance(feedback.init, DefaultValue):
-        init_str = _render_lvnet_source(feedback.init, handles, held)
-        lines.append(f"{indent + _LVNET_INDENT}init{_LVNET_DRIVER_OP}{init_str}")
+    lines.append(drive_line(f"{indent}{handle}{_LVNET_TERMINAL_SEP}init", init))
     if feedback.recur is not None:
-        recur_str = _render_lvnet_source(feedback.recur, handles, held)
-        lines.append(f"{indent + _LVNET_INDENT}each{_LVNET_DRIVER_OP}{recur_str}")
+        recur = _render_lvnet_source(feedback.recur, handles, held)
+        lines.append(drive_line(f"{indent}{handle}{_LVNET_TERMINAL_SEP}next", recur))
 
 
 def _lvnet_indicator_drive_line(
@@ -1189,89 +1180,6 @@ def _render_lvnet_items(
                     f"{indent}{_LVNET_READ_KEYWORD} "
                     f"{_control_reference(item.name, item.terminal_uid, handles)}"
                 )
-
-
-_LVNET_NAME_UNSAFE_SEQS = (" : ", ", ", " = ", " ; ")
-
-
-def _lvnet_name_is_safe_bare(name: str) -> bool:
-    """Whether a NAME can render BARE without breaking the parser. It is safe
-    unless it (a) is empty, has leading/trailing whitespace or contains a
-    control character (U+0000-U+001F, e.g. a line break), (b) contains a
-    column-delimiter SEQUENCE (`` : `` / ``, `` / `` = `` / `` ; ``) at all -- a bare
-    ``:``/``,``/``=`` with no surrounding spaces is fine, e.g. ``(None: Create
-    New)`` -- or (c) carries an UNBALANCED quote or brace/bracket, which would
-    desync ``_find_first_top_level`` / ``split_top_level_commas``'s quote/depth
-    tracking. A name with BALANCED embedded quotes/parens (``methodName
-    ("runTest")``) stays bare, since the tracking still lands on the real
-    separator. A name that OPENS with a quote would read as a quoted token, and
-    one that ENDS with `` (id <digits>)`` as a terminal's identity suffix, so both
-    are quoted; so is one that ENDS in a parenthesised group of ``name=value`` items
-    (`` (a=b)``), which a reader would take for a header's settings (a group such as
-    ``(ms)`` has no ``=`` and stays bare). A delimiter is looked for with the spaces
-    the columns around the name add (``Sort devices by :`` ends in one), a backslash
-    would read as an escape, and a run of spaces would read back as one."""
-    padded = f" {name} "
-    return bool(
-        name
-        and name == name.strip()
-        and not name.startswith('"')
-        and not _LVNET_ID_SUFFIX_RE.search(name)
-        and not ends_in_settings_group(name)
-        and not any(ord(ch) < 0x20 for ch in name)
-        and not any(seq in padded for seq in _LVNET_NAME_UNSAFE_SEQS)
-        and "\\" not in name
-        and "  " not in name
-        and name.count('"') % 2 == 0
-        and name.count("{") == name.count("}")
-        and name.count("[") == name.count("]")
-    )
-
-
-def lvnet_name_token(name: str) -> str:
-    """One terminal / enum-member / cluster-field NAME in the lvnet grammar:
-    bare when grammar-safe (``_lvnet_name_is_safe_bare``), else quoted +
-    escaped (reusing ``lvnet_literal_token``'s string escaping) so a name
-    carrying a column delimiter or an unbalanced quote/brace round-trips."""
-    if _lvnet_name_is_safe_bare(name):
-        return name
-    return lvnet_literal_token(name)
-
-
-def _lvnet_name_reads_as_literal(name: str) -> bool:
-    """Whether a front-panel control NAME would read as something other than
-    a net where a net is expected (§2.2): a Boolean / Not-a-Path / number
-    literal, the ``default`` keyword, the ``?`` unwired mark, a ``Path(...)``
-    or parenthesised form, a ``read <control>`` line, a rendered structure or
-    Feedback Node net, or any name holding the ``::`` terminal separator."""
-    if name in _LVNET_RESERVED_CONTROL_NAMES:
-        return True
-    if name.startswith(_LVNET_RESERVED_CONTROL_PREFIXES):
-        return True
-    if name.endswith(_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX):
-        return True
-    if is_scalar_value_text(name) or opens_value_constructor(name):
-        return True
-    if _LVNET_TERMINAL_SEP in name:
-        return True
-    if _LVNET_STRUCTURE_NET_TEXT_RE.match(name):
-        return True
-    try:
-        float(name)
-    except ValueError:
-        return False
-    return True
-
-
-def lvnet_control_name_token(name: str) -> str:
-    """One front-panel control / indicator NAME in the lvnet grammar. It is a
-    ``lvnet_name_token`` that is also quoted when the bare spelling would read
-    as a literal or reserved form wherever the control's net is referenced
-    (``_lvnet_name_reads_as_literal``) -- so a control literally named
-    ``True`` renders ``"True"`` and is never read as the Boolean constant."""
-    if _lvnet_name_reads_as_literal(name):
-        return lvnet_literal_token(name)
-    return lvnet_name_token(name)
 
 
 def _render_lvnet_front_panel(module: NetlistModule, lines: list[str]) -> None:

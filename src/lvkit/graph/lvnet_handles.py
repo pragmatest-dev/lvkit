@@ -3,19 +3,21 @@ wherever a wire reads it.
 
 A node that calls something named, a ``subvi`` or a ``function``, is
 ``'<name>'#<uid>``: the node's own name, quoted, and its block-diagram uid. The
-reference to one of its terminals is ``<handle>::<terminal>``. Every other kind
-keeps the ``<base>_<uid>`` handle of ``render_lvnet`` until its name has a
-setting to live in. A constant with a line of its own is ``constant#<uid>``. A
+reference to one of its terminals is ``<handle>::<terminal>``. A Feedback Node is
+``feedback-node#<uid>``. Every other kind keeps the ``<base>_<uid>`` handle of
+``render_lvnet`` until its name has a setting to live in. A constant with a line of
+its own is ``constant#<uid>``. A
 control or indicator of the VI's own front panel is ``front-panel::'<label>'``, with
 ``#<uid>`` when the label is shared.
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from ..string_literal import quote_name
-from .lvnet_grammar import _LVNET_FRONT_PANEL_WORD
+from .lvnet_grammar import _LVNET_FRONT_PANEL_WORD, _STRUCTURE_WORDS_PATTERN
 from .lvnet_lex import read_name, scan_name_handle, scan_uid
 from .lvnet_quoted import LvnetParseError
 from .netlist_models import NetlistInstanceKind
@@ -67,6 +69,55 @@ def require_name_handle(text: str, where: str) -> NameHandle:
             f"{where}: expected a handle written '<name>'#<uid>, got {text!r}"
         )
     return found[0]
+
+
+_FEEDBACK_WORD = "feedback-node"
+_FEEDBACK_PREFIX = f"{_FEEDBACK_WORD}{_UID_MARK}"
+_FEEDBACK_VALUE = "value"
+
+
+def feedback_handle_text(uid: str) -> str:
+    """``feedback-node#<uid>``: the handle of a Feedback Node (spec §7, §9)."""
+    return f"{_FEEDBACK_PREFIX}{uid}"
+
+
+def feedback_reference_text(uid: str) -> str:
+    """``feedback-node#<uid>::value``: what a wire from a Feedback Node reads."""
+    return f"{feedback_handle_text(uid)}{_TERMINAL_SEP}{_FEEDBACK_VALUE}"
+
+
+def opens_feedback_line(text: str) -> bool:
+    """Whether ``text`` begins with ``feedback-node#``, as a Feedback Node's line
+    does."""
+    return text.startswith(_FEEDBACK_PREFIX)
+
+
+def read_feedback_reference(text: str) -> str | None:
+    """The uid of the ``feedback-node#<uid>::value`` that is the whole of ``text``,
+    or ``None`` when ``text`` is not one."""
+    handle, sep, terminal = text.partition(_TERMINAL_SEP)
+    if not sep or terminal != _FEEDBACK_VALUE:
+        return None
+    return read_feedback_handle(handle)
+
+
+def read_feedback_handle(text: str) -> str | None:
+    """The uid of the ``feedback-node#<uid>`` that is the whole of ``text``, or
+    ``None`` when ``text`` is not one."""
+    if not text.startswith(_FEEDBACK_PREFIX):
+        return None
+    uid = text[len(_FEEDBACK_PREFIX) :]
+    return uid if uid.isascii() and uid.isdigit() else None
+
+
+_STRUCTURE_HANDLE_RE = re.compile(rf"^(?:{_STRUCTURE_WORDS_PATTERN})_(?P<uid>\d+)$")
+
+
+def read_structure_handle(text: str) -> str | None:
+    """The uid of the structure handle ``<word>_<uid>`` that is the whole of
+    ``text``, or ``None`` when ``text`` is not one."""
+    found = _STRUCTURE_HANDLE_RE.match(text)
+    return found["uid"] if found is not None else None
 
 
 _CONSTANT_WORD = "constant"

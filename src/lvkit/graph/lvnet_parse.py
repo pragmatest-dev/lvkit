@@ -87,8 +87,10 @@ from .lvnet_handles import (
     ControlReference,
     has_name_handle,
     opens_constant_line,
+    opens_feedback_line,
     read_constant_handle,
     read_control_reference,
+    read_feedback_handle,
     read_name_handle,
 )
 from .lvnet_lex import (
@@ -108,6 +110,7 @@ from .lvnet_settings import (
     settings_absent,
     split_settings,
 )
+from .lvnet_terminal_line import HIDDEN_SETTING
 from .lvnet_terminal_line_read import read_structure_terminal_id, read_terminal_token
 from .lvnet_uses_entry import read_uses_entry
 from .lvnet_wire_description import split_wire_descriptions
@@ -239,9 +242,9 @@ def _type_prefix(tail: str, line_no: int, line: str) -> tuple[str, str]:
 
 def _split_node_terminal_tail(
     tail: str, line_no: int, line: str
-) -> tuple[str, str | None, str | None, bool, bool]:
+) -> tuple[str, str | None, str | None, bool, bool, bool]:
     """Split a NODE terminal line's post-``:`` tail into ``(type, driver,
-    default, inverted, required)`` -- the node-call counterpart of
+    default, inverted, required, hidden)`` -- the node-call counterpart of
     a front-panel line: every INPUT line carries EXACTLY
     one of ``= <driver>`` / ``default <value>`` (never both, never neither
     -- ``_render_lvnet_instance``'s own invariant), optionally suffixed
@@ -261,6 +264,9 @@ def _split_node_terminal_tail(
     repeat it.
     """
     type_str, text = _type_prefix(tail, line_no, line)
+    hidden = text.startswith(f" {HIDDEN_SETTING}")
+    if hidden:
+        text = text[len(HIDDEN_SETTING) + 1 :]
     required = text.lstrip().startswith(_LVNET_REQUIRED_UNWIRED)
     if required:
         text = text.replace(f"{_LVNET_REQUIRED_KEYWORD} ", "", 1)
@@ -298,7 +304,7 @@ def _split_node_terminal_tail(
             f"line {line_no}: unexpected text after the type: {text.strip()!r}"
         )
 
-    return type_str, driver, default, inverted, required
+    return type_str, driver, default, inverted, required, hidden
 
 
 # ============================================================
@@ -328,6 +334,7 @@ class ParsedTerminalLine:
     required: bool = False
     path: tuple[str, ...] = ()
     index: int | None = None
+    hidden: bool = False
 
 
 @dataclass(frozen=True)
@@ -502,14 +509,14 @@ class ParsedTunnel:
 
 @dataclass(frozen=True)
 class ParsedFeedback:
-    """``feedback-node <net> (<settings>) :`` + its ``init``/``each`` lines
-    (§7); one with ``initialized=False`` has no ``init`` line (``init`` is
-    ``None``)."""
+    """``feedback-node#<uid> [: <type>] (<settings>)`` + its ``::init`` and
+    ``::next`` wire lines (§7). ``init`` is the source text, or ``unwired`` when the
+    node is not initialized; ``next`` is ``None`` when nothing is written to it."""
 
-    net: str
+    uid: str
     settings: FeedbackSettings
-    init: str | None
-    each: str | None
+    init: str
+    next: str | None
     type: str | None = None
 
 
@@ -759,7 +766,7 @@ def _parse_terminal_line(
             f"line {line_no}: missing ' : <Type>' clause (§3): {line!r}"
         )
     tail = rest[end + len(_LVNET_TYPE_SEP) :]
-    type_str, driver, default, inverted, required = _split_node_terminal_tail(
+    type_str, driver, default, inverted, required, hidden = _split_node_terminal_tail(
         tail, line_no, line
     )
     return ParsedTerminalLine(
@@ -772,6 +779,7 @@ def _parse_terminal_line(
         required=required,
         path=path,
         index=index,
+        hidden=hidden,
     )
 
 
@@ -1211,7 +1219,7 @@ def _parse_register_block(
     cursor: Cursor, indent: int, keyword: str, content: str, line_no: int
 ) -> _RegisterBlock:
     """``<keyword> <net> (<settings>) :`` + its ``init`` / ``each`` lines, for a
-    ``feedback-node`` (§7) or a ``shift-register`` (§8). The settings'
+    ``shift-register`` (§8). The settings'
     ``initialized`` says whether an ``init`` line is there: a register with an
     unwired initializer has none."""
     where = f"line {line_no}: {content!r}"
@@ -1228,7 +1236,7 @@ def _parse_register_block(
         settings = settings_absent(LVNET_SETTINGS_BY_KEYWORD[keyword])
     if settings is None:
         raise LvnetParseError(f"{where}: {keyword} header needs its '(<settings>)'")
-    assert isinstance(settings, FeedbackSettings | ShiftRegisterSettings)
+    assert isinstance(settings, ShiftRegisterSettings)
     child_indent = indent + _LVNET_INDENT_WIDTH
     init = _expect_kv_line(cursor, child_indent, "init", required=settings.initialized)
     if not settings.initialized and init is not None:
@@ -1237,15 +1245,55 @@ def _parse_register_block(
     return _RegisterBlock(net, settings, init, each, declared_type)
 
 
+def _take_feedback_wire(
+    cursor: Cursor, indent: int, handle: str, terminal: str, *, required: bool
+) -> str | None:
+    """The source of the ``<handle>::<terminal>`` wire line at the cursor
+    (``unwired`` for ``<handle>::<terminal> unwired``), or ``None`` when the next
+    line is not that wire and it is not required."""
+    sink = f"{handle}{_LVNET_TERMINAL_SEP}{terminal}"
+    line = cursor.peek()
+    content = line[indent:] if line is not None and _indent_len(line) == indent else ""
+    if content == f"{sink} {_LVNET_UNWIRED_KEYWORD}":
+        cursor.take()
+        return _LVNET_UNWIRED_KEYWORD
+    if content.startswith(f"{sink}{_LVNET_DRIVER_OP}"):
+        line_no = cursor.line_no
+        cursor.take()
+        source = content[len(sink) + len(_LVNET_DRIVER_OP) :]
+        _validate_if_quoted(source, line_no)
+        return source
+    if required:
+        raise LvnetParseError(
+            f"line {cursor.line_no}: expected the wire line '{sink} = <source>' or "
+            f"'{sink} unwired' under {handle}"
+        )
+    return None
+
+
 def _parse_feedback(
     cursor: Cursor, indent: int, content: str, line_no: int
 ) -> ParsedFeedback:
-    net, settings, init, each, declared_type = _parse_register_block(
-        cursor, indent, "feedback-node", content, line_no
-    )
+    """``feedback-node#<uid> [: <type>] (<settings>)``, then its ``::init`` wire
+    line and, when something is written to the node, its ``::next`` wire line."""
+    where = f"line {line_no}: {content!r}"
+    head, settings = read_header_settings("feedback-node", content, where)
+    if settings is None:
+        raise LvnetParseError(f"{where}: feedback-node needs its '(delay=<n>)'")
     assert isinstance(settings, FeedbackSettings)
+    handle, type_sep, type_text = head.partition(_LVNET_TYPE_SEP)
+    uid = read_feedback_handle(handle)
+    if uid is None:
+        raise LvnetParseError(f"{where}: a feedback-node handle is feedback-node#<uid>")
+    init = _take_feedback_wire(cursor, indent, handle, "init", required=True)
+    assert init is not None
+    each = _take_feedback_wire(cursor, indent, handle, "next", required=False)
     return ParsedFeedback(
-        net=net, settings=settings, init=init, each=each, type=declared_type
+        uid=uid,
+        settings=settings,
+        init=init,
+        next=each,
+        type=type_text.strip() if type_sep else None,
     )
 
 
@@ -1786,7 +1834,7 @@ def _parse_one_item_or_drive(
         return _parse_global_variable(content, line_no)
     if opens_constant_line(content):
         return _parse_constant_line(content, line_no)
-    if content.startswith("feedback-node "):
+    if opens_feedback_line(content):
         return _parse_feedback(cursor, indent, content, line_no)
     for kw in _NODE_KEYWORDS:
         if content.startswith(kw + " "):

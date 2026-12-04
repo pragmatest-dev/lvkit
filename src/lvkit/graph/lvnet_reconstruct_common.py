@@ -24,6 +24,7 @@ from .lvnet_handles import (
     control_reference_text,
     read_constant_reference,
     read_control_reference,
+    read_feedback_reference,
     split_reference,
 )
 from .lvnet_parse import (
@@ -91,7 +92,7 @@ class HandleTarget:
     is_constant: bool
     # A front-panel control's quoted name (see ``reconstruct_module``).
     is_boundary: bool = False
-    # A Feedback Node: its handle is its own net (``fb<k>``) and ``uid`` is the
+    # A Feedback Node: its handle is ``feedback-node#<uid>`` and ``uid`` is the
     # uid its references name.
     is_feedback: bool = False
     # A constant line's value, type, display format and label, which every
@@ -303,6 +304,12 @@ def source_reference(
         if terminal.startswith('"'):
             terminal = _unquote_name_token(terminal)
         target = registry.get(handle_part)
+        if target is not None and target.is_feedback:
+            if read_feedback_reference(text) is None:
+                raise LvnetReconstructError(
+                    f"{text!r}: a Feedback Node's wire reads feedback-node#<uid>::value"
+                )
+            return FeedbackRef(target.uid)
         if target is not None and not target.is_constant:
             # ``node_uid`` is the recovered identity: ``_render_lvnet_source``
             # resolves it straight through ``handles.by_uid`` on the way back
@@ -316,11 +323,6 @@ def source_reference(
         # A producer the diagram does not name (a wire from a node that is not
         # there): the model keeps it as `<node>.<terminal>`.
         return UnresolvedRef(node_name=handle_part, terminal=terminal)
-    target = registry.get(text)
-    if target is not None and target.is_feedback:
-        return FeedbackRef(target.uid)
-    if _LVNET_STRUCTURE_NET_TEXT_RE.match(text):
-        raise LvnetReconstructError(f"{text!r} names no Feedback Node")
     raise LvnetReconstructError(f"{text!r} is not a value, a net or a handle")
 
 
@@ -382,7 +384,7 @@ def _item_sources(item: ParsedBodyItem) -> Iterator[str]:
         if item.source is not None:
             yield item.source
     elif isinstance(item, ParsedFeedback):
-        yield from (x for x in (item.init, item.each) if x is not None)
+        yield from (x for x in (item.init, item.next) if x is not None)
     elif isinstance(item, ParsedIndicatorDrive):
         yield item.source
     elif isinstance(item, ParsedScope):

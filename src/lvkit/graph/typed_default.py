@@ -33,7 +33,12 @@ from ..models import (
 from ..parser.refnum_value import NULL_REFNUM
 from ..path_value import is_path_text
 from ..terminal_default import DefaultData
-from .type_default_value import DEFAULT_PATH_TEXT, EMPTY_PICTURE_TEXT
+from .lvnet_value_kind import ValueKind, value_kind
+from .type_default_value import (
+    DEFAULT_PATH_TEXT,
+    EMPTY_PICTURE_TEXT,
+    default_structured_value,
+)
 
 _EMPTY_VARIANT_TEXT = "Variant()"
 
@@ -89,6 +94,10 @@ def typed_default(value: DefaultData, lv_type: LVType | None) -> TypedDefault | 
         if value != NULL_REFNUM:
             return None
         return TypedDefault(NULL_REFNUM, NULL_REFNUM)
+    if value_kind(lv_type) is ValueKind.CLASS_OBJECT:
+        # A class object's only default is its class's default object.
+        held = default_structured_value(lv_type)
+        return None if value != held else TypedDefault(str(held), held)
     if lv_type.kind == LVTypeKind.ARRAY:
         element = lv_type.element_type
         if not isinstance(value, list) or element is None:
@@ -167,6 +176,12 @@ def _zero(lv_type: LVType) -> DefaultData:
         return DEFAULT_PATH_TEXT
     if is_string_type_name(underlying):
         return ""
+    # A reference or a class object has no catalog form of its own: it holds the
+    # default of its type, the same value a cluster default of defaults holds.
+    if underlying == "Refnum" and not lv_type.classname:
+        return NULL_REFNUM
+    if value_kind(lv_type) is ValueKind.CLASS_OBJECT:
+        return lv_type.classname or ""
     return None
 
 
