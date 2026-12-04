@@ -245,16 +245,24 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         ),
         name=carried("NetlistInstance.name", f"{_BUILD}:1358,1414"),
         label=known_loss(
-            f"{_BUILD}:1704",
-            "only a constant's label is read (a shown label is NetlistConstant.label, "
-            "a hidden one ConstantRef.label); an instance's "
-            "or structure's label is not in the model (spec §11.1 writes "
-            "`label-visible=` and hidden labels)",
+            f"{_BUILD}:1297,1366",
+            "an instance's and a Feedback Node's label are NetlistInstance.label and "
+            "FeedbackSettings.label, a constant's NetlistConstant.label; a "
+            "structure's label is not in the model",
+        ),
+        label_visible=known_loss(
+            f"{_BUILD}:1298,1367",
+            "an instance's and a Feedback Node's shown flag are "
+            "NetlistInstance.label_visible and FeedbackSettings.label_visible, a "
+            "constant's NetlistConstant.label_visible (a constant with a shown label "
+            "has a line of its own; an inline constant's label is always hidden); a "
+            "structure's is not in the model",
         ),
         caption=known_loss(
-            f"{_BUILD}:321",
-            "only a front-panel terminal's caption is read "
-            "(ConnectorPaneTerminal.caption); a node's caption is not in the model",
+            f"{_BUILD}:1299,1368",
+            "an instance's and a Feedback Node's caption are NetlistInstance.caption "
+            "and FeedbackSettings.caption, a front-panel terminal's "
+            "ConnectorPaneTerminal.caption; a structure's caption is not in the model",
         ),
         node_type=known_loss(
             f"{_BUILD}:447,1318-1331",
@@ -680,12 +688,6 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             f"{_BUILD}:1496,998",
             "the label's text, shown or hidden (ConstantRef.label for a constant "
             "written inline)",
-        ),
-        label_visible=carried(
-            "NetlistConstant.label_visible",
-            f"{_BUILD}:1497",
-            "a constant with a shown label has a line of its own; an inline "
-            "constant's label is always hidden",
         ),
         collapsed=not_carried(
             ROW_BG, "graph/models.py:516-519", "a constant shown as icon"

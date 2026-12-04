@@ -47,18 +47,15 @@ from .lvnet_grammar import (
     _LVNET_INSTANCE_KEYWORDS,
     _LVNET_PATTERN_KEYWORD,
     _LVNET_READ_KEYWORD,
-    _LVNET_REFERENCE_KEYWORD,
-    _LVNET_REFERENCE_TARGET_WORDS,
+    _LVNET_REFERENCE_VALUE,
     _LVNET_REQUIRED_KEYWORD,
     _LVNET_SCOPE_ID_PREFIX,
     _LVNET_SCRIPT_KINDS,
     _LVNET_TERMINAL_SEP,
     _LVNET_TYPE_SEP,
-    _LVNET_UNREADABLE_MARK,
     _LVNET_UNWIRED_KEYWORD,
     _USES_HEADER_LINE,
     _lvnet_tunnel_mode_word,
-    lvnet_id_suffix,
     lvnet_type_specialization_line,
 )
 from .lvnet_handles import (
@@ -66,19 +63,28 @@ from .lvnet_handles import (
     constant_reference_text,
     control_reference_text,
     feedback_handle_text,
+    has_kind_handle,
     has_name_handle,
+    kind_handle_text,
     name_handle_text,
 )
-from .lvnet_name_token import lvnet_control_name_token, lvnet_name_token
+from .lvnet_name_token import lvnet_name_token
 from .lvnet_named_types import (
     collect_named_types,
     iter_named_subtypes,
     render_lvnet_named_types,
 )
+from .lvnet_node_settings import node_header_settings
+from .lvnet_node_target import (
+    control_target_text,
+    global_target_text,
+    shared_target_text,
+)
 from .lvnet_scalar import (
     lvnet_literal_token,
 )
 from .lvnet_settings import (
+    label_settings_as_written,
     lvnet_settings_group,
     settings_before_operator,
     with_inverted,
@@ -120,7 +126,6 @@ from .netlist_models import (
     NetlistTerminalBinding,
     NetRef,
     NodeTerminal,
-    ReferenceTarget,
     StructureTerminal,
     TerminalSettings,
     TunnelType,
@@ -234,9 +239,12 @@ class _LvnetHandles:
 
 def _instance_handle(instance: NetlistInstance) -> str:
     """An instance's handle (§9): ``'<name>'#<uid>`` for a node that calls
-    something named, else ``<base>_<uid>``."""
+    something named, ``<kind>#<uid>`` for a variable, a VI Server reference or a
+    formula, else ``<base>_<uid>``."""
     if has_name_handle(instance.kind):
         return name_handle_text(instance.name, instance.uid)
+    if has_kind_handle(instance.kind):
+        return kind_handle_text(_LVNET_INSTANCE_KEYWORDS[instance.kind], instance.uid)
     return f"{_lvnet_handle_base(instance.name)}_{instance.uid}"
 
 
@@ -273,14 +281,9 @@ def _collect_lvnet_handle_targets(items: list[NetlistItem]) -> list[tuple[str, s
     return found
 
 
-# The kinds written on one line, with no Terminal lines.
-_SINGLE_LINE_KINDS = frozenset(
-    {
-        NetlistInstanceKind.LOCAL_VARIABLE,
-        NetlistInstanceKind.GLOBAL_VARIABLE,
-        NetlistInstanceKind.VI_SERVER_REFERENCE,
-    }
-)
+# The kinds written on one line, with no Terminal lines: a VI Server reference's one
+# output is read as ``<handle>::value``.
+_SINGLE_LINE_KINDS = frozenset({NetlistInstanceKind.VI_SERVER_REFERENCE})
 
 
 def _collect_output_indices(items: list[NetlistItem]) -> dict[str, frozenset[int]]:
@@ -417,42 +420,45 @@ def _source_text(
             return f"{written}{_constant_group(source, site_type, handles)}"
 
 
-def _lvnet_component(instance: NetlistInstance) -> str | None:
-    """The ``<component>`` half of a declaration line (§3/§7) -- the
-    faithful identity spelled ONLY at the declaration, never repeated on a
-    net reference. Per §7's table: a subVI's fully-qualified
-    ``qualified_name``; a Property Node's target object class
-    (``object_name``, e.g. ``Bool``, ``Tree (strict)``); an Invoke Node's
-    ``<ObjectClass>.<Method>`` (the method IS the node's identity, since
-    LabVIEW stores no per-call param names to distinguish it otherwise);
-    a Formula Node's / Expression Node's formula text as one quoted literal
-    (``None`` when the VI stores none, so the header has no component). A
-    ``function`` has none: its name is its handle. A subVI writes its identity
-    only when that differs from the handle's name.
+def _lvnet_component(
+    instance: NetlistInstance, shared_names: frozenset[str]
+) -> str | None:
+    """The ``<what>`` half of a declaration line (§7) -- the faithful identity
+    spelled ONLY at the declaration, never repeated on a net reference. Per §7's
+    table: a subVI's fully-qualified ``qualified_name`` when it differs from the
+    handle's name; a Property Node's target object class (``object_name``, e.g.
+    ``Bool``, ``Tree (strict)``); an Invoke Node's ``<ObjectClass>.<Method>`` (the
+    method IS the node's identity, since LabVIEW stores no per-call param names to
+    distinguish it otherwise); the control a variable or VI Server reference taps;
+    the Global VI and control of a global variable; the library and variable of a
+    Shared Variable. A ``function`` and a Formula or Expression Node (whose text is
+    a setting) have none.
     """
-    if instance.kind in _LVNET_SCRIPT_KINDS:
-        return None if instance.script is None else lvnet_literal_token(instance.script)
+    if instance.kind in _LVNET_SCRIPT_KINDS or instance.kind == (
+        NetlistInstanceKind.FUNCTION
+    ):
+        return None
     if instance.kind == NetlistInstanceKind.SUBVI:
         identity = instance.qualified_name
         if not identity or identity == instance.name:
             return None
         return quote_name(identity)
-    if instance.kind == NetlistInstanceKind.FUNCTION:
-        return None
     if instance.kind == NetlistInstanceKind.PROPERTY_NODE:
         return instance.object_name or "?"
     if instance.kind == NetlistInstanceKind.INVOKE_NODE:
         return f"{instance.object_name or '?'}.{instance.method_name or '?'}"
+    if instance.kind in (
+        NetlistInstanceKind.LOCAL_VARIABLE,
+        NetlistInstanceKind.VI_SERVER_REFERENCE,
+    ):
+        assert instance.reference is not None
+        return control_target_text(instance.reference, shared_names)
+    if instance.kind == NetlistInstanceKind.GLOBAL_VARIABLE:
+        assert instance.global_vi is not None
+        return global_target_text(instance.global_vi, instance.name)
     if instance.kind == NetlistInstanceKind.SHARED_VARIABLE:
-        mark = (
-            ""
-            if instance.library_unreadable is None
-            else f" ({_LVNET_UNREADABLE_MARK} "
-            f"{lvnet_literal_token(instance.library_unreadable)})"
-        )
-        return (
-            f"{lvnet_shared_variable_target(instance.library, instance.name)}"
-            f"{_LVNET_TYPE_SEP}{instance.access or '?'}{mark}"
+        return shared_target_text(
+            instance.library, instance.library_unreadable, instance.name
         )
     raise AssertionError(f"{instance.kind} has no header component")
 
@@ -465,50 +471,31 @@ def _render_lvnet_instance(
     *,
     verbose: bool,
 ) -> None:
-    """One ``<keyword> <handle> : <component>`` node (§3/§7) -- EVERY
-    instance kind except Local/Global Variable, which renders its own
-    dedicated ``read``/``write`` tap shape instead (see
-    ``_render_lvnet_local_variable``): it has no ``<component>`` identity of
-    its own (the tapped control's ``front-panel :`` row already names its
-    type) and no terminal block.
+    """One ``<kind> <handle> [: <what>] [(<settings>)] [:]`` node (§7) and its
+    Terminal lines, or, for a VI Server reference, its one line.
 
-    ``<handle>`` (left of ``:``) is OUR label -- looked up in
-    ``handles.by_uid``, built once for the whole module by
-    ``_assign_lvnet_handles`` so it is IDENTICAL to the handle every net
-    reference to this instance resolves to (§9's declaration/reference
-    identity rule -- now true of every declaring kind, CLOSED or OPEN).
-    ``<component>`` (right of ``:``) is computed per kind by
-    ``_lvnet_component``. The ``; ./path`` nav annotation is OMITTED on a
-    subVI header -- ``NetlistInstance`` carries no path field to source it
-    from, and §7 does not fabricate one ("if not, omit it and note that").
-
-    Property Node / Invoke Node terminals need NO special-case code here:
-    the model already names a property's value terminal by the property
-    (stamped at load, ``_component_terminal_name``) and an Invoke Node's
-    parameter terminals by their raw index (LabVIEW stores no param names)
-    -- the SAME generic terminal-rendering loop below (shared with
-    subVI/function) already reads ``b.terminal``/``o.net.terminal`` faithfully
-    either way. A Formula/Expression Node renders that same terminal block.
+    ``<handle>`` is looked up in ``handles.by_uid``, built once for the whole
+    module by ``_assign_lvnet_handles`` so it is IDENTICAL to the handle every net
+    reference to this instance resolves to (§9). A handle that is ``<kind>#<uid>``
+    already begins with the keyword. ``<what>`` is computed per kind by
+    ``_lvnet_component``; the settings are the label, the caption and the kind's own
+    (``node_header_settings``). The closing `` :`` is written when the node has
+    Terminal lines.
     """
-    if instance.kind == NetlistInstanceKind.LOCAL_VARIABLE:
-        _render_lvnet_local_variable(instance, indent, lines, handles)
-        return
-    if instance.kind == NetlistInstanceKind.GLOBAL_VARIABLE:
-        _render_lvnet_global_variable(instance, indent, lines, handles)
-        return
-    if instance.kind == NetlistInstanceKind.VI_SERVER_REFERENCE:
-        _render_lvnet_vi_server_reference(
-            instance, indent, lines, handles, verbose=verbose
-        )
-        return
-
     header_kw = _LVNET_INSTANCE_KEYWORDS[instance.kind]
     handle = handles.by_uid[instance.uid]
-    component = _lvnet_component(instance)
-    header = f"{indent}{header_kw} {handle}"
+    component = _lvnet_component(instance, handles.shared_names)
+    header = (
+        f"{indent}{handle}"
+        if has_kind_handle(instance.kind)
+        else f"{indent}{header_kw} {handle}"
+    )
     if component is not None:
         header += f"{_LVNET_TYPE_SEP}{component}"
-    header += lvnet_settings_group(instance.settings)
+    header += lvnet_settings_group(node_header_settings(instance, verbose=verbose))
+    if instance.kind in _SINGLE_LINE_KINDS:
+        lines.append(header)
+        return
     planned_terminals = plan_terminals(instance, verbose=verbose)
     if planned_terminals:
         header += _LVNET_BLOCK_OPEN
@@ -550,173 +537,16 @@ def _node_input_line(
 
 def _node_terminal_token(source: NodeTerminal, handles: _LvnetHandles) -> str:
     """The text after ``::`` of a reference to a node's terminal: the token its
-    Terminal line declares it with, else (a node written without Terminal lines)
-    its name, or its index when it has none."""
+    Terminal line declares it with, ``value`` for a node written without Terminal
+    lines (a VI Server reference), the terminal's name, or its index when it has
+    none."""
     indices = handles.output_indices.get(source.node_uid)
-    if indices is None or source.index is None:
+    if indices is None:
+        return _LVNET_REFERENCE_VALUE
+    if source.index is None:
         return lvnet_name_token(node_terminal_name(source))
     return terminal_token(
         source.name, source.path, source.index, source.index in indices
-    )
-
-
-def _lvnet_global_part_token(name: str, *, may_hold_separator: bool) -> str:
-    """One half of a ``<Global VI>::<control>`` target: the NAME token
-    (``lvnet_name_token``), quoted also when it opens with a quote (it would read
-    back as a quoted token) or -- for the Global VI half, which ends at the first
-    ``::`` -- when it holds the ``::`` separator itself."""
-    if name.startswith('"') or (may_hold_separator and _LVNET_TERMINAL_SEP in name):
-        return lvnet_literal_token(name)
-    return lvnet_name_token(name)
-
-
-def _lvnet_global_target(global_vi: str, control: str) -> str:
-    """``<Global VI>::<control>`` -- the control of a Global VI a global
-    variable node reads or writes (the name-safety rule of §4 applies to both
-    halves)."""
-    return (
-        f"{_lvnet_global_part_token(global_vi, may_hold_separator=True)}"
-        f"{_LVNET_TERMINAL_SEP}"
-        f"{_lvnet_global_part_token(control, may_hold_separator=False)}"
-    )
-
-
-def lvnet_shared_variable_target(library: str | None, variable: str) -> str:
-    """The Shared Variable a ``shared-variable`` header names: ``<library>::
-    <variable>``, or the bare ``<variable>`` when the VI records no library for
-    the node. A library name, and a variable name read without a library, are
-    quoted when they hold the ``::`` separator or open with a quote."""
-    variable_token = _lvnet_global_part_token(
-        variable, may_hold_separator=library is None
-    )
-    if library is None:
-        return variable_token
-    return (
-        f"{_lvnet_global_part_token(library, may_hold_separator=True)}"
-        f"{_LVNET_TERMINAL_SEP}{variable_token}"
-    )
-
-
-def _render_lvnet_global_variable(
-    instance: NetlistInstance,
-    indent: str,
-    lines: list[str],
-    handles: _LvnetHandles,
-) -> None:
-    """``global-variable <handle> : read <Global VI>::<control>`` / ``global-
-    variable <handle> : write <Global VI>::<control> = <source>`` (§7) -- the
-    same read/write tap shape as a local variable, naming the control of the
-    Global VI it taps. Like a local variable, a read is a SOURCE
-    (``<handle>::<control>`` references its value) and a write a SINK; the
-    Global VI also appears under ``uses :``.
-    """
-    assert instance.global_vi is not None
-    handle = handles.by_uid[instance.uid]
-    target = _lvnet_global_target(instance.global_vi, instance.name)
-    head = f"{indent}{instance.kind.value} {handle}{_LVNET_TYPE_SEP}"
-    if instance.access == "write":
-        binding = instance.inputs[0]
-        if binding.net is not None:
-            source_str = _render_lvnet_source(binding.net, handles)
-        else:
-            assert binding.default is not None
-            source_str = _LVNET_UNWIRED_KEYWORD
-        lines.append(drive_line(f"{head}write {target}", source_str))
-        return
-    lines.append(f"{head}read {target}")
-
-
-def _render_lvnet_local_variable(
-    instance: NetlistInstance,
-    indent: str,
-    lines: list[str],
-    handles: _LvnetHandles,
-) -> None:
-    """``local-variable <handle> : read`` / ``local-variable <handle> :
-    write = <source>`` (§7) -- a TAP on a front-panel
-    control/indicator's own net, not a computation: a **read** is a SOURCE
-    (the control's current value flows OUT; a downstream node references it
-    as ``<handle>::<port>``, resolved the SAME way as any other node-terminal
-    reference -- see ``_render_lvnet_source``'s ``NodeTerminal`` branch), a
-    **write** is a SINK (terminates its one driven source INTO the control,
-    no output of its own). The netlist does not resolve which write a given
-    read observes (that is stateful/runtime) -- reads and writes are
-    independent access points linked only by tapping the same control.
-
-    ``instance.inputs``/``.outputs`` already encode which shape this is (a
-    ``LocalVariableNode`` always carries exactly one terminal -- see
-    ``graph/builders/refs.py`` -- so the two never coexist): non-empty
-    ``inputs`` is a write, empty is a read (including a DEAD read, consumed
-    by nobody -- it still declares itself, per lvnet's "every producing node
-    gets a handle" rule). Neither shape shows a component or a terminal
-    block: the tapped control's own type is already spelled at its
-    ``front-panel :`` declaration (resolved there by name), so repeating it
-    here would be redundant.
-    """
-    handle = handles.by_uid[instance.uid]
-    if instance.inputs:
-        binding = instance.inputs[0]
-        if binding.net is not None:
-            source_str = _render_lvnet_source(
-                binding.net,
-                handles,
-                None,
-            )
-        else:
-            assert binding.default is not None
-            source_str = _LVNET_UNWIRED_KEYWORD
-        lines.append(
-            drive_line(
-                f"{indent}{instance.kind.value} {handle}{_LVNET_TYPE_SEP}write",
-                source_str,
-            )
-        )
-        return
-    lines.append(f"{indent}{instance.kind.value} {handle}{_LVNET_TYPE_SEP}read")
-
-
-def lvnet_reference_target_token(
-    target: ReferenceTarget, *, show_uid: bool = False
-) -> str:
-    """The target of a ``vi-server-reference`` line: ``This VI``, ``This
-    Application`` or ``?``, else the referenced control as a §4 control-name
-    token (quoted when it is spelled like one of those words), followed by
-    ` (id <uid>)` when ``show_uid`` (its label is shared)."""
-    word = _LVNET_REFERENCE_TARGET_WORDS.get(target.kind)
-    if word is not None:
-        return word
-    control = target.control
-    assert control is not None
-    if control.name in _LVNET_REFERENCE_TARGET_WORDS.values():
-        token = lvnet_literal_token(control.name)
-    else:
-        token = lvnet_control_name_token(control.name)
-    return token + lvnet_id_suffix(control.terminal_uid if show_uid else None)
-
-
-def _render_lvnet_vi_server_reference(
-    instance: NetlistInstance,
-    indent: str,
-    lines: list[str],
-    handles: _LvnetHandles,
-    *,
-    verbose: bool,
-) -> None:
-    """``vi-server-reference <handle> : <target>`` (§7): a Control Reference
-    constant -- a source whose single output is the reference itself, not the
-    value of the control it names (a reader references it as
-    ``<handle>::<port>`` like any node's output). No terminal block: the
-    consumer's terminal line spells the refnum type."""
-    assert instance.reference is not None
-    target = lvnet_reference_target_token(
-        instance.reference,
-        show_uid=verbose
-        and instance.reference.control is not None
-        and instance.reference.control.name in handles.shared_names,
-    )
-    lines.append(
-        f"{indent}{_LVNET_REFERENCE_KEYWORD} {handles.by_uid[instance.uid]}"
-        f"{_LVNET_TYPE_SEP}{target}"
     )
 
 
@@ -1117,7 +947,7 @@ def _render_lvnet_feedback(
     loop whose edge holds the initializer."""
     held = feedback.lv_type
     declared = f"{_LVNET_TYPE_SEP}{type_text(held)}" if held is not None else ""
-    settings = feedback.settings
+    settings = label_settings_as_written(feedback.settings, verbose=handles.show_ids)
     if feedback.initializer_on is not None:
         settings = replace(
             settings,

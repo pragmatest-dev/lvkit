@@ -4,11 +4,12 @@ wherever a wire reads it.
 A node that calls something named, a ``subvi`` or a ``function``, is
 ``'<name>'#<uid>``: the node's own name, quoted, and its block-diagram uid. The
 reference to one of its terminals is ``<handle>::<terminal>``. A Feedback Node is
-``feedback-node#<uid>``. Every other kind keeps the ``<base>_<uid>`` handle of
-``render_lvnet`` until its name has a setting to live in. A constant with a line of
-its own is ``constant#<uid>``. A
-control or indicator of the VI's own front panel is ``front-panel::'<label>'``, with
-``#<uid>`` when the label is shared.
+``feedback-node#<uid>``. A variable, a VI Server reference and a formula are
+``<kind>#<uid>``, the kind's keyword and the uid. Every other kind keeps the
+``<base>_<uid>`` handle of ``render_lvnet`` until its name has a setting to live
+in. A constant with a line of its own is ``constant#<uid>``. A control or indicator
+of the VI's own front panel is ``front-panel::'<label>'``, with ``#<uid>`` when the
+label is shared.
 """
 
 from __future__ import annotations
@@ -29,6 +30,45 @@ _TERMINAL_SEP = "::"
 _NAME_HANDLE_KINDS = frozenset(
     {NetlistInstanceKind.SUBVI, NetlistInstanceKind.FUNCTION}
 )
+
+
+# The kinds whose handle is ``<kind>#<uid>``.
+_KIND_HANDLE_KINDS = frozenset(
+    {
+        NetlistInstanceKind.LOCAL_VARIABLE,
+        NetlistInstanceKind.GLOBAL_VARIABLE,
+        NetlistInstanceKind.SHARED_VARIABLE,
+        NetlistInstanceKind.VI_SERVER_REFERENCE,
+        NetlistInstanceKind.FORMULA_NODE,
+        NetlistInstanceKind.EXPRESSION_NODE,
+    }
+)
+
+
+def has_kind_handle(kind: NetlistInstanceKind) -> bool:
+    """Whether ``kind``'s handle is ``<kind>#<uid>``."""
+    return kind in _KIND_HANDLE_KINDS
+
+
+def kind_handle_text(keyword: str, uid: str) -> str:
+    """``<kind>#<uid>``: ``keyword`` is the kind's header word."""
+    return f"{keyword}{_UID_MARK}{uid}"
+
+
+def opens_kind_handle(keyword: str, text: str) -> bool:
+    """Whether ``text`` begins ``<keyword>#``, as the line of a node whose handle
+    is ``<kind>#<uid>`` does."""
+    return text.startswith(f"{keyword}{_UID_MARK}")
+
+
+def read_kind_handle(keyword: str, text: str) -> str | None:
+    """The uid of the ``<keyword>#<uid>`` that is the whole of ``text``, or ``None``
+    when ``text`` is not one."""
+    prefix = f"{keyword}{_UID_MARK}"
+    if not text.startswith(prefix):
+        return None
+    uid = text[len(prefix) :]
+    return uid if uid.isascii() and uid.isdigit() else None
 
 
 def has_name_handle(kind: NetlistInstanceKind) -> bool:

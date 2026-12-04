@@ -14,7 +14,7 @@ from __future__ import annotations
 import ast
 import logging
 
-from ..control_properties import tree_method
+from ..control_properties import method_parameters
 from ..lv_type_codes import (
     INTEGER_TYPE_NAMES,
     REAL_FLOAT_TYPE_NAMES,
@@ -183,22 +183,22 @@ def _pane_terminal_at(
     return None
 
 
-# A Tree method's parameter ``k`` is the Invoke Node's input ``6 + 2k``
-# (``codegen/nodes/tree_methods.py``).
-_TREE_FIRST_PARAMETER = 6
-
-
-def _tree_method_default(node: AnyGraphNode, terminal: Terminal) -> DefaultData:
-    """The default NI's page gives the Tree method parameter ``terminal`` is
-    (``tree_methods`` of ``control_properties.json``), or None when ``node`` is
-    not a Tree method or the parameter's default is not a plain value."""
+def _method_parameter_default(node: AnyGraphNode, terminal: Terminal) -> DefaultData:
+    """The default ``control_properties.json`` records for the Invoke Node
+    parameter ``terminal`` is, or None when ``node`` is not an Invoke Node of a
+    listed method, ``terminal`` is not a parameter's input, or the parameter's
+    default is not a plain value. The parameter is read off the node's own rows:
+    row 0 is the method, row ``k`` (from 1) is parameter ``k - 1``, each row an
+    input then an output (``invoke_row_terminal_ids``)."""
     if not isinstance(node, PrimitiveNode):
         return None
-    method = tree_method(node.method_code)
-    offset = terminal.index - _TREE_FIRST_PARAMETER
-    if method is None or offset < 0 or offset % 2 or offset // 2 >= len(method.params):
+    parameters = method_parameters(node.method_code)
+    if parameters is None or terminal.id not in node.invoke_row_terminal_ids:
         return None
-    value = ast.literal_eval(method.params[offset // 2][1])
+    row, side = divmod(node.invoke_row_terminal_ids.index(terminal.id), 2)
+    if row < 1 or side or row > len(parameters):
+        return None
+    value = ast.literal_eval(parameters[row - 1][1])
     return value if isinstance(value, bool | int | float | str) else None
 
 
@@ -255,7 +255,7 @@ def instance_default(
                         value=kept, type_descriptor=label, lv_type=lv_type
                     )
     if value is None:
-        value = _tree_method_default(node, terminal)
+        value = _method_parameter_default(node, terminal)
     saved = instance_saved_default(node, terminal)
     if saved is not None:
         value = saved

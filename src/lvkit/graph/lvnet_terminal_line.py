@@ -7,11 +7,10 @@ structure's, whose ``<terminal>`` is its bare terminal id (``in0``, ``selector``
 Name element inside a nested cluster is named by its path, ``'Support'.'Action'@4``.
 ``@k``, the terminal's index on its node, is written when the name is empty or
 repeats among the node's terminals in its direction, on every element and every
-Property / Invoke Node row, and after a gap the node's unwired ``Void`` slots or
-its hidden terminals leave (an unwired ``Void`` slot has no line; a hidden terminal's
-line is verbose-only, ``(hidden=True)``). A line without ``@k`` has the index of the
-previous VISIBLE terminal plus one, and the first line index 0, so every index is
-recoverable from either mode and a line is spelled the same in both.
+Property / Invoke Node row, and after a gap in the lines written (an unwired ``Void``
+slot has no line; a hidden terminal's line is verbose-only, ``(hidden=True)``). A
+line without ``@k`` has the index of the previous line written plus one, and the
+first line index 0, so every index is recoverable from either mode.
 
 The writer (``plan_terminals``, ``terminal_token``, ``terminal_line_text``) and the
 reader (``lvnet_terminal_line_read``) share ``needs_index``: what the writer needs

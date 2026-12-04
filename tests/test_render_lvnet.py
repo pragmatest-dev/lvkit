@@ -411,10 +411,8 @@ def _assert_no_invented_open_syntax(text: str) -> dict[str, int]:
     (0 for one not exercised by this particular VI) so callers can assert
     coverage where they expect it.
 
-    - ``local-variable`` is fully designed: a single ``local-variable
-      <handle> : read`` (a source) or ``local-variable <handle> :
-      write = <source>`` (a sink) line -- no component, no terminal block, no
-      TODO ever.
+    - ``local-variable`` is fully designed: ``local-variable#<uid> :
+      front-panel::'<control>' :`` and its one terminal line, never a TODO.
     - ``property-node``/``invoke-node`` are now fully designed: their header
       carries `` : <more-specific-type>`` (the object class [+ method]) and is
       never immediately followed by a TODO.
@@ -437,16 +435,10 @@ def _assert_no_invented_open_syntax(text: str) -> dict[str, int]:
     for i, line in enumerate(lines):
         stripped = line.strip()
 
-        if stripped.startswith(_LOCAL_VARIABLE_KEYWORD + " "):
+        if stripped.startswith(_LOCAL_VARIABLE_KEYWORD + "#"):
             counts[_LOCAL_VARIABLE_KEYWORD] += 1
-            assert " : " in stripped, (
-                f"local-variable declaration missing its ' : read'/"
-                f"' : write = <source>' clause: {stripped!r}"
-            )
-            _, _, tail = stripped.partition(" : ")
-            assert tail == "read" or tail.startswith("write = "), (
-                f"local-variable must be ' : read' or ' : write = <source>' "
-                f"(md §7), got {stripped!r}"
+            assert " : front-panel::" in stripped, (
+                f"local-variable declaration missing its ' : <target>': {stripped!r}"
             )
             if i + 1 < len(lines):
                 next_line = lines[i + 1].strip()
@@ -458,9 +450,7 @@ def _assert_no_invented_open_syntax(text: str) -> dict[str, int]:
 
         for kw in _FULLY_DESIGNED_KEYWORDS:
             if stripped.startswith(kw + " ") or (
-                kw == "feedback-node"
-                and stripped.startswith("feedback-node#")
-                and "::" not in stripped.split(" ")[0]
+                stripped.startswith(kw + "#") and "::" not in stripped.split(" ")[0]
             ):
                 counts[kw] += 1
                 assert i + 1 < len(lines), f"{kw!r} header has no following line"
@@ -476,11 +466,9 @@ def _assert_no_invented_open_syntax(text: str) -> dict[str, int]:
                         f"got {next_line!r}"
                     )
                 elif kw in _SCRIPT_KEYWORDS:
-                    if " : " in stripped:
-                        _, _, component = stripped.partition(" : ")
-                        assert component.startswith('"') and component.endswith('"'), (
-                            f"{kw!r} component must be a quoted literal: {stripped!r}"
-                        )
+                    assert " : " not in stripped, (
+                        f"{kw!r} names no target; its text is a setting: {stripped!r}"
+                    )
                 else:
                     assert " : " in stripped, (
                         f"{kw!r} header missing its more-specific-type: {stripped!r}"
@@ -600,26 +588,25 @@ def test_local_variable_reads_and_writes_render_and_unalias_consumers() -> None:
 
     stripped_lines = [ln.strip() for ln in text.splitlines()]
     for expected in (
-        "local-variable Running_1974 : write = False",
-        "local-variable Running_1728 : write = False",
-        "local-variable Running_2013 : write = False",
-        "local-variable Running_2003 : write = False",
-        "local-variable Running_1480 : read",
-        "local-variable Gen_Params_1109 : read",
-        "local-variable Running_1402 : read",
-        "local-variable Gen_Params_1066 : read",
+        "local-variable#1974 : front-panel::'Running' :",
+        "local-variable#1728 : front-panel::'Running' :",
+        "local-variable#2013 : front-panel::'Running' :",
+        "local-variable#2003 : front-panel::'Running' :",
+        "local-variable#1480 : front-panel::'Running' :",
+        "local-variable#1109 : front-panel::'Gen Params' :",
+        "local-variable#1402 : front-panel::'Running' :",
+        "local-variable#1066 : front-panel::'Gen Params' :",
     ):
         assert expected in stripped_lines, f"missing {expected!r}"
 
-    # The case selector reads a resolved reference to the LOCAL-VARIABLE
-    # read node's own output, never the raw "Running" control -- the alias
-    # bug this closes.
-    assert "case Running_1480::Running :" in stripped_lines
-    # The Bundle/Unbundle By Name input likewise resolves through the
-    # Gen Params read node, never the bare "Gen Params" boundary terminal.
-    assert any(ln.endswith("Gen_Params_1109::Gen Params") for ln in stripped_lines), (
-        "Bundle/Unbundle By Name input should resolve through the local-variable read"
-    )
+    # The case selector reads the LOCAL-VARIABLE read node's own output, never the
+    # raw "Running" control.
+    assert "case local-variable#1480::'Running' :" in stripped_lines
+    # The Bundle/Unbundle By Name input likewise resolves through the Gen Params
+    # read node, never the bare "Gen Params" boundary terminal.
+    assert any(
+        ln.endswith("= local-variable#1109::'Gen Params'") for ln in stripped_lines
+    ), "Bundle/Unbundle By Name input should resolve through the local-variable read"
 
 
 @pytest.mark.needs_samples
@@ -663,18 +650,18 @@ def test_anonymous_cluster_spells_field_types_inline_and_recovers_named() -> Non
 
 def test_formula_node_synthetic_block_invariant() -> None:
     """A SYNTHETIC structural check of ``_assert_no_invented_open_syntax``'s
-    formula/expression handling (never a claim about a real render): a quoted
-    component passes, a bare one and a trailing TODO are rejected."""
+    formula/expression handling (never a claim about a real render): a text setting
+    passes, a target after the handle and a trailing TODO are rejected."""
     good = (
         "vi Fake.vi :\n"
         "\n"
-        '  formula-node Formula_1 : "y = x;"\n'
+        '  formula-node#1 (text="y = x;") :\n'
         "    in   x : DBL = x\n"
         "    out  y : DBL\n"
-        '  expression-node Expression_2 : "2*x"\n'
+        '  expression-node#2 (text="2*x") :\n'
         "    in   x : DBL = x\n"
         "    out  y : DBL\n"
-        "  expression-node Expression_3\n"
+        "  expression-node#3 :\n"
         "    in   x : DBL = x\n"
         "    out  y : DBL\n"
         "\n"
@@ -684,12 +671,14 @@ def test_formula_node_synthetic_block_invariant() -> None:
     assert counts["expression-node"] == 2
 
     with pytest.raises(AssertionError):
-        _assert_no_invented_open_syntax(good.replace('"y = x;"', "Formula Node"))
+        _assert_no_invented_open_syntax(
+            good.replace('formula-node#1 (text="y = x;")', "formula-node#1 : Formula")
+        )
     with pytest.raises(AssertionError):
         _assert_no_invented_open_syntax(
             good.replace(
-                '  formula-node Formula_1 : "y = x;"\n',
-                '  formula-node Formula_1 : "y = x;"\n    # TODO(lvnet): x\n',
+                '  formula-node#1 (text="y = x;") :\n',
+                '  formula-node#1 (text="y = x;") :\n    # TODO(lvnet): x\n',
             )
         )
 

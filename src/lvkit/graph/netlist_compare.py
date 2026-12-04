@@ -200,14 +200,6 @@ FIELD_RULES: dict[_Key, FieldRule] = {
     ),
     **_rules(
         _KL,
-        "§7",
-        "a variable's or VI Server reference's one terminal has no line: its index "
-        "is not in the text",
-        [(NodeTerminal, "index"), (NetlistTerminalBinding, "index")],
-        phase="D",
-    ),
-    **_rules(
-        _KL,
         "§9",
         "a control's uid is written only when its label is shared",
         [(ControlRef, "terminal_uid")],
@@ -290,8 +282,6 @@ FIELD_RULES: dict[_Key, FieldRule] = {
         [
             (NetlistInstance, "name"),
             (NetlistInstance, "qualified_name"),
-            (NetlistTerminalBinding, "name"),
-            (NodeTerminal, "name"),
         ],
         phase="D",
     ),

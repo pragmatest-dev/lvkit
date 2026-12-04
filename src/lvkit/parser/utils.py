@@ -6,6 +6,7 @@ import re
 import xml.etree.ElementTree as ET
 
 from ..heap_text import decode_default_data
+from .label_flags import label_is_hidden
 
 # Precompiled pattern for XML-encoded control characters (&#xNN;)
 _XML_CONTROL_ENTITY_RE = re.compile(r"&#x[0-9a-fA-F]{2};")
@@ -167,11 +168,32 @@ def extract_label_strict(elem: ET.Element) -> str | None:
     ``extract_label`` (this module) is the lenient, DISPLAY-oriented version
     built on top of this -- use IT only where no cross-list match is at
     stake and any readable name is acceptable."""
-    for xpath in ("./partsList/*[@class='label'][partID='16']", "./label[partID='16']"):
+    for xpath in _STRICT_LABEL_XPATHS:
         for label in elem.findall(xpath):
             text = _first_text(label)
             if text and text.lower() != "pane":
                 return text
+    return None
+
+
+_STRICT_LABEL_XPATHS = (
+    "./partsList/*[@class='label'][partID='16']",
+    "./label[partID='16']",
+)
+_OWN_LABEL_XPATHS = (
+    "./partsList/*[@class='label']",
+    "./label",
+)
+
+
+def _own_label_part(elem: ET.Element) -> ET.Element | None:
+    """The label part ``extract_label`` reads the text of: the partID=16 label,
+    else any label of the object's own, the first with text."""
+    for xpath in (*_STRICT_LABEL_XPATHS, *_OWN_LABEL_XPATHS):
+        for label in elem.findall(xpath):
+            text = _first_text(label)
+            if text and text.lower() != "pane":
+                return label
     return None
 
 
@@ -204,14 +226,9 @@ def extract_label(elem: ET.Element) -> str | None:
     # that used to force per-caller guards. No partID=16 label (the strict tier
     # above already tried it): fall back to any own label, then a bare textRec /
     # Formula-Node name -- DISPLAY only, never used where a match is at stake.
-    for xpath in (
-        "./partsList/*[@class='label']",
-        "./label",
-    ):
-        for label in elem.findall(xpath):
-            text = _first_text(label)
-            if text and text.lower() != "pane":
-                return text
+    part = _own_label_part(elem)
+    if part is not None:
+        return _first_text(part)
     for xpath in ("./textRec/text", "./vblName/text"):
         el = elem.find(xpath)
         if el is not None and el.text:
@@ -219,6 +236,15 @@ def extract_label(elem: ET.Element) -> str | None:
             if text and text.lower() != "pane":
                 return text
     return None
+
+
+def extract_label_shown(elem: ET.Element) -> bool:
+    """Whether the label ``extract_label`` reads from ``elem`` is shown: bit 0x8
+    of the label part's own ``objFlags`` (``label_is_hidden``). A label with no
+    part of its own to carry the flags (a bare textRec name) or no label at all is
+    reported shown, as a label that stores no flags is."""
+    part = _own_label_part(elem)
+    return part is None or not label_is_hidden(part.findtext("objFlags"))
 
 
 def extract_caption(elem: ET.Element) -> str | None:

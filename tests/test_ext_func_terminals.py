@@ -242,7 +242,7 @@ def test_lvnet_verbose(tmp_path: Path) -> None:
     graph, vi_name = _load(tmp_path)
     text = render_lvnet(build_netlist_from_graph(graph, vi_name), verbose=True)
     assert text.endswith(
-        "    function 'String To IP'#10 :\n"
+        "    function 'String To IP'#10 (primitive-id=1711) :\n"
         "      out 'net address' : String\n"
         "    function 'lib.dll:DoWork'#20 :\n"
         "      in 'path in' : Path unwired ; default ?\n"
@@ -254,7 +254,7 @@ def test_lvnet_verbose(tmp_path: Path) -> None:
         "      out 'name output' : String\n"
         "      in 'retries' : I32 unwired ; default ?\n"
         "      out 'retries output' : I32\n"
-        "    function 'IP To String'#50 :\n"
+        "    function 'IP To String'#50 (primitive-id=1710) :\n"
         "      in 'net address'@2 : String = 'lib.dll:DoWork'#20::'name output'"
     )
 

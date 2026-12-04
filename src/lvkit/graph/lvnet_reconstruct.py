@@ -82,6 +82,13 @@ from ..models import (
     LVType,
     TunnelMode,
 )
+from ..parser.constants import (
+    NODE_CLASS_CTL_REF_CONST,
+    NODE_CLASS_EXPRESSION,
+    NODE_CLASS_FORMULA,
+    NODE_CLASS_GREF,
+)
+from ..parser.node_types import get_display_name
 from .lvnet_front_panel_line import pane_values
 from .lvnet_grammar import (
     _LVNET_DISABLE_KEYWORD,
@@ -96,11 +103,19 @@ from .lvnet_handles import (
     control_reference_text,
     feedback_handle_text,
     read_constant_handle,
+    read_kind_handle,
     read_structure_handle,
     require_name_handle,
 )
+from .lvnet_node_settings import instance_fields
+from .lvnet_node_target import (
+    read_control_target,
+    read_global_target,
+    read_shared_target,
+)
 from .lvnet_parse import (
     _FRAME_ONLY_SCOPE_KINDS,
+    _KIND_HANDLE_KEYWORDS,
     _NAME_HANDLE_KEYWORDS,
     ParsedBodyItem,
     ParsedBoundaryTerminal,
@@ -108,17 +123,13 @@ from .lvnet_parse import (
     ParsedControlRead,
     ParsedDependency,
     ParsedFeedback,
-    ParsedGlobalVariable,
     ParsedIndicatorDrive,
-    ParsedLocalVariable,
     ParsedLvnet,
     ParsedNode,
     ParsedScope,
     ParsedShiftRegister,
     ParsedTerminalLine,
     ParsedTunnel,
-    ParsedVIServerReference,
-    split_shared_variable_component,
 )
 from .lvnet_quoted import unescape_lvnet_string
 from .lvnet_reconstruct_common import (
@@ -127,7 +138,6 @@ from .lvnet_reconstruct_common import (
     HandleTarget,
     LvnetReconstructError,
     check_shared_references,
-    node_terminal,
     parse_pane_default,
     parse_source_token,
     read_declared_value,
@@ -183,13 +193,13 @@ from .netlist import (
     NetlistOutput,
     NetlistScope,
     NetlistTerminalBinding,
-    NetRef,
 )
 from .netlist_models import (
     ForLoopSettings,
     NetlistControlRead,
     NetlistIndicatorDrive,
     NodeTerminal,
+    ReferenceTarget,
     ScopeOutput,
     StructureInput,
     TunnelType,
@@ -217,30 +227,63 @@ def _handle_base_and_suffix(handle: str) -> tuple[str, str]:
     return base, suffix
 
 
-def _derive_instance_name(kind: str, handle: str, component: str | None) -> str:
-    """The display ``name`` to give a reconstructed ``NetlistInstance`` so
-    ``_lvnet_handle_base(name)`` reproduces the SAME base ``_assign_lvnet_
-    handles`` would have used to mint this handle (see module docstring).
+_DEFAULT_NAME_CLASS: dict[NetlistInstanceKind, str] = {
+    NetlistInstanceKind.LOCAL_VARIABLE: NODE_CLASS_GREF,
+    NetlistInstanceKind.VI_SERVER_REFERENCE: NODE_CLASS_CTL_REF_CONST,
+    NetlistInstanceKind.FORMULA_NODE: NODE_CLASS_FORMULA,
+    NetlistInstanceKind.EXPRESSION_NODE: NODE_CLASS_EXPRESSION,
+}
+
+
+def _derive_instance_name(item: ParsedNode) -> str:
+    """The display ``name`` of the instance a node line declares.
 
     - ``subvi``/``function``: the name the handle ``'<name>'#<uid>`` writes.
-    - ``property-node``/``invoke-node``/``formula-node``/``expression-node``:
-      ``.name`` is never read by ``_lvnet_component`` for these (it reads
-      ``object_name``/``method_name``/``script`` instead), so the handle's own
-      base (the part before its final ``_<uid>``) is used directly as ``.name``;
-      it already has no extension/spaces to strip, and since ``.name`` is
-      invisible to rendering for these kinds, this always reproduces the
-      identical handle with no loss.
+    - a variable: the label of the control its target names (the target of a
+      variable whose control is not known has none, and the node keeps its default
+      name); a Shared Variable: the variable's name.
+    - a VI Server reference or a formula: its label, else the node's default name.
+    - ``property-node``/``invoke-node``: ``.name`` is never read by
+      ``_lvnet_component`` for these (it reads ``object_name``/``method_name``
+      instead), so the handle's own base (the part before its final ``_<uid>``) is
+      used directly as ``.name``; it already has no extension/spaces to strip, and
+      since ``.name`` is invisible to rendering for these kinds, this always
+      reproduces the identical handle with no loss.
     """
-    if kind in _NAME_HANDLE_KEYWORDS:
-        return require_name_handle(handle, "a node handle").name
-    if kind == NetlistInstanceKind.SHARED_VARIABLE.value:
-        assert component is not None
-        # The component is ``<library>::<variable name> : <read|write>``; the
-        # variable name is the instance's name, exactly (``_lvnet_component``
-        # renders it).
-        return split_shared_variable_component(component).variable
-    base, _ = _handle_base_and_suffix(handle)
+    assert item.handle is not None
+    kind = _REVERSE_INSTANCE_KEYWORDS[item.kind]
+    where = f"node {item.handle!r}"
+    if item.kind in _NAME_HANDLE_KEYWORDS:
+        return require_name_handle(item.handle, "a node handle").name
+    if kind == NetlistInstanceKind.SHARED_VARIABLE:
+        assert item.component is not None
+        return read_shared_target(item.component, where).variable
+    if kind == NetlistInstanceKind.GLOBAL_VARIABLE:
+        assert item.component is not None
+        return read_global_target(item.component, where)[1]
+    if kind == NetlistInstanceKind.LOCAL_VARIABLE:
+        assert item.component is not None
+        target = read_control_target(item.component, where)
+        if target.control is not None:
+            return target.control.name
+    if kind in _DEFAULT_NAME_CLASS:
+        label = item.settings.label if item.settings is not None else None
+        default = get_display_name(_DEFAULT_NAME_CLASS[kind])
+        return label if label is not None else default
+    base, _ = _handle_base_and_suffix(item.handle)
     return base
+
+
+def _handle_uid(item: ParsedNode) -> str:
+    """The block-diagram uid a node line's handle ends in."""
+    assert item.handle is not None
+    if item.kind in _NAME_HANDLE_KEYWORDS:
+        return require_name_handle(item.handle, "a node handle").uid
+    if item.kind in _KIND_HANDLE_KEYWORDS:
+        uid = read_kind_handle(item.kind, item.handle)
+        assert uid is not None
+        return uid
+    return _handle_base_and_suffix(item.handle)[1]
 
 
 def _index_handles(
@@ -256,11 +299,8 @@ def _index_handles(
     for item in items:
         if isinstance(item, ParsedNode):
             assert item.handle is not None
-            name = _derive_instance_name(item.kind, item.handle, item.component)
-            if item.kind in _NAME_HANDLE_KEYWORDS:
-                uid = require_name_handle(item.handle, "a node handle").uid
-            else:
-                _, uid = _handle_base_and_suffix(item.handle)
+            name = _derive_instance_name(item)
+            uid = _handle_uid(item)
             registry[item.handle] = HandleTarget(
                 name=name,
                 uid=uid,
@@ -276,24 +316,24 @@ def _index_handles(
                     for line, written in _written_lines(item)
                     if line.direction == "out"
                 ),
-            )
-        elif isinstance(item, ParsedVIServerReference):
-            base, uid = _handle_base_and_suffix(item.handle)
-            registry[item.handle] = HandleTarget(name=base, uid=uid, is_constant=False)
-        elif isinstance(item, ParsedLocalVariable):
-            # Same base+uid derivation as a plain node (no ``component`` to
-            # feed ``_derive_instance_name`` with -- a local-variable's own
-            # handle base already IS the tapped control's display name, see
-            # ``_render_lvnet_local_variable``, so the handle's own text is
-            # enough).
-            base, uid = _handle_base_and_suffix(item.handle)
-            registry[item.handle] = HandleTarget(name=base, uid=uid, is_constant=False)
-        elif isinstance(item, ParsedGlobalVariable):
-            # The handle's base is a despaced form of the control's name, so
-            # the name comes from the line's own ``<Global VI>::<control>``.
-            _, uid = _handle_base_and_suffix(item.handle)
-            registry[item.handle] = HandleTarget(
-                name=item.control, uid=uid, is_constant=False
+                input_terminals=tuple(
+                    NodeTerminal(
+                        node_uid=uid,
+                        name=line.name,
+                        index=written.index,
+                        path=line.path,
+                        element=written.element,
+                    )
+                    for line, written in _written_lines(item)
+                    if line.direction == "in"
+                ),
+                value_terminal=(
+                    NodeTerminal(node_uid=uid, name=name, index=0)
+                    if item.kind == _LVNET_INSTANCE_KEYWORDS[
+                        NetlistInstanceKind.VI_SERVER_REFERENCE
+                    ]
+                    else None
+                ),
             )
         elif isinstance(item, ParsedConstant):
             uid = read_constant_handle(item.handle)
@@ -343,117 +383,6 @@ _REVERSE_DISABLE_KEYWORD: dict[str, DisableStructureKind] = {
 }
 
 
-def _reconstruct_local_variable(
-    item: ParsedLocalVariable, registry: dict[str, HandleTarget]
-) -> NetlistInstance:
-    """The reverse of ``_render_lvnet_local_variable`` (§7): a
-    ``read`` becomes a SOURCE (one output, no inputs) so a LATER
-    ``<handle>::<port>`` reference elsewhere resolves through
-    ``node_uid`` exactly like any other node's; a ``write`` becomes a
-    SINK (one input driven by the parsed ``source``, no outputs). Neither
-    shape carries a real terminal name or type (§7's local-variable syntax
-    renders none) -- ``target.name`` (the tapped control's own display name,
-    recovered from the handle) doubles as the placeholder terminal name,
-    never read back out by ``render_lvnet`` either way; ``type`` is the
-    honest ``"?"`` (unobservable from text alone).
-    """
-    target = registry[item.handle]
-    if item.is_write:
-        assert item.source is not None
-        source = parse_source_token(item.source, registry)
-        net = source if isinstance(source, NetRef) else None
-        default = source if isinstance(source, DefaultValue) else None
-        binding = NetlistTerminalBinding(
-            name=target.name,
-            type="?",
-            net=net,
-            default=default,
-            inverted=False,
-            lv_type=None,
-        )
-        return NetlistInstance(
-            uid=target.uid,
-            name=target.name,
-            occurrence=None,
-            inputs=[binding],
-            outputs=[],
-            kind=NetlistInstanceKind.LOCAL_VARIABLE,
-        )
-    ref = node_terminal(target.uid, target.name)
-    return NetlistInstance(
-        uid=target.uid,
-        name=target.name,
-        occurrence=None,
-        inputs=[],
-        outputs=[NetlistOutput(net=ref, type="?", lv_type=None)],
-        kind=NetlistInstanceKind.LOCAL_VARIABLE,
-    )
-
-
-def _reconstruct_vi_server_reference(
-    item: ParsedVIServerReference, registry: dict[str, HandleTarget]
-) -> NetlistInstance:
-    """The reverse of ``_render_lvnet_vi_server_reference``: a SOURCE with one
-    output, like a local-variable read, that a later ``<handle>::<port>``
-    reference resolves through ``node_uid``."""
-    target = registry[item.handle]
-    ref = node_terminal(target.uid, target.name)
-    return NetlistInstance(
-        uid=target.uid,
-        name=target.name,
-        occurrence=None,
-        inputs=[],
-        outputs=[NetlistOutput(net=ref, type="?", lv_type=None)],
-        kind=NetlistInstanceKind.VI_SERVER_REFERENCE,
-        reference=item.target,
-    )
-
-
-def _reconstruct_global_variable(
-    item: ParsedGlobalVariable, registry: dict[str, HandleTarget]
-) -> NetlistInstance:
-    """The reverse of ``_render_lvnet_global_variable``: a ``read`` becomes a
-    SOURCE (one output, no inputs), a ``write`` a SINK (one input driven by the
-    parsed ``source``, no outputs) -- exactly as ``_reconstruct_local_variable``,
-    plus the Global VI and control the line names. The terminal type is the
-    honest ``"?"`` (not in the text)."""
-    target = registry[item.handle]
-    if item.is_write:
-        assert item.source is not None
-        source = parse_source_token(item.source, registry)
-        net = source if isinstance(source, NetRef) else None
-        default = source if isinstance(source, DefaultValue) else None
-        binding = NetlistTerminalBinding(
-            name=item.control,
-            type="?",
-            net=net,
-            default=default,
-            inverted=False,
-            lv_type=None,
-        )
-        return NetlistInstance(
-            uid=target.uid,
-            name=item.control,
-            occurrence=None,
-            inputs=[binding],
-            outputs=[],
-            kind=NetlistInstanceKind.GLOBAL_VARIABLE,
-            global_vi=item.global_vi,
-            access="write",
-        )
-    ref = node_terminal(target.uid, item.control)
-    return NetlistInstance(
-        uid=target.uid,
-        name=item.control,
-        occurrence=None,
-        inputs=[],
-        outputs=[NetlistOutput(net=ref, type="?", lv_type=None)],
-        kind=NetlistInstanceKind.GLOBAL_VARIABLE,
-        global_vi=item.global_vi,
-        access="read",
-    )
-
-
 def _written_lines(
     item: ParsedNode,
 ) -> list[tuple[ParsedTerminalLine, WrittenTerminal]]:
@@ -486,13 +415,17 @@ def _reconstruct_instance(
     qualified_name: str | None = None
     object_name: str | None = None
     method_name: str | None = None
-    access: str | None = None
+    global_vi: str | None = None
     library: str | None = None
     library_unreadable: str | None = None
-    script: str | None = None
+    reference: ReferenceTarget | None = None
     component = item.component
+    where = f"node {item.handle!r}"
+    lines = _written_lines(item)
+    # A variable's one value terminal is an input when the node writes it.
+    writes = any(t.direction == "in" and w.index == 0 for t, w in lines)
     if kind_enum in _LVNET_SCRIPT_KINDS:
-        script = None if component is None else unescape_lvnet_string(component)
+        pass
     elif kind_enum is NetlistInstanceKind.FUNCTION:
         qualified_name = target.name
     elif kind_enum is NetlistInstanceKind.SUBVI:
@@ -502,19 +435,31 @@ def _reconstruct_instance(
             f"node {item.handle!r} has no ' : <component>' (§7)"
         )
     elif kind_enum is NetlistInstanceKind.SHARED_VARIABLE:
-        shared = split_shared_variable_component(component)
-        library, access = shared.library, shared.access
-        library_unreadable = shared.library_unreadable
+        shared = read_shared_target(component, where)
+        library, library_unreadable = shared.library, shared.library_unreadable
+    elif kind_enum is NetlistInstanceKind.GLOBAL_VARIABLE:
+        global_vi = read_global_target(component, where)[0]
+    elif kind_enum in (
+        NetlistInstanceKind.LOCAL_VARIABLE,
+        NetlistInstanceKind.VI_SERVER_REFERENCE,
+    ):
+        reference = read_control_target(component, where)
     elif kind_enum is NetlistInstanceKind.PROPERTY_NODE:
         object_name = component
     elif kind_enum is NetlistInstanceKind.INVOKE_NODE:
         object_name, sep, method_name = component.rpartition(".")
         if not sep:
             object_name, method_name = component, "?"
+    access = (
+        ("write" if writes else "read")
+        if kind_enum
+        in (NetlistInstanceKind.GLOBAL_VARIABLE, NetlistInstanceKind.SHARED_VARIABLE)
+        else None
+    )
 
     inputs: list[NetlistTerminalBinding] = []
     outputs: list[NetlistOutput] = []
-    for t, written in _written_lines(item):
+    for t, written in lines:
         lv_type = types.read(t.type)
         if t.direction == "in":
             if t.driver is not None:
@@ -558,6 +503,10 @@ def _reconstruct_instance(
                 NetlistOutput(net=ref, type=t.type, lv_type=lv_type, hidden=t.hidden)
             )
 
+    if kind_enum is NetlistInstanceKind.VI_SERVER_REFERENCE:
+        assert target.value_terminal is not None
+        outputs.append(NetlistOutput(net=target.value_terminal, type="?", lv_type=None))
+    assert item.settings is not None
     return NetlistInstance(
         uid=target.uid,
         name=target.name,
@@ -568,11 +517,12 @@ def _reconstruct_instance(
         qualified_name=qualified_name,
         object_name=object_name,
         method_name=method_name,
+        global_vi=global_vi,
         access=access,
         library=library,
         library_unreadable=library_unreadable,
-        settings=item.settings,
-        script=script,
+        reference=reference,
+        **instance_fields(item.settings),
     )
 
 
@@ -961,12 +911,6 @@ def _reconstruct_items(
     for item in items:
         if isinstance(item, ParsedNode):
             out.append(_reconstruct_instance(item, registry, types, fresh_uid))
-        elif isinstance(item, ParsedLocalVariable):
-            out.append(_reconstruct_local_variable(item, registry))
-        elif isinstance(item, ParsedVIServerReference):
-            out.append(_reconstruct_vi_server_reference(item, registry))
-        elif isinstance(item, ParsedGlobalVariable):
-            out.append(_reconstruct_global_variable(item, registry))
         elif isinstance(item, ParsedConstant):
             out.append(_reconstruct_constant(item, registry, types))
         elif isinstance(item, ParsedFeedback):

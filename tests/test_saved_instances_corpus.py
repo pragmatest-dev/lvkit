@@ -267,7 +267,7 @@ def test_every_view_names_a_saved_instance_call_as_a_call_of_the_vim() -> None:
         "session}, actual connections: Connection with Session{connection, "
         "session}, error in: Error) -> (pass: TF, result: String, error out: Error)"
     ) in describe.splitlines()
-    assert f"    subvi 'Assert Connections.vim'#292 : '{vim}' :" in lvnet
+    assert f"    subvi 'Assert Connections.vim'#292 : '{vim}' (label=" in lvnet
     assert f"    subvi '{vim}' " in lvnet
     assert "Instance:" not in describe
     assert "Instance:" not in lvnet
@@ -277,7 +277,11 @@ _UNPACK_FIELDS = _SAMPLES / "grpc-labview/tests/Deprecated/Protobuf/TestUnpackFi
 
 
 def _vim_entries(lines: list[str], name: str) -> list[str]:
-    return [ln for ln in lines if ln.startswith("    subvi ") and f":{name}' (" in ln]
+    return [
+        ln
+        for ln in lines
+        if ln.startswith("    subvi ") and f":{name}' (path=" in ln
+    ]
 
 
 def test_terse_uses_lists_a_vim_once_and_verbose_lists_each_copy_pane() -> None:

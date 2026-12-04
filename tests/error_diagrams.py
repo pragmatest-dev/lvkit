@@ -1360,15 +1360,16 @@ def merge_errors(vi: Vi, inputs: int = 2) -> dict[str, int]:
 
 def json_body(views: ErrorViews) -> str:
     """The JSON view's block diagram, compact: types left out (the type names stay),
-    empty and false fields left out."""
+    empty and false fields left out (a group whose every field is empty too)."""
 
     def strip(node: Any) -> Any:
         if isinstance(node, dict):
-            return {
+            kept = {
                 key: strip(value)
                 for key, value in node.items()
                 if key != "lv_type" and value not in (None, [], {}, False)
             }
+            return {k: v for k, v in kept.items() if v not in (None, [], {}, False)}
         if isinstance(node, list):
             return [strip(item) for item in node]
         return node

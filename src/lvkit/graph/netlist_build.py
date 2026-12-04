@@ -121,6 +121,7 @@ from .netlist_models import (
     NetlistTunnelInfo,
     NetRef,
     NodeTerminal,
+    ReferenceTarget,
     ScopeOutput,
     SequenceLocalDrive,
     SequenceLocalUnreadable,
@@ -154,7 +155,11 @@ from .op_walk import (
 )
 from .operations import frame_key
 from .queries import ClassContext, collect_class_context
-from .reference_target import is_reference_constant, reference_target
+from .reference_target import (
+    is_reference_constant,
+    reference_target,
+    variable_target,
+)
 from .saved_copy_dependencies import copy_type_specializations, saved_copy_calls
 from .shift_registers import pair_by_position
 from .type_default_value import default_structured_value
@@ -1145,7 +1150,7 @@ def _instance_settings_gn(
         if node.operation is None:
             return None
         modes = {mode.value: mode for mode in CompoundMode}
-        return FunctionSettings(mode=modes.get(node.operation))
+        return FunctionSettings(mode=modes.get(node.operation, CompoundMode.UNREAD))
     return None
 
 
@@ -1287,11 +1292,45 @@ def _build_instance_gn(
         library_unreadable=(
             node.library_unreadable if isinstance(node, SharedVariableNode) else None
         ),
-        reference=(
-            reference_target(graph, node) if is_reference_constant(node) else None
-        ),
+        reference=_reference_gn(graph, ctx, node),
         script=node.script if isinstance(node, FormulaNode) else None,
+        label=node.label,
+        label_visible=node.label is not None and node.label_visible,
+        caption=node.caption,
+        primitive_id=(
+            node.prim_id
+            if kind == NetlistInstanceKind.FUNCTION
+            and isinstance(node, GraphPrimitiveNode)
+            else None
+        ),
+        polymorphic=(
+            graph.polymorphic_qualified_name(node) if isinstance(node, VINode) else None
+        ),
     )
+
+
+def _reference_gn(
+    graph: InMemoryVIGraph, ctx: VIContext, node: AnyGraphNode
+) -> ReferenceTarget | None:
+    """What a Control Reference constant references, or the control a Local Variable
+    reads or writes; ``None`` for every other node. A Local Variable names its control
+    by label, and by terminal uid only when another control or indicator has the label
+    (the same rule the text writes it by)."""
+    if is_reference_constant(node):
+        return reference_target(graph, node)
+    if isinstance(node, LocalVariableNode):
+        labels = Counter(
+            t.name or direction
+            for direction, terminals in (
+                ("input", (*ctx.inputs, *ctx.off_pane_inputs)),
+                ("output", (*ctx.outputs, *ctx.off_pane_outputs)),
+            )
+            for t in terminals
+        )
+        return variable_target(
+            node, shared_labels=frozenset(name for name, n in labels.items() if n > 1)
+        )
+    return None
 
 
 def _build_feedback_gn(
@@ -1334,7 +1373,12 @@ def _build_feedback_gn(
         uid=uid_of(node.id),
         init=init,
         recur=recur,
-        settings=FeedbackSettings(delay=delay),
+        settings=FeedbackSettings(
+            delay=delay,
+            label=node.label,
+            label_visible=node.label_visible if node.label is not None else None,
+            caption=node.caption,
+        ),
         lv_type=out_term.lv_type if out_term is not None else None,
         initializer_on=initializer_on,
     )

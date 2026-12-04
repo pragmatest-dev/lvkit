@@ -161,7 +161,13 @@ def test_instance_and_scope_are_kind_tagged_and_nested():
     assert inst["outputs"][0]["bare"] == "out"
     # An instance with no settings carries an empty `settings` -- the key is present
     # (stable shape).
-    assert inst["settings"] == {}
+    assert inst["settings"] == {
+        "primitive-id": None,
+        "mode": None,
+        "label": None,
+        "label-visible": None,
+        "caption": None,
+    }
 
     sc = d["body"][1]
     assert sc["scope_kind"] == "case"
@@ -194,7 +200,11 @@ def test_feedback_item_is_kind_tagged_with_shift_register_shape():
     item = d["body"][0]
     assert item["uid"] == "3719"
     assert item["net"] == "feedback-node#3719::value"
-    assert item["settings"] == {"delay": 1, "initializer-on": None}
+    assert item["settings"] == {
+        "delay": 1,
+        "initializer-on": None,
+        "label": None, "label-visible": None, "caption": None,
+    }
     # The initial value is a type-default merge source (never a fabricated wire).
     assert item["initial_value"] == {
         "kind": "default",
@@ -214,7 +224,11 @@ def test_feedback_item_is_kind_tagged_with_shift_register_shape():
         NetlistModule(vi_name="m.vi", inputs=[], outputs=[], body=[fb2])
     )
     assert d2["body"][0]["next_value"] is None
-    assert d2["body"][0]["settings"] == {"delay": None, "initializer-on": None}
+    assert d2["body"][0]["settings"] == {
+        "delay": None,
+        "initializer-on": None,
+        "label": None, "label-visible": None, "caption": None,
+    }
 
 
 def test_case_scope_outputs_carries_output_tunnel_shape():
@@ -404,7 +418,11 @@ def test_instance_carries_cpdarith_operation():
     body_inst = d["body"][0]
     assert body_inst["kind"] == "instance"
     assert body_inst["name"] == "Compound Arithmetic"
-    assert body_inst["settings"] == {"mode": "and"}
+    assert body_inst["settings"] == {
+        "primitive-id": None,
+        "mode": "and",
+        "label": None, "label-visible": None, "caption": None,
+    }
     # The operator annotation must not perturb the net identity fields.
     assert body_inst["occurrence"] == 1
     assert body_inst["outputs"][0]["bare"] == "Compound Arithmetic#1.0"

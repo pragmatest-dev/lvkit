@@ -449,7 +449,7 @@ def test_the_border_nodes_are_nets_of_the_structure_in_the_views(
     )
     assert views.diagram == (
         "    in-place-element (id 100) :\n"
-        "      function 'Increment'#150 :\n"
+        "      function 'Increment'#150 (primitive-id=1057) :\n"
         "        out 'x+1' : I32\n"
         "        in 'x' : I32 = inplace_100::get0\n"
         "      inplace_100::put0 = front-panel::'m'\n"

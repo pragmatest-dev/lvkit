@@ -365,7 +365,8 @@ def test_lvnet_each_frame_drives_its_own_value_onto_an_output_tunnel(
         if not verbose:
             assert f"{text}\n".endswith(_LVNET_TUNNEL_CASE)
         read_back = reconstruct_module(parse_lvnet(text))
-        _assert_graph_identity(module, read_back, "SameName")
+        if verbose:  # terse text leaves out the primitive id
+            _assert_graph_identity(module, read_back, "SameName")
         assert render_lvnet(read_back, verbose=verbose) == text
 
 

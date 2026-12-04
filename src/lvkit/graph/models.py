@@ -59,6 +59,8 @@ class GraphNode(BaseModel):
     vi_path: str  # owning VI's PATH (dep-graph key/identity), not a name
     name: str | None = None
     label: str | None = None  # LabVIEW label (partID 16), see extract_label
+    # Whether that label is shown (bit 0x8 of its objFlags, ``label_is_hidden``).
+    label_visible: bool = True
     caption: str | None = None  # LabVIEW caption (partID 82), see extract_caption
     node_type: str | None = None
     terminals: list[Terminal] = []

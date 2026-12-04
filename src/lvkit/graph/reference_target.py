@@ -54,6 +54,26 @@ def reference_target(
     return ReferenceTarget(ReferenceTargetKind.UNKNOWN)
 
 
+def variable_target(
+    node: LocalVariableNode, shared_labels: frozenset[str]
+) -> ReferenceTarget:
+    """The control a Local Variable reads or writes: the front-panel control its
+    index resolved to, else unknown. Its terminal uid is kept only when its label is
+    in ``shared_labels`` (another control or indicator has it): the label names it
+    otherwise."""
+    if node.control_name is None:
+        return ReferenceTarget(ReferenceTargetKind.UNKNOWN)
+    uid = (
+        uid_of(node.control_terminal_id)
+        if node.control_terminal_id is not None and node.control_name in shared_labels
+        else None
+    )
+    return ReferenceTarget(
+        ReferenceTargetKind.CONTROL,
+        ControlRef(name=node.control_name, terminal_uid=uid),
+    )
+
+
 def reference_phrase(target: ReferenceTarget) -> str:
     """A reference constant in LabVIEW's words, for text that names the wire's
     source: ``This VI reference``, ``Tree control reference``."""

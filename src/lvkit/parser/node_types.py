@@ -32,7 +32,13 @@ from .layout import _rect
 from .models import ParsedNode
 from .nodes.base import extract_label
 from .type_resolution import type_id_number
-from .utils import clean_labview_string, decode_hex_ascii, extract_caption, safe_int
+from .utils import (
+    clean_labview_string,
+    decode_hex_ascii,
+    extract_caption,
+    extract_label_shown,
+    safe_int,
+)
 
 # =============================================================================
 # Node Subclasses
@@ -336,6 +342,7 @@ class NodeTypeHandler(ABC):
             "name": name or self.display_name,
             "label": name,
             "caption": extract_caption(elem),
+            "label_visible": extract_label_shown(elem),
         }
 
 
@@ -667,6 +674,7 @@ class WhileLoopHandler(NodeTypeHandler):
             name=None,
             label=extract_label(elem),
             caption=extract_caption(elem),
+            label_visible=extract_label_shown(elem),
             loop_type="whileLoop",
         )
 
@@ -684,6 +692,7 @@ class ForLoopHandler(NodeTypeHandler):
             name=None,
             label=extract_label(elem),
             caption=extract_caption(elem),
+            label_visible=extract_label_shown(elem),
             loop_type="forLoop",
         )
 
@@ -708,6 +717,7 @@ class SelectHandler(NodeTypeHandler):
             name=None,
             label=extract_label(elem),
             caption=extract_caption(elem),
+            label_visible=extract_label_shown(elem),
         )
 
 
@@ -732,6 +742,7 @@ class CaseStructHandler(NodeTypeHandler):
             name=None,
             label=extract_label(elem),
             caption=extract_caption(elem),
+            label_visible=extract_label_shown(elem),
         )
 
 
@@ -1464,6 +1475,7 @@ class FlatSequenceHandler(NodeTypeHandler):
             name=None,
             label=extract_label(elem),
             caption=extract_caption(elem),
+            label_visible=extract_label_shown(elem),
         )
 
 
@@ -1484,6 +1496,7 @@ class StackedSequenceHandler(NodeTypeHandler):
             name=None,
             label=extract_label(elem),
             caption=extract_caption(elem),
+            label_visible=extract_label_shown(elem),
         )
 
 
@@ -1517,6 +1530,7 @@ class DisableStructureHandler(NodeTypeHandler):
             name=None,
             label=extract_label(elem),
             caption=extract_caption(elem),
+            label_visible=extract_label_shown(elem),
         )
 
 
@@ -1541,6 +1555,7 @@ class EventStructHandler(NodeTypeHandler):
             name=None,
             label=extract_label(elem),
             caption=extract_caption(elem),
+            label_visible=extract_label_shown(elem),
         )
 
 
@@ -1970,6 +1985,7 @@ class DecomposeRecomposeStructureHandler(NodeTypeHandler):
             name=None,
             label=extract_label(elem),
             caption=extract_caption(elem),
+            label_visible=extract_label_shown(elem),
         )
 
 

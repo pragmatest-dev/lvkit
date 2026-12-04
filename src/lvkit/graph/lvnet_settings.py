@@ -17,6 +17,7 @@ from collections.abc import Callable
 from enum import Enum
 from typing import Any, TypeVar
 
+from ..string_literal import quote_name
 from .lvnet_grammar import (
     _LVNET_DRIVER_OP,
     _LVNET_SETTING_ASSIGN,
@@ -24,7 +25,12 @@ from .lvnet_grammar import (
     _LVNET_UNWIRED,
     LVNET_SETTINGS_BY_KEYWORD,
 )
-from .lvnet_lex import find_top_level, split_top_level
+from .lvnet_lex import (
+    find_top_level,
+    scan_name,
+    split_top_level,
+    unescape_name,
+)
 from .lvnet_quoted import (
     LvnetParseError,
     scan_quoted_literal,
@@ -33,6 +39,8 @@ from .lvnet_quoted import (
 from .lvnet_scalar import lvnet_literal_token
 from .netlist_models import (
     HandleText,
+    NameText,
+    NodeLabelSettings,
     NodeSettings,
     TerminalSettings,
     TypeText,
@@ -40,6 +48,8 @@ from .netlist_models import (
 )
 
 _S = TypeVar("_S", bound=NodeSettings)
+_L = TypeVar("_L", bound=NodeLabelSettings)
+_LABEL_FIELDS = frozenset(f.name for f in dataclasses.fields(NodeLabelSettings))
 
 # A setting item's name: a lowercase hyphenated word, directly followed by ``=``
 # (no spaces around it, so ``name = value`` is never a setting).
@@ -57,7 +67,26 @@ def setting_name(field_name: str) -> str:
 def _setting_fields(
     settings: NodeSettings,
 ) -> list[tuple[dataclasses.Field[Any], Any]]:
-    return [(f, getattr(settings, f.name)) for f in dataclasses.fields(settings)]
+    """The fields of ``settings`` with their values, in the order they are written:
+    a kind's own settings, then the label settings every node kind shares."""
+    fields = [(f, getattr(settings, f.name)) for f in dataclasses.fields(settings)]
+    if isinstance(settings, NodeLabelSettings):
+        fields.sort(key=lambda pair: pair[0].name in _LABEL_FIELDS)
+    return fields
+
+
+def label_settings_as_written(settings: _L, *, verbose: bool) -> _L:
+    """``settings`` with its label as one mode writes it: verbose text says every
+    stored label and whether it is shown; terse text writes a label only when it
+    is shown, and never says so."""
+    if settings.label is None:
+        return dataclasses.replace(settings, label_visible=None)
+    if verbose:
+        return settings
+    shown = settings.label_visible is None or settings.label_visible
+    return dataclasses.replace(
+        settings, label=settings.label if shown else None, label_visible=None
+    )
 
 
 def _has_default(field: dataclasses.Field[Any]) -> bool:
@@ -76,6 +105,8 @@ def _value_token(value: object) -> str:
         return str(value.value)
     if isinstance(value, TypeText | HandleText):
         return str(value)
+    if isinstance(value, NameText):
+        return quote_name(value)
     if isinstance(value, UidText):
         return f"#{value}"
     if isinstance(value, bool | int | str):
@@ -238,6 +269,9 @@ def _read_value(annotation: Any, field: dataclasses.Field[Any], text: str) -> An
     elif kind is HandleText:
         if text:
             return HandleText(text)
+    elif kind is NameText:
+        if text.startswith("'") and scan_name(text, 0) == len(text):
+            return NameText(unescape_name(text))
     elif kind is UidText:
         if text.startswith("#") and text[1:].isascii() and text[1:].isdigit():
             return UidText(text[1:])

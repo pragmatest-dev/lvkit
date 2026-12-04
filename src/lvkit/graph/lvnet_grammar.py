@@ -18,12 +18,15 @@ from .netlist_models import (
     CaseSettings,
     FeedbackSettings,
     ForLoopSettings,
+    FormulaSettings,
     FunctionSettings,
     NetlistInstanceKind,
+    NodeLabelSettings,
     NodeSettings,
     ReferenceTargetKind,
     SharedVariableSettings,
     ShiftRegisterSettings,
+    SubviSettings,
     WhileLoopSettings,
 )
 from .netlist_structure_io import STRUCTURE_NET_WORDS
@@ -76,7 +79,15 @@ _LVNET_SETTING_ITEM_SEP = ", "
 # Each header keyword that carries settings -> the dataclass of its settings (one
 # per kind, ``netlist_models``). The reader looks the kind up here.
 LVNET_SETTINGS_BY_KEYWORD: dict[str, type[NodeSettings]] = {
+    "subvi": SubviSettings,
     "function": FunctionSettings,
+    "property-node": NodeLabelSettings,
+    "invoke-node": NodeLabelSettings,
+    "formula-node": FormulaSettings,
+    "expression-node": FormulaSettings,
+    "local-variable": NodeLabelSettings,
+    "global-variable": NodeLabelSettings,
+    "vi-server-reference": NodeLabelSettings,
     "while-loop": WhileLoopSettings,
     "for-loop": ForLoopSettings,
     "case": CaseSettings,
@@ -205,32 +216,22 @@ _LVNET_STRUCTURE_NET_TEXT_RE = re.compile(
     rf"^(?:(?:{_STRUCTURE_WORDS_PATTERN})_\d+::|fb\d+$)"
 )
 
-# ``LOCAL_VARIABLE`` (§7): a read/write TAP on a
-# control's own net, not a generic `<keyword> <handle> : <component>` +
-# terminal-block declaration -- it carries no component identity of its own
-# (the tapped control's own `front-panel :` row already names the type) and
-# no terminal block (a read's single output/a write's single input is spelled
-# inline: `local-variable <handle> : read` / `local-variable <handle> :
-# write = <source>`). Rendered by its own dedicated branch in
-# ``_render_lvnet_instance`` -- kept OUT of ``_LVNET_INSTANCE_KEYWORDS`` below
-# for the same reason ``feedback-node`` is: its shape doesn't fit the generic
-# dict-lookup + terminal-block path.
-
 # ``VI_SERVER_REFERENCE``: a Control Reference constant, one line
-# ``vi-server-reference <handle> : <target>`` with no terminal block. The target is
-# ``This VI`` / ``This Application`` (the class its type records), ``?`` (neither
-# is decoded) or the control it references as a §2.2 control-name token (a control
-# named like one of the three is quoted).
+# ``vi-server-reference#<uid> : <target>`` with no terminal block, read as
+# ``vi-server-reference#<uid>::value``. The target is ``this-vi`` /
+# ``this-application`` (the class its type records), ``?`` (neither is decoded) or
+# the control it references, ``front-panel::'<label>'[#<uid>]``.
 _LVNET_REFERENCE_TARGET_WORDS: dict[ReferenceTargetKind, str] = {
-    ReferenceTargetKind.THIS_VI: "This VI",
-    ReferenceTargetKind.THIS_APPLICATION: "This Application",
+    ReferenceTargetKind.THIS_VI: "this-vi",
+    ReferenceTargetKind.THIS_APPLICATION: "this-application",
     ReferenceTargetKind.UNKNOWN: "?",
 }
+# What a ``vi-server-reference`` is read as: its one output, named after the node.
+_LVNET_REFERENCE_VALUE = "value"
 
-# The §7 header keyword for every instance kind that DOES declare itself via
-# the generic ``<keyword> <handle> : <component>`` + terminal-block form
-# (everything except ``LOCAL_VARIABLE``, handled separately above, and
-# ``NetlistFeedback`` -- not a ``NetlistInstanceKind`` at all).
+# The §7 header keyword of every instance kind, which declares itself via the
+# generic ``<keyword> <handle> : <component>`` + terminal-block form
+# (``NetlistFeedback`` is not a ``NetlistInstanceKind`` at all).
 #
 # ``IN_PLACE_ELEMENT`` is deliberately ABSENT: an In Place Element Structure
 # is not projected as a flat instance (the graph builder
@@ -248,6 +249,9 @@ _LVNET_INSTANCE_KEYWORDS: dict[NetlistInstanceKind, str] = {
     NetlistInstanceKind.FORMULA_NODE: "formula-node",
     NetlistInstanceKind.EXPRESSION_NODE: "expression-node",
     NetlistInstanceKind.SHARED_VARIABLE: "shared-variable",
+    NetlistInstanceKind.LOCAL_VARIABLE: "local-variable",
+    NetlistInstanceKind.GLOBAL_VARIABLE: "global-variable",
+    NetlistInstanceKind.VI_SERVER_REFERENCE: "vi-server-reference",
 }
 
 # The lvnet §8 scope header keyword for an In Place Element Structure --

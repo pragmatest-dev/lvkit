@@ -57,7 +57,7 @@ def test_describe_and_lvnet_name_the_function(project: Project) -> None:  # noqa
     project.add(vi)
     views = project.views(NAME)
     assert "Create Folder [prim 8055]" in views.describe
-    assert "function 'Create Folder'#110 :\n" in views.lvnet
+    assert "function 'Create Folder'#110 (primitive-id=8055) :\n" in views.lvnet
 
 
 def test_every_missing_folder_of_the_path_is_created(

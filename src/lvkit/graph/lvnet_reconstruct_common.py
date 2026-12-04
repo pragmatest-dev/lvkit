@@ -13,6 +13,7 @@ from ..terminal_default import DefaultBehavior
 from .border_kind import parse_terminal_word
 from .lvnet_grammar import (
     _LVNET_DEFAULT_CONSTRUCTOR_SUFFIX,
+    _LVNET_REFERENCE_VALUE,
     _LVNET_SEQUENCE_LOCAL_UNREADABLE,
     _LVNET_STRUCTURE_NET_TEXT_RE,
     _LVNET_TERMINAL_SEP,
@@ -31,9 +32,7 @@ from .lvnet_parse import (
     DRIVE_NET_RE,
     ParsedBodyItem,
     ParsedFeedback,
-    ParsedGlobalVariable,
     ParsedIndicatorDrive,
-    ParsedLocalVariable,
     ParsedLvnet,
     ParsedNode,
     ParsedScope,
@@ -110,6 +109,12 @@ class HandleTarget:
     # A node written with Terminal lines: its output terminals, which a reference
     # names by their token.
     outputs: tuple[NodeTerminal, ...] | None = None
+    # A node's input terminals, which a reference names when the graph reads one
+    # (a wire whose source is a variable's write terminal); an output of the same
+    # token is found first.
+    input_terminals: tuple[NodeTerminal, ...] = ()
+    # A VI Server reference: its one output, which a reference names ``value``.
+    value_terminal: NodeTerminal | None = None
 
 
 # The registry key of the entry that holds the document's type reader; no handle
@@ -200,7 +205,7 @@ def output_terminal(target: HandleTarget, text: str) -> NodeTerminal:
         raise LvnetReconstructError(
             f"unexpected text after the terminal {text[:end]!r}: {text[end:]!r}"
         )
-    for declared in target.outputs:
+    for declared in (*target.outputs, *target.input_terminals):
         if token.index is not None:
             matches = declared.index == token.index
         else:
@@ -314,6 +319,13 @@ def source_reference(
             # ``node_uid`` is the recovered identity: ``_render_lvnet_source``
             # resolves it straight through ``handles.by_uid`` on the way back
             # out (as it does a labeled constant's ``constant_uid``).
+            if target.value_terminal is not None:
+                if terminal_text != _LVNET_REFERENCE_VALUE:
+                    raise LvnetReconstructError(
+                        f"{text!r}: a VI Server reference's wire reads "
+                        f"<handle>{_LVNET_TERMINAL_SEP}{_LVNET_REFERENCE_VALUE}"
+                    )
+                return target.value_terminal
             if target.outputs is not None:
                 return output_terminal(target, terminal_text)
             return node_terminal(target.uid, terminal)
@@ -380,9 +392,6 @@ def _item_sources(item: ParsedBodyItem) -> Iterator[str]:
     """Every source text a parsed body item writes, nested bodies included."""
     if isinstance(item, ParsedNode):
         yield from (t.driver for t in item.terminals if t.driver is not None)
-    elif isinstance(item, ParsedLocalVariable | ParsedGlobalVariable):
-        if item.source is not None:
-            yield item.source
     elif isinstance(item, ParsedFeedback):
         yield from (x for x in (item.init, item.next) if x is not None)
     elif isinstance(item, ParsedIndicatorDrive):

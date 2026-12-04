@@ -65,32 +65,31 @@ from .lvnet_grammar import (
     _LVNET_LOOP_COUNT_TERMINAL,
     _LVNET_PATTERN_KEYWORD,
     _LVNET_READ_KEYWORD,
-    _LVNET_REFERENCE_KEYWORD,
-    _LVNET_REFERENCE_TARGET_WORDS,
     _LVNET_REQUIRED_KEYWORD,
     _LVNET_REQUIRED_UNWIRED,
     _LVNET_SCOPE_ID_PREFIX,
-    _LVNET_SCRIPT_KEYWORDS,
+    _LVNET_SCRIPT_KINDS,
     _LVNET_TERMINAL_SEP,
     _LVNET_TYPE_SEP,
     _LVNET_TYPEDEF_NAV_PREFIX,
-    _LVNET_UNREADABLE_MARK,
     _LVNET_UNWIRED_KEYWORD,
     _LVNET_UNWIRED_NOTE_PREFIX,
     _STRUCTURE_WORDS_PATTERN,
     _TYPES_HEADER_LINE,
     _USES_HEADER_LINE,
     LVNET_SETTINGS_BY_KEYWORD,
-    split_id_suffix,
 )
 from .lvnet_handles import (
     ControlReference,
+    has_kind_handle,
     has_name_handle,
     opens_constant_line,
     opens_feedback_line,
+    opens_kind_handle,
     read_constant_handle,
     read_control_reference,
     read_feedback_handle,
+    read_kind_handle,
     read_name_handle,
 )
 from .lvnet_lex import (
@@ -117,16 +116,12 @@ from .lvnet_wire_description import split_wire_descriptions
 from .netlist_models import (
     CaseSettings,
     ConstantSettings,
-    ControlRef,
     FeedbackSettings,
     ForLoopSettings,
     FrontPanelSettings,
-    FunctionSettings,
     NetlistInstanceKind,
+    NodeLabelSettings,
     NodeSettings,
-    ReferenceTarget,
-    ReferenceTargetKind,
-    SharedVariableSettings,
     ShiftRegisterSettings,
     TerminalSettings,
     TypeSpecialization,
@@ -156,6 +151,12 @@ _NODE_KEYWORDS: tuple[str, ...] = tuple(_LVNET_INSTANCE_KEYWORDS.values())
 # them whose header may add the callee's identity.
 _NAME_HANDLE_KEYWORDS = frozenset(
     word for kind, word in _LVNET_INSTANCE_KEYWORDS.items() if has_name_handle(kind)
+)
+_SCRIPT_KEYWORDS = frozenset(
+    _LVNET_INSTANCE_KEYWORDS[kind] for kind in _LVNET_SCRIPT_KINDS
+)
+_KIND_HANDLE_KEYWORDS = frozenset(
+    word for kind, word in _LVNET_INSTANCE_KEYWORDS.items() if has_kind_handle(kind)
 )
 _SUBVI_KEYWORD = _LVNET_INSTANCE_KEYWORDS[NetlistInstanceKind.SUBVI]
 
@@ -339,23 +340,20 @@ class ParsedTerminalLine:
 
 @dataclass(frozen=True)
 class ParsedNode:
-    """One node declaration (§7): ``<kind> <handle> [: <component>] [:]`` plus
-    its terminal block. A ``subvi`` / ``function`` handle is ``'<name>'#<uid>``
-    and its ``component`` is the identity a ``subvi`` writes when it differs from
-    the name, unquoted. ``local-variable`` is NOT one of these -- its ``read``/
-    ``write`` shape carries no component and no terminal block, so it parses
-    to its own ``ParsedLocalVariable`` instead (see there).
-
-    A ``formula-node`` / ``expression-node`` whose VI stores no formula text
-    has no ``component`` (``None``); its header is ``<kind> <handle>``.
+    """One node declaration (§7): ``<kind> <handle> [: <what>] [(<settings>)] [:]``
+    plus its terminal block. A ``subvi`` / ``function`` handle is
+    ``'<name>'#<uid>`` and its ``component`` is the identity a ``subvi`` writes when
+    it differs from the name, unquoted; a variable's, VI Server reference's and
+    formula's handle is ``<kind>#<uid>`` and its ``component`` the target it names
+    (``lvnet_node_target``), as written.
     """
 
     kind: str  # the §7 header keyword, e.g. "subvi", "function"
     handle: str | None
     component: str | None
-    # A Compound Arithmetic function's or Shared Variable's ``(<settings>)``; the
-    # ``component`` is the header text before them.
-    settings: FunctionSettings | SharedVariableSettings | None = None
+    # The ``(<settings>)`` of the header, its kind's dataclass; the ``component`` is
+    # the header text before them.
+    settings: NodeLabelSettings | None = None
     terminals: tuple[ParsedTerminalLine, ...] = ()
 
 
@@ -371,42 +369,6 @@ class ParsedConstant:
     label: str | None = None
     label_visible: bool | None = None
     format: str | None = None
-
-
-@dataclass(frozen=True)
-class ParsedLocalVariable:
-    """``local-variable <handle> : read`` (a SOURCE) or ``local-variable
-    <handle> : write = <source>`` (a SINK) -- §7. A single
-    line, no component and no terminal block (the tapped control's own type
-    is already spelled at its ``front-panel :`` row, resolved there by
-    name -- repeating it here would be redundant)."""
-
-    handle: str
-    is_write: bool
-    source: str | None = None  # write only; None for a read
-
-
-@dataclass(frozen=True)
-class ParsedVIServerReference:
-    """``vi-server-reference <handle> : <target>`` (§7): a Control Reference
-    constant, one line with no terminal block."""
-
-    handle: str
-    target: ReferenceTarget
-
-
-@dataclass(frozen=True)
-class ParsedGlobalVariable:
-    """``global-variable <handle> : read <Global VI>::<control>`` (a SOURCE) or
-    ``global-variable <handle> : write <Global VI>::<control> = <source>`` (a
-    SINK) -- §7. A single line: the Global VI and the control of it that is read
-    or written."""
-
-    handle: str
-    is_write: bool
-    global_vi: str
-    control: str
-    source: str | None = None  # write only; None for a read
 
 
 class DriveKind(Enum):
@@ -598,9 +560,6 @@ ParsedBodyItem = (
     | ParsedScope
     | ParsedFeedback
     | ParsedConstant
-    | ParsedLocalVariable
-    | ParsedVIServerReference
-    | ParsedGlobalVariable
     | ParsedIndicatorDrive
     | ParsedControlRead
 )
@@ -846,40 +805,51 @@ def _split_name_handle_header(
     return handle, identity
 
 
+def _split_kind_handle_header(
+    rest: str, kw: str, line_no: int, content: str
+) -> tuple[str, str | None]:
+    """``(handle, what)`` of a ``<kind>#<uid>`` header (the text after its keyword,
+    without settings or closing `` :``): the handle and the text after `` : ``."""
+    where = f"line {line_no}: {content!r}"
+    handle, sep, what = (kw + rest).partition(_LVNET_TYPE_SEP)
+    if read_kind_handle(kw, handle) is None:
+        raise LvnetParseError(f"{where}: a {kw} handle is {kw}#<uid> (§7/§9)")
+    if not sep and kw not in _SCRIPT_KEYWORDS:
+        raise LvnetParseError(f"{where}: a {kw} names its target: {handle} : <target>")
+    return handle, what if sep else None
+
+
 def _parse_node(
     cursor: Cursor, indent: int, kw: str, content: str, line_no: int
 ) -> ParsedNode:
-    rest = content[len(kw) + 1 :]
+    rest = content[len(kw) :]
+    if rest.startswith(" "):
+        rest = rest[1:]
     if rest.endswith(_LVNET_BLOCK_OPEN):
         rest = rest[: -len(_LVNET_BLOCK_OPEN)]
-    settings: NodeSettings | None = None
-    if kw in LVNET_SETTINGS_BY_KEYWORD:
-        rest, settings = read_header_settings(kw, rest, f"line {line_no}: {content!r}")
-        if settings is None:
-            settings = settings_absent(LVNET_SETTINGS_BY_KEYWORD[kw])
+    rest, settings = read_header_settings(kw, rest, f"line {line_no}: {content!r}")
+    if settings is None:
+        settings = settings_absent(LVNET_SETTINGS_BY_KEYWORD[kw])
     component: str | None
     if kw in _NAME_HANDLE_KEYWORDS:
         handle, component = _split_name_handle_header(rest, kw, line_no, content)
+    elif kw in _KIND_HANDLE_KEYWORDS:
+        handle, component = _split_kind_handle_header(rest, kw, line_no, content)
     else:
         sep_idx = rest.find(_LVNET_TYPE_SEP)
-        if sep_idx != -1:
-            handle = rest[:sep_idx]
-            component = rest[sep_idx + len(_LVNET_TYPE_SEP) :]
-        elif kw in _LVNET_SCRIPT_KEYWORDS:
-            handle, component = rest, None
-        else:
+        if sep_idx == -1:
             raise LvnetParseError(
                 f"line {line_no}: node declaration missing ' : <component>' "
                 f"(§7): {content!r}"
             )
+        handle = rest[:sep_idx]
+        component = rest[sep_idx + len(_LVNET_TYPE_SEP) :]
         if not handle or " " in handle:
             raise LvnetParseError(
                 f"line {line_no}: node handle must be a single space-free "
                 f"token (§7/§9): {content!r}"
             )
-    assert settings is None or isinstance(
-        settings, FunctionSettings | SharedVariableSettings
-    )
+    assert isinstance(settings, NodeLabelSettings)
     terminals = _parse_terminal_block(cursor, indent + _LVNET_INDENT_WIDTH)
     return ParsedNode(
         kind=kw,
@@ -887,265 +857,6 @@ def _parse_node(
         component=component,
         settings=settings,
         terminals=tuple(terminals),
-    )
-
-
-def _parse_local_variable(content: str, line_no: int) -> ParsedLocalVariable:
-    """``local-variable <handle> : read`` / ``local-variable <handle> :
-    write = <source>`` (§7) -- a single line, no cursor
-    consumption (unlike ``_parse_node``, there is no following terminal
-    block to read)."""
-    rest = content[len("local-variable ") :]
-    sep_idx = rest.find(_LVNET_TYPE_SEP)
-    if sep_idx == -1:
-        raise LvnetParseError(
-            f"line {line_no}: local-variable declaration missing "
-            f"' : read'/' : write = <source>' (§7): {content!r}"
-        )
-    handle = rest[:sep_idx]
-    tail = rest[sep_idx + len(_LVNET_TYPE_SEP) :]
-    if not handle or " " in handle:
-        raise LvnetParseError(
-            f"line {line_no}: local-variable handle must be a single "
-            f"space-free token (§7/§9): {content!r}"
-        )
-    if tail == "read":
-        return ParsedLocalVariable(handle=handle, is_write=False)
-    write_prefix = f"write{_LVNET_DRIVER_OP}"
-    if tail == f"write {_LVNET_UNWIRED_KEYWORD}":
-        return ParsedLocalVariable(
-            handle=handle, is_write=True, source=_LVNET_UNWIRED_KEYWORD
-        )
-    if not tail.startswith(write_prefix):
-        raise LvnetParseError(
-            f"line {line_no}: local-variable must be ' : read' or "
-            f"' : write = <source>' (§7): {content!r}"
-        )
-    source = tail[len(write_prefix) :]
-    if not source:
-        raise LvnetParseError(
-            f"line {line_no}: local-variable write has an empty source: {content!r}"
-        )
-    return ParsedLocalVariable(handle=handle, is_write=True, source=source)
-
-
-def _parse_vi_server_reference(content: str, line_no: int) -> ParsedVIServerReference:
-    """``vi-server-reference <handle> : <target>`` (§7) -- a single line."""
-    rest = content[len(_LVNET_REFERENCE_KEYWORD) + 1 :]
-    sep_idx = rest.find(_LVNET_TYPE_SEP)
-    handle = rest[:sep_idx] if sep_idx != -1 else ""
-    if not handle or " " in handle:
-        raise LvnetParseError(
-            f"line {line_no}: expected 'vi-server-reference <handle> : <target>' "
-            f"with a single space-free handle (§7): {content!r}"
-        )
-    text, uid = split_id_suffix(rest[sep_idx + len(_LVNET_TYPE_SEP) :])
-    for kind, word in _LVNET_REFERENCE_TARGET_WORDS.items():
-        if text == word:
-            return ParsedVIServerReference(handle, ReferenceTarget(kind))
-    name = _unquote_name_token(text)
-    if not name:
-        raise LvnetParseError(
-            f"line {line_no}: a vi-server-reference needs a target (§7): {content!r}"
-        )
-    return ParsedVIServerReference(
-        handle,
-        ReferenceTarget(
-            ReferenceTargetKind.CONTROL, ControlRef(name=name, terminal_uid=uid)
-        ),
-    )
-
-
-def _split_global_target(text: str, line_no: int) -> tuple[str, str, str]:
-    """``<Global VI>::<control>`` at the start of ``text`` -> ``(global_vi,
-    control, rest)``: each half bare, or double-quoted (a quoted half ends at its
-    closing quote; a bare Global VI ends at the first ``::``). The control is a
-    quoted token or, bare, runs to the first `` = `` (a bare name never holds one,
-    §4) -- ``rest`` is what follows it."""
-    if text.startswith('"'):
-        end = scan_quoted_literal(text, 0)
-        global_vi = unescape_lvnet_string(text[:end])
-        after = text[end:]
-    else:
-        sep = text.find(_LVNET_TERMINAL_SEP)
-        if sep == -1:
-            raise LvnetParseError(
-                f"line {line_no}: global-variable target missing "
-                f"'<Global VI>{_LVNET_TERMINAL_SEP}<control>' (§7): {text!r}"
-            )
-        global_vi = text[:sep]
-        after = text[sep:]
-    if not after.startswith(_LVNET_TERMINAL_SEP):
-        raise LvnetParseError(
-            f"line {line_no}: global-variable target missing "
-            f"'{_LVNET_TERMINAL_SEP}' after the Global VI name (§7): {text!r}"
-        )
-    after = after[len(_LVNET_TERMINAL_SEP) :]
-    if after.startswith('"'):
-        end = scan_quoted_literal(after, 0)
-        control = unescape_lvnet_string(after[:end])
-        rest = after[end:]
-    else:
-        sep = after.find(_LVNET_DRIVER_OP)
-        control, rest = (after, "") if sep == -1 else (after[:sep], after[sep:])
-    if not global_vi or not control:
-        raise LvnetParseError(
-            f"line {line_no}: global-variable target has an empty name (§7): {text!r}"
-        )
-    return global_vi, control, rest
-
-
-@dataclass(frozen=True)
-class SharedVariableComponent:
-    """A ``shared-variable`` header's component, split: the library (``None``
-    when the node's library is not recorded), the variable name, ``read`` or
-    ``write``, and why the library link was unreadable (``None`` when it was read)."""
-
-    library: str | None
-    variable: str
-    access: str
-    library_unreadable: str | None = None
-
-
-def _first_unquoted_type_sep(text: str) -> int:
-    """Index of the first `` : `` outside a quoted name token (a token opens a
-    quote only at the start of the text or right after ``::``), or ``-1``."""
-    i = 0
-    while i < len(text):
-        if text[i] == '"' and (i == 0 or text[:i].endswith(_LVNET_TERMINAL_SEP)):
-            i = scan_quoted_literal(text, i)
-        elif text.startswith(_LVNET_TYPE_SEP, i):
-            return i
-        else:
-            i += 1
-    return -1
-
-
-def _split_shared_variable_access(rest: str, component: str) -> tuple[str, str | None]:
-    """``read`` / ``write`` followed by an optional ``(unreadable "<reason>")`` mark
-    -> ``(access, unreadable reason)``."""
-    error = LvnetParseError(
-        f"shared-variable component must be '<library>::<variable name> : read'"
-        f" or '<library>::<variable name> : write', then an optional "
-        f"'(unreadable \"<reason>\")' (§7): {component!r}"
-    )
-    for access in ("read", "write"):
-        if rest == access:
-            return access, None
-        if rest.startswith(f"{access} ("):
-            mark = rest[len(access) + 1 :]
-            break
-    else:
-        raise error
-    prefix = f"({_LVNET_UNREADABLE_MARK} "
-    if not mark.startswith(prefix + '"'):
-        raise error
-    end = scan_quoted_literal(mark, len(prefix))
-    if mark[end:] != ")":
-        raise error
-    return access, unescape_lvnet_string(mark[len(prefix) : end])
-
-
-def split_shared_variable_component(component: str) -> SharedVariableComponent:
-    """A ``shared-variable`` header's ``<library>::<variable name> : <read|write>``
-    component (the ``<library>::`` half is absent for a node whose library the VI
-    does not record, and a trailing attribute may follow ``read``/``write``).
-    Each name is a name token (§2.2), bare or quoted; a quoted library ends at its
-    closing quote, a bare one at the first ``::``; ``read``/``write`` is what
-    follows the first `` : `` outside a quoted name."""
-    sep_at = _first_unquoted_type_sep(component)
-    if sep_at == -1:
-        raise LvnetParseError(
-            f"shared-variable component must be '<library>::<variable name> : read'"
-            f" or '<library>::<variable name> : write' (§7): {component!r}"
-        )
-    target = component[:sep_at]
-    access, unreadable = _split_shared_variable_access(
-        component[sep_at + len(_LVNET_TYPE_SEP) :], component
-    )
-    if target.startswith('"'):
-        end = scan_quoted_literal(target, 0)
-        first, after = unescape_lvnet_string(target[:end]), target[end:]
-    else:
-        sep_at = target.find(_LVNET_TERMINAL_SEP)
-        if sep_at == -1:
-            first, after = target, ""
-        else:
-            first, after = target[:sep_at], target[sep_at:]
-    if not after:
-        return SharedVariableComponent(None, first, access, unreadable)
-    if not after.startswith(_LVNET_TERMINAL_SEP):
-        raise LvnetParseError(
-            f"shared-variable library must be followed by '{_LVNET_TERMINAL_SEP}' "
-            f"(§7): {component!r}"
-        )
-    variable = _unquote_name_token(after[len(_LVNET_TERMINAL_SEP) :])
-    if not first or not variable:
-        raise LvnetParseError(
-            f"shared-variable target has an empty name (§7): {component!r}"
-        )
-    return SharedVariableComponent(first, variable, access, unreadable)
-
-
-def _parse_global_variable(content: str, line_no: int) -> ParsedGlobalVariable:
-    """``global-variable <handle> : read <Global VI>::<control>`` / ``global-
-    variable <handle> : write <Global VI>::<control> = <source>`` (§7)."""
-    rest = content[len("global-variable ") :]
-    sep_idx = rest.find(_LVNET_TYPE_SEP)
-    if sep_idx == -1:
-        raise LvnetParseError(
-            f"line {line_no}: global-variable declaration missing "
-            f"' : read <Global VI>::<control>' or ' : write <Global VI>::<control> "
-            f"= <source>' (§7): {content!r}"
-        )
-    handle = rest[:sep_idx]
-    tail = rest[sep_idx + len(_LVNET_TYPE_SEP) :]
-    if not handle or " " in handle:
-        raise LvnetParseError(
-            f"line {line_no}: global-variable handle must be a single "
-            f"space-free token (§7/§9): {content!r}"
-        )
-    if tail.startswith("read "):
-        global_vi, control, trailing = _split_global_target(tail[5:], line_no)
-        if trailing:
-            raise LvnetParseError(
-                f"line {line_no}: unexpected text after a global-variable read "
-                f"(§7): {content!r}"
-            )
-        return ParsedGlobalVariable(
-            handle=handle, is_write=False, global_vi=global_vi, control=control
-        )
-    if not tail.startswith("write "):
-        raise LvnetParseError(
-            f"line {line_no}: global-variable must be ' : read ...' or "
-            f"' : write ... = <source>' (§7): {content!r}"
-        )
-    global_vi, control, trailing = _split_global_target(tail[6:], line_no)
-    if trailing == f" {_LVNET_UNWIRED_KEYWORD}":
-        return ParsedGlobalVariable(
-            handle=handle,
-            is_write=True,
-            global_vi=global_vi,
-            control=control,
-            source=_LVNET_UNWIRED_KEYWORD,
-        )
-    if not trailing.startswith(_LVNET_DRIVER_OP):
-        raise LvnetParseError(
-            f"line {line_no}: global-variable write needs '= <source>' or "
-            f"'unwired' (§7): {content!r}"
-        )
-    source = trailing[len(_LVNET_DRIVER_OP) :]
-    if not source:
-        raise LvnetParseError(
-            f"line {line_no}: global-variable write has an empty source: {content!r}"
-        )
-    _validate_if_quoted(source, line_no)
-    return ParsedGlobalVariable(
-        handle=handle,
-        is_write=True,
-        global_vi=global_vi,
-        control=control,
-        source=source,
     )
 
 
@@ -1826,18 +1537,14 @@ def _parse_one_item_or_drive(
                 f"{content!r}"
             )
         return ParsedControlRead(name=control.name, uid=control.uid)
-    if content.startswith("local-variable "):
-        return _parse_local_variable(content, line_no)
-    if content.startswith(f"{_LVNET_REFERENCE_KEYWORD} "):
-        return _parse_vi_server_reference(content, line_no)
-    if content.startswith("global-variable "):
-        return _parse_global_variable(content, line_no)
     if opens_constant_line(content):
         return _parse_constant_line(content, line_no)
     if opens_feedback_line(content):
         return _parse_feedback(cursor, indent, content, line_no)
     for kw in _NODE_KEYWORDS:
-        if content.startswith(kw + " "):
+        if content.startswith(kw + " ") or (
+            kw in _KIND_HANDLE_KEYWORDS and opens_kind_handle(kw, content)
+        ):
             return _parse_node(cursor, indent, kw, content, line_no)
     # Strip an optional Phase-4 `` (id <uid>)`` header annotation BEFORE any
     # of the scope-header matching below -- every one of these checks (an

@@ -259,6 +259,8 @@ class CompoundMode(StrEnum):
     AND = "and"
     OR = "or"
     XOR = "xor"
+    # A Compound Arithmetic node whose stored mode lvkit does not read.
+    UNREAD = "?"
 
 
 # ============================================================
@@ -276,6 +278,11 @@ class TypeText(str):
     """The text of a type, as a setting's value: written as it is, never quoted."""
 
 
+class NameText(str):
+    """A name, as a setting's value: written as a quoted name token ``'…'`` (spec
+    §2.2), the way a name is written wherever one stands."""
+
+
 class UidText(str):
     """A block-diagram uid, as a setting's value: written ``#<uid>``, never quoted."""
 
@@ -285,12 +292,44 @@ class HandleText(str):
     quoted."""
 
 
-@dataclass(frozen=True)
-class FunctionSettings:
-    """Compound Arithmetic: ``mode`` is the operation its inputs are combined
-    with (``None`` when the file's mode is not one lvkit reads)."""
+@dataclass(frozen=True, kw_only=True)
+class NodeLabelSettings:
+    """The label and caption of any node (spec §7, "Label settings on every
+    kind"): ``label`` is the text of the node's label, ``label_visible`` whether it
+    is shown (written in verbose text only; ``None`` reads as shown, the only labels
+    terse text writes) and ``caption`` the node's caption. Every kind's settings
+    extend this, so one writer and one reader carry them for all."""
 
-    mode: CompoundMode | None
+    label: str | None = None
+    label_visible: bool | None = None
+    caption: str | None = None
+
+
+@dataclass(frozen=True)
+class SubviSettings(NodeLabelSettings):
+    """A subVI call: ``polymorphic`` is the polymorphic VI the call was placed
+    from, when the call runs one of its variants."""
+
+    polymorphic: NameText | None = None
+
+
+@dataclass(frozen=True)
+class FunctionSettings(NodeLabelSettings):
+    """A function: ``primitive_id`` is the id the file stores for it (verbose text
+    only) and ``mode`` the operation a Compound Arithmetic node combines its
+    inputs with (``CompoundMode.UNREAD`` when the file's mode is not one lvkit
+    reads, ``None`` for any other function)."""
+
+    primitive_id: int | None = None
+    mode: CompoundMode | None = None
+
+
+@dataclass(frozen=True)
+class FormulaSettings(NodeLabelSettings):
+    """A Formula Node or Expression Node: ``text`` is the node's whole formula, one
+    string (``None`` when the VI stores none)."""
+
+    text: str | None = None
 
 
 @dataclass(frozen=True)
@@ -324,7 +363,7 @@ class CaseSettings:
 
 
 @dataclass(frozen=True)
-class FeedbackSettings:
+class FeedbackSettings(NodeLabelSettings):
     """Feedback Node: ``delay`` is the number of iterations it hands the value
     back across (``None`` when the file's depth could not be read);
     ``initializer_on`` is the handle of the enclosing loop whose edge holds its
@@ -342,7 +381,7 @@ class ShiftRegisterSettings:
 
 
 @dataclass(frozen=True)
-class SharedVariableSettings:
+class SharedVariableSettings(NodeLabelSettings):
     """Shared Variable node: ``path`` is NI's "Path" of a network-published
     variable (Shared Variable Node Properties), unset for a single-process one."""
 
@@ -414,7 +453,10 @@ class FrontPanelSettings:
 
 
 NodeSettings = (
-    FunctionSettings
+    NodeLabelSettings
+    | SubviSettings
+    | FunctionSettings
+    | FormulaSettings
     | WhileLoopSettings
     | ForLoopSettings
     | CaseSettings
@@ -540,6 +582,17 @@ class NetlistInstance:
     # other instance kind and for a node whose text the VI does not store where
     # lvkit reads it.
     script: str | None = None
+    # The node's label text, whether that label is shown (``False`` with no label)
+    # and the node's caption (``NodeLabelSettings``).
+    label: str | None = None
+    label_visible: bool = False
+    caption: str | None = None
+    # A function's primitive id as the file stores it; ``None`` for every other
+    # instance kind (``FunctionSettings.primitive_id``).
+    primitive_id: int | None = None
+    # A subVI call's polymorphic VI, by its qualified name, when the call runs one
+    # of its variants; ``None`` for every other call (``SubviSettings.polymorphic``).
+    polymorphic: str | None = None
 
 
 @dataclass

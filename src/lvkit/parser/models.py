@@ -89,6 +89,9 @@ class ParsedNode:
     node_type: str  # XML class: "iUse", "prim", "cpdArith", "aBuild", etc.
     name: str | None = None
     label: str | None = None  # LabVIEW label (partID 16), see extract_label
+    # Whether that label is shown (``extract_label_shown``); True when there is no
+    # label, which has nothing to hide.
+    label_visible: bool = True
     caption: str | None = None  # LabVIEW caption (partID 82), see extract_caption
 
 

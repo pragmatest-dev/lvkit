@@ -250,7 +250,7 @@ def test_static_reference_name_open_start_submits_the_call(tmp_path: Path) -> No
         "      out 'vi reference'@3 : ?\n"
         "      in 'options'@9 : ? unwired ; default ?\n"
         "      in 'vi path' : ? = Property_Node_60::'Name'@4\n"
-        "    subvi 'Start Asynchronous Call'#30 :\n"
+        "    subvi 'Start Asynchronous Call'#30 (label=\"Start Asynchronous Call\") :\n"
         "      out @-4 : ?\n"
         "      in @-3 : ? unwired ; default ?\n"
         "      out @-2 : ?\n"

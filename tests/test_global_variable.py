@@ -90,9 +90,10 @@ def test_lv_icon_global_variables_name_the_global_vi_and_control() -> None:
 def test_lv_icon_lvnet_lists_the_global_and_keeps_its_real_locals() -> None:
     graph, key = load_corpus_vi(LV_ICON)
     text = render_lvnet(build_netlist_from_graph(graph, key), verbose=True)
-    assert "global-variable Debug_18698 : read Data.vi::Debug" in text
-    write = "global-variable Debug_19484 : write Data.vi::Debug"
-    assert f"{write} = constant#19781::value" in text
+    assert "global-variable#18698 : 'Data.vi'::front-panel::'Debug' (" in text
+    write = "global-variable#19484 : 'Data.vi'::front-panel::'Debug' ("
+    assert write in text
+    assert "      in 'Debug' : Boolean = constant#19781::value" in text
     assert "constant#19781 : Boolean = False" in text
     assert "    global 'Data.vi'" in text
     assert not any(

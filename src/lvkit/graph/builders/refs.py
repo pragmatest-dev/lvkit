@@ -109,6 +109,7 @@ class CtlRefConstHandler(RefBuildHandler):
             vi_path=ctx.vi_name,
             name=control_name,
             label=node.label,
+            label_visible=node.label_visible,
             caption=node.caption,
             node_type=node.node_type,
             terminals=[own_terminal],
@@ -214,6 +215,7 @@ class LocalVariableHandler(RefBuildHandler):
             vi_path=ctx.vi_name,
             name=control_name or node.name or "Local Variable",
             label=node.label,
+            label_visible=node.label_visible,
             caption=node.caption,
             node_type=node.node_type,
             terminals=[gref_terminal],
@@ -348,6 +350,7 @@ class GlobalVariableHandler(RefBuildHandler):
             vi_path=ctx.vi_name,
             name=field.name,
             label=node.label,
+            label_visible=node.label_visible,
             caption=node.caption,
             node_type=node.node_type,
             terminals=[

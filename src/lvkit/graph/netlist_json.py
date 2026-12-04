@@ -21,6 +21,7 @@ from ..parser.constants import (
     TUNNEL_CLASS_RIGHT_SR,
 )
 from .lvnet_grammar import _LVNET_SCRIPT_KINDS
+from .lvnet_node_settings import node_header_settings
 from .lvnet_settings import settings_to_json
 from .lvnet_value_write import value_text
 from .models import (
@@ -447,7 +448,8 @@ def _item_to_dict(
             # lookup key); a dynamic-dispatch call reports its declaring parent.
             "qualified_name": item.qualified_name,
             "occurrence": item.occurrence,
-            "settings": settings_to_json(item.settings),
+            # Every setting of the node's header, as verbose lvnet writes them.
+            "settings": settings_to_json(node_header_settings(item, verbose=True)),
             # Property Node / Invoke Node only (see NetlistInstance
             # docstring) -- ``None``/``[]`` for every other instance kind.
             "object": item.object_name,

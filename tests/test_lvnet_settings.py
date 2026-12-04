@@ -40,15 +40,19 @@ from lvkit.graph.netlist_models import (
     CompoundMode,
     FeedbackSettings,
     ForLoopSettings,
+    FormulaSettings,
     FunctionSettings,
     HandleText,
     LoopCondition,
     MuMerge,
+    NameText,
+    NodeLabelSettings,
     NodeSettings,
     NodeTerminal,
     SharedVariableSettings,
     ShiftRegisterSettings,
     StructureTerminal,
+    SubviSettings,
     WhileLoopSettings,
 )
 from lvkit.graph.netref_text import net_names
@@ -73,7 +77,7 @@ _SETTING_CASES: list[tuple[str, NodeSettings, str]] = [
     ("function", FunctionSettings(mode=CompoundMode.AND), " (mode=and)"),
     ("function", FunctionSettings(mode=CompoundMode.OR), " (mode=or)"),
     ("function", FunctionSettings(mode=CompoundMode.XOR), " (mode=xor)"),
-    ("function", FunctionSettings(mode=None), " (mode=?)"),
+    ("function", FunctionSettings(mode=CompoundMode.UNREAD), " (mode=?)"),
     (
         "while-loop",
         WhileLoopSettings(stop=LoopCondition.STOP_IF_TRUE),
@@ -121,6 +125,28 @@ _SETTING_CASES: list[tuple[str, NodeSettings, str]] = [
         SharedVariableSettings(path="\\\\host\\SV Sample\\Value"),
         ' (path="\\\\\\\\host\\\\SV Sample\\\\Value")',
     ),
+    ("subvi", SubviSettings(), ""),
+    (
+        "subvi",
+        SubviSettings(polymorphic=NameText("Data Changed.vi")),
+        " (polymorphic='Data Changed.vi')",
+    ),
+    ("function", FunctionSettings(primitive_id=1057), " (primitive-id=1057)"),
+    (
+        "property-node",
+        NodeLabelSettings(label="Abort", label_visible=True, caption="Stop"),
+        ' (label="Abort", label-visible=True, caption="Stop")',
+    ),
+    (
+        "invoke-node",
+        NodeLabelSettings(label="Tree", label_visible=False),
+        ' (label="Tree", label-visible=False)',
+    ),
+    ("formula-node", FormulaSettings(text="c = a + b;"), ' (text="c = a + b;")'),
+    ("expression-node", FormulaSettings(text="a+b"), ' (text="a+b")'),
+    ("local-variable", NodeLabelSettings(), ""),
+    ("global-variable", NodeLabelSettings(), ""),
+    ("vi-server-reference", NodeLabelSettings(), ""),
 ]
 
 
@@ -129,7 +155,7 @@ def test_every_header_kind_with_settings_has_its_class_in_the_table() -> None:
         {keyword for keyword, _, _ in _SETTING_CASES}
     )
     for keyword, settings, _ in _SETTING_CASES:
-        assert type(settings) is LVNET_SETTINGS_BY_KEYWORD[keyword]
+        assert issubclass(type(settings), LVNET_SETTINGS_BY_KEYWORD[keyword])
 
 
 @pytest.mark.parametrize(("keyword", "settings", "group"), _SETTING_CASES)
@@ -147,7 +173,6 @@ def test_a_setting_is_written_and_read_back(
 
 
 def test_a_kind_with_a_setting_that_has_no_default_has_no_absent_settings() -> None:
-    assert settings_absent(FunctionSettings) is None
     assert settings_absent(WhileLoopSettings) is None
     assert settings_absent(FeedbackSettings) is None
 
@@ -267,17 +292,15 @@ def _function(name: str, settings: FunctionSettings | None, uid: str = "12"):
     )
 
 
-@pytest.mark.parametrize(
-    "mode", [*CompoundMode, None], ids=lambda m: "unread" if m is None else m.value
-)
-def test_compound_arithmetic_mode_round_trips(mode: CompoundMode | None) -> None:
-    module = _module(["a"], [_function("Compound Arithmetic", FunctionSettings(mode))])
+@pytest.mark.parametrize("mode", [*CompoundMode], ids=lambda m: m.name.lower())
+def test_compound_arithmetic_mode_round_trips(mode: CompoundMode) -> None:
+    function = _function("Compound Arithmetic", FunctionSettings(mode=mode))
+    module = _module(["a"], [function])
     text, rebuilt = _round_trip(module)
-    shown = "?" if mode is None else mode.value
-    assert f"function 'Compound Arithmetic'#12 (mode={shown}) :\n" in text
+    assert f"function 'Compound Arithmetic'#12 (mode={mode.value}) :\n" in text
     instance = rebuilt.body[0]
     assert isinstance(instance, NetlistInstance)
-    assert instance.settings == FunctionSettings(mode)
+    assert instance.settings == FunctionSettings(mode=mode)
     _assert_graph_identity(module, rebuilt, "synthetic")
 
 
@@ -301,7 +324,7 @@ def test_a_function_named_with_a_settings_shaped_group_is_one_quoted_name() -> N
         ["a"],
         [
             _function("Foo (a=b)", None, "12"),
-            _function("Bar (a=b)", FunctionSettings(CompoundMode.OR), "13"),
+            _function("Bar (a=b)", FunctionSettings(mode=CompoundMode.OR), "13"),
         ],
     )
     text, rebuilt = _round_trip(module)
@@ -316,7 +339,7 @@ def test_a_function_named_with_a_settings_shaped_group_is_one_quoted_name() -> N
         item.settings for item in rebuilt.body if isinstance(item, NetlistInstance)
     ] == [
         None,
-        FunctionSettings(CompoundMode.OR),
+        FunctionSettings(mode=CompoundMode.OR),
     ]
 
 
@@ -461,6 +484,9 @@ def test_shift_register_initialized_round_trips(initialized: bool) -> None:
     assert merge.settings == ShiftRegisterSettings(initialized)
 
 
+_NO_LABEL = {"label": None, "label-visible": None, "caption": None}
+
+
 def _shared_variable(settings: SharedVariableSettings, unreadable: str | None = None):
     ref = NodeTerminal(node_uid="9", name="Variable", index=0)
     return NetlistInstance(
@@ -480,16 +506,17 @@ def _shared_variable(settings: SharedVariableSettings, unreadable: str | None = 
 @pytest.mark.parametrize(
     ("settings", "unreadable", "tail"),
     [
-        (SharedVariableSettings(), None, "SV.lvlib::Value : read :\n"),
+        (SharedVariableSettings(), None, "shared-variable#9 : 'SV.lvlib'::'Value' :\n"),
         (
             SharedVariableSettings(path="\\\\host\\SV\\Value"),
             None,
-            'SV.lvlib::Value : read (path="\\\\\\\\host\\\\SV\\\\Value") :\n',
+            "shared-variable#9 : 'SV.lvlib'::'Value' "
+            '(path="\\\\\\\\host\\\\SV\\\\Value") :\n',
         ),
         (
             SharedVariableSettings(),
             "bad record",
-            'Value : read (unreadable "bad record") :\n',
+            'shared-variable#9 : ?(reason="bad record")::\'Value\' :\n',
         ),
     ],
 )
@@ -525,7 +552,7 @@ def test_json_carries_every_setting_by_its_lvnet_name() -> None:
     module = _module(
         ["seed"],
         [
-            _function("Compound Arithmetic", FunctionSettings(CompoundMode.XOR)),
+            _function("Compound Arithmetic", FunctionSettings(mode=CompoundMode.XOR)),
             _function("Not", None, "13"),
             _shared_variable(SharedVariableSettings(path="p")),
             feedback,
@@ -534,15 +561,19 @@ def test_json_carries_every_setting_by_its_lvnet_name() -> None:
     )
     body = netlist_to_dict(module)["body"]
     assert [item["settings"] for item in body] == [
-        {"mode": "xor"},
-        {},
-        {"path": "p"},
-        {"delay": 2, "initializer-on": None},
+        {"primitive-id": None, "mode": "xor", **_NO_LABEL},
+        {"primitive-id": None, "mode": None, **_NO_LABEL},
+        {"path": "p", **_NO_LABEL},
+        {"delay": 2, "initializer-on": None, **_NO_LABEL},
         {"stop": None, "parallel": True, "parallel-instances": 4},
     ]
     assert settings_to_json(None) == {}
     assert settings_to_json(CaseSettings()) == {"case-insensitive": False}
-    assert settings_to_json(FunctionSettings(None)) == {"mode": None}
+    assert settings_to_json(FunctionSettings(mode=CompoundMode.UNREAD)) == {
+        "primitive-id": None,
+        "mode": "?",
+        **_NO_LABEL,
+    }
 
 
 def test_a_shift_register_in_json_carries_its_settings() -> None:
@@ -560,8 +591,8 @@ def test_a_shift_register_in_json_carries_its_settings() -> None:
 
 
 def test_the_diff_shows_the_settings_and_what_changed() -> None:
-    before = FunctionSettings(CompoundMode.AND)
-    after = FunctionSettings(CompoundMode.OR)
+    before = FunctionSettings(mode=CompoundMode.AND)
+    after = FunctionSettings(mode=CompoundMode.OR)
     instance = _function("Compound Arithmetic", after)
     module = NetlistModule(vi_name="m.vi", inputs=[], outputs=[], body=[instance])
     names = net_names(module)

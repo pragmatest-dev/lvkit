@@ -26,6 +26,7 @@ from ..models import (
     Terminal,
     TerminalDirection,
 )
+from ..parser.constants import NODE_CLASS_POLY_SUBVI
 from ..parser.models import ParsedDependencyRef, ParsedFrontPanel
 from ..type_names import ROOT_CLASS
 from .core import _OPERATION_KINDS, _graph_node_to_op_kind, _node_order_key
@@ -202,6 +203,19 @@ class QueryMixin:
             if qname:
                 return str(qname)
         return node.qualified_name
+
+    def polymorphic_qualified_name(self, node: VINode) -> str | None:
+        """The qualified name of the polymorphic VI a call was placed from (the
+        call runs one of its variants, ``call_qualified_name``); None for any other
+        call, and for a polymorphic call whose caller records no polymorphic VI."""
+        if node.node_type != NODE_CLASS_POLY_SUBVI:
+            return None
+        key = node.callee_key
+        if key is not None and key in self._dep_graph:
+            qname = self._dep_graph.nodes[key].get("qname")
+            if qname:
+                return str(qname)
+        return None
 
     def catalog_path(self, node: VINode) -> str | None:
         """The path the vi.lib catalog looks a call up by (see

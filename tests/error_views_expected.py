@@ -70,7 +70,7 @@ Bundle/Unbundle By Name""",
     out 'path'@2 : Path ; default ?
     out 'error out'@3 : Error
   block-diagram :
-    function 'Close File'#120 :
+    function 'Close File'#120 (primitive-id=8052) :
       out 'error out' : Error
       out 'path'@3 : Path
       in 'error in' : Error = front-panel::'error in'
@@ -109,7 +109,7 @@ Bundle/Unbundle By Name""",
 
 ## Operations
 Close File [prim 8052]""",
-        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"},{"net":{"bare":"file","terminal":"file"},"terminal":"refnum"}],"kind":"instance","name":"Close File","outputs":[{"bare":"error out","node":"Close File","terminal":"error out"},{"bare":"path","node":"Close File","terminal":"path"}],"qualified_name":"Close File","uid":"120"}]',
+        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"},{"net":{"bare":"file","terminal":"file"},"terminal":"refnum"}],"kind":"instance","name":"Close File","outputs":[{"bare":"error out","node":"Close File","terminal":"error out"},{"bare":"path","node":"Close File","terminal":"path"}],"qualified_name":"Close File","settings":{"primitive-id":8052},"uid":"120"}]',
     },
     "catalog_node_skips": {
         "lvnet": r"""vi Err.vi :
@@ -120,7 +120,7 @@ Close File [prim 8052]""",
     out 'size'@2 : I64 ; default ?
     out 'error out'@3 : Error
   block-diagram :
-    function 'Get File Size'#122 :
+    function 'Get File Size'#122 (primitive-id=8063) :
       out 'error out' : Error
       out 'size (in bytes)'@2 : I64
       out 'refnum out' : ByteStreamFileRefnum
@@ -161,7 +161,7 @@ Close File [prim 8052]""",
 
 ## Operations
 Get File Size [prim 8063]""",
-        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"},{"net":{"bare":"file","terminal":"file"},"terminal":"file"}],"kind":"instance","name":"Get File Size","outputs":[{"bare":"error out","node":"Get File Size","terminal":"error out"},{"bare":"size (in bytes)","node":"Get File Size","terminal":"size (in bytes)"},{"bare":"refnum out","node":"Get File Size","terminal":"refnum out"}],"qualified_name":"Get File Size","uid":"122"}]',
+        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"},{"net":{"bare":"file","terminal":"file"},"terminal":"file"}],"kind":"instance","name":"Get File Size","outputs":[{"bare":"error out","node":"Get File Size","terminal":"error out"},{"bare":"size (in bytes)","node":"Get File Size","terminal":"size (in bytes)"},{"bare":"refnum out","node":"Get File Size","terminal":"refnum out"}],"qualified_name":"Get File Size","settings":{"primitive-id":8063},"uid":"122"}]',
     },
     "clear_errors": {
         "lvnet": r"""vi Err.vi :
@@ -437,7 +437,7 @@ Case Structure (3 frames)
     (unnamed): I32 = 100
   Frame "Default":
     (unnamed): I32 = 200""",
-        "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"},{"frames":[{"label":"No Error","passthrough":true,"value":"0"},{"label":"Error 7","passthrough":true,"value":"7"},{"is_default":true,"label":"Default","passthrough":true,"value":"Default"}],"kind":"scope","outputs":[{"cases":[{"frame":"No Error","source":{"bare":"1","terminal":"1"}},{"frame":"Error 7","source":{"bare":"100","terminal":"100"}},{"frame":"default","source":{"bare":"200","terminal":"200"}}],"kind":"tunnel","net":"case_121.out0","selector":{"bare":"error out","node":"Step A.vi","terminal":"error out"}}],"scope_kind":"case","selector":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"settings":{},"uid":"121"}]',
+        "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"},{"frames":[{"label":"No Error","passthrough":true,"value":"0"},{"label":"Error 7","passthrough":true,"value":"7"},{"is_default":true,"label":"Default","passthrough":true,"value":"Default"}],"kind":"scope","outputs":[{"cases":[{"frame":"No Error","source":{"bare":"1","terminal":"1"}},{"frame":"Error 7","source":{"bare":"100","terminal":"100"}},{"frame":"default","source":{"bare":"200","terminal":"200"}}],"kind":"tunnel","net":"case_121.out0","selector":{"bare":"error out","node":"Step A.vi","terminal":"error out"}}],"scope_kind":"case","selector":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"uid":"121"}]',
     },
     "error_case_panel_fed": {
         "lvnet": r"""vi Err.vi :
@@ -451,7 +451,7 @@ Case Structure (3 frames)
     case front-panel::'error in' (id 112) :
       out out0 : I32
       frame "No Error" :
-        function 'Increment'#133 :
+        function 'Increment'#133 (primitive-id=1057) :
           out 'x+1' : I32
           in 'x' : I32 = front-panel::'x'
         case_112::out0 = 'Increment'#133::'x+1'
@@ -502,7 +502,7 @@ Case Structure (2 frames)
     Increment [prim 1057]
   Frame "Default":
     (unnamed): I32 = 100""",
-        "json": '[{"frames":[{"body":[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"}],"kind":"instance","name":"Increment","outputs":[{"bare":"x+1","node":"Increment","terminal":"x+1"}],"qualified_name":"Increment","uid":"133"}],"label":"No Error","passthrough":true,"value":"0"},{"is_default":true,"label":"Default","passthrough":true,"value":"Default"}],"kind":"scope","outputs":[{"cases":[{"frame":"No Error","source":{"bare":"x+1","node":"Increment","terminal":"x+1"}},{"frame":"default","source":{"bare":"100","terminal":"100"}}],"kind":"tunnel","net":"case_112.out0","selector":{"bare":"error in","terminal":"error in"}}],"scope_kind":"case","selector":{"bare":"error in","terminal":"error in"},"settings":{},"uid":"112"}]',
+        "json": '[{"frames":[{"body":[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"}],"kind":"instance","name":"Increment","outputs":[{"bare":"x+1","node":"Increment","terminal":"x+1"}],"qualified_name":"Increment","settings":{"primitive-id":1057},"uid":"133"}],"label":"No Error","passthrough":true,"value":"0"},{"is_default":true,"label":"Default","passthrough":true,"value":"Default"}],"kind":"scope","outputs":[{"cases":[{"frame":"No Error","source":{"bare":"x+1","node":"Increment","terminal":"x+1"}},{"frame":"default","source":{"bare":"100","terminal":"100"}}],"kind":"tunnel","net":"case_112.out0","selector":{"bare":"error in","terminal":"error in"}}],"scope_kind":"case","selector":{"bare":"error in","terminal":"error in"},"uid":"112"}]',
     },
     "error_cluster_from_error_code": {
         "lvnet": r"""vi Err.vi :
@@ -725,16 +725,18 @@ Error Cluster From Error Code.vi""",
     out 'error out'@3 : Error
     out 'saved' : Error
   block-diagram :
-    local-variable saved_115 : write = front-panel::'error in'
-    local-variable saved_118 : read
+    local-variable#115 : front-panel::'saved' :
+      in 'saved' : Error = front-panel::'error in'
+    local-variable#118 : front-panel::'saved' :
+      out 'saved' : Error
     subvi 'Step A.vi'#129 :
       in 'x' : I32 = front-panel::'x'
-      in 'error in' : Error = saved_118::saved
+      in 'error in' : Error = local-variable#118::'saved'
       out 'r' : I32
       out 'error out' : Error
     front-panel::'result' = 'Step A.vi'#129::'r'
     front-panel::'error out' = 'Step A.vi'#129::'error out'
-    front-panel::'saved' = saved_115::saved""",
+    front-panel::'saved' = local-variable#115::'saved'""",
         "terse": r"""vi Err.vi :
   uses :
     subvi 'Step A.vi' (path="./Step A.vi")
@@ -746,16 +748,18 @@ Error Cluster From Error Code.vi""",
     out 'error out'@3 : Error
     out 'saved' : Error
   block-diagram :
-    local-variable saved_115 : write = front-panel::'error in'
-    local-variable saved_118 : read
+    local-variable#115 : front-panel::'saved' :
+      in 'saved' : Error = front-panel::'error in'
+    local-variable#118 : front-panel::'saved' :
+      out 'saved' : Error
     subvi 'Step A.vi'#129 :
       in 'x' : I32 = front-panel::'x'
-      in 'error in' : Error = saved_118::saved
+      in 'error in' : Error = local-variable#118::'saved'
       out 'r' : I32
       out 'error out' : Error
     front-panel::'result' = 'Step A.vi'#129::'r'
     front-panel::'error out' = 'Step A.vi'#129::'error out'
-    front-panel::'saved' = saved_115::saved""",
+    front-panel::'saved' = local-variable#115::'saved'""",
         "describe": r"""# Err.vi
 
   err(x: I32, error in: Error) -> result: I32, error out: Error
@@ -859,7 +863,7 @@ For Loop
     in  count terminal
     in  tunnel (error in)
     out last value tunnel (error out)""",
-        "json": '[{"count":{"bare":"1","terminal":"1"},"frames":[{"body":[{"inputs":[{"net":{"bare":"1","terminal":"1"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"134"}],"label":"","passthrough":true,"value":""}],"kind":"scope","outputs":[{"kind":"tunnel","mode":"last_value","net":"loop_112.out0","value":{"bare":"error out","node":"Step A.vi","terminal":"error out"}}],"scope_kind":"for","settings":{},"tunnels":[{"direction":"input","kind":"count_terminal"},{"direction":"input","kind":"tunnel","mode":"passthrough"},{"direction":"output","kind":"tunnel","mode":"last_value"}],"uid":"112"}]',
+        "json": '[{"count":{"bare":"1","terminal":"1"},"frames":[{"body":[{"inputs":[{"net":{"bare":"1","terminal":"1"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"134"}],"label":"","passthrough":true,"value":""}],"kind":"scope","outputs":[{"kind":"tunnel","mode":"last_value","net":"loop_112.out0","value":{"bare":"error out","node":"Step A.vi","terminal":"error out"}}],"scope_kind":"for","tunnels":[{"direction":"input","kind":"count_terminal"},{"direction":"input","kind":"tunnel","mode":"passthrough"},{"direction":"output","kind":"tunnel","mode":"last_value"}],"uid":"112"}]',
     },
     "error_shift_register": {
         "lvnet": r"""vi Err.vi :
@@ -942,7 +946,7 @@ For Loop
     in  count terminal
     in  shift register (error in)
     out shift register (error out)""",
-        "json": '[{"count":{"bare":"3","terminal":"3"},"frames":[{"body":[{"inputs":[{"net":{"bare":"1","terminal":"1"},"terminal":"x"},{"net":{"bare":"loop_112.shift0","terminal":"loop_112.shift0"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"134"}],"label":"","passthrough":true,"value":""}],"kind":"scope","outputs":[{"initial_value":{"bare":"error in","terminal":"error in"},"kind":"shift_register","net":"loop_112.shift0","next_value":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"settings":{"initialized":true}}],"scope_kind":"for","settings":{},"tunnels":[{"direction":"input","kind":"count_terminal"},{"direction":"input","kind":"shift_register","sr_initialized":true},{"direction":"output","kind":"shift_register"}],"uid":"112"}]',
+        "json": '[{"count":{"bare":"3","terminal":"3"},"frames":[{"body":[{"inputs":[{"net":{"bare":"1","terminal":"1"},"terminal":"x"},{"net":{"bare":"loop_112.shift0","terminal":"loop_112.shift0"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"134"}],"label":"","passthrough":true,"value":""}],"kind":"scope","outputs":[{"initial_value":{"bare":"error in","terminal":"error in"},"kind":"shift_register","net":"loop_112.shift0","next_value":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"settings":{"initialized":true}}],"scope_kind":"for","tunnels":[{"direction":"input","kind":"count_terminal"},{"direction":"input","kind":"shift_register","sr_initialized":true},{"direction":"output","kind":"shift_register"}],"uid":"112"}]',
     },
     "forked_error": {
         "lvnet": r"""vi Err.vi :
@@ -1142,7 +1146,7 @@ While Loop
       in 'error in' : Error = front-panel::'error in'
       out 'r' : I32
       out 'error out' : Error
-    function 'Merge Errors'#139 :
+    function 'Merge Errors'#139 (primitive-id=2147) :
       out 'error out' : Error
       in 'error in'@1 : Error = 'Step A.vi'#120::'error out'
       in 'error in'@2 : Error = 'Step B.vi'#129::'error out'
@@ -1211,7 +1215,7 @@ Step A.vi(x, error in) -> r, error out
 Step B.vi(x, error in) -> r, error out
 Merge Errors [prim 2147]
 Step C.vi(x, error in) -> r, error out""",
-        "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"},{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step B.vi","outputs":[{"bare":"r","node":"Step B.vi","terminal":"r"},{"bare":"error out","node":"Step B.vi","terminal":"error out"}],"qualified_name":"Step B.vi","uid":"129"},{"inputs":[{"net":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"terminal":"error in"},{"net":{"bare":"error out","node":"Step B.vi","terminal":"error out"},"terminal":"error in"}],"kind":"instance","name":"Merge Errors","outputs":[{"bare":"error out","node":"Merge Errors","terminal":"error out"}],"qualified_name":"Merge Errors","uid":"139"},{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error out","node":"Merge Errors","terminal":"error out"},"terminal":"error in"}],"kind":"instance","name":"Step C.vi","outputs":[{"bare":"r","node":"Step C.vi","terminal":"r"},{"bare":"error out","node":"Step C.vi","terminal":"error out"}],"qualified_name":"Step C.vi","uid":"138"}]',
+        "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"},{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step B.vi","outputs":[{"bare":"r","node":"Step B.vi","terminal":"r"},{"bare":"error out","node":"Step B.vi","terminal":"error out"}],"qualified_name":"Step B.vi","uid":"129"},{"inputs":[{"net":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"terminal":"error in"},{"net":{"bare":"error out","node":"Step B.vi","terminal":"error out"},"terminal":"error in"}],"kind":"instance","name":"Merge Errors","outputs":[{"bare":"error out","node":"Merge Errors","terminal":"error out"}],"qualified_name":"Merge Errors","settings":{"primitive-id":2147},"uid":"139"},{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error out","node":"Merge Errors","terminal":"error out"},"terminal":"error in"}],"kind":"instance","name":"Step C.vi","outputs":[{"bare":"r","node":"Step C.vi","terminal":"r"},{"bare":"error out","node":"Step C.vi","terminal":"error out"}],"qualified_name":"Step C.vi","uid":"138"}]',
     },
     "native_failure": {
         "lvnet": r"""vi Err.vi :
@@ -1222,7 +1226,7 @@ Step C.vi(x, error in) -> r, error out""",
     out 'refnum'@2 : ByteStreamFileRefnum
     out 'error out'@3 : Error
   block-diagram :
-    function 'Open/Create/Replace File'#122 :
+    function 'Open/Create/Replace File'#122 (primitive-id=8050) :
       out 'error out' : Error
       out 'cancelled' : Boolean
       out 'refnum out'@3 : ByteStreamFileRefnum
@@ -1263,7 +1267,7 @@ Step C.vi(x, error in) -> r, error out""",
 
 ## Operations
 Open/Create/Replace File [prim 8050]""",
-        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"},{"net":{"bare":"path","terminal":"path"},"terminal":"file path (use dialog)"}],"kind":"instance","name":"Open/Create/Replace File","outputs":[{"bare":"error out","node":"Open/Create/Replace File","terminal":"error out"},{"bare":"cancelled","node":"Open/Create/Replace File","terminal":"cancelled"},{"bare":"refnum out","node":"Open/Create/Replace File","terminal":"refnum out"}],"qualified_name":"Open/Create/Replace File","uid":"122"}]',
+        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"},{"net":{"bare":"path","terminal":"path"},"terminal":"file path (use dialog)"}],"kind":"instance","name":"Open/Create/Replace File","outputs":[{"bare":"error out","node":"Open/Create/Replace File","terminal":"error out"},{"bare":"cancelled","node":"Open/Create/Replace File","terminal":"cancelled"},{"bare":"refnum out","node":"Open/Create/Replace File","terminal":"refnum out"}],"qualified_name":"Open/Create/Replace File","settings":{"primitive-id":8050},"uid":"122"}]',
     },
     "simple_error_handler": {
         "lvnet": r"""vi Err.vi :
@@ -1390,7 +1394,7 @@ Case Structure (2 frames)
     (unnamed): I32 = 1
   Frame "True":
     (unnamed): I32 = 100""",
-        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"input cluster"}],"kind":"instance","name":"Bundle/Unbundle By Name","outputs":[{"bare":"status","node":"Bundle/Unbundle By Name","terminal":"status"}],"qualified_name":"Bundle/Unbundle By Name","uid":"106"},{"frames":[{"label":"False","passthrough":true,"value":"False"},{"label":"True","passthrough":true,"value":"True"}],"kind":"scope","outputs":[{"cases":[{"frame":"False","source":{"bare":"1","terminal":"1"}},{"frame":"True","source":{"bare":"100","terminal":"100"}}],"kind":"tunnel","net":"case_111.out0","selector":{"bare":"status","node":"Bundle/Unbundle By Name","terminal":"status"}}],"scope_kind":"case","selector":{"bare":"status","node":"Bundle/Unbundle By Name","terminal":"status"},"settings":{},"uid":"111"}]',
+        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"input cluster"}],"kind":"instance","name":"Bundle/Unbundle By Name","outputs":[{"bare":"status","node":"Bundle/Unbundle By Name","terminal":"status"}],"qualified_name":"Bundle/Unbundle By Name","uid":"106"},{"frames":[{"label":"False","passthrough":true,"value":"False"},{"label":"True","passthrough":true,"value":"True"}],"kind":"scope","outputs":[{"cases":[{"frame":"False","source":{"bare":"1","terminal":"1"}},{"frame":"True","source":{"bare":"100","terminal":"100"}}],"kind":"tunnel","net":"case_111.out0","selector":{"bare":"status","node":"Bundle/Unbundle By Name","terminal":"status"}}],"scope_kind":"case","selector":{"bare":"status","node":"Bundle/Unbundle By Name","terminal":"status"},"uid":"111"}]',
     },
     "subvi_call": {
         "lvnet": r"""vi Err.vi :
@@ -1665,7 +1669,7 @@ Step B.vi(x, error in) -> r, error out""",
     out 'result'@2 : I32 ; default ?
     out 'error out'@3 : Error
   block-diagram :
-    function 'Increment'#116 :
+    function 'Increment'#116 (primitive-id=1057) :
       out 'x+1' : I32
       in 'x' : I32 = front-panel::'x'
     front-panel::'result' = 'Increment'#116::'x+1'
@@ -1700,7 +1704,7 @@ Step B.vi(x, error in) -> r, error out""",
 
 ## Operations
 Increment [prim 1057]""",
-        "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"}],"kind":"instance","name":"Increment","outputs":[{"bare":"x+1","node":"Increment","terminal":"x+1"}],"qualified_name":"Increment","uid":"116"}]',
+        "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"}],"kind":"instance","name":"Increment","outputs":[{"bare":"x+1","node":"Increment","terminal":"x+1"}],"qualified_name":"Increment","settings":{"primitive-id":1057},"uid":"116"}]',
     },
     "vi_error_terminals": {
         "lvnet": r"""vi Err.vi :
@@ -1711,7 +1715,7 @@ Increment [prim 1057]""",
     out 'result'@2 : I32 ; default ?
     out 'error out'@3 : Error
   block-diagram :
-    function 'Increment'#116 :
+    function 'Increment'#116 (primitive-id=1057) :
       out 'x+1' : I32
       in 'x' : I32 = front-panel::'x'
     front-panel::'result' = 'Increment'#116::'x+1'
@@ -1746,6 +1750,6 @@ Increment [prim 1057]""",
 
 ## Operations
 Increment [prim 1057]""",
-        "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"}],"kind":"instance","name":"Increment","outputs":[{"bare":"x+1","node":"Increment","terminal":"x+1"}],"qualified_name":"Increment","uid":"116"}]',
+        "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"}],"kind":"instance","name":"Increment","outputs":[{"bare":"x+1","node":"Increment","terminal":"x+1"}],"qualified_name":"Increment","settings":{"primitive-id":1057},"uid":"116"}]',
     },
 }
