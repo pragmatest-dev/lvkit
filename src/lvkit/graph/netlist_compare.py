@@ -270,13 +270,13 @@ FIELD_RULES: dict[_Key, FieldRule] = {
         "§7a",
         "a `uses :` connector-pane line does not carry it",
         [
-            (ConnectorPaneTerminal, "index"),
-            (ConnectorPaneTerminal, "wiring_requirement"),
             (ConnectorPaneTerminal, "default"),
             (ConnectorPaneTerminal, "default_structured"),
             (ConnectorPaneTerminal, "caption"),
             (ConnectorPaneTerminal, "caption_visible"),
             (ConnectorPaneTerminal, "mechanical_action"),
+            (ConnectorPaneTerminal, "starts_hidden"),
+            (ConnectorPaneTerminal, "enable_state"),
         ],
         phase="D",
     ),
@@ -362,11 +362,11 @@ FIELD_RULES: dict[_Key, FieldRule] = {
 _USES_LINE_ONLY: frozenset[_Key] = frozenset(
     (ConnectorPaneTerminal, name)
     for name in (
-        "index",
-        "wiring_requirement",
         "caption",
         "caption_visible",
         "mechanical_action",
+        "starts_hidden",
+        "enable_state",
     )
 )
 _DEPENDENCY_PATH = ".dependencies["

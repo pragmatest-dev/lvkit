@@ -168,15 +168,15 @@ Get File Size [prim 8063]""",
   uses :
     subvi Clear Errors.vi ; <vilib>/Utility/error.llb/Clear Errors.vi (missing)
     subvi Step A.vi       ; ./Step A.vi
-      in   x         : I32
-      in   error in  : Error
-      out  r         : I32
-      out  error out : Error
+      in 'x'@0 : I32 required
+      in 'error in'@1 : Error
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
     subvi Step B.vi       ; ./Step B.vi
-      in   x         : I32
-      in   error in  : Error
-      out  r         : I32
-      out  error out : Error
+      in 'x'@0 : I32 required
+      in 'error in'@1 : Error
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
   front-panel :
     pattern : 4800
     in 'x'@0 : I32 required
@@ -261,15 +261,15 @@ Step B.vi(x, error in) -> r, error out""",
   uses :
     subvi Clear Errors.vi ; <vilib>/Utility/error.llb/Clear Errors.vi (missing)
     subvi Step A.vi       ; ./Step A.vi
-      in   x         : I32
-      in   error in  : Error
-      out  r         : I32
-      out  error out : Error
+      in 'x'@0 : I32 required
+      in 'error in'@1 : Error
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
     subvi Step B.vi       ; ./Step B.vi
-      in   x         : I32
-      in   error in  : Error
-      out  r         : I32
-      out  error out : Error
+      in 'x'@0 : I32 required
+      in 'error in'@1 : Error
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
   front-panel :
     pattern : 4800
     in 'x'@0 : I32 required
@@ -356,10 +356,10 @@ Step B.vi(x, error in) -> r, error out""",
         "lvnet": r"""vi Err.vi :
   uses :
     subvi Step A.vi ; ./Step A.vi
-      in   x         : I32
-      in   error in  : Error
-      out  r         : I32
-      out  error out : Error
+      in 'x'@0 : I32 required
+      in 'error in'@1 : Error
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
   front-panel :
     pattern : 4800
     in 'x'@0 : I32 required
@@ -713,10 +713,10 @@ Error Cluster From Error Code.vi""",
         "lvnet": r"""vi Err.vi :
   uses :
     subvi Step A.vi ; ./Step A.vi
-      in   x         : I32
-      in   error in  : Error
-      out  r         : I32
-      out  error out : Error
+      in 'x'@0 : I32 required
+      in 'error in'@1 : Error
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
   front-panel :
     pattern : 4800
     in 'x'@0 : I32 required
@@ -786,10 +786,10 @@ Step A.vi(x, error in) -> r, error out""",
         "lvnet": r"""vi Err.vi :
   uses :
     subvi Step A.vi ; ./Step A.vi
-      in   x         : I32
-      in   error in  : Error
-      out  r         : I32
-      out  error out : Error
+      in 'x'@0 : I32 required
+      in 'error in'@1 : Error
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
   front-panel :
     pattern : 4800
     in 'x'@0 : I32 required
@@ -865,10 +865,10 @@ For Loop
         "lvnet": r"""vi Err.vi :
   uses :
     subvi Step A.vi ; ./Step A.vi
-      in   x         : I32
-      in   error in  : Error
-      out  r         : I32
-      out  error out : Error
+      in 'x'@0 : I32 required
+      in 'error in'@1 : Error
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
   front-panel :
     pattern : 4800
     in 'x'@0 : I32 required
@@ -948,15 +948,15 @@ For Loop
         "lvnet": r"""vi Err.vi :
   uses :
     subvi Step A.vi ; ./Step A.vi
-      in   x         : I32
-      in   error in  : Error
-      out  r         : I32
-      out  error out : Error
+      in 'x'@0 : I32 required
+      in 'error in'@1 : Error
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
     subvi Step B.vi ; ./Step B.vi
-      in   x         : I32
-      in   error in  : Error
-      out  r         : I32
-      out  error out : Error
+      in 'x'@0 : I32 required
+      in 'error in'@1 : Error
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
   front-panel :
     pattern : 4800
     in 'x'@0 : I32 required
@@ -1037,10 +1037,10 @@ Step B.vi(x, error in) -> r, error out""",
         "lvnet": r"""vi Err.vi :
   uses :
     subvi Step A.vi ; ./Step A.vi
-      in   x         : I32
-      in   error in  : Error
-      out  r         : I32
-      out  error out : Error
+      in 'x'@0 : I32 required
+      in 'error in'@1 : Error
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
   front-panel :
     pattern : 4800
     in 'x'@0 : I32 required
@@ -1111,20 +1111,20 @@ While Loop
         "lvnet": r"""vi Err.vi :
   uses :
     subvi Step A.vi ; ./Step A.vi
-      in   x         : I32
-      in   error in  : Error
-      out  r         : I32
-      out  error out : Error
+      in 'x'@0 : I32 required
+      in 'error in'@1 : Error
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
     subvi Step B.vi ; ./Step B.vi
-      in   x         : I32
-      in   error in  : Error
-      out  r         : I32
-      out  error out : Error
+      in 'x'@0 : I32 required
+      in 'error in'@1 : Error
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
     subvi Step C.vi ; ./Step C.vi
-      in   x         : I32
-      in   error in  : Error
-      out  r         : I32
-      out  error out : Error
+      in 'x'@0 : I32 required
+      in 'error in'@1 : Error
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
   front-panel :
     pattern : 4800
     in 'x'@0 : I32 required
@@ -1396,10 +1396,10 @@ Case Structure (2 frames)
         "lvnet": r"""vi Err.vi :
   uses :
     subvi Step A.vi ; ./Step A.vi
-      in   x         : I32
-      in   error in  : Error
-      out  r         : I32
-      out  error out : Error
+      in 'x'@0 : I32 required
+      in 'error in'@1 : Error
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
   front-panel :
     pattern : 4800
     in 'x'@0 : I32 required
@@ -1457,15 +1457,15 @@ Step A.vi(x, error in) -> r, error out""",
         "lvnet": r"""vi Err.vi :
   uses :
     subvi Step A.vi ; ./Step A.vi
-      in   x         : I32
-      in   error in  : Error
-      out  r         : I32
-      out  error out : Error
+      in 'x'@0 : I32 required
+      in 'error in'@1 : Error
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
     subvi Step B.vi ; ./Step B.vi
-      in   x         : I32
-      in   error in  : Error
-      out  r         : I32
-      out  error out : Error
+      in 'x'@0 : I32 required
+      in 'error in'@1 : Error
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
   front-panel :
     pattern : 4800
     in 'x'@0 : I32 required
@@ -1581,15 +1581,15 @@ Bundle/Unbundle By Name""",
         "lvnet": r"""vi Err.vi :
   uses :
     subvi Step A.vi ; ./Step A.vi
-      in   x         : I32
-      in   error in  : Error
-      out  r         : I32
-      out  error out : Error
+      in 'x'@0 : I32 required
+      in 'error in'@1 : Error
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
     subvi Step B.vi ; ./Step B.vi
-      in   x         : I32
-      in   error in  : Error
-      out  r         : I32
-      out  error out : Error
+      in 'x'@0 : I32 required
+      in 'error in'@1 : Error
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
   front-panel :
     pattern : 4800
     in 'x'@0 : I32 required

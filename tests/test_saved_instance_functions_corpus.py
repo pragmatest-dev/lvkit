@@ -181,7 +181,7 @@ def test_verbose_lvnet_names_the_frame_each_copy_runs() -> None:
     # The line closes the copy's entry, under its in/out lines.
     assert spec_one == "      type-specialization (frame=1) (id 2171)"
     assert spec_m == "      type-specialization (frame=0) (id 2171)"
-    assert lines_one[lines_one.index(spec_one) - 1].startswith("      out  error out")
+    assert lines_one[lines_one.index(spec_one) - 1].startswith("      out 'error out'@")
     # No instance marker anywhere, and terse has none of these lines.
     assert "Instance:" not in one + many
     assert "type-specialization (" not in terse

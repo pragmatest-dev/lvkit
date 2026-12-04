@@ -1136,11 +1136,10 @@ class NetlistDependency:
     (``InMemoryVIGraph.get_inputs``/``get_outputs`` -> ``interface_order.
     ordered_interface`` -> ``_pane_terminal``) -- never a second, re-parsed
     VI (see ``_dependency_interface``). Rendered ONLY in verbose mode,
-    indented under this entry's own ``uses :`` line (``render_lvnet_uses``/
-    ``_render_lvnet_dependency_interface``). Empty for a ``class``/``typedef``
-    dependency (a connector pane is a VI-only concept) or an unresolved
-    ``subVI`` dependency (not reachable in the loaded graph) -- NEVER
-    fabricated, same rule as ``path`` above.
+    indented under this entry's own ``uses :`` line (``render_lvnet_uses``).
+    Empty for a ``class``/``typedef`` dependency (a connector pane is a VI-only
+    concept) or an unresolved ``subVI`` dependency (not reachable in the loaded
+    graph) -- NEVER fabricated, same rule as ``path`` above.
     """
 
     kind: DependencyKind

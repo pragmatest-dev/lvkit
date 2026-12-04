@@ -269,28 +269,28 @@ vi loadTestsFromTestCase.vi :
   uses :
     class TestCase.lvclass                       ; ../TestCase/TestCase.lvclass
     subvi TestCase.lvclass:TestCase_Init.vi      ; ../TestCase/TestCase_Init.vi
-      in   TestCase in            : Class{'TestCase.lvclass'}
-      in   methodName ("runTest") : String
-      in   GUID ("")              : String
-      in   error in (no error)    : Error
-      out  TestCase out           : Class{'TestCase.lvclass'}
-      out  error out              : Error
+      in 'TestCase in'@11 : Class{'TestCase.lvclass'}
+      in 'methodName ("runTest")'@10 : String
+      in 'GUID ("")'@7 : String
+      in 'error in (no error)'@8 : Error
+      out 'TestCase out'@3 : Class{'TestCase.lvclass'}
+      out 'error out'@0 : Error
     subvi TestCase.lvclass:listAllTestMethods.vi ; ../TestCase/TestCase.lvclass
-      in   TestCase in         : Class{'TestCase.lvclass'}
-      in   error in (no error) : Error
-      out  TestCase out        : Class{'TestCase.lvclass'}
-      out  test methods        : Array{String}
-      out  error out           : Error
+      in 'TestCase in'@11 : Class{'TestCase.lvclass'} required
+      in 'error in (no error)'@8 : Error
+      out 'TestCase out'@3 : Class{'TestCase.lvclass'}
+      out 'test methods'@2 : Array{String}
+      out 'error out'@0 : Error
     class TestLoader.lvclass                     ; ./TestLoader.lvclass
     class TestSuite.lvclass                      ; ../TestSuite/TestSuite.lvclass
     subvi TestSuite.lvclass:TestSuite_Init.vi    ; ../TestSuite/TestSuite_Init.vi
-      in   TestSuite in                    : Class{'TestSuite.lvclass'}
-      in   tests (none)                    : Array{Class{'LabVIEW Object'}}
-      in   GUID ("")                       : String
-      in   testSuiteStatusChanged EventRef : UserEventRefnum{'suiteStatusChanged' : TypeDef{'TestSuite.lvclass:suiteStatusChanged--Cluster.ctl'}}
-      in   error in (no error)             : Error
-      out  TestSuite out                   : Class{'TestSuite.lvclass'}
-      out  error out                       : Error
+      in 'TestSuite in'@11 : Class{'TestSuite.lvclass'}
+      in 'tests (none)'@10 : Array{Class{'LabVIEW Object'}}
+      in 'GUID ("")'@7 : String
+      in 'testSuiteStatusChanged EventRef'@9 : UserEventRefnum{'suiteStatusChanged' : TypeDef{'TestSuite.lvclass:suiteStatusChanged--Cluster.ctl'}} optional
+      in 'error in (no error)'@8 : Error
+      out 'TestSuite out'@3 : Class{'TestSuite.lvclass'}
+      out 'error out'@0 : Error
   front-panel :
     pattern : 4815
     in 'TestLoader in'@11 : Class{'TestLoader.lvclass'} required

@@ -108,9 +108,10 @@ def front_panel_token(name: str, uid: str | None, index: int | None) -> str:
     return text
 
 
-def front_panel_line_text(pane: ConnectorPaneTerminal, uid: str | None) -> str:
-    """One front-panel terminal's line; ``uid`` is written when the label is
-    shared."""
+def interface_line_text(pane: ConnectorPaneTerminal, uid: str | None = None) -> str:
+    """``in|out '<label>'[#<uid>][@<k>] : <type> [<requirement>]``: a connector-pane
+    terminal's line without its settings or default, which is all a ``uses :``
+    entry's connector-pane line holds (§7a)."""
     direction = "in" if pane.direction == "input" else "out"
     text = (
         f"{direction} {front_panel_token(pane.name, uid, pane.index)}"
@@ -123,6 +124,13 @@ def front_panel_line_text(pane: ConnectorPaneTerminal, uid: str | None) -> str:
     )
     if requirement is not None:
         text += f" {requirement}"
+    return text
+
+
+def front_panel_line_text(pane: ConnectorPaneTerminal, uid: str | None) -> str:
+    """One front-panel terminal's line; ``uid`` is written when the label is
+    shared."""
+    text = interface_line_text(pane, uid)
     text += lvnet_settings_group(front_panel_settings(pane))
     default = pane_default_clause(pane)
     if default is not None:
@@ -220,6 +228,22 @@ def read_front_panel_line(content: str, where: str) -> FrontPanelLine:
         settings=settings if settings is not None else FrontPanelSettings(),
         default=default,
     )
+
+
+def read_interface_line(content: str, where: str) -> FrontPanelLine:
+    """The ``uses :`` entry connector-pane line ``content`` says: a front-panel
+    terminal line with no ``#<uid>``, settings or default (§7a)."""
+    line = read_front_panel_line(content, where)
+    if (
+        line.uid is not None
+        or line.default is not None
+        or line.settings != FrontPanelSettings()
+    ):
+        raise LvnetParseError(
+            f"{where}: a 'uses :' connector-pane line holds only the terminal, "
+            f"its type and its requirement: {content!r}"
+        )
+    return line
 
 
 def pane_values(

@@ -246,8 +246,8 @@ def test_express_vi_instances_load_with_their_own_pane() -> None:
         "1D Dbl 1 Channel to DDT.vi (missing)"
     )
     assert lines[entry + 1 : entry + 3] == [
-        "      in   Array             : Array{DBL}",
-        "      out  Dynamic Data Type : DynamicData",
+        "      in 'Array'@2 : Array{DBL}",
+        "      out 'Dynamic Data Type'@4 : DynamicData",
     ]
     assert "Instance:" not in text
 

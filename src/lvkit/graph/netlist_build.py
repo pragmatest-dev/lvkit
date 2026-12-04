@@ -278,7 +278,7 @@ def _pane_terminal(
 
     ``off_pane`` forces ``index=None`` for a front-panel control/indicator that
     is not on the connector pane (``is_public=False``); lvnet §3's off-pane row
-    renders with no ``@`` at all (``render_lvnet._lvnet_pane_index_suffix``).
+    renders with no ``@`` at all (``front_panel_token``).
     """
     caption, caption_visible = _fp_caption(t)
     structured = pane_structured_default(t)

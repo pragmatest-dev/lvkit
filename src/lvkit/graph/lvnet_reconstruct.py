@@ -83,7 +83,6 @@ from ..models import (
     StructuredValue,
     TunnelMode,
 )
-from .interface_order import WiringRequirement
 from .lvnet_front_panel_line import pane_values
 from .lvnet_grammar import (
     _LVNET_DISABLE_KEYWORD,
@@ -987,11 +986,14 @@ def _reconstruct_dependency(
             ConnectorPaneTerminal(
                 name=t.name,
                 type=t.type,
-                direction="input" if t.direction == "in" else "output",
-                index=None,
-                wiring_requirement=WiringRequirement.UNKNOWN,
+                direction=t.direction,
+                index=t.index,
+                wiring_requirement=t.requirement,
                 default=None,
                 lv_type=lv_type,
+                starts_hidden=None,
+                enable_state=None,
+                mechanical_action=None,
             )
         )
     return NetlistDependency(

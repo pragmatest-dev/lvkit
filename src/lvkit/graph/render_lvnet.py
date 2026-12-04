@@ -31,7 +31,7 @@ from .lvnet_drives import (
     structure_input_drives,
     structure_tunnel_declarations,
 )
-from .lvnet_front_panel_line import front_panel_line_text
+from .lvnet_front_panel_line import front_panel_line_text, interface_line_text
 from .lvnet_grammar import (
     _BLOCK_DIAGRAM_HEADER_LINE,
     _FRONT_PANEL_HEADER_LINE,
@@ -1366,33 +1366,15 @@ def _render_lvnet_front_panel(module: NetlistModule, lines: list[str]) -> None:
 def _render_lvnet_dependency_interface(
     interface: list[ConnectorPaneTerminal], lines: list[str]
 ) -> None:
-    """Render a ``subVI`` dependency's inline connector-pane interface (lvnet
-    §7a, verbose-only) -- enough to rehydrate the MINIMAL graph's own leaf-
-    loaded connector pane for this dependency, without a second parse.
-    Indented under the dependency's own ``uses :`` entry line (LAYOUT
-    PROVISIONAL, like the manifest itself -- trivial to move once the
-    maintainer settles final placement).
-
-    No requirement keyword, no driver (``_TermLine.trailing`` stays ``None``
-    for both directions) -- this is the dependency's SIGNATURE, not a call
-    site's own bindings; a call site's own wiring already renders under its
-    own ``subVI <handle> : ...`` instance block elsewhere in the body (§7).
-    Reuses ``_render_term_group``/``_lvnet_type_label`` directly -- the SAME
-    column-alignment and named-type-collapsing rules every other terminal
-    block in this renderer follows, never a second formatting path.
+    """Render a ``subvi`` dependency's inline connector-pane interface (lvnet §7a,
+    verbose-only): one terminal line per pane terminal (``interface_line_text``,
+    the front-panel line without its settings or default), indented under the
+    dependency's ``uses :`` entry. It is the dependency's signature, so no line
+    has a source: a call site's own wiring is under its ``subvi`` node in the body.
     """
-    if not interface:
-        return
-    entries = [
-        _TermLine(
-            "in " if t.direction == "input" else "out",
-            t.name,
-            type_text(t.lv_type),
-            None,
-        )
-        for t in interface
-    ]
-    lines.extend(_render_term_group(entries, _LVNET_DEP_INTERFACE_INDENT))
+    lines.extend(
+        f"{_LVNET_DEP_INTERFACE_INDENT}{interface_line_text(t)}" for t in interface
+    )
 
 
 def _lvnet_dependency_marks(dep: NetlistDependency) -> str:
@@ -1503,10 +1485,10 @@ def render_lvnet(
     in BOTH modes). Verbose additionally shows each BOUNDARY (connector-
     pane) terminal's §5 requirement keyword and its own §3 ``; default
     <value>`` clause when the pane records one (see
-    ``_lvnet_boundary_trailing``) -- wiring_rule at call sites is not
+    ``front_panel_line_text``) -- wiring_rule at call sites is not
     rendered (§5) -- plus each
     ``subVI`` ``uses :`` entry's own inline connector-pane interface (see
-    ``render_lvnet_uses``/``_render_lvnet_dependency_interface``): enough
+    ``render_lvnet_uses``/``interface_line_text``): enough
     to rehydrate that dependency's MINIMAL-load connector pane from the
     text alone; plus a bottom-appendix ``types :`` section (§10,
     ``_render_lvnet_types``) giving every NAMED type's own FULL lossless

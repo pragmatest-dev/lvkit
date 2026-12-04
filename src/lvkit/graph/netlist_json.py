@@ -356,11 +356,8 @@ def _lv_type_to_dict(lv_type: LVType) -> dict[str, Any]:
 
 def _dependency_terminal_to_dict(t: ConnectorPaneTerminal) -> dict[str, Any]:
     """One ``uses :`` dependency's own interface terminal -- the JSON
-    counterpart of ``_render_lvnet_dependency_interface``'s rendered line,
-    which shows only name/type/direction (no pane index, wiring-rule, or
-    default -- those are the OWNING VI's own connector-pane concerns, not
-    reproduced for a dependency's borrowed interface). ``verbose``-only
-    caller (``_dependency_to_dict``)."""
+    counterpart of its ``uses :`` connector-pane line (``interface_line_text``):
+    name, type and direction. ``verbose``-only caller (``_dependency_to_dict``)."""
     d: dict[str, Any] = {"name": t.name, "type": t.type, "direction": t.direction}
     if t.lv_type is not None:
         d["lv_type"] = _lv_type_to_dict(t.lv_type)

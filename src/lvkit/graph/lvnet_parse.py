@@ -45,7 +45,11 @@ from enum import Enum
 from typing import NamedTuple, TypeVar
 
 from .interface_order import WiringRequirement
-from .lvnet_front_panel_line import read_front_panel_line
+from .lvnet_front_panel_line import (
+    FrontPanelLine,
+    read_front_panel_line,
+    read_interface_line,
+)
 from .lvnet_grammar import (
     _BLOCK_DIAGRAM_HEADER_LINE,
     _FRONT_PANEL_HEADER_LINE,
@@ -594,19 +598,6 @@ ParsedBodyItem = (
 
 
 @dataclass(frozen=True)
-class ParsedDependencyTerminal:
-    """One parsed inline connector-pane terminal under a ``uses :`` ``subVI``
-    entry (lvnet §7a, verbose-only): ``(name, type, direction)`` only -- no
-    requirement keyword, no driver/default (``_render_lvnet_dependency_
-    interface`` never emits either: this is the dependency's SIGNATURE, not
-    a call site's own wiring)."""
-
-    name: str
-    type: str
-    direction: str  # "in" | "out"
-
-
-@dataclass(frozen=True)
 class ParsedDependency:
     """One parsed ``uses :`` entry (§7a) -- the exact fields
     ``NetlistDependency`` renders: the §7 kind keyword (``subVI``/
@@ -620,7 +611,7 @@ class ParsedDependency:
     kind: str
     qualified: str
     path: str | None = None
-    interface: tuple[ParsedDependencyTerminal, ...] = field(default_factory=tuple)
+    interface: tuple[FrontPanelLine, ...] = field(default_factory=tuple)
     unreadable: str | None = None
     missing: bool = False
     found: str | None = None
@@ -1870,22 +1861,19 @@ _USES_INTERFACE_INDENT = 6
 
 def _parse_dependency_interface(
     cursor: _Cursor, indent: int
-) -> tuple[tuple[ParsedDependencyTerminal, ...], tuple[TypeSpecialization, ...]]:
-    """Read a ``subVI`` ``uses :`` entry's inline connector-pane interface
-    (lvnet §7a, verbose-only), immediately following that entry's own line,
-    at EXACTLY ``indent`` spaces -- the SAME ``in ``/``out`` terminal-line
-    shape as a boundary line (§3), minus the §5 requirement keyword and §3
-    default clause (``_render_lvnet_dependency_interface`` never emits
-    either). Stops at the first line that isn't one: a dedent back to the
-    next ``uses :`` entry (4-space) or the boundary block (2-space), or the
-    end of the manifest. Absent entirely (``()``) for a ``class``/``typedef``
-    entry or an unresolved ``subVI`` dependency -- ``render_lvnet`` never
-    emits the block in either case, so its absence here is never itself an
-    error. The ``in``/``out`` lines are followed, for a saved copy of a
-    malleable VI, by one ``type-specialization (frame=N) (id UID)`` line per Type
-    Specialization Structure (§7a), returned beside them.
+) -> tuple[tuple[FrontPanelLine, ...], tuple[TypeSpecialization, ...]]:
+    """Read a ``subvi`` ``uses :`` entry's inline connector-pane interface (lvnet
+    §7a, verbose-only), immediately following that entry's own line, at EXACTLY
+    ``indent`` spaces: one ``in``/``out`` line per terminal
+    (``read_interface_line``: the label, ``@k``, the type and the requirement
+    word, no source). Stops at the first line that isn't one: a dedent back to the
+    next ``uses :`` entry (4-space) or the front-panel block (2-space), or the end
+    of the manifest. Absent entirely (``()``) for a ``class``/``type-def`` entry or
+    an unresolved ``subvi`` dependency. The ``in``/``out`` lines are followed, for
+    a saved copy of a malleable VI, by one ``type-specialization (frame=N) (id
+    UID)`` line per Type Specialization Structure (§7a), returned beside them.
     """
-    terminals: list[ParsedDependencyTerminal] = []
+    terminals: list[FrontPanelLine] = []
     specializations: list[TypeSpecialization] = []
     while True:
         line = cursor.peek()
@@ -1899,34 +1887,9 @@ def _parse_dependency_interface(
                 TypeSpecialization(int(spec.group(1)), spec.group(2))
             )
             continue
-        m = _TERMINAL_CONTENT_RE.match(content)
-        if m is None:
-            raise LvnetParseError(
-                f"line {cursor.line_no}: expected an 'in '/'out' dependency "
-                f"interface line (§7a), got {line!r}"
-            )
-        line_no = cursor.line_no
+        where = f"line {cursor.line_no}"
         cursor.take()
-        direction, rest = m.group(1), m.group(2)
-        # Quote-aware ` : ` split + unquote, same as the node/boundary terminal
-        # parsers: a dependency-interface terminal NAME may be quoted (a subVI
-        # control named ``"TestResult in (None: Create New)"``).
-        sep_idx = find_top_level(rest, _LVNET_TYPE_SEP)
-        if sep_idx == -1:
-            raise LvnetParseError(
-                f"line {line_no}: missing ' : <Type>' clause in dependency "
-                f"interface line (§3/§7a): {line!r}"
-            )
-        name = _unquote_name_token(rest[:sep_idx])
-        type_str = rest[sep_idx + len(_LVNET_TYPE_SEP) :].strip()
-        if not name:
-            raise LvnetParseError(
-                f"line {line_no}: empty terminal name in dependency "
-                f"interface line: {line!r}"
-            )
-        terminals.append(
-            ParsedDependencyTerminal(name=name, type=type_str, direction=direction)
-        )
+        terminals.append(read_interface_line(content, where))
     return tuple(terminals), tuple(specializations)
 
 
