@@ -3,10 +3,12 @@ type, and the one split of a text at a separator outside quotes and brackets.
 
 A token's kind is decided by its form. A name is ``'…'``, a string ``"…"``; both
 escape ``\\``, ``\\n``, ``\\r``, ``\\t``, their own quote and ``\\xHH``. A type is a
-word with optional brackets (``Array{I32, 2}``), a quoted name or ``?``.
+word with optional brackets (``Array{I32, dimensions=2}``), a quoted name or ``?``.
 """
 
 from __future__ import annotations
+
+import re
 
 from .lvnet_quoted import (
     LvnetParseError,
@@ -111,6 +113,18 @@ def split_top_level(text: str, sep: str, *, quotes: str = "'\"") -> list[str]:
     if tail or parts:
         parts.append(tail)
     return parts
+
+
+_KEYWORD_PART = re.compile(r"^([a-z][a-z0-9-]*)=(.*)$", re.DOTALL)
+
+
+def keyword_part(part: str) -> tuple[str, str] | None:
+    """``(keyword, value text)`` of a part written ``<keyword>=<value>``
+    (``word-length=32``), None for a part that stands by position: its first
+    character says (a keyword starts with a lowercase letter; a type, a quoted
+    name and ``?`` do not)."""
+    found = _KEYWORD_PART.match(part.strip())
+    return None if found is None else (found.group(1), found.group(2).strip())
 
 
 def scan_type(text: str, start: int = 0) -> int:

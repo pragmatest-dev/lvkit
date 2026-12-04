@@ -1,4 +1,4 @@
-"""A type as lvnet text (spec §10.2): ``LVType`` to ``Array{I32, 2}``,
+"""A type as lvnet text (spec §10.2): ``LVType`` to ``Array{I32, dimensions=2}``,
 ``Cluster{'x' : I16}``, ``TypeDef{'<identity>'}``, ``QueueRefnum{DBL}``.
 
 ``type_text`` is a type in a type position (a terminal, a field, an element): a
@@ -67,10 +67,23 @@ FIXED_POINT_WORD = "FixedPoint"
 FIXED_POINT_SIGNED = "signed"
 FIXED_POINT_UNSIGNED = "unsigned"
 UNKNOWN = "?"
+# The keywords that name a part of a type (spec §2.3).
+DIMENSIONS_KEY = "dimensions"
+DIMENSION_SIZES_KEY = "dimension-sizes"
+VARIABLE_SIZE = "variable"
+WORD_LENGTH_KEY = "word-length"
+INTEGER_WORD_LENGTH_KEY = "integer-word-length"
+MAP_KEY = "key"
+MAP_VALUE = "value"
 
 
 def _braced(word: str, *parts: str) -> str:
     return f"{word}{{{', '.join(parts)}}}"
+
+
+def _named(key: str, value: str) -> str:
+    """A part that stands by its keyword: ``dimensions=2``."""
+    return f"{key}={value}"
 
 
 def event_code_text(code: int | None) -> str:
@@ -124,13 +137,17 @@ def _class_text(classname: str | None) -> str:
 def _array_text(lv_type: LVType, expand: bool = False) -> str:
     if lv_type.dotnet_type is not None:
         return _dotnet_text(lv_type)
-    element = type_text(lv_type.element_type, expand)
+    parts = [type_text(lv_type.element_type, expand)]
     dims = lv_type.dimensions
     if dims is None:
-        return _braced(ARRAY_WORD, element, UNKNOWN)
-    if dims == 1:
-        return _braced(ARRAY_WORD, element)
-    return _braced(ARRAY_WORD, element, str(dims))
+        parts.append(_named(DIMENSIONS_KEY, UNKNOWN))
+    elif dims != 1:
+        parts.append(_named(DIMENSIONS_KEY, str(dims)))
+    sizes = lv_type.dimension_sizes
+    if sizes is not None and any(size is not None for size in sizes):
+        shown = ", ".join(VARIABLE_SIZE if s is None else str(s) for s in sizes)
+        parts.append(_named(DIMENSION_SIZES_KEY, f"[{shown}]"))
+    return _braced(ARRAY_WORD, *parts)
 
 
 def _item_list_text(lv_type: LVType, expand: bool = False) -> str:
@@ -179,8 +196,8 @@ def _primitive_text(lv_type: LVType, expand: bool = False) -> str:
     if underlying == "Map":
         return _braced(
             MAP_WORD,
-            type_text(lv_type.element_type, expand),
-            type_text(lv_type.value_type, expand),
+            f"{MAP_KEY} : {type_text(lv_type.element_type, expand)}",
+            f"{MAP_VALUE} : {type_text(lv_type.value_type, expand)}",
         )
     if underlying == MEASURE_WORD:
         return _measure_text(lv_type.measure_flavor)
@@ -191,10 +208,13 @@ def _primitive_text(lv_type: LVType, expand: bool = False) -> str:
 
 
 def fixed_point_text(fixed: FixedPointFormat) -> str:
-    """``FixedPoint{signed, 32, 16}``: sign, word bits, integer bits."""
+    """``FixedPoint{signed, word-length=32, integer-word-length=16}``."""
     sign = FIXED_POINT_SIGNED if fixed.signed else FIXED_POINT_UNSIGNED
     return _braced(
-        FIXED_POINT_WORD, sign, str(fixed.word_bits), str(fixed.integer_bits)
+        FIXED_POINT_WORD,
+        sign,
+        _named(WORD_LENGTH_KEY, str(fixed.word_bits)),
+        _named(INTEGER_WORD_LENGTH_KEY, str(fixed.integer_bits)),
     )
 
 

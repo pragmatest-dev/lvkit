@@ -306,7 +306,10 @@ def test_an_uninitialized_shift_register_has_no_init_line() -> None:
         ],
     )
     text, rebuilt = _identity_round_trip(_module(["x"], [loop]))
-    header = "shift-register loop_5::shift0 : Array{String, ?} (initialized=False) :"
+    header = (
+        "shift-register loop_5::shift0 : Array{String, dimensions=?} "
+        "(initialized=False) :"
+    )
     assert header in text
     assert "init =" not in text
     assert "each = x" in text

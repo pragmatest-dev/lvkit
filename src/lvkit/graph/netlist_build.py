@@ -139,7 +139,7 @@ from .netlist_structure_io import (
     inner_faces,
     tunnel_type_of,
 )
-from .netlist_value import constant_model_value
+from .netlist_value import constant_model_value, pane_structured_default
 from .node_kinds import NodeType
 from .op_walk import (
     ComponentPort,
@@ -271,6 +271,7 @@ def _pane_terminal(
     renders with no ``@`` at all (``render_lvnet._lvnet_pane_index_suffix``).
     """
     caption, caption_visible = _fp_caption(t)
+    structured = pane_structured_default(t)
     return ConnectorPaneTerminal(
         name=t.name or direction,
         # FAITHFUL label (family-word fallback when unresolved) -- same as
@@ -279,8 +280,9 @@ def _pane_terminal(
         direction=direction,
         index=None if off_pane else t.index,
         wiring_requirement=requirement_state(t, direction),
-        default=pane_default(t),
+        default=None if structured is not None else pane_default(t),
         lv_type=t.lv_type,
+        default_structured=structured,
         caption=caption,
         caption_visible=caption_visible,
         starts_hidden=isinstance(t, FPTerminal) and bool(t.starts_hidden),

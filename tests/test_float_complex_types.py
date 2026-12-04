@@ -106,7 +106,7 @@ def _default_text(lv_type: LVType) -> str:
 def test_an_unwired_unit_float_tunnel_shows_float_and_complex_zero() -> None:
     assert _default_text(_prim("UnitFloat64")) == _default_text(_prim("NumFloat64"))
     assert _default_text(_prim("UnitFloat64")) == "0.0"
-    assert _default_text(_prim("UnitComplex128")) == "CDB(0.0, 0.0)"
+    assert _default_text(_prim("UnitComplex128")) == "CDB(x=0.0, y=0.0)"
 
 
 def test_a_unit_float_is_float_and_real_to_the_numeric_ops() -> None:

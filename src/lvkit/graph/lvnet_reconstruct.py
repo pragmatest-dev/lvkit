@@ -79,6 +79,7 @@ from ..models import (
     DisableStructureKind,
     LVType,
     ScalarValue,
+    StructuredValue,
     TunnelMode,
 )
 from .interface_order import WiringRequirement
@@ -120,7 +121,7 @@ from .lvnet_reconstruct_common import (
     LvnetReconstructError,
     check_shared_references,
     node_terminal,
-    parse_lvnet_value,
+    parse_pane_default,
     parse_source_token,
     read_declared_value,
     referenced_terminals,
@@ -1029,6 +1030,7 @@ def _pane_terminal_of_row(
     )
     lv_type = types.read(t.type)
     default_scalar: ScalarValue = None
+    default_structured: StructuredValue = None
     if t.default is not None:
         if t.default == _LVNET_DEFAULT_KEYWORD:
             raise LvnetReconstructError(
@@ -1037,7 +1039,7 @@ def _pane_terminal_of_row(
                 f"is expected to carry (only a NODE terminal line's "
                 f"default can be bare)"
             )
-        default_scalar = parse_lvnet_value(t.default, lv_type)
+        default_scalar, default_structured = parse_pane_default(t.default, lv_type)
     return ConnectorPaneTerminal(
         name=t.name,
         type=t.type,
@@ -1046,6 +1048,7 @@ def _pane_terminal_of_row(
         wiring_requirement=requirement,
         default=default_scalar,
         lv_type=lv_type,
+        default_structured=default_structured,
         caption=t.caption,
         caption_visible=t.caption_visible,
         starts_hidden=t.starts_hidden,

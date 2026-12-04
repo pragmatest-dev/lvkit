@@ -22,6 +22,7 @@ from ..parser.constants import (
 )
 from .lvnet_grammar import _LVNET_SCRIPT_KINDS
 from .lvnet_settings import settings_to_json
+from .lvnet_value_write import value_text
 from .models import (
     vi_health_to_dict,
     vi_properties_to_dict,
@@ -584,7 +585,11 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
                     "direction": p.direction,
                     "index": p.index,
                     "required": p.is_required,
-                    "default": p.default,
+                    "default": (
+                        p.default
+                        if p.default_structured is None
+                        else value_text(p.default_structured, p.lv_type)
+                    ),
                     "caption": p.caption,
                     "caption_visible": p.caption_visible,
                     "starts_hidden": p.starts_hidden,

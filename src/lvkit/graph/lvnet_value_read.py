@@ -15,6 +15,7 @@ from fractions import Fraction
 from ..lv_type_codes import INTEGER_TYPE_NAMES, REAL_FLOAT_TYPE_NAMES, plain_number_name
 from ..measure_data import measure_data_value_type
 from ..models import (
+    ClusterField,
     ComplexValue,
     EmptyArray,
     LVType,
@@ -27,7 +28,7 @@ from ..models import (
 )
 from ..parser.refnum_value import NULL_REFNUM, holds_handle
 from ..path_value import is_path_text
-from .lvnet_lex import find_top_level, read_name, split_top_level
+from .lvnet_lex import find_top_level, keyword_part, read_name, split_top_level
 from .lvnet_number import read_number
 from .lvnet_quoted import LvnetParseError, scan_quoted_literal, unescape_lvnet_string
 from .lvnet_scalar import is_string_value_type
@@ -36,6 +37,7 @@ from .lvnet_type_write import (
     ARRAY_WORD,
     CLASS_WORD,
     CLUSTER_WORD,
+    DIMENSION_SIZES_KEY,
     ERROR_WORD,
     MAP_WORD,
     SCALAR_WORDS,
@@ -44,17 +46,19 @@ from .lvnet_type_write import (
     type_text,
 )
 from .lvnet_value_kind import ValueKind, value_kind
+from .lvnet_value_picture import read_picture
 from .lvnet_value_special import read_variant
 from .lvnet_value_write import (
     COMPONENT_TYPE_NAMES,
+    IMAGINARY_KEY,
     KEY_ASSIGN,
     NOT_A_REFNUM,
-    PICTURE_WORD,
     POSITION_MARK,
+    REAL_KEY,
     REASON_KEY,
     TIMESTAMP_WORD,
 )
-from .type_default_value import EMPTY_PICTURE_TEXT, default_structured_value
+from .type_default_value import default_structured_value
 
 _NUMBER_WORDS = ("Inf", "-Inf", "NaN")
 _NEGATIVE = "-"
@@ -219,10 +223,18 @@ def _bracketed(token: str) -> str:
     return token[1:-1]
 
 
+def _read_empty_sizes(token: str) -> tuple[int, ...]:
+    """The sizes of ``Array(dimension-sizes=[0, 3])``."""
+    items = [keyword_part(item) for item in _arguments(token, ARRAY_WORD)]
+    if len(items) != 1 or items[0] is None or items[0][0] != DIMENSION_SIZES_KEY:
+        raise LvnetParseError(f"expected Array(dimension-sizes=[...]): {token!r}")
+    sizes = _bracketed(items[0][1])
+    return tuple(int(size) for size in split_top_level(sizes, ","))
+
+
 def _read_array(token: str, lv_type: LVType) -> StructuredValue:
     if token.startswith(f"{ARRAY_WORD}("):
-        sizes = tuple(int(size) for size in _arguments(token, ARRAY_WORD))
-        return EmptyArray(sizes)
+        return EmptyArray(_read_empty_sizes(token))
     return _read_dimension(
         _bracketed(token), lv_type.element_type, lv_type.dimensions or 1
     )
@@ -237,16 +249,27 @@ def _read_dimension(
     return [read_value(p, element) for p in parts]
 
 
+def _field_position(label: str, mark: str, fields: list[ClusterField]) -> int:
+    """The position ``@<k>`` (``mark``) names, a field of ``fields``."""
+    digits = mark[len(POSITION_MARK) :]
+    if not digits.isdigit() or int(digits) >= len(fields):
+        raise LvnetParseError(f"{label} is no field of the cluster")
+    return int(digits)
+
+
 def _label_position(label: str, lv_type: LVType) -> int:
-    """The position in the cluster of the field ``label`` names: ``@<k>`` or the
-    name of the one field with that name."""
+    """The position in the cluster of the field ``label`` names: ``@<k>``,
+    ``'<name>'@<k>`` (a repeated name) or the name of the one field with that
+    name."""
     fields = lv_type.fields or []
     if label.startswith(POSITION_MARK):
-        position = int(label[len(POSITION_MARK) :])
-        if not 0 <= position < len(fields):
-            raise LvnetParseError(f"{label} is no field of the cluster")
-        return position
+        return _field_position(label, label, fields)
     name, end = read_name(label)
+    if label[end:].startswith(POSITION_MARK):
+        position = _field_position(label, label[end:], fields)
+        if not (fields[position].labelled and fields[position].name == name):
+            raise LvnetParseError(f"{label} is not the field of that name")
+        return position
     if end != len(label):
         raise LvnetParseError(f"text after the field name: {label!r}")
     matches = [i for i, f in enumerate(fields) if f.labelled and f.name == name]
@@ -305,7 +328,12 @@ def _read_timestamp(token: str, lv_type: LVType) -> StructuredValue:
 
 
 def _read_complex_parts(token: str, word: str, underlying: str) -> ComplexValue:
-    real, imag = _arguments(token, word)
+    items = [keyword_part(item) for item in _arguments(token, word)]
+    if len(items) != 2 or None in items:
+        raise LvnetParseError(f"expected {word}(x=<number>, y=<number>): {token!r}")
+    (real_key, real), (imag_key, imag) = items  # type: ignore[misc]
+    if (real_key, imag_key) != (REAL_KEY, IMAGINARY_KEY):
+        raise LvnetParseError(f"expected {word}(x=<number>, y=<number>): {token!r}")
     component = COMPONENT_TYPE_NAMES[underlying]
     return ComplexValue(read_number(real, component), read_number(imag, component))
 
@@ -320,8 +348,7 @@ def _read_variant(token: str, lv_type: LVType) -> StructuredValue:
 
 
 def _read_picture(token: str, lv_type: LVType) -> StructuredValue:
-    _arguments(token, PICTURE_WORD)
-    return EMPTY_PICTURE_TEXT
+    return read_picture(token)
 
 
 def _read_collection(token: str, lv_type: LVType) -> StructuredValue:

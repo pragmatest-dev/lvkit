@@ -977,6 +977,9 @@ class ConnectorPaneTerminal:
     default: ScalarValue  # terminal default value, None when it has none
     # Mirrors ``NetlistTerminalBinding.lv_type`` -- see there.
     lv_type: LVType | None = None
+    # The decoded saved default of a cluster or array control, written by
+    # ``value_text`` like every other value; ``default`` is None then.
+    default_structured: StructuredValue = None
     # The front-panel caption (None when unset) and whether it is shown. The
     # label (``name``) stays the identity; the caption is display text.
     caption: str | None = None

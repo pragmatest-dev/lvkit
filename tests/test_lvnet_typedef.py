@@ -57,7 +57,7 @@ def test_a_cluster_control_renders_type_and_fields_with_defaults() -> None:
     assert "  fields :" in lines
     assert '    Name : String default "abc"' in lines  # a string default is quoted
     assert "    Gain : DBL default 3600.0" in lines
-    assert "    Steps : Array{DBL, ?} default [1.0, 2.0]" in lines
+    assert "    Steps : Array{DBL, dimensions=?} default [1.0, 2.0]" in lines
     assert "      R : DBL default 0.5" in lines  # nested one level in
 
 
@@ -101,7 +101,7 @@ def test_names_and_string_defaults_are_escaped_like_a_vi_terminal() -> None:
     assert '    "Slope " : DBL default 1.0' in lines
     assert '    Note : String default "say \\"hi\\"\\r\\nnow"' in lines
     assert len(lines) == 6  # a CRLF in a default never adds a physical line
-    assert '    Names : Array{String, ?} default ["a", "b\\"c"]' in lines
+    assert '    Names : Array{String, dimensions=?} default ["a", "b\\"c"]' in lines
 
 
 def test_the_footnote_covers_a_named_type_under_an_array_root() -> None:

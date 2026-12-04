@@ -1492,7 +1492,11 @@ def _lvnet_boundary_trailing(
             parts.append(_LVNET_STARTS_ENABLE_WORDS[pane.enable_state])
         if pane.mechanical_action in _LVNET_MECH_ACTION_WORDS:
             parts.append(_LVNET_MECH_ACTION_WORDS[pane.mechanical_action])
-        if pane_default_is_written(pane.default, pane.lv_type):
+        if pane.default_structured is not None:
+            if not holds_default_value(pane.default_structured, pane.lv_type):
+                shown = value_text(pane.default_structured, pane.lv_type)
+                parts.append(f"{_LVNET_DEFAULT_KEYWORD} {shown}")
+        elif pane_default_is_written(pane.default, pane.lv_type):
             shown = pane_default_text(pane.default, pane.lv_type)
             parts.append(f"{_LVNET_DEFAULT_KEYWORD} {shown}")
         caption = _lvnet_caption_trailing(pane)

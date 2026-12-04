@@ -272,6 +272,7 @@ StructuredValue: TypeAlias = Union[  # noqa: UP007 -- a recursive alias
     EmptyArray,
     hightime.datetime,
     VariantData,
+    PictureData,
     UndecodedValue,
     UntypedValue,
     list["StructuredValue"],
@@ -281,9 +282,10 @@ StructuredValue: TypeAlias = Union[  # noqa: UP007 -- a recursive alias
 
 def undecoded_parts_as_values(value: object) -> object:
     """``value`` with every part that is not decoded (an array too large to keep,
-    a Picture drawing, a path of unknown type, ...) replaced by an
-    ``UndecodedValue`` of the reason it gives, in clusters, arrays and Variants."""
-    if isinstance(value, (*_UNWRITABLE_TYPES, PictureData)):
+    a Picture whose records do not read, a path of unknown type, ...) replaced by an
+    ``UndecodedValue`` of the reason it gives, in clusters, arrays and Variants. A
+    Picture that reads as records stays ``PictureData``."""
+    if isinstance(value, _UNWRITABLE_TYPES):
         return UndecodedValue(value.reason())
     if isinstance(value, dict):
         return {k: undecoded_parts_as_values(v) for k, v in value.items()}
@@ -881,8 +883,8 @@ class LVType:
             if self.fixed_point is not None:
                 sign = "signed" if self.fixed_point.signed else "unsigned"
                 return (
-                    f"FixedPoint{{{sign}, {self.fixed_point.word_bits}, "
-                    f"{self.fixed_point.integer_bits}}}"
+                    f"FixedPoint{{{sign}, word-length={self.fixed_point.word_bits}, "
+                    f"integer-word-length={self.fixed_point.integer_bits}}}"
                 )
             return SCALAR_TYPE_DESCRIPTOR.get(
                 self.underlying_type or "", self.underlying_type or "?"

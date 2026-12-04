@@ -8,7 +8,7 @@ from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from ..models import LVType, ScalarValue, StructuredValue
+from ..models import LVType, LVTypeKind, ScalarValue, StructuredValue
 from ..terminal_default import DefaultBehavior
 from .border_kind import parse_terminal_word
 from .lvnet_grammar import (
@@ -135,6 +135,21 @@ def parse_lvnet_value(token: str, lv_type: LVType | None) -> ScalarValue:
         ):
             raise LvnetReconstructError(str(error)) from error
         return DisplayText(token.strip())
+
+
+def parse_pane_default(
+    token: str, lv_type: LVType | None
+) -> tuple[ScalarValue, StructuredValue]:
+    """A boundary control's ``default <value>`` text back to ``(scalar, decoded
+    value)``: a cluster or array control's default is read as a value of its type
+    (the decoded value, no scalar); any other text is a scalar default
+    (``parse_lvnet_value``)."""
+    if lv_type is not None and lv_type.kind in (LVTypeKind.CLUSTER, LVTypeKind.ARRAY):
+        try:
+            return None, read_value(token, lv_type)
+        except (LvnetParseError, ValueError):
+            pass
+    return parse_lvnet_value(token, lv_type), None
 
 
 def _control_ref(control: HandleTarget, uid: str | None) -> ControlRef:

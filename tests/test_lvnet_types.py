@@ -49,9 +49,21 @@ def _refnum(ref_type: str | None, **fields: object) -> LVType:
     )
 
 
-def _array(element: LVType | None, dims: int | None = 1) -> LVType:
+def _array(
+    element: LVType | None,
+    dims: int | None = 1,
+    sizes: tuple[int | None, ...] | None = None,
+) -> LVType:
+    """An array type as the parser makes it: one size per dimension, ``None`` for
+    a variable one; ``sizes`` sets them."""
+    if sizes is None and dims is not None:
+        sizes = (None,) * dims
     return LVType(
-        LVTypeKind.ARRAY, underlying_type="Array", element_type=element, dimensions=dims
+        LVTypeKind.ARRAY,
+        underlying_type="Array",
+        element_type=element,
+        dimensions=dims,
+        dimension_sizes=sizes,
     )
 
 
@@ -90,9 +102,22 @@ _FORMS: list[tuple[str, LVType]] = [
     ("DigitalData", _measure("Digitaldata")),
     ("DynamicData", _measure("Dynamicdata")),
     ("Array{Boolean}", _array(_prim("Boolean"))),
-    ("Array{I32, 2}", _array(_prim("NumInt32"), 2)),
-    ("Array{?, ?}", _array(None, None)),
-    ("Array{I32, ?}", _array(_prim("NumInt32"), None)),
+    ("Array{I32, dimensions=2}", _array(_prim("NumInt32"), 2)),
+    ("Array{?, dimensions=?}", _array(None, None)),
+    ("Array{I32, dimensions=?}", _array(_prim("NumInt32"), None)),
+    ("Array{I32, dimension-sizes=[2]}", _array(_prim("NumInt32"), 1, (2,))),
+    (
+        "Array{DBL, dimensions=2, dimension-sizes=[1024, variable]}",
+        _array(_prim("NumFloat64"), 2, (1024, None)),
+    ),
+    (
+        "Array{DBL, dimensions=2, dimension-sizes=[variable, 3]}",
+        _array(_prim("NumFloat64"), 2, (None, 3)),
+    ),
+    (
+        "Array{Array{I32, dimension-sizes=[4]}, dimensions=2}",
+        _array(_array(_prim("NumInt32"), 1, (4,)), 2),
+    ),
     (
         "Cluster{'x' : I16, @1 : String}",
         _cluster(
@@ -126,7 +151,7 @@ _FORMS: list[tuple[str, LVType]] = [
         ),
     ),
     (
-        "Map{String, I32}",
+        "Map{key : String, value : I32}",
         LVType(
             LVTypeKind.PRIMITIVE,
             underlying_type="Map",
@@ -291,9 +316,18 @@ def test_a_type_with_text_after_it_is_refused() -> None:
 @pytest.mark.parametrize(
     ("text", "fixed"),
     [
-        ("FixedPoint{signed, 32, 16}", FixedPointFormat(True, 32, 16)),
-        ("FixedPoint{unsigned, 8, 8}", FixedPointFormat(False, 8, 8)),
-        ("FixedPoint{signed, 16, -2}", FixedPointFormat(True, 16, -2)),
+        (
+            "FixedPoint{signed, word-length=32, integer-word-length=16}",
+            FixedPointFormat(True, 32, 16),
+        ),
+        (
+            "FixedPoint{unsigned, word-length=8, integer-word-length=8}",
+            FixedPointFormat(False, 8, 8),
+        ),
+        (
+            "FixedPoint{signed, word-length=16, integer-word-length=-2}",
+            FixedPointFormat(True, 16, -2),
+        ),
     ],
 )
 def test_a_fixed_point_type_reads_back_to_its_format(
@@ -309,12 +343,20 @@ def test_a_fixed_point_type_reads_back_to_its_format(
     "text",
     [
         "FixedPoint",
-        "FixedPoint{signed, 16}",
-        "FixedPoint{big, 16, 8}",
-        "FixedPoint{signed, x, 8}",
+        "FixedPoint{signed, word-length=16}",
+        "FixedPoint{signed, 16, 8}",
+        "FixedPoint{big, word-length=16, integer-word-length=8}",
+        "FixedPoint{signed, word-length=x, integer-word-length=8}",
+        "FixedPoint{signed, word-length=16, word-length=16}",
+        "Array{I32, 2}",
+        "Array{I32, dimensions=2, dimension-sizes=[1]}",
+        "Array{I32, dimension-sizes=[1, 2]}",
+        "Array{I32, dimension-sizes=[x]}",
+        "Map{String, I32}",
+        "Map{value : I32, key : String}",
     ],
 )
-def test_a_malformed_fixed_point_type_is_refused(text: str) -> None:
+def test_a_malformed_fixed_point_array_or_map_type_is_refused(text: str) -> None:
     with pytest.raises(LvnetParseError):
         TypeTable().read(text)
 

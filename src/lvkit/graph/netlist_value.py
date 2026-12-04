@@ -10,6 +10,7 @@ from ..models import (
     LVType,
     LVTypeKind,
     StructuredValue,
+    Terminal,
     UndecodedValue,
     undecoded_parts_as_values,
 )
@@ -51,6 +52,15 @@ def constant_model_value(const: Constant | ConstantNode) -> StructuredValue:
     value = undecoded_parts_as_values(decoded)
     assert not isinstance(value, (int, float, bool, bytes))
     return value  # type: ignore[return-value]
+
+
+def pane_structured_default(terminal: Terminal) -> StructuredValue:
+    """The decoded saved default of a cluster or array control, each part lvkit did
+    not decode an ``UndecodedValue``; None for a control that keeps no decoded
+    default."""
+    if terminal.default_structured is None:
+        return None
+    return undecoded_parts_as_values(terminal.default_structured)  # type: ignore[return-value]
 
 
 def default_value_text(default: DefaultValue) -> str:

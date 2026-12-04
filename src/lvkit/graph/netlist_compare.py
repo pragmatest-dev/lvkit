@@ -273,6 +273,7 @@ FIELD_RULES: dict[_Key, FieldRule] = {
             (ConnectorPaneTerminal, "index"),
             (ConnectorPaneTerminal, "wiring_requirement"),
             (ConnectorPaneTerminal, "default"),
+            (ConnectorPaneTerminal, "default_structured"),
             (ConnectorPaneTerminal, "caption"),
             (ConnectorPaneTerminal, "caption_visible"),
             (ConnectorPaneTerminal, "mechanical_action"),

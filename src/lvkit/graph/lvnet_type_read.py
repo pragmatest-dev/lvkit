@@ -1,4 +1,4 @@
-"""lvnet text as a type (spec §10.2): ``Array{I32, 2}`` back to an ``LVType``.
+"""lvnet text as a type (spec §10.2): ``Array{I32, dimensions=2}`` to an ``LVType``.
 
 The reverse of ``lvnet_type_write``: every field the writer writes is filled
 (kind, underlying type, reference kind, class, typedef identity and path, fields,
@@ -31,6 +31,7 @@ from ..refnum_kinds import (
 )
 from .lvnet_lex import (
     find_top_level,
+    keyword_part,
     read_name,
     scan_type,
     split_top_level,
@@ -40,12 +41,17 @@ from .lvnet_type_write import (
     ARRAY_WORD,
     CLASS_WORD,
     CLUSTER_WORD,
+    DIMENSION_SIZES_KEY,
+    DIMENSIONS_KEY,
     ENUM_UNDERLYING_BY_REPRESENTATION,
     ENUM_WORD,
     ERROR_WORD,
     FIXED_POINT_SIGNED,
     FIXED_POINT_UNSIGNED,
     FIXED_POINT_WORD,
+    INTEGER_WORD_LENGTH_KEY,
+    MAP_KEY,
+    MAP_VALUE,
     MAP_WORD,
     MEASURE_WORD,
     RING_WORD,
@@ -55,6 +61,8 @@ from .lvnet_type_write import (
     UNKNOWN,
     USER_EVENT_CODE,
     USER_EVENT_NAME,
+    VARIABLE_SIZE,
+    WORD_LENGTH_KEY,
 )
 
 _TYPE_QUOTES = "'\""
@@ -76,16 +84,37 @@ def _primitive(underlying: str) -> LVType:
     return LVType(kind=LVTypeKind.PRIMITIVE, underlying_type=underlying)
 
 
+def _keyword_parts(
+    parts: list[str], keys: tuple[str, ...], text: str
+) -> dict[str, str]:
+    """The ``<keyword>=<value>`` parts of ``parts`` by keyword; each keyword of
+    ``keys`` at most once, any other part refused."""
+    named: dict[str, str] = {}
+    for part in parts:
+        pair = keyword_part(part)
+        if pair is None or pair[0] not in keys or pair[0] in named:
+            raise LvnetParseError(f"not a part of this type: {part!r} in {text!r}")
+        named[pair[0]] = pair[1]
+    return named
+
+
 def _read_fixed_point(parts: list[str], text: str) -> LVType:
-    """``FixedPoint{signed|unsigned, <word bits>, <integer bits>}``."""
+    """``FixedPoint{signed|unsigned, word-length=<bits>,
+    integer-word-length=<bits>}``."""
     signs = {FIXED_POINT_SIGNED: True, FIXED_POINT_UNSIGNED: False}
-    if len(parts) != 3 or parts[0].strip() not in signs:
+    if not parts or parts[0].strip() not in signs:
         raise LvnetParseError(
-            f"a fixed-point type is FixedPoint{{signed|unsigned, word bits, "
-            f"integer bits}}: {text!r}"
+            f"a fixed-point type is FixedPoint{{signed|unsigned, word-length=<bits>, "
+            f"integer-word-length=<bits>}}: {text!r}"
+        )
+    named = _keyword_parts(parts[1:], (WORD_LENGTH_KEY, INTEGER_WORD_LENGTH_KEY), text)
+    if len(named) != 2:
+        raise LvnetParseError(
+            f"a fixed-point type has word-length and integer-word-length: {text!r}"
         )
     try:
-        word_bits, integer_bits = int(parts[1]), int(parts[2])
+        word_bits = int(named[WORD_LENGTH_KEY])
+        integer_bits = int(named[INTEGER_WORD_LENGTH_KEY])
     except ValueError:
         raise LvnetParseError(f"fixed-point bits are integers: {text!r}") from None
     return LVType(
@@ -93,6 +122,20 @@ def _read_fixed_point(parts: list[str], text: str) -> LVType:
         underlying_type=FIXED_POINT_TYPE_NAME,
         fixed_point=FixedPointFormat(signs[parts[0].strip()], word_bits, integer_bits),
     )
+
+
+def _read_dimension_sizes(text: str, dims: int | None) -> tuple[int | None, ...]:
+    """``[1024, variable]``: one length or ``variable`` per dimension."""
+    if not (text.startswith("[") and text.endswith("]")) or dims is None:
+        raise LvnetParseError(f"dimension-sizes need [..] and dimensions: {text!r}")
+    items = split_top_level(text[1:-1], ",")
+    try:
+        sizes = tuple(None if i == VARIABLE_SIZE else int(i) for i in items)
+    except ValueError:
+        raise LvnetParseError(f"a dimension size is a number: {text!r}") from None
+    if len(sizes) != dims:
+        raise LvnetParseError(f"dimension-sizes need {dims} items: {text!r}")
+    return sizes
 
 
 def _error_cluster() -> LVType:
@@ -175,12 +218,7 @@ class TypeTable:
                 element_type=self._part(parts[0]),
             )
         if word == MAP_WORD and len(parts) == 2:
-            return LVType(
-                kind=LVTypeKind.PRIMITIVE,
-                underlying_type="Map",
-                element_type=self._part(parts[0]),
-                value_type=self._part(parts[1]),
-            )
+            return self._read_map(parts, text)
         if word == TYPEDEF_WORD and len(parts) == 1:
             pair = _split_pair(parts[0])
             if pair is not None:
@@ -244,16 +282,41 @@ class TypeTable:
         return written
 
     def _read_array(self, parts: list[str], text: str) -> LVType:
-        if not 1 <= len(parts) <= 2:
-            raise LvnetParseError(f"an array has an element and dimensions: {text!r}")
+        if not parts:
+            raise LvnetParseError(f"an array has an element type: {text!r}")
+        named = _keyword_parts(parts[1:], (DIMENSIONS_KEY, DIMENSION_SIZES_KEY), text)
         dims: int | None = 1
-        if len(parts) == 2:
-            dims = None if parts[1] == UNKNOWN else int(parts[1])
+        if DIMENSIONS_KEY in named:
+            shown = named[DIMENSIONS_KEY]
+            try:
+                dims = None if shown == UNKNOWN else int(shown)
+            except ValueError:
+                raise LvnetParseError(f"dimensions is a number: {text!r}") from None
+        if DIMENSION_SIZES_KEY in named:
+            sizes = _read_dimension_sizes(named[DIMENSION_SIZES_KEY], dims)
+        else:
+            sizes = None if dims is None else (None,) * dims
         return LVType(
             kind=LVTypeKind.ARRAY,
             underlying_type="Array",
             element_type=self._part(parts[0]),
             dimensions=dims,
+            dimension_sizes=sizes,
+        )
+
+    def _read_map(self, parts: list[str], text: str) -> LVType:
+        """``Map{key : <type>, value : <type>}``."""
+        pairs = [_split_pair(part) for part in parts]
+        key, value = pairs
+        if key is None or value is None or (key[0], value[0]) != (MAP_KEY, MAP_VALUE):
+            raise LvnetParseError(
+                f"a map is Map{{key : <type>, value : <type>}}: {text!r}"
+            )
+        return LVType(
+            kind=LVTypeKind.PRIMITIVE,
+            underlying_type="Map",
+            element_type=self._part(key[1]),
+            value_type=self._part(value[1]),
         )
 
     def _read_cluster(self, parts: list[str]) -> LVType:

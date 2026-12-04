@@ -40,6 +40,7 @@ from lvkit.models import (
     UndecodedValue,
     VariantData,
 )
+from lvkit.picture_records import PictureData, PictureRecord
 from tests.lvnet_lossless import assert_lossless
 from tests.structure_diagrams import (
     I32,
@@ -327,6 +328,7 @@ def _array_type(element: LVType, dimensions: int = 1) -> LVType:
         underlying_type="Array",
         element_type=element,
         dimensions=dimensions,
+        dimension_sizes=(None,) * dimensions,
     )
 
 
@@ -367,8 +369,43 @@ _COMPOSITES = [
     pytest.param(
         _prim_type("NumComplex128"),
         ComplexValue("1.5", "-2.0"),
-        "CDB(1.5, -2.0)",
+        "CDB(x=1.5, y=-2.0)",
         id="complex",
+    ),
+    pytest.param(
+        _prim_type("NumComplex64"),
+        ComplexValue("0.5", "-1.0"),
+        "CSG(x=0.5, y=-1.0)",
+        id="complex-single",
+    ),
+    pytest.param(
+        _prim_type("NumComplexExt"),
+        ComplexValue("3.0", "4.0"),
+        "CXT(x=3.0, y=4.0)",
+        id="complex-extended",
+    ),
+    pytest.param(
+        _cluster_type(
+            ClusterField("Exit", _I32_TYPE),
+            ClusterField("Exit", _I32_TYPE),
+            ClusterField("other", _I32_TYPE),
+        ),
+        {"Exit": "0", "Exit (2)": "5", "other": "2"},
+        "Cluster('Exit'@1=5, 'other'=2)",
+        id="cluster-repeated-name-keeps-its-name",
+    ),
+    pytest.param(
+        _prim_type("Picture"),
+        PictureData((PictureRecord(29, b"\x00\x01\xff"),)),
+        'Picture(Operation(code=29, PictureBytes("AAH/")))',
+        id="picture-one-record",
+    ),
+    pytest.param(
+        _prim_type("Picture"),
+        PictureData((PictureRecord(31, b""), PictureRecord(18, b"hi"))),
+        'Picture(Operation(code=31, PictureBytes("")), '
+        'Operation(code=18, PictureBytes("aGk=")))',
+        id="picture-two-records",
     ),
     pytest.param(
         _TIMESTAMP_TYPE,
@@ -404,13 +441,13 @@ _COMPOSITES = [
     pytest.param(
         _array_type(_I32_TYPE, 2),
         EmptyArray((0, 3)),
-        "Array(0, 3)",
+        "Array(dimension-sizes=[0, 3])",
         id="empty-two-dimensions-sized",
     ),
     pytest.param(
         _array_type(_I32_TYPE, 3),
         EmptyArray((2, 0, 5)),
-        "Array(2, 0, 5)",
+        "Array(dimension-sizes=[2, 0, 5])",
         id="empty-three-dimensions-sized",
     ),
     pytest.param(

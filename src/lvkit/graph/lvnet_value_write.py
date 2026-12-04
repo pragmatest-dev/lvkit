@@ -4,8 +4,8 @@
 number, a Boolean, a string, an enum or ring ``<n> '<item>'``, a Path, Not a Refnum,
 a fixed-point decimal), and the constructors: ``[...]`` for an array,
 ``Cluster('<field>'=<value>, ...)`` (fields at their default left out), ``Error(...)``,
-``Class{'<class>'}()``, ``TimeStamp("<ISO 8601>")``, ``CDB(<re>, <im>)``,
-``Waveform{DBL}(...)``, ``Set(...)``, ``Map(...)``, ``Variant()``, ``Picture()`` and
+``Class{'<class>'}()``, ``TimeStamp("<ISO 8601>")``, ``CDB(x=<re>, y=<im>)``,
+``Waveform{DBL}(...)``, ``Set(...)``, ``Map(...)``, ``Variant()``, ``Picture(...)`` and
 ``?(reason="...")``. The type decides the form, never the text.
 """
 
@@ -48,6 +48,7 @@ from .lvnet_type_write import (
     ARRAY_WORD,
     CLASS_WORD,
     CLUSTER_WORD,
+    DIMENSION_SIZES_KEY,
     ERROR_WORD,
     MAP_WORD,
     SCALAR_WORDS,
@@ -56,6 +57,7 @@ from .lvnet_type_write import (
     type_text,
 )
 from .lvnet_value_kind import ValueKind, value_kind
+from .lvnet_value_picture import PICTURE_WORD, picture_text
 from .lvnet_value_special import VARIANT_WORD, variant_text
 from .type_default_value import (
     EMPTY_PICTURE_TEXT,
@@ -64,8 +66,9 @@ from .type_default_value import (
 
 NOT_A_REFNUM = "NotARefnum"
 TIMESTAMP_WORD = "TimeStamp"
-PICTURE_WORD = "Picture"
 REASON_KEY = "reason"
+REAL_KEY = "x"
+IMAGINARY_KEY = "y"
 ITEM_SEP = ", "
 KEY_ASSIGN = "="
 POSITION_MARK = "@"
@@ -120,11 +123,13 @@ def opens_value_constructor(text: str) -> bool:
 
 
 def empty_array_text(value: EmptyArray) -> str:
-    """An empty array whose stored sizes are not all 0 is ``Array(<size>, ...)``, every
-    stored size slowest-varying first; any other empty array is ``[]``."""
+    """An empty array whose stored sizes are not all 0 is
+    ``Array(dimension-sizes=[<size>, ...])``, every stored size slowest-varying
+    first; any other empty array is ``[]``."""
     if not any(value.dimension_sizes):
         return "[]"
-    return _constructor(ARRAY_WORD, [str(size) for size in value.dimension_sizes])
+    sizes = ITEM_SEP.join(str(size) for size in value.dimension_sizes)
+    return _constructor(ARRAY_WORD, [f"{DIMENSION_SIZES_KEY}{KEY_ASSIGN}[{sizes}]"])
 
 
 def undecoded_text(reason: str) -> str:
@@ -140,7 +145,7 @@ def value_text(value: object, lv_type: LVType | None) -> str:
     if isinstance(value, UndecodedValue):
         return undecoded_text(value.reason)
     if isinstance(value, PictureData):
-        return undecoded_text(value.reason())
+        return picture_text(value)
     if value is None:
         return UNKNOWN
     if lv_type is None:
@@ -276,11 +281,12 @@ def _field_items(value: dict[str, StructuredValue], lv_type: LVType) -> list[str
     ):
         if key not in value or holds_default_value(value[key], field.type):
             continue
-        label = (
-            f"{POSITION_MARK}{position}"
-            if not field.labelled or shared[field.name] > 1
-            else quote_name(field.name)
-        )
+        if not field.labelled:
+            label = f"{POSITION_MARK}{position}"
+        elif shared[field.name] > 1:
+            label = f"{quote_name(field.name)}{POSITION_MARK}{position}"
+        else:
+            label = quote_name(field.name)
         items.append(f"{label}{KEY_ASSIGN}{value_text(value[key], field.type)}")
     return items
 
@@ -321,7 +327,10 @@ def _complex_constructor(word: str, value: ComplexValue, underlying: str) -> str
     component = COMPONENT_TYPE_NAMES[underlying]
     return _constructor(
         word,
-        [number_text(value.real, component), number_text(value.imag, component)],
+        [
+            f"{REAL_KEY}{KEY_ASSIGN}{number_text(value.real, component)}",
+            f"{IMAGINARY_KEY}{KEY_ASSIGN}{number_text(value.imag, component)}",
+        ],
     )
 
 

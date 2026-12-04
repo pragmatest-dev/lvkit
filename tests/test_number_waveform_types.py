@@ -330,25 +330,29 @@ SIGNED_32_16 = _fixed(1, 32, 16, 1)
 @pytest.mark.parametrize(
     ("type_xml", "shown", "fixed"),
     [
-        (SIGNED_32_16, "FixedPoint{signed, 32, 16}", FixedPointFormat(True, 32, 16)),
+        (
+            SIGNED_32_16,
+            "FixedPoint{signed, word-length=32, integer-word-length=16}",
+            FixedPointFormat(True, 32, 16),
+        ),
         (
             _fixed(0, 32, 16, 0),
-            "FixedPoint{unsigned, 32, 16}",
+            "FixedPoint{unsigned, word-length=32, integer-word-length=16}",
             FixedPointFormat(False, 32, 16),
         ),
         (
             _fixed(0, 8, 8, 0),
-            "FixedPoint{unsigned, 8, 8}",
+            "FixedPoint{unsigned, word-length=8, integer-word-length=8}",
             FixedPointFormat(False, 8, 8),
         ),
         (
             _fixed(1, 64, 0, 1),
-            "FixedPoint{signed, 64, 0}",
+            "FixedPoint{signed, word-length=64, integer-word-length=0}",
             FixedPointFormat(True, 64, 0),
         ),
         (
             _fixed(1, 16, 4294967294, 1),
-            "FixedPoint{signed, 16, -2}",
+            "FixedPoint{signed, word-length=16, integer-word-length=-2}",
             FixedPointFormat(True, 16, -2),
         ),
     ],
@@ -399,8 +403,9 @@ def test_a_fixed_point_constant_is_its_integer_over_its_scale(
     tmp_path: Path, raw: str, text: str
 ) -> None:
     views = _views(tmp_path, [SIGNED_32_16], 0, raw)
-    assert f"  (unnamed): FixedPoint{{signed, 32, 16}} = {text}" in (
-        views.describe.splitlines()
+    assert (
+        "  (unnamed): FixedPoint{signed, word-length=32, integer-word-length=16}"
+        f" = {text}" in (views.describe.splitlines())
     )
     assert _constant(views) == text
     function, source, gaps = _generate(views)
@@ -473,7 +478,9 @@ def test_an_array_of_fixed_point_numbers_reads_each_element(tmp_path: Path) -> N
     views = _views(tmp_path, types, 1, raw)
     assert _constant(views) == ["32767.9", "0.00102", "1.0"]
     _shown_type(
-        views, "Array{FixedPoint{signed, 32, 16}}", "[FixedPoint{signed, 32, 16}]"
+        views,
+        "Array{FixedPoint{signed, word-length=32, integer-word-length=16}}",
+        "[FixedPoint{signed, word-length=32, integer-word-length=16}]",
     )
 
 
@@ -496,10 +503,16 @@ def _array(*dimensions: str) -> list[str]:
     ("dimensions", "count", "sizes", "shown", "described"),
     [
         ((VARIABLE,), 1, (None,), "Array{I32}", "[I32]"),
-        ((VARIABLE, VARIABLE), 2, (None, None), "Array{I32, 2}", "[[I32]]"),
-        ((FIXED_1024,), 1, (1024,), "Array{I32}", "[I32]"),
-        ((FIXED_1024, VARIABLE), 2, (1024, None), "Array{I32, 2}", "[[I32]]"),
-        ((), None, None, "Array{I32, ?}", "[I32]"),
+        ((VARIABLE, VARIABLE), 2, (None, None), "Array{I32, dimensions=2}", "[[I32]]"),
+        ((FIXED_1024,), 1, (1024,), "Array{I32, dimension-sizes=[1024]}", "[I32]"),
+        (
+            (FIXED_1024, VARIABLE),
+            2,
+            (1024, None),
+            "Array{I32, dimensions=2, dimension-sizes=[1024, variable]}",
+            "[[I32]]",
+        ),
+        ((), None, None, "Array{I32, dimensions=?}", "[I32]"),
     ],
 )
 def test_an_array_type_keeps_the_size_of_each_dimension(
@@ -549,7 +562,7 @@ def test_an_empty_two_dimensional_array_keeps_its_other_size(
 ) -> None:
     views = _views(tmp_path, _array(VARIABLE, VARIABLE), 1, raw)
     assert f"  (unnamed): [[I32]] = {shown}" in views.describe.splitlines()
-    terse = "Array(0, 3)" if isinstance(value, EmptyArray) else shown
+    terse = "Array(dimension-sizes=[0, 3])" if isinstance(value, EmptyArray) else shown
     assert f"    result = {terse}" in views.terse.splitlines()
     assert _constant(views) == value
     function, source, gaps = _generate(views)
