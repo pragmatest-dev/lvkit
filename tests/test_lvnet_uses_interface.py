@@ -21,7 +21,7 @@ from lvkit.graph.netlist_models import (
 from lvkit.graph.render_lvnet import render_lvnet_uses
 from lvkit.models import LVType, LVTypeKind
 
-_ENTRY = "    subvi Sub.vi ; ./Sub.vi"
+_ENTRY = "    subvi 'Sub.vi' (path=\"./Sub.vi\")"
 _UNDERLYING = {"I32": "NumInt32", "Boolean": "Boolean"}
 
 

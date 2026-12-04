@@ -479,7 +479,7 @@ def test_lvnet_lists_the_assembly_under_uses_and_round_trips(
     module = build_netlist_from_graph(graph, vi)
     for verbose in (False, True):
         text = render_lvnet(module, display_name="SV Sample.vi", verbose=verbose)
-        assert f"    assembly {MCCDAQ_ASSEMBLY}\n" in text
+        assert f"    assembly '{MCCDAQ_ASSEMBLY}'\n" in text
         parsed = parse_lvnet(text)
         assert any(d.kind == "assembly" for d in parsed.uses)
     rebuilt: NetlistModule = reconstruct_module(parse_lvnet(text))
@@ -537,7 +537,7 @@ def test_an_unreadable_record_is_reported_in_every_view(
     for verbose in (False, True):
         text = render_lvnet(module, display_name="SV Sample.vi", verbose=verbose)
         expected = (
-            '    assembly (unreadable "DNDA record at offset 2: bad \\"name\\"")\n'
+            '    assembly ?(reason="DNDA record at offset 2: bad \\"name\\"")\n'
         )
         assert expected in text
         parsed = parse_lvnet(text)

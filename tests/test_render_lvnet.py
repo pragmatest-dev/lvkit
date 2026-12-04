@@ -46,12 +46,12 @@ _GOLDEN_VI = _JKI_SOURCE_ROOT / "Classes" / "TestLoader" / "loadTestsFromTestCas
 _GOLDEN_LVNET = """\
 vi loadTestsFromTestCase.vi :
   uses :
-    class TestCase.lvclass                       ; ../TestCase/TestCase.lvclass
-    subvi TestCase.lvclass:TestCase_Init.vi      ; ../TestCase/TestCase_Init.vi
-    subvi TestCase.lvclass:listAllTestMethods.vi ; ../TestCase/TestCase.lvclass
-    class TestLoader.lvclass                     ; ./TestLoader.lvclass
-    class TestSuite.lvclass                      ; ../TestSuite/TestSuite.lvclass
-    subvi TestSuite.lvclass:TestSuite_Init.vi    ; ../TestSuite/TestSuite_Init.vi
+    class 'TestCase.lvclass' (path="../TestCase/TestCase.lvclass")
+    subvi 'TestCase.lvclass:TestCase_Init.vi' (path="../TestCase/TestCase_Init.vi")
+    subvi 'TestCase.lvclass:listAllTestMethods.vi' (path="../TestCase/TestCase.lvclass")
+    class 'TestLoader.lvclass' (path="./TestLoader.lvclass")
+    class 'TestSuite.lvclass' (path="../TestSuite/TestSuite.lvclass")
+    subvi 'TestSuite.lvclass:TestSuite_Init.vi' (path="../TestSuite/TestSuite_Init.vi")
   front-panel :
     pattern : 4815
     in 'TestLoader in'@11 : Class{'TestLoader.lvclass'} required
@@ -267,23 +267,23 @@ def test_golden_load_tests_from_test_case_matches_verified_render() -> None:
 _GOLDEN_LVNET_VERBOSE_BOUNDARY = """\
 vi loadTestsFromTestCase.vi :
   uses :
-    class TestCase.lvclass                       ; ../TestCase/TestCase.lvclass
-    subvi TestCase.lvclass:TestCase_Init.vi      ; ../TestCase/TestCase_Init.vi
+    class 'TestCase.lvclass' (path="../TestCase/TestCase.lvclass")
+    subvi 'TestCase.lvclass:TestCase_Init.vi' (path="../TestCase/TestCase_Init.vi")
       in 'TestCase in'@11 : Class{'TestCase.lvclass'}
       in 'methodName ("runTest")'@10 : String ; default "runTest"
       in 'GUID ("")'@7 : String
       in 'error in (no error)'@8 : Error
       out 'TestCase out'@3 : Class{'TestCase.lvclass'}
       out 'error out'@0 : Error
-    subvi TestCase.lvclass:listAllTestMethods.vi ; ../TestCase/TestCase.lvclass
+    subvi 'TestCase.lvclass:listAllTestMethods.vi' (path="../TestCase/TestCase.lvclass")
       in 'TestCase in'@11 : Class{'TestCase.lvclass'} required
       in 'error in (no error)'@8 : Error
       out 'TestCase out'@3 : Class{'TestCase.lvclass'}
       out 'test methods'@2 : Array{String}
       out 'error out'@0 : Error
-    class TestLoader.lvclass                     ; ./TestLoader.lvclass
-    class TestSuite.lvclass                      ; ../TestSuite/TestSuite.lvclass
-    subvi TestSuite.lvclass:TestSuite_Init.vi    ; ../TestSuite/TestSuite_Init.vi
+    class 'TestLoader.lvclass' (path="./TestLoader.lvclass")
+    class 'TestSuite.lvclass' (path="../TestSuite/TestSuite.lvclass")
+    subvi 'TestSuite.lvclass:TestSuite_Init.vi' (path="../TestSuite/TestSuite_Init.vi")
       in 'TestSuite in'@11 : Class{'TestSuite.lvclass'}
       in 'tests (none)'@10 : Array{Class{'LabVIEW Object'}}
       in 'GUID ("")'@7 : String

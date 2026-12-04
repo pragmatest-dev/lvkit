@@ -14,8 +14,9 @@ import math
 from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import Enum
+from typing import TypeVar
 
-from ..models import ClusterField, EnumValue, LVType
+from ..models import ClusterField, LVType
 from .lvnet_drives import is_dead_slot
 from .lvnet_named_types import named_identity
 from .netlist_models import (
@@ -38,8 +39,10 @@ from .netlist_models import (
     NodeTerminal,
     TunnelType,
 )
+from .typedef import TypedefInfo, TypedefRef
 
 _REPR_LIMIT = 200
+_Model = TypeVar("_Model", NetlistModule, TypedefInfo)
 
 
 class FieldKind(Enum):
@@ -162,6 +165,26 @@ FIELD_RULES: dict[_Key, FieldRule] = {
     ),
     **_rules(
         _DV,
+        "§2.1",
+        "the control's path is supplied by the caller; its file writes its identity",
+        [(TypedefInfo, "key")],
+    ),
+    **_rules(
+        _DV,
+        "§2.1",
+        "which files own or use a control is known to the loaded project, not "
+        "written in the control's own file",
+        [(TypedefInfo, "owned_by"), (TypedefInfo, "used_by")],
+    ),
+    **_rules(
+        _DV,
+        "§7a",
+        "where a used file is on this machine comes from the loaded project; the "
+        "text writes the path the control stores for it",
+        [(TypedefRef, "path"), (TypedefRef, "library")],
+    ),
+    **_rules(
+        _DV,
         "§9",
         "a node's #n count is computed from the module's nodes (``netref_text``)",
         [(NetlistInstance, "occurrence")],
@@ -207,6 +230,7 @@ FIELD_RULES: dict[_Key, FieldRule] = {
             (LVType, "values"),
             (LVType, "dimensions"),
             (LVType, "dimension_sizes"),
+            (LVType, "element_default"),
             (LVType, "fixed_point"),
             (LVType, "element_type"),
             (LVType, "server_class"),
@@ -220,14 +244,17 @@ FIELD_RULES: dict[_Key, FieldRule] = {
     ),
     **_rules(
         _KL,
+        "§17",
+        "the form of a strict VI reference's connector pane is open",
+        [(LVType, "pane")],
+        phase="D",
+    ),
+    **_rules(
+        _KL,
         "§10.2",
-        "a reference's tag, a ring's disabled items and the .NET type of a type "
-        "that is neither a .NET reference nor an array are not in the text",
-        [
-            (LVType, "refnum_tag"),
-            (LVType, "dotnet_type"),
-            (EnumValue, "disabled"),
-        ],
+        "the .NET type of a type that is neither a .NET reference nor an array is "
+        "not in the text",
+        [(LVType, "dotnet_type")],
         phase="D",
     ),
     **_rules(
@@ -379,11 +406,12 @@ class FieldMismatch:
 
 
 def compare_models(
-    original: NetlistModule,
-    rebuilt: NetlistModule,
+    original: _Model,
+    rebuilt: _Model,
     ambiguous_named_types: frozenset[str] = frozenset(),
 ) -> list[FieldMismatch]:
-    """Every field that differs between ``original`` and ``rebuilt``, in walk order
+    """Every field that differs between ``original`` and ``rebuilt`` (two
+    ``NetlistModule``s, or two ``TypedefInfo``s), in walk order
     (dataclass field order, list index, sorted dict keys). A field the table marks
     not carried or derived is not compared.
 
@@ -393,7 +421,7 @@ def compare_models(
     footnote cannot hold, spec §10.2 "A known lossy corner") is compared by name
     alone."""
     found: list[FieldMismatch] = []
-    _walk(original, rebuilt, "module", NetlistModule, "", found, ambiguous_named_types)
+    _walk(original, rebuilt, "module", type(original), "", found, ambiguous_named_types)
     return found
 
 

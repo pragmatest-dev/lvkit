@@ -9,6 +9,8 @@ off. The tables of words are shared with ``lvnet_type_read``.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from ..lv_type_codes import BOOLEAN_TYPE_NAMES
 from ..measure_flavors import flavor_type_word
 from ..models import (
@@ -25,6 +27,7 @@ from ..refnum_kinds import (
     refnum_kind_for,
 )
 from ..string_literal import quote_name, quote_string
+from .lvnet_tag_text import TAG_KEY, tag_text
 
 # Underlying type -> its type word (``I32``, ``DBL``, ``Boolean``, ``String``...).
 SCALAR_WORDS: dict[str, str] = {
@@ -67,9 +70,14 @@ FIXED_POINT_WORD = "FixedPoint"
 FIXED_POINT_SIGNED = "signed"
 FIXED_POINT_UNSIGNED = "unsigned"
 UNKNOWN = "?"
+# Writes a value of a type (``lvnet_value_write.value_text``): handed to the type
+# writer, as values hold types and types hold values.
+ValueWriter = Callable[[object, LVType | None], str]
 # The keywords that name a part of a type (spec §2.3).
 DIMENSIONS_KEY = "dimensions"
 DIMENSION_SIZES_KEY = "dimension-sizes"
+ELEMENT_DEFAULT_KEY = "element-default"
+DISABLED_ITEMS_KEY = "disabled-items"
 VARIABLE_SIZE = "variable"
 WORD_LENGTH_KEY = "word-length"
 INTEGER_WORD_LENGTH_KEY = "integer-word-length"
@@ -95,7 +103,9 @@ def event_code_text(code: int | None) -> str:
     return f"?0x{code & 0xFFFFFFFF:08X}"
 
 
-def type_text(lv_type: LVType | None, expand: bool = False) -> str:
+def type_text(
+    lv_type: LVType | None, expand: bool = False, values: ValueWriter | None = None
+) -> str:
     """``lv_type`` in a type position: ``?`` for no type, a named type by its
     identity, anything else by its structure; ``expand`` writes every named type
     nested in it by its structure too."""
@@ -108,24 +118,26 @@ def type_text(lv_type: LVType | None, expand: bool = False) -> str:
             f"{quote_name(lv_type.typedef_name)} : {definition_text(lv_type, True)}"
         )
         return _braced(TYPEDEF_WORD, written)
-    return definition_text(lv_type, expand)
+    return definition_text(lv_type, expand, values)
 
 
-def definition_text(lv_type: LVType, expand: bool = False) -> str:
+def definition_text(
+    lv_type: LVType, expand: bool = False, values: ValueWriter | None = None
+) -> str:
     """The structure of ``lv_type``, without its own typedef identity (what a
     ``types :`` entry holds); nested types are written by ``type_text``."""
     if lv_type.unreadable is not None:
         return f"{UNKNOWN}(reason={quote_string(lv_type.unreadable)})"
     kind = lv_type.kind
     if kind == LVTypeKind.ARRAY:
-        return _array_text(lv_type, expand)
+        return _array_text(lv_type, expand, values)
     if kind in (LVTypeKind.ENUM, LVTypeKind.RING):
-        return _item_list_text(lv_type, expand)
+        return _item_list_text(lv_type, expand, values)
     if kind in (LVTypeKind.CLUSTER, LVTypeKind.TYPEDEF_REF):
-        return _cluster_text(lv_type, expand)
+        return _cluster_text(lv_type, expand, values)
     if kind == LVTypeKind.CLASS:
         return _class_text(lv_type.classname)
-    return _primitive_text(lv_type, expand)
+    return _primitive_text(lv_type, expand, values)
 
 
 def _class_text(classname: str | None) -> str:
@@ -134,10 +146,12 @@ def _class_text(classname: str | None) -> str:
     return _braced(CLASS_WORD, quote_name(classname))
 
 
-def _array_text(lv_type: LVType, expand: bool = False) -> str:
+def _array_text(
+    lv_type: LVType, expand: bool = False, values: ValueWriter | None = None
+) -> str:
     if lv_type.dotnet_type is not None:
         return _dotnet_text(lv_type)
-    parts = [type_text(lv_type.element_type, expand)]
+    parts = [type_text(lv_type.element_type, expand, values)]
     dims = lv_type.dimensions
     if dims is None:
         parts.append(_named(DIMENSIONS_KEY, UNKNOWN))
@@ -147,10 +161,23 @@ def _array_text(lv_type: LVType, expand: bool = False) -> str:
     if sizes is not None and any(size is not None for size in sizes):
         shown = ", ".join(VARIABLE_SIZE if s is None else str(s) for s in sizes)
         parts.append(_named(DIMENSION_SIZES_KEY, f"[{shown}]"))
+    if lv_type.element_default is not None and lv_type.element_type is not None:
+        if values is None:
+            raise ValueError(
+                "an array's element default is written with a value writer"
+            )
+        parts.append(
+            _named(
+                ELEMENT_DEFAULT_KEY,
+                values(lv_type.element_default, lv_type.element_type),
+            )
+        )
     return _braced(ARRAY_WORD, *parts)
 
 
-def _item_list_text(lv_type: LVType, expand: bool = False) -> str:
+def _item_list_text(
+    lv_type: LVType, expand: bool = False, values: ValueWriter | None = None
+) -> str:
     is_enum = lv_type.kind == LVTypeKind.ENUM
     word = ENUM_WORD if is_enum else RING_WORD
     if not lv_type.values:
@@ -170,10 +197,15 @@ def _item_list_text(lv_type: LVType, expand: bool = False) -> str:
             parts.append(quote_name(name))
         else:
             parts.append(f"{quote_name(name)}={ev.value}")
+    disabled = [quote_name(name) for name, ev in items if ev.disabled]
+    if disabled:
+        parts.append(_named(DISABLED_ITEMS_KEY, f"[{', '.join(disabled)}]"))
     return _braced(word, *parts)
 
 
-def _cluster_text(lv_type: LVType, expand: bool = False) -> str:
+def _cluster_text(
+    lv_type: LVType, expand: bool = False, values: ValueWriter | None = None
+) -> str:
     if _is_error_cluster(lv_type):
         return ERROR_WORD
     if lv_type.fields is None:
@@ -181,23 +213,25 @@ def _cluster_text(lv_type: LVType, expand: bool = False) -> str:
     parts = []
     for position, f in enumerate(lv_type.fields):
         label = quote_name(f.name) if f.labelled else f"@{position}"
-        parts.append(f"{label} : {type_text(f.type, expand)}")
+        parts.append(f"{label} : {type_text(f.type, expand, values)}")
     return _braced(CLUSTER_WORD, *parts)
 
 
-def _primitive_text(lv_type: LVType, expand: bool = False) -> str:
+def _primitive_text(
+    lv_type: LVType, expand: bool = False, values: ValueWriter | None = None
+) -> str:
     underlying = lv_type.underlying_type
     if underlying is None:
         return UNKNOWN
     if underlying == "Refnum":
-        return _refnum_text(lv_type, expand)
+        return _tagged(_refnum_text(lv_type, expand, values), lv_type)
     if underlying == "Set":
-        return _braced(SET_WORD, type_text(lv_type.element_type, expand))
+        return _braced(SET_WORD, type_text(lv_type.element_type, expand, values))
     if underlying == "Map":
         return _braced(
             MAP_WORD,
-            f"{MAP_KEY} : {type_text(lv_type.element_type, expand)}",
-            f"{MAP_VALUE} : {type_text(lv_type.value_type, expand)}",
+            f"{MAP_KEY} : {type_text(lv_type.element_type, expand, values)}",
+            f"{MAP_VALUE} : {type_text(lv_type.value_type, expand, values)}",
         )
     if underlying == MEASURE_WORD:
         return _measure_text(lv_type.measure_flavor)
@@ -238,12 +272,30 @@ def _dotnet_text(lv_type: LVType) -> str:
     return _braced(kind.type_word, quote_name(lv_type.dotnet_type.qualified))
 
 
-def _row_text(position: int, row: EventRegRow, expand: bool = False) -> str:
+def _row_text(
+    position: int,
+    row: EventRegRow,
+    expand: bool = False,
+    values: ValueWriter | None = None,
+) -> str:
     label = quote_name(row.name) if row.name is not None else f"@{position}"
-    return f"{label} {event_code_text(row.event_type)} : {type_text(row.type, expand)}"
+    shown = type_text(row.type, expand, values)
+    return f"{label} {event_code_text(row.event_type)} : {shown}"
 
 
-def _refnum_text(lv_type: LVType, expand: bool = False) -> str:
+def _tagged(text: str, lv_type: LVType) -> str:
+    """``text``, a reference type's text, with its ``tag=`` part."""
+    if lv_type.refnum_tag is None:
+        return text
+    part = _named(TAG_KEY, tag_text(lv_type.refnum_tag))
+    if text.endswith("}"):
+        return f"{text[:-1]}, {part}}}"
+    return _braced(text, part)
+
+
+def _refnum_text(
+    lv_type: LVType, expand: bool = False, values: ValueWriter | None = None
+) -> str:
     if lv_type.ref_type == "UDClassInst" or lv_type.classname:
         return (
             _class_text(lv_type.classname)
@@ -258,23 +310,27 @@ def _refnum_text(lv_type: LVType, expand: bool = False) -> str:
         name = quote_name(lv_type.ref_type or "")
         if element is None:
             return _braced(GENERIC_TYPE_WORD, name)
-        return _braced(GENERIC_TYPE_WORD, f"{name} : {type_text(element, expand)}")
+        return _braced(
+            GENERIC_TYPE_WORD, f"{name} : {type_text(element, expand, values)}"
+        )
     word = kind.type_word
     if kind.parts == RefnumParts.CLASS:
         server = lv_type.server_class or UNKNOWN
         if element is None:
             return _braced(word, server)
-        return _braced(word, f"{server} : {type_text(element, expand)}")
+        return _braced(word, f"{server} : {type_text(element, expand, values)}")
     if kind.parts == RefnumParts.DOTNET:
         if lv_type.dotnet_type is None:
             return (
-                word if element is None else _braced(word, type_text(element, expand))
+                word
+                if element is None
+                else _braced(word, type_text(element, expand, values))
             )
         return _dotnet_text(lv_type)
     if kind.parts == RefnumParts.EVENT_NAME:
         if element is None and not lv_type.user_event_name:
             return word
-        inner = type_text(element, expand)
+        inner = type_text(element, expand, values)
         if lv_type.user_event_name:
             inner = f"{quote_name(lv_type.user_event_name)} : {inner}"
         return _braced(word, inner)
@@ -283,8 +339,11 @@ def _refnum_text(lv_type: LVType, expand: bool = False) -> str:
             return word
         return _braced(
             word,
-            *(_row_text(i, row, expand) for i, row in enumerate(lv_type.event_rows)),
+            *(
+                _row_text(i, row, expand, values)
+                for i, row in enumerate(lv_type.event_rows)
+            ),
         )
     if element is None:
         return word
-    return _braced(word, type_text(element, expand))
+    return _braced(word, type_text(element, expand, values))

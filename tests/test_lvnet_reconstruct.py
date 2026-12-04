@@ -15,7 +15,7 @@ by fudging ``reconstruct_module``.
 
 All 7 corpus VIs below reconstruct BYTE-IDENTICALLY -- every handle, net,
 structural id, merge, terminal type, AND the ``types :`` footnote
-``; ./path`` nav suffix. (The earlier gap -- ``_parse_types_block`` dropping
+the path setting. (The earlier gap -- ``_parse_types_block`` dropping
 that suffix -- is closed: ``ParsedLvnet.types`` now maps a name to a
 ``ParsedTypeDef`` carrying both the structural def and its ``path``, and
 ``reconstruct_module`` restores ``LVType.typedef_path`` from it so

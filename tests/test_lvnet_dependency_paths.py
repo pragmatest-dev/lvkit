@@ -1,6 +1,6 @@
 """A ``uses :`` entry writes the path the VI stores for the dependency, as
-LabVIEW stores it (``stored_path``): terse and verbose, with ``(missing)`` and
-``(found <path>)`` in verbose only; every form reads back from the text."""
+LabVIEW stores it (``stored_path``): terse and verbose, with ``missing=True`` and
+``found="<path>"`` in verbose only; every form reads back from the text."""
 
 from __future__ import annotations
 
@@ -114,24 +114,32 @@ def _text(deps: list[NetlistDependency], *, verbose: bool) -> list[str]:
 
 
 def _entry(lines: list[str], qualified: str) -> str:
-    (line,) = [ln for ln in lines if ln.split(maxsplit=1)[1].startswith(qualified)]
+    (line,) = [
+        ln for ln in lines if ln.split(maxsplit=1)[1].startswith(f"'{qualified}")
+    ]
     return " ".join(line.split())
 
 
 def test_terse_writes_the_stored_path_and_no_marks(tmp_path: Path) -> None:
     lines = _text(_manifest(tmp_path), verbose=False)
-    assert _entry(lines, "B.vi") == "subvi B.vi ; ./B.vi"
-    assert _entry(lines, "L.vi") == "subvi L.vi ; <userlib>/_OpenG.lib/L.vi"
-    assert _entry(lines, "G.vi") == "subvi G.vi ; <vilib>/Utility/G.vi"
-    assert _entry(lines, "D.vi") == "subvi D.vi ; ./D.vi"
-    assert not any("(missing)" in ln or "(found" in ln for ln in lines)
+    assert _entry(lines, "B.vi") == "subvi 'B.vi' (path=\"./B.vi\")"
+    assert _entry(lines, "L.vi") == "subvi 'L.vi' (path=\"<userlib>/_OpenG.lib/L.vi\")"
+    assert _entry(lines, "G.vi") == "subvi 'G.vi' (path=\"<vilib>/Utility/G.vi\")"
+    assert _entry(lines, "D.vi") == "subvi 'D.vi' (path=\"./D.vi\")"
+    assert not any("missing=" in ln or "found=" in ln for ln in lines)
 
 
 def test_verbose_marks_a_missing_file_and_one_found_elsewhere(tmp_path: Path) -> None:
     lines = _text(_manifest(tmp_path), verbose=True)
-    assert _entry(lines, "G.vi") == "subvi G.vi ; <vilib>/Utility/G.vi (missing)"
-    assert _entry(lines, "D.vi") == "subvi D.vi ; ./D.vi (found ./sub/D.vi)"
-    assert _entry(lines, "B.vi") == "subvi B.vi ; ./B.vi"
+    assert (
+        _entry(lines, "G.vi")
+        == "subvi 'G.vi' (path=\"<vilib>/Utility/G.vi\", missing=True)"
+    )
+    assert (
+        _entry(lines, "D.vi")
+        == "subvi 'D.vi' (path=\"./D.vi\", found=\"./sub/D.vi\")"
+    )
+    assert _entry(lines, "B.vi") == "subvi 'B.vi' (path=\"./B.vi\")"
 
 
 def test_every_entry_reads_back_to_the_built_model(tmp_path: Path) -> None:

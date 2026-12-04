@@ -37,11 +37,14 @@ def test_an_input_whose_type_fixes_its_default() -> None:
     from lvkit.graph.type_default_value import fixed_default
     from lvkit.parser.data_fill import type_default_bytes
     from lvkit.parser.refnum_value import NULL_REFNUM
-
+    handle_refnum = LVType(
+        kind=LVTypeKind.PRIMITIVE, underlying_type="Refnum", ref_type="Queue"
+    )
     tag_refnum = LVType(
         kind=LVTypeKind.PRIMITIVE, underlying_type="Refnum", ref_type="UsrDefndTag"
     )
-    assert fixed_default(tag_refnum) == NULL_REFNUM
+    assert fixed_default(handle_refnum) == NULL_REFNUM
+    assert fixed_default(tag_refnum) is None  # a tag refnum is saved as its name
     assert fixed_default(_CLASS) is None
     assert fixed_default(_I32) is None
     timestamp = LVType(

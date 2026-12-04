@@ -240,10 +240,10 @@ def test_express_vi_instances_load_with_their_own_pane() -> None:
         build_netlist_from_graph(graph, key), display_name="x", verbose=True
     )
     lines = text.splitlines()
-    [entry] = [i for i, ln in enumerate(lines) if "    subvi 1D Dbl 1 Channel" in ln]
+    [entry] = [i for i, ln in enumerate(lines) if "    subvi '1D Dbl 1 Channel" in ln]
     assert lines[entry].endswith(
-        "; <vilib>/express/express signal manip/ConverttoDDTBlocks.llb/"
-        "1D Dbl 1 Channel to DDT.vi (missing)"
+        '(path="<vilib>/express/express signal manip/ConverttoDDTBlocks.llb/'
+        '1D Dbl 1 Channel to DDT.vi", missing=True)'
     )
     assert lines[entry + 1 : entry + 3] == [
         "      in 'Array'@2 : Array{DBL}",
@@ -268,7 +268,7 @@ def test_every_view_names_a_saved_instance_call_as_a_call_of_the_vim() -> None:
         "session}, error in: Error) -> (pass: TF, result: String, error out: Error)"
     ) in describe.splitlines()
     assert f"    subvi 'Assert Connections.vim'#292 : '{vim}' :" in lvnet
-    assert f"    subvi   {vim} " in lvnet
+    assert f"    subvi '{vim}' " in lvnet
     assert "Instance:" not in describe
     assert "Instance:" not in lvnet
 
@@ -277,7 +277,7 @@ _UNPACK_FIELDS = _SAMPLES / "grpc-labview/tests/Deprecated/Protobuf/TestUnpackFi
 
 
 def _vim_entries(lines: list[str], name: str) -> list[str]:
-    return [ln for ln in lines if ln.startswith("    subvi ") and f":{name} " in ln]
+    return [ln for ln in lines if ln.startswith("    subvi ") and f":{name}' (" in ln]
 
 
 def test_terse_uses_lists_a_vim_once_and_verbose_lists_each_copy_pane() -> None:
@@ -314,12 +314,18 @@ def test_footnote_names_the_typedefs_own_definition_and_reads_back() -> None:
     assert definition_text(definition) == (
         "Cluster{'connection' : TypeDef{'NI Session Management V1 Client.lvlib:"
         "Session Reservation.lvclass:Connection.ctl'}, "
-        "'session' : IVIRefnum{'Tag'}}"
+        "'session' : IVIRefnum{'Tag', tag=Tag(kind=ivi-logical-name, variant-index=2)}}"
     )
-    assert (
-        "    type 'NI Session Management niDCPower.lvlib:Connection with "
-        "Session.ctl' : " + definition_text(definition)
-    ) in text.splitlines()
+    # The saved copy also keeps the session annotation its own VI stores for the
+    # tag, which the control's file does not.
+    own = definition_text(definition).removesuffix(")}}")
+    assert any(
+        line.startswith(
+            "    type 'NI Session Management niDCPower.lvlib:Connection with "
+            "Session.ctl' : " + own + ", session-class=Session("
+        )
+        for line in text.splitlines()
+    )
     assert_lossless(module, reconstruct_module(parse_lvnet(text)), "saved instances")
 
 

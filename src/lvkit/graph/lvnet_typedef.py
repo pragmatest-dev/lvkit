@@ -1,47 +1,39 @@
-"""lvnet text for a ``.ctl`` typedef: a ``typedef <Name> :`` document, the
-``.ctl`` counterpart of ``render_lvnet``'s ``vi <Name> :`` (see
-``docs/_internal/design/netlist-language.md`` §2.1).
+"""lvnet text for a ``.ctl``: the ``control-file '<identity>' (status=<word>) :``
+document of ``docs/_internal/design/netlist-language.md`` §2.1.
 
-Sections, each omitted when empty: ``uses :`` (the ``<kind> <qualified> ; ./path``
-manifest ``render_lvnet_uses`` writes for a VI), ``type :`` (the control's root
-type in the lossless §10.2 grammar), ``default`` (a scalar / enum control's own
-default), ``fields :`` (a cluster's fields, each ``<name> : <type-ref>`` with its
-recorded ``default <value>``; a nested cluster / array-of-cluster indents its own
-fields under it), and -- verbose only -- ``types :``, the lossless definition of
-every NAMED type the control's type reaches.
-
-Emit only: there is no parser for this form.
+Sections, each left out when empty: ``uses :`` (the manifest of §7a, written by
+``render_lvnet_uses``), ``type : <definition>[ ; default <value>]`` (the control's
+type, §10.2, and its saved default, written when it differs from the type's own),
+and ``types :`` (every named type the definition reaches, §10.2). Verbose adds the
+``missing`` and ``found`` settings of a ``uses :`` entry. ``read_control_file``
+(``lvnet_typedef_parse``) reads the text back.
 """
 
 from __future__ import annotations
 
 from ..models import LVType
+from ..string_literal import quote_name
+from .lvnet_front_panel_line import default_clause
 from .lvnet_grammar import (
-    _FIELDS_HEADER_LINE,
+    _CONTROL_FILE_KEYWORD,
+    _LVNET_ANNOTATION_SEP,
     _LVNET_BLOCK_OPEN,
     _LVNET_DEFAULT_KEYWORD,
     _LVNET_INDENT,
     _LVNET_TYPE_SEP,
     _TYPE_KEYWORD,
-    _TYPEDEF_KEYWORD,
 )
 from .lvnet_named_types import (
     iter_named_subtypes,
     named_identity,
     render_lvnet_named_types,
 )
-from .lvnet_scalar import lvnet_literal_token
-from .lvnet_type_write import definition_text, type_text
+from .lvnet_type_write import UNKNOWN, definition_text
+from .lvnet_typedef_status import STATUS_KEY, status_word
+from .lvnet_value_write import value_text
 from .netlist_models import DependencyKind, NetlistDependency
-from .render_lvnet import lvnet_name_token, render_lvnet_uses
-from .typedef import (
-    TypedefField,
-    TypedefInfo,
-    TypedefRef,
-    default_literal,
-    field_default_literal,
-    walk_typedef_fields,
-)
+from .render_lvnet import render_lvnet_uses
+from .typedef import TypedefInfo, TypedefRef
 
 
 def _dependency(ref: TypedefRef) -> NetlistDependency:
@@ -53,21 +45,8 @@ def _dependency(ref: TypedefRef) -> NetlistDependency:
         None if stored is None else stored.stored,
         missing=stored is not None and stored.missing,
         found=None if stored is None else stored.found,
+        strict=ref.strict,
     )
-
-
-def _field_lines(fields: tuple[TypedefField, ...], depth: int) -> list[str]:
-    lines: list[str] = []
-    for w in walk_typedef_fields(fields, depth):
-        f = w.field
-        name = lvnet_name_token(f.name)
-        line = f"{_LVNET_INDENT * w.depth}{name}{_LVNET_TYPE_SEP}"
-        line += type_text(f.lv_type)
-        literal = field_default_literal(f, lvnet_literal_token, lvnet_name_token)
-        if literal is not None:
-            line += f" {_LVNET_DEFAULT_KEYWORD} {literal}"
-        lines.append(line)
-    return lines
 
 
 def _named_types(root: LVType) -> dict[str, LVType]:
@@ -81,31 +60,31 @@ def _named_types(root: LVType) -> dict[str, LVType]:
     return dict(sorted(seen.items()))
 
 
+def control_file_header(info: TypedefInfo) -> str:
+    """``control-file '<identity>' (status=<word>) :``; the status is ``?`` when the
+    file's records name none."""
+    word = UNKNOWN if info.status is None else status_word(info.status)
+    return (
+        f"{_CONTROL_FILE_KEYWORD} {quote_name(info.name)} "
+        f"({STATUS_KEY}={word}){_LVNET_BLOCK_OPEN}"
+    )
+
+
 def render_lvnet_typedef(info: TypedefInfo, *, verbose: bool = False) -> str:
-    """The lvnet ``typedef`` document for ``info``. ``verbose`` adds the ``types :``
-    footnote of the named types its type reaches."""
-    lines = [f"{_TYPEDEF_KEYWORD} {info.name}{_LVNET_BLOCK_OPEN}"]
+    """The lvnet ``control-file`` document for ``info``."""
+    lines = [control_file_header(info)]
     try:
         uses = [_dependency(r) for r in info.uses]
     except ValueError as e:
         raise ValueError(f"{info.name}: {e}") from e
     render_lvnet_uses(uses, lines, verbose=verbose)
-    lines.append(
+    type_line = (
         f"{_LVNET_INDENT}{_TYPE_KEYWORD}{_LVNET_TYPE_SEP}"
-        f"{definition_text(info.root_type)}"
+        f"{definition_text(info.root_type, values=value_text)}"
     )
-    root_default = default_literal(
-        info.default,
-        info.root_type,
-        info.elements,
-        quote=lvnet_literal_token,
-        word=lvnet_name_token,
-    )
-    if root_default is not None:
-        lines.append(f"{_LVNET_INDENT}{_LVNET_DEFAULT_KEYWORD} {root_default}")
-    if info.fields:
-        lines.append(_FIELDS_HEADER_LINE)
-        lines.extend(_field_lines(info.fields, 2))
-    if verbose:
-        render_lvnet_named_types(_named_types(info.root_type), lines)
+    saved = default_clause(info.saved_default, info.root_type)
+    if saved is not None:
+        type_line += f"{_LVNET_ANNOTATION_SEP}{_LVNET_DEFAULT_KEYWORD} {saved}"
+    lines.append(type_line)
+    render_lvnet_named_types(_named_types(info.root_type), lines)
     return "\n".join(lines)

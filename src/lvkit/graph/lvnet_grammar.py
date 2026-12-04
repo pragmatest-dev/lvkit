@@ -68,19 +68,6 @@ _LVNET_BLOCK_OPEN = " :"  # trailing block-opener (§2/§7/§8)
 _LVNET_ANNOTATION_SEP = " ; "  # fixed-width trailing-annotation sep (§6)
 _LVNET_TERMINAL_SEP = "::"  # `<handle>::<terminal>` / structure-scoped net (§9)
 _LVNET_TYPEDEF_NAV_PREFIX = "./"  # the `; ./path` nav clause's own prefix
-# The `uses :` manifest's own qualified;path separator -- a padding-
-# tolerant sibling of ``_LVNET_ANNOTATION_SEP`` (2 chars, not 3: the space
-# before it comes from ``_lvnet_capped_pad``'s column padding, same
-# reasoning as the column-aligned one-offs above) -- kept as its own named
-# constant rather than a one-off because, unlike those, BOTH render
-# (``render_lvnet_uses``) and parse (``_parse_uses_block``) spell it out
-# as a literal, so it is a genuine cross-file drift risk.
-_LVNET_DEP_PATH_SEP = "; "
-# The verbose-only markers that end a ``uses :`` entry: ``(missing)`` for a
-# dependency whose file was not found, ``(found <path>)`` for a file found
-# somewhere other than where its stored path points.
-_LVNET_DEP_MISSING = " (missing)"
-_LVNET_DEP_FOUND_OPEN = " (found "
 # The ``(<settings>)`` group of a node or structure header (§3): ``name=value``
 # items joined by ``, ``, no spaces around the ``=`` (the spaced `` = `` stays the
 # binding operator, §4).
@@ -147,9 +134,8 @@ _LVNET_RESERVED_CONTROL_PREFIXES = (
 # full line (2-space indent), matched verbatim by lvnet_parse.py.
 _TYPES_HEADER_LINE = f"{_LVNET_INDENT}types :"
 _USES_HEADER_LINE = f"{_LVNET_INDENT}uses :"
-_TYPEDEF_KEYWORD = "typedef"  # the `.ctl` module header keyword (§2.1)
-_TYPE_KEYWORD = "type"  # a typedef module's `type : <def>` line (§2.1)
-_FIELDS_HEADER_LINE = f"{_LVNET_INDENT}fields{_LVNET_BLOCK_OPEN}"
+_CONTROL_FILE_KEYWORD = "control-file"  # the `.ctl` module header keyword (§2.1)
+_TYPE_KEYWORD = "type"  # a control-file module's `type : <def>` line (§2.1)
 # Phase 2 (lvnet redesign): the LV-mirroring section layout -- a VI's own
 # connector pane (`front-panel :`, OPTIONAL -- omitted when the pane is
 # empty and the pattern is unknown) and its diagram body (`block-diagram :`,
@@ -210,9 +196,7 @@ def split_id_suffix(token: str) -> tuple[str, str | None]:
 # exact ``<prefix>_<uid>.<rest>`` shape -- ONE dot, never more. A boundary
 # control's bare name and a feedback net (``fbK``) have no dot at all and never
 # match.
-_LVNET_STRUCTURE_NET_RE = re.compile(
-    rf"^((?:{_STRUCTURE_WORDS_PATTERN})_\d+)\.(.+)$"
-)
+_LVNET_STRUCTURE_NET_RE = re.compile(rf"^((?:{_STRUCTURE_WORDS_PATTERN})_\d+)\.(.+)$")
 
 # A front-panel control name that spells a RENDERED structure net
 # (``case_UID::outK``, ``loop_UID::i``, ...) or a Feedback Node net (``fbK``)
@@ -294,6 +278,7 @@ _LVNET_TUNNEL_MODE_WORD: dict[TunnelMode, str] = {
 def _lvnet_tunnel_mode_word(mode: TunnelMode | None) -> str:
     return _LVNET_TUNNEL_MODE_WORD[mode] if mode is not None else "?"
 
+
 # ``DisableStructureKind`` -> lvnet §8's disable-family structure KEYWORD.
 # Straight from the §8 table -- no invented word.
 _LVNET_DISABLE_KEYWORD: dict[DisableStructureKind, str] = {
@@ -310,13 +295,6 @@ _LVNET_DISABLE_KEYWORD: dict[DisableStructureKind, str] = {
 # corpus but not excludable -- falls through to a `\xHH` escape below rather
 # than being guessed at. This is the ONE lvnet literal-value escape table;
 # ``lvnet_parse._LVNET_STRING_UNESCAPES`` is its exact reverse.
-
-# Column-alignment caps for the ``uses :`` manifest (lvnet §14: density is a
-# view concern) -- a long qualified identity
-# (``Class.lvclass:VeryLongSubVIName.vi``) overflows on its own line instead
-# of stretching every sibling dependency line's column out to match it.
-_LVNET_DEP_KIND_CAP = 12
-_LVNET_DEP_QUALIFIED_CAP = 60
 
 # Indent of a ``uses :`` entry's inline §7a interface lines -- one level
 # (2 spaces) deeper than the entry's own 4-space indent, matching the SAME
@@ -348,6 +326,7 @@ def lvnet_net_separator(bare: str) -> str:
         return bare
     prefix, rest = m.groups()
     return f"{prefix}{_LVNET_TERMINAL_SEP}{rest}"
+
 
 # The name of a structure's plain input tunnel (``in0``), which a header declares.
 _TUNNEL_INPUT_NAME_RE = re.compile(r"^in\d+$")

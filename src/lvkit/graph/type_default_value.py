@@ -27,7 +27,7 @@ from ..models import (
     VariantData,
     unique_names,
 )
-from ..parser.refnum_value import NULL_REFNUM
+from ..parser.refnum_value import NULL_REFNUM, TAG_REFNUM_TYPES, holds_handle
 from ..timestamp_value import EPOCH_1904
 from .lvnet_value_kind import ValueKind, value_kind
 
@@ -57,13 +57,23 @@ def default_structured_value(lv_type: LVType | None) -> StructuredValue:
         return _ZERO_INTEGER
     if kind in (LVTypeKind.CLUSTER, LVTypeKind.TYPEDEF_REF):
         return _default_cluster(lv_type)
+    if kind == LVTypeKind.CLASS or (
+        lv_type.underlying_type == "Refnum" and lv_type.classname
+    ):
+        return lv_type.classname  # the class's default object, as its class text
     if kind != LVTypeKind.PRIMITIVE:
         return None
+    if lv_type.underlying_type in ("Set", "Map"):
+        return []
     if lv_type.is_timestamp:
         return EPOCH_1904
     underlying = lv_type.underlying_type or ""
-    if underlying == "Refnum":
+    if holds_handle(lv_type):
         return NULL_REFNUM
+    if underlying == "Tag" or (
+        underlying == "Refnum" and lv_type.ref_type in TAG_REFNUM_TYPES
+    ):
+        return _EMPTY_STRING  # a tag refnum is stored as its (empty) name
     if is_variant_type_name(underlying):
         return VariantData(None, None)
     if underlying == "Picture":
@@ -79,9 +89,7 @@ def fixed_default(lv_type: LVType | None) -> StructuredValue:
     cluster input is no error. None for any other type."""
     if lv_type is None:
         return None
-    if value_kind(lv_type) is ValueKind.ERROR or (
-        lv_type.underlying_type == "Refnum" and not lv_type.classname
-    ):
+    if value_kind(lv_type) is ValueKind.ERROR or holds_handle(lv_type):
         return default_structured_value(lv_type)
     return None
 

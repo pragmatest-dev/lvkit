@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..models import keeps_default_bytes
+from ..models import LVType, ScalarValue, StructuredValue, keeps_default_bytes
 from ..parser.flags import (
     ENABLE_STATE_DISABLED,
     ENABLE_STATE_ENABLED,
@@ -86,16 +86,24 @@ def front_panel_settings(pane: ConnectorPaneTerminal) -> FrontPanelSettings:
     )
 
 
-def pane_default_clause(pane: ConnectorPaneTerminal) -> str | None:
-    """The value of the ``; default`` clause: the control's saved default, ``?`` when
-    the file records none, nothing when it is the type's own default."""
-    if pane.default is None:
+def default_clause(
+    default: ScalarValue | StructuredValue, lv_type: LVType | None
+) -> str | None:
+    """The value of a ``default`` clause for a control of ``lv_type`` that saves
+    ``default``: the saved value, ``?`` when the file records none, nothing when it
+    is the type's own default."""
+    if default is None:
         return UNKNOWN
-    if pane_holds_type_default(pane.default, pane.lv_type):
+    if pane_holds_type_default(default, lv_type):
         return None
-    if keeps_default_bytes(pane.lv_type):
-        return value_text(pane.default, pane.lv_type)
-    return scalar_text(pane.default, pane.lv_type)  # type: ignore[arg-type]
+    if keeps_default_bytes(lv_type):
+        return value_text(default, lv_type)
+    return scalar_text(default, lv_type)  # type: ignore[arg-type]
+
+
+def pane_default_clause(pane: ConnectorPaneTerminal) -> str | None:
+    """The value of a pane terminal's ``; default`` clause (``default_clause``)."""
+    return default_clause(pane.default, pane.lv_type)
 
 
 def front_panel_token(name: str, uid: str | None, index: int | None) -> str:
