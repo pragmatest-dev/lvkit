@@ -424,7 +424,7 @@ def _reconstruct_instance(
         NetlistInstanceKind.CALL_LIBRARY,
     ):
         pass
-    elif kind_enum is NetlistInstanceKind.SUBVI:
+    elif kind_enum in (NetlistInstanceKind.SUBVI, NetlistInstanceKind.EXPRESS_VI):
         qualified_name = target.name if component is None else component
     elif component is None:
         raise LvnetReconstructError(

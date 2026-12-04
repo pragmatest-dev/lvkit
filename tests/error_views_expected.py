@@ -639,7 +639,7 @@ Error Cluster From Error Code.vi""",
   (unnamed): Error = {'status': True, 'code': 5, 'source': ''}
 
 ## Operations""",
-        "json": "[]",
+        "json": '[]',
     },
     "error_constant_none": {
         "lvnet": r"""vi 'Err.vi' :
@@ -670,7 +670,7 @@ Error Cluster From Error Code.vi""",
   (unnamed): Error = {'status': False, 'code': 0, 'source': ''}
 
 ## Operations""",
-        "json": "[]",
+        "json": '[]',
     },
     "error_constant_warning": {
         "lvnet": r"""vi 'Err.vi' :
@@ -701,7 +701,7 @@ Error Cluster From Error Code.vi""",
   (unnamed): Error = {'status': False, 'code': 5, 'source': ''}
 
 ## Operations""",
-        "json": "[]",
+        "json": '[]',
     },
     "error_local_variable": {
         "lvnet": r"""vi 'Err.vi' :

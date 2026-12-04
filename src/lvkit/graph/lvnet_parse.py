@@ -154,7 +154,10 @@ _NAME_HANDLE_KEYWORDS = frozenset(
 _KIND_HANDLE_KEYWORDS = frozenset(
     word for kind, word in _LVNET_INSTANCE_KEYWORDS.items() if has_kind_handle(kind)
 )
-_SUBVI_KEYWORD = _LVNET_INSTANCE_KEYWORDS[NetlistInstanceKind.SUBVI]
+_CALL_KEYWORDS = frozenset(
+    _LVNET_INSTANCE_KEYWORDS[kind]
+    for kind in (NetlistInstanceKind.SUBVI, NetlistInstanceKind.EXPRESS_VI)
+)
 
 # A structure's handle, ``<word>#<uid>`` (§8, §9).
 _STRUCTURE_HANDLE_PATTERN = re.compile(
@@ -616,7 +619,8 @@ def _split_name_handle_header(
 ) -> tuple[str, str | None]:
     """``(handle, identity)`` of a ``subvi`` / ``function`` header (the text after
     its keyword, without settings or closing `` :``): ``'<name>'#<uid>`` and, for a
-    ``subvi``, ``: '<identity>'`` when the identity differs from the name."""
+    ``subvi`` or ``express-vi``, ``: '<identity>'`` when the identity differs from
+    the name."""
     where = f"line {line_no}: {content!r}"
     found = read_name_handle(rest)
     if found is None:
@@ -625,7 +629,7 @@ def _split_name_handle_header(
     after = rest[end:]
     if not after:
         return handle, None
-    if kw != _SUBVI_KEYWORD or not after.startswith(_LVNET_TYPE_SEP):
+    if kw not in _CALL_KEYWORDS or not after.startswith(_LVNET_TYPE_SEP):
         raise LvnetParseError(f"{where}: unexpected text after the {kw} handle")
     identity_text = after[len(_LVNET_TYPE_SEP) :]
     try:

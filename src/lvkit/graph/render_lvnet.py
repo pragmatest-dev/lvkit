@@ -430,7 +430,7 @@ def _lvnet_component(
         NetlistInstanceKind.BORDER_NODE,
     ):
         return None
-    if instance.kind == NetlistInstanceKind.SUBVI:
+    if instance.kind in (NetlistInstanceKind.SUBVI, NetlistInstanceKind.EXPRESS_VI):
         identity = instance.qualified_name
         if not identity or identity == instance.name:
             return None

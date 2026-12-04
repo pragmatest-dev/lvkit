@@ -70,6 +70,7 @@ from .dependency_path import dependency_path
 from .interface_order import WiringRequirement, requirement_state
 from .lvnet_binding import needs_constant_line
 from .lvnet_case_values import case_entries, case_value_text
+from .lvnet_express_configuration import configuration_text
 from .models import (
     AnyGraphNode,
     CaseStructureNode,
@@ -124,6 +125,7 @@ from .netlist_models import (
     DefaultValue,
     DependencyKind,
     EtaMerge,
+    ExpressViSettings,
     FeedbackRef,
     FeedbackSettings,
     ForLoopSettings,
@@ -1220,11 +1222,15 @@ def _instance_settings_gn(
     | SharedVariableSettings
     | BorderNodeSettings
     | CallLibrarySettings
+    | ExpressViSettings
     | None
 ):
     """The settings of a Compound Arithmetic node (its mode, ``None`` when the
     file's mode is not one lvkit reads), a Shared Variable node (its network
-    path) or a border node (its half and pair); ``None`` for every other node."""
+    path), a border node (its half and pair), a Call Library Function Node or an
+    Express VI call (its configuration); ``None`` for every other node."""
+    if isinstance(node, VINode) and node.express_vi is not None:
+        return ExpressViSettings(configuration=configuration_text(node.express_vi))
     if isinstance(node, GraphPrimitiveNode) and is_border_node(graph, node):
         pair = graph.get_poser_uid(node.id)
         return BorderNodeSettings(
@@ -1263,6 +1269,8 @@ def _instance_kind_gn(
     ``node.method_name``), never off ``qualified_name`` (set even for a
     plain primitive)."""
     if isinstance(node, VINode):
+        if node.express_vi is not None:
+            return NetlistInstanceKind.EXPRESS_VI
         return NetlistInstanceKind.SUBVI
     if is_reference_constant(node):
         return NetlistInstanceKind.VI_SERVER_REFERENCE
@@ -2738,6 +2746,18 @@ def build_netlist_from_graph(graph: InMemoryVIGraph, vi_name: str) -> NetlistMod
         unreadable_local_terminals=_unreadable_local_terminals_gn(flat),
     )
 
+    # A control or indicator is on the connector pane when the file records its slot
+    # (the text's ``@<k>``); one with no recorded slot is off the pane.
+    on_pane_inputs = [t for t in ctx.inputs if t.index is not None]
+    on_pane_outputs = [t for t in ctx.outputs if t.index is not None]
+    off_pane_input_terminals = [
+        *(t for t in ctx.inputs if t.index is None),
+        *ctx.off_pane_inputs,
+    ]
+    off_pane_output_terminals = [
+        *(t for t in ctx.outputs if t.index is None),
+        *ctx.off_pane_outputs,
+    ]
     inputs = [
         NetlistBoundaryInput(
             name=t.name or "input",
@@ -2747,17 +2767,19 @@ def build_netlist_from_graph(graph: InMemoryVIGraph, vi_name: str) -> NetlistMod
             caption_visible=_fp_caption(t)[1],
             terminal_uid=_fp_terminal_uid(t),
         )
-        for t in ctx.inputs
+        for t in on_pane_inputs
     ]
-    outputs = [_boundary_output(graph, ctx, vi_name, t, build_ctx) for t in ctx.outputs]
+    outputs = [
+        _boundary_output(graph, ctx, vi_name, t, build_ctx) for t in on_pane_outputs
+    ]
     # An off-pane indicator gets a drive line when something drives it, or
     # when its label is shared with another off-pane indicator (then every
     # holder of the label is listed, in row order, so a drive line maps to
     # exactly one row).
-    label_counts = Counter(t.name or "output" for t in ctx.off_pane_outputs)
+    label_counts = Counter(t.name or "output" for t in off_pane_output_terminals)
     off_pane_pairs = [
         (t, out)
-        for t in ctx.off_pane_outputs
+        for t in off_pane_output_terminals
         if (out := _boundary_output(graph, ctx, vi_name, t, build_ctx)).source
         is not None
         or label_counts[out.name] > 1
@@ -2768,27 +2790,28 @@ def build_netlist_from_graph(graph: InMemoryVIGraph, vi_name: str) -> NetlistMod
     # of that structure's body, not of the diagram (see ``FrontPanelPlacements``).
     for t in (*ctx.inputs, *ctx.off_pane_inputs):
         build_ctx.placements.add_control(t)
-    for t, out in (*zip(ctx.outputs, outputs, strict=True), *off_pane_pairs):
+    for t, out in (*zip(on_pane_outputs, outputs, strict=True), *off_pane_pairs):
         build_ctx.placements.add_indicator(t, out)
 
     # On-pane terminals first (unchanged order/identity -- `@<index>` rows),
-    # THEN every off-pane front-panel control/indicator (`is_public=False`,
-    # no connector-pane slot -- `VIContext.off_pane_inputs`/`off_pane_outputs`),
+    # THEN every off-pane front-panel control/indicator (no recorded connector-pane
+    # slot: `is_public=False`, `VIContext.off_pane_inputs`/`off_pane_outputs`, or a
+    # control the file records no slot for),
     # inputs before outputs in both groups. `reconstruct_module`
     # (lvnet_reconstruct.py) keys "is this on-pane?" off
     # `ConnectorPaneTerminal.index is None`, so ordering here only affects
     # display, never round-trip identity.
     connector_pane = ConnectorPane(
         pattern_id=ctx.connector_pattern_id,
-        terminals=[_pane_terminal(t, "input", own=True) for t in ctx.inputs]
-        + [_pane_terminal(t, "output", own=True) for t in ctx.outputs]
+        terminals=[_pane_terminal(t, "input", own=True) for t in on_pane_inputs]
+        + [_pane_terminal(t, "output", own=True) for t in on_pane_outputs]
         + [
             _pane_terminal(t, "input", off_pane=True, own=True)
-            for t in ctx.off_pane_inputs
+            for t in off_pane_input_terminals
         ]
         + [
             _pane_terminal(t, "output", off_pane=True, own=True)
-            for t in ctx.off_pane_outputs
+            for t in off_pane_output_terminals
         ],
     )
 

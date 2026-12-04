@@ -34,6 +34,7 @@ from ..parser.error_ring import ErrorRing
 from ..parser.extfunc_prototype import ExtFuncCall
 from ..parser.models import ParsedFrontPanel
 from ..parser.node_types import get_display_name
+from .express_vi import ExpressConfiguration
 
 # ============================================================
 # Graph node types (Pydantic) — stored on nx.MultiDiGraph
@@ -167,6 +168,11 @@ class VINode(GraphNode):
     # slot: the saved default as text, None when the control saves none (it
     # holds its type's default). None on every other node.
     instance_defaults: dict[int, str | None] | None = None
+    # On a call of an Express VI (an embedded instance made from a file that is not
+    # a ``.vim``), the values its saved copy's controls hold: the same saved values
+    # as ``instance_defaults``, by control name and with their types. None on every
+    # other node.
+    express_vi: ExpressConfiguration | None = None
     # This VI's OWN front-panel layout: every control's real bounds, nested
     # cluster/array structure, and (via ParsedFPControl.cluster_geom) real
     # per-field placement -- the full panel as the user sees it, not just the

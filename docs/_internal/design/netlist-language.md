@@ -282,7 +282,7 @@ followed by its Terminal lines when it has any. `'<name>'#u` is for `subvi` (fil
 | `subvi` | the identity, when it differs from the file name | `polymorphic='<polymorphic VI>'` |
 | `function` | none | `primitive-id=<n>` (verbose, always); `mode=add\|multiply\|and\|or\|xor\|?` (Compound Arithmetic, `graph/netlist_models.py:234-238`) |
 | `call-library` | none | `library="<stored path>"` (a string), `library-name="<name>"` (the name typed in the node's setup, written only when it is not the last part of the path), `convention=stdcall\|c`, `thread=ui\|any` |
-| `express-vi` | none | `configuration="…"` |
+| `express-vi` | the identity, when it differs from the file name (as `subvi`) | `configuration=Cluster('<control>'=<value>, …)` |
 | `property-node` | none (the class: below) | `class-name='<stored class name>'`, `control=front-panel::'<label>'[#u]`; `object-method-id="<stored>"` (verbose) |
 | `invoke-node` | none (the same) | `class-name='…'`, `method='<stored method name>'`; `method-code=<n>`, `object-method-id="<stored>"` (verbose) |
 | `event-data-node`, `event-filter-node` | none | none (the event data cluster is a hidden terminal, §3) |
@@ -295,6 +295,8 @@ followed by its Terminal lines when it has any. `'<name>'#u` is for `subvi` (fil
 | `shared-variable` | `'<library>'::'<variable>'` (`?::'<variable>'` when the library is not stored) | `path="<stored path>"` |
 | `terminal` | `front-panel::'<label>'[#u]`: a control's terminal inside a structure (`graph/netlist_models.py:847-856`) | none |
 | `free-label` | `free-label#u (text="<text>")` | none |
+
+- **Express VI:** LabVIEW saves each Express VI call as a private copy of the VI in the calling file, an embedded instance like a malleable VI's (`embedded_instances.py`: the call is a `class="iUse"` node; the copy records the VI it was made from in its `_OriginalInstancePath` tag, `embedded_instances.py:41`). The file extension of that original tells them apart, the rule of §7a: a `.vim` is a malleable VI (`subvi`), any other original makes the copy an Express VI (`express-vi`). The dialog's settings are the values the copy's input controls hold, so `configuration` is one cluster value (§10.3) of those controls by name, written by each control's own type; a control at its type's default is left out, and with every control at its default the setting is not written. A copy lvkit cannot read is `configuration=?(reason="…")`. The values are the copy's front panel (`graph/express_vi.py`), the same ones that give an unwired input of the call its default (§4.1).
 
 - **Label settings on every kind:** verbose `(label="…", label-visible=True|False)` for every stored label; terse `(label="…")` for shown labels only. LabVIEW stores per node no label, a label's text, or whether it is shown (bit 0x8 of the label's objFlags is hidden). A node's caption: `caption="…"` (`graph/models.py:62`), both modes.
 - **A function lvkit cannot name:** `function ?#u (primitive-id=<n>) :`.
@@ -876,7 +878,6 @@ The implementation writes and reads the language above, and closes these gaps in
 - Waveform, Timestamp and Dynamic Data flavors print `MeasureData`; EXT values read into 64-bit floats (`parser/vi.py:2827-2841`); complex printed `(1+2j)` (`parser/vi.py:3148-3158`); fixed-point not decoded.
 - A label element with no text read (VI 21 Call Library Function Node #230).
 - A function's options that LabVIEW stores in the node's object flags are read by code generation and reach neither the model nor the text (`PrimitiveNode.obj_flags`; no read in `netlist_build.py` / `render_lvnet.py`, grep): Search and Replace String's regular-expression mode (`codegen/nodes/ops/search_and_replace.py:172`), Write to Text File's end-of-line conversion (`codegen/nodes/ops/write_to_text_file.py:64`) and In Range and Coerce's limits (`codegen/nodes/ops/in_range_and_coerce.py:167`). Their setting words are open (§17).
-- `NetlistInstanceKind` has no kind for call-library, express VI, Event Data / Filter Node, border node (`graph/netlist_models.py:338-348`).
 - The `control-file` module (§2.1) is emitted only: no parser or round-trip check reads it.
 - The VS Code text view highlights the first word of each line from a fixed word set (`editors/vscode/extension.js:447-470`); it follows §11.4's closed list.
 

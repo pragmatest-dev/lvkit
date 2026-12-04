@@ -31,6 +31,7 @@ _TERMINAL_SEP = "::"
 _NAME_HANDLE_KINDS = frozenset(
     {
         NetlistInstanceKind.SUBVI,
+        NetlistInstanceKind.EXPRESS_VI,
         NetlistInstanceKind.FUNCTION,
         NetlistInstanceKind.BORDER_NODE,
         NetlistInstanceKind.CALL_LIBRARY,

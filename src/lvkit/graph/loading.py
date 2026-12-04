@@ -77,6 +77,7 @@ from ..structure import (
 from ..vi_files import VI_EXTENSIONS, glob_vi_files, is_vi_file, rglob_vi_files
 from .builders.operations import callee_keys
 from .errors import AmbiguousVIReferenceError, DependencyFileError
+from .express_vi import ExpressConfiguration, express_configurations
 from .instance_loading import InstanceCallLoad
 from .llb_members import file_is_present, llb_member_copy, vi_bytes_file
 from .load_problems import (
@@ -1775,6 +1776,9 @@ class LoadingMixin:
         # Each embedded instance's unwired control values (see
         # ``saved_instance_defaults``), by the instance's name.
         instance_defaults: dict[str, dict[int, str | None]] = {}
+        # Each Express VI's configuration (see ``express_configurations``), by the
+        # instance's name.
+        express_vis: dict[str, ExpressConfiguration] = {}
         # What loading each call of an embedded instance found, by the qualified
         # name the call records.
         instance_loads: dict[str, InstanceCallLoad] = {}
@@ -1842,6 +1846,7 @@ class LoadingMixin:
             )
             instance_sources = embedded.sources
             instance_defaults = saved_instance_defaults(embedded.instances)
+            express_vis = express_configurations(embedded)
 
             # Sorted: dependency load ORDER decides which same-named candidate
             # file claims a name first, so a hash-ordered set here made the
@@ -1979,6 +1984,7 @@ class LoadingMixin:
             vi_key,
             metadata.iuse_to_qualified_name,
             instance_defaults,
+            express_vis,
             instance_loads,
         )
 
@@ -1989,14 +1995,16 @@ class LoadingMixin:
         vi_key: str,
         iuse_to_qname: dict[str, str],
         instance_defaults: dict[str, dict[int, str | None]],
+        express_vis: dict[str, ExpressConfiguration],
         instance_loads: dict[str, InstanceCallLoad],
     ) -> None:
         """Give each call of an embedded instance in a VI the values its unwired
-        controls hold (``VINode.instance_defaults``), whether it runs its saved
+        controls hold (``VINode.instance_defaults``), the configuration of an
+        Express VI (``VINode.express_vi``), whether it runs its saved
         instance (``runs_saved_instance``), the ``.vim`` that is an instance of
         (``instance_of_key``) and, when the instance could not be read, why
         (``instance_unreadable``)."""
-        if not instance_defaults and not instance_loads:
+        if not instance_defaults and not express_vis and not instance_loads:
             return
         for node_id in sorted(self._vi_nodes[vi_key]):
             node = self._graph.nodes[node_id].get("node")
@@ -2005,7 +2013,9 @@ class LoadingMixin:
             qname = iuse_to_qname.get(node_id.rsplit("::", 1)[-1])
             if qname is None:
                 continue
-            node.instance_defaults = instance_defaults.get(qname.rsplit(":", 1)[-1])
+            instance_name = qname.rsplit(":", 1)[-1]
+            node.instance_defaults = instance_defaults.get(instance_name)
+            node.express_vi = express_vis.get(instance_name)
             load = instance_loads.get(qname)
             node.runs_saved_instance = load is not None and load.saved_instance
             node.instance_of_key = load.instance_of if load is not None else None

@@ -18,6 +18,7 @@ from .lvnet_settings import label_settings_as_written
 from .netlist_models import (
     BorderNodeSettings,
     CallLibrarySettings,
+    ExpressViSettings,
     FormulaSettings,
     FunctionSettings,
     HandleText,
@@ -79,6 +80,9 @@ def node_header_settings(
         common["polymorphic"] = (
             None if instance.polymorphic is None else NameText(instance.polymorphic)
         )
+    elif cls is ExpressViSettings:
+        if isinstance(kind_settings, ExpressViSettings):
+            common["configuration"] = kind_settings.configuration
     elif cls is FunctionSettings:
         common["primitive_id"] = instance.primitive_id if verbose else None
         if isinstance(kind_settings, FunctionSettings):
@@ -129,6 +133,8 @@ def instance_fields(settings: NodeLabelSettings) -> dict[str, Any]:
         fields["polymorphic"] = (
             None if settings.polymorphic is None else str(settings.polymorphic)
         )
+    elif isinstance(settings, ExpressViSettings):
+        fields["settings"] = ExpressViSettings(configuration=settings.configuration)
     elif isinstance(settings, FunctionSettings):
         fields["primitive_id"] = settings.primitive_id
         if settings.mode is not None:

@@ -46,6 +46,7 @@ from .netlist_models import (
     TerminalSettings,
     TypeText,
     UidText,
+    ValueText,
 )
 
 _S = TypeVar("_S", bound=NodeSettings)
@@ -115,7 +116,7 @@ def _value_token(value: object) -> str:
         return str(value.value)
     if isinstance(value, tuple):
         return "[" + ", ".join(_value_token(item) for item in value) + "]"
-    if isinstance(value, TypeText | HandleText):
+    if isinstance(value, TypeText | HandleText | ValueText):
         return str(value)
     if isinstance(value, NameText):
         return quote_name(value)
@@ -325,6 +326,9 @@ def _read_value(annotation: Any, field: dataclasses.Field[Any], text: str) -> An
     elif kind is HandleText:
         if text:
             return HandleText(text)
+    elif kind is ValueText:
+        if text:
+            return ValueText(text)
     elif kind is NameText:
         if text.startswith("'") and scan_name(text, 0) == len(text):
             return NameText(unescape_name(text))

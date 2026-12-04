@@ -42,6 +42,7 @@ from lvkit.graph.netlist_models import (
     CallThread,
     CaseSettings,
     CompoundMode,
+    ExpressViSettings,
     FeedbackSettings,
     ForLoopSettings,
     FormulaSettings,
@@ -65,6 +66,7 @@ from lvkit.graph.netlist_models import (
     TunnelModeSetting,
     TunnelType,
     UidText,
+    ValueText,
     WhileLoopSettings,
 )
 from lvkit.graph.netref_text import net_names
@@ -201,6 +203,13 @@ _SETTING_CASES: list[tuple[str, NodeSettings, str]] = [
         "border-node",
         BorderNodeSettings(side=InPlaceBorderSide.READ, pair=UidText("4855")),
         " (side=read, pair=#4855)",
+    ),
+    (
+        "express-vi",
+        ExpressViSettings(
+            configuration=ValueText("Cluster('Auto Reset'=True, 'Time Target (s)'=5)")
+        ),
+        " (configuration=Cluster('Auto Reset'=True, 'Time Target (s)'=5))",
     ),
     ("event-data-node", NodeLabelSettings(), ""),
     ("event-filter-node", NodeLabelSettings(), ""),

@@ -357,6 +357,13 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "graph/unwired_default.py:57-63",
             "an unwired input of an Express VI copy shows the saved default",
         ),
+        express_vi=carried(
+            "NetlistInstance.settings",
+            "graph/netlist_build.py:1232-1233",
+            "an Express VI call's configuration is `ExpressViSettings.configuration`, "
+            "the text of the values its saved copy's controls hold "
+            "(graph/lvnet_express_configuration.py)",
+        ),
         front_panel=known_loss(
             "graph/queries.py:730-732",
             "read only to find a control by parameter index; lvnet writes the "

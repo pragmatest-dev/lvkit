@@ -77,7 +77,9 @@ def _loaded(
     return key
 
 
-def _absent(graph: InMemoryVIGraph, caller: str, qname: str, tokens: list[str]) -> None:
+def _absent(
+    graph: InMemoryVIGraph, caller: str, qname: str, tokens: list[str]
+) -> None:
     graph._add_stub(qname, NodeType.VI, qname, qname, caller=caller)  # noqa: SLF001
     graph._recorded.record(qname, caller, tokens, None)  # noqa: SLF001
     graph._recorded.note_stored(qname, caller, tokens, None)  # noqa: SLF001
@@ -133,7 +135,10 @@ def test_verbose_marks_a_missing_file_and_one_found_elsewhere(tmp_path: Path) ->
         _entry(lines, "G.vi")
         == "subvi 'G.vi' (path=\"<vilib>/Utility/G.vi\", missing=True)"
     )
-    assert _entry(lines, "D.vi") == 'subvi \'D.vi\' (path="./D.vi", found="./sub/D.vi")'
+    assert (
+        _entry(lines, "D.vi")
+        == "subvi 'D.vi' (path=\"./D.vi\", found=\"./sub/D.vi\")"
+    )
     assert _entry(lines, "B.vi") == "subvi 'B.vi' (path=\"./B.vi\")"
 
 

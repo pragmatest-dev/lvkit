@@ -18,6 +18,7 @@ from .netlist_models import (
     BorderNodeSettings,
     CallLibrarySettings,
     CaseSettings,
+    ExpressViSettings,
     FeedbackSettings,
     ForLoopSettings,
     FormulaSettings,
@@ -85,6 +86,7 @@ _LVNET_SETTING_ITEM_SEP = ", "
 # per kind, ``netlist_models``). The reader looks the kind up here.
 LVNET_SETTINGS_BY_KEYWORD: dict[str, type[NodeSettings]] = {
     "subvi": SubviSettings,
+    "express-vi": ExpressViSettings,
     "function": FunctionSettings,
     "property-node": PropertyNodeSettings,
     "invoke-node": InvokeNodeSettings,
@@ -210,6 +212,7 @@ _LVNET_REFERENCE_VALUE = "value"
 # header as a node line before the scope dispatch ever saw it.
 _LVNET_INSTANCE_KEYWORDS: dict[NetlistInstanceKind, str] = {
     NetlistInstanceKind.SUBVI: "subvi",
+    NetlistInstanceKind.EXPRESS_VI: "express-vi",
     NetlistInstanceKind.FUNCTION: "function",
     NetlistInstanceKind.PROPERTY_NODE: "property-node",
     NetlistInstanceKind.INVOKE_NODE: "invoke-node",

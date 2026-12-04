@@ -241,14 +241,6 @@ FIELD_RULES: dict[_Key, FieldRule] = {
     ),
     **_rules(
         _KL,
-        "§2",
-        "a control the graph lists as on the pane but whose file records no slot has "
-        "no `@<k>`, so the text reads it as off the pane",
-        [(NetlistModule, "inputs")],
-        phase="D",
-    ),
-    **_rules(
-        _KL,
         "§9",
         "a name reads back as its handle's text, except a subvi's and a function's, "
         "whose handle is the name",

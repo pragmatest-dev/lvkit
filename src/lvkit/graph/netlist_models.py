@@ -292,6 +292,11 @@ class HandleText(str):
     quoted."""
 
 
+class ValueText(str):
+    """The text of a value (spec §10.3), as a setting's value: written as it is,
+    never quoted."""
+
+
 @dataclass(frozen=True, kw_only=True)
 class NodeLabelSettings:
     """The label and caption of any node (spec §7, "Label settings on every
@@ -311,6 +316,15 @@ class SubviSettings(NodeLabelSettings):
     from, when the call runs one of its variants."""
 
     polymorphic: NameText | None = None
+
+
+@dataclass(frozen=True)
+class ExpressViSettings(NodeLabelSettings):
+    """An Express VI call (spec §7): ``configuration`` is the value of every control
+    of the copy saved in the calling VI that does not hold its type's default, a
+    cluster by the controls' names (``None`` when every control holds its default)."""
+
+    configuration: ValueText | None = None
 
 
 @dataclass(frozen=True)
@@ -594,6 +608,7 @@ class VISettings:
 NodeSettings = (
     NodeLabelSettings
     | SubviSettings
+    | ExpressViSettings
     | FunctionSettings
     | PropertyNodeSettings
     | InvokeNodeSettings
@@ -630,6 +645,7 @@ class NetlistInstanceKind(StrEnum):
     """
 
     SUBVI = "subvi"
+    EXPRESS_VI = "express-vi"
     FUNCTION = "function"
     PROPERTY_NODE = "property-node"
     INVOKE_NODE = "invoke-node"
@@ -683,8 +699,9 @@ class NetlistInstance:
     # Which §7 keyword this instance renders as in ``render_lvnet`` -- see
     # ``NetlistInstanceKind``. Defaults to ``FUNCTION``.
     kind: NetlistInstanceKind = NetlistInstanceKind.FUNCTION
-    # The node's settings: ``FunctionSettings`` (Compound Arithmetic's mode) or
-    # ``SharedVariableSettings`` -- ``None`` for every instance without any.
+    # The node's settings: ``FunctionSettings`` (Compound Arithmetic's mode),
+    # ``SharedVariableSettings``, ``BorderNodeSettings``, ``CallLibrarySettings`` or
+    # ``ExpressViSettings`` -- ``None`` for every instance without any.
     # Annotation ONLY: rendered as the lvnet ``(<settings>)`` group and carried in
     # JSON ``settings``, but never folds into ``name``/``NetRef`` -- net names and
     # occurrence tags stay what they are (an And and an Or Compound Arithmetic are
@@ -694,6 +711,7 @@ class NetlistInstance:
         | SharedVariableSettings
         | BorderNodeSettings
         | CallLibrarySettings
+        | ExpressViSettings
         | None
     ) = None
     # A Property Node's target object CLASS (e.g. "Bool", "Numeric", "VI" --
