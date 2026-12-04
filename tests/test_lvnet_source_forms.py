@@ -55,7 +55,7 @@ def test_an_unnamed_control_is_read_under_the_name_of_its_row(tmp_path: Path) ->
 def test_a_source_the_diagram_does_not_have_is_spelled_by_uid(tmp_path: Path) -> None:
     xml = root_diagram([increment(10)], [], [wire(901, 999, 13)])
     views = load(tmp_path, xml)
-    assert views.diagram.splitlines()[2] == "      in 'x' : I32 = 999::999"
+    assert views.diagram.splitlines()[2] == "      in 'x' : I32 = 999::'999'"
     _round_trips(views)
 
 

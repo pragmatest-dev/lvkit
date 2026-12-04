@@ -59,7 +59,6 @@ from .lvnet_handles import (
     name_handle_text,
     unmapped_name_handle_text,
 )
-from .lvnet_name_token import lvnet_name_token
 from .lvnet_named_types import (
     collect_named_types,
     iter_named_subtypes,
@@ -394,7 +393,7 @@ def _source_text(
             node = ref_node(source, handles.names.names_by_uid)
             return f"{node}{_LVNET_TERMINAL_SEP}{terminal}"
         case UnresolvedRef():
-            terminal = lvnet_name_token(source.terminal)
+            terminal = quote_name(source.terminal)
             return f"{source.node_name}{_LVNET_TERMINAL_SEP}{terminal}"
         case ControlRef():
             return _control_reference(source.name, source.terminal_uid, handles)
@@ -548,7 +547,7 @@ def _node_terminal_token(source: NodeTerminal, handles: _LvnetHandles) -> str:
     if indices is None:
         return _LVNET_REFERENCE_VALUE
     if source.index is None:
-        return lvnet_name_token(node_terminal_name(source))
+        return quote_name(node_terminal_name(source))
     return terminal_token(
         source.name, source.path, source.index, source.index in indices
     )

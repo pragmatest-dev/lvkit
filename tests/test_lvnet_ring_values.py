@@ -11,7 +11,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from lvkit.graph.lvnet_name_token import lvnet_control_name_token
 from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.lvnet_reconstruct_common import parse_source_token
@@ -101,11 +100,6 @@ def test_a_source_of_number_and_item_reads_as_a_literal() -> None:
     ref = parse_source_token("2 'verify'", {})
     assert isinstance(ref, ConstantRef)
     assert value_text(ref.value, ref.lv_type) == "2 'verify'"
-
-
-def test_a_control_named_like_a_number_and_item_is_quoted() -> None:
-    assert lvnet_control_name_token("2 'verify'") == '"2 \'verify\'"'
-    assert lvnet_control_name_token("verify") == "verify"
 
 
 def _ring_control(

@@ -17,13 +17,13 @@ EXPECTED: dict[str, dict[str, str]] = {
     in 'source'@2 : String required (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
     out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram :
-    function 'Bundle/Unbundle By Name'#112 :
+    function 'Bundle By Name'#112 :
       out 'output cluster' : Error
       in 'input cluster' : Error (constant=#122) = Error()
       in 'status'@2 : Boolean = front-panel::'status'
       in 'code'@3 : I32 = front-panel::'code'
       in 'source'@4 : String = front-panel::'source'
-    front-panel::'error out' = 'Bundle/Unbundle By Name'#112::'output cluster'""",
+    front-panel::'error out' = 'Bundle By Name'#112::'output cluster'""",
         "terse": r"""vi 'Err.vi' :
   front-panel :
     in 'status'@0 : Boolean required (mechanical-action=?) ; default ?
@@ -31,13 +31,13 @@ EXPECTED: dict[str, dict[str, str]] = {
     in 'source'@2 : String required ; default ?
     out 'error out'@3 : Error
   block-diagram :
-    function 'Bundle/Unbundle By Name'#112 :
+    function 'Bundle By Name'#112 :
       out 'output cluster' : Error
       in 'input cluster' : Error = Error()
       in 'status'@2 : Boolean = front-panel::'status'
       in 'code'@3 : I32 = front-panel::'code'
       in 'source'@4 : String = front-panel::'source'
-    front-panel::'error out' = 'Bundle/Unbundle By Name'#112::'output cluster'""",
+    front-panel::'error out' = 'Bundle By Name'#112::'output cluster'""",
         "describe": r"""# Err.vi
 
   err(status: TF, code: I32, source: String) -> error out: Error
@@ -57,8 +57,8 @@ EXPECTED: dict[str, dict[str, str]] = {
   (unnamed): Error = {'status': False, 'code': 0, 'source': ''}
 
 ## Operations
-Bundle/Unbundle By Name""",
-        "json": '[{"inputs":[{"net":{"bare":"Error()","terminal":"Error()"},"terminal":"input cluster"},{"net":{"bare":"status","terminal":"status"},"terminal":"status"},{"net":{"bare":"code","terminal":"code"},"terminal":"code"},{"net":{"bare":"source","terminal":"source"},"terminal":"source"}],"kind":"instance","name":"Bundle/Unbundle By Name","outputs":[{"bare":"output cluster","node":"Bundle/Unbundle By Name","terminal":"output cluster"}],"qualified_name":"Bundle/Unbundle By Name","uid":"112"}]',
+Bundle By Name""",
+        "json": '[{"inputs":[{"net":{"bare":"Error()","terminal":"Error()"},"terminal":"input cluster"},{"net":{"bare":"status","terminal":"status"},"terminal":"status"},{"net":{"bare":"code","terminal":"code"},"terminal":"code"},{"net":{"bare":"source","terminal":"source"},"terminal":"source"}],"kind":"instance","name":"Bundle By Name","outputs":[{"bare":"output cluster","node":"Bundle By Name","terminal":"output cluster"}],"qualified_name":"Bundle By Name","uid":"112"}]',
     },
     "catalog_node_runs_despite_error": {
         "lvnet": r"""vi 'Err.vi' :
@@ -1335,11 +1335,11 @@ Simple Error Handler.vi""",
     in 'error in'@0 : Error (class=Digital, front-panel-uid=#100, block-diagram-uid=#101)
     out 'result'@1 : I32 (class=Digital, front-panel-uid=#103, block-diagram-uid=#104) ; default ?
   block-diagram :
-    function 'Bundle/Unbundle By Name'#106 :
+    function 'Unbundle By Name'#106 :
       in 'input cluster' : Error = front-panel::'error in'
       out 'status'@1 : Boolean
     case-structure#111 :
-      in selector : Boolean = 'Bundle/Unbundle By Name'#106::'status'@1
+      in selector : Boolean = 'Unbundle By Name'#106::'status'@1
       tunnel out0 : I32
       case False :
         case-structure#111::out0 (constant=#124) = 1
@@ -1351,11 +1351,11 @@ Simple Error Handler.vi""",
     in 'error in'@0 : Error
     out 'result'@1 : I32 ; default ?
   block-diagram :
-    function 'Bundle/Unbundle By Name'#106 :
+    function 'Unbundle By Name'#106 :
       in 'input cluster' : Error = front-panel::'error in'
       out 'status'@1 : Boolean
     case-structure#111 :
-      in selector : Boolean = 'Bundle/Unbundle By Name'#106::'status'@1
+      in selector : Boolean = 'Unbundle By Name'#106::'status'@1
       tunnel out0 : I32
       case False :
         case-structure#111::out0 = 1
@@ -1376,16 +1376,16 @@ Simple Error Handler.vi""",
   result: I32
 
 ## Control Flow
-  Case structure (2 frames, gated on Bundle/Unbundle By Name.status)
+  Case structure (2 frames, gated on Unbundle By Name.status)
 
 ## Operations
-Bundle/Unbundle By Name
+Unbundle By Name
 Case Structure (2 frames)
   Frame "False":
     (unnamed): I32 = 1
   Frame "True":
     (unnamed): I32 = 100""",
-        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"input cluster"}],"kind":"instance","name":"Bundle/Unbundle By Name","outputs":[{"bare":"status","node":"Bundle/Unbundle By Name","terminal":"status"}],"qualified_name":"Bundle/Unbundle By Name","uid":"106"},{"frames":[{"label":"False","passthrough":true,"value":"False"},{"label":"True","passthrough":true,"value":"True"}],"kind":"scope","outputs":[{"cases":[{"frame":"False","source":{"bare":"1","terminal":"1"}},{"frame":"True","source":{"bare":"100","terminal":"100"}}],"kind":"tunnel","net":"case-structure#111.out0","selector":{"bare":"status","node":"Bundle/Unbundle By Name","terminal":"status"}}],"scope_kind":"case","terminals":[{"depth":1,"direction":"in","net":"case-structure#111.selector","source":{"bare":"status","node":"Bundle/Unbundle By Name","terminal":"status"},"type":"TF"},{"depth":1,"direction":"out","net":"case-structure#111.out0","type":"I32"}],"uid":"111"}]',
+        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"input cluster"}],"kind":"instance","name":"Unbundle By Name","outputs":[{"bare":"status","node":"Unbundle By Name","terminal":"status"}],"qualified_name":"Unbundle By Name","uid":"106"},{"frames":[{"label":"False","passthrough":true,"value":"False"},{"label":"True","passthrough":true,"value":"True"}],"kind":"scope","outputs":[{"cases":[{"frame":"False","source":{"bare":"1","terminal":"1"}},{"frame":"True","source":{"bare":"100","terminal":"100"}}],"kind":"tunnel","net":"case-structure#111.out0","selector":{"bare":"status","node":"Unbundle By Name","terminal":"status"}}],"scope_kind":"case","terminals":[{"depth":1,"direction":"in","net":"case-structure#111.selector","source":{"bare":"status","node":"Unbundle By Name","terminal":"status"},"type":"TF"},{"depth":1,"direction":"out","net":"case-structure#111.out0","type":"I32"}],"uid":"111"}]',
     },
     "subvi_call": {
         "lvnet": r"""vi 'Err.vi' :
@@ -1533,24 +1533,24 @@ Step B.vi(x, error in) -> r, error out""",
     out 'failed'@1 : Boolean (class=Digital, mechanical-action=?, front-panel-uid=#103, block-diagram-uid=#104) ; default ?
     out 'code'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
   block-diagram :
-    function 'Bundle/Unbundle By Name'#109 :
+    function 'Unbundle By Name'#109 :
       in 'input cluster' : Error = front-panel::'error in'
       out 'status'@1 : Boolean
       out 'code'@2 : I32
-    front-panel::'failed' = 'Bundle/Unbundle By Name'#109::'status'@1
-    front-panel::'code' = 'Bundle/Unbundle By Name'#109::'code'@2""",
+    front-panel::'failed' = 'Unbundle By Name'#109::'status'@1
+    front-panel::'code' = 'Unbundle By Name'#109::'code'@2""",
         "terse": r"""vi 'Err.vi' :
   front-panel :
     in 'error in'@0 : Error
     out 'failed'@1 : Boolean (mechanical-action=?) ; default ?
     out 'code'@2 : I32 ; default ?
   block-diagram :
-    function 'Bundle/Unbundle By Name'#109 :
+    function 'Unbundle By Name'#109 :
       in 'input cluster' : Error = front-panel::'error in'
       out 'status'@1 : Boolean
       out 'code'@2 : I32
-    front-panel::'failed' = 'Bundle/Unbundle By Name'#109::'status'@1
-    front-panel::'code' = 'Bundle/Unbundle By Name'#109::'code'@2""",
+    front-panel::'failed' = 'Unbundle By Name'#109::'status'@1
+    front-panel::'code' = 'Unbundle By Name'#109::'code'@2""",
         "describe": r"""# Err.vi
 
   err(error in: Error) -> failed: TF, code: I32
@@ -1566,8 +1566,8 @@ Step B.vi(x, error in) -> r, error out""",
   code: I32
 
 ## Operations
-Bundle/Unbundle By Name""",
-        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"input cluster"}],"kind":"instance","name":"Bundle/Unbundle By Name","outputs":[{"bare":"status","node":"Bundle/Unbundle By Name","terminal":"status"},{"bare":"code","node":"Bundle/Unbundle By Name","terminal":"code"}],"qualified_name":"Bundle/Unbundle By Name","uid":"109"}]',
+Unbundle By Name""",
+        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"input cluster"}],"kind":"instance","name":"Unbundle By Name","outputs":[{"bare":"status","node":"Unbundle By Name","terminal":"status"},{"bare":"code","node":"Unbundle By Name","terminal":"code"}],"qualified_name":"Unbundle By Name","uid":"109"}]',
     },
     "unwired_error_in": {
         "lvnet": r"""vi 'Err.vi' :

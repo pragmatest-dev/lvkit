@@ -78,7 +78,7 @@ def split_wire_descriptions(lines: list[str]) -> tuple[list[str], dict[str, str]
 def _source_text(line: str) -> str | None:
     """The source a line reads, without its trailing settings group; None when the
     line reads none."""
-    at = find_top_level(line, _DRIVER_OP)
+    at = find_top_level(line, _DRIVER_OP, quotes="'\"")
     if at < 0 or line.endswith(_BLOCK_OPEN):
         return None
     source = line[at + len(_DRIVER_OP) :]

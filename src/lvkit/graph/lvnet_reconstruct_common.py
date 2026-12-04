@@ -28,6 +28,7 @@ from .lvnet_handles import (
     read_feedback_reference,
     split_reference,
 )
+from .lvnet_lex import scan_name, unescape_name
 from .lvnet_parse import (
     DRIVE_NET_RE,
     ParsedBodyItem,
@@ -36,7 +37,6 @@ from .lvnet_parse import (
     ParsedLvnet,
     ParsedNode,
     ParsedScope,
-    _unquote_name_token,
 )
 from .lvnet_quoted import LvnetParseError, scan_quoted_literal
 from .lvnet_settings import read_trailing_settings
@@ -321,8 +321,8 @@ def source_reference(
     if reference is not None:
         handle_part, terminal = reference
         terminal_text = terminal
-        if terminal.startswith('"'):
-            terminal = _unquote_name_token(terminal)
+        if terminal.startswith("'") and scan_name(terminal, 0) == len(terminal):
+            terminal = unescape_name(terminal)
         target = registry.get(handle_part)
         if target is not None and target.is_feedback:
             if read_feedback_reference(text) is None:

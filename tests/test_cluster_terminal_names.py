@@ -32,7 +32,7 @@ def test_bundle_names_both_cluster_terminals(project: Project) -> None:  # noqa:
             "Error()\n"
         ) in text
         assert "      out 'output cluster' : Error\n" in text
-        assert "= 'Bundle/Unbundle By Name'#112::'output cluster'" in text
+        assert "= 'Bundle By Name'#112::'output cluster'" in text
     assert "in 0" not in views.describe
 
 

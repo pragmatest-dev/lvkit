@@ -449,7 +449,7 @@ def settings_after_value(line: str) -> str:
     inline constant it holds, as ``<left> = <source> (<settings>)``, the form the
     reader of a source takes; any other line as it is."""
     body = line
-    at = find_top_level(body, _LVNET_DRIVER_OP)
+    at = find_top_level(body, _LVNET_DRIVER_OP, quotes="'\"")
     if at == -1:
         return line
     found = _inline_constant_group(body[:at])
@@ -465,7 +465,7 @@ def settings_before_operator(line: str) -> str:
     line ends with move in front of its `` = ``, where the spec puts a position's
     settings."""
     body = line
-    at = find_top_level(body, _LVNET_DRIVER_OP)
+    at = find_top_level(body, _LVNET_DRIVER_OP, quotes="'\"")
     if at == -1:
         return line
     found = _inline_constant_group(body[at + len(_LVNET_DRIVER_OP) :])

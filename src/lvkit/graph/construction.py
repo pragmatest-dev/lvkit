@@ -1084,13 +1084,13 @@ class ConstructionMixin:
             # Outputs a node's input still holds (a field, an array element).
             mark_held_outputs(graph_node, primitive_terminals)
             if isinstance(node, SelectNode):
-                if graph_node.node_type == "decomposeClusterNode":
-                    # The IPES cluster border node — Bundle/Unbundle BY NAME,
-                    # direction read off the FIELD terminals just enriched
-                    # above (same rule render.nodes.mux_display_name uses).
-                    # Fixed here, at the one place every consumer (render
-                    # header, describe, netlist) reads ``graph_node.name``
-                    # from, so "decompose" jargon never leaks to any of them.
+                if graph_node.node_type in ("decomposeClusterNode", "nMux"):
+                    # The In Place Element cluster border node and the
+                    # Bundle/Unbundle By Name node — both by name, direction
+                    # read off the FIELD terminals just enriched above (same
+                    # rule render.nodes.mux_display_name uses). Fixed here, at
+                    # the one place every consumer (render header, describe,
+                    # netlist) reads ``graph_node.name`` from.
                     renamed = bundle_unbundle_name(
                         graph_node.terminals,
                         by_name=True,

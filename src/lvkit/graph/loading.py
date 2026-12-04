@@ -2169,17 +2169,12 @@ class LoadingMixin:
                 ctl_path.name,
             )
             controls = front_panel.controls if front_panel is not None else []
-            saved = None
-            if controls:
-                # The file is the control: its type carries a ring's items and an
-                # array's template, and its saved default is typed by that type.
-                root, saved = control_file_type(root, controls[0])
             self._dep_graph.add_node(
                 ctl_key,
                 node_type=NodeType.TYPEDEF,
                 fields=root.fields,
                 root_type=root,
-                saved_default=saved,
+                saved_default=None,
                 front_panel=front_panel,
             )
             self._register_dep_node(ctl_key, ctl_path_r, ctl_path.name, qname)
@@ -2206,6 +2201,15 @@ class LoadingMixin:
                 if dep_key is not None:
                     loaded[name] = dep_key
             self._store_type_records(ctl_key, metadata, loaded, ctl_path)
+            if controls:
+                # The file is the control: its type carries a ring's items and an
+                # array's template, and its saved default is typed by that type.
+                # Taken after the type records are stored, so the copies it makes
+                # carry each named type's file key.
+                root, saved = control_file_type(root, controls[0])
+                self._dep_graph.nodes[ctl_key].update(
+                    fields=root.fields, root_type=root, saved_default=saved
+                )
         else:
             # XML not produced, or no root type — stub with what we know
             if not self.problems([ctl_key]):

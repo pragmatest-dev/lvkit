@@ -199,7 +199,7 @@ def test_a_source_the_diagram_does_not_have_is_an_unresolved_reference(
     names = net_names(built)
     assert ref_node(ref, names.names_by_uid) == "999"
     assert ref_bare(ref, names) == "999.999"
-    assert "      in 'x' : I32 = 999::999" in views.lvnet
+    assert "      in 'x' : I32 = 999::'999'" in views.lvnet
     assert _input_net(rebuilt, "10") == ref
 
 

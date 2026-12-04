@@ -131,27 +131,9 @@ _LVNET_REQUIRED_UNWIRED = f"{_LVNET_REQUIRED_KEYWORD} {_LVNET_UNWIRED_KEYWORD}"
 _LVNET_UNWIRED_NOTE_PREFIX = f"{_LVNET_UNWIRED_KEYWORD} ; {_LVNET_DEFAULT_KEYWORD} "
 # A named type's value with every field at its default: ``Type()`` (§10.3).
 _LVNET_DEFAULT_CONSTRUCTOR_SUFFIX = "()"
-# The words a front-panel control name must not spell BARE (§2.2): each reads as
-# a literal or reserved form wherever a net name is read -- a Boolean literal,
-# the Not-a-Path literal, the unwired-driver mark, the unwired-default
-# keyword.
-_LVNET_RESERVED_CONTROL_NAMES = frozenset(
-    {"True", "False", "NotAPath", "default", "unwired", "?"}
-)
 # A control whose terminal sits inside a structure is a ``terminal`` node there (§7).
 _LVNET_TERMINAL_NODE_KEYWORD = "terminal"
 _LVNET_REFERENCE_KEYWORD = "vi-server-reference"
-# A control name that opens with one of these reads as the construct the
-# prefix introduces: a ``Path(...)`` literal, a ``(default <Type>)`` or other
-# parenthesised form, a ``terminal#<uid>`` line, and the border constructs a
-# loop body hands back to its own parser.
-_LVNET_RESERVED_CONTROL_PREFIXES = (
-    "Path(",
-    "(",
-    f"{_LVNET_TERMINAL_NODE_KEYWORD}#",
-    "shift-register ",
-    "tunnel ",
-)
 # The OPTIONAL bottom-appendix `types :` footnote section header (§10) and
 # the OPTIONAL `uses :` dependency-manifest header (§7a) -- each its own
 # full line (2-space indent), matched verbatim by lvnet_parse.py.
@@ -172,11 +154,6 @@ _LVNET_FRONT_PANEL_WORD = "front-panel"
 _LVNET_PATTERN_KEYWORD = "pattern"
 _FRONT_PANEL_HEADER_LINE = f"{_LVNET_INDENT}{_LVNET_FRONT_PANEL_WORD} :"
 _BLOCK_DIAGRAM_HEADER_LINE = f"{_LVNET_INDENT}block-diagram :"
-
-# The suffix that names a front-panel terminal on its ``front-panel :`` row and on
-# its drive / ``read`` line, when its label is shared: ``Rate (id 5020) = 3``.
-_LVNET_ID_SUFFIX_RE = re.compile(r" \(id (\d+)\)$")
-
 
 # A front-panel control name that spells a RENDERED structure net
 # (``case_UID::outK``, ``loop_UID::i``, ...) or a Feedback Node net (``fbK``)

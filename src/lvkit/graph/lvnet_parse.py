@@ -92,7 +92,6 @@ from .lvnet_lex import (
 )
 from .lvnet_quoted import (
     LvnetParseError,
-    unescape_lvnet_string,
 )
 from .lvnet_settings import (
     read_header_settings,
@@ -225,9 +224,9 @@ def _split_node_terminal_tail(
 
     driver: str | None = None
     default: str | None = None
-    eq_pos = find_top_level(text, _LVNET_DRIVER_OP)
+    eq_pos = find_top_level(text, _LVNET_DRIVER_OP, quotes="'\"")
     unwired_sep = f" {_LVNET_UNWIRED_KEYWORD}"
-    un_pos = find_top_level(text, unwired_sep)
+    un_pos = find_top_level(text, unwired_sep, quotes="'\"")
     if un_pos != -1 and (eq_pos == -1 or un_pos < eq_pos):
         default = text[un_pos + 1 :]
         if default != _LVNET_UNWIRED_KEYWORD and not default.startswith(
@@ -1370,16 +1369,6 @@ def parse_lvnet(text: str) -> ParsedLvnet:
         types=type_defs,
         wire_descriptions=wire_descriptions,
     )
-
-
-def _unquote_name_token(raw: str) -> str:
-    """A §10 member/ordinal or field NAME as parsed -> its real value: a
-    quoted token is unescaped (``lvnet_name_token``'s inverse), a bare token
-    passes through. Mirrors the module side, which compares by the raw name."""
-    raw = raw.strip()
-    if raw.startswith('"'):
-        return unescape_lvnet_string(raw)
-    return raw
 
 
 _FRAME_ONLY_SCOPE_KINDS = frozenset(
