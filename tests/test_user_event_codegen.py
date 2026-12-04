@@ -568,9 +568,8 @@ While Loop
     in  tunnel (error out)"""
 
 _TERSE = """\
-vi Stopper.vi :
+vi 'Stopper.vi' :
   front-panel :
-    pattern : 4800
     out 'Stop Seen'@0 : Boolean ; default ?
     out 'Timed Out'@1 : Boolean ; default ?
   block-diagram :

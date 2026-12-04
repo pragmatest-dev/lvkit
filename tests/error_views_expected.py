@@ -9,13 +9,13 @@ from __future__ import annotations
 
 EXPECTED: dict[str, dict[str, str]] = {
     "bundle_error": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   front-panel :
-    pattern : 4800
-    in 'status'#101@0 : Boolean required (mechanical-action=?) ; default ?
-    in 'code'#104@1 : I32 required ; default ?
-    in 'source'#107@2 : String required ; default ?
-    out 'error out'#110@3 : Error
+    pattern 4800
+    in 'status'@0 : Boolean required (class=Digital, mechanical-action=?, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'code'@1 : I32 required (class=Digital, front-panel-uid=#103, block-diagram-uid=#104) ; default ?
+    in 'source'@2 : String required (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram :
     function 'Bundle/Unbundle By Name'#112 :
       out 'output cluster' : Error
@@ -24,9 +24,8 @@ EXPECTED: dict[str, dict[str, str]] = {
       in 'code'@3 : I32 = front-panel::'code'
       in 'source'@4 : String = front-panel::'source'
     front-panel::'error out' = 'Bundle/Unbundle By Name'#112::'output cluster'""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   front-panel :
-    pattern : 4800
     in 'status'@0 : Boolean required (mechanical-action=?) ; default ?
     in 'code'@1 : I32 required ; default ?
     in 'source'@2 : String required ; default ?
@@ -62,13 +61,13 @@ Bundle/Unbundle By Name""",
         "json": '[{"inputs":[{"net":{"bare":"Error()","terminal":"Error()"},"terminal":"input cluster"},{"net":{"bare":"status","terminal":"status"},"terminal":"status"},{"net":{"bare":"code","terminal":"code"},"terminal":"code"},{"net":{"bare":"source","terminal":"source"},"terminal":"source"}],"kind":"instance","name":"Bundle/Unbundle By Name","outputs":[{"bare":"output cluster","node":"Bundle/Unbundle By Name","terminal":"output cluster"}],"qualified_name":"Bundle/Unbundle By Name","uid":"112"}]',
     },
     "catalog_node_runs_despite_error": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   front-panel :
-    pattern : 4800
-    in 'file'#101@0 : ByteStreamFileRefnum required
-    in 'error in'#104@1 : Error
-    out 'path'#107@2 : Path ; default ?
-    out 'error out'#110@3 : Error
+    pattern 4800
+    in 'file'@0 : ByteStreamFileRefnum required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101)
+    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'path'@2 : Path (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram :
     function 'Close File'#120 (primitive-id=8052) :
       out 'error out' : Error
@@ -77,9 +76,8 @@ Bundle/Unbundle By Name""",
       in 'refnum'@7 : ByteStreamFileRefnum = front-panel::'file'
     front-panel::'path' = 'Close File'#120::'path'@3
     front-panel::'error out' = 'Close File'#120::'error out'""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   front-panel :
-    pattern : 4800
     in 'file'@0 : ByteStreamFileRefnum required
     in 'error in'@1 : Error
     out 'path'@2 : Path ; default ?
@@ -112,13 +110,13 @@ Close File [prim 8052]""",
         "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"},{"net":{"bare":"file","terminal":"file"},"terminal":"refnum"}],"kind":"instance","name":"Close File","outputs":[{"bare":"error out","node":"Close File","terminal":"error out"},{"bare":"path","node":"Close File","terminal":"path"}],"qualified_name":"Close File","settings":{"primitive-id":8052},"uid":"120"}]',
     },
     "catalog_node_skips": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   front-panel :
-    pattern : 4800
-    in 'file'#101@0 : ByteStreamFileRefnum required
-    in 'error in'#104@1 : Error
-    out 'size'#107@2 : I64 ; default ?
-    out 'error out'#110@3 : Error
+    pattern 4800
+    in 'file'@0 : ByteStreamFileRefnum required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101)
+    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'size'@2 : I64 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram :
     function 'Get File Size'#122 (primitive-id=8063) :
       out 'error out' : Error
@@ -128,9 +126,8 @@ Close File [prim 8052]""",
       in 'file'@7 : ByteStreamFileRefnum = front-panel::'file'
     front-panel::'size' = 'Get File Size'#122::'size (in bytes)'@2
     front-panel::'error out' = 'Get File Size'#122::'error out'""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   front-panel :
-    pattern : 4800
     in 'file'@0 : ByteStreamFileRefnum required
     in 'error in'@1 : Error
     out 'size'@2 : I64 ; default ?
@@ -164,25 +161,25 @@ Get File Size [prim 8063]""",
         "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"},{"net":{"bare":"file","terminal":"file"},"terminal":"file"}],"kind":"instance","name":"Get File Size","outputs":[{"bare":"error out","node":"Get File Size","terminal":"error out"},{"bare":"size (in bytes)","node":"Get File Size","terminal":"size (in bytes)"},{"bare":"refnum out","node":"Get File Size","terminal":"refnum out"}],"qualified_name":"Get File Size","settings":{"primitive-id":8063},"uid":"122"}]',
     },
     "clear_errors": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   uses :
     subvi 'Clear Errors.vi' (path="<vilib>/Utility/error.llb/Clear Errors.vi", missing=True)
     subvi 'Step A.vi' (path="./Step A.vi")
-      in 'x'@0 : I32 required ; default ?
-      in 'error in'@1 : Error
-      out 'r'@2 : I32 ; default ?
-      out 'error out'@3 : Error
+      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
     subvi 'Step B.vi' (path="./Step B.vi")
-      in 'x'@0 : I32 required ; default ?
-      in 'error in'@1 : Error
-      out 'r'@2 : I32 ; default ?
-      out 'error out'@3 : Error
+      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   front-panel :
-    pattern : 4800
-    in 'x'#101@0 : I32 required ; default ?
-    in 'error in'#104@1 : Error
-    out 'result'#107@2 : I32 ; default ?
-    out 'error out'#110@3 : Error
+    pattern 4800
+    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram :
     subvi 'Step A.vi'#120 :
       in 'x' : I32 = front-panel::'x'
@@ -201,13 +198,12 @@ Get File Size [prim 8063]""",
       out 'error out' : Error
     front-panel::'result' = 'Step B.vi'#129::'r'
     front-panel::'error out' = 'Step B.vi'#129::'error out'""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   uses :
     subvi 'Clear Errors.vi' (path="<vilib>/Utility/error.llb/Clear Errors.vi")
     subvi 'Step A.vi' (path="./Step A.vi")
     subvi 'Step B.vi' (path="./Step B.vi")
   front-panel :
-    pattern : 4800
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
     out 'result'@2 : I32 ; default ?
@@ -257,25 +253,25 @@ Step B.vi(x, error in) -> r, error out""",
         "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"},{"inputs":[{"net":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"terminal":"error in (no error)"}],"kind":"instance","name":"Clear Errors.vi","outputs":[{"bare":"error out","node":"Clear Errors.vi","terminal":"error out"},{"bare":"specific error cleared?","node":"Clear Errors.vi","terminal":"specific error cleared?"}],"qualified_name":"Clear Errors.vi","uid":"138"},{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error out","node":"Clear Errors.vi","terminal":"error out"},"terminal":"error in"}],"kind":"instance","name":"Step B.vi","outputs":[{"bare":"r","node":"Step B.vi","terminal":"r"},{"bare":"error out","node":"Step B.vi","terminal":"error out"}],"qualified_name":"Step B.vi","uid":"129"}]',
     },
     "clear_errors_code": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   uses :
     subvi 'Clear Errors.vi' (path="<vilib>/Utility/error.llb/Clear Errors.vi", missing=True)
     subvi 'Step A.vi' (path="./Step A.vi")
-      in 'x'@0 : I32 required ; default ?
-      in 'error in'@1 : Error
-      out 'r'@2 : I32 ; default ?
-      out 'error out'@3 : Error
+      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
     subvi 'Step B.vi' (path="./Step B.vi")
-      in 'x'@0 : I32 required ; default ?
-      in 'error in'@1 : Error
-      out 'r'@2 : I32 ; default ?
-      out 'error out'@3 : Error
+      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   front-panel :
-    pattern : 4800
-    in 'x'#101@0 : I32 required ; default ?
-    in 'error in'#104@1 : Error
-    out 'result'#107@2 : I32 ; default ?
-    out 'error out'#110@3 : Error
+    pattern 4800
+    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram :
     subvi 'Step A.vi'#120 :
       in 'x' : I32 = front-panel::'x'
@@ -294,13 +290,12 @@ Step B.vi(x, error in) -> r, error out""",
       out 'error out' : Error
     front-panel::'result' = 'Step B.vi'#129::'r'
     front-panel::'error out' = 'Step B.vi'#129::'error out'""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   uses :
     subvi 'Clear Errors.vi' (path="<vilib>/Utility/error.llb/Clear Errors.vi")
     subvi 'Step A.vi' (path="./Step A.vi")
     subvi 'Step B.vi' (path="./Step B.vi")
   front-panel :
-    pattern : 4800
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
     out 'result'@2 : I32 ; default ?
@@ -353,19 +348,19 @@ Step B.vi(x, error in) -> r, error out""",
         "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"},{"inputs":[{"net":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"terminal":"error in (no error)"},{"net":{"bare":"7","terminal":"7"},"terminal":"specific error code to clear (0: all)"}],"kind":"instance","name":"Clear Errors.vi","outputs":[{"bare":"error out","node":"Clear Errors.vi","terminal":"error out"},{"bare":"specific error cleared?","node":"Clear Errors.vi","terminal":"specific error cleared?"}],"qualified_name":"Clear Errors.vi","uid":"138"},{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error out","node":"Clear Errors.vi","terminal":"error out"},"terminal":"error in"}],"kind":"instance","name":"Step B.vi","outputs":[{"bare":"r","node":"Step B.vi","terminal":"r"},{"bare":"error out","node":"Step B.vi","terminal":"error out"}],"qualified_name":"Step B.vi","uid":"129"}]',
     },
     "error_case_codes": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   uses :
     subvi 'Step A.vi' (path="./Step A.vi")
-      in 'x'@0 : I32 required ; default ?
-      in 'error in'@1 : Error
-      out 'r'@2 : I32 ; default ?
-      out 'error out'@3 : Error
+      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   front-panel :
-    pattern : 4800
-    in 'x'#101@0 : I32 required ; default ?
-    in 'error in'#104@1 : Error
-    out 'result'#107@2 : I32 ; default ?
-    out 'error out'#110@3 : Error
+    pattern 4800
+    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram :
     subvi 'Step A.vi'#120 :
       in 'x' : I32 = front-panel::'x'
@@ -383,11 +378,10 @@ Step B.vi(x, error in) -> r, error out""",
         case-structure#121::out0 (constant=#142) = 200
     front-panel::'result' = case-structure#121::out0
     front-panel::'error out' = 'Step A.vi'#120::'error out'""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   uses :
     subvi 'Step A.vi' (path="./Step A.vi")
   front-panel :
-    pattern : 4800
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
     out 'result'@2 : I32 ; default ?
@@ -442,13 +436,13 @@ Case Structure (3 frames)
         "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"},{"frames":[{"label":"No Error","passthrough":true,"value":"no-error"},{"label":"Error 7","passthrough":true,"value":"7"},{"is_default":true,"label":"Default","passthrough":true,"value":""}],"kind":"scope","outputs":[{"cases":[{"frame":"no-error","source":{"bare":"1","terminal":"1"}},{"frame":"7","source":{"bare":"100","terminal":"100"}},{"frame":"default","source":{"bare":"200","terminal":"200"}}],"kind":"tunnel","net":"case-structure#121.out0","selector":{"bare":"error out","node":"Step A.vi","terminal":"error out"}}],"scope_kind":"case","terminals":[{"depth":1,"direction":"in","net":"case-structure#121.selector","source":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"type":"Error"},{"depth":1,"direction":"out","net":"case-structure#121.out0","type":"I32"}],"uid":"121"}]',
     },
     "error_case_panel_fed": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   front-panel :
-    pattern : 4800
-    in 'x'#101@0 : I32 required ; default ?
-    in 'error in'#104@1 : Error
-    out 'result'#107@2 : I32 ; default ?
-    out 'error out'#110@3 : Error
+    pattern 4800
+    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram :
     case-structure#112 :
       in selector : Error = front-panel::'error in'
@@ -463,9 +457,8 @@ Case Structure (3 frames)
         case-structure#112::out0 (constant=#139) = 100
     front-panel::'result' = case-structure#112::out0
     front-panel::'error out' = front-panel::'error in'""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   front-panel :
-    pattern : 4800
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
     out 'result'@2 : I32 ; default ?
@@ -511,13 +504,13 @@ Case Structure (2 frames)
         "json": '[{"frames":[{"body":[{"inputs":[{"net":{"bare":"case-structure#112.in0","terminal":"case-structure#112.in0"},"terminal":"x"}],"kind":"instance","name":"Increment","outputs":[{"bare":"x+1","node":"Increment","terminal":"x+1"}],"qualified_name":"Increment","settings":{"primitive-id":1057},"uid":"133"}],"label":"No Error","passthrough":true,"value":"no-error"},{"is_default":true,"label":"Default","passthrough":true,"value":""}],"kind":"scope","outputs":[{"cases":[{"frame":"no-error","source":{"bare":"x+1","node":"Increment","terminal":"x+1"}},{"frame":"default","source":{"bare":"100","terminal":"100"}}],"kind":"tunnel","net":"case-structure#112.out0","selector":{"bare":"error in","terminal":"error in"}}],"scope_kind":"case","terminals":[{"depth":1,"direction":"in","net":"case-structure#112.selector","source":{"bare":"error in","terminal":"error in"},"type":"Error"},{"depth":1,"direction":"in","net":"case-structure#112.in0","source":{"bare":"x","terminal":"x"},"type":"I32"},{"depth":1,"direction":"out","net":"case-structure#112.out0","type":"I32"}],"uid":"112"}]',
     },
     "error_cluster_from_error_code": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   uses :
     subvi 'Error Cluster From Error Code.vi' (path="<vilib>/Utility/error.llb/Error Cluster From Error Code.vi", missing=True)
   front-panel :
-    pattern : 4800
-    in 'code'#101@0 : I32 required ; default ?
-    out 'error out'#104@1 : Error
+    pattern 4800
+    in 'code'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    out 'error out'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
   block-diagram :
     subvi 'Error Cluster From Error Code.vi'#118 :
       out 'error out' : Error
@@ -527,11 +520,10 @@ Case Structure (2 frames)
       in 'error message ("")'@8 : String unwired
       in 'error code (0)' : I32 = front-panel::'code'
     front-panel::'error out' = 'Error Cluster From Error Code.vi'#118::'error out'""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   uses :
     subvi 'Error Cluster From Error Code.vi' (path="<vilib>/Utility/error.llb/Error Cluster From Error Code.vi")
   front-panel :
-    pattern : 4800
     in 'code'@0 : I32 required ; default ?
     out 'error out'@1 : Error
   block-diagram :
@@ -564,13 +556,13 @@ Error Cluster From Error Code.vi""",
         "json": '[{"inputs":[{"net":{"bare":"code","terminal":"code"},"terminal":"error code (0)"}],"kind":"instance","name":"Error Cluster From Error Code.vi","outputs":[{"bare":"error out","node":"Error Cluster From Error Code.vi","terminal":"error out"}],"qualified_name":"Error Cluster From Error Code.vi","uid":"118"}]',
     },
     "error_cluster_from_warning_code": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   uses :
     subvi 'Error Cluster From Error Code.vi' (path="<vilib>/Utility/error.llb/Error Cluster From Error Code.vi", missing=True)
   front-panel :
-    pattern : 4800
-    in 'code'#101@0 : I32 required ; default ?
-    out 'error out'#104@1 : Error
+    pattern 4800
+    in 'code'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    out 'error out'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
   block-diagram :
     subvi 'Error Cluster From Error Code.vi'#118 :
       out 'error out' : Error
@@ -580,11 +572,10 @@ Error Cluster From Error Code.vi""",
       in 'error message ("")'@8 : String unwired
       in 'error code (0)' : I32 = front-panel::'code'
     front-panel::'error out' = 'Error Cluster From Error Code.vi'#118::'error out'""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   uses :
     subvi 'Error Cluster From Error Code.vi' (path="<vilib>/Utility/error.llb/Error Cluster From Error Code.vi")
   front-panel :
-    pattern : 4800
     in 'code'@0 : I32 required ; default ?
     out 'error out'@1 : Error
   block-diagram :
@@ -620,15 +611,14 @@ Error Cluster From Error Code.vi""",
         "json": '[{"inputs":[{"net":{"bare":"True","terminal":"True"},"terminal":"is warning? (False)"},{"net":{"bare":"code","terminal":"code"},"terminal":"error code (0)"}],"kind":"instance","name":"Error Cluster From Error Code.vi","outputs":[{"bare":"error out","node":"Error Cluster From Error Code.vi","terminal":"error out"}],"qualified_name":"Error Cluster From Error Code.vi","uid":"118"}]',
     },
     "error_constant_error": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   front-panel :
-    pattern : 4800
-    out 'error out'#101@0 : Error
+    pattern 4800
+    out 'error out'@0 : Error (class=Digital, front-panel-uid=#100, block-diagram-uid=#101)
   block-diagram :
     front-panel::'error out' (constant=#103) = Error('status'=True, 'code'=5)""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   front-panel :
-    pattern : 4800
     out 'error out'@0 : Error
   block-diagram :
     front-panel::'error out' = Error('status'=True, 'code'=5)""",
@@ -649,18 +639,17 @@ Error Cluster From Error Code.vi""",
   (unnamed): Error = {'status': True, 'code': 5, 'source': ''}
 
 ## Operations""",
-        "json": '[]',
+        "json": "[]",
     },
     "error_constant_none": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   front-panel :
-    pattern : 4800
-    out 'error out'#101@0 : Error
+    pattern 4800
+    out 'error out'@0 : Error (class=Digital, front-panel-uid=#100, block-diagram-uid=#101)
   block-diagram :
     front-panel::'error out' (constant=#103) = Error()""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   front-panel :
-    pattern : 4800
     out 'error out'@0 : Error
   block-diagram :
     front-panel::'error out' = Error()""",
@@ -681,18 +670,17 @@ Error Cluster From Error Code.vi""",
   (unnamed): Error = {'status': False, 'code': 0, 'source': ''}
 
 ## Operations""",
-        "json": '[]',
+        "json": "[]",
     },
     "error_constant_warning": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   front-panel :
-    pattern : 4800
-    out 'error out'#101@0 : Error
+    pattern 4800
+    out 'error out'@0 : Error (class=Digital, front-panel-uid=#100, block-diagram-uid=#101)
   block-diagram :
     front-panel::'error out' (constant=#103) = Error('code'=5)""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   front-panel :
-    pattern : 4800
     out 'error out'@0 : Error
   block-diagram :
     front-panel::'error out' = Error('code'=5)""",
@@ -713,23 +701,23 @@ Error Cluster From Error Code.vi""",
   (unnamed): Error = {'status': False, 'code': 5, 'source': ''}
 
 ## Operations""",
-        "json": '[]',
+        "json": "[]",
     },
     "error_local_variable": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   uses :
     subvi 'Step A.vi' (path="./Step A.vi")
-      in 'x'@0 : I32 required ; default ?
-      in 'error in'@1 : Error
-      out 'r'@2 : I32 ; default ?
-      out 'error out'@3 : Error
+      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   front-panel :
-    pattern : 4800
-    in 'x'#101@0 : I32 required ; default ?
-    in 'error in'#104@1 : Error
-    out 'result'#107@2 : I32 ; default ?
-    out 'error out'#110@3 : Error
-    out 'saved'#113 : Error
+    pattern 4800
+    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    out 'saved' : Error (class=Digital, front-panel-uid=#112, block-diagram-uid=#113)
   block-diagram :
     local-variable#115 : front-panel::'saved' :
       in 'saved' : Error = front-panel::'error in'
@@ -742,11 +730,10 @@ Error Cluster From Error Code.vi""",
       out 'error out' : Error
     front-panel::'result' = 'Step A.vi'#129::'r'
     front-panel::'error out' = 'Step A.vi'#129::'error out'""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   uses :
     subvi 'Step A.vi' (path="./Step A.vi")
   front-panel :
-    pattern : 4800
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
     out 'result'@2 : I32 ; default ?
@@ -791,19 +778,19 @@ Step A.vi(x, error in) -> r, error out""",
         "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"saved"}],"kind":"instance","name":"saved","occurrence":1,"qualified_name":"saved","uid":"115"},{"kind":"instance","name":"saved","occurrence":2,"outputs":[{"bare":"saved","node":"saved","occurrence":2,"terminal":"saved"}],"qualified_name":"saved","uid":"118"},{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"saved","node":"saved","occurrence":2,"terminal":"saved"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"129"}]',
     },
     "error_loop_tunnel": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   uses :
     subvi 'Step A.vi' (path="./Step A.vi")
-      in 'x'@0 : I32 required ; default ?
-      in 'error in'@1 : Error
-      out 'r'@2 : I32 ; default ?
-      out 'error out'@3 : Error
+      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   front-panel :
-    pattern : 4800
-    in 'x'#101@0 : I32 required ; default ?
-    in 'error in'#104@1 : Error
-    out 'result'#107@2 : I32 ; default ?
-    out 'error out'#110@3 : Error
+    pattern 4800
+    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram :
     for-loop#112 :
       in N : I32 (constant=#124) = 1
@@ -817,11 +804,10 @@ Step A.vi(x, error in) -> r, error out""",
       for-loop#112::out0 = 'Step A.vi'#134::'error out'
     front-panel::'result' = front-panel::'x'
     front-panel::'error out' = for-loop#112::out0""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   uses :
     subvi 'Step A.vi' (path="./Step A.vi")
   front-panel :
-    pattern : 4800
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
     out 'result'@2 : I32 ; default ?
@@ -874,19 +860,19 @@ For Loop
         "json": '[{"frames":[{"body":[{"inputs":[{"net":{"bare":"1","terminal":"1"},"terminal":"x"},{"net":{"bare":"for-loop#112.in0","terminal":"for-loop#112.in0"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"134"}],"label":"","passthrough":true,"value":""}],"kind":"scope","outputs":[{"kind":"tunnel","net":"for-loop#112.out0","value":{"bare":"error out","node":"Step A.vi","terminal":"error out"}}],"scope_kind":"for","terminals":[{"depth":1,"direction":"in","net":"for-loop#112.N","source":{"bare":"1","terminal":"1"},"type":"I32"},{"depth":1,"direction":"in","mode":"passthrough","net":"for-loop#112.in0","source":{"bare":"error in","terminal":"error in"},"type":"Error"},{"depth":1,"direction":"out","mode":"last_value","net":"for-loop#112.out0","type":"Error"}],"uid":"112"}]',
     },
     "error_shift_register": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   uses :
     subvi 'Step A.vi' (path="./Step A.vi")
-      in 'x'@0 : I32 required ; default ?
-      in 'error in'@1 : Error
-      out 'r'@2 : I32 ; default ?
-      out 'error out'@3 : Error
+      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   front-panel :
-    pattern : 4800
-    in 'x'#101@0 : I32 required ; default ?
-    in 'error in'#104@1 : Error
-    out 'result'#107@2 : I32 ; default ?
-    out 'error out'#110@3 : Error
+    pattern 4800
+    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram :
     for-loop#112 :
       in N : I32 (constant=#124) = 3
@@ -899,11 +885,10 @@ For Loop
       for-loop#112::shift0-next = 'Step A.vi'#134::'error out'
     front-panel::'result' = front-panel::'x'
     front-panel::'error out' = for-loop#112::shift0-out""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   uses :
     subvi 'Step A.vi' (path="./Step A.vi")
   front-panel :
-    pattern : 4800
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
     out 'result'@2 : I32 ; default ?
@@ -955,26 +940,26 @@ For Loop
         "json": '[{"frames":[{"body":[{"inputs":[{"net":{"bare":"1","terminal":"1"},"terminal":"x"},{"net":{"bare":"for-loop#112.shift0","terminal":"for-loop#112.shift0"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"134"}],"label":"","passthrough":true,"value":""}],"kind":"scope","outputs":[{"kind":"shift_register","net":"for-loop#112.shift0","next_value":{"bare":"error out","node":"Step A.vi","terminal":"error out"}}],"scope_kind":"for","terminals":[{"depth":1,"direction":"in","net":"for-loop#112.N","source":{"bare":"3","terminal":"3"},"type":"I32"},{"depth":1,"direction":"in","net":"for-loop#112.shift0","source":{"bare":"error in","terminal":"error in"},"type":"Error"}],"uid":"112"}]',
     },
     "forked_error": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   uses :
     subvi 'Step A.vi' (path="./Step A.vi")
-      in 'x'@0 : I32 required ; default ?
-      in 'error in'@1 : Error
-      out 'r'@2 : I32 ; default ?
-      out 'error out'@3 : Error
+      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
     subvi 'Step B.vi' (path="./Step B.vi")
-      in 'x'@0 : I32 required ; default ?
-      in 'error in'@1 : Error
-      out 'r'@2 : I32 ; default ?
-      out 'error out'@3 : Error
+      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   front-panel :
-    pattern : 4800
-    in 'x'#101@0 : I32 required ; default ?
-    in 'error in'#104@1 : Error
-    out 'result a'#107@2 : I32 ; default ?
-    out 'result b'#113@4 : I32 ; default ?
-    out 'error out a'#110@3 : Error
-    out 'error out b'#116@5 : Error
+    pattern 4800
+    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result a'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'result b'@4 : I32 (class=Digital, front-panel-uid=#112, block-diagram-uid=#113) ; default ?
+    out 'error out a'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    out 'error out b'@5 : Error (class=Digital, front-panel-uid=#115, block-diagram-uid=#116)
   block-diagram :
     subvi 'Step A.vi'#126 :
       in 'x' : I32 = front-panel::'x'
@@ -990,12 +975,11 @@ For Loop
     front-panel::'result b' = 'Step B.vi'#135::'r'
     front-panel::'error out a' = 'Step A.vi'#126::'error out'
     front-panel::'error out b' = 'Step B.vi'#135::'error out'""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   uses :
     subvi 'Step A.vi' (path="./Step A.vi")
     subvi 'Step B.vi' (path="./Step B.vi")
   front-panel :
-    pattern : 4800
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
     out 'result a'@2 : I32 ; default ?
@@ -1044,19 +1028,19 @@ Step B.vi(x, error in) -> r, error out""",
         "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"126"},{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step B.vi","outputs":[{"bare":"r","node":"Step B.vi","terminal":"r"},{"bare":"error out","node":"Step B.vi","terminal":"error out"}],"qualified_name":"Step B.vi","uid":"135"}]',
     },
     "loop_stops_on_error": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   uses :
     subvi 'Step A.vi' (path="./Step A.vi")
-      in 'x'@0 : I32 required ; default ?
-      in 'error in'@1 : Error
-      out 'r'@2 : I32 ; default ?
-      out 'error out'@3 : Error
+      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   front-panel :
-    pattern : 4800
-    in 'x'#101@0 : I32 required ; default ?
-    in 'error in'#104@1 : Error
-    out 'result'#107@2 : I32 ; default ?
-    out 'error out'#110@3 : Error
+    pattern 4800
+    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram :
     while-loop#112 (stop=if-true) :
       in condition : Error
@@ -1070,11 +1054,10 @@ Step B.vi(x, error in) -> r, error out""",
       while-loop#112::out0 = 'Step A.vi'#128::'error out'
     front-panel::'result' = front-panel::'x'
     front-panel::'error out' = while-loop#112::out0""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   uses :
     subvi 'Step A.vi' (path="./Step A.vi")
   front-panel :
-    pattern : 4800
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
     out 'result'@2 : I32 ; default ?
@@ -1122,29 +1105,29 @@ While Loop
         "json": '[{"condition":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"frames":[{"body":[{"inputs":[{"net":{"bare":"1","terminal":"1"},"terminal":"x"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"128"}],"label":"","passthrough":true,"value":""}],"kind":"scope","outputs":[{"kind":"tunnel","net":"while-loop#112.out0","value":{"bare":"error out","node":"Step A.vi","terminal":"error out"}}],"scope_kind":"while","settings":{"stop":"if-true"},"terminals":[{"depth":1,"direction":"in","net":"while-loop#112.condition","type":"Error"},{"depth":1,"direction":"out","mode":"last_value","net":"while-loop#112.out0","type":"Error"}],"uid":"112"}]',
     },
     "merge_errors": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   uses :
     subvi 'Step A.vi' (path="./Step A.vi")
-      in 'x'@0 : I32 required ; default ?
-      in 'error in'@1 : Error
-      out 'r'@2 : I32 ; default ?
-      out 'error out'@3 : Error
+      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
     subvi 'Step B.vi' (path="./Step B.vi")
-      in 'x'@0 : I32 required ; default ?
-      in 'error in'@1 : Error
-      out 'r'@2 : I32 ; default ?
-      out 'error out'@3 : Error
+      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
     subvi 'Step C.vi' (path="./Step C.vi")
-      in 'x'@0 : I32 required ; default ?
-      in 'error in'@1 : Error
-      out 'r'@2 : I32 ; default ?
-      out 'error out'@3 : Error
+      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   front-panel :
-    pattern : 4800
-    in 'x'#101@0 : I32 required ; default ?
-    in 'error in'#104@1 : Error
-    out 'result'#107@2 : I32 ; default ?
-    out 'error out'#110@3 : Error
+    pattern 4800
+    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram :
     subvi 'Step A.vi'#120 :
       in 'x' : I32 = front-panel::'x'
@@ -1167,13 +1150,12 @@ While Loop
       out 'error out' : Error
     front-panel::'result' = 'Step C.vi'#138::'r'
     front-panel::'error out' = 'Step C.vi'#138::'error out'""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   uses :
     subvi 'Step A.vi' (path="./Step A.vi")
     subvi 'Step B.vi' (path="./Step B.vi")
     subvi 'Step C.vi' (path="./Step C.vi")
   front-panel :
-    pattern : 4800
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
     out 'result'@2 : I32 ; default ?
@@ -1228,13 +1210,13 @@ Step C.vi(x, error in) -> r, error out""",
         "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"},{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step B.vi","outputs":[{"bare":"r","node":"Step B.vi","terminal":"r"},{"bare":"error out","node":"Step B.vi","terminal":"error out"}],"qualified_name":"Step B.vi","uid":"129"},{"inputs":[{"net":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"terminal":"error in"},{"net":{"bare":"error out","node":"Step B.vi","terminal":"error out"},"terminal":"error in"}],"kind":"instance","name":"Merge Errors","outputs":[{"bare":"error out","node":"Merge Errors","terminal":"error out"}],"qualified_name":"Merge Errors","settings":{"primitive-id":2147},"uid":"139"},{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error out","node":"Merge Errors","terminal":"error out"},"terminal":"error in"}],"kind":"instance","name":"Step C.vi","outputs":[{"bare":"r","node":"Step C.vi","terminal":"r"},{"bare":"error out","node":"Step C.vi","terminal":"error out"}],"qualified_name":"Step C.vi","uid":"138"}]',
     },
     "native_failure": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   front-panel :
-    pattern : 4800
-    in 'path'#101@0 : Path required ; default ?
-    in 'error in'#104@1 : Error
-    out 'refnum'#107@2 : ByteStreamFileRefnum
-    out 'error out'#110@3 : Error
+    pattern 4800
+    in 'path'@0 : Path required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'refnum'@2 : ByteStreamFileRefnum (class=Digital, front-panel-uid=#106, block-diagram-uid=#107)
+    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram :
     function 'Open/Create/Replace File'#122 (primitive-id=8050) :
       out 'error out' : Error
@@ -1244,9 +1226,8 @@ Step C.vi(x, error in) -> r, error out""",
       in 'file path (use dialog)'@11 : Path = front-panel::'path'
     front-panel::'refnum' = 'Open/Create/Replace File'#122::'refnum out'@3
     front-panel::'error out' = 'Open/Create/Replace File'#122::'error out'""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   front-panel :
-    pattern : 4800
     in 'path'@0 : Path required ; default ?
     in 'error in'@1 : Error
     out 'refnum'@2 : ByteStreamFileRefnum
@@ -1280,15 +1261,15 @@ Open/Create/Replace File [prim 8050]""",
         "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"},{"net":{"bare":"path","terminal":"path"},"terminal":"file path (use dialog)"}],"kind":"instance","name":"Open/Create/Replace File","outputs":[{"bare":"error out","node":"Open/Create/Replace File","terminal":"error out"},{"bare":"cancelled","node":"Open/Create/Replace File","terminal":"cancelled"},{"bare":"refnum out","node":"Open/Create/Replace File","terminal":"refnum out"}],"qualified_name":"Open/Create/Replace File","settings":{"primitive-id":8050},"uid":"122"}]',
     },
     "simple_error_handler": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   uses :
     subvi 'Simple Error Handler.vi' (path="<vilib>/Utility/error.llb/Simple Error Handler.vi", missing=True)
   front-panel :
-    pattern : 4800
-    in 'error in'#101@0 : Error
-    out 'failed'#104@1 : Boolean (mechanical-action=?) ; default ?
-    out 'code'#107@2 : I32 ; default ?
-    out 'error out'#110@3 : Error
+    pattern 4800
+    in 'error in'@0 : Error (class=Digital, front-panel-uid=#100, block-diagram-uid=#101)
+    out 'failed'@1 : Boolean (class=Digital, mechanical-action=?, front-panel-uid=#103, block-diagram-uid=#104) ; default ?
+    out 'code'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram :
     subvi 'Simple Error Handler.vi'#130 :
       out 'error?' : Boolean
@@ -1303,11 +1284,10 @@ Open/Create/Replace File [prim 8050]""",
     front-panel::'failed' = 'Simple Error Handler.vi'#130::'error?'
     front-panel::'code' = 'Simple Error Handler.vi'#130::'code out'
     front-panel::'error out' = 'Simple Error Handler.vi'#130::'error out'""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   uses :
     subvi 'Simple Error Handler.vi' (path="<vilib>/Utility/error.llb/Simple Error Handler.vi")
   front-panel :
-    pattern : 4800
     in 'error in'@0 : Error
     out 'failed'@1 : Boolean (mechanical-action=?) ; default ?
     out 'code'@2 : I32 ; default ?
@@ -1349,11 +1329,11 @@ Simple Error Handler.vi""",
         "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in (no error)"}],"kind":"instance","name":"Simple Error Handler.vi","outputs":[{"bare":"error?","node":"Simple Error Handler.vi","terminal":"error?"},{"bare":"code out","node":"Simple Error Handler.vi","terminal":"code out"},{"bare":"source out","node":"Simple Error Handler.vi","terminal":"source out"},{"bare":"error out","node":"Simple Error Handler.vi","terminal":"error out"},{"bare":"message","node":"Simple Error Handler.vi","terminal":"message"}],"qualified_name":"Simple Error Handler.vi","uid":"130"}]',
     },
     "status_selects_case": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   front-panel :
-    pattern : 4800
-    in 'error in'#101@0 : Error
-    out 'result'#104@1 : I32 ; default ?
+    pattern 4800
+    in 'error in'@0 : Error (class=Digital, front-panel-uid=#100, block-diagram-uid=#101)
+    out 'result'@1 : I32 (class=Digital, front-panel-uid=#103, block-diagram-uid=#104) ; default ?
   block-diagram :
     function 'Bundle/Unbundle By Name'#106 :
       in 'input cluster' : Error = front-panel::'error in'
@@ -1366,9 +1346,8 @@ Simple Error Handler.vi""",
       case True :
         case-structure#111::out0 (constant=#126) = 100
     front-panel::'result' = case-structure#111::out0""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   front-panel :
-    pattern : 4800
     in 'error in'@0 : Error
     out 'result'@1 : I32 ; default ?
   block-diagram :
@@ -1409,19 +1388,19 @@ Case Structure (2 frames)
         "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"input cluster"}],"kind":"instance","name":"Bundle/Unbundle By Name","outputs":[{"bare":"status","node":"Bundle/Unbundle By Name","terminal":"status"}],"qualified_name":"Bundle/Unbundle By Name","uid":"106"},{"frames":[{"label":"False","passthrough":true,"value":"False"},{"label":"True","passthrough":true,"value":"True"}],"kind":"scope","outputs":[{"cases":[{"frame":"False","source":{"bare":"1","terminal":"1"}},{"frame":"True","source":{"bare":"100","terminal":"100"}}],"kind":"tunnel","net":"case-structure#111.out0","selector":{"bare":"status","node":"Bundle/Unbundle By Name","terminal":"status"}}],"scope_kind":"case","terminals":[{"depth":1,"direction":"in","net":"case-structure#111.selector","source":{"bare":"status","node":"Bundle/Unbundle By Name","terminal":"status"},"type":"TF"},{"depth":1,"direction":"out","net":"case-structure#111.out0","type":"I32"}],"uid":"111"}]',
     },
     "subvi_call": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   uses :
     subvi 'Step A.vi' (path="./Step A.vi")
-      in 'x'@0 : I32 required ; default ?
-      in 'error in'@1 : Error
-      out 'r'@2 : I32 ; default ?
-      out 'error out'@3 : Error
+      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   front-panel :
-    pattern : 4800
-    in 'x'#101@0 : I32 required ; default ?
-    in 'error in'#104@1 : Error
-    out 'result'#107@2 : I32 ; default ?
-    out 'error out'#110@3 : Error
+    pattern 4800
+    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram :
     subvi 'Step A.vi'#120 :
       in 'x' : I32 = front-panel::'x'
@@ -1430,11 +1409,10 @@ Case Structure (2 frames)
       out 'error out' : Error
     front-panel::'result' = 'Step A.vi'#120::'r'
     front-panel::'error out' = 'Step A.vi'#120::'error out'""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   uses :
     subvi 'Step A.vi' (path="./Step A.vi")
   front-panel :
-    pattern : 4800
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
     out 'result'@2 : I32 ; default ?
@@ -1470,24 +1448,24 @@ Step A.vi(x, error in) -> r, error out""",
         "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"}]',
     },
     "subvi_chain": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   uses :
     subvi 'Step A.vi' (path="./Step A.vi")
-      in 'x'@0 : I32 required ; default ?
-      in 'error in'@1 : Error
-      out 'r'@2 : I32 ; default ?
-      out 'error out'@3 : Error
+      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
     subvi 'Step B.vi' (path="./Step B.vi")
-      in 'x'@0 : I32 required ; default ?
-      in 'error in'@1 : Error
-      out 'r'@2 : I32 ; default ?
-      out 'error out'@3 : Error
+      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   front-panel :
-    pattern : 4800
-    in 'x'#101@0 : I32 required ; default ?
-    in 'error in'#104@1 : Error
-    out 'result'#107@2 : I32 ; default ?
-    out 'error out'#110@3 : Error
+    pattern 4800
+    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram :
     subvi 'Step A.vi'#120 :
       in 'x' : I32 = front-panel::'x'
@@ -1501,12 +1479,11 @@ Step A.vi(x, error in) -> r, error out""",
       out 'error out' : Error
     front-panel::'result' = 'Step B.vi'#129::'r'
     front-panel::'error out' = 'Step B.vi'#129::'error out'""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   uses :
     subvi 'Step A.vi' (path="./Step A.vi")
     subvi 'Step B.vi' (path="./Step B.vi")
   front-panel :
-    pattern : 4800
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
     out 'result'@2 : I32 ; default ?
@@ -1549,12 +1526,12 @@ Step B.vi(x, error in) -> r, error out""",
         "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"},{"inputs":[{"net":{"bare":"r","node":"Step A.vi","terminal":"r"},"terminal":"x"},{"net":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"terminal":"error in"}],"kind":"instance","name":"Step B.vi","outputs":[{"bare":"r","node":"Step B.vi","terminal":"r"},{"bare":"error out","node":"Step B.vi","terminal":"error out"}],"qualified_name":"Step B.vi","uid":"129"}]',
     },
     "unbundle_error": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   front-panel :
-    pattern : 4800
-    in 'error in'#101@0 : Error
-    out 'failed'#104@1 : Boolean (mechanical-action=?) ; default ?
-    out 'code'#107@2 : I32 ; default ?
+    pattern 4800
+    in 'error in'@0 : Error (class=Digital, front-panel-uid=#100, block-diagram-uid=#101)
+    out 'failed'@1 : Boolean (class=Digital, mechanical-action=?, front-panel-uid=#103, block-diagram-uid=#104) ; default ?
+    out 'code'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
   block-diagram :
     function 'Bundle/Unbundle By Name'#109 :
       in 'input cluster' : Error = front-panel::'error in'
@@ -1562,9 +1539,8 @@ Step B.vi(x, error in) -> r, error out""",
       out 'code'@2 : I32
     front-panel::'failed' = 'Bundle/Unbundle By Name'#109::'status'@1
     front-panel::'code' = 'Bundle/Unbundle By Name'#109::'code'@2""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   front-panel :
-    pattern : 4800
     in 'error in'@0 : Error
     out 'failed'@1 : Boolean (mechanical-action=?) ; default ?
     out 'code'@2 : I32 ; default ?
@@ -1594,24 +1570,24 @@ Bundle/Unbundle By Name""",
         "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"input cluster"}],"kind":"instance","name":"Bundle/Unbundle By Name","outputs":[{"bare":"status","node":"Bundle/Unbundle By Name","terminal":"status"},{"bare":"code","node":"Bundle/Unbundle By Name","terminal":"code"}],"qualified_name":"Bundle/Unbundle By Name","uid":"109"}]',
     },
     "unwired_error_in": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   uses :
     subvi 'Step A.vi' (path="./Step A.vi")
-      in 'x'@0 : I32 required ; default ?
-      in 'error in'@1 : Error
-      out 'r'@2 : I32 ; default ?
-      out 'error out'@3 : Error
+      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
     subvi 'Step B.vi' (path="./Step B.vi")
-      in 'x'@0 : I32 required ; default ?
-      in 'error in'@1 : Error
-      out 'r'@2 : I32 ; default ?
-      out 'error out'@3 : Error
+      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   front-panel :
-    pattern : 4800
-    in 'x'#101@0 : I32 required ; default ?
-    in 'error in'#104@1 : Error
-    out 'result'#107@2 : I32 ; default ?
-    out 'error out'#110@3 : Error
+    pattern 4800
+    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram :
     subvi 'Step A.vi'#120 :
       in 'x' : I32 = front-panel::'x'
@@ -1625,12 +1601,11 @@ Bundle/Unbundle By Name""",
       out 'error out' : Error
     front-panel::'result' = 'Step B.vi'#129::'r'
     front-panel::'error out' = 'Step B.vi'#129::'error out'""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   uses :
     subvi 'Step A.vi' (path="./Step A.vi")
     subvi 'Step B.vi' (path="./Step B.vi")
   front-panel :
-    pattern : 4800
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
     out 'result'@2 : I32 ; default ?
@@ -1673,22 +1648,21 @@ Step B.vi(x, error in) -> r, error out""",
         "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"},{"inputs":[{"net":{"bare":"r","node":"Step A.vi","terminal":"r"},"terminal":"x"}],"kind":"instance","name":"Step B.vi","outputs":[{"bare":"r","node":"Step B.vi","terminal":"r"},{"bare":"error out","node":"Step B.vi","terminal":"error out"}],"qualified_name":"Step B.vi","uid":"129"}]',
     },
     "vi_error_in_required": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   front-panel :
-    pattern : 4800
-    in 'x'#101@0 : I32 required ; default ?
-    in 'error in'#104@1 : Error required
-    out 'result'#107@2 : I32 ; default ?
-    out 'error out'#110@3 : Error
+    pattern 4800
+    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error required (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram :
     function 'Increment'#116 (primitive-id=1057) :
       out 'x+1' : I32
       in 'x' : I32 = front-panel::'x'
     front-panel::'result' = 'Increment'#116::'x+1'
     front-panel::'error out' = front-panel::'error in'""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   front-panel :
-    pattern : 4800
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error required
     out 'result'@2 : I32 ; default ?
@@ -1719,22 +1693,21 @@ Increment [prim 1057]""",
         "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"}],"kind":"instance","name":"Increment","outputs":[{"bare":"x+1","node":"Increment","terminal":"x+1"}],"qualified_name":"Increment","settings":{"primitive-id":1057},"uid":"116"}]',
     },
     "vi_error_terminals": {
-        "lvnet": r"""vi Err.vi :
+        "lvnet": r"""vi 'Err.vi' :
   front-panel :
-    pattern : 4800
-    in 'x'#101@0 : I32 required ; default ?
-    in 'error in'#104@1 : Error
-    out 'result'#107@2 : I32 ; default ?
-    out 'error out'#110@3 : Error
+    pattern 4800
+    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram :
     function 'Increment'#116 (primitive-id=1057) :
       out 'x+1' : I32
       in 'x' : I32 = front-panel::'x'
     front-panel::'result' = 'Increment'#116::'x+1'
     front-panel::'error out' = front-panel::'error in'""",
-        "terse": r"""vi Err.vi :
+        "terse": r"""vi 'Err.vi' :
   front-panel :
-    pattern : 4800
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
     out 'result'@2 : I32 ; default ?

@@ -558,7 +558,7 @@ def test_lvnet_and_describe_list_each_callee_with_its_own_path(tree: _Tree) -> N
             build_netlist_from_graph(graph, key), display_name=caller, verbose=True
         )
         assert text.splitlines()[:5] == [
-            f"vi {caller} :",
+            f"vi '{caller}' :",
             "  uses :",
             f"    subvi '{owner}.lvclass:skip.vi' (path=\"./{owner}/skip.vi\")",
             "  block-diagram :",
@@ -574,7 +574,7 @@ def test_the_unique_name_call_reads_the_same_in_every_view(tree: _Tree) -> None:
         build_netlist_from_graph(graph, key), display_name="caller_unique", verbose=True
     )
     assert text.splitlines()[:5] == [
-        "vi caller_unique :",
+        "vi 'caller_unique' :",
         "  uses :",
         "    subvi 'unique.vi' (path=\"./Util/unique.vi\")",
         "  block-diagram :",

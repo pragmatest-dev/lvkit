@@ -52,13 +52,11 @@ def test_a_ring_with_its_own_values_names_the_selected_item(tmp_path: Path) -> N
     views = _views(tmp_path, ring_constant(701, 2, _ITEMS, [2, 3, 4]))
     assert views.diagram.splitlines()[2] == (
         "      in 'x' : I32 "
-        '(constant=#701, constant-type='
-        'Ring{I32, \'verify\'=2, \'commit\'=3, \'reserve\'=4}) '
+        "(constant=#701, constant-type="
+        "Ring{I32, 'verify'=2, 'commit'=3, 'reserve'=4}) "
         "= 2 'verify'"
     )
-    assert (
-        "ring{verify = 2, commit = 3, reserve = 4} = 2 (verify)" in views.describe
-    )
+    assert "ring{verify = 2, commit = 3, reserve = 4} = 2 (verify)" in views.describe
     _round_trips(views)
 
 
@@ -68,7 +66,7 @@ def test_a_ring_numbered_from_zero_lists_names_and_still_names_the_item(
     views = _views(tmp_path, ring_constant(701, 1, ["a", "b", "c"]))
     assert views.diagram.splitlines()[2] == (
         "      in 'x' : I32 "
-        '(constant=#701, constant-type=Ring{I32, \'a\'=0, \'b\'=1, \'c\'=2}) '
+        "(constant=#701, constant-type=Ring{I32, 'a'=0, 'b'=1, 'c'=2}) "
         "= 1 'b'"
     )
     assert "ring{a, b, c} = 1 (b)" in views.describe
@@ -79,8 +77,8 @@ def test_a_value_that_is_no_item_has_no_name(tmp_path: Path) -> None:
     views = _views(tmp_path, ring_constant(701, 9, _ITEMS, [2, 3, 4]))
     assert views.diagram.splitlines()[2] == (
         "      in 'x' : I32 "
-        '(constant=#701, constant-type='
-        'Ring{I32, \'verify\'=2, \'commit\'=3, \'reserve\'=4}) '
+        "(constant=#701, constant-type="
+        "Ring{I32, 'verify'=2, 'commit'=3, 'reserve'=4}) "
         "= 9"
     )
     assert "= 9\n" in views.describe
@@ -91,7 +89,7 @@ def test_an_item_that_needs_quotes_is_quoted(tmp_path: Path) -> None:
     views = _views(tmp_path, ring_constant(701, 7, ["a, b", "c = d"], [7, 8]))
     assert views.diagram.splitlines()[2] == (
         "      in 'x' : I32 "
-        '(constant=#701, constant-type=Ring{I32, \'a, b\'=7, \'c = d\'=8}) '
+        "(constant=#701, constant-type=Ring{I32, 'a, b'=7, 'c = d'=8}) "
         "= 7 'a, b'"
     )
     _round_trips(views)
@@ -104,13 +102,11 @@ def test_a_source_of_number_and_item_reads_as_a_literal() -> None:
 
 
 def test_a_control_named_like_a_number_and_item_is_quoted() -> None:
-    assert lvnet_control_name_token("2 'verify'") == '"2 \'verify\'"'
+    assert lvnet_control_name_token("2 'verify'") == "\"2 'verify'\""
     assert lvnet_control_name_token("verify") == "verify"
 
 
-def _ring_control(
-    tmp_path: Path, default: int, items: list[str] = _ITEMS
-) -> Views:
+def _ring_control(tmp_path: Path, default: int, items: list[str] = _ITEMS) -> Views:
     """A Ring control ``mode`` on the connector pane, read by an Increment."""
     (tmp_path / "T_FPHb.xml").write_text(
         front_panel_xml(
@@ -127,8 +123,9 @@ def _ring_control(
 def test_a_ring_control_default_names_its_item(tmp_path: Path) -> None:
     views = _ring_control(tmp_path, 3)
     assert (
-        "    in 'mode'#5020@0 : Ring{I32, 'verify'=2, 'commit'=3, 'reserve'=4}"
-        " ? ; default 3 'commit'\n"
+        "    in 'mode'@0 : Ring{I32, 'verify'=2, 'commit'=3, 'reserve'=4}"
+        " ? (class=Ring, front-panel-uid=#20, block-diagram-uid=#5020)"
+        " ; default 3 'commit'\n"
     ) in views.lvnet
     assert "= 3 (commit)" in views.describe
     _round_trips(views)
@@ -136,8 +133,8 @@ def test_a_ring_control_default_names_its_item(tmp_path: Path) -> None:
 
 def test_a_ring_control_default_that_is_no_item_has_no_name(tmp_path: Path) -> None:
     views = _ring_control(tmp_path, 9)
-    assert " ? ; default 9\n" in views.lvnet
-    assert "= 9 (" not in views.describe and "= \"9\"" not in views.describe
+    assert ") ; default 9\n" in views.lvnet
+    assert "= 9 (" not in views.describe and '= "9"' not in views.describe
     _round_trips(views)
 
 
@@ -146,8 +143,9 @@ def test_ring_items_with_decimal_commas_read_back(tmp_path: Path) -> None:
     items are separated by ``, `` and the default keeps its item's name."""
     views = _ring_control(tmp_path, 3, ["0,625", "1,25", "2,5"])
     assert (
-        "    in 'mode'#5020@0 : Ring{I32, '0,625'=2, '1,25'=3, '2,5'=4}"
-        " ? ; default 3 '1,25'\n"
+        "    in 'mode'@0 : Ring{I32, '0,625'=2, '1,25'=3, '2,5'=4}"
+        " ? (class=Ring, front-panel-uid=#20, block-diagram-uid=#5020)"
+        " ; default 3 '1,25'\n"
     ) in views.lvnet
     _round_trips(views)
 
@@ -155,6 +153,7 @@ def test_ring_items_with_decimal_commas_read_back(tmp_path: Path) -> None:
 def test_a_ring_item_with_two_spaces_keeps_them(tmp_path: Path) -> None:
     """#239: ``1  kS/s`` (two spaces) is quoted and reads back with both."""
     views = _ring_control(tmp_path, 3, ["2 kS/s", "1  kS/s", "500 S/s"])
-    expected = "Ring{I32, '2 kS/s'=2, '1  kS/s'=3, '500 S/s'=4} ? ; default 3 '1  kS/s'"
+    expected = "Ring{I32, '2 kS/s'=2, '1  kS/s'=3, '500 S/s'=4} ? (class=Ring"
     assert expected in views.lvnet
+    assert ") ; default 3 '1  kS/s'" in views.lvnet
     _round_trips(views)

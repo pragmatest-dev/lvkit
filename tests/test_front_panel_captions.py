@@ -123,15 +123,13 @@ def test_lvnet_clause_order_and_hidden_marker() -> None:
     text = render_lvnet(
         _module("Last Run:", visible=True), display_name="S.vi", verbose=True
     )
-    assert (
-        "in 'txt'@3 : String ? (caption=\"Last Run:\") ; default \"fallback\"" in text
-    )
+    assert 'in \'txt\'@3 : String ? (caption="Last Run:") ; default "fallback"' in text
     hidden = render_lvnet(
         _module("Last Run:", visible=False), display_name="S.vi", verbose=True
     )
     assert (
         "in 'txt'@3 : String ? (caption=\"Last Run:\", caption-visible=False) "
-        "; default \"fallback\"" in hidden
+        '; default "fallback"' in hidden
     )
 
 
@@ -139,11 +137,11 @@ def test_unset_caption_emits_nothing_and_terse_writes_captions_like_verbose() ->
     assert "caption" not in render_lvnet(
         _module(None, visible=False), display_name="S.vi", verbose=True
     )
-    assert render_lvnet(
-        _module("Last Run:", visible=True), display_name="S.vi"
-    ) == render_lvnet(
+    terse = render_lvnet(_module("Last Run:", visible=True), display_name="S.vi")
+    verbose = render_lvnet(
         _module("Last Run:", visible=True), display_name="S.vi", verbose=True
     )
+    assert terse == verbose.replace("    pattern 4815\n", "")
 
 
 def test_json_carries_caption_and_visibility_on_every_entry() -> None:
@@ -164,9 +162,7 @@ def test_json_carries_caption_and_visibility_on_every_entry() -> None:
 def _load_main_ui():
     if not _MAIN_UI.exists():
         pytest.skip(f"sample corpus VI not present: {_MAIN_UI}")
-    return load_vi_by_path(
-        _MAIN_UI, LoadMode.MINIMAL, layout=False
-    )
+    return load_vi_by_path(_MAIN_UI, LoadMode.MINIMAL, layout=False)
 
 
 @pytest.mark.needs_samples
@@ -218,7 +214,8 @@ def test_describe_shows_only_a_visible_caption_that_differs_from_the_label() -> 
     "vi",
     [
         pytest.param(
-            _SAMPLES / "measurement-plugin-labview/Source/Generator"
+            _SAMPLES
+            / "measurement-plugin-labview/Source/Generator"
             / "Create Measurement Client.vi",
             id="Create_Measurement_Client",
         ),
@@ -233,9 +230,7 @@ def test_describe_shows_only_a_visible_caption_that_differs_from_the_label() -> 
 def test_multi_line_corpus_captions_round_trip(vi: Path) -> None:
     if not vi.exists():
         pytest.skip(f"sample corpus VI not present: {vi}")
-    graph, key = load_vi_by_path(
-        vi, LoadMode.MINIMAL, layout=False
-    )
+    graph, key = load_vi_by_path(vi, LoadMode.MINIMAL, layout=False)
     module = build_netlist_from_graph(graph, key)
     captions = [
         t.caption

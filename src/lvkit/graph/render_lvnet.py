@@ -30,19 +30,16 @@ from .lvnet_drives import (
     terminal_type,
 )
 from .lvnet_event_write import events_header, registration_rows_of
-from .lvnet_front_panel_line import dependency_line_text, front_panel_line_text
+from .lvnet_front_panel_section import front_panel_section_lines
 from .lvnet_grammar import (
     _BLOCK_DIAGRAM_HEADER_LINE,
-    _FRONT_PANEL_HEADER_LINE,
     _LVNET_ANNOTATION_SEP,
     _LVNET_BLOCK_OPEN,
     _LVNET_DEFAULT_CONSTRUCTOR_SUFFIX,
     _LVNET_DEFAULT_KEYWORD,
-    _LVNET_DEP_INTERFACE_INDENT,
     _LVNET_DRIVER_OP,
     _LVNET_INDENT,
     _LVNET_INSTANCE_KEYWORDS,
-    _LVNET_PATTERN_KEYWORD,
     _LVNET_REFERENCE_VALUE,
     _LVNET_REQUIRED_KEYWORD,
     _LVNET_SETTINGS_ONLY_KINDS,
@@ -50,8 +47,6 @@ from .lvnet_grammar import (
     _LVNET_TERMINAL_SEP,
     _LVNET_TYPE_SEP,
     _LVNET_UNWIRED_KEYWORD,
-    _USES_HEADER_LINE,
-    lvnet_type_specialization_line,
 )
 from .lvnet_handles import (
     constant_handle_text,
@@ -92,13 +87,13 @@ from .lvnet_terminal_line import (
     terminal_token,
 )
 from .lvnet_type_write import definition_text, type_text
-from .lvnet_uses_entry import uses_entry_text
+from .lvnet_uses_block import render_lvnet_uses
 from .lvnet_value_write import value_text
+from .lvnet_vi_header import description_line_text, vi_header_text
 from .lvnet_wire_description import expand_wire_descriptions, tag_source
 from .netlist_models import (
     BorderNodeSettings,
     BoundaryOutput,
-    ConnectorPaneTerminal,
     ConstantRef,
     ConstantSettings,
     ControlRef,
@@ -110,7 +105,6 @@ from .netlist_models import (
     MuMerge,
     NetlistConstant,
     NetlistControlRead,
-    NetlistDependency,
     NetlistFeedback,
     NetlistIndicatorDrive,
     NetlistInstance,
@@ -912,80 +906,6 @@ def _render_lvnet_items(
                 lines.append(f"{indent}{handle} : {control}")
 
 
-def _render_lvnet_front_panel(
-    module: NetlistModule, lines: list[str], *, verbose: bool
-) -> None:
-    """Render the ``front-panel :`` section: the VI's wiring ``pattern :`` (§2's
-    ``ConnectorPane.pattern_id``, the conId, left out when unknown) and one line per
-    control and indicator (§3, ``front_panel_line_text``): the connector-pane inputs,
-    then its outputs, then every control and indicator that is not on the pane
-    (``ConnectorPaneTerminal.index is None``). Omitted entirely (no header, no
-    lines) when there is nothing to show -- same convention as ``uses :``/``types :``.
-    """
-    panes = module.connector_pane.terminals
-    pattern_id = module.connector_pane.pattern_id
-    if pattern_id is None and not panes:
-        return
-    shared = _shared_labels(module)
-    lines.append(_FRONT_PANEL_HEADER_LINE)
-    content_indent = _LVNET_INDENT * 2
-    if pattern_id is not None:
-        lines.append(
-            f"{content_indent}{_LVNET_PATTERN_KEYWORD}{_LVNET_TYPE_SEP}{pattern_id}"
-        )
-    for pane in panes:
-        uid = pane.terminal_uid if verbose or pane.name in shared else None
-        lines.append(f"{content_indent}{front_panel_line_text(pane, uid)}")
-
-
-def _render_lvnet_dependency_interface(
-    interface: list[ConnectorPaneTerminal], lines: list[str]
-) -> None:
-    """Render a ``subvi`` dependency's inline connector-pane interface (lvnet §7a,
-    verbose-only): one terminal line per pane terminal (``dependency_line_text``,
-    the front-panel line without its settings), indented under the
-    dependency's ``uses :`` entry. It is the dependency's signature, so no line
-    has a source: a call site's own wiring is under its ``subvi`` node in the body.
-    """
-    lines.extend(
-        f"{_LVNET_DEP_INTERFACE_INDENT}{dependency_line_text(t)}" for t in interface
-    )
-
-
-def render_lvnet_uses(
-    dependencies: list[NetlistDependency], lines: list[str], *, verbose: bool
-) -> None:
-    """Render the lvnet ``uses :`` dependency manifest (§7a,
-    ``docs/_internal/design/netlist-language.md``): a plain reference list of
-    every external file this document directly depends on, in both modes. Appends
-    to ``lines`` after the header; nothing is appended (no empty ``uses :``) when
-    there are no dependencies.
-
-    Each entry is ``uses_entry_text``: the stored path in both modes, ``missing``
-    and ``found`` in verbose. ``verbose`` also writes each ``subvi`` entry's own
-    connector-pane interface (``_render_lvnet_dependency_interface``) indented right
-    under its line.
-    """
-    if not verbose:
-        # Terse shows no connector pane, so the copies of one file read alike.
-        first: dict[tuple[object, ...], NetlistDependency] = {}
-        for d in dependencies:
-            first.setdefault((d.kind, d.qualified, d.path, d.unreadable), d)
-        dependencies = list(first.values())
-    if not dependencies:
-        return
-    lines.append(_USES_HEADER_LINE)
-    for dep in dependencies:
-        lines.append(f"    {uses_entry_text(dep, verbose=verbose)}")
-        if verbose and dep.unreadable is None:
-            _render_lvnet_dependency_interface(dep.interface, lines)
-            lines.extend(
-                f"{_LVNET_DEP_INTERFACE_INDENT}"
-                f"{lvnet_type_specialization_line(s.frame, s.uid)}"
-                for s in dep.type_specializations
-            )
-
-
 def render_lvnet(
     module: NetlistModule,
     *,
@@ -1029,9 +949,13 @@ def render_lvnet(
     """
     handles = replace(_assign_lvnet_handles(module), show_ids=verbose)
     header_name = display_name if display_name is not None else module.vi_name
-    lines: list[str] = [f"vi {header_name}{_LVNET_BLOCK_OPEN}"]
+    lines: list[str] = [vi_header_text(header_name, module.language, verbose=verbose)]
+    if module.description is not None:
+        lines.append(description_line_text(module.description))
     render_lvnet_uses(module.dependencies, lines, verbose=verbose)
-    _render_lvnet_front_panel(module, lines, verbose=verbose)
+    lines.extend(
+        front_panel_section_lines(module, _shared_labels(module), verbose=verbose)
+    )
 
     lines.append(_BLOCK_DIAGRAM_HEADER_LINE)
     body_indent = _LVNET_INDENT * 2

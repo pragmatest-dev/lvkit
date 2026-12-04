@@ -1129,11 +1129,11 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         properties=_PROPS,
         health=_HEALTH,
         connector_pattern_id=carried("ConnectorPane.pattern_id", f"{_BUILD}:2796"),
-        description=known_loss(
-            "graph/queries.py:1492",
-            "NetlistModule has no description (spec §11.2 writes the VI "
-            "description line)",
-            "Descriptions",
+        description=carried("NetlistModule.description", f"{_BUILD}:2823"),
+        language=carried("NetlistModule.language", f"{_BUILD}:2822"),
+        panes=carried("NetlistModule.panes", f"{_BUILD}:2824"),
+        front_panel_labels=carried(
+            "NetlistModule.front_panel_labels", f"{_BUILD}:2825"
         ),
     ),
     **_rows(
@@ -1332,9 +1332,18 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
     ),
     **_rows(
         gm.VIMetadata,
-        description=known_loss(
-            "graph/queries.py:1492", "see VIContext.description", "Descriptions"
-        ),
+        description=carried("NetlistModule.description", f"{_BUILD}:2823"),
+        language=carried("NetlistModule.language", f"{_BUILD}:2822"),
+    ),
+    **_same(
+        gm.FrontPanelPane,
+        ["uid", "label"],
+        carried("NetlistModule.panes", f"{_BUILD}:2824"),
+    ),
+    **_same(
+        gm.FrontPanelFreeLabel,
+        ["uid", "text"],
+        carried("NetlistModule.front_panel_labels", f"{_BUILD}:2825"),
     ),
     **_same(
         gm.PolyInfo,

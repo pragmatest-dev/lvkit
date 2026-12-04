@@ -182,9 +182,11 @@ def _shared(tmp_path: Path, *, indicators: bool) -> Views:
 def test_two_indicators_with_one_label_keep_their_own_sources(tmp_path: Path) -> None:
     views = _shared(tmp_path, indicators=True)
     assert views.lvnet.split("  front-panel :\n")[1].splitlines()[:3] == [
-        "    pattern : 4800",
-        "    out 'x'#5020@0 : I32 ? ; default ?",
-        "    out 'x'#5030@1 : I32 ? ; default ?",
+        "    pattern 4800",
+        "    out 'x'#5020@0 : I32 ? (class=Digital, front-panel-uid=#20, "
+        "block-diagram-uid=#5020) ; default ?",
+        "    out 'x'#5030@1 : I32 ? (class=Digital, front-panel-uid=#30, "
+        "block-diagram-uid=#5030) ; default ?",
     ]
     assert views.diagram == (
         "    case-structure#600 :\n"
@@ -244,8 +246,12 @@ def test_an_unshared_label_has_its_identity_only_in_verbose_text(
 ) -> None:
     views = _views(tmp_path, cases.placement_xml("case"))
     assert "#50" not in views.terse.replace("terminal#5010", "")
-    assert "out 'Rate'#5020@0 : I32 ? ; default ?" in views.lvnet
-    assert "in 'Gain'#5010 : I32 ; default ?" in views.lvnet
+    assert (
+        "out 'Rate'@0 : I32 ? "
+        "(class=Digital, front-panel-uid=#20, block-diagram-uid=#5020) ; default ?"
+    ) in views.lvnet
+    assert "in 'Gain' : I32 (class=Digital, front-panel-uid=" in views.lvnet
+    assert "block-diagram-uid=#5010) ; default ?" in views.lvnet
 
 
 def test_a_name_that_ends_like_an_identity_is_quoted(tmp_path: Path) -> None:
@@ -260,7 +266,7 @@ def test_a_name_that_ends_like_an_identity_is_quoted(tmp_path: Path) -> None:
 
 def test_a_read_of_no_control_is_an_error() -> None:
     text = (
-        "vi V.vi :\n  block-diagram :\n"
+        "vi 'V.vi' :\n  block-diagram :\n"
         "    for-loop#1 :\n      terminal#7 : front-panel::'Missing'\n"
     )
     with pytest.raises(LvnetReconstructError, match="names no control"):
@@ -270,11 +276,11 @@ def test_a_read_of_no_control_is_an_error() -> None:
 def test_read_on_the_vi_diagram_is_an_error() -> None:
     with pytest.raises(LvnetParseError, match="belongs inside a structure"):
         parse_lvnet(
-            "vi V.vi :\n  block-diagram :\n    terminal#5010 : front-panel::'Gain'\n"
+            "vi 'V.vi' :\n  block-diagram :\n    terminal#5010 : front-panel::'Gain'\n"
         )
 
 
-_PANE = "vi V.vi :\n  front-panel :\n    in 'Gain' : I32\n    out 'Rate' : I32\n"
+_PANE = "vi 'V.vi' :\n  front-panel :\n    in 'Gain' : I32\n    out 'Rate' : I32\n"
 
 
 def test_a_read_after_an_indicator_drive_is_an_error() -> None:

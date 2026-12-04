@@ -17,6 +17,7 @@ from lvkit.parser.xml_trees import parsed_xml
 from lvkit.text_encoding import (
     decode_labview_text,
     unwrap_pascal_name,
+    vers_language_of,
     xml_text_encoding,
 )
 from lvkit.vi_files import is_vi_file
@@ -244,6 +245,9 @@ def parse_vi_metadata(xml_path: Path | str) -> dict[str, Any]:
     # collapsed distinct VIs onto one key).
     if "qualified_name" not in metadata:
         metadata["qualified_name"] = metadata["name"]
+
+    # The ``Language`` the VI's own ``vers`` resource stores.
+    metadata["language"] = vers_language_of(root)
 
     # Get help/documentation data
     for block in ("STRG", "DSTM"):

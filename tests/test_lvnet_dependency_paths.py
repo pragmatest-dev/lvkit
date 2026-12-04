@@ -13,9 +13,9 @@ from lvkit.graph import InMemoryVIGraph, NodeType
 from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import _reconstruct_dependency
 from lvkit.graph.lvnet_type_read import TypeTable
+from lvkit.graph.lvnet_uses_block import render_lvnet_uses
 from lvkit.graph.netlist_build import _build_dependency_manifest
 from lvkit.graph.netlist_models import NetlistDependency
-from lvkit.graph.render_lvnet import render_lvnet_uses
 from lvkit.stored_path import from_stored, to_stored
 
 _FORMS = [
@@ -77,9 +77,7 @@ def _loaded(
     return key
 
 
-def _absent(
-    graph: InMemoryVIGraph, caller: str, qname: str, tokens: list[str]
-) -> None:
+def _absent(graph: InMemoryVIGraph, caller: str, qname: str, tokens: list[str]) -> None:
     graph._add_stub(qname, NodeType.VI, qname, qname, caller=caller)  # noqa: SLF001
     graph._recorded.record(qname, caller, tokens, None)  # noqa: SLF001
     graph._recorded.note_stored(qname, caller, tokens, None)  # noqa: SLF001
@@ -135,10 +133,7 @@ def test_verbose_marks_a_missing_file_and_one_found_elsewhere(tmp_path: Path) ->
         _entry(lines, "G.vi")
         == "subvi 'G.vi' (path=\"<vilib>/Utility/G.vi\", missing=True)"
     )
-    assert (
-        _entry(lines, "D.vi")
-        == "subvi 'D.vi' (path=\"./D.vi\", found=\"./sub/D.vi\")"
-    )
+    assert _entry(lines, "D.vi") == 'subvi \'D.vi\' (path="./D.vi", found="./sub/D.vi")'
     assert _entry(lines, "B.vi") == "subvi 'B.vi' (path=\"./B.vi\")"
 
 
@@ -147,7 +142,7 @@ def test_every_entry_reads_back_to_the_built_model(tmp_path: Path) -> None:
     lines = _text(deps, verbose=True)
     body = "\n".join(f"    {ln}" for ln in lines)
     parsed = parse_lvnet(
-        f"vi X :\n  uses :\n{body}\n  front-panel :\n    pattern : 4815\n"
+        f"vi 'X' :\n  uses :\n{body}\n  front-panel :\n    pattern 4815\n"
         "  block-diagram :\n"
     )
     rebuilt = [_reconstruct_dependency(d, TypeTable()) for d in parsed.uses]
@@ -165,7 +160,7 @@ def test_a_file_name_holding_parentheses_keeps_its_path(tmp_path: Path) -> None:
     for verbose in (False, True):
         body = "\n".join(f"    {ln}" for ln in _text(deps, verbose=verbose))
         parsed = parse_lvnet(
-            f"vi X :\n  uses :\n{body}\n  front-panel :\n    pattern : 4815\n"
+            f"vi 'X' :\n  uses :\n{body}\n  front-panel :\n    pattern 4815\n"
             "  block-diagram :\n"
         )
         assert [_reconstruct_dependency(d, TypeTable()) for d in parsed.uses] == deps

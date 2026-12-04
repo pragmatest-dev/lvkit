@@ -9,7 +9,6 @@ is run.
 from __future__ import annotations
 
 import math
-import re
 from pathlib import Path
 
 import pytest
@@ -119,8 +118,10 @@ def _shown_type(views: Views, text: str, described: str | None = None) -> None:
     and the JSON show ``described`` when they spell the type their own way."""
     assert f"  result: {described or text}" in views.describe.splitlines()
     assert f"    out 'result'@0 : {text} ? ; default ?" in views.terse.splitlines()
-    verbose = [re.sub(r"#\d+@", "@", line) for line in views.lvnet.splitlines()]
-    assert f"    out 'result'@0 : {text} ? ; default ?" in verbose
+    assert (
+        f"    out 'result'@0 : {text} ? (class=String, front-panel-uid=#30, "
+        "block-diagram-uid=#5030) ; default ?"
+    ) in views.lvnet.splitlines()
     assert views.json["outputs"][0]["type"] == (described or text)
 
 

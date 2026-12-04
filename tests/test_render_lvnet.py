@@ -44,7 +44,7 @@ _GOLDEN_VI = _JKI_SOURCE_ROOT / "Classes" / "TestLoader" / "loadTestsFromTestCas
 # then hand-annotated below with every place it diverges from §16's literal
 # markdown text -- see the module docstring and the implementation report).
 _GOLDEN_LVNET = """\
-vi loadTestsFromTestCase.vi :
+vi 'loadTestsFromTestCase.vi' :
   uses :
     class 'TestCase.lvclass' (path="../TestCase/TestCase.lvclass")
     subvi 'TestCase.lvclass:TestCase_Init.vi' (path="../TestCase/TestCase_Init.vi")
@@ -53,13 +53,13 @@ vi loadTestsFromTestCase.vi :
     class 'TestSuite.lvclass' (path="../TestSuite/TestSuite.lvclass")
     subvi 'TestSuite.lvclass:TestSuite_Init.vi' (path="../TestSuite/TestSuite_Init.vi")
   front-panel :
-    pattern : 4815
     in 'TestLoader in'@11 : Class{'TestLoader.lvclass'} required
     in 'TestCase'@10 : Class{'TestCase.lvclass'} required
     in 'error in (no error)'@8 : Error
     out 'TestLoader out'@3 : Class{'TestLoader.lvclass'}
     out 'TestSuite'@2 : Class{'TestSuite.lvclass'}
     out 'error out'@0 : Error
+    free-label#440 (text="JKI VI Tester for LabVIEW\\nhttp://jkisoft.com/vi-tester\\nCopyright (C) 2007-2009, JKI <info@jkisoft.com>\\nALL RIGHTS RESERVED\\n")
   block-diagram :
     free-label#459 (text="JKI VI Tester for LabVIEW\\nhttp://jkisoft.com/vi-tester\\nCopyright (C) 2007-2009, JKI <info@jkisoft.com>\\nALL RIGHTS RESERVED\\n")
     case-structure#139 :
@@ -275,40 +275,43 @@ def test_golden_load_tests_from_test_case_matches_verified_render() -> None:
 # (`TestCase.lvclass`/`TestLoader.lvclass`/`TestSuite.lvclass` -- a
 # connector pane is a VI-only concept) get none.
 _GOLDEN_LVNET_VERBOSE_BOUNDARY = """\
-vi loadTestsFromTestCase.vi :
+vi 'loadTestsFromTestCase.vi' (language=0) :
   uses :
     class 'TestCase.lvclass' (path="../TestCase/TestCase.lvclass")
     subvi 'TestCase.lvclass:TestCase_Init.vi' (path="../TestCase/TestCase_Init.vi")
-      in 'TestCase in'@11 : Class{'TestCase.lvclass'}
-      in 'methodName ("runTest")'@10 : String ; default "runTest"
-      in 'GUID ("")'@7 : String
-      in 'error in (no error)'@8 : Error
-      out 'TestCase out'@3 : Class{'TestCase.lvclass'}
-      out 'error out'@0 : Error
+      in 'TestCase in'@11 : Class{'TestCase.lvclass'} (stored-class='udClassDDO', front-panel-uid=#58, block-diagram-uid=#60)
+      in 'methodName ("runTest")'@10 : String (class=String, front-panel-uid=#274, block-diagram-uid=#276) ; default "runTest"
+      in 'GUID ("")'@7 : String (class=String, front-panel-uid=#279, block-diagram-uid=#281)
+      in 'error in (no error)'@8 : Error (class=Cluster, front-panel-uid=#138, block-diagram-uid=#140)
+      out 'TestCase out'@3 : Class{'TestCase.lvclass'} (stored-class='udClassDDO', front-panel-uid=#79, block-diagram-uid=#81)
+      out 'error out'@0 : Error (class=Cluster, front-panel-uid=#201, block-diagram-uid=#203)
     subvi 'TestCase.lvclass:listAllTestMethods.vi' (path="../TestCase/TestCase.lvclass")
-      in 'TestCase in'@11 : Class{'TestCase.lvclass'} required
-      in 'error in (no error)'@8 : Error
-      out 'TestCase out'@3 : Class{'TestCase.lvclass'}
-      out 'test methods'@2 : Array{String}
-      out 'error out'@0 : Error
+      in 'TestCase in'@11 : Class{'TestCase.lvclass'} required (stored-class='udClassDDO', front-panel-uid=#215, block-diagram-uid=#218)
+      in 'error in (no error)'@8 : Error (class=Cluster, front-panel-uid=#51, block-diagram-uid=#133)
+      out 'TestCase out'@3 : Class{'TestCase.lvclass'} (stored-class='udClassDDO', front-panel-uid=#259, block-diagram-uid=#262)
+      out 'test methods'@2 : Array{String} (class=Array, element-class=String, front-panel-uid=#351, block-diagram-uid=#353)
+      out 'error out'@0 : Error (class=Cluster, front-panel-uid=#93, block-diagram-uid=#136)
     class 'TestLoader.lvclass' (path="./TestLoader.lvclass")
     class 'TestSuite.lvclass' (path="../TestSuite/TestSuite.lvclass")
     subvi 'TestSuite.lvclass:TestSuite_Init.vi' (path="../TestSuite/TestSuite_Init.vi")
-      in 'TestSuite in'@11 : Class{'TestSuite.lvclass'}
-      in 'tests (none)'@10 : Array{Class{'LabVIEW Object'}}
-      in 'GUID ("")'@7 : String
-      in 'testSuiteStatusChanged EventRef'@9 : UserEventRefnum{'suiteStatusChanged' : TypeDef{'TestSuite.lvclass:suiteStatusChanged--Cluster.ctl'}} optional
-      in 'error in (no error)'@8 : Error
-      out 'TestSuite out'@3 : Class{'TestSuite.lvclass'}
-      out 'error out'@0 : Error
+      in 'TestSuite in'@11 : Class{'TestSuite.lvclass'} (stored-class='udClassDDO', front-panel-uid=#58, block-diagram-uid=#60)
+      in 'tests (none)'@10 : Array{Class{'LabVIEW Object'}} (class=Array, element-stored-class='udClassDDO', front-panel-uid=#646, block-diagram-uid=#648)
+      in 'GUID ("")'@7 : String (class=String, front-panel-uid=#576, block-diagram-uid=#578)
+      in 'testSuiteStatusChanged EventRef'@9 : UserEventRefnum{'suiteStatusChanged' : TypeDef{'TestSuite.lvclass:suiteStatusChanged--Cluster.ctl'}} optional (stored-class='stdRefNum', front-panel-uid=#386, block-diagram-uid=#388)
+      in 'error in (no error)'@8 : Error (class=Cluster, front-panel-uid=#138, block-diagram-uid=#140)
+      out 'TestSuite out'@3 : Class{'TestSuite.lvclass'} (stored-class='udClassDDO', front-panel-uid=#79, block-diagram-uid=#81)
+      out 'error out'@0 : Error (class=Cluster, front-panel-uid=#201, block-diagram-uid=#203)
   front-panel :
-    pattern : 4815
-    in 'TestLoader in'#218@11 : Class{'TestLoader.lvclass'} required
-    in 'TestCase'#212@10 : Class{'TestCase.lvclass'} required
-    in 'error in (no error)'#133@8 : Error
-    out 'TestLoader out'#262@3 : Class{'TestLoader.lvclass'}
-    out 'TestSuite'#482@2 : Class{'TestSuite.lvclass'}
-    out 'error out'#136@0 : Error"""
+    pattern 4815
+    in 'TestLoader in'@11 : Class{'TestLoader.lvclass'} required (stored-class='udClassDDO', front-panel-uid=#215, block-diagram-uid=#218)
+    in 'TestCase'@10 : Class{'TestCase.lvclass'} required (stored-class='udClassDDO', front-panel-uid=#207, block-diagram-uid=#212)
+    in 'error in (no error)'@8 : Error (class=Cluster, front-panel-uid=#51, block-diagram-uid=#133)
+      description "The <B>error in</B> cluster can accept error information wired from VIs previously called.  Use this information to decide if any functionality should be bypassed in the event of errors from other VIs.\\n\\nThe pop-up option <B>Explain Error</B> (or Explain Warning) gives more information about the error displayed. "
+    out 'TestLoader out'@3 : Class{'TestLoader.lvclass'} (stored-class='udClassDDO', front-panel-uid=#259, block-diagram-uid=#262)
+    out 'TestSuite'@2 : Class{'TestSuite.lvclass'} (stored-class='udClassDDO', front-panel-uid=#480, block-diagram-uid=#482)
+    out 'error out'@0 : Error (class=Cluster, front-panel-uid=#93, block-diagram-uid=#136)
+      description "The <B>error out</B> cluster passes error or warning information out of a VI to be used by other VIs.\\n\\nThe pop-up option <B>Explain Error</B> (or Explain Warning) gives more information about the error displayed."
+    free-label#440 (text="JKI VI Tester for LabVIEW\\nhttp://jkisoft.com/vi-tester\\nCopyright (C) 2007-2009, JKI <info@jkisoft.com>\\nALL RIGHTS RESERVED\\n")"""
 
 
 @pytest.mark.needs_samples
@@ -362,15 +365,17 @@ def test_requirement_word_required_optional_unknown_and_recommended() -> None:
         )
 
     assert [
-        front_panel_line_text(pane("in1", "DBL", 0, WiringRequirement.REQUIRED), None),
         front_panel_line_text(
-            pane("in2", "String", 1, WiringRequirement.OPTIONAL), None
+            pane("in1", "DBL", 0, WiringRequirement.REQUIRED), None, verbose=True
         ),
         front_panel_line_text(
-            pane("in3", "Boolean", 2, WiringRequirement.UNKNOWN), None
+            pane("in2", "String", 1, WiringRequirement.OPTIONAL), None, verbose=True
         ),
         front_panel_line_text(
-            pane("in4", "Boolean", 3, WiringRequirement.RECOMMENDED), None
+            pane("in3", "Boolean", 2, WiringRequirement.UNKNOWN), None, verbose=True
+        ),
+        front_panel_line_text(
+            pane("in4", "Boolean", 3, WiringRequirement.RECOMMENDED), None, verbose=True
         ),
     ] == [
         "in 'in1'@0 : ? required ; default ?",
@@ -672,7 +677,7 @@ def test_formula_node_synthetic_block_invariant() -> None:
     formula/expression handling (never a claim about a real render): a text setting
     passes, a target after the handle and a trailing TODO are rejected."""
     good = (
-        "vi Fake.vi :\n"
+        "vi 'Fake.vi' :\n"
         "\n"
         '  formula-node#1 (text="y = x;") :\n'
         "    in   x : DBL = x\n"

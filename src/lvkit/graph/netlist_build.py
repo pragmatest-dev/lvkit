@@ -163,6 +163,7 @@ from .netlist_models import (
     UnresolvedRef,
     WhileLoopSettings,
 )
+from .netlist_panes import named_panes
 from .netlist_structure_io import (
     FRAME_ONLY_STRUCTURES,
     NON_PLAIN_INPUT_TUNNELS,
@@ -314,16 +315,39 @@ def _pane_mechanical_action(t: Terminal) -> int | None:
     return None if is_boolean else 0
 
 
+def _control_classes(
+    t: Terminal,
+) -> tuple[str | None, str | None, str | None, str | None]:
+    """A front-panel terminal's ``(control_class, stored_class,
+    element_control_class, element_stored_class)``: each VI Server class
+    ``control_classes.json`` names for the stored front-panel class, else that
+    stored class itself (``ConnectorPaneTerminal``); a terminal that is not a
+    front-panel control has none."""
+    if not isinstance(t, FPTerminal):
+        return None, None, None, None
+    own = t.vi_server_class
+    element = t.element_vi_server_class
+    return (
+        own,
+        t.control_type if own is None else None,
+        element,
+        t.element_control_type if element is None else None,
+    )
+
+
 def _pane_terminal(
-    t: Terminal, direction: str, *, off_pane: bool = False
+    t: Terminal, direction: str, *, off_pane: bool = False, own: bool = False
 ) -> ConnectorPaneTerminal:
     """One interface terminal -> its ``ConnectorPaneTerminal`` contract record.
 
     ``off_pane`` forces ``index=None`` for a front-panel control/indicator that
     is not on the connector pane (``is_public=False``); lvnet §3's off-pane row
-    renders with no ``@`` at all (``front_panel_token``).
+    renders with no ``@`` at all (``front_panel_token``). ``own`` is set for a
+    control of the VI itself, which alone keeps its Description text (a
+    dependency's pane is its caller's reading of another VI's controls).
     """
     caption, caption_visible = _fp_caption(t)
+    control_class, stored_class, element_class, element_stored = _control_classes(t)
     return ConnectorPaneTerminal(
         name=t.name or direction,
         # FAITHFUL label (family-word fallback when unresolved) -- same as
@@ -340,6 +364,12 @@ def _pane_terminal(
         enable_state=t.enable_state if isinstance(t, FPTerminal) else None,
         mechanical_action=_pane_mechanical_action(t),
         terminal_uid=_fp_terminal_uid(t),
+        control_class=control_class,
+        stored_class=stored_class,
+        element_control_class=element_class,
+        element_stored_class=element_stored,
+        front_panel_uid=t.fp_dco_uid if isinstance(t, FPTerminal) else None,
+        description=t.description if own and isinstance(t, FPTerminal) else "",
     )
 
 
@@ -1360,9 +1390,7 @@ def _build_instance_gn(
         object_method_id = node.object_method_id or None
         method_name = (node.method_name or "").strip() or None
         method_code = node.method_code
-    kind = _instance_kind_gn(
-        graph, node, is_property=is_property, is_invoke=is_invoke
-    )
+    kind = _instance_kind_gn(graph, node, is_property=is_property, is_invoke=is_invoke)
     # Only a subVI call has an identity of its own (the callee's qualified name);
     # every other kind is known by its name.
     qualified_name = (
@@ -2752,10 +2780,16 @@ def build_netlist_from_graph(graph: InMemoryVIGraph, vi_name: str) -> NetlistMod
     # display, never round-trip identity.
     connector_pane = ConnectorPane(
         pattern_id=ctx.connector_pattern_id,
-        terminals=[_pane_terminal(t, "input") for t in ctx.inputs]
-        + [_pane_terminal(t, "output") for t in ctx.outputs]
-        + [_pane_terminal(t, "input", off_pane=True) for t in ctx.off_pane_inputs]
-        + [_pane_terminal(t, "output", off_pane=True) for t in ctx.off_pane_outputs],
+        terminals=[_pane_terminal(t, "input", own=True) for t in ctx.inputs]
+        + [_pane_terminal(t, "output", own=True) for t in ctx.outputs]
+        + [
+            _pane_terminal(t, "input", off_pane=True, own=True)
+            for t in ctx.off_pane_inputs
+        ]
+        + [
+            _pane_terminal(t, "output", off_pane=True, own=True)
+            for t in ctx.off_pane_outputs
+        ],
     )
 
     vi_def_node = graph.get_graph_node(vi_name)
@@ -2785,6 +2819,10 @@ def build_netlist_from_graph(graph: InMemoryVIGraph, vi_name: str) -> NetlistMod
         class_context=_build_class_context(graph, vi_name),
         connector_pane=connector_pane,
         dependencies=dependencies,
+        language=ctx.language,
+        description=ctx.description,
+        panes=named_panes(body, ctx.panes),
+        front_panel_labels=list(ctx.front_panel_labels),
     )
 
 

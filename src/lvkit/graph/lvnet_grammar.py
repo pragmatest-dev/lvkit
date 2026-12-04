@@ -270,24 +270,3 @@ _LVNET_DISABLE_KEYWORD: dict[DisableStructureKind, str] = {
 # corpus but not excludable -- falls through to a `\xHH` escape below rather
 # than being guessed at. This is the ONE lvnet literal-value escape table;
 # ``lvnet_parse._LVNET_STRING_UNESCAPES`` is its exact reverse.
-
-# Indent of a ``uses :`` entry's inline §7a interface lines -- one level
-# (2 spaces) deeper than the entry's own 4-space indent, matching the SAME
-# "header, then body at +2" rule every other lvnet block follows (a node's
-# own in/out block nests at ``indent + _LVNET_INDENT`` under its declaration --
-# see ``_render_lvnet_instance``).
-_LVNET_DEP_INTERFACE_INDENT = _LVNET_INDENT * 3
-
-# A verbose ``uses :`` entry of a malleable VI's saved copy ends with one line
-# per Type Specialization Structure of the copy, at the interface's indent:
-# ``type-specialization (frame=N) (id UID)`` (§7a).
-_LVNET_DEP_TYPE_SPEC_WORD = _LVNET_DISABLE_KEYWORD[DisableStructureKind.TYPE_SPEC]
-_LVNET_DEP_TYPE_SPEC_RE = re.compile(
-    rf"^{_LVNET_DEP_TYPE_SPEC_WORD} \(frame=(\d+)\) \(id (\S+)\)$"
-)
-
-
-def lvnet_type_specialization_line(frame: int, uid: str) -> str:
-    """The ``uses :`` line for one Type Specialization Structure of a saved copy
-    (see ``_LVNET_DEP_TYPE_SPEC_RE``, its reader)."""
-    return f"{_LVNET_DEP_TYPE_SPEC_WORD} (frame={frame}) (id {uid})"

@@ -302,7 +302,7 @@ def test_a_terse_loop_keeps_its_uid_in_its_handle() -> None:
 
 
 def test_loop_header_errors_are_loud() -> None:
-    base = "vi V.vi :\n  block-diagram :\n"
+    base = "vi 'V.vi' :\n  block-diagram :\n"
     with pytest.raises(LvnetParseError):
         parse_lvnet(base + "    while-loop :\n")
     with pytest.raises(LvnetParseError):
@@ -365,7 +365,7 @@ def test_an_initialized_shift_register_keeps_its_source() -> None:
 
 def test_a_shift_register_line_without_a_source_is_a_parse_error() -> None:
     text = (
-        "vi V.vi :\n  block-diagram :\n"
+        "vi 'V.vi' :\n  block-diagram :\n"
         "    while-loop#1 (stop=if-true) :\n"
         "      in condition : Boolean\n"
         "      shift-register shift0 : I32 (depth=1)\n"

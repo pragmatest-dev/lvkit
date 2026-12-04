@@ -41,24 +41,20 @@ from dataclasses import dataclass, field, replace
 from enum import Enum
 from typing import TypeVar
 
-from .interface_order import WiringRequirement
 from .lvnet_case_values import CASE_FRAME_WORD, case_value_text, read_case_header
+from .lvnet_cursor import Cursor, indent_len
 from .lvnet_event_write import split_events
-from .lvnet_front_panel_line import (
-    FrontPanelLine,
-    read_front_panel_line,
-    read_interface_line,
+from .lvnet_front_panel_section import (
+    ParsedBoundaryTerminal,
+    parse_front_panel_block,
 )
 from .lvnet_grammar import (
     _BLOCK_DIAGRAM_HEADER_LINE,
-    _FRONT_PANEL_HEADER_LINE,
     _LVNET_ANNOTATION_SEP,
     _LVNET_BLOCK_OPEN,
-    _LVNET_DEP_TYPE_SPEC_RE,
     _LVNET_DRIVER_OP,
     _LVNET_INDENT_WIDTH,
     _LVNET_INSTANCE_KEYWORDS,
-    _LVNET_PATTERN_KEYWORD,
     _LVNET_REQUIRED_KEYWORD,
     _LVNET_REQUIRED_UNWIRED,
     _LVNET_SETTING_ASSIGN,
@@ -72,7 +68,6 @@ from .lvnet_grammar import (
     _LVNET_UNWIRED_NOTE_PREFIX,
     _STRUCTURE_WORDS_PATTERN,
     _TYPES_HEADER_LINE,
-    _USES_HEADER_LINE,
     LVNET_SETTINGS_BY_KEYWORD,
 )
 from .lvnet_handles import (
@@ -97,7 +92,6 @@ from .lvnet_lex import (
 )
 from .lvnet_quoted import (
     LvnetParseError,
-    scan_quoted_literal,
     unescape_lvnet_string,
 )
 from .lvnet_settings import (
@@ -106,25 +100,25 @@ from .lvnet_settings import (
     read_settings,
     read_trailing_settings,
     settings_absent,
-    split_settings,
+    validate_if_quoted,
 )
 from .lvnet_structure_write import SEQUENCE_LOCAL_WORD, SHIFT_REGISTER_WORD, TUNNEL_WORD
 from .lvnet_subdiagram import FRAME_WORD, SUBDIAGRAM_WORD, read_subdiagram_header
 from .lvnet_terminal_line_read import read_terminal_token
-from .lvnet_uses_entry import read_uses_entry
+from .lvnet_uses_block import ParsedDependency, parse_uses_block
+from .lvnet_vi_header import read_description, read_vi_header
 from .lvnet_wire_description import split_wire_descriptions
+from .models import FrontPanelFreeLabel, FrontPanelPane
 from .netlist_models import (
     CaseSettings,
     ConstantSettings,
     FeedbackSettings,
     ForLoopSettings,
-    FrontPanelSettings,
     NetlistInstanceKind,
     NodeLabelSettings,
     NodeSettings,
     StructureTerminalSettings,
     TerminalSettings,
-    TypeSpecialization,
     WhileLoopSettings,
 )
 from .structure_words import (
@@ -137,7 +131,6 @@ from .structure_words import (
 
 _TYPE_ENTRY_WORD = "type"
 
-_HEADER_RE = re.compile(rf"^vi (.+){_LVNET_BLOCK_OPEN}$")
 # The OPTIONAL ``uses :`` dependency-manifest header (§7a) --
 # immediately after the ``vi <name> :`` header, before the boundary block
 # (see ``parse_uses_block``). Rendered by ``render_lvnet_uses`` -- reuses
@@ -181,48 +174,9 @@ _STRUCTURE_TERMINAL_RE = re.compile(
 # directly, never a second hand-spelled copy.
 
 
-def _validate_if_quoted(value: str, line_no: int) -> None:
-    """A driver/default/constant VALUE token that (now, md §2.2/§10.3) looks
-    like a quoted lvnet string literal must actually BE one, end to end --
-    catches a truncated or malformed escape at parse time (loudly) instead
-    of it silently surviving as opaque text into the rebuilt model.
-    Every OTHER token shape (a net identifier, ``True``/``False``, a bare
-    number) is untouched -- this only fires when the value's own first
-    character is a literal-string open quote.
-    """
-    if not value.startswith('"'):
-        return
-    value = split_settings(value)[0] if value.endswith(")") else value
-    end = scan_quoted_literal(value, 0)
-    if end != len(value):
-        raise LvnetParseError(
-            f"line {line_no}: trailing text after closing quote in value "
-            f"token: {value!r}"
-        )
-    unescape_lvnet_string(value)  # raises LvnetParseError if malformed
-
-
 # ============================================================
 # Boundary block (increment 1)
 # ============================================================
-
-
-@dataclass(frozen=True)
-class ParsedBoundaryTerminal:
-    """One parsed ``in ``/``out`` front-panel line (§3, §5): the label, its
-    ``#<uid>`` when the label is shared, the ``@<k>`` connector-pane slot (``None``
-    for a control that is not on the pane, which is how ``reconstruct_module`` tells
-    an on-pane row from an off-pane one), the type, the requirement, the settings
-    and the text after ``; default``."""
-
-    name: str
-    type: str
-    direction: str  # "in" | "out"
-    requirement: WiringRequirement
-    default: str | None
-    settings: FrontPanelSettings
-    index: int | None = None
-    uid: str | None = None
 
 
 def _type_prefix(tail: str, line_no: int, line: str) -> tuple[str, str]:
@@ -280,7 +234,7 @@ def _split_node_terminal_tail(
                 f"line {line_no}: after 'unwired' only '; default <value>' may "
                 f"follow: {line!r}"
             )
-        _validate_if_quoted(default[len(_LVNET_UNWIRED_NOTE_PREFIX) :], line_no)
+        validate_if_quoted(default[len(_LVNET_UNWIRED_NOTE_PREFIX) :], line_no)
     elif eq_pos != -1:
         if text[:eq_pos].strip():
             raise LvnetParseError(
@@ -290,7 +244,7 @@ def _split_node_terminal_tail(
         driver = text[eq_pos + len(_LVNET_DRIVER_OP) :]
         if not driver:
             raise LvnetParseError(f"line {line_no}: '=' with no driver value: {line!r}")
-        _validate_if_quoted(driver, line_no)
+        validate_if_quoted(driver, line_no)
         moved = read_trailing_settings(TerminalSettings, driver, f"line {line_no}")[1]
         if moved is not None:
             stated = moved
@@ -542,28 +496,6 @@ ParsedBodyItem = (
 
 
 @dataclass(frozen=True)
-class ParsedDependency:
-    """One parsed ``uses :`` entry (§7a) -- the exact fields
-    ``NetlistDependency`` renders: the §7 kind keyword (``subVI``/
-    ``type-def``/``class``), the fully-qualified identity, the stored path
-    (``None`` when the line carried none), and
-    (§7a, verbose-only) the ordered inline connector-pane interface a
-    ``subVI`` entry may carry right under its own line -- ``()`` for a
-    ``class``/``typedef`` entry, an unresolved ``subVI`` dependency, or
-    terse mode (``render_lvnet_uses`` never emits the block there)."""
-
-    kind: str
-    qualified: str
-    path: str | None = None
-    interface: tuple[FrontPanelLine, ...] = field(default_factory=tuple)
-    unreadable: str | None = None
-    missing: bool = False
-    found: str | None = None
-    strict: bool = False
-    type_specializations: tuple[TypeSpecialization, ...] = ()
-
-
-@dataclass(frozen=True)
 class ParsedTypeDef:
     """One ``types :`` footnote entry (§10): the lossless structural
     ``def_text`` (``enum{...}``/``Cluster{...}``) and, when the entry carried
@@ -594,9 +526,13 @@ class ParsedLvnet:
     """
 
     vi_name: str
+    language: int | None = None
+    description: str | None = None
     uses: tuple[ParsedDependency, ...] = field(default_factory=tuple)
     pattern_id: int | None = None
     boundary: tuple[ParsedBoundaryTerminal, ...] = field(default_factory=tuple)
+    panes: tuple[FrontPanelPane, ...] = field(default_factory=tuple)
+    front_panel_labels: tuple[FrontPanelFreeLabel, ...] = field(default_factory=tuple)
     body: tuple[ParsedBodyItem, ...] = field(default_factory=tuple)
     output_drives: tuple[ParsedIndicatorDrive, ...] = field(default_factory=tuple)
     # The description of each wire that has one, by the text of its source.
@@ -607,35 +543,6 @@ class ParsedLvnet:
 # ============================================================
 # Line-oriented cursor + shared helpers
 # ============================================================
-
-
-class Cursor:
-    """A position into the text's ``splitlines()`` list -- shared by every
-    parsing function below so nested constructs (a case frame's own body, a
-    node's own terminal block) can consume exactly as many lines as they
-    need and hand control back to their caller."""
-
-    __slots__ = ("lines", "pos")
-
-    def __init__(self, lines: list[str], pos: int = 0) -> None:
-        self.lines = lines
-        self.pos = pos
-
-    @property
-    def line_no(self) -> int:
-        return self.pos + 1
-
-    def peek(self) -> str | None:
-        return self.lines[self.pos] if self.pos < len(self.lines) else None
-
-    def take(self) -> str:
-        line = self.lines[self.pos]
-        self.pos += 1
-        return line
-
-
-def _indent_len(line: str) -> int:
-    return len(line) - len(line.lstrip(" "))
 
 
 def _parse_terminal_line(cursor: Cursor, indent: int) -> ParsedTerminalLine:
@@ -693,7 +600,7 @@ def _parse_terminal_block(cursor: Cursor, indent: int) -> list[ParsedTerminalLin
     terminals: list[ParsedTerminalLine] = []
     while True:
         line = cursor.peek()
-        if line is None or line.strip() == "" or _indent_len(line) != indent:
+        if line is None or line.strip() == "" or indent_len(line) != indent:
             break
         terminals.append(_parse_terminal_line(cursor, indent))
     return terminals
@@ -830,7 +737,7 @@ def _parse_constant_line(content: str, line_no: int) -> ParsedConstant:
         )
     settings = _constant_settings(after[:eq_idx], ConstantSettings, line_no, content)
     value = after[eq_idx + len(_LVNET_DRIVER_OP) :]
-    _validate_if_quoted(value, line_no)
+    validate_if_quoted(value, line_no)
     return ParsedConstant(
         handle=handle,
         type=type_str,
@@ -849,7 +756,7 @@ def _take_feedback_wire(
     line is not that wire and it is not required."""
     sink = f"{handle}{_LVNET_TERMINAL_SEP}{terminal}"
     line = cursor.peek()
-    content = line[indent:] if line is not None and _indent_len(line) == indent else ""
+    content = line[indent:] if line is not None and indent_len(line) == indent else ""
     if content == f"{sink} {_LVNET_UNWIRED_KEYWORD}":
         cursor.take()
         return _LVNET_UNWIRED_KEYWORD
@@ -857,7 +764,7 @@ def _take_feedback_wire(
         line_no = cursor.line_no
         cursor.take()
         source = content[len(sink) + len(_LVNET_DRIVER_OP) :]
-        _validate_if_quoted(source, line_no)
+        validate_if_quoted(source, line_no)
         return source
     if required:
         raise LvnetParseError(
@@ -946,7 +853,7 @@ def _parse_structure_terminals(
     init_back: list[ParsedDrive] = []
     while True:
         line = cursor.peek()
-        if line is None or line.strip() == "" or _indent_len(line) != indent:
+        if line is None or line.strip() == "" or indent_len(line) != indent:
             break
         content = line[indent:]
         if _STRUCTURE_TERMINAL_RE.match(content) is not None:
@@ -1029,7 +936,7 @@ def _parse_frame_blocks(
     frames: list[tuple[str, ParsedFrame]] = []
     while True:
         line = cursor.peek()
-        if line is None or line.strip() == "" or _indent_len(line) != frame_indent:
+        if line is None or line.strip() == "" or indent_len(line) != frame_indent:
             break
         frame_line_no = cursor.line_no
         frame_line = cursor.take()
@@ -1207,7 +1114,7 @@ def _parse_drive_line(
     if type_sep != -1 and type_sep < sep:
         return None
     source = content[sep + len(_LVNET_DRIVER_OP) :]
-    _validate_if_quoted(source, line_no)
+    validate_if_quoted(source, line_no)
     sink = content[:sep]
     control = _control_sink(sink, line_no)
     if control is not None:
@@ -1294,7 +1201,7 @@ def _should_stop(cursor: Cursor, indent: int, stop_prefixes: tuple[str, ...]) ->
     line = cursor.peek()
     if line is None or line.strip() == "":
         return True
-    line_indent = _indent_len(line)
+    line_indent = indent_len(line)
     if line_indent < indent:
         return True
     if line_indent > indent:
@@ -1331,161 +1238,6 @@ def _parse_items(
 # ============================================================
 # Top-level parse
 # ============================================================
-
-# Indent of a ``uses :`` entry's inline §7a interface lines -- one level
-# (2 spaces) deeper than the entry's own 4-space indent, matching
-# ``netlist._LVNET_DEP_INTERFACE_INDENT``.
-_USES_INTERFACE_INDENT = 6
-
-
-def _parse_dependency_interface(
-    cursor: Cursor, indent: int
-) -> tuple[tuple[FrontPanelLine, ...], tuple[TypeSpecialization, ...]]:
-    """Read a ``subvi`` ``uses :`` entry's inline connector-pane interface (lvnet
-    §7a, verbose-only), immediately following that entry's own line, at EXACTLY
-    ``indent`` spaces: one ``in``/``out`` line per terminal
-    (``read_interface_line``: the label, ``@k``, the type and the requirement
-    word, no source). Stops at the first line that isn't one: a dedent back to the
-    next ``uses :`` entry (4-space) or the front-panel block (2-space), or the end
-    of the manifest. Absent entirely (``()``) for a ``class``/``type-def`` entry or
-    an unresolved ``subvi`` dependency. The ``in``/``out`` lines are followed, for
-    a saved copy of a malleable VI, by one ``type-specialization (frame=N) (id
-    UID)`` line per Type Specialization Structure (§7a), returned beside them.
-    """
-    terminals: list[FrontPanelLine] = []
-    specializations: list[TypeSpecialization] = []
-    while True:
-        line = cursor.peek()
-        if line is None or line.strip() == "" or _indent_len(line) != indent:
-            break
-        content = line[indent:]
-        spec = _LVNET_DEP_TYPE_SPEC_RE.match(content)
-        if spec is not None:
-            cursor.take()
-            specializations.append(
-                TypeSpecialization(int(spec.group(1)), spec.group(2))
-            )
-            continue
-        where = f"line {cursor.line_no}"
-        cursor.take()
-        terminals.append(read_interface_line(content, where))
-    return tuple(terminals), tuple(specializations)
-
-
-def parse_uses_block(cursor: Cursor) -> tuple[ParsedDependency, ...]:
-    """Parse the OPTIONAL ``uses :`` dependency manifest (§7a), immediately after
-    the ``vi <name> :`` header, before the boundary block. Absent entirely (``()``)
-    when the next line isn't exactly the ``uses :`` header: ``render_lvnet`` leaves
-    the section out when there are no dependencies, so its absence is never an
-    error.
-
-    Once inside a confirmed ``uses :`` block, every entry line is at EXACTLY
-    4-space indent (one level deeper than the header's 2 spaces); the boundary
-    block's own ``in ``/``out`` lines are 2-space, so indent alone ends this block.
-    Each entry is read by ``read_uses_entry``.
-    """
-    if cursor.peek() != _USES_HEADER_LINE:
-        return ()
-    cursor.take()
-    entries: list[ParsedDependency] = []
-    while True:
-        line = cursor.peek()
-        if line is None or _indent_len(line) != 4:
-            break
-        where = f"line {cursor.line_no}"
-        cursor.take()
-        entry = read_uses_entry(line[4:], where)
-        interface, specializations = (
-            ((), ())
-            if entry.unreadable is not None
-            else _parse_dependency_interface(cursor, _USES_INTERFACE_INDENT)
-        )
-        entries.append(
-            ParsedDependency(
-                kind=entry.kind.lvnet_word,
-                qualified=entry.qualified,
-                path=entry.path,
-                interface=interface,
-                unreadable=entry.unreadable,
-                missing=entry.missing,
-                found=entry.found,
-                strict=entry.strict,
-                type_specializations=specializations,
-            )
-        )
-    if not entries:
-        raise LvnetParseError(
-            "'uses :' header present but the block has no dependency entries"
-        )
-    return tuple(entries)
-
-
-def _parse_boundary_terminal_line(
-    content: str, line_no: int, line: str
-) -> ParsedBoundaryTerminal:
-    """Parse one already indent-stripped ``in ``/``out`` front-panel CONTENT line
-    (§3, §5), shared by ``_parse_front_panel_block``."""
-    row = read_front_panel_line(content, f"line {line_no}")
-    if row.default is not None:
-        _validate_if_quoted(row.default, line_no)
-    return ParsedBoundaryTerminal(
-        name=row.name,
-        type=row.type,
-        direction="in" if row.direction == "input" else "out",
-        requirement=row.requirement,
-        default=row.default,
-        settings=row.settings,
-        index=row.index,
-        uid=row.uid,
-    )
-
-
-def _parse_front_panel_block(
-    cursor: Cursor,
-) -> tuple[int | None, list[ParsedBoundaryTerminal]]:
-    """Parse the OPTIONAL Phase 2 ``front-panel :`` section (the VI's own
-    connector pane): the ``pattern : <conId>`` line (OPTIONAL -- omitted by
-    ``render_lvnet`` when the pattern is unknown) followed by the boundary
-    ``in``/``out`` terminal block, both at 4-space indent (one level deeper
-    than the section header's own 2 spaces). Absent entirely (``(None,
-    [])``) when the next line isn't exactly the ``front-panel :`` header --
-    ``render_lvnet`` omits the section when there is nothing to show, rather
-    than emit an empty header, so its absence here is never itself an
-    error.
-    """
-    if cursor.peek() != _FRONT_PANEL_HEADER_LINE:
-        return None, []
-    cursor.take()
-    content_indent = _LVNET_INDENT_WIDTH * 2
-
-    pattern_id: int | None = None
-    pattern_prefix = f"{_LVNET_PATTERN_KEYWORD}{_LVNET_TYPE_SEP}"
-    line = cursor.peek()
-    if line is not None and _indent_len(line) == content_indent:
-        content = line[content_indent:]
-        if content.startswith(pattern_prefix):
-            line_no = cursor.line_no
-            cursor.take()
-            pattern_text = content[len(pattern_prefix) :]
-            try:
-                pattern_id = int(pattern_text)
-            except ValueError:
-                raise LvnetParseError(
-                    f"line {line_no}: 'pattern :' value must be an integer "
-                    f"conId: {line!r}"
-                ) from None
-
-    boundary: list[ParsedBoundaryTerminal] = []
-    while True:
-        line = cursor.peek()
-        if line is None or _indent_len(line) != content_indent:
-            break
-        line_no = cursor.line_no
-        cursor.take()
-        boundary.append(
-            _parse_boundary_terminal_line(line[content_indent:], line_no, line)
-        )
-    return pattern_id, boundary
 
 
 def _parse_block_diagram_block(
@@ -1532,7 +1284,7 @@ def parse_types_block(cursor: Cursor) -> dict[str, ParsedTypeDef]:
     entry_prefix = f"{_TYPE_ENTRY_WORD} "
     while True:
         line = cursor.peek()
-        if line is None or _indent_len(line) != 4:
+        if line is None or indent_len(line) != 4:
             break
         line_no = cursor.line_no
         cursor.take()
@@ -1578,17 +1330,13 @@ def parse_lvnet(text: str) -> ParsedLvnet:
     if not lines:
         raise LvnetParseError("empty lvnet text: no 'vi <name> :' header line")
 
-    header_match = _HEADER_RE.match(lines[0])
-    if header_match is None:
-        raise LvnetParseError(
-            f"line 1: expected a 'vi <name> :' header, got {lines[0]!r}"
-        )
-    vi_name = header_match.group(1)
+    vi_name, language = read_vi_header(lines[0])
 
     body_lines, wire_descriptions = split_wire_descriptions(lines)
     cursor = Cursor(body_lines, pos=1)
+    description = read_description(cursor)
     uses = parse_uses_block(cursor)
-    pattern_id, boundary = _parse_front_panel_block(cursor)
+    panel = parse_front_panel_block(cursor)
     body_items, structure_drives = _parse_block_diagram_block(cursor)
     type_defs = parse_types_block(cursor)
     if structure_drives:
@@ -1604,9 +1352,13 @@ def parse_lvnet(text: str) -> ParsedLvnet:
 
     return ParsedLvnet(
         vi_name=vi_name,
+        language=language,
+        description=description,
         uses=uses,
-        pattern_id=pattern_id,
-        boundary=tuple(boundary),
+        pattern_id=panel.pattern_id,
+        boundary=panel.boundary,
+        panes=panel.panes,
+        front_panel_labels=panel.labels,
         body=tuple(i for i in body_items if not isinstance(i, ParsedIndicatorDrive)),
         output_drives=tuple(
             i for i in body_items if isinstance(i, ParsedIndicatorDrive)

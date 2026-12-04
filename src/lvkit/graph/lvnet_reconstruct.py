@@ -80,9 +80,11 @@ from ..parser.constants import (
     NODE_CLASS_PROP_NODE,
 )
 from ..parser.node_types import get_display_name
+from .interface_order import WiringRequirement
 from .lvnet_drives import terminal_type
 from .lvnet_event_write import registration_rows_of
-from .lvnet_front_panel_line import pane_values
+from .lvnet_front_panel_line import PaneFields, effective_uid, pane_fields
+from .lvnet_front_panel_section import ParsedBoundaryTerminal
 from .lvnet_grammar import (
     _LVNET_INSTANCE_KEYWORDS,
     _LVNET_SETTINGS_ONLY_KINDS,
@@ -106,10 +108,8 @@ from .lvnet_parse import (
     _KIND_HANDLE_KEYWORDS,
     _NAME_HANDLE_KEYWORDS,
     ParsedBodyItem,
-    ParsedBoundaryTerminal,
     ParsedConstant,
     ParsedControlRead,
-    ParsedDependency,
     ParsedFeedback,
     ParsedIndicatorDrive,
     ParsedLvnet,
@@ -161,6 +161,7 @@ from .lvnet_terminal_line_read import (
     written_terminals,
 )
 from .lvnet_type_read import TypeTable
+from .lvnet_uses_block import ParsedDependency
 from .netlist import (
     BoundaryOutput,
     ConnectorPane,
@@ -870,27 +871,61 @@ class _UidSource:
 # ============================================================
 
 
+def _pane_terminal(
+    *,
+    name: str,
+    type_text: str,
+    direction: str,
+    index: int | None,
+    requirement: WiringRequirement,
+    default_text: str | None,
+    fields: PaneFields,
+    types: TypeTable,
+    description: str = "",
+) -> ConnectorPaneTerminal:
+    """The connector-pane terminal a front-panel line (a row of ``front-panel :``
+    or a ``uses :`` entry's connector-pane line) says."""
+    lv_type = types.read(type_text)
+    return ConnectorPaneTerminal(
+        name=name,
+        type=type_text,
+        direction=direction,
+        index=index,
+        wiring_requirement=requirement,
+        default=parse_pane_default(default_text, lv_type),
+        lv_type=lv_type,
+        caption=fields.caption,
+        caption_visible=fields.caption_visible,
+        starts_hidden=fields.starts_hidden,
+        enable_state=fields.enable_state,
+        mechanical_action=fields.mechanical_action,
+        terminal_uid=fields.terminal_uid,
+        control_class=fields.control_class,
+        stored_class=fields.stored_class,
+        element_control_class=fields.element_control_class,
+        element_stored_class=fields.element_stored_class,
+        front_panel_uid=fields.front_panel_uid,
+        description=description,
+    )
+
+
 def _reconstruct_dependency(
     d: ParsedDependency,
     types: TypeTable,
 ) -> NetlistDependency:
-    interface = []
-    for t in d.interface:
-        lv_type = types.read(t.type)
-        interface.append(
-            ConnectorPaneTerminal(
-                name=t.name,
-                type=t.type,
-                direction=t.direction,
-                index=t.index,
-                wiring_requirement=t.requirement,
-                default=parse_pane_default(t.default, lv_type),
-                lv_type=lv_type,
-                starts_hidden=None,
-                enable_state=None,
-                mechanical_action=None,
-            )
+    interface = [
+        _pane_terminal(
+            name=t.name,
+            type_text=t.type,
+            direction=t.direction,
+            index=t.index,
+            requirement=t.requirement,
+            default_text=t.default,
+            fields=pane_fields(t.settings, effective_uid(t, "a 'uses :' line")),
+            types=types,
         )
+        for t in d.interface
+    ]
     return NetlistDependency(
         kind=DependencyKind.from_lvnet_word(d.kind),
         qualified=d.qualified,
@@ -909,25 +944,16 @@ def _pane_terminal_of_row(
     types: TypeTable,
 ) -> ConnectorPaneTerminal:
     """The connector-pane terminal one ``front-panel :`` row says."""
-    lv_type = types.read(t.type)
-    default = parse_pane_default(t.default, lv_type)
-    caption, caption_visible, starts_hidden, enable_state, mechanical_action = (
-        pane_values(t.settings)
-    )
-    return ConnectorPaneTerminal(
+    return _pane_terminal(
         name=t.name,
-        type=t.type,
+        type_text=t.type,
         direction="input" if t.direction == "in" else "output",
         index=t.index,
-        wiring_requirement=t.requirement,
-        default=default,
-        lv_type=lv_type,
-        caption=caption,
-        caption_visible=caption_visible,
-        starts_hidden=starts_hidden,
-        enable_state=enable_state,
-        mechanical_action=mechanical_action,
-        terminal_uid=t.uid,
+        requirement=t.requirement,
+        default_text=t.default,
+        fields=pane_fields(t.settings, t.uid),
+        types=types,
+        description=t.description,
     )
 
 
@@ -1061,6 +1087,10 @@ def reconstruct_module(parsed: ParsedLvnet) -> NetlistModule:
             pattern_id=parsed.pattern_id, terminals=[p for _, p in panes]
         ),
         dependencies=dependencies,
+        language=parsed.language,
+        description=parsed.description,
+        panes=list(parsed.panes),
+        front_panel_labels=list(parsed.front_panel_labels),
     )
 
 

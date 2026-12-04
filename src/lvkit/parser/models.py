@@ -1008,6 +1008,11 @@ class ParsedFPPane:
     # The pane's own colour (``#RRGGBB``): the ``fgColor`` of its ``partID`` 28
     # background cosm; None when it records none or a system colour.
     background: str | None = None
+    # The pane's own front-panel object uid, and the text of its label (the
+    # ``label`` part with ``partID`` 16, the name a pane shows); None when it has
+    # none.
+    uid: str = ""
+    label: str | None = None
 
 
 @dataclass

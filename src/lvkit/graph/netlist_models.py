@@ -25,7 +25,7 @@ from ..models import (
 from ..terminal_default import DefaultBehavior
 from .border_kind import BorderKind
 from .interface_order import WiringRequirement
-from .models import VIHealth, VIProperties
+from .models import FrontPanelFreeLabel, FrontPanelPane, VIHealth, VIProperties
 from .netlist_events import NetlistEvent
 from .node_kinds import NodeType
 from .op_walk import ComponentPort
@@ -483,6 +483,14 @@ class SubdiagramSettings:
 
 
 @dataclass(frozen=True)
+class TypeSpecializationSettings:
+    """The settings of a ``type-specialization`` line of a ``uses :`` entry (spec
+    §7a): the subdiagram LabVIEW accepted for the copy's types."""
+
+    subdiagram: int
+
+
+@dataclass(frozen=True)
 class SharedVariableSettings(NodeLabelSettings):
     """Shared Variable node: ``path`` is NI's "Path" of a network-published
     variable (Shared Variable Node Properties), unset for a single-process one."""
@@ -548,16 +556,39 @@ class MechanicalAction(StrEnum):
 
 @dataclass(frozen=True)
 class FrontPanelSettings:
-    """The settings of a front-panel terminal line: the control's ``caption`` and
-    whether it is shown, whether the control starts ``visible``, its starting
-    ``disabled`` value and a Boolean's ``mechanical_action``; ``None`` is a value
-    the file does not record, written ``?``."""
+    """The settings of a front-panel terminal line: the control's VI Server class
+    (``class_``, or ``stored_class`` when lvkit's table has none for the stored
+    front-panel class) and its array element's, the ``caption`` and whether it is
+    shown, whether the control starts ``visible``, its starting ``disabled`` value, a
+    Boolean's ``mechanical_action`` and the control's two uids; ``None`` is a value
+    the file does not record, written ``?`` where a setting has a default of its own."""
 
+    class_: TypeText | None = None
+    element_class: TypeText | None = None
+    stored_class: NameText | None = None
+    element_stored_class: NameText | None = None
     caption: str | None = None
     caption_visible: bool = True
     visible: bool | None = True
     disabled: DisabledState | None = DisabledState.ENABLED
     mechanical_action: MechanicalAction | None = MechanicalAction.SWITCH_WHEN_PRESSED
+    front_panel_uid: UidText | None = None
+    block_diagram_uid: UidText | None = None
+
+
+@dataclass(frozen=True)
+class PaneSettings:
+    """The settings of a ``pane#<uid>`` line: the text of the pane's label."""
+
+    label: str | None = None
+
+
+@dataclass(frozen=True)
+class VISettings:
+    """The settings of the ``vi`` line: the ``Language`` of the VI's own ``vers``
+    resource, as stored; ``None`` when the file records none."""
+
+    language: int | None = None
 
 
 NodeSettings = (
@@ -580,6 +611,9 @@ NodeSettings = (
     | ConstantSettings
     | TerminalSettings
     | FrontPanelSettings
+    | VISettings
+    | PaneSettings
+    | TypeSpecializationSettings
 )
 
 
@@ -1227,6 +1261,20 @@ class ConnectorPaneTerminal:
     # The control's or indicator's terminal on the block diagram -- see
     # ``BoundaryOutput``.
     terminal_uid: str | None = None
+    # The control's VI Server class (``control_classes.json``), or when that table
+    # has none for its stored front-panel class the stored class (``stdRefNum``);
+    # and the same for an array control's element. None for each that is not
+    # recorded or does not apply.
+    control_class: str | None = None
+    stored_class: str | None = None
+    element_control_class: str | None = None
+    element_stored_class: str | None = None
+    # The control's own object on the front panel (``FPTerminal.fp_dco_uid``), the
+    # identity of the same control across two versions of a VI.
+    front_panel_uid: str | None = None
+    # The text typed into the control's Description box ("" for none): set on the
+    # VI's own controls, not on the pane of a dependency.
+    description: str = ""
 
     @property
     def is_required(self) -> bool:
@@ -1420,3 +1468,11 @@ class NetlistModule:
     # ``_build_dependency_manifest``); ``netlist_to_dict`` never reads it --
     # ``render_lvnet`` is its only consumer.
     dependencies: list[NetlistDependency] = field(default_factory=list)
+    # The ``Language`` of the VI's own ``vers`` resource and the VI's description
+    # (``None`` when the file stores none).
+    language: int | None = None
+    description: str | None = None
+    # The panes of the front panel an event names, and every free label on it, in
+    # the order the panel's object list holds them.
+    panes: list[FrontPanelPane] = field(default_factory=list)
+    front_panel_labels: list[FrontPanelFreeLabel] = field(default_factory=list)

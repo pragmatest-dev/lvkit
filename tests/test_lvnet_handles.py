@@ -255,7 +255,7 @@ def test_a_function_that_is_a_wire_source_for_a_property_node() -> None:
     ],
 )
 def test_a_header_that_is_not_a_name_handle_is_refused(text: str) -> None:
-    document = f"vi T.vi :\n  block-diagram :\n    {text} :\n      in 'x' : I32 = a\n"
+    document = f"vi 'T.vi' :\n  block-diagram :\n    {text} :\n      in 'x' : I32 = a\n"
     with pytest.raises(LvnetParseError):
         parse_lvnet(document)
 

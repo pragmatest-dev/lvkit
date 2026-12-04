@@ -155,7 +155,7 @@ def test_describe_names_a_reference_by_what_it_references(tmp_path: Path) -> Non
 
 
 def test_the_line_needs_a_handle_and_a_target() -> None:
-    base = "vi Refs.vi :\n  block-diagram :\n    "
+    base = "vi 'Refs.vi' :\n  block-diagram :\n    "
     with pytest.raises(LvnetParseError, match="<target>"):
         parse_lvnet(base + "vi-server-reference#1")
 

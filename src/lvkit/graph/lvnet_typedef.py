@@ -30,9 +30,9 @@ from .lvnet_named_types import (
 )
 from .lvnet_type_write import UNKNOWN, definition_text
 from .lvnet_typedef_status import STATUS_KEY, status_word
+from .lvnet_uses_block import render_lvnet_uses
 from .lvnet_value_write import value_text
 from .netlist_models import DependencyKind, NetlistDependency
-from .render_lvnet import render_lvnet_uses
 from .typedef import TypedefInfo, TypedefRef
 
 

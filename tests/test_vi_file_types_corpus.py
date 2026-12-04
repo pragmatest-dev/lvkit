@@ -65,10 +65,10 @@ def _describe(path: Path) -> str:
         (
             _VIM,
             _VIM_SIGNATURE,
-            "vi NI Session Management V1 Client.lvlib:Session Reservation.lvclass:"
-            "Create Annotations.vim :",
+            "vi 'NI Session Management V1 Client.lvlib:Session Reservation.lvclass:"
+            "Create Annotations.vim' :",
         ),
-        (_VIT, _VIT_SIGNATURE, "vi TemplateTestCase.lvclass:testExample.vit :"),
+        (_VIT, _VIT_SIGNATURE, "vi 'TemplateTestCase.lvclass:testExample.vit' :"),
     ],
 )
 def test_vim_and_vit_read_in_every_view(

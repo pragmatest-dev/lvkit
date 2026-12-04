@@ -28,6 +28,7 @@ from .lvnet_grammar import (
 from .lvnet_lex import (
     find_top_level,
     scan_name,
+    scan_uid,
     split_top_level,
     unescape_name,
 )
@@ -64,7 +65,7 @@ _INT_RE = re.compile(r"^-?\d+$")
 
 def setting_name(field_name: str) -> str:
     """A settings field's name as lvnet and JSON spell it."""
-    return field_name.replace("_", "-")
+    return field_name.rstrip("_").replace("_", "-")
 
 
 def _setting_fields(
@@ -76,8 +77,10 @@ def _setting_fields(
     fields = [(f, getattr(settings, f.name)) for f in dataclasses.fields(settings)]
     if isinstance(settings, NodeLabelSettings):
         fields.sort(
-            key=lambda pair: (pair[0].name in _LABEL_FIELDS)
-            + 2 * (pair[0].name in _STORED_FACT_FIELDS)
+            key=lambda pair: (
+                (pair[0].name in _LABEL_FIELDS)
+                + 2 * (pair[0].name in _STORED_FACT_FIELDS)
+            )
         )
     return fields
 
@@ -326,7 +329,7 @@ def _read_value(annotation: Any, field: dataclasses.Field[Any], text: str) -> An
         if text.startswith("'") and scan_name(text, 0) == len(text):
             return NameText(unescape_name(text))
     elif kind is UidText:
-        if text.startswith("#") and text[1:].isascii() and text[1:].isdigit():
+        if scan_uid(text, 0) == len(text):
             return UidText(text[1:])
     elif kind is str:
         if text.startswith('"') and scan_quoted_literal(text, 0) == len(text):
@@ -469,3 +472,24 @@ def settings_before_operator(line: str) -> str:
     if own is not None:
         return f"{own[0]} ({own[1]}, {group}){_LVNET_DRIVER_OP}{value}"
     return f"{body[:at]} ({group}){_LVNET_DRIVER_OP}{value}"
+
+
+def validate_if_quoted(value: str, line_no: int) -> None:
+    """A driver/default/constant VALUE token that (now, md §2.2/§10.3) looks
+    like a quoted lvnet string literal must actually BE one, end to end --
+    catches a truncated or malformed escape at parse time (loudly) instead
+    of it silently surviving as opaque text into the rebuilt model.
+    Every OTHER token shape (a net identifier, ``True``/``False``, a bare
+    number) is untouched -- this only fires when the value's own first
+    character is a literal-string open quote.
+    """
+    if not value.startswith('"'):
+        return
+    value = split_settings(value)[0] if value.endswith(")") else value
+    end = scan_quoted_literal(value, 0)
+    if end != len(value):
+        raise LvnetParseError(
+            f"line {line_no}: trailing text after closing quote in value "
+            f"token: {value!r}"
+        )
+    unescape_lvnet_string(value)  # raises LvnetParseError if malformed

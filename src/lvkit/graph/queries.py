@@ -27,6 +27,7 @@ from ..models import (
     TerminalDirection,
 )
 from ..parser.constants import NODE_CLASS_POLY_SUBVI
+from ..parser.fp_free_objects import free_labels, panes
 from ..parser.models import ParsedDependencyRef, ParsedFrontPanel
 from ..type_names import ROOT_CLASS
 from .core import _OPERATION_KINDS, _graph_node_to_op_kind, _node_order_key
@@ -38,6 +39,8 @@ from .models import (
     ClassHierarchyInfo,
     Constant,
     ConstantNode,
+    FrontPanelFreeLabel,
+    FrontPanelPane,
     GlobalVariableNode,
     Label,
     LabelNode,
@@ -1509,6 +1512,11 @@ class QueryMixin:
         is_vinode = isinstance(vi_gnode, VINode)
         pattern_id = vi_gnode.connector_pattern_id if is_vinode else None
         description = vi_gnode.description if is_vinode else None
+        layout = (
+            vi_gnode.front_panel.layout
+            if is_vinode and vi_gnode.front_panel is not None
+            else None
+        )
 
         return VIContext(
             # Display name (bare filename), not the vi_key path; vi_key is the
@@ -1530,6 +1538,12 @@ class QueryMixin:
             health=self._vi_health.get(vi_name, VIHealth()),
             connector_pattern_id=pattern_id,
             description=description,
+            language=vi_meta.language,
+            panes=[FrontPanelPane(p.uid, p.label) for p in panes(layout)],
+            front_panel_labels=[
+                FrontPanelFreeLabel(label.uid, label.text)
+                for label in free_labels(layout)
+            ],
         )
 
     def get_subvi_calls(self, vi_name: str) -> list[SubVICall]:

@@ -241,16 +241,10 @@ FIELD_RULES: dict[_Key, FieldRule] = {
     ),
     **_rules(
         _KL,
-        "§7a",
-        "a `uses :` connector-pane line does not carry it",
-        [
-            (ConnectorPaneTerminal, "terminal_uid"),
-            (ConnectorPaneTerminal, "caption"),
-            (ConnectorPaneTerminal, "caption_visible"),
-            (ConnectorPaneTerminal, "mechanical_action"),
-            (ConnectorPaneTerminal, "starts_hidden"),
-            (ConnectorPaneTerminal, "enable_state"),
-        ],
+        "§2",
+        "a control the graph lists as on the pane but whose file records no slot has "
+        "no `@<k>`, so the text reads it as off the pane",
+        [(NetlistModule, "inputs")],
         phase="D",
     ),
     **_rules(
@@ -261,30 +255,7 @@ FIELD_RULES: dict[_Key, FieldRule] = {
         [(NetlistInstance, "name")],
         phase="D",
     ),
-    **_rules(
-        _KL,
-        "§2",
-        "a front-panel control the text writes is rebuilt only when a wire reads it",
-        [(NetlistModule, "inputs")],
-        phase="D",
-    ),
 }
-
-
-# Pane-terminal fields the front-panel line carries but a `uses :` line does not
-# (§7a): their rule explains a difference only inside a dependency's interface.
-_USES_LINE_ONLY: frozenset[_Key] = frozenset(
-    (ConnectorPaneTerminal, name)
-    for name in (
-        "default",
-        "caption",
-        "caption_visible",
-        "mechanical_action",
-        "starts_hidden",
-        "enable_state",
-    )
-)
-_DEPENDENCY_PATH = ".dependencies["
 
 
 @dataclass(frozen=True)
@@ -305,10 +276,7 @@ class FieldMismatch:
 
     @property
     def rule(self) -> FieldRule | None:
-        key = (self.owner, self.field)
-        if key in _USES_LINE_ONLY and _DEPENDENCY_PATH not in self.path:
-            return None
-        return FIELD_RULES.get(key)
+        return FIELD_RULES.get((self.owner, self.field))
 
     @property
     def key(self) -> str:

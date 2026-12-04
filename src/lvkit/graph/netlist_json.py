@@ -356,11 +356,27 @@ def _lv_type_to_dict(lv_type: LVType) -> dict[str, Any]:
     return result
 
 
+def _pane_identity_to_dict(t: ConnectorPaneTerminal) -> dict[str, Any]:
+    """A front-panel terminal's class, stored class and uids, each only when the
+    file records it (the JSON counterpart of the verbose settings of its
+    front-panel line)."""
+    fields = {
+        "class": t.control_class,
+        "element_class": t.element_control_class,
+        "stored_class": t.stored_class,
+        "element_stored_class": t.element_stored_class,
+        "front_panel_uid": t.front_panel_uid,
+        "block_diagram_uid": t.terminal_uid,
+    }
+    return {key: value for key, value in fields.items() if value is not None}
+
+
 def _dependency_terminal_to_dict(t: ConnectorPaneTerminal) -> dict[str, Any]:
     """One ``uses :`` dependency's own interface terminal -- the JSON
     counterpart of its ``uses :`` connector-pane line (``interface_line_text``):
     name, type and direction. ``verbose``-only caller (``_dependency_to_dict``)."""
     d: dict[str, Any] = {"name": t.name, "type": t.type, "direction": t.direction}
+    d.update(_pane_identity_to_dict(t))
     if t.lv_type is not None:
         d["lv_type"] = _lv_type_to_dict(t.lv_type)
     return d
@@ -589,6 +605,12 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
                         )
                     ),
                     **({"wiring_rule": p.wiring_requirement.value} if verbose else {}),
+                    **(_pane_identity_to_dict(p) if verbose else {}),
+                    **(
+                        {"description": p.description}
+                        if verbose and p.description
+                        else {}
+                    ),
                     **(
                         {"lv_type": _lv_type_to_dict(p.lv_type)}
                         if verbose and p.lv_type is not None
@@ -645,6 +667,15 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
             else None
         ),
     }
+    if module.description is not None:
+        result["description"] = module.description
+    if module.panes:
+        result["panes"] = [{"uid": p.uid, "label": p.label} for p in module.panes]
+    if module.front_panel_labels:
+        result["front_panel_labels"] = [
+            {"uid": label.uid, "text": label.text}
+            for label in module.front_panel_labels
+        ]
     if module.tags:
         result["tags"] = [
             {
@@ -655,6 +686,8 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
             }
             for tag in module.tags
         ]
+    if verbose and module.language is not None:
+        result["language"] = module.language
     if verbose:
         # The lvnet §7a ``uses :`` dependency manifest -- populated by
         # ``build_netlist_from_graph`` (``NetlistModule.dependencies``

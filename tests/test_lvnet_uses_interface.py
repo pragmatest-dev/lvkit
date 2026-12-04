@@ -13,12 +13,12 @@ from lvkit.graph.interface_order import WiringRequirement
 from lvkit.graph.lvnet_parse import LvnetParseError, parse_lvnet
 from lvkit.graph.lvnet_reconstruct import _reconstruct_dependency
 from lvkit.graph.lvnet_type_read import TypeTable
+from lvkit.graph.lvnet_uses_block import render_lvnet_uses
 from lvkit.graph.netlist_models import (
     ConnectorPaneTerminal,
     DependencyKind,
     NetlistDependency,
 )
-from lvkit.graph.render_lvnet import render_lvnet_uses
 from lvkit.models import LVType, LVTypeKind
 
 _ENTRY = "    subvi 'Sub.vi' (path=\"./Sub.vi\")"
@@ -63,7 +63,7 @@ def _lines(dep: NetlistDependency, *, verbose: bool) -> list[str]:
 def _read(lines: list[str]) -> NetlistDependency:
     body = "\n".join(lines)
     parsed = parse_lvnet(
-        f"vi X :\n  uses :\n{body}\n  front-panel :\n    pattern : 4815\n"
+        f"vi 'X' :\n  uses :\n{body}\n  front-panel :\n    pattern 4815\n"
         "  block-diagram :\n"
     )
     (entry,) = parsed.uses
@@ -113,10 +113,14 @@ def test_a_terminal_off_the_pane_has_no_slot_and_no_requirement() -> None:
     assert _read(lines).interface[0].index is None
 
 
-def test_a_setting_or_a_source_on_an_interface_line_is_refused() -> None:
-    for tail in (" (visible=False)", "#4"):
-        with pytest.raises(LvnetParseError):
-            _read([_ENTRY, f"      in 'x'@0 : I32{tail}"])
+def test_a_source_on_an_interface_line_is_refused() -> None:
+    with pytest.raises(LvnetParseError):
+        _read([_ENTRY, "      in 'x'@0 : I32 = y"])
+
+
+def test_a_setting_on_an_interface_line_reads_back() -> None:
+    parsed = _read([_ENTRY, "      in 'x'@0 : I32 (visible=False)"])
+    assert parsed.interface[0].starts_hidden is True
 
 
 def test_a_default_is_written_when_it_is_not_the_types_own_and_reads_back() -> None:

@@ -281,7 +281,7 @@ followed by its Terminal lines when it has any. `'<name>'#u` is for `subvi` (fil
 |---|---|---|
 | `subvi` | the identity, when it differs from the file name | `polymorphic='<polymorphic VI>'` |
 | `function` | none | `primitive-id=<n>` (verbose, always); `mode=add\|multiply\|and\|or\|xor\|?` (Compound Arithmetic, `graph/netlist_models.py:234-238`) |
-| `call-library` | none | `library="<stored path>"` (a string), `convention=stdcall\|c`, `thread=ui\|any` |
+| `call-library` | none | `library="<stored path>"` (a string), `library-name="<name>"` (the name typed in the node's setup, written only when it is not the last part of the path), `convention=stdcall\|c`, `thread=ui\|any` |
 | `express-vi` | none | `configuration="…"` |
 | `property-node` | none (the class: below) | `class-name='<stored class name>'`, `control=front-panel::'<label>'[#u]`; `object-method-id="<stored>"` (verbose) |
 | `invoke-node` | none (the same) | `class-name='…'`, `method='<stored method name>'`; `method-code=<n>`, `object-method-id="<stored>"` (verbose) |

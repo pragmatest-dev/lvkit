@@ -87,14 +87,15 @@ def test_a_type_the_file_cannot_read_keeps_its_line_and_says_why(
         f"      in 'x' : {_UNREADABLE} = 'Increment'#30::'x+1'",
     ]
     out = next(
-        i
-        for i in views.json["body"]
-        if i["name"] == "Increment" and i["uid"] == "30"
+        i for i in views.json["body"] if i["name"] == "Increment" and i["uid"] == "30"
     )["outputs"][0]
     assert out["lv_type"]["unreadable"] == "its type descriptor could not be read"
-    assert "unreadable" not in next(
-        i for i in views.json["body"] if i["uid"] == "10"
-    )["outputs"][0]["lv_type"]
+    assert (
+        "unreadable"
+        not in next(i for i in views.json["body"] if i["uid"] == "10")["outputs"][0][
+            "lv_type"
+        ]
+    )
 
 
 def test_a_terminal_name_is_quoted_in_its_declaration_and_its_readers(
@@ -113,8 +114,8 @@ def test_an_unreadable_reason_is_a_quoted_literal_whatever_it_says() -> None:
     taken for the line's own `` : ``, ``, `` or ``default``."""
     reason = 'cut off : here, default "q"'
     text = (
-        "vi V.vi :\n  front-panel :\n"
-        f'    in \'x\'@0 : ?(reason="{reason.replace(chr(34), chr(92) + chr(34))}")'
+        "vi 'V.vi' :\n  front-panel :\n"
+        f"    in 'x'@0 : ?(reason=\"{reason.replace(chr(34), chr(92) + chr(34))}\")"
         " ; default 0\n  block-diagram :\n"
     )
     row = parse_lvnet(text).boundary[0]

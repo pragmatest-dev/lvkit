@@ -3,7 +3,8 @@
 
 ``@<k>`` is the connector-pane slot and is written exactly when the control is on
 the pane; ``#<uid>`` (the terminal's block-diagram uid) only when another control
-or indicator has the label. ``<requirement>`` is ``required``, ``optional`` or ``?``
+or indicator has the label (verbose text also writes it as the setting
+``block-diagram-uid``). ``<requirement>`` is ``required``, ``optional`` or ``?``
 (recommended, LabVIEW's default, is not written), and only on a control on the
 connector pane. The settings are
 ``FrontPanelSettings``. The writer and the reader are here side by side so the words
@@ -14,6 +15,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ..control_classes import is_usual_class
 from ..models import LVType, ScalarValue, StructuredValue, keeps_default_bytes
 from ..parser.flags import (
     ENABLE_STATE_DISABLED,
@@ -39,6 +41,9 @@ from .netlist_models import (
     DisabledState,
     FrontPanelSettings,
     MechanicalAction,
+    NameText,
+    TypeText,
+    UidText,
 )
 from .netlist_value import pane_holds_type_default
 
@@ -68,10 +73,38 @@ assert [m.value for m in _MECHANICAL_ACTIONS] == [
 ]
 
 
-def front_panel_settings(pane: ConnectorPaneTerminal) -> FrontPanelSettings:
-    """The settings a pane terminal's line writes."""
+def _written_class(class_name: str | None, *, verbose: bool) -> TypeText | None:
+    """A VI Server class as its setting writes it: verbose writes every class,
+    terse only one that is not the usual class of its type (§3)."""
+    if class_name is None or (not verbose and is_usual_class(class_name)):
+        return None
+    return TypeText(class_name)
+
+
+def _uid(uid: str | None, *, verbose: bool) -> UidText | None:
+    return UidText(uid) if verbose and uid is not None else None
+
+
+def front_panel_settings(
+    pane: ConnectorPaneTerminal, *, verbose: bool
+) -> FrontPanelSettings:
+    """The settings a pane terminal's line writes in one mode: verbose adds the
+    stored classes and the two uids and writes every class; terse writes a class
+    only when it is not the usual class of its type (§3)."""
     caption = pane.caption
     return FrontPanelSettings(
+        class_=_written_class(pane.control_class, verbose=verbose),
+        element_class=_written_class(pane.element_control_class, verbose=verbose),
+        stored_class=(
+            NameText(pane.stored_class)
+            if verbose and pane.stored_class is not None
+            else None
+        ),
+        element_stored_class=(
+            NameText(pane.element_stored_class)
+            if verbose and pane.element_stored_class is not None
+            else None
+        ),
         caption=caption,
         caption_visible=pane.caption_visible if caption is not None else True,
         visible=None if pane.starts_hidden is None else not pane.starts_hidden,
@@ -83,6 +116,8 @@ def front_panel_settings(pane: ConnectorPaneTerminal) -> FrontPanelSettings:
             if pane.mechanical_action is None
             else _MECHANICAL_ACTIONS[pane.mechanical_action]
         ),
+        front_panel_uid=_uid(pane.front_panel_uid, verbose=verbose),
+        block_diagram_uid=_uid(pane.terminal_uid, verbose=verbose),
     )
 
 
@@ -135,25 +170,23 @@ def interface_line_text(pane: ConnectorPaneTerminal, uid: str | None = None) -> 
     return text
 
 
-def dependency_line_text(pane: ConnectorPaneTerminal) -> str:
-    """A ``uses :`` entry's connector-pane line (§7a): the terminal line with its
-    ``; default`` clause, and without settings or ``#<uid>``."""
-    text = interface_line_text(pane)
-    default = pane_default_clause(pane)
-    if default is not None:
-        text += f"{_DEFAULT_CLAUSE}{default}"
-    return text
-
-
-def front_panel_line_text(pane: ConnectorPaneTerminal, uid: str | None) -> str:
+def front_panel_line_text(
+    pane: ConnectorPaneTerminal, uid: str | None, *, verbose: bool
+) -> str:
     """One front-panel terminal's line; ``uid`` is written when the label is
     shared."""
     text = interface_line_text(pane, uid)
-    text += lvnet_settings_group(front_panel_settings(pane))
+    text += lvnet_settings_group(front_panel_settings(pane, verbose=verbose))
     default = pane_default_clause(pane)
     if default is not None:
         text += f"{_DEFAULT_CLAUSE}{default}"
     return text
+
+
+def dependency_line_text(pane: ConnectorPaneTerminal) -> str:
+    """A ``uses :`` entry's connector-pane line (§7a): the front-panel terminal
+    line of verbose text, without ``#<uid>`` (the uids are settings)."""
+    return front_panel_line_text(pane, None, verbose=True)
 
 
 @dataclass(frozen=True)
@@ -250,30 +283,72 @@ def read_front_panel_line(content: str, where: str) -> FrontPanelLine:
 
 def read_interface_line(content: str, where: str) -> FrontPanelLine:
     """The ``uses :`` entry connector-pane line ``content`` says: a front-panel
-    terminal line with no ``#<uid>`` or settings (§7a)."""
+    terminal line with no ``#<uid>`` (§7a)."""
     line = read_front_panel_line(content, where)
-    if line.uid is not None or line.settings != FrontPanelSettings():
+    if line.uid is not None:
         raise LvnetParseError(
-            f"{where}: a 'uses :' connector-pane line holds only the terminal, "
-            f"its type, its requirement and its default: {content!r}"
+            f"{where}: a 'uses :' connector-pane line names its uids by "
+            f"settings, not '#<uid>': {content!r}"
         )
     return line
 
 
-def pane_values(
-    settings: FrontPanelSettings,
-) -> tuple[str | None, bool, bool | None, int | None, int | None]:
-    """``(caption, caption_visible, starts_hidden, enable_state,
-    mechanical_action)`` of a line's settings, in the form
-    ``ConnectorPaneTerminal`` holds them."""
-    return (
-        settings.caption,
-        settings.caption_visible if settings.caption is not None else False,
-        None if settings.visible is None else not settings.visible,
-        None if settings.disabled is None else _VALUE_BY_DISABLED[settings.disabled],
-        (
+@dataclass(frozen=True)
+class PaneFields:
+    """The ``ConnectorPaneTerminal`` fields a line's settings give."""
+
+    caption: str | None
+    caption_visible: bool
+    starts_hidden: bool | None
+    enable_state: int | None
+    mechanical_action: int | None
+    control_class: str | None
+    stored_class: str | None
+    element_control_class: str | None
+    element_stored_class: str | None
+    front_panel_uid: str | None
+    terminal_uid: str | None
+
+
+def _plain(value: str | None) -> str | None:
+    """A setting's text as the plain ``str`` the model holds."""
+    return None if value is None else str(value)
+
+
+def effective_uid(line: FrontPanelLine, where: str) -> str | None:
+    """The block diagram uid a line names: its ``#<uid>`` or its
+    ``block-diagram-uid`` setting; when it has both they agree."""
+    uid = line.settings.block_diagram_uid
+    if line.uid is not None and uid is not None and line.uid != uid:
+        raise LvnetParseError(
+            f"{where}: '#{line.uid}' and block-diagram-uid=#{uid} name "
+            f"different terminals"
+        )
+    return line.uid if line.uid is not None else _plain(uid)
+
+
+def pane_fields(settings: FrontPanelSettings, uid: str | None) -> PaneFields:
+    """The fields of a ``ConnectorPaneTerminal`` a line's settings say, in the form
+    the model holds them; ``uid`` is the line's block diagram uid
+    (``effective_uid``)."""
+    return PaneFields(
+        caption=settings.caption,
+        caption_visible=(
+            settings.caption_visible if settings.caption is not None else False
+        ),
+        starts_hidden=None if settings.visible is None else not settings.visible,
+        enable_state=(
+            None if settings.disabled is None else _VALUE_BY_DISABLED[settings.disabled]
+        ),
+        mechanical_action=(
             None
             if settings.mechanical_action is None
             else _MECHANICAL_ACTIONS.index(settings.mechanical_action)
         ),
+        control_class=_plain(settings.class_),
+        stored_class=_plain(settings.stored_class),
+        element_control_class=_plain(settings.element_class),
+        element_stored_class=_plain(settings.element_stored_class),
+        front_panel_uid=_plain(settings.front_panel_uid),
+        terminal_uid=uid,
     )

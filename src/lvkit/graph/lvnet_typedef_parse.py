@@ -14,6 +14,7 @@ nesting are those of the type.
 from __future__ import annotations
 
 from .dependency_path import DependencyPath
+from .lvnet_cursor import Cursor
 from .lvnet_grammar import (
     _CONTROL_FILE_KEYWORD,
     _LVNET_ANNOTATION_SEP,
@@ -24,12 +25,13 @@ from .lvnet_grammar import (
     _TYPE_KEYWORD,
 )
 from .lvnet_lex import read_name, split_type_prefix
-from .lvnet_parse import Cursor, ParsedDependency, parse_types_block, parse_uses_block
+from .lvnet_parse import parse_types_block
 from .lvnet_quoted import LvnetParseError
 from .lvnet_reconstruct_common import LvnetReconstructError, parse_pane_default
 from .lvnet_type_read import TypeTable
 from .lvnet_type_write import UNKNOWN
 from .lvnet_typedef_status import STATUS_KEY, read_status
+from .lvnet_uses_block import ParsedDependency, parse_uses_block
 from .lvnet_value_read import read_value
 from .netlist_models import DependencyKind
 from .typedef import (

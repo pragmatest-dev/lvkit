@@ -1209,6 +1209,23 @@ def vi_health_to_dict(h: VIHealth) -> dict:
     return d
 
 
+@dataclass(frozen=True)
+class FrontPanelPane:
+    """A pane of the front panel: its front-panel object uid and the text of its
+    label (None when it has none)."""
+
+    uid: str
+    label: str | None = None
+
+
+@dataclass(frozen=True)
+class FrontPanelFreeLabel:
+    """A free label on the front panel: its front-panel object uid and its text."""
+
+    uid: str
+    text: str
+
+
 class VIContext(BaseModel):
     """Complete VI context for code generation."""
 
@@ -1241,6 +1258,12 @@ class VIContext(BaseModel):
     # The VI's own documentation text (STRG/DSTM), including any callee-propagated
     # description — the hover-help body. See VINode.description.
     description: str | None = None
+    # The ``Language`` of the VI's own ``vers`` resource, as stored.
+    language: int | None = None
+    # Every pane of the front panel and every free label on it, in the order the
+    # panel's object lists hold them.
+    panes: list[FrontPanelPane] = []
+    front_panel_labels: list[FrontPanelFreeLabel] = []
 
 
 # ============================================================
@@ -1276,6 +1299,8 @@ class VIMetadata:
     owning_libraries: list[str] = field(default_factory=list)
     # The VI's own documentation text (STRG/DSTM), shown in the hover help box.
     description: str | None = None
+    # The ``Language`` of the VI's own ``vers`` resource, as stored.
+    language: int | None = None
 
 
 @dataclass

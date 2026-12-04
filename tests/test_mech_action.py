@@ -6,14 +6,13 @@ tiny diagram whose generated package is imported and run."""
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from lvkit.codegen.gaps import Gap
-from lvkit.graph.lvnet_front_panel_line import pane_values
+from lvkit.graph.lvnet_front_panel_line import pane_fields
 from lvkit.graph.lvnet_parse import ParsedLvnet, parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.models import GraphNode, VIContext
@@ -115,23 +114,30 @@ def test_json_and_lvnet_carry_the_action_and_the_round_trip_keeps_it(
         ("out", 0),
     ]
     rows = [
-        re.sub(r"#\d+@", "@", line.strip())
+        line.strip()
         for line in views.lvnet.split("  block-diagram :")[0].splitlines()
         if line.strip().startswith(("in ", "out "))
     ]
     assert rows == [
-        "in 'plain'@0 : Boolean required ; default ?",
+        "in 'plain'@0 : Boolean required "
+        "(class=Boolean, front-panel-uid=#100, block-diagram-uid=#101) ; default ?",
         "in 'stop'@1 : Boolean required "
-        "(mechanical-action=latch-when-released) ; default ?",
+        "(class=Boolean, mechanical-action=latch-when-released, "
+        "front-panel-uid=#103, block-diagram-uid=#104) ; default ?",
         "in 'go'@2 : Boolean required "
-        "(visible=False, mechanical-action=switch-when-released) ; default ?",
-        "in 'n'@3 : I32 required ; default ?",
-        "out 'out'@4 : I32 ; default ?",
+        "(class=Boolean, visible=False, mechanical-action=switch-when-released, "
+        "front-panel-uid=#106, block-diagram-uid=#107) ; default ?",
+        "in 'n'@3 : I32 required "
+        "(class=Digital, front-panel-uid=#109, block-diagram-uid=#110) ; default ?",
+        "out 'out'@4 : I32 "
+        "(class=Digital, front-panel-uid=#112, block-diagram-uid=#113) ; default ?",
     ]
     assert "mechanical-action=latch-when-released" in views.terse
     parsed = parse_lvnet(views.lvnet)
     assert isinstance(parsed, ParsedLvnet)
-    assert {t.name: pane_values(t.settings)[4] for t in parsed.boundary} == {
+    assert {
+        t.name: pane_fields(t.settings, None).mechanical_action for t in parsed.boundary
+    } == {
         "plain": 0,
         "stop": 4,
         "go": 1,

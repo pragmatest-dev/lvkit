@@ -48,7 +48,7 @@ _TAB_CONTROL_CLASS = "tabControl"
 _PANE_BACKGROUND_PART = "28"
 _PANE_BACKGROUND_IMAGE = "-704"
 
-# A Subpanel's caption is its part with this id.
+# A Subpanel's caption and a pane's label are its part with this id.
 _SUBPANEL_LABEL_PART = "16"
 
 
@@ -107,11 +107,28 @@ class _ObjectReader:
                 objects=self._read_objects(elem.find("zPlaneList")),
                 doc_bounds=heap_rect(elem.find("docBounds")),
                 background=_pane_background(elem),
+                uid=elem.get("uid", ""),
+                label=self._pane_label(elem),
             )
         if node_class == "splitter":
             return self._read_splitter(elem, bounds)
         self.unread.append(f"the panel's {node_class} (an unknown pane kind)")
         return None
+
+    def _pane_label(self, pane: ET.Element) -> str | None:
+        """The text of the pane's label (its part with id ``_SUBPANEL_LABEL_PART``),
+        None when it has none."""
+        label = next(
+            (
+                part
+                for part in pane.findall("partsList/SL__arrayElement[@class='label']")
+                if part.findtext("partID") == _SUBPANEL_LABEL_PART
+            ),
+            None,
+        )
+        if label is None:
+            return None
+        return clean_labview_string(label.findtext("textRec/text"))
 
     def _read_splitter(
         self, elem: ET.Element, bounds: tuple[int, int, int, int]

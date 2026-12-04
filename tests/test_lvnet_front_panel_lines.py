@@ -15,7 +15,7 @@ from lvkit.graph.interface_order import WiringRequirement
 from lvkit.graph.lvnet_front_panel_line import (
     front_panel_line_text,
     front_panel_settings,
-    pane_values,
+    pane_fields,
     read_front_panel_line,
 )
 from lvkit.graph.lvnet_handles import control_reference_text, read_control_reference
@@ -170,7 +170,7 @@ def _module(
         outputs=outputs,
         off_pane_outputs=off_pane,
         body=[node],
-        connector_pane=ConnectorPane(pattern_id=4820, terminals=panes),
+        connector_pane=ConnectorPane(pattern_id=None, terminals=panes),
     )
 
 
@@ -214,9 +214,8 @@ def test_a_control_is_read_and_an_indicator_driven_by_their_labels() -> None:
     terse, verbose = _views(module)
     assert terse == verbose
     assert terse == (
-        "vi T.vi :\n"
+        "vi 'T.vi' :\n"
         "  front-panel :\n"
-        "    pattern : 4820\n"
         "    in 'Array'@2 : I32 required\n"
         "    out 'Empty Array?'@7 : I32\n"
         "  block-diagram :\n"
@@ -255,9 +254,9 @@ def test_a_shared_label_names_its_terminal_in_both_modes() -> None:
         "in 'Other'@3 : I32",
     ]
     assert _front_panel_lines(verbose) == [
-        "in 'Rate'#5020@1 : I32",
-        "out 'Rate'#5030@2 : I32",
-        "in 'Other'#5040@3 : I32",
+        "in 'Rate'#5020@1 : I32 (block-diagram-uid=#5020)",
+        "out 'Rate'#5030@2 : I32 (block-diagram-uid=#5030)",
+        "in 'Other'@3 : I32 (block-diagram-uid=#5040)",
     ]
     assert "in 'x' : I32 = front-panel::'Rate'#5020" in terse
     assert _diagram(terse).splitlines()[-1] == (
@@ -303,7 +302,7 @@ def test_an_off_pane_row_with_a_requirement_word_is_a_grammar_error() -> None:
 
 def test_an_unknown_requirement_on_the_pane_is_a_question_mark() -> None:
     pane = _pane("In", "input", 4, rule=WiringRequirement.UNKNOWN)
-    assert front_panel_line_text(pane, None) == "in 'In'@4 : I32 ?"
+    assert front_panel_line_text(pane, None, verbose=True) == "in 'In'@4 : I32 ?"
     assert (
         read_front_panel_line("in 'In'@4 : I32 ?", "x").requirement
         is WiringRequirement.UNKNOWN
@@ -360,7 +359,7 @@ def test_start_state_and_mechanical_action_are_settings() -> None:
 def test_every_mechanical_action_and_disabled_state_has_its_own_word() -> None:
     words = [
         front_panel_settings(
-            _pane("x", "input", 0, mechanical_action=n)
+            _pane("x", "input", 0, mechanical_action=n), verbose=True
         ).mechanical_action
         for n in range(6)
     ]
@@ -373,7 +372,9 @@ def test_every_mechanical_action_and_disabled_state_has_its_own_word() -> None:
         "latch-until-released",
     ]
     states = [
-        front_panel_settings(_pane("x", "input", 0, enable_state=n)).disabled
+        front_panel_settings(
+            _pane("x", "input", 0, enable_state=n), verbose=True
+        ).disabled
         for n in range(3)
     ]
     assert states == [
@@ -413,7 +414,10 @@ def test_a_setting_the_line_does_not_know_is_an_error() -> None:
 
 
 def test_the_settings_defaults_write_nothing() -> None:
-    assert front_panel_settings(_pane("x", "input", 0)) == FrontPanelSettings()
+    assert (
+        front_panel_settings(_pane("x", "input", 0), verbose=True)
+        == FrontPanelSettings()
+    )
     assert (
         FrontPanelSettings().mechanical_action is MechanicalAction.SWITCH_WHEN_PRESSED
     )
@@ -484,14 +488,17 @@ def test_a_start_state_the_file_does_not_record_is_a_question_mark(
     fields: dict[str, None], text: str
 ) -> None:
     pane = _pane("Go", "input", 0, lv_type=_BOOLEAN, type_label="Boolean", **fields)
-    assert front_panel_line_text(pane, None) == f"in 'Go'@0 : Boolean {text}"
-    line = read_front_panel_line(f"in 'Go'@0 : Boolean {text}", "x")
-    assert front_panel_settings(pane) == line.settings
-    assert pane_values(line.settings)[2:] == (
-        pane.starts_hidden,
-        pane.enable_state,
-        pane.mechanical_action,
+    assert (
+        front_panel_line_text(pane, None, verbose=True) == f"in 'Go'@0 : Boolean {text}"
     )
+    line = read_front_panel_line(f"in 'Go'@0 : Boolean {text}", "x")
+    assert front_panel_settings(pane, verbose=True) == line.settings
+    fields = pane_fields(line.settings, None)
+    assert (
+        fields.starts_hidden,
+        fields.enable_state,
+        fields.mechanical_action,
+    ) == (pane.starts_hidden, pane.enable_state, pane.mechanical_action)
 
 
 def test_every_unrecorded_start_state_round_trips_with_the_rest() -> None:
@@ -567,16 +574,3 @@ def test_a_front_panel_control_whose_flags_name_none_records_none() -> None:
     )
     # Mechanical Action is a Boolean's property: any other control has none to record.
     assert _pane_terminal(control(_I32), "input").mechanical_action == 0
-
-
-def test_a_pane_field_the_line_carries_is_explained_only_inside_a_uses_line() -> None:
-    from lvkit.graph.netlist_compare import FieldMismatch, unexplained
-
-    def mismatch(path: str) -> FieldMismatch:
-        return FieldMismatch(
-            path, ConnectorPaneTerminal, "mechanical_action", "value", "1", "0"
-        )
-
-    main = mismatch("module.connector_pane.terminals[0].mechanical_action")
-    uses = mismatch("module.dependencies[2].interface[0].mechanical_action")
-    assert unexplained([main, uses]) == [main]

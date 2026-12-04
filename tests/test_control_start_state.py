@@ -6,8 +6,6 @@ describe, generated and called."""
 
 from __future__ import annotations
 
-import re
-
 import pytest
 
 from lvkit.graph.lvnet_parse import ParsedLvnet, parse_lvnet
@@ -214,9 +212,7 @@ def test_json_carries_the_start_state(
 ) -> None:
     project.add(_states_vi())
     terminals = project.views(NAME).json["connector_pane"]["terminals"]
-    assert [
-        (t["name"], t["starts_hidden"], t["enable_state"]) for t in terminals
-    ] == [
+    assert [(t["name"], t["starts_hidden"], t["enable_state"]) for t in terminals] == [
         ("shown", False, 0),
         ("hidden", True, 0),
         ("open", False, 1),
@@ -232,11 +228,31 @@ def test_lvnet_writes_the_start_state_and_the_round_trip_keeps_it(
     project.add(_states_vi())
     views = project.views(NAME)
     rows = [
-        re.sub(r"#\d+@", "@", line.strip())
+        line.strip()
         for line in views.lvnet.split("  block-diagram :")[0].splitlines()
         if line.strip().startswith(("in ", "out "))
     ]
     assert rows == [
+        "in 'shown'@0 : I32 required (class=Digital, front-panel-uid=#100, "
+        "block-diagram-uid=#101) ; default ?",
+        "in 'hidden'@1 : I32 required (class=Digital, visible=False, "
+        "front-panel-uid=#103, block-diagram-uid=#104) ; default ?",
+        "in 'open'@2 : I32 required (class=Digital, disabled=disabled, "
+        "front-panel-uid=#106, block-diagram-uid=#107) ; default ?",
+        "in 'greyed'@3 : I32 required (class=Digital, "
+        "disabled=disabled-and-grayed-out, front-panel-uid=#109, "
+        "block-diagram-uid=#110) ; default ?",
+        "in 'both'@4 : I32 required (class=Digital, visible=False, "
+        "disabled=disabled-and-grayed-out, front-panel-uid=#112, "
+        "block-diagram-uid=#113) ; default ?",
+        "out 'out'@5 : I32 (class=Digital, front-panel-uid=#115, "
+        "block-diagram-uid=#116) ; default ?",
+    ]
+    assert [
+        line.strip()
+        for line in views.terse.split("  block-diagram :")[0].splitlines()
+        if line.strip().startswith(("in ", "out "))
+    ] == [
         "in 'shown'@0 : I32 required ; default ?",
         "in 'hidden'@1 : I32 required (visible=False) ; default ?",
         "in 'open'@2 : I32 required (disabled=disabled) ; default ?",
@@ -245,11 +261,6 @@ def test_lvnet_writes_the_start_state_and_the_round_trip_keeps_it(
         "(visible=False, disabled=disabled-and-grayed-out) ; default ?",
         "out 'out'@5 : I32 ; default ?",
     ]
-    assert [
-        line.strip()
-        for line in views.terse.split("  block-diagram :")[0].splitlines()
-        if line.strip().startswith(("in ", "out "))
-    ] == rows
     parsed = parse_lvnet(views.lvnet)
     assert isinstance(parsed, ParsedLvnet)
     assert {
