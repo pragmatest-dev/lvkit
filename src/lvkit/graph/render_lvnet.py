@@ -46,7 +46,7 @@ from .lvnet_grammar import (
     _LVNET_READ_KEYWORD,
     _LVNET_REFERENCE_VALUE,
     _LVNET_REQUIRED_KEYWORD,
-    _LVNET_SCRIPT_KINDS,
+    _LVNET_SETTINGS_ONLY_KINDS,
     _LVNET_TERMINAL_SEP,
     _LVNET_TYPE_SEP,
     _LVNET_UNWIRED_KEYWORD,
@@ -420,15 +420,12 @@ def _lvnet_component(
     """The ``<what>`` half of a declaration line (§7) -- the faithful identity
     spelled ONLY at the declaration, never repeated on a net reference. Per §7's
     table: a subVI's fully-qualified ``qualified_name`` when it differs from the
-    handle's name; a Property Node's target object class (``object_name``, e.g.
-    ``Bool``, ``Tree (strict)``); an Invoke Node's ``<ObjectClass>.<Method>`` (the
-    method IS the node's identity, since LabVIEW stores no per-call param names to
-    distinguish it otherwise); the control a variable or VI Server reference taps;
-    the Global VI and control of a global variable; the library and variable of a
-    Shared Variable. A ``function`` and a Formula or Expression Node (whose text is
-    a setting) have none.
+    handle's name; the control a variable or VI Server reference taps; the Global VI
+    and control of a global variable; the library and variable of a Shared Variable.
+    A ``function``, a Formula or Expression Node (whose text is a setting) and a
+    Property or Invoke Node (whose class and method are settings) have none.
     """
-    if instance.kind in _LVNET_SCRIPT_KINDS or instance.kind == (
+    if instance.kind in _LVNET_SETTINGS_ONLY_KINDS or instance.kind == (
         NetlistInstanceKind.FUNCTION
     ):
         return None
@@ -437,10 +434,6 @@ def _lvnet_component(
         if not identity or identity == instance.name:
             return None
         return quote_name(identity)
-    if instance.kind == NetlistInstanceKind.PROPERTY_NODE:
-        return instance.object_name or "?"
-    if instance.kind == NetlistInstanceKind.INVOKE_NODE:
-        return f"{instance.object_name or '?'}.{instance.method_name or '?'}"
     if instance.kind in (
         NetlistInstanceKind.LOCAL_VARIABLE,
         NetlistInstanceKind.VI_SERVER_REFERENCE,
@@ -486,7 +479,11 @@ def _render_lvnet_instance(
     )
     if component is not None:
         header += f"{_LVNET_TYPE_SEP}{component}"
-    header += lvnet_settings_group(node_header_settings(instance, verbose=verbose))
+    header += lvnet_settings_group(
+        node_header_settings(
+            instance, verbose=verbose, shared_names=handles.shared_names
+        )
+    )
     if instance.kind in _SINGLE_LINE_KINDS:
         lines.append(header)
         return
@@ -497,6 +494,7 @@ def _render_lvnet_instance(
 
     inputs = {b.index: b for b in instance.inputs}
     outputs = {o.net.index: o for o in instance.outputs}
+    rows = {r.index: r for r in instance.properties}
     for planned in planned_terminals:
         if planned.direction == "in":
             b = inputs[planned.index]
@@ -504,6 +502,19 @@ def _render_lvnet_instance(
         else:
             o = outputs[planned.index]
             line = TerminalLine(planned, type_text(o.lv_type))
+        row = rows.get(planned.index)
+        if row is not None and (row.direction == "write") == (
+            planned.direction == "in"
+        ):
+            line = replace(
+                line,
+                property_code=row.codes,
+                class_type=(
+                    None
+                    if row.class_type is None
+                    else TypeText(type_text(row.class_type))
+                ),
+            )
         lines.append(f"{indent}{_LVNET_INDENT}{terminal_line_text(line)}")
 
 

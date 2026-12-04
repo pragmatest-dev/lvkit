@@ -79,8 +79,8 @@ def test_a_void_terminal_takes_the_declared_type_in_every_view(
 ) -> None:
     views = _views(tmp_path, VOID, U32)
     assert views.diagram.splitlines()[:2] == [
-        "    property-node Property_Node_60 : Task :",
-        "      out 'NumChans'@0 : U32",
+        "    property-node#60 (class-name='Task') :",
+        "      out 'NumChans'@0 : U32 (property-code=[8577])",
     ]
     assert "Void" not in views.lvnet
     out = next(i for i in views.json["body"] if i["uid"] == "60")["outputs"][0]
@@ -94,8 +94,8 @@ def test_a_void_terminal_takes_the_declared_type_in_every_view(
 def test_a_terminal_with_a_type_keeps_it(tmp_path: Path) -> None:
     views = _views(tmp_path, U32, U32)
     assert views.diagram.splitlines()[:2] == [
-        "    property-node Property_Node_60 : Task :",
-        "      out 'NumChans'@0 : U32",
+        "    property-node#60 (class-name='Task') :",
+        "      out 'NumChans'@0 : U32 (property-code=[8577])",
     ]
     assert _generated(views) == _GENERATED
 
@@ -105,8 +105,8 @@ def test_an_enum_u8_terminal_keeps_its_enum_type_over_the_declared_u8(
 ) -> None:
     views = _views(tmp_path, ENUM_U8, U8)
     assert views.diagram.splitlines()[:2] == [
-        "    property-node Property_Node_60 : Task :",
-        "      out 'NumChans'@0 : Enum{U8, ?}",
+        "    property-node#60 (class-name='Task') :",
+        "      out 'NumChans'@0 : Enum{U8, ?} (property-code=[8577])",
     ]
     out = next(i for i in views.json["body"] if i["uid"] == "60")["outputs"][0]
     assert out["lv_type"]["underlying_type"] == "UnitUInt8"
@@ -139,4 +139,4 @@ def test_the_saved_broken_setup_vis_print_numchans_as_u32(relative: str) -> None
     text = render_lvnet(build_netlist_from_graph(graph, vi), display_name=vi_path.name)
     rows = [x.strip() for x in text.splitlines() if "out 'NumChans'" in x]
     assert rows
-    assert all(x.endswith(" : U32") for x in rows)
+    assert all(" : U32 " in x for x in rows)

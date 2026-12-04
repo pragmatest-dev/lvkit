@@ -62,9 +62,9 @@ from .lvnet_grammar import (
     _LVNET_READ_KEYWORD,
     _LVNET_REQUIRED_KEYWORD,
     _LVNET_REQUIRED_UNWIRED,
-    _LVNET_SCRIPT_KINDS,
     _LVNET_SETTING_ASSIGN,
     _LVNET_SETTING_ITEM_SEP,
+    _LVNET_SETTINGS_ONLY_KEYWORDS,
     _LVNET_TERMINAL_SEP,
     _LVNET_TYPE_SEP,
     _LVNET_TYPEDEF_NAV_PREFIX,
@@ -102,6 +102,7 @@ from .lvnet_quoted import (
 )
 from .lvnet_settings import (
     read_header_settings,
+    read_leading_settings,
     read_settings,
     read_trailing_settings,
     settings_absent,
@@ -109,7 +110,6 @@ from .lvnet_settings import (
 )
 from .lvnet_structure_write import SEQUENCE_LOCAL_WORD, SHIFT_REGISTER_WORD, TUNNEL_WORD
 from .lvnet_subdiagram import FRAME_WORD, SUBDIAGRAM_WORD, read_subdiagram_header
-from .lvnet_terminal_line import HIDDEN_SETTING
 from .lvnet_terminal_line_read import read_terminal_token
 from .lvnet_uses_entry import read_uses_entry
 from .lvnet_wire_description import split_wire_descriptions
@@ -157,9 +157,6 @@ _NODE_KEYWORDS: tuple[str, ...] = tuple(_LVNET_INSTANCE_KEYWORDS.values())
 # them whose header may add the callee's identity.
 _NAME_HANDLE_KEYWORDS = frozenset(
     word for kind, word in _LVNET_INSTANCE_KEYWORDS.items() if has_name_handle(kind)
-)
-_SCRIPT_KEYWORDS = frozenset(
-    _LVNET_INSTANCE_KEYWORDS[kind] for kind in _LVNET_SCRIPT_KINDS
 )
 _KIND_HANDLE_KEYWORDS = frozenset(
     word for kind, word in _LVNET_INSTANCE_KEYWORDS.items() if has_kind_handle(kind)
@@ -239,9 +236,9 @@ def _type_prefix(tail: str, line_no: int, line: str) -> tuple[str, str]:
 
 def _split_node_terminal_tail(
     tail: str, line_no: int, line: str
-) -> tuple[str, str | None, str | None, bool, bool, bool]:
+) -> tuple[str, str | None, str | None, bool, TerminalSettings]:
     """Split a NODE terminal line's post-``:`` tail into ``(type, driver,
-    default, inverted, required, hidden)`` -- the node-call counterpart of
+    default, required, settings)`` -- the node-call counterpart of
     a front-panel line: every INPUT line carries EXACTLY
     one of ``= <driver>`` / ``default <value>`` (never both, never neither
     -- ``_render_lvnet_instance``'s own invariant), optionally suffixed
@@ -261,13 +258,13 @@ def _split_node_terminal_tail(
     repeat it.
     """
     type_str, text = _type_prefix(tail, line_no, line)
-    hidden = text.startswith(f" {HIDDEN_SETTING}")
-    if hidden:
-        text = text[len(HIDDEN_SETTING) + 1 :]
+    # A group right after the type: a hidden terminal's or a Property Node row's. A
+    # wired line's group was moved after the value.
+    own, text = read_leading_settings(TerminalSettings, text, f"line {line_no}")
+    stated = own if own is not None else TerminalSettings()
     required = text.lstrip().startswith(_LVNET_REQUIRED_UNWIRED)
     if required:
         text = text.replace(f"{_LVNET_REQUIRED_KEYWORD} ", "", 1)
-    inverted = False
 
     driver: str | None = None
     default: str | None = None
@@ -294,14 +291,15 @@ def _split_node_terminal_tail(
         if not driver:
             raise LvnetParseError(f"line {line_no}: '=' with no driver value: {line!r}")
         _validate_if_quoted(driver, line_no)
-        stated = read_trailing_settings(TerminalSettings, driver, f"line {line_no}")[1]
-        inverted = stated is not None and stated.inverted
+        moved = read_trailing_settings(TerminalSettings, driver, f"line {line_no}")[1]
+        if moved is not None:
+            stated = moved
     elif text.strip():
         raise LvnetParseError(
             f"line {line_no}: unexpected text after the type: {text.strip()!r}"
         )
 
-    return type_str, driver, default, inverted, required, hidden
+    return type_str, driver, default, required, stated
 
 
 # ============================================================
@@ -332,6 +330,8 @@ class ParsedTerminalLine:
     path: tuple[str, ...] = ()
     index: int | None = None
     hidden: bool = False
+    property_code: tuple[int, ...] = ()
+    class_type: str | None = None
 
 
 @dataclass(frozen=True)
@@ -665,7 +665,7 @@ def _parse_terminal_line(cursor: Cursor, indent: int) -> ParsedTerminalLine:
             f"line {line_no}: missing ' : <Type>' clause (§3): {line!r}"
         )
     tail = rest[end + len(_LVNET_TYPE_SEP) :]
-    type_str, driver, default, inverted, required, hidden = _split_node_terminal_tail(
+    type_str, driver, default, required, stated = _split_node_terminal_tail(
         tail, line_no, line
     )
     return ParsedTerminalLine(
@@ -674,11 +674,13 @@ def _parse_terminal_line(cursor: Cursor, indent: int) -> ParsedTerminalLine:
         direction=direction,
         driver=driver,
         default=default,
-        inverted=inverted,
+        inverted=stated.inverted,
         required=required,
         path=path,
         index=index,
-        hidden=hidden,
+        hidden=stated.hidden,
+        property_code=stated.property_code,
+        class_type=None if stated.class_type is None else str(stated.class_type),
     )
 
 
@@ -735,7 +737,7 @@ def _split_kind_handle_header(
     handle, sep, what = (kw + rest).partition(_LVNET_TYPE_SEP)
     if read_kind_handle(kw, handle) is None:
         raise LvnetParseError(f"{where}: a {kw} handle is {kw}#<uid> (§7/§9)")
-    if not sep and kw not in _SCRIPT_KEYWORDS:
+    if not sep and kw not in _LVNET_SETTINGS_ONLY_KEYWORDS:
         raise LvnetParseError(f"{where}: a {kw} names its target: {handle} : <target>")
     return handle, what if sep else None
 
@@ -920,7 +922,7 @@ def _parse_structure_terminal(cursor: Cursor, indent: int) -> ParsedStructureTer
             f"line {line_no}: {content!r}",
         )
         rest = rest[close + 1 :]
-    _, driver, default, _, _, _ = _split_node_terminal_tail(
+    _, driver, default, _, _ = _split_node_terminal_tail(
         type_str + rest, line_no, content
     )
     return ParsedStructureTerminal(

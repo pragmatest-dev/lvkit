@@ -37,7 +37,7 @@ from .lvnet_object_values import (
     error_cluster_text,
     is_class_object_type,
 )
-from .models import Constant, VINode
+from .models import Constant, GraphNode, VINode
 from .selector_text import StringRangeText, quote_selector_value
 
 if TYPE_CHECKING:
@@ -307,6 +307,36 @@ def correlate_property_terminals(
     ]
 
 
+# NI's names for the terminals a Property Node or an Invoke Node has besides its
+# rows (NI's Property Node page): the object reference and the error cluster, each
+# in and out.
+_ROW_NODE_FIXED_INPUTS = ("reference", "error in (no error)")
+_ROW_NODE_FIXED_OUTPUTS = ("reference out", "error out")
+
+
+def _stamp_fixed_terminal_names(node: GraphNode) -> None:
+    """Name the terminals of a Property or Invoke Node that are not rows (the
+    ones outside the node's ``dcoList``), in order, by NI's names."""
+    row_ids = set(getattr(node, "property_value_terminal_ids", None) or []) | set(
+        getattr(node, "invoke_row_terminal_ids", None) or []
+    )
+    for direction, names in (
+        (TerminalDirection.INPUT, _ROW_NODE_FIXED_INPUTS),
+        (TerminalDirection.OUTPUT, _ROW_NODE_FIXED_OUTPUTS),
+    ):
+        fixed = sorted(
+            (
+                t
+                for t in node.terminals
+                if t.direction == direction and t.id not in row_ids
+            ),
+            key=lambda t: t.index,
+        )
+        for term, name in zip(fixed, names, strict=False):
+            if term.display_name is None:
+                term.display_name = name
+
+
 def stamp_property_value_names(graph: InMemoryVIGraph) -> None:
     """Resolve and attach every Property Node's accessed property NAME onto
     its correlated VALUE terminal's ``Terminal.display_name``, graph-wide --
@@ -322,6 +352,8 @@ def stamp_property_value_names(graph: InMemoryVIGraph) -> None:
     for vi_name in graph.list_vis():
         for node in graph.iter_nodes(vi_name):
             props = getattr(node, "properties", None) or []
+            if props or getattr(node, "method_name", None):
+                _stamp_fixed_terminal_names(node)
             if not props:
                 continue
             value_ids = getattr(node, "property_value_terminal_ids", None) or []
@@ -334,7 +366,12 @@ def stamp_property_value_names(graph: InMemoryVIGraph) -> None:
                     continue
                 name = (prop.name or "").strip()
                 if name:
-                    term.display_name = name
+                    # A row's name is its last segment and its path the whole
+                    # path, as for a Bundle / Unbundle By Name element.
+                    segments = tuple(seg.name for seg in prop.segments)
+                    term.display_name = segments[-1] if len(segments) > 1 else name
+                    if len(segments) > 1:
+                        term.field_path = segments
 
 
 def _const_value_str(c: Constant) -> str:

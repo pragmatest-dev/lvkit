@@ -74,6 +74,8 @@ from ..parser.constants import (
     NODE_CLASS_EXPRESSION,
     NODE_CLASS_FORMULA,
     NODE_CLASS_GREF,
+    NODE_CLASS_INVOKE_NODE,
+    NODE_CLASS_PROP_NODE,
 )
 from ..parser.node_types import get_display_name
 from .lvnet_drives import terminal_type
@@ -81,7 +83,7 @@ from .lvnet_event_write import registration_rows_of
 from .lvnet_front_panel_line import pane_values
 from .lvnet_grammar import (
     _LVNET_INSTANCE_KEYWORDS,
-    _LVNET_SCRIPT_KINDS,
+    _LVNET_SETTINGS_ONLY_KINDS,
     _LVNET_UNWIRED_KEYWORD,
 )
 from .lvnet_handles import (
@@ -150,7 +152,7 @@ from .lvnet_reconstruct_scopes import (
     sequence_outputs,
 )
 from .lvnet_subdiagram import disable_frame_fields
-from .lvnet_terminal_line import is_row_kind
+from .lvnet_terminal_line import is_row_kind, terminal_names
 from .lvnet_terminal_line_read import (
     TerminalToken,
     WrittenTerminal,
@@ -181,6 +183,8 @@ from .netlist_models import (
     ForLoopSettings,
     NetlistControlRead,
     NetlistIndicatorDrive,
+    NetlistPropertyAccess,
+    NetRef,
     NodeTerminal,
     ReferenceTarget,
     WhileLoopSettings,
@@ -220,6 +224,8 @@ _DEFAULT_NAME_CLASS: dict[NetlistInstanceKind, str] = {
     NetlistInstanceKind.VI_SERVER_REFERENCE: NODE_CLASS_CTL_REF_CONST,
     NetlistInstanceKind.FORMULA_NODE: NODE_CLASS_FORMULA,
     NetlistInstanceKind.EXPRESSION_NODE: NODE_CLASS_EXPRESSION,
+    NetlistInstanceKind.PROPERTY_NODE: NODE_CLASS_PROP_NODE,
+    NetlistInstanceKind.INVOKE_NODE: NODE_CLASS_INVOKE_NODE,
 }
 
 
@@ -230,13 +236,8 @@ def _derive_instance_name(item: ParsedNode) -> str:
     - a variable: the label of the control its target names (the target of a
       variable whose control is not known has none, and the node keeps its default
       name); a Shared Variable: the variable's name.
-    - a VI Server reference or a formula: its label, else the node's default name.
-    - ``property-node``/``invoke-node``: ``.name`` is never read by
-      ``_lvnet_component`` for these (it reads ``object_name``/``method_name``
-      instead), so the handle's own base (the part before its final ``_<uid>``) is
-      used directly as ``.name``; it already has no extension/spaces to strip, and
-      since ``.name`` is invisible to rendering for these kinds, this always
-      reproduces the identical handle with no loss.
+    - a Property Node, an Invoke Node, a VI Server reference or a formula: its
+      label, else the node's default name.
     """
     assert item.handle is not None
     kind = _REVERSE_INSTANCE_KEYWORDS[item.kind]
@@ -397,8 +398,6 @@ def _reconstruct_instance(
         raise LvnetReconstructError(f"unrecognized node keyword: {item.kind!r}")
 
     qualified_name: str | None = None
-    object_name: str | None = None
-    method_name: str | None = None
     global_vi: str | None = None
     library: str | None = None
     library_unreadable: str | None = None
@@ -408,8 +407,10 @@ def _reconstruct_instance(
     lines = _written_lines(item)
     # A variable's one value terminal is an input when the node writes it.
     writes = any(t.direction == "in" and w.index == 0 for t, w in lines)
-    if kind_enum in _LVNET_SCRIPT_KINDS:
-        pass
+    if kind_enum in _LVNET_SETTINGS_ONLY_KINDS:
+        control = getattr(item.settings, "control", None)
+        if control is not None:
+            reference = read_control_target(str(control), where)
     elif kind_enum is NetlistInstanceKind.FUNCTION:
         qualified_name = target.name
     elif kind_enum is NetlistInstanceKind.SUBVI:
@@ -443,12 +444,6 @@ def _reconstruct_instance(
                     ),
                 ),
             )
-    elif kind_enum is NetlistInstanceKind.PROPERTY_NODE:
-        object_name = component
-    elif kind_enum is NetlistInstanceKind.INVOKE_NODE:
-        object_name, sep, method_name = component.rpartition(".")
-        if not sep:
-            object_name, method_name = component, "?"
     access = (
         ("write" if writes else "read")
         if kind_enum
@@ -458,8 +453,10 @@ def _reconstruct_instance(
 
     inputs: list[NetlistTerminalBinding] = []
     outputs: list[NetlistOutput] = []
+    properties: list[NetlistPropertyAccess] = []
     for t, written in lines:
         lv_type = types.read(t.type)
+        row_net: NetRef | None = None
         if t.direction == "in":
             if t.driver is not None:
                 net = require_netref(parse_source_token(t.driver, registry, lv_type))
@@ -490,6 +487,7 @@ def _reconstruct_instance(
                     hidden=t.hidden,
                 )
             )
+            row_net = net
         else:
             ref = NodeTerminal(
                 node_uid=target.uid,
@@ -500,6 +498,22 @@ def _reconstruct_instance(
             )
             outputs.append(
                 NetlistOutput(net=ref, type=t.type, lv_type=lv_type, hidden=t.hidden)
+            )
+            row_net = ref
+        if t.property_code:
+            segments = terminal_names(t.name, t.path)
+            properties.append(
+                NetlistPropertyAccess(
+                    name=".".join(segments),
+                    direction="write" if t.direction == "in" else "read",
+                    net=row_net,
+                    index=written.index,
+                    segments=segments,
+                    codes=t.property_code,
+                    class_type=(
+                        None if t.class_type is None else types.read(t.class_type)
+                    ),
+                )
             )
 
     if kind_enum is NetlistInstanceKind.VI_SERVER_REFERENCE:
@@ -514,8 +528,7 @@ def _reconstruct_instance(
         outputs=outputs,
         kind=kind_enum,
         qualified_name=qualified_name,
-        object_name=object_name,
-        method_name=method_name,
+        properties=properties,
         global_vi=global_vi,
         access=access,
         library=library,

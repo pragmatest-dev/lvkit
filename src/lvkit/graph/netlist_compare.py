@@ -266,17 +266,6 @@ FIELD_RULES: dict[_Key, FieldRule] = {
     ),
     **_rules(
         _KL,
-        "§7",
-        "a Property or Invoke Node's class and items are not read back",
-        [
-            (NetlistInstance, "object_name"),
-            (NetlistInstance, "method_name"),
-            (NetlistInstance, "properties"),
-        ],
-        phase="D",
-    ),
-    **_rules(
-        _KL,
         "§3",
         "whether anything reads the output comes from the graph's wires; the "
         "reader sets it only for the sources the text names",

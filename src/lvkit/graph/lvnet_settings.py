@@ -50,6 +50,9 @@ from .netlist_models import (
 _S = TypeVar("_S", bound=NodeSettings)
 _L = TypeVar("_L", bound=NodeLabelSettings)
 _LABEL_FIELDS = frozenset(f.name for f in dataclasses.fields(NodeLabelSettings))
+# The facts a node stores that verbose text adds after its label: a Property or
+# Invoke Node's method code and object-model id.
+_STORED_FACT_FIELDS = frozenset({"method_code", "object_method_id"})
 
 # A setting item's name: a lowercase hyphenated word, directly followed by ``=``
 # (no spaces around it, so ``name = value`` is never a setting).
@@ -68,10 +71,14 @@ def _setting_fields(
     settings: NodeSettings,
 ) -> list[tuple[dataclasses.Field[Any], Any]]:
     """The fields of ``settings`` with their values, in the order they are written:
-    a kind's own settings, then the label settings every node kind shares."""
+    a kind's own settings, then the label settings every node kind shares, then the
+    stored facts (``_STORED_FACT_FIELDS``)."""
     fields = [(f, getattr(settings, f.name)) for f in dataclasses.fields(settings)]
     if isinstance(settings, NodeLabelSettings):
-        fields.sort(key=lambda pair: pair[0].name in _LABEL_FIELDS)
+        fields.sort(
+            key=lambda pair: (pair[0].name in _LABEL_FIELDS)
+            + 2 * (pair[0].name in _STORED_FACT_FIELDS)
+        )
     return fields
 
 
@@ -103,6 +110,8 @@ def _value_token(value: object) -> str:
         return _LVNET_UNWIRED
     if isinstance(value, Enum):
         return str(value.value)
+    if isinstance(value, tuple):
+        return "[" + ", ".join(_value_token(item) for item in value) + "]"
     if isinstance(value, TypeText | HandleText):
         return str(value)
     if isinstance(value, NameText):
@@ -222,6 +231,45 @@ def _group_items(group: str) -> list[tuple[str, str]] | None:
     return items
 
 
+def _leading_group_end(text: str) -> int | None:
+    """Index of the ``)`` that closes the parenthesised group opening ``text`` at
+    index 1 (outside quotes, balanced), or ``None``."""
+    depth = 0
+    quote = ""
+    for i in range(1, len(text)):
+        ch = text[i]
+        if ch in "\"'" and (not quote or ch == quote):
+            backslashes = 0
+            while text[i - 1 - backslashes] == "\\" and i - 1 - backslashes > 0:
+                backslashes += 1
+            if backslashes % 2 == 0:
+                quote = "" if quote else ch
+        elif not quote:
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    return i
+    return None
+
+
+def read_leading_settings(
+    cls: type[_S], text: str, where: str
+) -> tuple[_S | None, str]:
+    """``(settings, rest)`` of a text that opens `` (<settings>)`` (a space, then a
+    settings-shaped group), or ``(None, text)`` when it does not."""
+    if not text.startswith(" ("):
+        return None, text
+    end = _leading_group_end(text)
+    if end is None:
+        return None, text
+    items = _group_items(text[2:end])
+    if items is None:
+        return None, text
+    return read_settings(cls, items, where), text[end + 1 :]
+
+
 def split_settings(text: str) -> tuple[str, list[tuple[str, str]] | None]:
     """A header text as ``(head, items)``: the text before its trailing settings
     slot and the slot's ``(name, value text)`` items, or ``(text, None)`` when it
@@ -257,7 +305,12 @@ def _read_value(annotation: Any, field: dataclasses.Field[Any], text: str) -> An
     nullable = type(None) in typing.get_args(annotation)
     if text == _LVNET_UNWIRED and nullable and field.default is not None:
         return None
-    if kind is bool:
+    if typing.get_origin(kind) is tuple:
+        if text.startswith("[") and text.endswith("]"):
+            parts = split_top_level(text[1:-1], _LVNET_SETTING_ITEM_SEP)
+            if all(_INT_RE.match(part) for part in parts):
+                return tuple(int(part) for part in parts)
+    elif kind is bool:
         if text in ("True", "False"):
             return text == "True"
     elif kind is int:
@@ -353,8 +406,12 @@ def read_trailing_settings(
     return head, read_settings(cls, items, where)
 
 
+# ``hidden`` is left out: a hidden terminal has no source, so its group never
+# follows a value, and a structure's terminal line has a ``hidden`` setting of its own.
 _INLINE_CONSTANT_SETTING_NAMES = frozenset(
-    setting_name(f.name) for f in dataclasses.fields(TerminalSettings)
+    setting_name(f.name)
+    for f in dataclasses.fields(TerminalSettings)
+    if f.name != "hidden"
 )
 
 
@@ -408,4 +465,7 @@ def settings_before_operator(line: str) -> str:
     if found is None:
         return line
     value, group = found
+    own = _inline_constant_group(body[:at])
+    if own is not None:
+        return f"{own[0]} ({own[1]}, {group}){_LVNET_DRIVER_OP}{value}"
     return f"{body[:at]} ({group}){_LVNET_DRIVER_OP}{value}"

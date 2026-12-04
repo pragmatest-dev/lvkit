@@ -402,8 +402,9 @@ _FULLY_DESIGNED_KEYWORDS = (
     "formula-node",
     "expression-node",
 )
-# A formula/expression node whose VI stores no text has no component.
-_SCRIPT_KEYWORDS = ("formula-node", "expression-node")
+# These nodes name nothing after ` : `: a formula's text and a Property or Invoke
+# Node's class and method are settings.
+_SCRIPT_KEYWORDS = ("formula-node", "expression-node", "property-node", "invoke-node")
 # local-variable is fully designed too (§7), but its shape is
 # neither of the two above: a single line, no component, no terminal block --
 # `local-variable <handle> : read` (a source) or `local-variable <handle> :
@@ -504,11 +505,15 @@ def test_property_and_invoke_nodes_render_handle_and_component_no_todo() -> None
     # Structural spot-checks against REAL data (verified via
     # `.tmp/render_open_kinds.py`): a Boolean property (`ObjectClass` =
     # `Bool`) and a Tree-control method call (`ObjectClass.Method`).
-    assert "property-node Abort_16295 : Bool" in text
     assert (
-        "invoke-node Test_Hierarchy_Tree_17125 : Tree (strict).Point To Row Column"
-        in text
-    )
+        "property-node#16295 (class-name='Bool', control=front-panel::'Abort', "
+        'label="Abort") :'
+    ) in text
+    assert (
+        "invoke-node#17125 (class-name='Tree (strict)', "
+        "method='Point To Row Column', control=front-panel::'Test Hierarchy Tree', "
+        'label="Test Hierarchy Tree") :'
+    ) in text
 
 
 @pytest.mark.needs_samples

@@ -199,6 +199,7 @@ from .nodes import (
     is_disable_structure,
     parse_selector_tables,
 )
+from .property_class_types import resolve_property_class_types
 from .refnum_tag_reader import read_refnum_tag
 from .refnum_value import TAG_FLATTENED_REFNUM_TYPE, TAG_REFNUM_TYPES, handle_text
 from .scanf_dcos import mark_paired_output
@@ -597,6 +598,7 @@ def _parse_block_diagram(
     _resolve_bound_control_types(nodes, fp_xml)
     resolve_expression_texts(nodes, bd_xml)
     resolve_ext_func_calls(nodes, main_xml, type_map)
+    resolve_property_class_types(nodes, type_map)
     resolve_xnode_libraries(nodes, main_xml)
     constants = extract_constants(root, default_space, type_map)
     labels = extract_free_labels(root)

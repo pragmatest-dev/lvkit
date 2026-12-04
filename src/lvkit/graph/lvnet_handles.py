@@ -38,6 +38,8 @@ _KIND_HANDLE_KINDS = frozenset(
         NetlistInstanceKind.GLOBAL_VARIABLE,
         NetlistInstanceKind.SHARED_VARIABLE,
         NetlistInstanceKind.VI_SERVER_REFERENCE,
+        NetlistInstanceKind.PROPERTY_NODE,
+        NetlistInstanceKind.INVOKE_NODE,
         NetlistInstanceKind.FORMULA_NODE,
         NetlistInstanceKind.EXPRESSION_NODE,
     }

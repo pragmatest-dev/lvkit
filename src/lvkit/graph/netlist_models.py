@@ -197,29 +197,24 @@ class NetlistTerminalBinding:
 
 @dataclass(frozen=True)
 class NetlistPropertyAccess:
-    """One property access on a Property Node -- ``PropertyDef.name``
-    correlated to its VALUE terminal (``op_walk.correlate_property_terminals``,
-    the SAME correlation ``render/nodes.py::_property_node_glyph`` and the
-    load-time ``op_walk.stamp_property_value_names`` stamp use), annotated
-    with the real read/write DIRECTION of that terminal -- ``"read"`` for an
-    OUTPUT terminal (the property's current value flows out), ``"write"``
-    for an INPUT terminal (a value flows in, setting the property).
+    """One row of a Property Node: the property it reads or writes, correlated to
+    its value terminal (``op_walk.correlate_property_terminals``).
 
-    ``net`` is the SAME ``NetRef`` shape as any other instance terminal: for a
-    read, the net this property PRODUCES (identical to the matching entry in
-    ``NetlistInstance.outputs``); for a write, the net FEEDING it (identical
-    to the matching ``NetlistTerminalBinding.net`` in ``NetlistInstance.inputs``)
-    -- ``None`` only when a write property's value terminal is genuinely
-    unwired (never fabricated).
-
-    This is a structured ANNOTATION alongside ``inputs``/``outputs`` (which
-    already carry the same ports, now labelled by property name via the
-    load-time display-name stamp) -- not a replacement for them.
-    """
+    ``segments`` and ``codes`` hold one entry per step of the row's path (``Label``,
+    ``Text``), each with the code the file stores for it; ``name`` is the segments
+    joined with ``.``. ``index`` is the value terminal's index on the node.
+    ``direction`` is ``"read"`` for an output terminal and ``"write"`` for an input
+    one. ``net`` is the net the read produces or the write is fed by (``None`` only
+    when a write is unwired). ``class_type`` is the class type the row stores when
+    it differs from the node's reference type (``None`` when it is the same)."""
 
     name: str
     direction: str  # "read" | "write"
     net: NetRef | None
+    index: int = 0
+    segments: tuple[str, ...] = ()
+    codes: tuple[int, ...] = ()
+    class_type: LVType | None = None
 
 
 @dataclass(frozen=True)
@@ -326,6 +321,32 @@ class FunctionSettings(NodeLabelSettings):
 
     primitive_id: int | None = None
     mode: CompoundMode | None = None
+
+
+@dataclass(frozen=True)
+class PropertyNodeSettings(NodeLabelSettings):
+    """A Property Node: ``class_name`` is the class name the node stores, quoted
+    whole; ``control`` the front-panel control the node is bound to (a
+    ``front-panel::'<label>'`` reference, ``?`` when the file's binding names none
+    lvkit finds; ``None`` for an unbound node); ``object_method_id`` the object-model
+    id the node stores (verbose text only)."""
+
+    class_name: NameText | None = None
+    control: HandleText | None = None
+    object_method_id: str | None = None
+
+
+@dataclass(frozen=True)
+class InvokeNodeSettings(NodeLabelSettings):
+    """An Invoke Node: ``class_name``, ``control`` and ``object_method_id`` as on a
+    Property Node, ``method`` the method name the node stores, quoted whole, and
+    ``method_code`` its code (verbose text only)."""
+
+    class_name: NameText | None = None
+    method: NameText | None = None
+    control: HandleText | None = None
+    method_code: int | None = None
+    object_method_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -443,8 +464,14 @@ class TerminalSettings:
     through its "Not" bubble; ``constant`` is the uid of the inline constant it is
     wired to, ``constant_label`` its hidden label's text, ``constant_format`` the
     format it is shown with and ``constant_type`` its type, the type text of a
-    constant whose type is not the position's."""
+    constant whose type is not the position's. ``hidden`` marks a node terminal
+    the node does not draw; ``property_code`` is the code of each segment of the
+    Property Node row the terminal is, and ``class_type`` the class type the row
+    stores when it differs from the node's reference type."""
 
+    hidden: bool = False
+    property_code: tuple[int, ...] = ()
+    class_type: TypeText | None = None
     inverted: bool = False
     constant: UidText | None = None
     constant_label: str | None = None
@@ -492,6 +519,8 @@ NodeSettings = (
     NodeLabelSettings
     | SubviSettings
     | FunctionSettings
+    | PropertyNodeSettings
+    | InvokeNodeSettings
     | FormulaSettings
     | WhileLoopSettings
     | ForLoopSettings
@@ -578,6 +607,10 @@ class NetlistInstance:
     # Invoke Node, so the two never co-occur. Annotation ONLY, same
     # rendering/JSON treatment as ``operation`` above.
     object_name: str | None = None
+    # The object-model id a Property or Invoke Node stores (``oMId``), and an Invoke
+    # Node's method code; ``None`` for every other instance kind.
+    object_method_id: str | None = None
+    method_code: int | None = None
     # An Invoke Node's method name -- the entire meaning of the node --
     # ``None`` for every other instance kind.
     # A distinct concept from cpdArith's ``operation``, so it gets its own

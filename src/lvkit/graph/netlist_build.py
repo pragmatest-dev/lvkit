@@ -133,6 +133,7 @@ from .netlist_models import (
     NetRef,
     NodeTerminal,
     ReferenceTarget,
+    ReferenceTargetKind,
     ScopeOutput,
     SequenceLocalDrive,
     SequenceLocalUnreadable,
@@ -1144,22 +1145,41 @@ def _build_property_accesses_gn(
         node.terminals,
         node.property_value_terminal_ids,
     )
+    row_ids = set(node.property_value_terminal_ids)
+    reference = next(
+        (
+            t
+            for t in sorted(node.terminals, key=lambda t: t.index)
+            if t.direction == "input" and t.id not in row_ids
+        ),
+        None,
+    )
+    reference_type = reference.type_descriptor() if reference is not None else None
     for prop, term in correlated:
         if term is None:
             continue
         prop_name = (prop.name or "").strip()
         if not prop_name:
             continue
+        class_type = prop.segments[0].class_type if prop.segments else None
+        if class_type is not None and class_type.type_descriptor() == reference_type:
+            class_type = None
+        net: NetRef | None
         if term.direction == "output":
             net = _term_ref(uid_of(node.id), term)
-            accesses.append(
-                NetlistPropertyAccess(name=prop_name, direction="read", net=net)
-            )
         else:
             net = _input_ref_gn(graph, ctx, vi_name, build_ctx, term)
-            accesses.append(
-                NetlistPropertyAccess(name=prop_name, direction="write", net=net)
+        accesses.append(
+            NetlistPropertyAccess(
+                name=prop_name,
+                direction="read" if term.direction == "output" else "write",
+                net=net,
+                index=term.index,
+                segments=tuple(seg.name for seg in prop.segments),
+                codes=tuple(seg.code for seg in prop.segments),
+                class_type=class_type,
             )
+        )
     return accesses
 
 
@@ -1300,14 +1320,19 @@ def _build_instance_gn(
     object_name: str | None = None
     method_name: str | None = None
     properties: list[NetlistPropertyAccess] = []
+    object_method_id: str | None = None
+    method_code: int | None = None
     if is_property:
         assert isinstance(node, GraphPrimitiveNode)
         object_name = (node.object_name or "").strip() or None
+        object_method_id = node.object_method_id or None
         properties = _build_property_accesses_gn(graph, ctx, vi_name, build_ctx, node)
     elif is_invoke:
         assert isinstance(node, GraphPrimitiveNode)
         object_name = (node.object_name or "").strip() or None
+        object_method_id = node.object_method_id or None
         method_name = (node.method_name or "").strip() or None
+        method_code = node.method_code
     qualified_name = (
         graph.call_qualified_name(node)
         if isinstance(node, VINode)
@@ -1323,6 +1348,8 @@ def _build_instance_gn(
         kind=kind,
         settings=settings,
         object_name=object_name,
+        object_method_id=object_method_id,
+        method_code=method_code,
         method_name=method_name,
         qualified_name=qualified_name,
         properties=properties,
@@ -1370,18 +1397,28 @@ def _reference_gn(
     (the same rule the text writes it by)."""
     if is_reference_constant(node):
         return reference_target(graph, node)
+    labels = Counter(
+        t.name or direction
+        for direction, terminals in (
+            ("input", (*ctx.inputs, *ctx.off_pane_inputs)),
+            ("output", (*ctx.outputs, *ctx.off_pane_outputs)),
+        )
+        for t in terminals
+    )
+    shared = frozenset(name for name, n in labels.items() if n > 1)
+    if isinstance(node, GraphPrimitiveNode) and node.bound_control_uid:
+        bound = graph.bound_terminal(node)
+        if bound is None or not bound.name:
+            return ReferenceTarget(ReferenceTargetKind.UNKNOWN)
+        return ReferenceTarget(
+            ReferenceTargetKind.CONTROL,
+            ControlRef(
+                name=bound.name,
+                terminal_uid=uid_of(bound.id) if bound.name in shared else None,
+            ),
+        )
     if isinstance(node, LocalVariableNode):
-        labels = Counter(
-            t.name or direction
-            for direction, terminals in (
-                ("input", (*ctx.inputs, *ctx.off_pane_inputs)),
-                ("output", (*ctx.outputs, *ctx.off_pane_outputs)),
-            )
-            for t in terminals
-        )
-        return variable_target(
-            node, shared_labels=frozenset(name for name, n in labels.items() if n > 1)
-        )
+        return variable_target(node, shared_labels=shared)
     return None
 
 

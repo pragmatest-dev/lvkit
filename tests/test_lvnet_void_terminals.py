@@ -103,8 +103,8 @@ def test_a_terminal_name_is_quoted_in_its_declaration_and_its_readers(
     prop = d.vi_name_property(60, 500, _PROPERTY)
     xml = root_diagram([], [prop, d.close_reference(80)], [d.wire(901, 69, 81)])
     views = load(tmp_path, xml)
-    assert f"      out '{_PROPERTY}'@4 : ?\n" in views.lvnet
-    assert f"= Property_Node_60::'{_PROPERTY}'@4" in views.lvnet
+    assert f"      out '{_PROPERTY}'@4 : ? (property-code=" in views.lvnet
+    assert f"= property-node#60::'{_PROPERTY}'@4" in views.lvnet
     _round_trips(views)
 
 

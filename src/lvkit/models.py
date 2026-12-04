@@ -1546,6 +1546,11 @@ class PropertySegment(BaseModel):
     name: str
     code: int
     data_type_desc: str | None = None
+    # The ``TypeID(n)`` text of the step's ``omidTypeDesc`` (the class of the
+    # object the step reads from) and, once the VI's types are read, that class as a
+    # type (the child of the VoidBlock it names); None when absent.
+    omid_type_desc: str | None = None
+    class_type: LVType | None = None
 
 
 class PropertyDef(BaseModel):

@@ -20,9 +20,11 @@ from .netlist_models import (
     ForLoopSettings,
     FormulaSettings,
     FunctionSettings,
+    InvokeNodeSettings,
     NetlistInstanceKind,
     NodeLabelSettings,
     NodeSettings,
+    PropertyNodeSettings,
     ReferenceTargetKind,
     SharedVariableSettings,
     StructureTerminalSettings,
@@ -82,8 +84,8 @@ _LVNET_SETTING_ITEM_SEP = ", "
 LVNET_SETTINGS_BY_KEYWORD: dict[str, type[NodeSettings]] = {
     "subvi": SubviSettings,
     "function": FunctionSettings,
-    "property-node": NodeLabelSettings,
-    "invoke-node": NodeLabelSettings,
+    "property-node": PropertyNodeSettings,
+    "invoke-node": InvokeNodeSettings,
     "formula-node": FormulaSettings,
     "expression-node": FormulaSettings,
     "local-variable": NodeLabelSettings,
@@ -224,6 +226,15 @@ _LVNET_SCRIPT_KINDS = frozenset(
 )
 _LVNET_SCRIPT_KEYWORDS = frozenset(
     _LVNET_INSTANCE_KEYWORDS[kind] for kind in _LVNET_SCRIPT_KINDS
+)
+# The instance kinds whose header has no `` : <what>`` part: a formula's text and a
+# Property or Invoke Node's class and method are settings.
+_LVNET_SETTINGS_ONLY_KINDS = _LVNET_SCRIPT_KINDS | {
+    NetlistInstanceKind.PROPERTY_NODE,
+    NetlistInstanceKind.INVOKE_NODE,
+}
+_LVNET_SETTINGS_ONLY_KEYWORDS = frozenset(
+    _LVNET_INSTANCE_KEYWORDS[kind] for kind in _LVNET_SETTINGS_ONLY_KINDS
 )
 
 # ``DisableStructureKind`` -> lvnet §8's disable-family structure KEYWORD.

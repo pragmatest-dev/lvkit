@@ -198,7 +198,7 @@ def test_a_call_with_no_terminal_line_has_no_closing_colon() -> None:
     _round_trip(module)
 
 
-def test_a_function_reads_back_among_nodes_that_keep_their_handle() -> None:
+def test_a_function_reads_back_among_a_property_nodes() -> None:
     module = _chain(
         "Property Node",
         NetlistInstanceKind.PROPERTY_NODE,
@@ -206,17 +206,17 @@ def test_a_function_reads_back_among_nodes_that_keep_their_handle() -> None:
         object_name="Bool",
     )
     assert _body(module) == [
-        "    property-node Property_Node_10 : Bool :",
+        "    property-node#10 (class-name='Bool') :",
         "      out 'v'@0 : I32",
         "    function 'Reader'#20 :",
-        "      in 'a' : I32 = Property_Node_10::'v'@0",
+        "      in 'a' : I32 = property-node#10::'v'@0",
     ]
     text = _text(module)
     rebuilt = reconstruct_module(parse_lvnet(text))
     assert _text(rebuilt) == text
 
 
-def test_a_function_that_is_a_wire_source_for_a_legacy_kind() -> None:
+def test_a_function_that_is_a_wire_source_for_a_property_node() -> None:
     producer = _node(
         "10",
         "Increment",
@@ -231,7 +231,7 @@ def test_a_function_that_is_a_wire_source_for_a_legacy_kind() -> None:
     )
     module = _module(producer, prop)
     assert _body(module)[2:] == [
-        "    property-node Property_Node_20 : ? :",
+        "    property-node#20 :",
         "      in 'Value'@0 : I32 = 'Increment'#10::'x+1'",
     ]
     text = _text(module)

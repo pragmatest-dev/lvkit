@@ -383,20 +383,16 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         ),
         operation=carried("FunctionSettings.mode", f"{_BUILD}:1303-1306"),
         object_name=carried("NetlistInstance.object_name", f"{_BUILD}:1400,1406"),
-        object_method_id=known_loss(
-            "graph/queries.py:963",
-            "no netlist read (spec §11.1 writes `object-method-id=`)",
+        object_method_id=carried(
+            "NetlistInstance.object_method_id", f"{_BUILD}:1328,1333"
         ),
         properties=carried(
             "NetlistInstance.properties",
-            f"{_BUILD}:1401,1204-1224",
-            "each row's dotted name; PropertySegment rows below",
+            f"{_BUILD}:1329,1132-1182",
+            "each row's segments, codes and class type; PropertySegment rows below",
         ),
         method_name=carried("NetlistInstance.method_name", f"{_BUILD}:1407"),
-        method_code=known_loss(
-            "graph/queries.py:966",
-            "no netlist read (spec §11.1 writes `method-code=`)",
-        ),
+        method_code=carried("NetlistInstance.method_code", f"{_BUILD}:1335"),
         invoke_row_terminal_ids=not_carried(
             ROW_LAYOUT,
             "graph/models.py:216-220",
@@ -1359,11 +1355,14 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
     ),
     **_rows(
         m.PropertySegment,
-        name=carried("NetlistPropertyAccess.name", f"{_BUILD}:1212"),
-        code=known_loss(
-            f"{_BUILD}:1212", "spec §7 writes `property-code=[…]` in verbose"
+        name=carried("NetlistPropertyAccess.segments", f"{_BUILD}:1178"),
+        code=carried("NetlistPropertyAccess.codes", f"{_BUILD}:1179"),
+        data_type_desc=known_loss(f"{_BUILD}:1132-1182", "no netlist read"),
+        omid_type_desc=derived(
+            "parser/property_class_types.py:19-34",
+            "read into class_type, the type the text carries",
         ),
-        data_type_desc=known_loss(f"{_BUILD}:1212", "no netlist read"),
+        class_type=carried("NetlistPropertyAccess.class_type", f"{_BUILD}:1180"),
     ),
     **_lv_type_rows(),
     **_same(

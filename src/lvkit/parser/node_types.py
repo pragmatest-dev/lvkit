@@ -1045,6 +1045,7 @@ def property_segments(row: ET.Element) -> list[PropertySegment]:
                 name=clean_labview_string(seg.findtext("PropItemName")),
                 code=code,
                 data_type_desc=seg.findtext("dataTypeDesc"),
+                omid_type_desc=seg.findtext("omidTypeDesc"),
             )
         )
     return segments

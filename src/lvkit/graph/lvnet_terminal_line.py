@@ -24,7 +24,13 @@ from dataclasses import dataclass
 
 from ..string_literal import quote_name
 from .lvnet_drives import is_dead_slot
-from .netlist_models import NetlistInstance, NetlistInstanceKind
+from .lvnet_settings import lvnet_settings_group
+from .netlist_models import (
+    NetlistInstance,
+    NetlistInstanceKind,
+    TerminalSettings,
+    TypeText,
+)
 
 _ROW_KINDS = frozenset(
     {NetlistInstanceKind.PROPERTY_NODE, NetlistInstanceKind.INVOKE_NODE}
@@ -141,16 +147,22 @@ class TerminalLine:
     # The unwired clause (``unwired`` or ``unwired ; default <value>``), for an
     # unwired input.
     unwired: str | None = None
-
-
-HIDDEN_SETTING = "(hidden=True)"
+    # The codes of the Property Node row the terminal is, one per segment of its
+    # path, and the row's class type when it differs from the node's reference type.
+    property_code: tuple[int, ...] = ()
+    class_type: TypeText | None = None
 
 
 def terminal_line_text(line: TerminalLine) -> str:
-    """``in|out <terminal> : <type>[ (hidden=True)][ = <source> | <unwired>]``."""
+    """``in|out <terminal> : <type>[ (<settings>)][ = <source> | <unwired>]``."""
     text = f"{line.terminal.direction} {line.terminal.token} : {line.type_text}"
-    if line.terminal.hidden:
-        text += f" {HIDDEN_SETTING}"
+    text += lvnet_settings_group(
+        TerminalSettings(
+            hidden=line.terminal.hidden,
+            property_code=line.property_code,
+            class_type=line.class_type,
+        )
+    )
     if line.source is not None:
         text += f" = {line.source}"
     elif line.unwired is not None:

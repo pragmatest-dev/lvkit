@@ -13,14 +13,18 @@ from __future__ import annotations
 from typing import Any
 
 from .lvnet_grammar import _LVNET_INSTANCE_KEYWORDS, LVNET_SETTINGS_BY_KEYWORD
+from .lvnet_node_target import control_target_text
 from .lvnet_settings import label_settings_as_written
 from .netlist_models import (
     FormulaSettings,
     FunctionSettings,
+    HandleText,
+    InvokeNodeSettings,
     NameText,
     NetlistInstance,
     NetlistInstanceKind,
     NodeLabelSettings,
+    PropertyNodeSettings,
     SharedVariableSettings,
     SubviSettings,
 )
@@ -33,8 +37,24 @@ def settings_class(kind: NetlistInstanceKind) -> type[NodeLabelSettings]:
     return cls
 
 
+def _name_text(name: str | None) -> NameText | None:
+    return None if name is None else NameText(name)
+
+
+def _control_text(
+    instance: NetlistInstance, shared_names: frozenset[str]
+) -> HandleText | None:
+    """The ``control=`` of a Property or Invoke Node: the control it is bound to."""
+    if instance.reference is None:
+        return None
+    return HandleText(control_target_text(instance.reference, shared_names))
+
+
 def node_header_settings(
-    instance: NetlistInstance, *, verbose: bool
+    instance: NetlistInstance,
+    *,
+    verbose: bool,
+    shared_names: frozenset[str] = frozenset(),
 ) -> NodeLabelSettings:
     """The settings ``instance`` writes: its label and caption, and its kind's own
     (a subVI's polymorphic VI, a function's primitive id and Compound Arithmetic
@@ -55,6 +75,13 @@ def node_header_settings(
         common["primitive_id"] = instance.primitive_id if verbose else None
         if isinstance(kind_settings, FunctionSettings):
             common["mode"] = kind_settings.mode
+    elif cls is PropertyNodeSettings or cls is InvokeNodeSettings:
+        common["class_name"] = _name_text(instance.object_name)
+        common["control"] = _control_text(instance, shared_names)
+        common["object_method_id"] = instance.object_method_id if verbose else None
+        if cls is InvokeNodeSettings:
+            common["method"] = _name_text(instance.method_name)
+            common["method_code"] = instance.method_code if verbose else None
     elif cls is FormulaSettings:
         common["text"] = instance.script
     elif cls is SharedVariableSettings and isinstance(
@@ -82,6 +109,16 @@ def instance_fields(settings: NodeLabelSettings) -> dict[str, Any]:
         fields["primitive_id"] = settings.primitive_id
         if settings.mode is not None:
             fields["settings"] = FunctionSettings(mode=settings.mode)
+    elif isinstance(settings, PropertyNodeSettings | InvokeNodeSettings):
+        fields["object_name"] = (
+            None if settings.class_name is None else str(settings.class_name)
+        )
+        fields["object_method_id"] = settings.object_method_id
+        if isinstance(settings, InvokeNodeSettings):
+            fields["method_name"] = (
+                None if settings.method is None else str(settings.method)
+            )
+            fields["method_code"] = settings.method_code
     elif isinstance(settings, FormulaSettings):
         fields["script"] = settings.text
     elif isinstance(settings, SharedVariableSettings):

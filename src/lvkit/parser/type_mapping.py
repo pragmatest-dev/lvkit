@@ -38,7 +38,8 @@ class TypeMap(dict[int, LVType]):
     VI that has a VCTP). ``labels`` maps a TypeID to the label its type
     descriptor carries (``path in``, ``error out``), for the TypeIDs that have
     one. ``flat_ids`` maps a TypeID to its FlatTypeID (the position of its type
-    descriptor in the VCTP)."""
+    descriptor in the VCTP). ``containers`` maps the TypeID of a VoidBlock (a
+    descriptor that holds one child) to the type of its child."""
 
     pool_failure: str | None = None
 
@@ -46,6 +47,7 @@ class TypeMap(dict[int, LVType]):
         super().__init__(*args, **kwargs)
         self.labels: dict[int, str] = {}
         self.flat_ids: dict[int, int] = {}
+        self.containers: dict[int, LVType] = {}
 
 
 def parse_type_map_rich(xml_path: Path | str) -> TypeMap:
@@ -135,6 +137,9 @@ def parse_type_map_rich(xml_path: Path | str) -> TypeMap:
                 continue
 
             type_map.flat_ids[heap_id] = flat_id
+            child = _container_child(flat_descs.get(flat_id), vctp_types)
+            if child is not None:
+                type_map.containers[heap_id] = child
             label = _field_label(flat_descs.get(flat_id), "")
             if label:
                 type_map.labels[heap_id] = label
@@ -167,6 +172,18 @@ def parse_type_map_rich(xml_path: Path | str) -> TypeMap:
         type_map.pool_failure = heap.failure
 
     return type_map
+
+
+def _container_child(
+    desc: ET.Element | None, vctp_types: dict[int, LVType]
+) -> LVType | None:
+    """The type a VoidBlock descriptor holds (its one child descriptor), ``None``
+    for any other descriptor."""
+    if desc is None or desc.get("Type") != "VoidBlock":
+        return None
+    child = desc.find("TypeDesc")
+    flat_id = child.get("TypeID") if child is not None else None
+    return vctp_types.get(int(flat_id)) if flat_id and flat_id.isdigit() else None
 
 
 def _typedef_ctl_paths(root: ET.Element) -> dict[str, list[str]]:
