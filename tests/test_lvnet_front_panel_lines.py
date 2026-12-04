@@ -40,11 +40,16 @@ from lvkit.graph.netlist_models import (
     NodeTerminal,
     UnknownDefault,
 )
+from lvkit.graph.netlist_value import pane_type_default
 from lvkit.models import FPTerminal, LVType, LVTypeKind, Terminal, TerminalDirection
 from tests.lvnet_lossless import assert_lossless
 
 _I32 = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumInt32")
 _STRING = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="String")
+
+
+# A pane built without a ``default`` holds its type's own default.
+_TYPE_DEFAULT = object()
 
 
 def _pane(
@@ -56,7 +61,7 @@ def _pane(
     uid: str | None = None,
     lv_type: LVType = _I32,
     type_label: str = "I32",
-    default: str | None = None,
+    default: object = _TYPE_DEFAULT,
     caption: str | None = None,
     caption_visible: bool = False,
     starts_hidden: bool | None = False,
@@ -69,7 +74,7 @@ def _pane(
         direction=direction,
         index=index,
         wiring_requirement=rule,
-        default=default,
+        default=pane_type_default(lv_type) if default is _TYPE_DEFAULT else default,
         lv_type=lv_type,
         caption=caption,
         caption_visible=caption_visible,
@@ -382,9 +387,7 @@ def test_the_saved_default_follows_the_settings_in_both_modes() -> None:
                 default="Initializing ...",
                 enable_state=1,
             ),
-            _pane(
-                "Empty", "input", 1, lv_type=_STRING, type_label="String", default=""
-            ),
+            _pane("Empty", "input", 1, lv_type=_STRING, type_label="String"),
         ],
         source=ControlRef("Status", None),
     )

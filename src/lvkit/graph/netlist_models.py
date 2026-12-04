@@ -1011,12 +1011,14 @@ class ConnectorPaneTerminal:
     # lvnet §5's tri-state (+ unknown) connector requirement -- the LOSSLESS
     # form; ``is_required: bool`` is derived from it below.
     wiring_requirement: WiringRequirement
-    default: ScalarValue  # terminal default value, None when it has none
+    # The control's saved default when it differs from its data type's default
+    # (spec §3 writes nothing for the type's own default, so the model holds None
+    # for it too): a typed scalar, or for a type whose default is kept as decoded
+    # parts (``keeps_default_bytes``: cluster, array, class instance) the decoded
+    # value, written by ``value_text`` like every other value.
+    default: ScalarValue | StructuredValue
     # Mirrors ``NetlistTerminalBinding.lv_type`` -- see there.
     lv_type: LVType | None = None
-    # The decoded saved default of a cluster or array control, written by
-    # ``value_text`` like every other value; ``default`` is None then.
-    default_structured: StructuredValue = None
     # The front-panel caption (None when unset) and whether it is shown. The
     # label (``name``) stays the identity; the caption is display text.
     caption: str | None = None

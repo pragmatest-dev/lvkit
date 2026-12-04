@@ -900,14 +900,15 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         ),
         default_value=carried(
             "ConnectorPaneTerminal.default",
-            f"{_BUILD}:343",
-            "pane_default (unwired_default.py:160-166); an unwired call input "
-            "reads it too (:1369)",
+            "graph/netlist_value.py:70-81",
+            "the typed scalar (pane_default, unwired_default.py); None when it is the "
+            "type's default; an unwired call input reads it too",
         ),
-        default_structured=known_loss(
-            "graph/unwired_default.py:160-166",
-            "codegen writes a cluster or array default from it; the model "
-            "reads default_value only",
+        default_structured=carried(
+            "ConnectorPaneTerminal.default",
+            "graph/netlist_value.py:70-81",
+            "a cluster, array or class instance's decoded default, in the one "
+            "`default` field; None when it is the type's default",
         ),
         unwritable=known_loss(
             "graph/operations.py:226", "codegen flag; no netlist read"

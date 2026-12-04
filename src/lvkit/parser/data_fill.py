@@ -55,6 +55,10 @@ _EXTENDED_MIN_EXPONENT = -16382
 # names its range or options cluster, not its value.
 _POOLED_TYPES_SINCE = (8, 6)
 
+# The first LabVIEW version whose front panel keeps a control's default in the heap
+# only when it is not the type's empty value.
+_HEAP_DEFAULTS_SINCE = (10, 0)
+
 _SCALAR_FORMATS: dict[str, str] = {
     "I8": ">b",
     "I16": ">h",
@@ -113,6 +117,11 @@ class DefaultDataSpace:
     controls_hold_value: bool = True
     fills: dict[int, ET.Element] = field(default_factory=dict)
     default_value_types: frozenset[int] = frozenset()
+    # True for a VI saved by LabVIEW 10 or later: its front panel stores a
+    # control's ``DefaultData`` only when it differs from the type's empty value
+    # (0 of 522 stored defaults in 300 VIs hold the empty value), so a control
+    # with none holds the empty value.
+    absent_default_is_empty: bool = False
     encoding: str = "cp1252"
 
     def type_id_of(self, td_offset: str | None) -> int | None:
@@ -125,24 +134,6 @@ class DefaultDataSpace:
             return int(td_offset, 16) + self.index_shift
         except ValueError:
             return None
-
-    def fill_value(self, td_offset: str | None) -> ObjectValue:
-        """The value of the ``DataFill`` the object's ``tdOffset`` names: its
-        bytes, or None with the reason when there is no ``DataFill`` or it holds
-        a tag that is not read. No value and no reason when the object names no
-        type."""
-        type_id = self.type_id_of(td_offset)
-        if type_id is None:
-            return ObjectValue(None, None)
-        fill = self.fills.get(type_id)
-        if fill is None:
-            return ObjectValue(
-                None, f"no value in its default data for data-space type {type_id}"
-            )
-        flat = flatten_data_fill(fill, self.encoding)
-        if flat.data is None:
-            return ObjectValue(None, f"the default-data tag {flat.unsupported_tag}")
-        return ObjectValue(flat.data.hex(), None)
 
     def ring_item_values(self, ring_td_offset: str | None) -> list[int]:
         """A ring's item values, from the slot its ``ringTdOffset`` (hex text)
@@ -178,12 +169,48 @@ class DefaultDataSpace:
         type_id = self.type_id_of(td_offset)
         if type_id is None:
             return ObjectValue(None, None)
-        if type_id in self.fills or type_id not in self.default_value_types:
-            return self.fill_value(td_offset)
-        default = type_default_bytes(lv_type)
-        if default is None:
-            return ObjectValue(None, f"the default of a {_type_label(lv_type)}")
-        return ObjectValue(default.hex(), None)
+        return self._value_at(type_id, lv_type)
+
+    def control_value(
+        self,
+        td_offset: str | None,
+        lv_type: LVType | None,
+    ) -> ObjectValue:
+        """The default of a front-panel control that carries no ``DefaultData``:
+        the value its ``tdOffset`` names, read as a constant's is; with no
+        ``tdOffset``, in a VI saved by LabVIEW 10 or later, the empty value of
+        ``lv_type``, since that VI keeps a default only when it differs from it
+        (see ``absent_default_is_empty``). No value and no reason otherwise."""
+        if td_offset is not None:
+            return self.constant_value(td_offset, lv_type)
+        if not self.absent_default_is_empty:
+            return ObjectValue(None, None)
+        return _empty_value(lv_type)
+
+    def _value_at(self, type_id: int, lv_type: LVType | None) -> ObjectValue:
+        """The value stored at data-space ``type_id``: its ``DataFill``; with none, the
+        default of ``lv_type`` when the type is marked as holding its default;
+        else the reason it has no value."""
+        fill = self.fills.get(type_id)
+        if fill is None and type_id not in self.default_value_types:
+            return ObjectValue(
+                None, f"no value in its default data for data-space type {type_id}"
+            )
+        if fill is not None:
+            flat = flatten_data_fill(fill, self.encoding)
+            if flat.data is None:
+                return ObjectValue(None, f"the default-data tag {flat.unsupported_tag}")
+            return ObjectValue(flat.data.hex(), None)
+        return _empty_value(lv_type)
+
+
+def _empty_value(lv_type: LVType | None) -> ObjectValue:
+    """The empty value of ``lv_type`` as an object's value, or the reason it has
+    none (a class value, a tag refnum)."""
+    default = type_default_bytes(lv_type)
+    if default is None:
+        return ObjectValue(None, f"the default of a {_type_label(lv_type)}")
+    return ObjectValue(default.hex(), None)
 
 
 def iter_data_fills(root: ET.Element) -> list[tuple[int, ET.Element]]:
@@ -223,21 +250,36 @@ def _types_pooled(root: ET.Element) -> bool:
     return saved is None or saved >= _POOLED_TYPES_SINCE
 
 
+def _saved_by_10_or_later(root: ET.Element) -> bool:
+    """Whether the VI was saved by LabVIEW 10 or later (its ``vers`` version);
+    False when the VI records none."""
+    saved = saved_version(root)
+    return saved is not None and saved >= _HEAP_DEFAULTS_SINCE
+
+
+def _default_tmis(root: ET.Element) -> frozenset[int]:
+    """Every type of every ``TM80`` section that holds its default (no ``DataFill``)."""
+    tmis: set[int] = set()
+    for section in root.findall("TM80/Section"):
+        try:
+            shift = int(section.get("IndexShift", ""))
+        except ValueError:
+            continue
+        for position, client in enumerate(section.findall("Client")):
+            if client.get(_DEFAULT_VALUE_FLAG) == "1":
+                tmis.add(position + shift)
+    return frozenset(tmis)
+
+
 def read_default_data_space(root: ET.Element) -> DefaultDataSpace:
     """The default data space of the dataspace XML ``root``."""
     shift = read_index_shift(root)
-    default_types: set[int] = set()
-    if shift is not None:
-        section = root.find("TM80/Section")
-        clients = section.findall("Client") if section is not None else []
-        for position, client in enumerate(clients):
-            if client.get(_DEFAULT_VALUE_FLAG) == "1":
-                default_types.add(position + shift)
     return DefaultDataSpace(
         index_shift=shift,
         controls_hold_value=_types_pooled(root),
         fills={type_id: fill for type_id, fill in iter_data_fills(root)},
-        default_value_types=frozenset(default_types),
+        default_value_types=_default_tmis(root),
+        absent_default_is_empty=_saved_by_10_or_later(root),
         encoding=xml_text_encoding(root),
     )
 

@@ -36,9 +36,6 @@ from ..picture_records import PictureData
 from ..string_literal import quote_name, quote_string
 from .lvnet_number import number_text
 from .lvnet_scalar import (
-    DisplayText,
-    escape_control_chars,
-    is_display_text_type,
     lvnet_literal_token,
     lvnet_typed_scalar,
     string_text_of_literal,
@@ -79,17 +76,6 @@ COMPONENT_TYPE_NAMES = {
     "NumComplex128": "NumFloat64",
     "NumComplexExt": "NumFloatExt",
 }
-
-
-def pane_default_text(value: ScalarValue, lv_type: LVType | None) -> str:
-    """The text of a front-panel control's saved default, which the pane holds as a
-    typed scalar, or as the display text of an array or cluster value (the type's
-    ``is_display_text_type``)."""
-    if isinstance(value, DisplayText) or (
-        isinstance(value, str) and is_display_text_type(lv_type)
-    ):
-        return escape_control_chars(value)
-    return scalar_text(value, lv_type)
 
 
 _WAVEFORM_WORD = "Waveform"

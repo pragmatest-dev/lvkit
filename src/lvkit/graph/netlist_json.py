@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import asdict as _dataclass_asdict
 from typing import Any
 
-from ..models import LVType, TunnelMode
+from ..models import LVType, TunnelMode, keeps_default_bytes
 from ..parser.constants import (
     TUNNEL_CLASS_INIT_FEEDBACK,
     TUNNEL_CLASS_LEFT_SR,
@@ -583,9 +583,9 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
                     "index": p.index,
                     "required": p.is_required,
                     "default": (
-                        p.default
-                        if p.default_structured is None
-                        else value_text(p.default_structured, p.lv_type)
+                        value_text(p.default, p.lv_type)
+                        if keeps_default_bytes(p.lv_type) and p.default is not None
+                        else p.default
                     ),
                     "caption": p.caption,
                     "caption_visible": p.caption_visible,

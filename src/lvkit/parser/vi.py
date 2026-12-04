@@ -768,9 +768,10 @@ def _parse_front_panel(
             )
         elif default_space is not None and default_space.controls_hold_value:
             # A VI saved without the heap's DefaultData keeps the control's
-            # default in its default data space, under the control's tdOffset
+            # default in its default data space, under the control's tdOffset,
+            # or, in a VI saved by LabVIEW 10 or later, as the type's empty value
             # (a VI saved before LabVIEW 8.6 does not: see DefaultDataSpace).
-            stored = default_space.fill_value(fpdco.findtext("tdOffset"))
+            stored = default_space.control_value(fpdco.findtext("tdOffset"), lv_type)
             if stored.value_hex is not None:
                 stored_bytes = bytes.fromhex(stored.value_hex)
                 default_value, field_defaults = _decode_default_bytes(

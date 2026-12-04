@@ -54,11 +54,11 @@ vi loadTestsFromTestCase.vi :
     subvi TestSuite.lvclass:TestSuite_Init.vi    ; ../TestSuite/TestSuite_Init.vi
   front-panel :
     pattern : 4815
-    in 'TestLoader in'@11 : Class{'TestLoader.lvclass'} required
-    in 'TestCase'@10 : Class{'TestCase.lvclass'} required
+    in 'TestLoader in'@11 : Class{'TestLoader.lvclass'} required ; default ?
+    in 'TestCase'@10 : Class{'TestCase.lvclass'} required ; default ?
     in 'error in (no error)'@8 : Error
-    out 'TestLoader out'@3 : Class{'TestLoader.lvclass'}
-    out 'TestSuite'@2 : Class{'TestSuite.lvclass'}
+    out 'TestLoader out'@3 : Class{'TestLoader.lvclass'} ; default ?
+    out 'TestSuite'@2 : Class{'TestSuite.lvclass'} ; default ?
     out 'error out'@0 : Error
   block-diagram :
     case front-panel::'error in (no error)' :
@@ -293,11 +293,11 @@ vi loadTestsFromTestCase.vi :
       out 'error out'@0 : Error
   front-panel :
     pattern : 4815
-    in 'TestLoader in'@11 : Class{'TestLoader.lvclass'} required
-    in 'TestCase'@10 : Class{'TestCase.lvclass'} required
+    in 'TestLoader in'@11 : Class{'TestLoader.lvclass'} required ; default ?
+    in 'TestCase'@10 : Class{'TestCase.lvclass'} required ; default ?
     in 'error in (no error)'@8 : Error
-    out 'TestLoader out'@3 : Class{'TestLoader.lvclass'}
-    out 'TestSuite'@2 : Class{'TestSuite.lvclass'}
+    out 'TestLoader out'@3 : Class{'TestLoader.lvclass'} ; default ?
+    out 'TestSuite'@2 : Class{'TestSuite.lvclass'} ; default ?
     out 'error out'@0 : Error"""
 
 
@@ -363,10 +363,10 @@ def test_requirement_word_required_optional_unknown_and_recommended() -> None:
             pane("in4", "Boolean", 3, WiringRequirement.RECOMMENDED), None
         ),
     ] == [
-        "in 'in1'@0 : ? required",
-        "in 'in2'@1 : ? optional",
-        "in 'in3'@2 : ? ?",
-        "in 'in4'@3 : ?",
+        "in 'in1'@0 : ? required ; default ?",
+        "in 'in2'@1 : ? optional ; default ?",
+        "in 'in3'@2 : ? ? ; default ?",
+        "in 'in4'@3 : ? ; default ?",
     ]
 
 

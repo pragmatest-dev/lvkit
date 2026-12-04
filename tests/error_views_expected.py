@@ -12,10 +12,10 @@ EXPECTED: dict[str, dict[str, str]] = {
         "lvnet": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in 'status'@0 : Boolean required (mechanical-action=?)
-    in 'code'@1 : I32 required
-    in 'source'@2 : String required
-    out 'error out'@3 : Error
+    in 'status'@0 : Boolean required (mechanical-action=?) ; default ?
+    in 'code'@1 : I32 required ; default ?
+    in 'source'@2 : String required ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     function 'Bundle/Unbundle By Name'#112 :
       out 'output cluster' : Error
@@ -27,10 +27,10 @@ EXPECTED: dict[str, dict[str, str]] = {
         "terse": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in 'status'@0 : Boolean required (mechanical-action=?)
-    in 'code'@1 : I32 required
-    in 'source'@2 : String required
-    out 'error out'@3 : Error
+    in 'status'@0 : Boolean required (mechanical-action=?) ; default ?
+    in 'code'@1 : I32 required ; default ?
+    in 'source'@2 : String required ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     function 'Bundle/Unbundle By Name'#112 :
       out 'output cluster' : Error
@@ -65,10 +65,10 @@ Bundle/Unbundle By Name""",
         "lvnet": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in 'file'@0 : ByteStreamFileRefnum required
-    in 'error in'@1 : Error
-    out 'path'@2 : Path
-    out 'error out'@3 : Error
+    in 'file'@0 : ByteStreamFileRefnum required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'path'@2 : Path ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     function 'Close File'#120 :
       out 'error out' : Error
@@ -80,10 +80,10 @@ Bundle/Unbundle By Name""",
         "terse": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in 'file'@0 : ByteStreamFileRefnum required
-    in 'error in'@1 : Error
-    out 'path'@2 : Path
-    out 'error out'@3 : Error
+    in 'file'@0 : ByteStreamFileRefnum required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'path'@2 : Path ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     function 'Close File'#120 :
       out 'error out' : Error
@@ -115,10 +115,10 @@ Close File [prim 8052]""",
         "lvnet": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in 'file'@0 : ByteStreamFileRefnum required
-    in 'error in'@1 : Error
-    out 'size'@2 : I64
-    out 'error out'@3 : Error
+    in 'file'@0 : ByteStreamFileRefnum required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'size'@2 : I64 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     function 'Get File Size'#122 :
       out 'error out' : Error
@@ -131,10 +131,10 @@ Close File [prim 8052]""",
         "terse": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in 'file'@0 : ByteStreamFileRefnum required
-    in 'error in'@1 : Error
-    out 'size'@2 : I64
-    out 'error out'@3 : Error
+    in 'file'@0 : ByteStreamFileRefnum required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'size'@2 : I64 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     function 'Get File Size'#122 :
       out 'error out' : Error
@@ -179,10 +179,10 @@ Get File Size [prim 8063]""",
       out 'error out'@3 : Error
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     subvi 'Step A.vi'#120 :
       in 'x' : I32 = front-panel::'x'
@@ -208,10 +208,10 @@ Get File Size [prim 8063]""",
     subvi Step B.vi       ; ./Step B.vi
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     subvi 'Step A.vi'#120 :
       in 'x' : I32 = front-panel::'x'
@@ -272,10 +272,10 @@ Step B.vi(x, error in) -> r, error out""",
       out 'error out'@3 : Error
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     subvi 'Step A.vi'#120 :
       in 'x' : I32 = front-panel::'x'
@@ -301,10 +301,10 @@ Step B.vi(x, error in) -> r, error out""",
     subvi Step B.vi       ; ./Step B.vi
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     subvi 'Step A.vi'#120 :
       in 'x' : I32 = front-panel::'x'
@@ -362,10 +362,10 @@ Step B.vi(x, error in) -> r, error out""",
       out 'error out'@3 : Error
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     subvi 'Step A.vi'#120 :
       in 'x' : I32 = front-panel::'x'
@@ -387,10 +387,10 @@ Step B.vi(x, error in) -> r, error out""",
     subvi Step A.vi ; ./Step A.vi
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     subvi 'Step A.vi'#120 :
       in 'x' : I32 = front-panel::'x'
@@ -443,10 +443,10 @@ Case Structure (3 frames)
         "lvnet": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     case front-panel::'error in' (id 112) :
       out out0 : I32
@@ -462,10 +462,10 @@ Case Structure (3 frames)
         "terse": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     case front-panel::'error in' :
       out out0 : I32
@@ -510,8 +510,8 @@ Case Structure (2 frames)
     subvi Error Cluster From Error Code.vi ; <vilib>/Utility/error.llb/Error Cluster From Error Code.vi (missing)
   front-panel :
     pattern : 4800
-    in 'code'@0 : I32 required
-    out 'error out'@1 : Error
+    in 'code'@0 : I32 required ; default ?
+    out 'error out'@1 : Error ; default ?
   block-diagram :
     subvi 'Error Cluster From Error Code.vi'#118 :
       out 'error out' : Error
@@ -526,8 +526,8 @@ Case Structure (2 frames)
     subvi Error Cluster From Error Code.vi ; <vilib>/Utility/error.llb/Error Cluster From Error Code.vi
   front-panel :
     pattern : 4800
-    in 'code'@0 : I32 required
-    out 'error out'@1 : Error
+    in 'code'@0 : I32 required ; default ?
+    out 'error out'@1 : Error ; default ?
   block-diagram :
     subvi 'Error Cluster From Error Code.vi'#118 :
       out 'error out' : Error
@@ -563,8 +563,8 @@ Error Cluster From Error Code.vi""",
     subvi Error Cluster From Error Code.vi ; <vilib>/Utility/error.llb/Error Cluster From Error Code.vi (missing)
   front-panel :
     pattern : 4800
-    in 'code'@0 : I32 required
-    out 'error out'@1 : Error
+    in 'code'@0 : I32 required ; default ?
+    out 'error out'@1 : Error ; default ?
   block-diagram :
     subvi 'Error Cluster From Error Code.vi'#118 :
       out 'error out' : Error
@@ -579,8 +579,8 @@ Error Cluster From Error Code.vi""",
     subvi Error Cluster From Error Code.vi ; <vilib>/Utility/error.llb/Error Cluster From Error Code.vi
   front-panel :
     pattern : 4800
-    in 'code'@0 : I32 required
-    out 'error out'@1 : Error
+    in 'code'@0 : I32 required ; default ?
+    out 'error out'@1 : Error ; default ?
   block-diagram :
     subvi 'Error Cluster From Error Code.vi'#118 :
       out 'error out' : Error
@@ -617,13 +617,13 @@ Error Cluster From Error Code.vi""",
         "lvnet": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    out 'error out'@0 : Error
+    out 'error out'@0 : Error ; default ?
   block-diagram :
     front-panel::'error out' = Error('status'=True, 'code'=5)""",
         "terse": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    out 'error out'@0 : Error
+    out 'error out'@0 : Error ; default ?
   block-diagram :
     front-panel::'error out' = Error('status'=True, 'code'=5)""",
         "describe": r"""# Err.vi
@@ -649,13 +649,13 @@ Error Cluster From Error Code.vi""",
         "lvnet": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    out 'error out'@0 : Error
+    out 'error out'@0 : Error ; default ?
   block-diagram :
     front-panel::'error out' = Error()""",
         "terse": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    out 'error out'@0 : Error
+    out 'error out'@0 : Error ; default ?
   block-diagram :
     front-panel::'error out' = Error()""",
         "describe": r"""# Err.vi
@@ -681,13 +681,13 @@ Error Cluster From Error Code.vi""",
         "lvnet": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    out 'error out'@0 : Error
+    out 'error out'@0 : Error ; default ?
   block-diagram :
     front-panel::'error out' = Error('code'=5)""",
         "terse": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    out 'error out'@0 : Error
+    out 'error out'@0 : Error ; default ?
   block-diagram :
     front-panel::'error out' = Error('code'=5)""",
         "describe": r"""# Err.vi
@@ -719,11 +719,11 @@ Error Cluster From Error Code.vi""",
       out 'error out'@3 : Error
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
-    out 'saved' : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
+    out 'saved' : Error ; default ?
   block-diagram :
     local-variable saved_115 : write = front-panel::'error in'
     local-variable saved_118 : read
@@ -740,11 +740,11 @@ Error Cluster From Error Code.vi""",
     subvi Step A.vi ; ./Step A.vi
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
-    out 'saved' : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
+    out 'saved' : Error ; default ?
   block-diagram :
     local-variable saved_115 : write = front-panel::'error in'
     local-variable saved_118 : read
@@ -792,10 +792,10 @@ Step A.vi(x, error in) -> r, error out""",
       out 'error out'@3 : Error
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     for-loop (id 112) :
       loop_112::N = 1
@@ -812,10 +812,10 @@ Step A.vi(x, error in) -> r, error out""",
     subvi Step A.vi ; ./Step A.vi
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     for-loop :
       loop_112::N = 1
@@ -871,10 +871,10 @@ For Loop
       out 'error out'@3 : Error
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     for-loop (id 112) :
       loop_112::N = 3
@@ -893,10 +893,10 @@ For Loop
     subvi Step A.vi ; ./Step A.vi
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     for-loop :
       loop_112::N = 3
@@ -959,12 +959,12 @@ For Loop
       out 'error out'@3 : Error
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result a'@2 : I32
-    out 'result b'@4 : I32
-    out 'error out a'@3 : Error
-    out 'error out b'@5 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result a'@2 : I32 ; default ?
+    out 'result b'@4 : I32 ; default ?
+    out 'error out a'@3 : Error ; default ?
+    out 'error out b'@5 : Error ; default ?
   block-diagram :
     subvi 'Step A.vi'#126 :
       in 'x' : I32 = front-panel::'x'
@@ -986,12 +986,12 @@ For Loop
     subvi Step B.vi ; ./Step B.vi
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result a'@2 : I32
-    out 'result b'@4 : I32
-    out 'error out a'@3 : Error
-    out 'error out b'@5 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result a'@2 : I32 ; default ?
+    out 'result b'@4 : I32 ; default ?
+    out 'error out a'@3 : Error ; default ?
+    out 'error out b'@5 : Error ; default ?
   block-diagram :
     subvi 'Step A.vi'#126 :
       in 'x' : I32 = front-panel::'x'
@@ -1043,10 +1043,10 @@ Step B.vi(x, error in) -> r, error out""",
       out 'error out'@3 : Error
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     while-loop (stop=if-true) (id 112) :
       subvi 'Step A.vi'#128 :
@@ -1063,10 +1063,10 @@ Step B.vi(x, error in) -> r, error out""",
     subvi Step A.vi ; ./Step A.vi
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     while-loop (stop=if-true) :
       subvi 'Step A.vi'#128 :
@@ -1127,10 +1127,10 @@ While Loop
       out 'error out'@3 : Error
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     subvi 'Step A.vi'#120 :
       in 'x' : I32 = front-panel::'x'
@@ -1160,10 +1160,10 @@ While Loop
     subvi Step C.vi ; ./Step C.vi
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     subvi 'Step A.vi'#120 :
       in 'x' : I32 = front-panel::'x'
@@ -1217,10 +1217,10 @@ Step C.vi(x, error in) -> r, error out""",
         "lvnet": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in 'path'@0 : Path required
-    in 'error in'@1 : Error
-    out 'refnum'@2 : ByteStreamFileRefnum
-    out 'error out'@3 : Error
+    in 'path'@0 : Path required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'refnum'@2 : ByteStreamFileRefnum ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     function 'Open/Create/Replace File'#122 :
       out 'error out' : Error
@@ -1233,10 +1233,10 @@ Step C.vi(x, error in) -> r, error out""",
         "terse": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in 'path'@0 : Path required
-    in 'error in'@1 : Error
-    out 'refnum'@2 : ByteStreamFileRefnum
-    out 'error out'@3 : Error
+    in 'path'@0 : Path required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'refnum'@2 : ByteStreamFileRefnum ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     function 'Open/Create/Replace File'#122 :
       out 'error out' : Error
@@ -1271,10 +1271,10 @@ Open/Create/Replace File [prim 8050]""",
     subvi Simple Error Handler.vi ; <vilib>/Utility/error.llb/Simple Error Handler.vi (missing)
   front-panel :
     pattern : 4800
-    in 'error in'@0 : Error
-    out 'failed'@1 : Boolean (mechanical-action=?)
-    out 'code'@2 : I32
-    out 'error out'@3 : Error
+    in 'error in'@0 : Error ; default ?
+    out 'failed'@1 : Boolean (mechanical-action=?) ; default ?
+    out 'code'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     subvi 'Simple Error Handler.vi'#130 :
       out 'error?' : Boolean
@@ -1294,10 +1294,10 @@ Open/Create/Replace File [prim 8050]""",
     subvi Simple Error Handler.vi ; <vilib>/Utility/error.llb/Simple Error Handler.vi
   front-panel :
     pattern : 4800
-    in 'error in'@0 : Error
-    out 'failed'@1 : Boolean (mechanical-action=?)
-    out 'code'@2 : I32
-    out 'error out'@3 : Error
+    in 'error in'@0 : Error ; default ?
+    out 'failed'@1 : Boolean (mechanical-action=?) ; default ?
+    out 'code'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     subvi 'Simple Error Handler.vi'#130 :
       out 'error?' : Boolean
@@ -1338,8 +1338,8 @@ Simple Error Handler.vi""",
         "lvnet": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in 'error in'@0 : Error
-    out 'result'@1 : I32
+    in 'error in'@0 : Error ; default ?
+    out 'result'@1 : I32 ; default ?
   block-diagram :
     function 'Bundle/Unbundle By Name'#106 :
       in 'input cluster' : Error = front-panel::'error in'
@@ -1354,8 +1354,8 @@ Simple Error Handler.vi""",
         "terse": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in 'error in'@0 : Error
-    out 'result'@1 : I32
+    in 'error in'@0 : Error ; default ?
+    out 'result'@1 : I32 ; default ?
   block-diagram :
     function 'Bundle/Unbundle By Name'#106 :
       in 'input cluster' : Error = front-panel::'error in'
@@ -1402,10 +1402,10 @@ Case Structure (2 frames)
       out 'error out'@3 : Error
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     subvi 'Step A.vi'#120 :
       in 'x' : I32 = front-panel::'x'
@@ -1419,10 +1419,10 @@ Case Structure (2 frames)
     subvi Step A.vi ; ./Step A.vi
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     subvi 'Step A.vi'#120 :
       in 'x' : I32 = front-panel::'x'
@@ -1468,10 +1468,10 @@ Step A.vi(x, error in) -> r, error out""",
       out 'error out'@3 : Error
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     subvi 'Step A.vi'#120 :
       in 'x' : I32 = front-panel::'x'
@@ -1491,10 +1491,10 @@ Step A.vi(x, error in) -> r, error out""",
     subvi Step B.vi ; ./Step B.vi
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     subvi 'Step A.vi'#120 :
       in 'x' : I32 = front-panel::'x'
@@ -1536,9 +1536,9 @@ Step B.vi(x, error in) -> r, error out""",
         "lvnet": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in 'error in'@0 : Error
-    out 'failed'@1 : Boolean (mechanical-action=?)
-    out 'code'@2 : I32
+    in 'error in'@0 : Error ; default ?
+    out 'failed'@1 : Boolean (mechanical-action=?) ; default ?
+    out 'code'@2 : I32 ; default ?
   block-diagram :
     function 'Bundle/Unbundle By Name'#109 :
       in 'input cluster' : Error = front-panel::'error in'
@@ -1549,9 +1549,9 @@ Step B.vi(x, error in) -> r, error out""",
         "terse": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in 'error in'@0 : Error
-    out 'failed'@1 : Boolean (mechanical-action=?)
-    out 'code'@2 : I32
+    in 'error in'@0 : Error ; default ?
+    out 'failed'@1 : Boolean (mechanical-action=?) ; default ?
+    out 'code'@2 : I32 ; default ?
   block-diagram :
     function 'Bundle/Unbundle By Name'#109 :
       in 'input cluster' : Error = front-panel::'error in'
@@ -1592,10 +1592,10 @@ Bundle/Unbundle By Name""",
       out 'error out'@3 : Error
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     subvi 'Step A.vi'#120 :
       in 'x' : I32 = front-panel::'x'
@@ -1615,10 +1615,10 @@ Bundle/Unbundle By Name""",
     subvi Step B.vi ; ./Step B.vi
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     subvi 'Step A.vi'#120 :
       in 'x' : I32 = front-panel::'x'
@@ -1660,10 +1660,10 @@ Step B.vi(x, error in) -> r, error out""",
         "lvnet": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error required
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error required ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     function 'Increment'#116 :
       out 'x+1' : I32
@@ -1673,10 +1673,10 @@ Step B.vi(x, error in) -> r, error out""",
         "terse": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error required
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error required ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     function 'Increment'#116 :
       out 'x+1' : I32
@@ -1706,10 +1706,10 @@ Increment [prim 1057]""",
         "lvnet": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     function 'Increment'#116 :
       out 'x+1' : I32
@@ -1719,10 +1719,10 @@ Increment [prim 1057]""",
         "terse": r"""vi Err.vi :
   front-panel :
     pattern : 4800
-    in 'x'@0 : I32 required
-    in 'error in'@1 : Error
-    out 'result'@2 : I32
-    out 'error out'@3 : Error
+    in 'x'@0 : I32 required ; default ?
+    in 'error in'@1 : Error ; default ?
+    out 'result'@2 : I32 ; default ?
+    out 'error out'@3 : Error ; default ?
   block-diagram :
     function 'Increment'#116 :
       out 'x+1' : I32

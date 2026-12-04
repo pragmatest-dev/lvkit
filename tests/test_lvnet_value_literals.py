@@ -115,20 +115,24 @@ def test_a_cluster_field_name_with_an_apostrophe_is_quoted_so_it_reads_back(
     _round_trips(views)
 
 
-def test_a_default_text_is_read_unquoted_only_where_its_type_is_written_so() -> None:
-    """An unquoted value reads back as display text for an array (or a type the
-    text does not resolve), but a number that is not a number is refused."""
+def test_a_pane_default_is_read_as_a_value_of_its_type_or_refused() -> None:
+    """An array default reads as an array, a number as the number its type holds; text
+    that is no value of the type (a number that is not a number, display text under
+    a type that does not write it, any value under no type) is an error."""
     from lvkit.graph.lvnet_reconstruct_common import (
         LvnetReconstructError,
-        parse_lvnet_value,
+        parse_pane_default,
     )
-    from lvkit.graph.lvnet_scalar import DisplayText
     from lvkit.models import LVType, LVTypeKind
 
     i32 = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumInt32")
     array = LVType(kind=LVTypeKind.ARRAY, element_type=i32, dimensions=1)
-    assert parse_lvnet_value("[]", array) == DisplayText("[]")
-    assert isinstance(parse_lvnet_value("[]", None), DisplayText)
-    assert parse_lvnet_value("3", i32) == 3
+    assert parse_pane_default("[]", array) == []
+    assert parse_pane_default("[1, 2]", array) == ["1", "2"]
+    assert parse_pane_default("3", i32) == 3
     with pytest.raises(LvnetReconstructError):
-        parse_lvnet_value("3.x", i32)
+        parse_pane_default("3.x", i32)
+    with pytest.raises(LvnetReconstructError):
+        parse_pane_default("[]", i32)
+    with pytest.raises(LvnetReconstructError):
+        parse_pane_default("[]", None)

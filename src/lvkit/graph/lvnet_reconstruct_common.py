@@ -8,7 +8,7 @@ from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from ..models import LVType, LVTypeKind, ScalarValue, StructuredValue
+from ..models import LVType, ScalarValue, StructuredValue, keeps_default_bytes
 from ..terminal_default import DefaultBehavior
 from .border_kind import parse_terminal_word
 from .lvnet_grammar import (
@@ -37,7 +37,6 @@ from .lvnet_parse import (
     _unquote_name_token,
 )
 from .lvnet_quoted import LvnetParseError, scan_quoted_literal
-from .lvnet_scalar import DisplayText, is_display_text_type
 from .lvnet_settings import read_trailing_settings
 from .lvnet_terminal_line_read import read_terminal_token
 from .lvnet_type_read import TypeTable
@@ -57,6 +56,7 @@ from .netlist_models import (
     UnknownDefault,
     UnresolvedRef,
 )
+from .netlist_value import pane_type_default
 from .netref_text import terminal_key
 from .type_default_value import default_structured_value
 
@@ -125,35 +125,24 @@ def structure_terminal(text: str) -> StructureTerminal:
     return StructureTerminal(m["uid"], kind, ordinal)
 
 
-def parse_lvnet_value(token: str, lv_type: LVType | None) -> ScalarValue:
-    """A boundary control's ``default <value>`` text back to its value: a scalar
-    (``read_scalar``), else -- only for a type whose values are written as display
-    text (``is_display_text_type``) or a type the text does not resolve -- the display
-    text of an array, cluster or other non-scalar value (``[]``, ``{'a': 1}``,
-    ``None``) as written. Any other unreadable text is an error, never a guess."""
-    try:
-        return read_scalar(token, lv_type)
-    except ValueError as error:
-        if token.strip().startswith('"') or not (
-            lv_type is None or is_display_text_type(lv_type)
-        ):
-            raise LvnetReconstructError(str(error)) from error
-        return DisplayText(token.strip())
-
-
 def parse_pane_default(
-    token: str, lv_type: LVType | None
-) -> tuple[ScalarValue, StructuredValue]:
-    """A boundary control's ``default <value>`` text back to ``(scalar, decoded
-    value)``: a cluster or array control's default is read as a value of its type
-    (the decoded value, no scalar); any other text is a scalar default
-    (``parse_lvnet_value``)."""
-    if lv_type is not None and lv_type.kind in (LVTypeKind.CLUSTER, LVTypeKind.ARRAY):
-        try:
-            return None, read_value(token, lv_type)
-        except (LvnetParseError, ValueError):
-            pass
-    return parse_lvnet_value(token, lv_type), None
+    token: str | None, lv_type: LVType | None
+) -> ScalarValue | StructuredValue:
+    """A boundary control's ``default <value>`` text back to its value, as
+    ``ConnectorPaneTerminal.default`` holds it. No clause is the type's own default,
+    ``?`` is a default the file does not record (None); any other text is a value of
+    the type (``read_value`` for a type that keeps its default as decoded parts, else
+    ``read_scalar``), or an error."""
+    if token is None:
+        return pane_type_default(lv_type)
+    if token.strip() == UNKNOWN:
+        return None
+    try:
+        if keeps_default_bytes(lv_type):
+            return read_value(token, lv_type)
+        return read_scalar(token, lv_type)
+    except (LvnetParseError, ValueError) as error:
+        raise LvnetReconstructError(str(error)) from error
 
 
 def control_reference(

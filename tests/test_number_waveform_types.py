@@ -117,8 +117,8 @@ def _shown_type(views: Views, text: str, described: str | None = None) -> None:
     """The type ``text`` is the output ``result``'s type in every view; describe
     and the JSON show ``described`` when they spell the type their own way."""
     assert f"  result: {described or text}" in views.describe.splitlines()
-    assert f"    out 'result'@0 : {text} ?" in views.terse.splitlines()
-    assert f"    out 'result'@0 : {text} ?" in views.lvnet.splitlines()
+    assert f"    out 'result'@0 : {text} ? ; default ?" in views.terse.splitlines()
+    assert f"    out 'result'@0 : {text} ? ; default ?" in views.lvnet.splitlines()
     assert views.json["outputs"][0]["type"] == (described or text)
 
 

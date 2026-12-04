@@ -139,7 +139,7 @@ from .netlist_structure_io import (
     inner_faces,
     tunnel_type_of,
 )
-from .netlist_value import constant_model_value, pane_structured_default
+from .netlist_value import constant_model_value, pane_saved_default
 from .node_kinds import NodeType
 from .op_walk import (
     ComponentPort,
@@ -156,7 +156,7 @@ from .reference_target import is_reference_constant, reference_target
 from .saved_copy_dependencies import copy_type_specializations, saved_copy_calls
 from .shift_registers import pair_by_position
 from .type_default_value import default_structured_value
-from .unwired_default import instance_default, pane_default
+from .unwired_default import instance_default
 
 if TYPE_CHECKING:
     from .core import InMemoryVIGraph
@@ -281,7 +281,6 @@ def _pane_terminal(
     renders with no ``@`` at all (``front_panel_token``).
     """
     caption, caption_visible = _fp_caption(t)
-    structured = pane_structured_default(t)
     return ConnectorPaneTerminal(
         name=t.name or direction,
         # FAITHFUL label (family-word fallback when unresolved) -- same as
@@ -290,9 +289,8 @@ def _pane_terminal(
         direction=direction,
         index=None if off_pane else t.index,
         wiring_requirement=requirement_state(t, direction),
-        default=None if structured is not None else pane_default(t),
+        default=pane_saved_default(t),
         lv_type=t.lv_type,
-        default_structured=structured,
         caption=caption,
         caption_visible=caption_visible,
         starts_hidden=t.starts_hidden if isinstance(t, FPTerminal) else None,

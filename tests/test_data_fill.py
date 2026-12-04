@@ -173,14 +173,12 @@ def test_the_data_space_reads_the_shift_the_slots_and_the_fills() -> None:
     assert space.index_shift == SHIFT
     assert sorted(space.fills) == [SHIFT, SHIFT + 2]
     assert space.default_value_types == frozenset({SHIFT + 1})
-    assert space.fill_value("0").value_hex == "00000006"
-    assert space.fill_value("2").value_hex == "01"
-    assert space.fill_value("1").gap is not None
-    assert space.fill_value(None).gap is None
-    assert read_default_data_space(ET.fromstring("<RSRC />")).fill_value("0") == (
-        None,
-        None,
-    )
+    assert space.constant_value("0", None).value_hex == "00000006"
+    assert space.constant_value("2", None).value_hex == "01"
+    assert space.constant_value("1", None).gap is not None
+    assert space.constant_value(None, None).gap is None
+    empty = read_default_data_space(ET.fromstring("<RSRC />"))
+    assert empty.constant_value("0", None) == (None, None)
 
 
 def test_a_nan_keeps_the_bits_its_text_gives() -> None:

@@ -16,7 +16,7 @@ from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.lvnet_reconstruct_common import (
     LvnetReconstructError,
-    parse_lvnet_value,
+    parse_pane_default,
     parse_source_token,
 )
 from lvkit.graph.lvnet_value_read import is_scalar_value_text, read_scalar
@@ -202,8 +202,8 @@ def test_not_a_refnum_belongs_to_a_refnum() -> None:
 
 def test_a_boundary_default_that_is_no_value_of_its_type_is_an_error() -> None:
     with pytest.raises(LvnetReconstructError):
-        parse_lvnet_value("3.x", _prim("NumInt32"))
-    assert parse_lvnet_value("1234.56", _SGL) == 1234.56005859375
+        parse_pane_default("3.x", _prim("NumInt32"))
+    assert parse_pane_default("1234.56", _SGL) == 1234.56005859375
 
 
 def test_a_neighbour_with_no_type_or_a_void_type_is_written_as_before() -> None:

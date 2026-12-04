@@ -79,8 +79,6 @@ from collections.abc import Sequence
 from ..models import (
     DisableStructureKind,
     LVType,
-    ScalarValue,
-    StructuredValue,
     TunnelMode,
 )
 from .lvnet_front_panel_line import pane_values
@@ -1014,10 +1012,7 @@ def _pane_terminal_of_row(
 ) -> ConnectorPaneTerminal:
     """The connector-pane terminal one ``front-panel :`` row says."""
     lv_type = types.read(t.type)
-    default_scalar: ScalarValue = None
-    default_structured: StructuredValue = None
-    if t.default is not None:
-        default_scalar, default_structured = parse_pane_default(t.default, lv_type)
+    default = parse_pane_default(t.default, lv_type)
     caption, caption_visible, starts_hidden, enable_state, mechanical_action = (
         pane_values(t.settings)
     )
@@ -1027,9 +1022,8 @@ def _pane_terminal_of_row(
         direction="input" if t.direction == "in" else "output",
         index=t.index,
         wiring_requirement=t.requirement,
-        default=default_scalar,
+        default=default,
         lv_type=lv_type,
-        default_structured=default_structured,
         caption=caption,
         caption_visible=caption_visible,
         starts_hidden=starts_hidden,

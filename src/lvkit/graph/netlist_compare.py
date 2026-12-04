@@ -271,7 +271,6 @@ FIELD_RULES: dict[_Key, FieldRule] = {
         "a `uses :` connector-pane line does not carry it",
         [
             (ConnectorPaneTerminal, "default"),
-            (ConnectorPaneTerminal, "default_structured"),
             (ConnectorPaneTerminal, "caption"),
             (ConnectorPaneTerminal, "caption_visible"),
             (ConnectorPaneTerminal, "mechanical_action"),
@@ -362,6 +361,7 @@ FIELD_RULES: dict[_Key, FieldRule] = {
 _USES_LINE_ONLY: frozenset[_Key] = frozenset(
     (ConnectorPaneTerminal, name)
     for name in (
+        "default",
         "caption",
         "caption_visible",
         "mechanical_action",

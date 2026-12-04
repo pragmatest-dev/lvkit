@@ -571,8 +571,8 @@ _TERSE = """\
 vi Stopper.vi :
   front-panel :
     pattern : 4800
-    out 'Stop Seen'@0 : Boolean
-    out 'Timed Out'@1 : Boolean
+    out 'Stop Seen'@0 : Boolean ; default ?
+    out 'Timed Out'@1 : Boolean ; default ?
   block-diagram :
     function 'Create User Event'#114 :
       in 'user event datatype' : Boolean = False

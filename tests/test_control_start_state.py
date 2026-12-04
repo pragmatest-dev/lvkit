@@ -235,12 +235,13 @@ def test_lvnet_writes_the_start_state_and_the_round_trip_keeps_it(
         if line.strip().startswith(("in ", "out "))
     ]
     assert rows == [
-        "in 'shown'@0 : I32 required",
-        "in 'hidden'@1 : I32 required (visible=False)",
-        "in 'open'@2 : I32 required (disabled=disabled)",
-        "in 'greyed'@3 : I32 required (disabled=disabled-and-grayed-out)",
-        "in 'both'@4 : I32 required (visible=False, disabled=disabled-and-grayed-out)",
-        "out 'out'@5 : I32",
+        "in 'shown'@0 : I32 required ; default ?",
+        "in 'hidden'@1 : I32 required (visible=False) ; default ?",
+        "in 'open'@2 : I32 required (disabled=disabled) ; default ?",
+        "in 'greyed'@3 : I32 required (disabled=disabled-and-grayed-out) ; default ?",
+        "in 'both'@4 : I32 required "
+        "(visible=False, disabled=disabled-and-grayed-out) ; default ?",
+        "out 'out'@5 : I32 ; default ?",
     ]
     assert [
         line.strip()

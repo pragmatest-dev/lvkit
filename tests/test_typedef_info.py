@@ -196,12 +196,13 @@ def test_cluster_control_fields_carry_nested_fields_and_defaults():
 
 @pytest.mark.needs_samples
 @pytest.mark.skipif(not _ENUM_CTL.exists(), reason="DCAF sample absent")
-def test_enum_control_without_a_recorded_default_has_none():
+def test_enum_control_without_a_recorded_default_holds_its_first_item():
     g, key = load_ctl_by_path(_ENUM_CTL)
     info = g.get_typedef(key)
     assert info.root_type.kind == LVTypeKind.ENUM
     assert info.fields == ()
-    assert info.default is None  # this control's heap records no DefaultData
+    # this control's heap records no DefaultData: the empty value of an enum
+    assert info.default == "Read from HW"
 
 
 @pytest.mark.needs_samples

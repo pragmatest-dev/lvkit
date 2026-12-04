@@ -69,15 +69,17 @@ def test_a_control_with_no_default_takes_it_from_the_default_data(
     assert "    in 'indices'@0 : Array{I32} ?" in from_fill.terse.splitlines()
 
 
-def test_a_control_whose_slot_holds_its_default_keeps_no_default(
+def test_a_control_whose_slot_holds_its_default_takes_the_default_of_its_type(
     tmp_path: Path,
 ) -> None:
+    """A slot marked as holding its default has no ``DataFill``: the control's
+    default is the empty value of its type, as it is for a constant."""
     views = _control_vi(
         tmp_path / "none", "<tdOffset>0</tdOffset>", [("array default", None)]
     )
-    assert "  indices: [I32] = " not in views.describe
-    assert views.json["connector_pane"]["terminals"][0]["default"] is None
-    assert "default" not in views.terse
+    assert '  indices: [I32] = "[]"' in views.describe.splitlines()
+    assert views.json["connector_pane"]["terminals"][0]["default"] == "[]"
+    assert "; default" not in views.terse
 
 
 def test_a_control_of_a_vi_saved_before_8_6_takes_no_default_from_the_default_data(

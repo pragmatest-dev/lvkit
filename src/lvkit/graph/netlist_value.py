@@ -9,18 +9,23 @@ from __future__ import annotations
 from ..models import (
     LVType,
     LVTypeKind,
+    ScalarValue,
     StructuredValue,
     Terminal,
     UndecodedValue,
+    keeps_default_bytes,
     undecoded_parts_as_values,
 )
 from ..terminal_default import DefaultBehavior
 from .lvnet_named_types import lvnet_named_stem
+from .lvnet_scalar import lvnet_typed_scalar, string_text_of_literal
 from .lvnet_value_kind import ValueKind, value_kind
 from .lvnet_value_write import value_text
 from .models import Constant, ConstantNode
 from .netlist_models import DefaultValue, UnknownDefault
-from .type_default_value import holds_default_value
+from .type_default_value import default_structured_value, holds_default_value
+from .typed_default import is_empty_default
+from .unwired_default import pane_default
 
 
 def default_type_label(value: StructuredValue, lv_type: LVType | None) -> str | None:
@@ -61,6 +66,38 @@ def pane_structured_default(terminal: Terminal) -> StructuredValue:
     if terminal.default_structured is None:
         return None
     return undecoded_parts_as_values(terminal.default_structured)  # type: ignore[return-value]
+
+
+def pane_saved_default(terminal: Terminal) -> ScalarValue | StructuredValue:
+    """The saved default of a connector-pane control as
+    ``ConnectorPaneTerminal.default`` holds it: the decoded value for a type that
+    keeps its default as decoded parts (``keeps_default_bytes``), else the typed
+    scalar. None only when the file records no default."""
+    if keeps_default_bytes(terminal.lv_type):
+        return pane_structured_default(terminal)
+    return pane_default(terminal)
+
+
+def pane_type_default(lv_type: LVType | None) -> ScalarValue | StructuredValue:
+    """The default a connector-pane control of ``lv_type`` holds when its line writes
+    none, in the form ``pane_saved_default`` gives; None for a type whose default is
+    not read."""
+    default = default_structured_value(lv_type)
+    if default is None or keeps_default_bytes(lv_type):
+        return default
+    assert isinstance(default, str)
+    return lvnet_typed_scalar(string_text_of_literal(default, lv_type), lv_type)
+
+
+def pane_holds_type_default(
+    value: ScalarValue | StructuredValue, lv_type: LVType | None
+) -> bool:
+    """Whether ``value`` is the default of ``lv_type``, which a line does not write."""
+    if value is None:
+        return False
+    if keeps_default_bytes(lv_type):
+        return holds_default_value(value, lv_type)
+    return is_empty_default(value, lv_type)  # type: ignore[arg-type]
 
 
 def default_value_text(default: DefaultValue) -> str:

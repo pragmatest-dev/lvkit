@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ..models import keeps_default_bytes
 from ..parser.flags import (
     ENABLE_STATE_DISABLED,
     ENABLE_STATE_ENABLED,
@@ -31,16 +32,15 @@ from .lvnet_grammar import (
 from .lvnet_lex import find_top_level, read_name, scan_uid, split_type_prefix
 from .lvnet_quoted import LvnetParseError
 from .lvnet_settings import lvnet_settings_group, read_trailing_settings
-from .lvnet_type_write import type_text
-from .lvnet_value_write import pane_default_text, value_text
+from .lvnet_type_write import UNKNOWN, type_text
+from .lvnet_value_write import scalar_text, value_text
 from .netlist_models import (
     ConnectorPaneTerminal,
     DisabledState,
     FrontPanelSettings,
     MechanicalAction,
 )
-from .type_default_value import holds_default_value
-from .typed_default import is_empty_default
+from .netlist_value import pane_holds_type_default
 
 _NAME_QUOTE = "'"
 _UID_MARK = "#"
@@ -87,15 +87,15 @@ def front_panel_settings(pane: ConnectorPaneTerminal) -> FrontPanelSettings:
 
 
 def pane_default_clause(pane: ConnectorPaneTerminal) -> str | None:
-    """The value of the ``; default`` clause: the control's saved default when it
-    is not the type's empty value."""
-    if pane.default_structured is not None:
-        if holds_default_value(pane.default_structured, pane.lv_type):
-            return None
-        return value_text(pane.default_structured, pane.lv_type)
-    if pane.default is not None and not is_empty_default(pane.default, pane.lv_type):
-        return pane_default_text(pane.default, pane.lv_type)
-    return None
+    """The value of the ``; default`` clause: the control's saved default, ``?`` when
+    the file records none, nothing when it is the type's own default."""
+    if pane.default is None:
+        return UNKNOWN
+    if pane_holds_type_default(pane.default, pane.lv_type):
+        return None
+    if keeps_default_bytes(pane.lv_type):
+        return value_text(pane.default, pane.lv_type)
+    return scalar_text(pane.default, pane.lv_type)  # type: ignore[arg-type]
 
 
 def front_panel_token(name: str, uid: str | None, index: int | None) -> str:

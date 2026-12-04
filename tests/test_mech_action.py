@@ -119,12 +119,13 @@ def test_json_and_lvnet_carry_the_action_and_the_round_trip_keeps_it(
         if line.strip().startswith(("in ", "out "))
     ]
     assert rows == [
-        "in 'plain'@0 : Boolean required",
-        "in 'stop'@1 : Boolean required (mechanical-action=latch-when-released)",
+        "in 'plain'@0 : Boolean required ; default ?",
+        "in 'stop'@1 : Boolean required "
+        "(mechanical-action=latch-when-released) ; default ?",
         "in 'go'@2 : Boolean required "
-        "(visible=False, mechanical-action=switch-when-released)",
-        "in 'n'@3 : I32 required",
-        "out 'out'@4 : I32",
+        "(visible=False, mechanical-action=switch-when-released) ; default ?",
+        "in 'n'@3 : I32 required ; default ?",
+        "out 'out'@4 : I32 ; default ?",
     ]
     assert "mechanical-action=latch-when-released" in views.terse
     parsed = parse_lvnet(views.lvnet)

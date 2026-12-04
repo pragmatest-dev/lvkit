@@ -174,8 +174,8 @@ def test_two_indicators_with_one_label_keep_their_own_sources(tmp_path: Path) ->
     views = _shared(tmp_path, indicators=True)
     assert views.lvnet.split("  front-panel :\n")[1].splitlines()[:3] == [
         "    pattern : 4800",
-        "    out 'x'#5020@0 : I32 ?",
-        "    out 'x'#5030@1 : I32 ?",
+        "    out 'x'#5020@0 : I32 ? ; default ?",
+        "    out 'x'#5030@1 : I32 ? ; default ?",
     ]
     assert views.diagram == (
         "    case ? (id 600) :\n"

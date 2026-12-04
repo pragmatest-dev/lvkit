@@ -86,7 +86,7 @@ def test_a_real_corpus_combo_box_renders_not_unknown() -> None:
     )
     assert pin_name.lv_type is not None
     assert pin_name.lv_type.underlying_type == "String"
-    assert pin_name.default_value is None
+    assert pin_name.default_value == "''"
     assert pin_name.enum_values == []
     glyph = resolve_glyph(pin_name, DEFAULT_THEME)
     assert isinstance(glyph, EnumControlGlyph)
