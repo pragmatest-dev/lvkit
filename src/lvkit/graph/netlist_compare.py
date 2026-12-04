@@ -21,9 +21,7 @@ from .lvnet_named_types import named_identity
 from .netlist_models import (
     BoundaryOutput,
     ConnectorPaneTerminal,
-    ConstantRef,
     ControlRef,
-    DefaultValue,
     FeedbackRef,
     GammaCase,
     GammaMerge,
@@ -166,20 +164,9 @@ FIELD_RULES: dict[_Key, FieldRule] = {
         _DV,
         "§9",
         "a node's #n count is computed from the module's nodes (``netref_text``)",
-        [(NetlistConstant, "occurrence"), (NetlistInstance, "occurrence")],
+        [(NetlistInstance, "occurrence")],
     ),
     # --- known loss, phase B: structure nets, values ---
-    **_rules(
-        _KL,
-        "§4.1",
-        "an unwired default and a wired literal read back the same",
-        [
-            (NetlistTerminalBinding, "default"),
-            (NetlistTerminalBinding, "net"),
-            (DefaultValue, "value"),
-        ],
-        phase="B",
-    ),
     # --- known loss, phase D: text form and reader ---
     **_rules(
         _KL,
@@ -204,14 +191,6 @@ FIELD_RULES: dict[_Key, FieldRule] = {
         "a control's uid is written only when its label is shared",
         [(ControlRef, "terminal_uid")],
         phase="D",
-    ),
-    **_rules(
-        _KL,
-        "§9",
-        "an inline constant has no handle",
-        [],
-        phase="D",
-        tiny=[(ConstantRef, "constant_uid")],
     ),
     **_rules(
         _KL,
@@ -270,7 +249,6 @@ FIELD_RULES: dict[_Key, FieldRule] = {
         "§7a",
         "a `uses :` connector-pane line does not carry it",
         [
-            (ConnectorPaneTerminal, "default"),
             (ConnectorPaneTerminal, "caption"),
             (ConnectorPaneTerminal, "caption_visible"),
             (ConnectorPaneTerminal, "mechanical_action"),
@@ -287,7 +265,6 @@ FIELD_RULES: dict[_Key, FieldRule] = {
         [
             (NetlistInstance, "name"),
             (NetlistInstance, "qualified_name"),
-            (NetlistConstant, "name"),
             (NetlistTerminalBinding, "name"),
             (NodeTerminal, "name"),
         ],

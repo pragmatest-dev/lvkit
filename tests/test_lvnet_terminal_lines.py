@@ -168,8 +168,8 @@ def test_a_terminal_name_that_repeats_in_its_direction_carries_its_index() -> No
     module = _module(first, reader)
     lines = _lines(module, verbose=True)
     assert lines[:3] == [
-        "      in 'x'@0 : I32 unwired",
-        "      in 'x'@1 : I32 unwired",
+        "      in 'x'@0 : I32 unwired ; default ?",
+        "      in 'x'@1 : I32 unwired ; default ?",
         "      out 'y' : I32",
     ]
     assert lines[3:] == [
@@ -195,9 +195,9 @@ def test_the_second_of_two_equal_outputs_is_named_by_its_index() -> None:
 def test_an_unnamed_terminal_is_its_index_and_a_name_of_digits_is_a_name() -> None:
     node = _node(inputs=[_in(0, "3"), _in(1, None), _in(3, None)], outputs=[])
     assert _lines(_module(node), verbose=True) == [
-        "      in '3' : I32 unwired",
-        "      in @1 : I32 unwired",
-        "      in @3 : I32 unwired",
+        "      in '3' : I32 unwired ; default ?",
+        "      in @1 : I32 unwired ; default ?",
+        "      in @3 : I32 unwired ; default ?",
     ]
     _round_trip(_module(node))
 

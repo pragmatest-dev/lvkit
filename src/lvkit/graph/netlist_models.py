@@ -50,6 +50,7 @@ class NodeTerminal:
     index: int | None = None
     path: tuple[str, ...] = ()
     element: bool = False
+    description: str = field(default="", compare=False)
 
 
 @dataclass(frozen=True)
@@ -64,6 +65,7 @@ class StructureTerminal:
     structure_uid: str
     kind: BorderKind
     ordinal: int | None
+    description: str = field(default="", compare=False)
 
 
 @dataclass(frozen=True)
@@ -73,6 +75,7 @@ class FeedbackRef:
     (``fb<k>``), computed by ``netref_text``."""
 
     feedback_uid: str
+    description: str = field(default="", compare=False)
 
 
 @dataclass(frozen=True)
@@ -83,21 +86,26 @@ class ControlRef:
 
     name: str
     terminal_uid: str | None
+    description: str = field(default="", compare=False)
 
 
 @dataclass(frozen=True)
 class ConstantRef:
     """A wire whose source is a constant. ``constant_uid`` is the constant's own
-    uid (``NetlistConstant.uid``), which a labeled constant's handle is found by
-    (``None`` for a literal read from text). ``value`` is the constant's decoded
-    value of type ``lv_type`` (``None`` when its type is not known), which every
-    view writes through ``lvnet_value_write.value_text``. ``display_format`` is the
-    printf-style format the constant is shown with, when the file stores one."""
+    uid (``NetlistConstant.uid``), which the handle of a constant with its own line
+    is found by (``None`` for a literal read from text that names no uid).
+    ``value`` is the constant's decoded value of type ``lv_type`` (``None`` when its
+    type is not known), which every view writes through
+    ``lvnet_value_write.value_text``. ``display_format`` is the printf-style format
+    the constant is shown with, when the file stores one; ``label`` the text of its
+    label, shown or hidden."""
 
     constant_uid: str | None
     value: StructuredValue
     lv_type: LVType | None
     display_format: str | None = None
+    label: str | None = None
+    description: str = field(default="", compare=False)
 
 
 @dataclass(frozen=True)
@@ -107,6 +115,7 @@ class UnresolvedRef:
 
     node_name: str
     terminal: str
+    description: str = field(default="", compare=False)
 
 
 # One net reference: the closed set of things a wire's source can be.
@@ -161,6 +170,8 @@ class NetlistTerminalBinding:
     net: NetRef | None
     default: DefaultValue | None = None
     inverted: bool = False
+    # An unwired input the callee requires wired (spec §5): ``required unwired``.
+    required: bool = False
     # The STRUCTURED type this terminal's ``type`` string was flattened
     # from -- ``render_lvnet``-ONLY (lvnet §10/§11): lets it tell a NAMED
     # enum/cluster/typedef from an anonymous one (``LVType.type_descriptor(
@@ -321,9 +332,14 @@ class SharedVariableSettings:
 
 @dataclass(frozen=True)
 class ConstantSettings:
-    """A constant line's settings: ``format`` is the printf-style format the file
-    shows the constant with (``%.2f``, ``%x``); ``None`` when it stores none."""
+    """A constant line's settings: ``label`` is the text of its label and
+    ``label_visible`` whether it is shown (written in verbose text only; ``None``
+    reads as shown, the only labels terse text writes); ``format`` is the
+    printf-style format the file shows the constant with (``%.2f``, ``%x``);
+    ``None`` when it stores none."""
 
+    label: str | None = None
+    label_visible: bool | None = None
     format: str | None = None
 
 
@@ -331,13 +347,21 @@ class TypeText(str):
     """The text of a type, as a setting's value: written as it is, never quoted."""
 
 
-@dataclass(frozen=True)
-class InlineConstantSettings:
-    """The settings of an input terminal line wired to an inline constant:
-    ``constant_format`` is the format that constant is shown with and
-    ``constant_type`` its type, the type text of a constant whose type is not the
-    terminal's."""
+class UidText(str):
+    """A block-diagram uid, as a setting's value: written ``#<uid>``, never quoted."""
 
+
+@dataclass(frozen=True)
+class TerminalSettings:
+    """The settings of a node input or wire: ``inverted`` marks an input wired
+    through its "Not" bubble; ``constant`` is the uid of the inline constant it is
+    wired to, ``constant_label`` its hidden label's text, ``constant_format`` the
+    format it is shown with and ``constant_type`` its type, the type text of a
+    constant whose type is not the position's."""
+
+    inverted: bool = False
+    constant: UidText | None = None
+    constant_label: str | None = None
     constant_format: str | None = None
     constant_type: TypeText | None = None
 
@@ -387,7 +411,7 @@ NodeSettings = (
     | ShiftRegisterSettings
     | SharedVariableSettings
     | ConstantSettings
-    | InlineConstantSettings
+    | TerminalSettings
     | FrontPanelSettings
 )
 
@@ -865,28 +889,22 @@ class NetlistFeedback:
 
 @dataclass(frozen=True)
 class NetlistConstant:
-    """A NAMED constant body item (lvnet §10.1: ``constant <name>#<n> : <Type>
-    = <value>``) -- Phase A promotes a ``ConstantNode`` to its OWN body item
-    ONLY when it carries a real LabVIEW-authored ``label`` (a "shared/named"
-    constant per §10.1's rule); an unlabeled ("one-off") constant stays inlined
-    as a literal on the consuming terminal, exactly as ``_resolve_source_gn``
-    already renders it -- see ``_labeled_constant_items_gn``.
+    """A constant with its own line (lvnet §10.1: ``constant#<uid> : <Type> =
+    <value>``): one with a shown label or more than one wire
+    (``lvnet_binding.needs_constant_line``). Any other constant stays inline, a
+    literal on the terminal it feeds (a ``ConstantRef`` that names no line).
 
-    ``occurrence`` follows the SAME "``#n`` only when the display name
-    repeats" convention as every other node (§9) -- here scoped to labeled
-    constants sharing the same ``name``, via ``_GraphBuildCtx.
-    constant_occurrence_by_uid`` (built once over ``ctx.constants``, the
-    same list ``const_by_id`` is keyed from). ``value`` is the constant's decoded
-    value of type ``lv_type``, written by ``lvnet_value_write.value_text`` in every
-    view; ``display_format`` is the printf-style format the constant is shown with,
-    when the file stores one.
+    ``label`` is the text of the constant's label, shown or not (``label_visible``);
+    ``value`` is the constant's decoded value of type ``lv_type``, written by
+    ``lvnet_value_write.value_text`` in every view; ``display_format`` is the
+    printf-style format the constant is shown with, when the file stores one.
     """
 
     uid: str
-    name: str
-    occurrence: int | None
     type: str
     value: StructuredValue
+    label: str | None = None
+    label_visible: bool = False
     # The type label with a named type by its name alone, which terse lvnet
     # writes in the type column (``None`` reads as ``type``).
     terse_type: str | None = None

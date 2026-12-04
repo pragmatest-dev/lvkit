@@ -50,11 +50,6 @@ _EXTENDED_BIAS = 16383
 _EXTENDED_MAX_EXPONENT = 16383
 _EXTENDED_MIN_EXPONENT = -16382
 
-# The first LabVIEW version whose VIs keep their types in one shared pool (VCTP).
-# An older VI keeps them inline, and a front-panel control's ``tdOffset`` there
-# names its range or options cluster, not its value.
-_POOLED_TYPES_SINCE = (8, 6)
-
 # The first LabVIEW version whose front panel keeps a control's default in the heap
 # only when it is not the type's empty value.
 _HEAP_DEFAULTS_SINCE = (10, 0)
@@ -107,14 +102,10 @@ class DefaultDataSpace:
     """What a VI's default data holds, by data-space ``TypeID``.
 
     ``index_shift`` is None for a VI whose ``TM80`` section is not decoded (or
-    absent); no object of such a VI can be looked up. ``controls_hold_value`` is
-    False for a VI saved before LabVIEW 8.6: its constants keep their values
-    here, but the entry at a front-panel control's ``tdOffset`` is not the
-    control's value.
+    absent); no object of such a VI can be looked up.
     """
 
     index_shift: int | None = None
-    controls_hold_value: bool = True
     fills: dict[int, ET.Element] = field(default_factory=dict)
     default_value_types: frozenset[int] = frozenset()
     # True for a VI saved by LabVIEW 10 or later: its front panel stores a
@@ -243,13 +234,6 @@ def read_index_shift(root: ET.Element) -> int | None:
         return None
 
 
-def _types_pooled(root: ET.Element) -> bool:
-    """Whether the VI was saved by LabVIEW 8.6 or later (its ``vers`` version);
-    True when the VI records none."""
-    saved = saved_version(root)
-    return saved is None or saved >= _POOLED_TYPES_SINCE
-
-
 def _saved_by_10_or_later(root: ET.Element) -> bool:
     """Whether the VI was saved by LabVIEW 10 or later (its ``vers`` version);
     False when the VI records none."""
@@ -276,7 +260,6 @@ def read_default_data_space(root: ET.Element) -> DefaultDataSpace:
     shift = read_index_shift(root)
     return DefaultDataSpace(
         index_shift=shift,
-        controls_hold_value=_types_pooled(root),
         fills={type_id: fill for type_id, fill in iter_data_fills(root)},
         default_value_types=_default_tmis(root),
         absent_default_is_empty=_saved_by_10_or_later(root),
@@ -453,6 +436,11 @@ def type_default_bytes(lv_type: LVType | None) -> bytes | None:
         # Refnum: handle 0. Of the refnum constants (no class, no tag) the
         # corpus pairs with a TMFBit11 type, 24 of 24 hold handle 0.
         return b"\x00\x00\x00\x00"
+    if lv_type.is_timestamp:
+        # The default timestamp is 1904-01-01 00:00:00 UTC: an i64 whole-second
+        # count and a u64 fraction of a second, both 0 (NI, "How LabVIEW Stores
+        # Data in Memory").
+        return b"\x00" * 16
     if name == "Path":
         # An empty path: PTH0, a 4-byte body of path type 0 and 0 components.
         # Of the Path constants with a TMFBit11 type, 34 of 34 hold exactly these

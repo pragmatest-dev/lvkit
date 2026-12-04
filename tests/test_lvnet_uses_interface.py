@@ -1,8 +1,11 @@
 """A ``uses :`` entry's connector-pane lines (spec §3, §5, §7a): ``in|out '<name>'@k :
-<type> [<requirement>]``, verbose only, no source and no settings; every line reads
-back to its name, direction, type, pane slot and requirement."""
+<type> [<requirement>] [; default <value>]``, verbose only, no source and no
+settings; every line reads back to its name, direction, type, pane slot,
+requirement and default."""
 
 from __future__ import annotations
+
+import dataclasses
 
 import pytest
 
@@ -77,11 +80,11 @@ def test_each_terminal_is_one_line_with_its_slot_and_requirement() -> None:
     )
     lines = _lines(dep, verbose=True)
     assert lines[1:] == [
-        "      in 'x'@11 : I32 required",
-        "      in 'it\\'s'@10 : I32 optional",
-        "      in 'x'@9 : I32",
-        "      in 'error in (no error)'@8 : I32 ?",
-        "      out 'Opened UI?'@2 : Boolean",
+        "      in 'x'@11 : I32 required ; default ?",
+        "      in 'it\\'s'@10 : I32 optional ; default ?",
+        "      in 'x'@9 : I32 ; default ?",
+        "      in 'error in (no error)'@8 : I32 ? ; default ?",
+        "      out 'Opened UI?'@2 : Boolean ; default ?",
     ]
     assert _lines(dep, verbose=False) == [lines[0]]
 
@@ -106,11 +109,29 @@ def test_a_line_reads_back_to_its_name_direction_slot_and_requirement() -> None:
 def test_a_terminal_off_the_pane_has_no_slot_and_no_requirement() -> None:
     dep = _dependency(_pane("x", "input", None, WiringRequirement.UNKNOWN))
     lines = _lines(dep, verbose=True)
-    assert lines[1:] == ["      in 'x' : I32"]
+    assert lines[1:] == ["      in 'x' : I32 ; default ?"]
     assert _read(lines).interface[0].index is None
 
 
 def test_a_setting_or_a_source_on_an_interface_line_is_refused() -> None:
-    for tail in (" (visible=False)", " ; default 1"):
+    for tail in (" (visible=False)", "#4"):
         with pytest.raises(LvnetParseError):
             _read([_ENTRY, f"      in 'x'@0 : I32{tail}"])
+
+
+def test_a_default_is_written_when_it_is_not_the_types_own_and_reads_back() -> None:
+    held = _pane("x", "input", 0, WiringRequirement.RECOMMENDED)
+    held = dataclasses.replace(held, default=7)
+    empty = dataclasses.replace(
+        _pane("y", "input", 1, WiringRequirement.RECOMMENDED), default=0
+    )
+    unknown = _pane("z", "input", 2, WiringRequirement.RECOMMENDED)
+    dep = _dependency(held, empty, unknown)
+    lines = _lines(dep, verbose=True)
+    assert lines[1:] == [
+        "      in 'x'@0 : I32 ; default 7",
+        "      in 'y'@1 : I32",
+        "      in 'z'@2 : I32 ; default ?",
+    ]
+    rebuilt = _read(lines)
+    assert [t.default for t in rebuilt.interface] == [7, 0, None]

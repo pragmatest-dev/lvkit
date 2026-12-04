@@ -28,10 +28,10 @@ def _terminal(clause: str):
     return parsed.body[0].terminals[0]
 
 
-def test_the_empty_value_and_an_unknown_value_are_bare() -> None:
+def test_the_empty_value_is_bare_and_an_unknown_value_is_a_question_mark() -> None:
     assert lvnet_unwired_trailing(DefaultValue("0", "I32", _I32)) == "unwired"
     unknown = DefaultValue(UnknownDefault.UNKNOWN, "TestCase.lvclass")
-    assert lvnet_unwired_trailing(unknown) == "unwired"
+    assert lvnet_unwired_trailing(unknown) == "unwired ; default ?"
 
 
 def test_another_value_and_a_behaviour_follow_default() -> None:
@@ -43,7 +43,13 @@ def test_another_value_and_a_behaviour_follow_default() -> None:
 
 
 @pytest.mark.parametrize(
-    "clause", ["unwired", "unwired ; default 7", "unwired ; default (rest)"]
+    "clause",
+    [
+        "unwired",
+        "unwired ; default 7",
+        "unwired ; default (rest)",
+        "unwired ; default ?",
+    ],
 )
 def test_the_clause_reads_back_as_written(clause: str) -> None:
     line = _terminal(clause)

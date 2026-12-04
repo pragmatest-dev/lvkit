@@ -40,8 +40,8 @@ _TWO_FRAMES = (
     "      frame {first} :\n"
     "        read front-panel::'Gain'\n"
     "      frame {second} :\n"
-    "        front-panel::'Rate' = 3\n"
-    "    front-panel::'Total' = 9"
+    "        front-panel::'Rate' (constant=#1040) = 3\n"
+    "    front-panel::'Total' (constant=#709) = 9"
 )
 
 
@@ -92,7 +92,8 @@ def test_a_terminal_in_a_single_body_is_a_line_of_that_body(
     views = _views(tmp_path, cases.placement_xml(kind))
     assert views.diagram == (
         f"    {header}\n      read front-panel::'Gain'\n"
-        f"      front-panel::'Rate' = 3\n{tail}    front-panel::'Total' = 9"
+        f"      front-panel::'Rate' (constant=#1040) = 3\n{tail}"
+        "    front-panel::'Total' (constant=#709) = 9"
     )
     _round_trips(views)
 
@@ -107,9 +108,9 @@ def test_a_terminal_in_a_loop_in_a_frame_is_a_line_of_the_loop(
         "        read front-panel::'Gain'\n"
         '      frame "True" :\n'
         "        while-loop (stop=if-true) (id 400) :\n"
-        "          front-panel::'Rate' = 3\n"
+        "          front-panel::'Rate' (constant=#1040) = 3\n"
         "          loop_400::condition = ?\n"
-        "    front-panel::'Total' = 9"
+        "    front-panel::'Total' (constant=#709) = 9"
     )
     _round_trips(views)
 
@@ -152,7 +153,7 @@ def test_a_vi_with_no_placed_terminal_prints_what_it_always_did(
         "    case ? (id 600) :\n"
         '      frame "False" :\n'
         '      frame "True" :\n'
-        "    front-panel::'Total' = 9"
+        "    front-panel::'Total' (constant=#709) = 9"
     )
     assert "read" not in views.diagram
 
@@ -181,8 +182,8 @@ def test_two_indicators_with_one_label_keep_their_own_sources(tmp_path: Path) ->
         "    case ? (id 600) :\n"
         '      frame "False" :\n'
         '      frame "True" :\n'
-        "        front-panel::'x'#5020 = 2\n"
-        "    front-panel::'x'#5030 = 1"
+        "        front-panel::'x'#5020 (constant=#1040) = 2\n"
+        "    front-panel::'x'#5030 (constant=#709) = 1"
     )
     module = build_netlist_from_graph(views.graph, views.vi)
     rebuilt = reconstruct_module(parse_lvnet(views.lvnet))
@@ -239,7 +240,7 @@ def test_a_name_that_ends_like_an_identity_is_quoted(tmp_path: Path) -> None:
         cases.placement_xml("case"),
         cases.FRONT_PANEL.replace('"Rate"', '"Rate (id 7)"'),
     )
-    assert "front-panel::'Rate (id 7)' = 3" in views.lvnet
+    assert "front-panel::'Rate (id 7)' (constant=#1040) = 3" in views.lvnet
     _round_trips(views)
 
 

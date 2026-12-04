@@ -70,6 +70,8 @@ from .lvnet_grammar import (
     _LVNET_READ_KEYWORD,
     _LVNET_REFERENCE_KEYWORD,
     _LVNET_REFERENCE_TARGET_WORDS,
+    _LVNET_REQUIRED_KEYWORD,
+    _LVNET_REQUIRED_UNWIRED,
     _LVNET_SCOPE_ID_PREFIX,
     _LVNET_SCRIPT_KEYWORDS,
     _LVNET_TERMINAL_SEP,
@@ -87,6 +89,8 @@ from .lvnet_grammar import (
 from .lvnet_handles import (
     ControlReference,
     has_name_handle,
+    opens_constant_line,
+    read_constant_handle,
     read_control_reference,
     read_name_handle,
 )
@@ -105,9 +109,10 @@ from .lvnet_settings import (
     read_header_settings,
     read_trailing_settings,
     settings_absent,
-    settings_after_value,
+    split_settings,
 )
 from .lvnet_terminal_line_read import read_structure_terminal_id, read_terminal_token
+from .lvnet_wire_description import split_wire_descriptions
 from .netlist import (
     DependencyKind,
 )
@@ -125,6 +130,7 @@ from .netlist_models import (
     ReferenceTargetKind,
     SharedVariableSettings,
     ShiftRegisterSettings,
+    TerminalSettings,
     TypeSpecialization,
     WhileLoopSettings,
 )
@@ -200,6 +206,7 @@ def _validate_if_quoted(value: str, line_no: int) -> None:
     """
     if not value.startswith('"'):
         return
+    value = split_settings(value)[0] if value.endswith(")") else value
     end = scan_quoted_literal(value, 0)
     if end != len(value):
         raise LvnetParseError(
@@ -243,13 +250,14 @@ def _type_prefix(tail: str, line_no: int, line: str) -> tuple[str, str]:
 
 def _split_node_terminal_tail(
     tail: str, line_no: int, line: str
-) -> tuple[str, str | None, str | None, bool]:
+) -> tuple[str, str | None, str | None, bool, bool]:
     """Split a NODE terminal line's post-``:`` tail into ``(type, driver,
-    default, inverted)`` -- the node-call counterpart of
+    default, inverted, required)`` -- the node-call counterpart of
     a front-panel line: every INPUT line carries EXACTLY
     one of ``= <driver>`` / ``default <value>`` (never both, never neither
     -- ``_render_lvnet_instance``'s own invariant), optionally suffixed
-    `` ; inverted`` (the spec's form is the §3 setting `inverted=True`); an
+    the §3 setting `inverted=True` on its source, and `required unwired` for an
+    unwired input its callee requires wired; an
     OUTPUT line carries neither. No requirement
     keyword ever appears here (§5).
 
@@ -264,11 +272,10 @@ def _split_node_terminal_tail(
     repeat it.
     """
     type_str, text = _type_prefix(tail, line_no, line)
+    required = text.lstrip().startswith(_LVNET_REQUIRED_UNWIRED)
+    if required:
+        text = text.replace(f"{_LVNET_REQUIRED_KEYWORD} ", "", 1)
     inverted = False
-    inverted_suffix = f"{_LVNET_ANNOTATION_SEP}inverted"
-    if text.endswith(inverted_suffix):
-        text = text[: -len(inverted_suffix)]
-        inverted = True
 
     driver: str | None = None
     default: str | None = None
@@ -295,12 +302,14 @@ def _split_node_terminal_tail(
         if not driver:
             raise LvnetParseError(f"line {line_no}: '=' with no driver value: {line!r}")
         _validate_if_quoted(driver, line_no)
+        stated = read_trailing_settings(TerminalSettings, driver, f"line {line_no}")[1]
+        inverted = stated is not None and stated.inverted
     elif text.strip():
         raise LvnetParseError(
             f"line {line_no}: unexpected text after the type: {text.strip()!r}"
         )
 
-    return type_str, driver, default, inverted
+    return type_str, driver, default, inverted, required
 
 
 # ============================================================
@@ -327,6 +336,7 @@ class ParsedTerminalLine:
     driver: str | None
     default: str | None
     inverted: bool = False
+    required: bool = False
     path: tuple[str, ...] = ()
     index: int | None = None
 
@@ -355,12 +365,15 @@ class ParsedNode:
 
 @dataclass(frozen=True)
 class ParsedConstant:
-    """``constant <handle> : <Type> = <value>`` (§7) -- a single line, no
-    terminal block."""
+    """``constant#<uid> : <Type> [(<settings>)] = <value>`` (§10.1) -- a single
+    line, no terminal block. ``label_visible`` is ``None`` when the line does not
+    say (terse text writes shown labels only)."""
 
     handle: str
     type: str
     value: str
+    label: str | None = None
+    label_visible: bool | None = None
     format: str | None = None
 
 
@@ -654,6 +667,8 @@ class ParsedLvnet:
     boundary: tuple[ParsedBoundaryTerminal, ...] = field(default_factory=tuple)
     body: tuple[ParsedBodyItem, ...] = field(default_factory=tuple)
     output_drives: tuple[ParsedIndicatorDrive, ...] = field(default_factory=tuple)
+    # The description of each wire that has one, by the text of its source.
+    wire_descriptions: dict[str, str] = field(default_factory=dict)
     types: dict[str, ParsedTypeDef] = field(default_factory=dict)
 
 
@@ -754,7 +769,9 @@ def _parse_terminal_line(
             f"line {line_no}: missing ' : <Type>' clause (§3): {line!r}"
         )
     tail = rest[end + len(_LVNET_TYPE_SEP) :]
-    type_str, driver, default, inverted = _split_node_terminal_tail(tail, line_no, line)
+    type_str, driver, default, inverted, required = _split_node_terminal_tail(
+        tail, line_no, line
+    )
     return ParsedTerminalLine(
         name=name,
         type=type_str,
@@ -762,6 +779,7 @@ def _parse_terminal_line(
         driver=driver,
         default=default,
         inverted=inverted,
+        required=required,
         path=path,
         index=index,
     )
@@ -1151,26 +1169,30 @@ def _constant_settings(text: str, cls: type[_S], line_no: int, line: str) -> _S 
 
 
 def _parse_constant_line(content: str, line_no: int) -> ParsedConstant:
-    """``constant <handle> : <Type> = <value>`` (§7). The ``= <value>``
-    separator is found at brace DEPTH ZERO (``_find_top_level_sep``): a
+    """``constant#<uid> : <Type> [(<settings>)] = <value>`` (§10.1). The
+    ``= <value>`` separator is found at brace DEPTH ZERO (``find_top_level``): a
     ``<Type>`` that is an inline anonymous ``enum{m = 2}`` carries its own
     ``=`` tokens, so a naive first-``" = "`` would split inside the type --
     the first DEPTH-ZERO match is always the real operator, regardless of
     what the (possibly quoted, md §2.2/§10.3) value afterward contains."""
-    rest = content[len("constant ") :]
-    sep_idx = rest.find(_LVNET_TYPE_SEP)
+    sep_idx = content.find(_LVNET_TYPE_SEP)
     if sep_idx == -1:
         raise LvnetParseError(
-            f"line {line_no}: constant line missing ' : <Type>' (§7): {content!r}"
+            f"line {line_no}: constant line missing ' : <Type>' (§10.1): {content!r}"
         )
-    handle = rest[:sep_idx]
+    handle = content[:sep_idx]
+    if read_constant_handle(handle) is None:
+        raise LvnetParseError(
+            f"line {line_no}: a constant line begins constant#<uid>, got "
+            f"{handle!r}: {content!r}"
+        )
     type_str, after = _type_prefix(
-        rest[sep_idx + len(_LVNET_TYPE_SEP) :], line_no, content
+        content[sep_idx + len(_LVNET_TYPE_SEP) :], line_no, content
     )
     eq_idx = find_top_level(after, _LVNET_DRIVER_OP)
     if eq_idx == -1:
         raise LvnetParseError(
-            f"line {line_no}: constant line missing ' = <value>' (§7): {content!r}"
+            f"line {line_no}: constant line missing ' = <value>' (§10.1): {content!r}"
         )
     settings = _constant_settings(after[:eq_idx], ConstantSettings, line_no, content)
     value = after[eq_idx + len(_LVNET_DRIVER_OP) :]
@@ -1179,6 +1201,8 @@ def _parse_constant_line(content: str, line_no: int) -> ParsedConstant:
         handle=handle,
         type=type_str,
         value=value,
+        label=settings.label if settings is not None else None,
+        label_visible=settings.label_visible if settings is not None else None,
         format=settings.format if settings is not None else None,
     )
 
@@ -1772,7 +1796,7 @@ def _parse_one_item_or_drive(
         return _parse_vi_server_reference(content, line_no)
     if content.startswith("global-variable "):
         return _parse_global_variable(content, line_no)
-    if content.startswith("constant "):
+    if opens_constant_line(content):
         return _parse_constant_line(content, line_no)
     if content.startswith("feedback-node "):
         return _parse_feedback(cursor, indent, content, line_no)
@@ -2155,7 +2179,8 @@ def parse_lvnet(text: str) -> ParsedLvnet:
         )
     vi_name = header_match.group(1)
 
-    cursor = _Cursor([settings_after_value(line) for line in lines], pos=1)
+    body_lines, wire_descriptions = split_wire_descriptions(lines)
+    cursor = _Cursor(body_lines, pos=1)
     uses = _parse_uses_block(cursor)
     pattern_id, boundary = _parse_front_panel_block(cursor)
     body_items, structure_drives = _parse_block_diagram_block(cursor)
@@ -2181,6 +2206,7 @@ def parse_lvnet(text: str) -> ParsedLvnet:
             i for i in body_items if isinstance(i, ParsedIndicatorDrive)
         ),
         types=type_defs,
+        wire_descriptions=wire_descriptions,
     )
 
 

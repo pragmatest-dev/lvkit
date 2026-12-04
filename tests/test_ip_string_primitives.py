@@ -105,10 +105,10 @@ def test_lvnet_wires_the_address_into_ip_to_string(tmp_path: Path) -> None:
     assert text.endswith(
         "    function 'String To IP'#10 :\n"
         "      out 'net address' : ?\n"
-        "      in 'name' : ? unwired\n"
+        "      in 'name' : ? unwired ; default ?\n"
         "    function 'IP To String'#20 :\n"
         "      out 'name' : ?\n"
-        "      in 'dot notation? (F)' : ? unwired\n"
+        "      in 'dot notation? (F)' : ? unwired ; default ?\n"
         "      in 'net address' : ? = 'String To IP'#10::'net address'"
     )
 

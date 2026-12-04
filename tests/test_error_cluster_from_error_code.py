@@ -119,6 +119,6 @@ def test_the_call_terminal_list(tmp_path: Path) -> None:
     assert "      out 'error out' : Cluster{?}\n" in text
     assert "      in 'is warning? (False)'@4 : Boolean unwired\n" in text
     assert "      in 'show call chain? (False)' : Boolean unwired\n" in text
-    assert "      in 'error in (no error)' : Cluster{?} unwired\n" in text
+    assert "      in 'error in (no error)' : Cluster{?} unwired ; default ?\n" in text
     assert "      in 'error message (\"\")'@8 : String unwired\n" in text
     assert "      in 'error code (0)' : I32 unwired" in text

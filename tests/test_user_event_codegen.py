@@ -599,12 +599,12 @@ vi Stopper.vi :
         event_158::dynamic = 'Reg Events'#128::'event registration refnum'
         frame "[0] Timeout" :
           function 'Event Data Node'#175 :
-            in @0 : Cluster{'Source' : U32, 'Type' : U32, 'Time' : U32} unwired
+            in @0 : Cluster{'Source' : U32, 'Type' : U32, 'Time' : U32} unwired ; default ?
           front-panel::'Timed Out' = True
           event_158::out0 = True
         frame "[1] <Stop>: User Event" :
           function 'Event Data Node'#178 :
-            in @0 : Cluster{'Source' : U32, 'Type' : U32, 'Time' : U32, 'UsrEvtRef' : UserEventRefnum, 'Stop' : Boolean} unwired
+            in @0 : Cluster{'Source' : U32, 'Type' : U32, 'Time' : U32, 'UsrEvtRef' : UserEventRefnum, 'Stop' : Boolean} unwired ; default ?
             out 'Stop'@1 : Boolean
           front-panel::'Stop Seen' = 'Event Data Node'#178::'Stop'@1
           event_158::out0 = True

@@ -46,4 +46,4 @@ def test_the_views_still_show_variant(project: Project) -> None:  # noqa: F811
 def test_a_variant_with_an_attribute_is_not_empty(project: Project) -> None:  # noqa: F811
     project.add(_vi(_ONE_ATTRIBUTE))
     views = project.views(NAME)
-    assert "front-panel::'out' = Variant('a'=Variant())" in views.lvnet
+    assert "front-panel::'out' (constant=#100) = Variant('a'=Variant())" in views.lvnet

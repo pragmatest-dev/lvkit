@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -52,7 +52,8 @@ from ..parser.node_types import get_display_name
 from .border_kind import BorderKind
 from .core import _OPERATION_KINDS, _graph_node_to_op_kind, _node_order_key, uid_of
 from .dependency_path import dependency_path
-from .interface_order import requirement_state
+from .interface_order import WiringRequirement, requirement_state
+from .lvnet_binding import needs_constant_line
 from .models import (
     AnyGraphNode,
     CaseStructureNode,
@@ -359,19 +360,11 @@ class _GraphBuildCtx:
     carries) names its merge nets directly (see
     ``StructureTerminal``), so no separate per-structure
     sequential counter is needed.
-
-    ``constant_occurrence_by_uid`` is Phase A's own id space (lvnet
-    ``NetlistConstant`` only): the ``#n`` disambiguator for a LABELED
-    constant whose ``label`` repeats within the VI -- keyed by the
-    constant's own FULL qualified id (matching ``const_by_id``'s key, NOT
-    the trailing uid the other maps use), built once over ``ctx.constants``
-    via ``_assign_constant_occurrences`` (see there).
     """
 
     occurrence_by_uid: dict[str, int]
     const_by_id: dict[str, Constant]
     feedback_id_by_uid: dict[str, int]
-    constant_occurrence_by_uid: dict[str, int]
     # The front-panel terminals that sit inside a structure; filled once the
     # boundary terminals are built (see ``FrontPanelPlacements``).
     placements: FrontPanelPlacements
@@ -968,7 +961,22 @@ def _resolve_source_gn(
     terminal_id: str,
     build_ctx: _GraphBuildCtx,
 ) -> NetRef | None:
-    """Resolve the net feeding a terminal (see :func:`trace_source_gn`)."""
+    """Resolve the net feeding a terminal (see :func:`trace_source_gn`), carrying
+    the description typed into the wire that reaches the terminal."""
+    ref = _resolve_net_gn(graph, ctx, vi_name, terminal_id, build_ctx)
+    description = graph.wire_description(terminal_id)
+    if ref is None or not description:
+        return ref
+    return replace(ref, description=description)
+
+
+def _resolve_net_gn(
+    graph: InMemoryVIGraph,
+    ctx: VIContext,
+    vi_name: str,
+    terminal_id: str,
+    build_ctx: _GraphBuildCtx,
+) -> NetRef | None:
     traced = trace_source_gn(graph, ctx, vi_name, terminal_id)
     if traced is None:
         return None
@@ -1002,6 +1010,7 @@ def _resolve_source_gn(
             value=constant_model_value(const),
             lv_type=const.lv_type,
             display_format=const.display_format,
+            label=const.label_text,
         )
 
     return UnresolvedRef(
@@ -1197,6 +1206,8 @@ def _build_instance_gn(
             net=(net := _input_ref_gn(graph, ctx, vi_name, build_ctx, t)),
             default=None if net is not None else instance_default(graph, node, t, name),
             inverted=t.inverted,
+            required=net is None
+            and requirement_state(t, "input") == WiringRequirement.REQUIRED,
             lv_type=t.lv_type,
             index=t.index,
             path=t.field_path,
@@ -1367,8 +1378,8 @@ def _frame_child_uids_gn(
     """RAW child uids of ``node`` belonging to ONE frame (matching each
     child's own ``.frame`` attribute against :func:`frame_key`),
     unsorted/unfiltered-by-kind. Split out of ``_frame_nodes_gn`` so
-    ``_build_items_gn``'s labeled-constant extraction
-    (``_labeled_constant_items_gn``) can find a constant child the SAME way
+    ``_build_items_gn``'s constant-line extraction
+    (``_constant_line_items_gn``) can find a constant child the SAME way
     an instance child is found, without ``_resolve_op_nodes_gn``'s
     ``_OPERATION_KINDS`` gate dropping it first."""
     key = frame_key(frame, position)
@@ -1492,48 +1503,15 @@ def _assign_sequential_ids_gn(
     return ids
 
 
-def _assign_constant_occurrences(constants: list[Constant]) -> dict[str, int]:
-    """Phase A's ``#n`` disambiguator for a LABELED constant (lvnet
-    ``NetlistConstant`` -- see §9's handle rule for a node/constant whose display name
-    repeats), scoped to labeled constants only and
-    counted PER LABEL -- the same "``#n`` only when it repeats" convention
-    ``_assign_occurrences_gn`` applies to instances, applied here to
-    ``Constant.label`` instead of an instance's display name. An unlabeled
-    constant never participates (it is never promoted to its own
-    ``NetlistConstant`` body item -- see ``_labeled_constant_items_gn`` --
-    so it needs no occurrence tag).
-
-    ``constants`` is ``ctx.constants`` -- already ``_node_order_key``-sorted
-    (see ``queries.get_constants``) -- so this is deterministic. Keyed by
-    each constant's own FULL qualified id (matching ``_GraphBuildCtx.
-    const_by_id``'s key), not the trailing uid.
-    """
-    labeled = [c for c in constants if (c.label or "").strip()]
-    labels = [(c.label or "").strip() for c in labeled]
-    counts = Counter(labels)
-
-    occurrence_by_id: dict[str, int] = {}
-    running: dict[str, int] = {}
-    for c, label in zip(labeled, labels, strict=True):
-        if counts[label] > 1:
-            running[label] = running.get(label, 0) + 1
-            occurrence_by_id[c.id] = running[label]
-    return occurrence_by_id
-
-
-def _build_constant_gn(
-    node: ConstantNode, build_ctx: _GraphBuildCtx
-) -> NetlistConstant:
-    """One LABELED constant, promoted to its own lvnet §10.1 ``constant`` body
-    item -- see ``_labeled_constant_items_gn``. Its ``value`` is the same decoded
-    value ``_resolve_source_gn``'s inline-literal branch holds."""
-    label = (node.label or "").strip()
+def _build_constant_gn(node: ConstantNode) -> NetlistConstant:
+    """A constant with its own line (lvnet §10.1), see
+    ``_constant_line_items_gn``. Its ``value`` is the same decoded value
+    ``_resolve_source_gn``'s inline-literal branch holds."""
     type_desc = node.lv_type.type_descriptor() if node.lv_type else "?"
-    occurrence = build_ctx.constant_occurrence_by_uid.get(node.id)
     return NetlistConstant(
         uid=uid_of(node.id),
-        name=label,
-        occurrence=occurrence,
+        label=node.label_text,
+        label_visible=node.label_visible,
         type=type_desc,
         value=constant_model_value(node),
         terse_type=(
@@ -1544,28 +1522,24 @@ def _build_constant_gn(
     )
 
 
-def _labeled_constant_items_gn(
+def _constant_line_items_gn(
     graph: InMemoryVIGraph,
     child_uids: list[str] | tuple[str, ...],
-    build_ctx: _GraphBuildCtx,
 ) -> list[NetlistConstant]:
-    """Every LABELED ``ConstantNode`` directly among ``child_uids`` (lvnet
-    §10.1: a constant with a shown label, or more than one wire, gets its own
-    Constant line), in their given (``GraphNode.children``, already
-    ``_node_order_key`` order) document order -- placed FIRST in the owning
-    scope's body (the golden shows ``constant GUID#1`` ahead of the frame's
-    instances; a constant has no dataflow dependency of its own, so a
-    stable "declared first" position is natural and deterministic -- see
-    ``_build_items_gn``). An UNLABELED ("one-off") constant is never
-    promoted here -- it stays inlined as a literal at its point of use (see
-    ``_resolve_source_gn``); this is the ONLY place that data-driven split
-    is decided (never a string-matched/hardcoded list).
-    """
+    """Every ``ConstantNode`` directly among ``child_uids`` that has a line of its
+    own (``needs_constant_line``: a shown label, or more than one wire), in their
+    given (``GraphNode.children``, already ``_node_order_key``) order -- placed
+    FIRST in the owning scope's body: a constant has no dataflow dependency of its
+    own, so a stable "declared first" position is natural and deterministic (see
+    ``_build_items_gn``). Any other constant stays inline where it is used (see
+    ``_resolve_source_gn``)."""
     result: list[NetlistConstant] = []
     for uid in child_uids:
         child = graph.get_graph_node(uid)
-        if isinstance(child, ConstantNode) and (child.label or "").strip():
-            result.append(_build_constant_gn(child, build_ctx))
+        if isinstance(child, ConstantNode) and needs_constant_line(
+            child.label_text, child.label_visible, len(graph.outgoing_edges(child.id))
+        ):
+            result.append(_build_constant_gn(child))
     return result
 
 
@@ -2148,19 +2122,17 @@ def _build_items_gn(
     owner_children: list[str] | tuple[str, ...] = (),
     placement: PlacementKey | None = None,
 ) -> list[NetlistItem]:
-    """Build the body items (instances, scopes, feedback nodes, promoted
-    labeled constants) for one container -- a VI's top level or a
-    structure's frame.
+    """Build the body items (instances, scopes, feedback nodes, constants with a
+    line of their own) for one container -- a VI's top level or a structure's
+    frame.
 
     ``owner_children`` is this SAME scope's raw (unfiltered-by-kind) child
     uid list -- ``nodes`` has already been filtered to
     ``_GRAPH_NETLIST_NODE_KINDS`` (see ``_resolve_op_nodes_gn``), which drops
-    a ``ConstantNode`` entirely,
-    so a Phase A labeled constant (lvnet §10.1) can only be found from the RAW
-    list. Every labeled constant among ``owner_children`` is placed FIRST
-    (see ``_labeled_constant_items_gn``); callers with no meaningful raw
-    child list (there are none left after Phase A -- every caller now passes
-    one) default to ``()``, meaning "no constants to promote here".
+    a ``ConstantNode`` entirely, so a constant with a line of its own (lvnet
+    §10.1) can only be found from the RAW list. Every one among
+    ``owner_children`` is placed FIRST (see ``_constant_line_items_gn``); it
+    defaults to ``()``, meaning "no constants here".
 
     ``placement`` names the structure body being built: the controls read in
     it come first and the drive lines of the indicators it holds come last. The
@@ -2172,7 +2144,7 @@ def _build_items_gn(
     )
     items: list[NetlistItem] = [
         *placed.reads,
-        *_labeled_constant_items_gn(graph, owner_children, build_ctx),
+        *_constant_line_items_gn(graph, owner_children),
     ]
     for node in nodes:
         if isinstance(node, CaseStructureNode):
@@ -2567,7 +2539,6 @@ def build_netlist_from_graph(graph: InMemoryVIGraph, vi_name: str) -> NetlistMod
                 and fb[0]
             ),
         ),
-        constant_occurrence_by_uid=_assign_constant_occurrences(ctx.constants),
         placements=FrontPanelPlacements(),
     )
 

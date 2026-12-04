@@ -81,7 +81,7 @@ def test_a_type_the_file_cannot_read_keeps_its_line_and_says_why(
     assert views.diagram.splitlines()[4:] == [
         "    function 'Increment'#30 :",
         f"      out 'x+1' : {_UNREADABLE}",
-        "      in 'x' : I32 unwired",
+        "      in 'x' : I32 unwired ; default ?",
         "    function 'Increment'#40 :",
         f"      out 'x+1' : {_UNREADABLE}",
         f"      in 'x' : {_UNREADABLE} = 'Increment'#30::'x+1'",

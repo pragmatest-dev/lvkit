@@ -127,6 +127,16 @@ def interface_line_text(pane: ConnectorPaneTerminal, uid: str | None = None) -> 
     return text
 
 
+def dependency_line_text(pane: ConnectorPaneTerminal) -> str:
+    """A ``uses :`` entry's connector-pane line (§7a): the terminal line with its
+    ``; default`` clause, and without settings or ``#<uid>``."""
+    text = interface_line_text(pane)
+    default = pane_default_clause(pane)
+    if default is not None:
+        text += f"{_DEFAULT_CLAUSE}{default}"
+    return text
+
+
 def front_panel_line_text(pane: ConnectorPaneTerminal, uid: str | None) -> str:
     """One front-panel terminal's line; ``uid`` is written when the label is
     shared."""
@@ -232,16 +242,12 @@ def read_front_panel_line(content: str, where: str) -> FrontPanelLine:
 
 def read_interface_line(content: str, where: str) -> FrontPanelLine:
     """The ``uses :`` entry connector-pane line ``content`` says: a front-panel
-    terminal line with no ``#<uid>``, settings or default (§7a)."""
+    terminal line with no ``#<uid>`` or settings (§7a)."""
     line = read_front_panel_line(content, where)
-    if (
-        line.uid is not None
-        or line.default is not None
-        or line.settings != FrontPanelSettings()
-    ):
+    if line.uid is not None or line.settings != FrontPanelSettings():
         raise LvnetParseError(
             f"{where}: a 'uses :' connector-pane line holds only the terminal, "
-            f"its type and its requirement: {content!r}"
+            f"its type, its requirement and its default: {content!r}"
         )
     return line
 

@@ -23,7 +23,11 @@ from .lvnet_value_kind import ValueKind, value_kind
 from .lvnet_value_write import value_text
 from .models import Constant, ConstantNode
 from .netlist_models import DefaultValue, UnknownDefault
-from .type_default_value import default_structured_value, holds_default_value
+from .type_default_value import (
+    default_structured_value,
+    holds_default_value,
+    unstored_default,
+)
 from .typed_default import is_empty_default
 from .unwired_default import pane_default
 
@@ -73,9 +77,14 @@ def pane_saved_default(terminal: Terminal) -> ScalarValue | StructuredValue:
     ``ConnectorPaneTerminal.default`` holds it: the decoded value for a type that
     keeps its default as decoded parts (``keeps_default_bytes``), else the typed
     scalar. None only when the file records no default."""
-    if keeps_default_bytes(terminal.lv_type):
-        return pane_structured_default(terminal)
-    return pane_default(terminal)
+    saved = (
+        pane_structured_default(terminal)
+        if keeps_default_bytes(terminal.lv_type)
+        else pane_default(terminal)
+    )
+    if saved is None and terminal.default_value is None:
+        return unstored_default(terminal.lv_type)
+    return saved
 
 
 def pane_type_default(lv_type: LVType | None) -> ScalarValue | StructuredValue:

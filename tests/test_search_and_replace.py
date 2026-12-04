@@ -346,14 +346,14 @@ def test_describe_and_lvnet_show_the_node_terminals(tmp_path: Path) -> None:
     )
     assert render_lvnet(build_netlist_from_graph(graph, name)).endswith(
         "    function 'Search and Replace String'#10 :\n"
-        "      in 'input string' : ? unwired\n"
-        "      in 'replace all?' : ? unwired\n"
-        "      in 'ignore case?' : ? unwired\n"
-        "      in 'multiline?' : ? unwired\n"
+        "      in 'input string' : ? unwired ; default ?\n"
+        "      in 'replace all?' : ? unwired ; default ?\n"
+        "      in 'ignore case?' : ? unwired ; default ?\n"
+        "      in 'multiline?' : ? unwired ; default ?\n"
         "      out 'result string' : ?\n"
-        "      in 'search string' : ? unwired\n"
-        "      in 'replace string'@7 : ? unwired\n"
+        "      in 'search string' : ? unwired ; default ?\n"
+        "      in 'replace string'@7 : ? unwired ; default ?\n"
         "      out 'number of replacements' : ?\n"
-        "      in 'offset' : ? unwired\n"
+        "      in 'offset' : ? unwired ; default ?\n"
         "      out 'offset past replacement' : ?"
     )

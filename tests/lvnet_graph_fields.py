@@ -246,7 +246,8 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         name=carried("NetlistInstance.name", f"{_BUILD}:1358,1414"),
         label=known_loss(
             f"{_BUILD}:1704",
-            "only a constant's label is read (NetlistConstant.name); an instance's "
+            "only a constant's label is read (a shown label is NetlistConstant.label, "
+            "a hidden one ConstantRef.label); an instance's "
             "or structure's label is not in the model (spec §11.1 writes "
             "`label-visible=` and hidden labels)",
         ),
@@ -673,6 +674,18 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "graph/netlist_value.py",
             "the format the constant is shown with; written as a setting in "
             "verbose text",
+        ),
+        label_text=carried(
+            "NetlistConstant.label",
+            f"{_BUILD}:1496,998",
+            "the label's text, shown or hidden (ConstantRef.label for a constant "
+            "written inline)",
+        ),
+        label_visible=carried(
+            "NetlistConstant.label_visible",
+            f"{_BUILD}:1497",
+            "a constant with a shown label has a line of its own; an inline "
+            "constant's label is always hidden",
         ),
         collapsed=not_carried(
             ROW_BG, "graph/models.py:516-519", "a constant shown as icon"
@@ -1129,6 +1142,7 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         display_format=carried(
             "NetlistConstant.display_format", "graph/netlist_value.py"
         ),
+        label_text=carried("NetlistConstant.label", f"{_BUILD}:998"),
         raw_value=known_loss("graph/queries.py:978", "describe only; no netlist read"),
         referenced_vi_key=known_loss(
             "graph/models.py:490-492",
@@ -1142,7 +1156,7 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         structured_value=known_loss(
             f"{_BUILD}:182", "see ConstantNode.structured_value"
         ),
-        label=carried("NetlistConstant.name", f"{_BUILD}:1704"),
+        label=carried("NetlistConstant.label", f"{_BUILD}:1496"),
         default_matches_typedef=known_loss(
             "graph/models.py:793",
             "see ConstantNode.default_matches_typedef",

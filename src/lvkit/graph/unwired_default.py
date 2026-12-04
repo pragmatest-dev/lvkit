@@ -40,6 +40,7 @@ from .lvnet_scalar import lvnet_typed_scalar, string_text_of_literal
 from .models import AnyGraphNode, PrimitiveNode, VINode
 from .netlist_models import DefaultValue, UnknownDefault
 from .terminal_layout import LaidOutTerminal, lay_out_node
+from .type_default_value import fixed_default, unstored_default
 from .typed_default import typed_default
 
 BARE = "?"
@@ -179,11 +180,14 @@ def instance_default(
 ) -> DefaultValue:
     """The default an unwired input of ``node`` shows: the documented value or
     ``(<behaviour>)`` from the catalog, or the called project VI's pane default,
-    else the bare ``default``."""
+    else what the input's type fixes (``fixed_default``), else unknown."""
     label = terminal.type_descriptor() or BARE
     lv_type = terminal.lv_type
+    fixed = fixed_default(lv_type)
     bare = DefaultValue(
-        value=UnknownDefault.UNKNOWN, type_descriptor=label, lv_type=lv_type
+        value=UnknownDefault.UNKNOWN if fixed is None else fixed,
+        type_descriptor=label,
+        lv_type=lv_type,
     )
     planned = _index_array_default(graph, node, terminal, label)
     if planned is not None:
@@ -208,6 +212,12 @@ def instance_default(
         pane = _pane_terminal_at(graph, node, terminal.index)
         if pane is not None:
             value, name = pane_default(pane), pane.name
+            if value is None and pane.default_value is None:
+                kept = unstored_default(pane.lv_type)
+                if kept is not None:
+                    return DefaultValue(
+                        value=kept, type_descriptor=label, lv_type=lv_type
+                    )
     saved = instance_saved_default(node, terminal)
     if saved is not None:
         value = saved

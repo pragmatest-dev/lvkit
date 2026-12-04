@@ -84,5 +84,5 @@ def test_describe_and_lvnet_show_the_constant_as_not_decoded(tmp_path: Path) -> 
     assert render_lvnet(build_netlist_from_graph(graph, name)).endswith(
         '      in @1 : ? = ?(reason="a value the VI stores in its default data '
         '(DFDS), which lvkit does not decode yet")\n'
-        "      in @3 : ? unwired"
+        "      in @3 : ? unwired ; default ?"
     )

@@ -47,8 +47,8 @@ def test_8_2_regex_constants_are_read() -> None:
     describe, lvnet, source, gaps = _views(_TRIM)
     assert r"String = '^[\\t\\n\\r\\s]*'" in describe
     assert r"String = '[\\t\\n\\r\\s]*$'" in describe
-    assert r'String = "^[\\t\\n\\r\\s]*"' in lvnet
-    assert r'String = "[\\t\\n\\r\\s]*$"' in lvnet
+    assert r'String (constant=#184) = "^[\\t\\n\\r\\s]*"' in lvnet
+    assert r'String (constant=#90) = "[\\t\\n\\r\\s]*$"' in lvnet
     assert _NOT_DECODED not in describe + lvnet
     assert source.count("re.search(") == 2
     assert gaps == []
@@ -75,7 +75,7 @@ def test_8_5_error_string_constants_are_read() -> None:
         "I32 = -1",
     ):
         assert text in describe
-    assert "in 'y' : I32 (constant-format=\"%.0f\") = -1" in lvnet
+    assert "in 'y' : I32 (constant=#622, constant-format=\"%.0f\") = -1" in lvnet
     assert _NOT_DECODED not in describe + lvnet
     assert "string = 'PICO_STATUS OK '" in source
     assert "'PICO_STATUS Unknown Error ' + '\\r' + 'Error code '" in source
@@ -85,8 +85,9 @@ def test_8_5_error_string_constants_are_read() -> None:
 @pytest.mark.needs_samples
 def test_8_5_status_codes_are_read() -> None:
     describe, lvnet, source, _ = _views(_PICO / "shared" / "PicoStatus2.vi")
-    for code in (39, 281, 282, 286):
-        assert f"in 'y' : U32 (constant-format=\"%.0f\") = {code}" in lvnet
+    for code, uid in ((39, 406), (281, 596), (282, 670), (286, 563)):
+        line = f"in 'y' : U32 (constant=#{uid}, constant-format=\"%.0f\") = {code}"
+        assert line in lvnet
         assert f"{code} == pico_status" in source
     assert _NOT_DECODED not in describe + lvnet
 
@@ -98,6 +99,7 @@ def test_8_5_library_member_constants_are_read() -> None:
     describe, lvnet, source, _ = _views(member)
     assert "(unnamed): I16 = 256" in describe
     assert "(unnamed): I32 = 7" in describe
-    assert "in 'stringLength' : I16 (constant-format=\"%.0f\") = 256" in lvnet
+    settings = 'constant=#78, constant-format="%.0f"'
+    assert f"in 'stringLength' : I16 ({settings}) = 256" in lvnet
     assert "for i in range(7):" in source
     assert _NOT_DECODED not in describe + lvnet

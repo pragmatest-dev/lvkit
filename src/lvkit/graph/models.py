@@ -518,6 +518,10 @@ class ConstantNode(GraphNode):
     structured_value: object = None
     # ``label`` inherited from GraphNode (partID 16) — this IS the constant's
     # display text; codegen never treats a constant's label as an identity.
+    # The label's text whether or not it is shown, and whether it is shown;
+    # ``label`` above is the text of a shown label only.
+    label_text: str | None = None
+    label_visible: bool = False
     # Raw printf-style numeric display-format string from the parser
     # (``ParsedConstant.display_format``, e.g. ``%.0x`` for hex), threaded
     # through unchanged — render/nodes.py is where it's interpreted.
@@ -795,6 +799,8 @@ class Constant(BaseModel):
     empty_variant: bool = False
     structured_value: object = None
     label: str | None = None  # LabVIEW label (partID 16), the author's caption
+    # The label's text whether or not it is shown (``label`` is a shown label's).
+    label_text: str | None = None
     default_matches_typedef: bool | None = None
     value_class: str | None = None
     value_class_version: str | None = None

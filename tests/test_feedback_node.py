@@ -207,7 +207,7 @@ def test_the_views_show_an_initializer_on_the_loop_border(
     _running_sum(project, on_border=True, start=3)
     views = project.views(NAME)
     assert "feedback-node fb0 : I32 (delay=1) :\n" in views.lvnet
-    assert "        init = 3\n" in views.lvnet
+    assert "        init (constant=#150) = 3\n" in views.lvnet
     assert "uninitialized" not in views.lvnet
     assert json_body(views)
 
@@ -220,7 +220,7 @@ def test_the_views_show_the_initializer_on_the_loop_border(
     _running_sum(project, on_border=True, start=5)
     views = project.views(NAME)
     assert "feedback-node fb0 : I32 (delay=1) :\n" in views.diagram
-    assert "        init = 5\n" in views.diagram
+    assert "        init (constant=#150) = 5\n" in views.diagram
     assert "uninitialized" not in views.diagram
 
 

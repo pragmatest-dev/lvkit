@@ -296,7 +296,7 @@ def test_an_uninitialized_shift_register_has_no_init_line() -> None:
         mode=LoopCondition.STOP_IF_TRUE,
         outputs=[
             _shift(
-                DefaultValue("[]", "[String]", _STRINGS), _control_ref("x"), _STRINGS
+                DefaultValue([], "[String]", _STRINGS), _control_ref("x"), _STRINGS
             )
         ],
     )

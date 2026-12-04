@@ -91,7 +91,11 @@ from .lvnet_grammar import (
     _LVNET_TUNNEL_MODE_WORD,
     _LVNET_UNWIRED_KEYWORD,
 )
-from .lvnet_handles import control_reference_text, require_name_handle
+from .lvnet_handles import (
+    control_reference_text,
+    read_constant_handle,
+    require_name_handle,
+)
 from .lvnet_parse import (
     _FRAME_ONLY_SCOPE_KINDS,
     _NAME_HANDLE_KEYWORDS,
@@ -115,6 +119,7 @@ from .lvnet_parse import (
 )
 from .lvnet_quoted import unescape_lvnet_string
 from .lvnet_reconstruct_common import (
+    DESCRIPTIONS_KEY,
     TYPES_KEY,
     HandleTarget,
     LvnetReconstructError,
@@ -288,15 +293,18 @@ def _index_handles(
                 name=item.control, uid=uid, is_constant=False
             )
         elif isinstance(item, ParsedConstant):
-            base, uid = _handle_base_and_suffix(item.handle)
+            uid = read_constant_handle(item.handle)
+            assert uid is not None
             const_type = types.read(item.type)
             registry[item.handle] = HandleTarget(
-                name=base,
+                name=item.handle,
                 uid=uid,
                 is_constant=True,
                 constant_value=read_declared_value(item.value, const_type),
                 lv_type=const_type,
                 display_format=item.format,
+                label=item.label,
+                label_visible=_label_is_shown(item),
             )
         elif isinstance(item, ParsedFeedback):
             # Its handle is its own `fbK` net; the text writes no uid for it.
@@ -524,6 +532,7 @@ def _reconstruct_instance(
                     net=net,
                     default=default,
                     inverted=t.inverted,
+                    required=t.required,
                     lv_type=lv_type,
                     index=written.index,
                     path=t.path,
@@ -558,6 +567,14 @@ def _reconstruct_instance(
     )
 
 
+def _label_is_shown(item: ParsedConstant) -> bool:
+    """Whether a constant line's label is shown: as its line says, else shown (terse
+    text writes shown labels only)."""
+    if item.label is None:
+        return False
+    return item.label_visible is None or item.label_visible
+
+
 def _reconstruct_constant(
     item: ParsedConstant,
     registry: dict[str, HandleTarget],
@@ -566,10 +583,10 @@ def _reconstruct_constant(
     target = registry[item.handle]
     return NetlistConstant(
         uid=target.uid,
-        name=target.name,
-        occurrence=None,
         type=item.type,
         value=target.constant_value,
+        label=target.label,
+        label_visible=target.label_visible,
         lv_type=target.lv_type,
         display_format=target.display_format,
     )
@@ -987,7 +1004,7 @@ def _reconstruct_dependency(
                 direction=t.direction,
                 index=t.index,
                 wiring_requirement=t.requirement,
-                default=None,
+                default=parse_pane_default(t.default, lv_type),
                 lv_type=lv_type,
                 starts_hidden=None,
                 enable_state=None,
@@ -1045,6 +1062,9 @@ def reconstruct_module(parsed: ParsedLvnet) -> NetlistModule:
 
     registry: dict[str, HandleTarget] = {}
     registry[TYPES_KEY] = HandleTarget(name="", uid="", is_constant=False, types=types)
+    registry[DESCRIPTIONS_KEY] = HandleTarget(
+        name="", uid="", is_constant=False, descriptions=parsed.wire_descriptions
+    )
     _index_handles(parsed.body, registry, types)
 
     for terminal in parsed.boundary:

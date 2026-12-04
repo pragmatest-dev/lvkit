@@ -27,8 +27,9 @@ from ..models import (
     VariantData,
     unique_names,
 )
-from ..parser.refnum_value import NULL_REFNUM, holds_handle
+from ..parser.refnum_value import NULL_REFNUM
 from ..timestamp_value import EPOCH_1904
+from .lvnet_value_kind import ValueKind, value_kind
 
 # A string leaf is the text's ``repr``; a Path control's default is the absolute
 # path with no component.
@@ -47,6 +48,8 @@ def default_structured_value(lv_type: LVType | None) -> StructuredValue:
     not read here."""
     if lv_type is None:
         return None
+    if value_kind(lv_type) is ValueKind.CLASS_OBJECT:
+        return lv_type.classname or ""
     kind = lv_type.kind
     if kind == LVTypeKind.ARRAY:
         return []
@@ -59,7 +62,7 @@ def default_structured_value(lv_type: LVType | None) -> StructuredValue:
     if lv_type.is_timestamp:
         return EPOCH_1904
     underlying = lv_type.underlying_type or ""
-    if holds_handle(lv_type):
+    if underlying == "Refnum":
         return NULL_REFNUM
     if is_variant_type_name(underlying):
         return VariantData(None, None)
@@ -68,6 +71,31 @@ def default_structured_value(lv_type: LVType | None) -> StructuredValue:
     if plain_number_name(underlying) in COMPLEX_TYPE_NAMES:
         return ComplexValue(_ZERO_REAL, _ZERO_REAL)
     return _default_scalar(underlying)
+
+
+def fixed_default(lv_type: LVType | None) -> StructuredValue:
+    """What an input of ``lv_type`` holds when nothing is wired, because its type
+    fixes it: a reference is never saved, so it is Not a Refnum, and an error
+    cluster input is no error. None for any other type."""
+    if lv_type is None:
+        return None
+    if value_kind(lv_type) is ValueKind.ERROR or (
+        lv_type.underlying_type == "Refnum" and not lv_type.classname
+    ):
+        return default_structured_value(lv_type)
+    return None
+
+
+def unstored_default(lv_type: LVType | None) -> StructuredValue:
+    """What a control of ``lv_type`` that saves no value holds: what its type fixes
+    (``fixed_default``), a class object's default object and a Picture the empty
+    Picture; None for any other type, whose unrecorded default stays unrecorded."""
+    fixed = fixed_default(lv_type)
+    if fixed is not None or lv_type is None:
+        return fixed
+    if value_kind(lv_type) not in (ValueKind.CLASS_OBJECT, ValueKind.PICTURE):
+        return None
+    return default_structured_value(lv_type)
 
 
 def holds_default_value(value: object, lv_type: LVType | None) -> bool:

@@ -40,7 +40,7 @@ def test_a_match_regular_expression_xnode_is_named_by_its_library(
     block = (
         "    function 'Match Regular Expression'#112 :\n"
         "      in 'input string' : String = front-panel::'text'\n"
-        "      in 'regular expression' : String = \"^\"\n"
+        "      in 'regular expression' : String (constant=#114) = \"^\"\n"
         "      out 'whole match' : String\n"
         "    front-panel::'whole' = 'Match Regular Expression'#112::'whole match'"
     )
@@ -51,7 +51,7 @@ def test_a_match_regular_expression_xnode_is_named_by_its_library(
         "    pattern : 4800\n"
         "    in 'text'@0 : String required ; default ?\n"
         "    out 'whole'@1 : String ; default ?\n"
-        "  block-diagram :\n" + block
+        "  block-diagram :\n" + block.replace(" (constant=#114)", "")
     )
     assert views.describe_body() == (
         "\n  regex(text: String) -> whole: String\n\n"

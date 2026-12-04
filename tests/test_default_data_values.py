@@ -266,7 +266,8 @@ def test_a_constant_with_no_value_takes_it_from_the_default_data(
     views = _constant_vi(tmp_path, type_id, ddo_class, SLOTS, slot)
     assert f"  (unnamed): {type_name} = {described}" in views.describe.splitlines()
     assert f"    front-panel::'result' = {lvnet}" in views.terse.splitlines()
-    assert f"    front-panel::'result' = {lvnet}" in views.diagram.splitlines()
+    line = f"    front-panel::'result' (constant=#701) = {lvnet}"
+    assert line in views.diagram.splitlines()
     assert views.json["outputs"][0]["source"]["bare"] == lvnet
     function, source, gaps = _generate(views)
     assert gaps == []

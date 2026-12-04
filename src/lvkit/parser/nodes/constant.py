@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
+from typing import NamedTuple
 
 from ...models import LVType
 from ..class_default import class_default
@@ -15,6 +16,7 @@ from ..fp_heap_type import (
     ring_item_values,
     typedef_default_matches,
 )
+from ..label_flags import label_is_hidden
 from ..models import ParsedConstant
 from ..refnum_tag_reader import read_refnum_tag_node
 from ..type_resolution import resolve_type_rich
@@ -69,39 +71,38 @@ def _extract_display_format(dco: ET.Element) -> str | None:
     return None
 
 
-def _extract_caption(dco: ET.Element) -> str | None:
-    """The constant's VISIBLE developer-authored CAPTION (free-label text), or None.
+class _ConstantLabel(NamedTuple):
+    """A constant's label: its text, whether or not it is shown, and whether it is
+    shown."""
 
-    LabVIEW keeps a constant's caption in its own ``ddo`` as a ``partsList``
-    part ``class="label"`` (NOT a ``<label>`` tag — the earlier selector looked
-    for the wrong element and always missed it, so every caption was dropped).
+    text: str | None
+    visible: bool
 
-    The label part's ``objFlags`` bit ``0x8`` is its HIDDEN flag and IS honored:
-    when you "Create Constant" from a terminal, LabVIEW auto-labels the constant
-    with the terminal's name + default (``offset (0)``, ``length (rest)``,
-    ``Substring``, ...) and hides it (0x8 set). Only a caption the developer made
-    visible (0x8 clear — e.g. ``largeNamesDict``) is shown. (An earlier note here
-    had the bit backwards; the corpus is unambiguous: 0x8 set = hidden.)
+
+def _extract_label(dco: ET.Element) -> _ConstantLabel:
+    """The constant's label: LabVIEW keeps it in the constant's own ``ddo`` as a
+    ``partsList`` part ``class="label"`` (NOT a ``<label>`` tag).
+
+    When you "Create Constant" from a terminal, LabVIEW labels the constant with the
+    terminal's name + default (``offset (0)``, ``length (rest)``, ``Substring``, ...)
+    and hides it; a caption the developer made visible (e.g. ``largeNamesDict``) is
+    shown. Whether it is shown is the part's ``objFlags`` bit 0x8 (set = hidden,
+    ``label_is_hidden``).
 
     The text is quoted and may span multiple lines; ``clean_labview_string``
-    strips the quotes and drops binary ``&#xNN;`` byte-entities (so a caption
-    that is nothing but a control char, e.g. ``"&#x00;"``, cleans to empty and
-    is filtered out).
+    strips the quotes and drops binary ``&#xNN;`` byte-entities (so a label that is
+    nothing but a control char, e.g. ``"&#x00;"``, cleans to empty and has no text).
+    A label with no text is never shown.
     """
     label_el = dco.find("ddo/partsList/SL__arrayElement[@class='label']")
     if label_el is None:
-        return None
-    try:
-        flags = int((label_el.findtext("objFlags") or "0").strip())
-    except ValueError:
-        flags = 0
-    if flags & 0x8:
-        return None  # hidden auto-label (terminal name + default) — LabVIEW hides it
+        return _ConstantLabel(None, False)
+    visible = not label_is_hidden(label_el.findtext("objFlags"))
     text_el = label_el.find("textRec/text")
     if text_el is None or not text_el.text:
-        return None
-    caption = clean_labview_string(text_el.text).strip()
-    return caption or None
+        return _ConstantLabel(None, False)
+    text = clean_labview_string(text_el.text).strip()
+    return _ConstantLabel(text or None, visible and bool(text))
 
 
 def _extract_ring(
@@ -212,7 +213,7 @@ def extract_constants(
             )
             value_hex, value_gap = stored.value_hex, stored.gap
         stored_class = class_default(default_space, dco.findtext("tdOffset"))
-        label = _extract_caption(dco)
+        label = _extract_label(dco)
         ring_labels, ring_values, ring_disabled = _extract_ring(dco, default_space)
 
         constants.append(
@@ -225,7 +226,9 @@ def extract_constants(
                 ),
                 value=value_hex,
                 value_gap=value_gap,
-                label=label,
+                label=label.text if label.visible else None,
+                label_text=label.text,
+                label_visible=label.visible,
                 display_format=_extract_display_format(dco),
                 collapsed=_extract_collapsed(dco),
                 ring_labels=ring_labels,

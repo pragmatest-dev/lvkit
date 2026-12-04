@@ -734,6 +734,22 @@ class InMemoryVIGraph(
         results.sort(key=lambda w: (w.node_id, w.terminal_id, w.index))
         return results
 
+    def wire_description(self, terminal_id: str) -> str:
+        """The description typed into the wire that feeds a terminal ("" for none):
+        that of the same wire ``incoming_edges`` lists first."""
+        node_id = self._term_to_node.get(terminal_id)
+        if not node_id or not self._graph.has_node(node_id):
+            return ""
+        found: list[tuple[tuple[str, str, int | None], str]] = []
+        for _, _, _, d in self._graph.in_edges(node_id, data=True, keys=True):
+            dst = d.get("dest")
+            src = d.get("source")
+            if dst and src and dst.terminal_id == terminal_id:
+                key = (src.node_id, src.terminal_id, src.index)
+                found.append((key, d.get("description", "")))
+        found.sort(key=lambda item: (item[0][0], item[0][1], item[0][2] or 0))
+        return found[0][1] if found else ""
+
     def outgoing_edges(self, terminal_id: str) -> list[WireEnd]:
         """Get all dest WireEnds that a terminal feeds into."""
         node_id = self._term_to_node.get(terminal_id)

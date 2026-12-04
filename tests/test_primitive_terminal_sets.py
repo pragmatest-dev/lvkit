@@ -70,18 +70,18 @@ def _graph(tmp_path: Path, slots: list[tuple[int, str]]) -> tuple[InMemoryVIGrap
 LVNET_NODE = {
     "old": (
         "    function 'Variant To Data'#10 :\n"
-        "      in 'error in' : ? unwired\n"
+        "      in 'error in' : ? unwired ; default ?\n"
         "      out 'error out' : ?\n"
-        "      in 'Variant' : ? unwired\n"
-        "      in 'type' : ? unwired\n"
+        "      in 'Variant' : ? unwired ; default ?\n"
+        "      in 'type' : ? unwired ; default ?\n"
         "      out 'data' : ?"
     ),
     "new": (
         "    function 'Variant To Data'#10 :\n"
-        "      in 'error in' : ? unwired\n"
+        "      in 'error in' : ? unwired ; default ?\n"
         "      out 'error out'@3 : ?\n"
-        "      in 'Variant'@8 : ? unwired\n"
-        "      in 'type' : ? unwired\n"
+        "      in 'Variant'@8 : ? unwired ; default ?\n"
+        "      in 'type' : ? unwired ; default ?\n"
         "      out 'data'@11 : ?"
     ),
 }

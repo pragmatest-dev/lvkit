@@ -279,7 +279,7 @@ def test_a_default_that_is_no_value_of_the_inputs_type_is_the_bare_default(
     vi.wire(call["new picture"], out)
     project.add(vi)
     views = project.views("Draw.vi")
-    assert _line(views.lvnet, "pen").endswith(": I32 unwired")
+    assert _line(views.lvnet, "pen").endswith(": I32 unwired ; default ?")
     assert "is not a value of its type" in caplog.text
 
 

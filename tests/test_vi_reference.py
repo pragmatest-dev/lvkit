@@ -159,12 +159,11 @@ def test_static_reference_then_call_views_and_source(tmp_path: Path) -> None:
         "## Operations\nCall By Reference"
     )
     assert _lvnet(loaded).endswith(
-        "    constant Callee_10 : 'VIRefnum' = \"Callee.vi\"\n"
         "    subvi 'Call By Reference'#30 :\n"
         "      out @-4 : ?\n"
-        "      in @-3 : ? unwired\n"
+        "      in @-3 : ? unwired ; default ?\n"
         "      out @-2 : ?\n"
-        "      in @-1 : 'VIRefnum' = Callee_10\n"
+        "      in @-1 : 'VIRefnum' = \"Callee.vi\"\n"
         "      in @0 : ? = 5\n"
         "      out @1 : ?"
     )
@@ -181,11 +180,11 @@ def test_open_vi_reference_of_a_constant_path_calls_that_vi(tmp_path: Path) -> N
     assert _lvnet(loaded).endswith(
         "    function 'Open VI Reference'#20 :\n"
         "      out 'vi reference'@3 : ?\n"
-        "      in 'options'@9 : ? unwired\n"
+        "      in 'options'@9 : ? unwired ; default ?\n"
         '      in \'vi path\' : ? = Path("Callee_BDHb.xml")\n'
         "    subvi 'Call By Reference'#30 :\n"
         "      out @-4 : ?\n"
-        "      in @-3 : ? unwired\n"
+        "      in @-3 : ? unwired ; default ?\n"
         "      out @-2 : ?\n"
         "      in @-1 : ? = 'Open VI Reference'#20::'vi reference'@3\n"
         "      in @0 : ? = 5\n"
@@ -241,20 +240,19 @@ def test_static_reference_name_open_start_submits_the_call(tmp_path: Path) -> No
         "Open VI Reference [prim 8010]\nStart Asynchronous Call"
     )
     assert _lvnet(loaded).endswith(
-        "    constant Callee_10 : 'VIRefnum' = \"Callee.vi\"\n"
         "    property-node Property_Node_60 : VI :\n"
-        "      in @0 : 'VIRefnum' = Callee_10\n"
+        "      in @0 : 'VIRefnum' = \"Callee.vi\"\n"
         "      out @1 : ?\n"
-        "      in @2 : ? unwired\n"
+        "      in @2 : ? unwired ; default ?\n"
         "      out @3 : ?\n"
         "      out 'Name'@4 : ?\n"
         "    function 'Open VI Reference'#20 :\n"
         "      out 'vi reference'@3 : ?\n"
-        "      in 'options'@9 : ? unwired\n"
+        "      in 'options'@9 : ? unwired ; default ?\n"
         "      in 'vi path' : ? = Property_Node_60::'Name'@4\n"
         "    subvi 'Start Asynchronous Call'#30 :\n"
         "      out @-4 : ?\n"
-        "      in @-3 : ? unwired\n"
+        "      in @-3 : ? unwired ; default ?\n"
         "      out @-2 : ?\n"
         "      in @-1 : ? = 'Open VI Reference'#20::'vi reference'@3\n"
         "      in @0 : ? = 5\n"

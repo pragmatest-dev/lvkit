@@ -31,7 +31,7 @@ from .lvnet_drives import (
     structure_input_drives,
     structure_tunnel_declarations,
 )
-from .lvnet_front_panel_line import front_panel_line_text, interface_line_text
+from .lvnet_front_panel_line import dependency_line_text, front_panel_line_text
 from .lvnet_grammar import (
     _BLOCK_DIAGRAM_HEADER_LINE,
     _FRONT_PANEL_HEADER_LINE,
@@ -55,6 +55,7 @@ from .lvnet_grammar import (
     _LVNET_READ_KEYWORD,
     _LVNET_REFERENCE_KEYWORD,
     _LVNET_REFERENCE_TARGET_WORDS,
+    _LVNET_REQUIRED_KEYWORD,
     _LVNET_RESERVED_CONTROL_NAMES,
     _LVNET_RESERVED_CONTROL_PREFIXES,
     _LVNET_SCOPE_ID_PREFIX,
@@ -69,7 +70,13 @@ from .lvnet_grammar import (
     lvnet_id_suffix,
     lvnet_type_specialization_line,
 )
-from .lvnet_handles import control_reference_text, has_name_handle, name_handle_text
+from .lvnet_handles import (
+    constant_handle_text,
+    constant_reference_text,
+    control_reference_text,
+    has_name_handle,
+    name_handle_text,
+)
 from .lvnet_named_types import (
     collect_named_types,
     iter_named_subtypes,
@@ -82,6 +89,7 @@ from .lvnet_settings import (
     ends_in_settings_group,
     lvnet_settings_group,
     settings_before_operator,
+    with_inverted,
 )
 from .lvnet_terminal_line import (
     PlannedTerminal,
@@ -94,6 +102,7 @@ from .lvnet_terminal_line import (
 from .lvnet_type_write import definition_text, type_text
 from .lvnet_value_read import is_scalar_value_text
 from .lvnet_value_write import opens_value_constructor, value_text
+from .lvnet_wire_description import expand_wire_descriptions, tag_source
 from .netlist_models import (
     BoundaryOutput,
     ConnectorPaneTerminal,
@@ -103,7 +112,6 @@ from .netlist_models import (
     DefaultValue,
     EtaMerge,
     FeedbackRef,
-    InlineConstantSettings,
     InPlaceBorderDrive,
     MuMerge,
     NetlistConstant,
@@ -121,8 +129,10 @@ from .netlist_models import (
     NodeTerminal,
     ReferenceTarget,
     StructureTerminal,
+    TerminalSettings,
     TunnelType,
     TypeText,
+    UidText,
     UnknownDefault,
     UnresolvedRef,
 )
@@ -161,13 +171,13 @@ def _lvnet_capped_pad(text: str, width: int, cap: int) -> str:
 
 def lvnet_unwired_trailing(dv: DefaultValue) -> str:
     """The trailing text of an unwired input line (lvnet §4.1): ``unwired`` alone
-    when the input holds the type's default value or no value is known, else
-    ``unwired ; default <value>`` (the value, or a documented behaviour in
+    when the input holds the type's default value, else ``unwired ; default
+    <value>`` (the value, ``?`` when none is known, or a documented behaviour in
     parentheses)."""
     value = dv.value
     if isinstance(value, UnknownDefault):
-        return _LVNET_UNWIRED_KEYWORD
-    if isinstance(value, DefaultBehavior):
+        shown = value.value
+    elif isinstance(value, DefaultBehavior):
         shown = f"({value.value})"
     elif holds_default_value(value, dv.lv_type):
         return _LVNET_UNWIRED_KEYWORD
@@ -273,7 +283,7 @@ def _collect_lvnet_handle_targets(items: list[NetlistItem]) -> list[tuple[str, s
             case NetlistInstance():
                 found.append((item.uid, _instance_handle(item)))
             case NetlistConstant():
-                found.append((item.uid, f"{_lvnet_handle_base(item.name)}_{item.uid}"))
+                found.append((item.uid, constant_handle_text(item.uid)))
             case NetlistScope():
                 for frame in item.frames:
                     found.extend(_collect_lvnet_handle_targets(frame.body))
@@ -359,6 +369,19 @@ def _render_lvnet_source(
     handles: _LvnetHandles,
     site_type: LVType | None = None,
 ) -> str:
+    """``_source_text`` of a source, tagged with the wire's description when verbose
+    writes it (``lvnet_wire_description``)."""
+    text = _source_text(source, handles, site_type)
+    if handles.show_ids and not isinstance(source, DefaultValue):
+        return tag_source(text, source.description)
+    return text
+
+
+def _source_text(
+    source: NetRef | DefaultValue,
+    handles: _LvnetHandles,
+    site_type: LVType | None = None,
+) -> str:
     """The VALUE half of a ``= <driver>`` / bare merge-source reference
     (lvnet §4, §9).
 
@@ -402,10 +425,9 @@ def _render_lvnet_source(
         case FeedbackRef():
             return feedback_ref_text(source, handles.names)
         case ConstantRef():
-            if source.constant_uid is not None:
-                handle = handles.by_uid.get(source.constant_uid)
-                if handle is not None:
-                    return handle
+            uid = source.constant_uid
+            if uid is not None and uid in handles.by_uid:
+                return constant_reference_text(uid)
             default_label = default_type_label(source.value, source.lv_type)
             if default_label is not None and not handles.show_ids:
                 return f"{default_label}{_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX}"
@@ -521,7 +543,7 @@ def _render_lvnet_instance(
             o = outputs[planned.index]
             line = TerminalLine(planned, type_text(o.lv_type))
         lines.append(
-            f"{indent}{_LVNET_INDENT}{terminal_line_text(line, _LVNET_ANNOTATION_SEP)}"
+            f"{indent}{_LVNET_INDENT}{terminal_line_text(line)}"
         )
 
 
@@ -533,9 +555,14 @@ def _node_input_line(
     type_label = type_text(b.lv_type)
     if b.net is not None:
         net_str = _render_lvnet_source(b.net, handles, b.lv_type)
-        return TerminalLine(planned, type_label, source=net_str, inverted=b.inverted)
+        if b.inverted:
+            net_str = with_inverted(net_str)
+        return TerminalLine(planned, type_label, source=net_str)
     assert b.default is not None
-    return TerminalLine(planned, type_label, unwired=lvnet_unwired_trailing(b.default))
+    unwired = lvnet_unwired_trailing(b.default)
+    if b.required:
+        unwired = f"{_LVNET_REQUIRED_KEYWORD} {unwired}"
+    return TerminalLine(planned, type_label, unwired=unwired)
 
 
 def _node_terminal_token(source: NodeTerminal, handles: _LvnetHandles) -> str:
@@ -713,26 +740,29 @@ def _render_lvnet_vi_server_reference(
 def _render_lvnet_constant(
     const: NetlistConstant, indent: str, lines: list[str], handles: _LvnetHandles
 ) -> None:
-    """``constant <handle> : <Type> = <value>`` (lvnet §10.1) -- a single line,
-    no column alignment (unlike a node's own in/out block; the golden shows
-    exactly one, so there's no evidence a peer group of constants aligns
-    with each other). ``<handle>`` is the constant's handle (§9; this code
-    spells a repeated name with a ``_N`` suffix, e.g. ``GUID_1``). The value is
-    written from ``const.value`` and the type."""
+    """``constant#<uid> : <Type> [(<settings>)] = <value>`` (lvnet §10.1) -- a
+    single line, no column alignment. The settings are its label (a shown label
+    in terse text; every stored label, and whether it is shown, in verbose) and, in
+    verbose text, its display format. The value is written from ``const.value``
+    and the type."""
     handle = handles.by_uid[const.uid]
     type_label = type_text(const.lv_type)
     value = value_text(const.value, const.lv_type)
-    settings = (
-        lvnet_settings_group(ConstantSettings(format=const.display_format))
-        if handles.show_ids
-        else ""
-    )
+    shown_label = const.label if const.label_visible else None
+    if handles.show_ids:
+        settings = ConstantSettings(
+            label=const.label,
+            label_visible=const.label_visible if const.label is not None else None,
+            format=const.display_format,
+        )
+    else:
+        settings = ConstantSettings(label=shown_label)
     default_label = default_type_label(const.value, const.lv_type)
     if not handles.show_ids and default_label is not None:
         value = f"{default_label}{_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX}"
     lines.append(
-        f"{indent}constant {handle}{_LVNET_TYPE_SEP}{type_label}{settings}"
-        f"{_LVNET_DRIVER_OP}{value}"
+        f"{indent}{handle}{_LVNET_TYPE_SEP}{type_label}"
+        f"{lvnet_settings_group(settings)}{_LVNET_DRIVER_OP}{value}"
     )
 
 
@@ -1291,13 +1321,13 @@ def _render_lvnet_dependency_interface(
     interface: list[ConnectorPaneTerminal], lines: list[str]
 ) -> None:
     """Render a ``subvi`` dependency's inline connector-pane interface (lvnet §7a,
-    verbose-only): one terminal line per pane terminal (``interface_line_text``,
-    the front-panel line without its settings or default), indented under the
+    verbose-only): one terminal line per pane terminal (``dependency_line_text``,
+    the front-panel line without its settings), indented under the
     dependency's ``uses :`` entry. It is the dependency's signature, so no line
     has a source: a call site's own wiring is under its ``subvi`` node in the body.
     """
     lines.extend(
-        f"{_LVNET_DEP_INTERFACE_INDENT}{interface_line_text(t)}" for t in interface
+        f"{_LVNET_DEP_INTERFACE_INDENT}{dependency_line_text(t)}" for t in interface
     )
 
 
@@ -1462,7 +1492,9 @@ def render_lvnet(
 
     render_lvnet_named_types(collect_named_types(module, verbose=verbose), lines)
 
-    return "\n".join(settings_before_operator(line) for line in lines)
+    return "\n".join(
+        settings_before_operator(line) for line in expand_wire_descriptions(lines)
+    )
 
 
 def _departs_from_types_section(lv_type: LVType, handles: _LvnetHandles) -> bool:
@@ -1496,5 +1528,10 @@ def _constant_group(
         ):
             own = TypeText(type_text(net.lv_type, expand=departs))
     return lvnet_settings_group(
-        InlineConstantSettings(constant_format=net.display_format, constant_type=own)
+        TerminalSettings(
+            constant=UidText(net.constant_uid) if net.constant_uid else None,
+            constant_label=net.label,
+            constant_format=net.display_format,
+            constant_type=own,
+        )
     )

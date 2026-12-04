@@ -5,8 +5,9 @@ A node that calls something named, a ``subvi`` or a ``function``, is
 ``'<name>'#<uid>``: the node's own name, quoted, and its block-diagram uid. The
 reference to one of its terminals is ``<handle>::<terminal>``. Every other kind
 keeps the ``<base>_<uid>`` handle of ``render_lvnet`` until its name has a
-setting to live in. A control or indicator of the VI's own front panel is
-``front-panel::'<label>'``, with ``#<uid>`` when the label is shared.
+setting to live in. A constant with a line of its own is ``constant#<uid>``. A
+control or indicator of the VI's own front panel is ``front-panel::'<label>'``, with
+``#<uid>`` when the label is shared.
 """
 
 from __future__ import annotations
@@ -66,6 +67,45 @@ def require_name_handle(text: str, where: str) -> NameHandle:
             f"{where}: expected a handle written '<name>'#<uid>, got {text!r}"
         )
     return found[0]
+
+
+_CONSTANT_WORD = "constant"
+_CONSTANT_PREFIX = f"{_CONSTANT_WORD}{_UID_MARK}"
+_CONSTANT_VALUE = "value"
+
+
+def constant_handle_text(uid: str) -> str:
+    """``constant#<uid>``: the handle of a constant that has a line of its own (spec
+    §10.1), the same text that line begins with."""
+    return f"{_CONSTANT_PREFIX}{uid}"
+
+
+def constant_reference_text(uid: str) -> str:
+    """``constant#<uid>::value``: what a wire from that constant's line reads."""
+    return f"{constant_handle_text(uid)}{_TERMINAL_SEP}{_CONSTANT_VALUE}"
+
+
+def opens_constant_line(text: str) -> bool:
+    """Whether ``text`` begins with ``constant#``, as a constant's line does."""
+    return text.startswith(_CONSTANT_PREFIX)
+
+
+def read_constant_handle(text: str) -> str | None:
+    """The uid of the ``constant#<uid>`` that is the whole of ``text``, or ``None``
+    when ``text`` is not one."""
+    if not text.startswith(_CONSTANT_PREFIX):
+        return None
+    uid = text[len(_CONSTANT_PREFIX) :]
+    return uid if uid.isascii() and uid.isdigit() else None
+
+
+def read_constant_reference(text: str) -> str | None:
+    """The uid of the ``constant#<uid>::value`` that is the whole of ``text``, or
+    ``None`` when ``text`` is not one."""
+    handle, sep, terminal = text.partition(_TERMINAL_SEP)
+    if not sep or terminal != _CONSTANT_VALUE:
+        return None
+    return read_constant_handle(handle)
 
 
 def split_reference(text: str) -> tuple[str, str] | None:

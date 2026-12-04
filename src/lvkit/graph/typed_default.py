@@ -30,6 +30,7 @@ from ..models import (
     VariantData,
     unique_names,
 )
+from ..parser.refnum_value import NULL_REFNUM
 from ..path_value import is_path_text
 from ..terminal_default import DefaultData
 from .type_default_value import DEFAULT_PATH_TEXT, EMPTY_PICTURE_TEXT
@@ -83,6 +84,11 @@ def typed_default(value: DefaultData, lv_type: LVType | None) -> TypedDefault | 
             if value == []
             else None
         )
+    if lv_type.underlying_type == "Refnum" and not lv_type.classname:
+        # A reference is never saved: its only default is Not a Refnum.
+        if value != NULL_REFNUM:
+            return None
+        return TypedDefault(NULL_REFNUM, NULL_REFNUM)
     if lv_type.kind == LVTypeKind.ARRAY:
         element = lv_type.element_type
         if not isinstance(value, list) or element is None:
@@ -184,6 +190,8 @@ def is_empty_default(value: DefaultData, lv_type: LVType | None) -> bool:
     underlying = lv_type.underlying_type or ""
     if underlying == "Path":
         return value == DEFAULT_PATH_TEXT
+    if underlying == "Refnum" and not lv_type.classname:
+        return value == NULL_REFNUM
     if is_string_type_name(underlying):
         return value in ("", "''")
     if (

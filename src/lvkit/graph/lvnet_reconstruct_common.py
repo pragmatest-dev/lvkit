@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from ..models import LVType, ScalarValue, StructuredValue, keeps_default_bytes
 from ..terminal_default import DefaultBehavior
@@ -20,7 +20,9 @@ from .lvnet_grammar import (
     _LVNET_UNWIRED_NOTE_PREFIX,
 )
 from .lvnet_handles import (
+    constant_handle_text,
     control_reference_text,
+    read_constant_reference,
     read_control_reference,
     split_reference,
 )
@@ -49,10 +51,10 @@ from .netlist_models import (
     DefaultContent,
     DefaultValue,
     FeedbackRef,
-    InlineConstantSettings,
     NetRef,
     NodeTerminal,
     StructureTerminal,
+    TerminalSettings,
     UnknownDefault,
     UnresolvedRef,
 )
@@ -92,13 +94,18 @@ class HandleTarget:
     # A Feedback Node: its handle is its own net (``fb<k>``) and ``uid`` is the
     # uid its references name.
     is_feedback: bool = False
-    # A labeled constant's value, type and display format, which every reference
-    # to its handle holds.
+    # A constant line's value, type, display format and label, which every
+    # reference to its handle holds.
     constant_value: StructuredValue = None
     lv_type: LVType | None = None
     display_format: str | None = None
+    label: str | None = None
+    label_visible: bool = False
     # The document's type reader, held by the entry named ``TYPES_KEY``.
     types: TypeTable | None = None
+    # The document's wire descriptions by source text, held by the entry named
+    # ``DESCRIPTIONS_KEY``.
+    descriptions: dict[str, str] | None = None
     # A node written with Terminal lines: its output terminals, which a reference
     # names by their token.
     outputs: tuple[NodeTerminal, ...] | None = None
@@ -107,6 +114,8 @@ class HandleTarget:
 # The registry key of the entry that holds the document's type reader; no handle
 # starts with the NUL character.
 TYPES_KEY = "\x00types"
+# The registry key of the entry that holds the document's wire descriptions.
+DESCRIPTIONS_KEY = "\x00descriptions"
 
 
 def structure_terminal(text: str) -> StructureTerminal:
@@ -211,16 +220,19 @@ class LiteralToken:
 
 
 def _constant_ref(
-    token: LiteralToken, lv_type: LVType | None, display_format: str | None
+    token: LiteralToken,
+    lv_type: LVType | None,
+    stated: TerminalSettings | None,
 ) -> ConstantRef:
     """The constant a literal token writes, read as a value of ``lv_type`` (read by
-    its form alone when the type is not known)."""
+    its form alone when the type is not known), with what its settings state."""
     value = read_declared_value(token.text, lv_type)
     return ConstantRef(
-        constant_uid=None,
+        constant_uid=str(stated.constant) if stated and stated.constant else None,
         value=value,
         lv_type=lv_type,
-        display_format=display_format,
+        display_format=stated.constant_format if stated is not None else None,
+        label=stated.constant_label if stated is not None else None,
     )
 
 
@@ -249,7 +261,7 @@ def source_reference(
     # re-emits the stored ``terminal`` verbatim, so stripping it here would
     # lose it on round-trip. The value is extracted raw (no alignment padding
     # trails a driver), so there is no spurious trailing whitespace to shed.
-    text = read_trailing_settings(InlineConstantSettings, text.lstrip(), "a source")[0]
+    text = read_trailing_settings(TerminalSettings, text.lstrip(), "a source")[0]
     if text.startswith(f"({_LVNET_SEQUENCE_LOCAL_UNREADABLE} "):
         return LiteralToken(text)
     if text == _LVNET_UNWIRED_KEYWORD:
@@ -272,6 +284,18 @@ def source_reference(
         and _LVNET_TERMINAL_SEP not in text
     ):
         return LiteralToken(text)
+    constant_uid = read_constant_reference(text)
+    if constant_uid is not None:
+        target = registry.get(constant_handle_text(constant_uid))
+        if target is None or not target.is_constant:
+            raise LvnetReconstructError(f"{text!r} names no constant line")
+        return ConstantRef(
+            constant_uid=constant_uid,
+            value=target.constant_value,
+            lv_type=target.lv_type,
+            display_format=target.display_format,
+            label=target.label,
+        )
     reference = split_reference(text)
     if reference is not None:
         handle_part, terminal = reference
@@ -293,13 +317,6 @@ def source_reference(
         # there): the model keeps it as `<node>.<terminal>`.
         return UnresolvedRef(node_name=handle_part, terminal=terminal)
     target = registry.get(text)
-    if target is not None and target.is_constant:
-        return ConstantRef(
-            constant_uid=target.uid,
-            value=target.constant_value,
-            lv_type=target.lv_type,
-            display_format=target.display_format,
-        )
     if target is not None and target.is_feedback:
         return FeedbackRef(target.uid)
     if _LVNET_STRUCTURE_NET_TEXT_RE.match(text):
@@ -314,10 +331,9 @@ def parse_source_token(
 ) -> NetRef | DefaultValue:
     """``source_reference`` with an inlined value read as a value of ``lv_type``, the
     type the source's position declares (None where the text declares none)."""
-    head, stated = read_trailing_settings(InlineConstantSettings, text, "a source")
-    display_format = None
+    head, stated = read_trailing_settings(TerminalSettings, text, "a source")
     if stated is not None:
-        text, display_format = head, stated.constant_format
+        text = head
         if stated.constant_type is not None:
             holder = registry.get(TYPES_KEY)
             if holder is None or holder.types is None:
@@ -325,10 +341,20 @@ def parse_source_token(
             lv_type = holder.types.read(stated.constant_type)
     ref = source_reference(text, registry)
     if isinstance(ref, LiteralToken):
-        return _constant_ref(ref, lv_type, display_format)
+        return _described(_constant_ref(ref, lv_type, stated), text, registry)
     if isinstance(ref, DefaultValue):
         return unwired_default(_LVNET_UNWIRED_KEYWORD, lv_type)
-    return ref
+    return _described(ref, text, registry)
+
+
+def _described(ref: NetRef, text: str, registry: dict[str, HandleTarget]) -> NetRef:
+    """``ref`` with the description the document gives the wire that reads
+    ``text``."""
+    holder = registry.get(DESCRIPTIONS_KEY)
+    description = (
+        holder.descriptions.get(text) if holder and holder.descriptions else None
+    )
+    return replace(ref, description=description) if description else ref
 
 
 def require_netref(source: NetRef | DefaultValue) -> NetRef:
@@ -435,7 +461,7 @@ def unwired_default(
 ) -> DefaultValue:
     """What an unwired terminal of ``lv_type`` holds, from its text: ``unwired``
     alone is the type's default (none known for a type whose default is not read),
-    ``unwired ; default <value>`` that value or ``(<behaviour>)``."""
+    ``unwired ; default <value>`` that value, ``?`` or ``(<behaviour>)``."""
     descriptor = type_descriptor
     if descriptor is None:
         descriptor = lv_type.type_descriptor() if lv_type is not None else "?"
@@ -445,7 +471,9 @@ def unwired_default(
         content = UnknownDefault.UNKNOWN if found is None else found
     else:
         shown = text[len(_LVNET_UNWIRED_NOTE_PREFIX) :]
-        if shown.startswith("(") and shown.endswith(")"):
+        if shown.strip() == UNKNOWN:
+            content = UnknownDefault.UNKNOWN
+        elif shown.startswith("(") and shown.endswith(")"):
             try:
                 content = DefaultBehavior(shown[1:-1])
             except ValueError as error:

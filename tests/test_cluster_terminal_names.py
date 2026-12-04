@@ -26,9 +26,9 @@ def test_unbundle_names_its_input_cluster(project: Project) -> None:  # noqa: F8
 
 def test_bundle_names_both_cluster_terminals(project: Project) -> None:  # noqa: F811
     views = project.views(C.bundle_error(project))
-    for text in (views.lvnet, views.terse):
+    for text, setting in ((views.lvnet, " (constant=#122)"), (views.terse, "")):
         assert (
-            "      in 'input cluster' : Error = "
+            f"      in 'input cluster' : Error{setting} = "
             "Error()\n"
         ) in text
         assert "      out 'output cluster' : Error\n" in text

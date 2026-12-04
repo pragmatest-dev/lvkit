@@ -18,7 +18,6 @@ from enum import Enum
 from typing import Any, TypeVar
 
 from .lvnet_grammar import (
-    _LVNET_ANNOTATION_SEP,
     _LVNET_DRIVER_OP,
     _LVNET_SETTING_ASSIGN,
     _LVNET_SETTING_ITEM_SEP,
@@ -32,7 +31,7 @@ from .lvnet_quoted import (
     unescape_lvnet_string,
 )
 from .lvnet_scalar import lvnet_literal_token
-from .netlist_models import InlineConstantSettings, NodeSettings, TypeText
+from .netlist_models import NodeSettings, TerminalSettings, TypeText, UidText
 
 _S = TypeVar("_S", bound=NodeSettings)
 
@@ -71,6 +70,8 @@ def _value_token(value: object) -> str:
         return str(value.value)
     if isinstance(value, TypeText):
         return str(value)
+    if isinstance(value, UidText):
+        return f"#{value}"
     if isinstance(value, bool | int | str):
         return lvnet_literal_token(value)
     raise TypeError(f"not a setting value: {value!r}")
@@ -228,6 +229,9 @@ def _read_value(annotation: Any, field: dataclasses.Field[Any], text: str) -> An
     elif kind is TypeText:
         if text:
             return TypeText(text)
+    elif kind is UidText:
+        if text.startswith("#") and text[1:].isascii() and text[1:].isdigit():
+            return UidText(text[1:])
     elif kind is str:
         if text.startswith('"') and scan_quoted_literal(text, 0) == len(text):
             return unescape_lvnet_string(text)
@@ -287,9 +291,13 @@ def read_header_settings(
 ) -> tuple[str, NodeSettings | None]:
     """A header's text split into ``(head, settings)`` for the kind ``keyword``
     names: the text before the trailing ``(<settings>)`` group and the settings
-    it holds, or ``(text, None)`` when the text ends in no such group."""
+    it holds, or ``(text, None)`` when the text ends in no such group. A case
+    header's selector may be an inline constant, which ends in a group of its own:
+    that group stays with the selector."""
     head, items = split_settings(text)
     if items is None:
+        return text, None
+    if keyword == "case" and _inline_constant_group(text) is not None:
         return text, None
     return head, read_settings(LVNET_SETTINGS_BY_KEYWORD[keyword], items, where)
 
@@ -307,7 +315,7 @@ def read_trailing_settings(
 
 
 _INLINE_CONSTANT_SETTING_NAMES = frozenset(
-    setting_name(f.name) for f in dataclasses.fields(InlineConstantSettings)
+    setting_name(f.name) for f in dataclasses.fields(TerminalSettings)
 )
 
 
@@ -323,20 +331,21 @@ def _inline_constant_group(text: str) -> tuple[str, str] | None:
     return split
 
 
-def _without_inverted(line: str) -> tuple[str, str]:
-    """``line`` and its trailing `` ; inverted`` mark, which stands after the
-    source."""
-    mark = f"{_LVNET_ANNOTATION_SEP}inverted"
-    if line.endswith(mark):
-        return line[: -len(mark)], mark
-    return line, ""
+def with_inverted(source: str) -> str:
+    """``source`` marked as wired through the "Not" bubble: ``inverted=True`` is
+    the first setting of the group it ends in, or a group of its own."""
+    found = _inline_constant_group(source)
+    if found is None:
+        return f"{source} (inverted=True)"
+    head, group = found
+    return f"{head} (inverted=True, {group})"
 
 
 def settings_after_value(line: str) -> str:
     """A line written ``<left> (<settings>) = <source>`` with the settings of the
     inline constant it holds, as ``<left> = <source> (<settings>)``, the form the
     reader of a source takes; any other line as it is."""
-    body, mark = _without_inverted(line)
+    body = line
     at = find_top_level(body, _LVNET_DRIVER_OP)
     if at == -1:
         return line
@@ -345,14 +354,14 @@ def settings_after_value(line: str) -> str:
         return line
     head, group = found
     value = body[at + len(_LVNET_DRIVER_OP) :]
-    return f"{head}{_LVNET_DRIVER_OP}{value} ({group}){mark}"
+    return f"{head}{_LVNET_DRIVER_OP}{value} ({group})"
 
 
 def settings_before_operator(line: str) -> str:
     """The inverse of ``settings_after_value``: the settings of the inline constant a
     line ends with move in front of its `` = ``, where the spec puts a position's
     settings."""
-    body, mark = _without_inverted(line)
+    body = line
     at = find_top_level(body, _LVNET_DRIVER_OP)
     if at == -1:
         return line
@@ -360,4 +369,4 @@ def settings_before_operator(line: str) -> str:
     if found is None:
         return line
     value, group = found
-    return f"{body[:at]} ({group}){_LVNET_DRIVER_OP}{value}{mark}"
+    return f"{body[:at]} ({group}){_LVNET_DRIVER_OP}{value}"

@@ -7,6 +7,7 @@ diagram per case."""
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import fields, is_dataclass
 from pathlib import Path
 
@@ -100,7 +101,7 @@ def test_a_default_valued_named_cluster_is_shortened_in_terse(
     project.add(_vi(PAIR, DEFAULT_PAIR))
     views = project.views("Const.vi")
     assert "    front-panel::'out' = Pair()\n" in views.terse + "\n"
-    assert f"    front-panel::'out' = {FULL_PAIR}" in views.lvnet
+    assert f"    front-panel::'out' (constant=#103) = {FULL_PAIR}" in views.lvnet
     assert "Pair()" not in views.lvnet
     assert FULL_PAIR in json.dumps(views.json)
 
@@ -130,8 +131,13 @@ def test_a_labeled_constant_names_its_type_alone_in_terse(
 ) -> None:
     project.add(_vi(PAIR, DEFAULT_PAIR, label="Start"))
     views = project.views("Const.vi")
-    assert "constant Start_103 : TypeDef{'Pair.ctl'} = Pair()" in views.terse
-    assert f"constant Start_103 : TypeDef{{'Pair.ctl'}} = {FULL_PAIR}" in views.lvnet
+    assert (
+        "constant#103 : TypeDef{'Pair.ctl'} (label=\"Start\") = Pair()"
+    ) in views.terse
+    assert (
+        "constant#103 : TypeDef{'Pair.ctl'} "
+        f'(label="Start", label-visible=True) = {FULL_PAIR}'
+    ) in views.lvnet
 
 
 @pytest.mark.parametrize("label", [None, "Start"])
@@ -244,7 +250,11 @@ def test_corpus_class_default_is_one_short_line_and_reads_back() -> None:
         "in 'input cluster' : TypeDef{'Item_Interface.ctl'}"
         " = Item_Interface()"
     ) in terse
-    assert "in 'input cluster' : TypeDef{'Item_Interface.ctl'} = Cluster()" in verbose
+    assert re.search(
+        r"in 'input cluster' : TypeDef\{'Item_Interface.ctl'\} "
+        r"\(constant=#\d+, constant-label=[^)]*\) = Cluster\(\)",
+        verbose,
+    )
     # The value is one short line; the type's own definition is in the footnote.
     diagram, _, footnote = terse.partition("\n  types :")
     assert max(len(line) for line in diagram.splitlines()) < 200

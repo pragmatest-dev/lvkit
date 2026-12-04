@@ -82,18 +82,18 @@ def test_a_control_whose_slot_holds_its_default_takes_the_default_of_its_type(
     assert "; default" not in views.terse
 
 
-def test_a_control_of_a_vi_saved_before_8_6_takes_no_default_from_the_default_data(
+def test_a_control_of_a_vi_saved_before_8_6_takes_its_default_from_its_own_offset(
     tmp_path: Path,
 ) -> None:
-    """Before LabVIEW 8.6 a control's ``tdOffset`` names its range or options
-    entry, so no value is taken from it; the same VI saved by 8.6 or later takes
-    one."""
+    """In a VI saved before LabVIEW 8.6 too, the ``tdOffset`` on the control itself
+    names its value (the one inside its ``ddo`` names the range), so the same
+    entry gives the same default in 8.5, 8.6 and 9.0."""
     slots = [("empty array", _EMPTY_ARRAY)]
     offset = "<tdOffset>0</tdOffset>"
     saved_8_5 = _control_vi(tmp_path / "v85", offset, slots, version=(8, 5))
     saved_8_6 = _control_vi(tmp_path / "v86", offset, slots, version=(8, 6))
     saved_9_0 = _control_vi(tmp_path / "v90", offset, slots, version=(9, 0))
-    assert "  indices: [I32]" in saved_8_5.describe.splitlines()
-    assert saved_8_5.json["connector_pane"]["terminals"][0]["default"] is None
-    assert '  indices: [I32] = "[]"' in saved_8_6.describe.splitlines()
+    assert '  indices: [I32] = "[]"' in saved_8_5.describe.splitlines()
+    assert saved_8_5.json["connector_pane"]["terminals"][0]["default"] == "[]"
+    assert saved_8_5.describe == saved_8_6.describe
     assert saved_8_6.describe == saved_9_0.describe

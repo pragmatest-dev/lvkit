@@ -130,18 +130,15 @@ class TerminalLine:
     # The unwired clause (``unwired`` or ``unwired ; default <value>``), for an
     # unwired input.
     unwired: str | None = None
-    inverted: bool = False
 
 
-def terminal_line_text(line: TerminalLine, annotation_sep: str) -> str:
-    """``in|out <terminal> : <type>[ = <source> | <unwired>][ ; inverted]``."""
+def terminal_line_text(line: TerminalLine) -> str:
+    """``in|out <terminal> : <type>[ = <source> | <unwired>]``."""
     text = f"{line.terminal.direction} {line.terminal.token} : {line.type_text}"
     if line.source is not None:
         text += f" = {line.source}"
     elif line.unwired is not None:
         text += f" {line.unwired}"
-    if line.inverted:
-        text += f"{annotation_sep}inverted"
     return text
 
 

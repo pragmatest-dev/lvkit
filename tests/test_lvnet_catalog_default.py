@@ -75,7 +75,7 @@ def test_a_value_that_is_not_of_the_inputs_type_is_reported_and_shown_bare(
     node = one_input_primitive(10, ARRAY_OF_STRINGS_TO_PATH, I32, out_type=BOOL)
     with caplog.at_level(logging.WARNING):
         views = _views(tmp_path, node)
-    assert "      in @1 : I32 unwired\n" in views.lvnet + "\n"
+    assert "      in @1 : I32 unwired ; default ?\n" in views.lvnet + "\n"
     assert "not a value of its type I32" in caplog.text
     _round_trips(views)
 
@@ -108,7 +108,7 @@ def test_an_unwired_delete_length_is_the_value_one(tmp_path: Path) -> None:
 def test_an_input_nothing_documents_is_the_bare_default(tmp_path: Path) -> None:
     views = _views(tmp_path, primitive(10, MULTIPLY, [(2, I32)], out_type=I32))
     assert "\n      in 'x'" in views.lvnet
-    assert views.lvnet.rstrip().splitlines()[-1].endswith(" unwired")
+    assert views.lvnet.rstrip().splitlines()[-1].endswith(" unwired ; default ?")
     _round_trips(views)
 
 
@@ -228,7 +228,7 @@ def test_a_project_vi_call_shows_the_default_its_uses_entry_shows(
         graph._term_to_node[terminal.id] = call.id  # noqa: SLF001
     text = render_lvnet(build_netlist_from_graph(graph, caller), verbose=True)
     assert "      in 'x' : I32 unwired ; default 7\n" in text + "\n"
-    assert "      in 'z' : I32 unwired\n" in text + "\n"
+    assert "      in 'z' : I32 unwired ; default ?\n" in text + "\n"
     assert "    in 'x' : I32 unwired ; default 7" in text
 
 
@@ -375,7 +375,7 @@ VILIB_CALL_DEFAULTS = [
             "in 'expected output size (4096)'@5 : U32 unwired ; default 4096",
             "in 'run minimized? (F)' : Boolean unwired",
             "in 'wait until completion? (T)' : Boolean unwired ; default True",
-            "in 'command line'@11 : String unwired",
+            "in 'command line'@11 : String unwired ; default ?",
         ],
         id="System Exec",
     ),

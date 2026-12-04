@@ -231,8 +231,8 @@ def test_control_char_string_constant_round_trips_on_one_physical_line() -> None
 
     const = NetlistConstant(
         uid="1",
-        name="StatusText",
-        occurrence=None,
+        label="StatusText",
+        label_visible=True,
         type="String",
         value=repr(control_char_value),
         lv_type=LVType(LVTypeKind.PRIMITIVE, underlying_type="String"),
@@ -241,11 +241,13 @@ def test_control_char_string_constant_round_trips_on_one_physical_line() -> None
 
     text = render_lvnet(module, verbose=True)
     const_lines = [
-        line for line in text.split("\n") if line.strip().startswith("constant ")
+        line for line in text.split("\n") if line.strip().startswith("constant#")
     ]
     # Phase 2: body items now nest under "block-diagram :" -- one level (2
     # spaces) deeper than the top level.
-    assert const_lines == [f"    constant StatusText_1 : String = {escaped}"]
+    assert const_lines == [
+        f'    constant#1 : String (label="StatusText", label-visible=True) = {escaped}'
+    ]
 
     assert_lossless(module, reconstruct_module(parse_lvnet(text)), "control char")
 
@@ -260,8 +262,6 @@ def test_an_error_constant_with_a_two_line_message_stays_on_one_line() -> None:
     }
     const = NetlistConstant(
         uid="1",
-        name="Failure",
-        occurrence=None,
         type="Error",
         value=value,
         lv_type=error_cluster_type(),

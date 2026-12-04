@@ -31,7 +31,7 @@ def test_a_case_declares_its_output_and_input_tunnels(tmp_path: Path) -> None:
     views = load(tmp_path, cases.case_xml())
     lines = views.diagram.splitlines()
     assert lines[:4] == [
-        "    case True (id 600) :",
+        "    case True (constant=#703) (id 600) :",
         "      in selector : Boolean",
         "      out out0 : I32",
         "      in in0 : I32",

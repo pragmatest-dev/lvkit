@@ -54,11 +54,11 @@ vi loadTestsFromTestCase.vi :
     subvi TestSuite.lvclass:TestSuite_Init.vi    ; ../TestSuite/TestSuite_Init.vi
   front-panel :
     pattern : 4815
-    in 'TestLoader in'@11 : Class{'TestLoader.lvclass'} required ; default ?
-    in 'TestCase'@10 : Class{'TestCase.lvclass'} required ; default ?
+    in 'TestLoader in'@11 : Class{'TestLoader.lvclass'} required
+    in 'TestCase'@10 : Class{'TestCase.lvclass'} required
     in 'error in (no error)'@8 : Error
-    out 'TestLoader out'@3 : Class{'TestLoader.lvclass'} ; default ?
-    out 'TestSuite'@2 : Class{'TestSuite.lvclass'} ; default ?
+    out 'TestLoader out'@3 : Class{'TestLoader.lvclass'}
+    out 'TestSuite'@2 : Class{'TestSuite.lvclass'}
     out 'error out'@0 : Error
   block-diagram :
     case front-panel::'error in (no error)' :
@@ -270,7 +270,7 @@ vi loadTestsFromTestCase.vi :
     class TestCase.lvclass                       ; ../TestCase/TestCase.lvclass
     subvi TestCase.lvclass:TestCase_Init.vi      ; ../TestCase/TestCase_Init.vi
       in 'TestCase in'@11 : Class{'TestCase.lvclass'}
-      in 'methodName ("runTest")'@10 : String
+      in 'methodName ("runTest")'@10 : String ; default "runTest"
       in 'GUID ("")'@7 : String
       in 'error in (no error)'@8 : Error
       out 'TestCase out'@3 : Class{'TestCase.lvclass'}
@@ -293,11 +293,11 @@ vi loadTestsFromTestCase.vi :
       out 'error out'@0 : Error
   front-panel :
     pattern : 4815
-    in 'TestLoader in'@11 : Class{'TestLoader.lvclass'} required ; default ?
-    in 'TestCase'@10 : Class{'TestCase.lvclass'} required ; default ?
+    in 'TestLoader in'@11 : Class{'TestLoader.lvclass'} required
+    in 'TestCase'@10 : Class{'TestCase.lvclass'} required
     in 'error in (no error)'@8 : Error
-    out 'TestLoader out'@3 : Class{'TestLoader.lvclass'} ; default ?
-    out 'TestSuite'@2 : Class{'TestSuite.lvclass'} ; default ?
+    out 'TestLoader out'@3 : Class{'TestLoader.lvclass'}
+    out 'TestSuite'@2 : Class{'TestSuite.lvclass'}
     out 'error out'@0 : Error"""
 
 

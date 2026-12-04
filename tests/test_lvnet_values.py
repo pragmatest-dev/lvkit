@@ -265,7 +265,8 @@ def _round_trips(views: Views) -> None:
 
 def test_a_single_constant_shows_its_fewest_digits(tmp_path: Path) -> None:
     views = _constants(tmp_path, (_SGL_ID, struct.pack(">f", 1234.56)))
-    assert views.diagram.splitlines()[2] == "      in 'x' : SGL = 1234.56"
+    line = "      in 'x' : SGL (constant=#701) = 1234.56"
+    assert views.diagram.splitlines()[2] == line
     _round_trips(views)
 
 
@@ -278,9 +279,9 @@ def test_the_special_numbers_are_value_words(tmp_path: Path) -> None:
     )
     lines = [line.strip() for line in views.diagram.splitlines()]
     assert [ln for ln in lines if ln.startswith("in ")] == [
-        "in 'x' : DBL = Inf",
-        "in 'x' : DBL = -Inf",
-        "in 'x' : DBL = NaN",
+        "in 'x' : DBL (constant=#701) = Inf",
+        "in 'x' : DBL (constant=#711) = -Inf",
+        "in 'x' : DBL (constant=#721) = NaN",
     ]
     _round_trips(views)
 
@@ -293,15 +294,16 @@ def test_a_double_keeps_its_point_and_writes_its_exponent_short(tmp_path: Path) 
     )
     lines = [line.strip() for line in views.diagram.splitlines()]
     assert [ln for ln in lines if ln.startswith("in ")] == [
-        "in 'x' : DBL = 42.0",
-        "in 'x' : DBL = 1e-5",
+        "in 'x' : DBL (constant=#701) = 42.0",
+        "in 'x' : DBL (constant=#711) = 1e-5",
     ]
     _round_trips(views)
 
 
 def test_an_integer_constant_is_unchanged(tmp_path: Path) -> None:
     views = _constants(tmp_path, (I32, (16448250).to_bytes(4, "big")))
-    assert views.diagram.splitlines()[2] == "      in 'x' : I32 = 16448250"
+    line = "      in 'x' : I32 (constant=#701) = 16448250"
+    assert views.diagram.splitlines()[2] == line
     _round_trips(views)
 
 
@@ -554,8 +556,6 @@ _COMPOSITES = [
 def _constant_module(lv_type: LVType, value: StructuredValue) -> NetlistModule:
     const = NetlistConstant(
         uid="1",
-        name="C",
-        occurrence=None,
         type="x",
         value=value,
         lv_type=lv_type,

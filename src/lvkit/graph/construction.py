@@ -764,6 +764,8 @@ class ConstructionMixin:
                 empty_variant=decoded.empty_variant,
                 structured_value=decoded.structured,
                 label=const.label,
+                label_text=const.label_text,
+                label_visible=const.label_visible,
                 display_format=const.display_format,
                 collapsed=const.collapsed,
                 default_matches_typedef=const.default_matches_typedef,

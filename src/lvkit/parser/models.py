@@ -101,7 +101,12 @@ class ParsedConstant:
     # The value as hex; None when the block diagram holds none (the VI keeps it in
     # its default data, which is not decoded).
     value: str | None
+    # The label LabVIEW shows with the constant: its text when it is shown, else None.
     label: str | None = None
+    # The label's text whether or not it is shown, and whether it is shown (the
+    # constant has no label part: no text, not shown).
+    label_text: str | None = None
+    label_visible: bool = False
     caption: str | None = None  # LabVIEW caption (partID 82), see extract_caption
     # Why ``value`` is None although the VI's default data was looked in: the part
     # of it that is not read (a tag, a type). None when it was not looked in.

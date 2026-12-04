@@ -146,10 +146,10 @@ def test_a_constant_is_a_constant_reference(tmp_path: Path) -> None:
     names = net_names(built)
     assert ref_node(ref, names.names_by_uid) is None
     assert ref_bare(ref, names) == "7"
-    assert "      in 'x' : I32 = 7" in views.lvnet
+    assert "      in 'x' : I32 (constant=#701) = 7" in views.lvnet
     back = _input_net(rebuilt, "10")
     assert isinstance(back, ConstantRef)
-    assert (back.constant_uid, back.value) == (None, "7")
+    assert (back.constant_uid, back.value) == ("701", "7")
 
 
 def test_a_front_panel_control_is_a_control_reference(tmp_path: Path) -> None:

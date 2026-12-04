@@ -315,17 +315,19 @@ class Vi:
         *,
         nested_type: int | None = None,
         label: str | None = None,
+        label_hidden: bool = False,
     ) -> int:
         """A diagram constant holding the saved value ``hex_value``.
         ``nested_type`` gives it a display object whose first control has that
         type, ahead of the constant's own type as in a saved cluster constant.
-        ``label`` gives it a visible label."""
+        ``label`` gives it a label, shown unless ``label_hidden``."""
         uid = self.next_uid(2)
         ddo = ""
         if label is not None:
             ddo = (
                 '<ddo class="stdNum"><partsList>'
-                '<SL__arrayElement class="label"><objFlags>0</objFlags>'
+                '<SL__arrayElement class="label">'
+                f"<objFlags>{8 if label_hidden else 0}</objFlags>"
                 f'<textRec><text>"{label}"</text></textRec></SL__arrayElement>'
                 "</partsList></ddo>"
             )
