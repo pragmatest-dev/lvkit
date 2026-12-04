@@ -1,5 +1,7 @@
 """A node's Terminal lines (spec §3): ``in|out <terminal> : <type> [= <source> |
-unwired]``, one terminal per line, in index order across both directions.
+unwired]``, one terminal per line, in index order across both directions, and a
+structure's, whose ``<terminal>`` is its bare terminal id (``in0``, ``selector``,
+§8).
 
 ``<terminal>`` is ``'<name>'``, ``@k`` or ``'<name>'@k``; a Bundle / Unbundle By
 Name element inside a nested cluster is named by its path, ``'Support'.'Action'@4``.
@@ -141,3 +143,11 @@ def terminal_line_text(line: TerminalLine, annotation_sep: str) -> str:
     if line.inverted:
         text += f"{annotation_sep}inverted"
     return text
+
+
+def structure_terminal_line_text(
+    direction: str, terminal_id: str, type_text: str
+) -> str:
+    """``in|out <terminal id> : <type>``: a structure's Terminal line, named by the
+    bare id of the terminal it declares (§8)."""
+    return f"{direction} {terminal_id} : {type_text}"

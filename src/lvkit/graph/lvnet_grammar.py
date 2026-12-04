@@ -46,15 +46,15 @@ _STRUCTURE_WORDS_PATTERN = "|".join(sorted(STRUCTURE_NET_WORDS))
 #   different grammar role from a construct header's trailing block-opener
 #   (``case <sel> :``, ``vi <name> :``, ``while-loop :``, ...), even though
 #   both happen to contain a colon.
-# - A COLUMN-ALIGNED line (``_render_term_group``'s ``: ``/its caller's
-#   ``= `` trailing text, and the padded output-drive line's own ``= ``)
-#   never routes through these fixed-width constants -- the leading space
-#   there comes from ``str.ljust`` padding, not from the literal itself, so
-#   gluing those call sites to the 3-char constants would either double a
-#   space or force a derivation for no real drift-safety gain (the parse
-#   side recovers the split by SEARCHING for the fixed-width token with
-#   ``str.find``, which already tolerates arbitrary extra padding either
-#   side of it). Left as documented one-off literals at their call sites.
+# - A COLUMN-ALIGNED line (the ``uses :`` entry's kind and qualified columns,
+#   the padded output-drive line's own ``= ``) never routes through these
+#   fixed-width constants -- the leading space there comes from ``str.ljust``
+#   padding, not from the literal itself, so gluing those call sites to the
+#   3-char constants would either double a space or force a derivation for no
+#   real drift-safety gain (the parse side recovers the split by SEARCHING for
+#   the fixed-width token with ``str.find``, which already tolerates arbitrary
+#   extra padding either side of it). Left as documented one-off literals at
+#   their call sites.
 # ------------------------------------------------------------------
 # The single indent unit -- ONE nesting level of every lvnet block. The whole
 # renderer nests by string-concatenating this (``indent + _LVNET_INDENT``); the
@@ -81,9 +81,6 @@ _LVNET_DEP_PATH_SEP = "; "
 # somewhere other than where its stored path points.
 _LVNET_DEP_MISSING = " (missing)"
 _LVNET_DEP_FOUND_OPEN = " (found "
-_LVNET_ENUM_OPEN = "enum{"  # §10 lossless enum/ring/cluster open tokens
-_LVNET_RING_OPEN = "ring{"
-_LVNET_CLUSTER_OPEN = "Cluster{"
 # The ``(<settings>)`` group of a node or structure header (§3): ``name=value``
 # items joined by ``, ``, no spaces around the ``=`` (the spaced `` = `` stays the
 # binding operator, §4).
@@ -163,16 +160,6 @@ _LVNET_FRONT_PANEL_WORD = "front-panel"
 _LVNET_PATTERN_KEYWORD = "pattern"
 _FRONT_PANEL_HEADER_LINE = f"{_LVNET_INDENT}{_LVNET_FRONT_PANEL_WORD} :"
 _BLOCK_DIAGRAM_HEADER_LINE = f"{_LVNET_INDENT}block-diagram :"
-
-# Column-alignment caps (lvnet §14: "density is a view concern"). A single
-# outlier terminal -- a named enum with ~300 members shown structurally
-# because it happens to be anonymous, or just a long field/type name --
-# must not drag every SIBLING line's column out to match it (the event-VI
-# regression this pass fixes: one 1267-char line of near-total whitespace).
-# Chosen so a normal name/type ("methodName (\"runTest\")", "TestCase.lvclass")
-# aligns exactly as before; only a genuine outlier overflows on its own.
-_LVNET_NAME_CAP = 32
-_LVNET_TYPE_CAP = 40
 
 # The OPTIONAL trailing ``(id <uid>)`` structure-identity annotation on a
 # scope header line (§8, verbose-only -- render_lvnet's own render-
@@ -321,8 +308,8 @@ _LVNET_DISABLE_KEYWORD: dict[DisableStructureKind, str] = {
 # than being guessed at. This is the ONE lvnet literal-value escape table;
 # ``lvnet_parse._LVNET_STRING_UNESCAPES`` is its exact reverse.
 
-# §14-style column-alignment caps for the ``uses :`` manifest (mirrors
-# ``_LVNET_NAME_CAP``/``_LVNET_TYPE_CAP`` above) -- a long qualified identity
+# Column-alignment caps for the ``uses :`` manifest (lvnet §14: density is a
+# view concern) -- a long qualified identity
 # (``Class.lvclass:VeryLongSubVIName.vi``) overflows on its own line instead
 # of stretching every sibling dependency line's column out to match it.
 _LVNET_DEP_KIND_CAP = 12

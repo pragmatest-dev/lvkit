@@ -30,13 +30,10 @@ from .lvnet_named_types import (
     named_identity,
     render_lvnet_named_types,
 )
+from .lvnet_scalar import lvnet_literal_token
 from .lvnet_type_write import definition_text, type_text
 from .netlist_models import DependencyKind, NetlistDependency
-from .render_lvnet import (
-    lvnet_literal_token,
-    lvnet_name_token,
-    render_lvnet_uses,
-)
+from .render_lvnet import lvnet_name_token, render_lvnet_uses
 from .typedef import (
     TypedefField,
     TypedefInfo,

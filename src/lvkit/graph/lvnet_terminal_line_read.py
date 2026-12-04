@@ -1,5 +1,6 @@
-"""Reading a node's Terminal lines (spec §3): the terminal token and each line's
-index and element flag. The inverse of ``lvnet_terminal_line``."""
+"""Reading Terminal lines (spec §3, §8): a node's terminal token and each line's
+index and element flag, and a structure's bare terminal id. The inverse of
+``lvnet_terminal_line``."""
 
 from __future__ import annotations
 
@@ -61,6 +62,18 @@ def read_terminal_token(text: str, start: int = 0) -> tuple[TerminalToken, int]:
         ),
         i,
     )
+
+
+def read_structure_terminal_id(text: str) -> tuple[str, int]:
+    """``(the terminal id, the index after it)`` of the structure terminal id at
+    the start of ``text``: the bare id (``in0``, ``selector``, ``shift0-back2``) up
+    to the space before `` : ``."""
+    end = text.find(" ")
+    if end == -1:
+        end = len(text)
+    if end == 0:
+        raise LvnetParseError(f"expected a structure terminal id at {text!r}")
+    return text[:end], end
 
 
 @dataclass(frozen=True)

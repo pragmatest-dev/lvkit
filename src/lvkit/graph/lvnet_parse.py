@@ -107,7 +107,7 @@ from .lvnet_settings import (
     settings_absent,
     settings_after_value,
 )
-from .lvnet_terminal_line_read import read_terminal_token
+from .lvnet_terminal_line_read import read_structure_terminal_id, read_terminal_token
 from .netlist import (
     DependencyKind,
 )
@@ -741,27 +741,19 @@ def _parse_terminal_line(
     name: str | None
     path: tuple[str, ...] = ()
     index: int | None = None
-    if node:
-        try:
+    try:
+        if node:
             token, end = read_terminal_token(rest)
-        except LvnetParseError as error:
-            raise LvnetParseError(f"line {line_no}: {error}: {line!r}") from error
-        name, path, index = token.name, token.path, token.index
-        if not rest[end:].startswith(_LVNET_TYPE_SEP):
-            raise LvnetParseError(
-                f"line {line_no}: missing ' : <Type>' clause (§3): {line!r}"
-            )
-        tail = rest[end + len(_LVNET_TYPE_SEP) :]
-    else:
-        sep_idx = find_top_level(rest, _LVNET_TYPE_SEP)
-        if sep_idx == -1:
-            raise LvnetParseError(
-                f"line {line_no}: missing ' : <Type>' clause (§3): {line!r}"
-            )
-        name = _unquote_name_token(rest[:sep_idx])
-        tail = rest[sep_idx + len(_LVNET_TYPE_SEP) :]
-        if not name:
-            raise LvnetParseError(f"line {line_no}: empty terminal name: {line!r}")
+            name, path, index = token.name, token.path, token.index
+        else:
+            name, end = read_structure_terminal_id(rest)
+    except LvnetParseError as error:
+        raise LvnetParseError(f"line {line_no}: {error}: {line!r}") from error
+    if not rest[end:].startswith(_LVNET_TYPE_SEP):
+        raise LvnetParseError(
+            f"line {line_no}: missing ' : <Type>' clause (§3): {line!r}"
+        )
+    tail = rest[end + len(_LVNET_TYPE_SEP) :]
     type_str, driver, default, inverted = _split_node_terminal_tail(tail, line_no, line)
     return ParsedTerminalLine(
         name=name,
@@ -791,7 +783,7 @@ def _parse_terminal_block(cursor: _Cursor, indent: int) -> list[ParsedTerminalLi
 def _parse_tunnel_declarations(
     cursor: _Cursor, indent: int
 ) -> tuple[ParsedTerminalLine, ...]:
-    """The ``in   in0 : <Type>`` / ``out  out1 : <Type>`` lines a structure
+    """The ``in in0 : <Type>`` / ``out out1 : <Type>`` lines a structure
     declares its tunnels with (§8), ahead of everything else in its block."""
     declared: list[ParsedTerminalLine] = []
     while True:

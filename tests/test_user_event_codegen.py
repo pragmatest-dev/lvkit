@@ -592,10 +592,10 @@ vi Stopper.vi :
       out 'user event out'@8 : UserEventRefnum{Boolean}
       out 'error out'@11 : Error
     while-loop (stop=if-true) :
-      in   in1 : Error
+      in in1 : Error
       loop_147::in1 = 'Generate User Event'#141::'error out'@11
       event-structure :
-        out  out0 : Boolean
+        out out0 : Boolean
         event_158::dynamic = 'Reg Events'#128::'event registration refnum'
         frame "[0] Timeout" :
           function 'Event Data Node'#175 :

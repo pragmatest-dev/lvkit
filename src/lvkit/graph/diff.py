@@ -32,6 +32,7 @@ from .diff_frames import (
     uid_sort,
 )
 from .diff_settings import holders_by_uid, settings_change_text
+from .lvnet_scalar import lvnet_literal_token
 from .models import (
     CURATED_KIND_FLAGS,
     CURATED_PROPERTY_FLAGS,
@@ -67,7 +68,6 @@ from .op_walk import (
     _terminal_display_name,
 )
 from .operations import frame_key, frame_position
-from .render_lvnet import lvnet_literal_token
 from .tunnel_names import (
     carried_name,
     condition_name,

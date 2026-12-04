@@ -51,7 +51,6 @@ from .lvnet_grammar import (
     _LVNET_INDENT,
     _LVNET_INPLACE_SCOPE_KEYWORD,
     _LVNET_INSTANCE_KEYWORDS,
-    _LVNET_NAME_CAP,
     _LVNET_PATTERN_KEYWORD,
     _LVNET_READ_KEYWORD,
     _LVNET_REFERENCE_KEYWORD,
@@ -62,7 +61,6 @@ from .lvnet_grammar import (
     _LVNET_SCRIPT_KINDS,
     _LVNET_STRUCTURE_NET_TEXT_RE,
     _LVNET_TERMINAL_SEP,
-    _LVNET_TYPE_CAP,
     _LVNET_TYPE_SEP,
     _LVNET_UNREADABLE_MARK,
     _LVNET_UNWIRED_KEYWORD,
@@ -89,6 +87,7 @@ from .lvnet_terminal_line import (
     PlannedTerminal,
     TerminalLine,
     plan_terminals,
+    structure_terminal_line_text,
     terminal_line_text,
     terminal_token,
 )
@@ -147,87 +146,17 @@ from .type_default_value import holds_default_value
 # ============================================================
 
 
-@dataclass(frozen=True)
-class _TermLine:
-    """One terminal-line's pre-render facts, for ``_render_term_group``'s
-    shared column-alignment pass -- direction/name/type are always present
-    (lvnet §3: never dropped, wired or not); ``trailing`` is the already-
-    rendered ``"= <driver>"``/``"default <value>"`` text for an INPUT line,
-    or ``None`` for an OUTPUT line (never a driver -- §3: "with NO driver").
-    """
-
-    direction: str  # "in " or "out" -- already the 3-char padded keyword
-    name: str
-    type: str
-    trailing: str | None
-
-
 def _lvnet_capped_pad(text: str, width: int, cap: int) -> str:
     """Left-justify ``text`` to ``width`` -- UNLESS it exceeds ``cap``, in
     which case it renders as-is plus exactly ONE trailing space (never
     zero -- the guard against a column's next part touching it) instead of
     stretching to ``width``. ``width`` itself is computed by the caller
-    from only the entries that fit under the cap (see
-    ``_render_term_group``), so an overflowing entry never influences its
-    siblings' alignment either.
+    from only the entries that fit under the cap, so an overflowing entry never
+    influences its siblings' alignment either.
     """
     if len(text) > cap:
         return text + " "
     return text.ljust(width)
-
-
-def _render_term_group(entries: list[_TermLine], indent: str) -> list[str]:
-    """Render one column-aligned GROUP of terminal lines -- a VI's own
-    boundary block, or one node's own in/out lines -- matching §16's golden
-    whitespace: ``<indent><in |out>  <name (padded)>: <type (padded)><trailing>``.
-
-    Column widths are computed PER GROUP (never globally across the whole
-    VI -- confirmed empirically: ``loadTestsFromTestCase.vi``'s own boundary
-    block aligns to width 20, while each subVI CALL's own terminal block
-    aligns to its own, narrower width) -- AND, since this pass, only over
-    the entries whose name/type fits under ``_LVNET_NAME_CAP``/
-    ``_LVNET_TYPE_CAP`` (§14): ``max(length) + 1`` of just those, never the
-    group's true global max. An entry over its cap doesn't stretch the
-    column at all -- it renders via ``_lvnet_capped_pad``, which gives it
-    exactly one space before the next column instead of the padded amount.
-    The ``+1`` on an in-cap width keeps at least one space before the next
-    column even when a name/type fills the whole (capped) field; confirmed
-    against 3 of the golden's 4 aligned blocks (the fourth --
-    ``TestSuite_Init.vi``'s ``out  TestSuite out: TestSuite.lvclass`` line,
-    with ZERO gap before ``:`` -- is 1 space short of this same rule; likely
-    a hand-transcription slip in the md's hand-written example, not a
-    distinct rule, since that VI has no other line whose name reaches the
-    group's own max length to cross-check against; see this module's Phase
-    A investigation notes in the implementation report).
-    """
-    if not entries:
-        return []
-    # A terminal NAME carrying a grammar delimiter (a control literally named
-    # ``Image Parameters : Image Type`` -- a real corpus case) is quoted +
-    # escaped, exactly like an enum member / cluster field, so the
-    # ``<name> : <type>`` split can't be fooled by a ``:`` inside the name.
-    # Alignment uses the SAME display form (widths from the quoted name), so
-    # render and reconstruct-render stay byte-identical. An ordinary name has
-    # no unsafe char and renders bare, unchanged.
-    display = [(e, lvnet_name_token(e.name)) for e in entries]
-    under_cap_names = [len(n) for _e, n in display if len(n) <= _LVNET_NAME_CAP]
-    name_width = (max(under_cap_names) if under_cap_names else 0) + 1
-    needs_type_pad = any(e.trailing is not None for e in entries)
-    type_width = 0
-    if needs_type_pad:
-        under_cap_types = [
-            len(e.type) for e in entries if len(e.type) <= _LVNET_TYPE_CAP
-        ]
-        type_width = (max(under_cap_types) if under_cap_types else 0) + 1
-    lines: list[str] = []
-    for e, name in display:
-        name_part = _lvnet_capped_pad(name, name_width, _LVNET_NAME_CAP)
-        if e.trailing is not None:
-            type_part = _lvnet_capped_pad(e.type, type_width, _LVNET_TYPE_CAP)
-            lines.append(f"{indent}{e.direction}  {name_part}: {type_part}{e.trailing}")
-        else:
-            lines.append(f"{indent}{e.direction}  {name_part}: {e.type}")
-    return lines
 
 
 def lvnet_unwired_trailing(dv: DefaultValue) -> str:
@@ -985,16 +914,11 @@ def _tunnel_type_clause(tunnel_type: TunnelType) -> str:
 def _render_tunnel_declarations(
     scope: NetlistScope, indent: str, lines: list[str]
 ) -> None:
-    entries = [
-        _TermLine(
-            "in " if direction == "in" else "out",
-            name,
-            _tunnel_type_label(tt),
-            None,
+    for direction, name, tunnel_type in structure_tunnel_declarations(scope):
+        text = structure_terminal_line_text(
+            direction, name, _tunnel_type_label(tunnel_type)
         )
-        for direction, name, tt in structure_tunnel_declarations(scope)
-    ]
-    lines.extend(_render_term_group(entries, indent))
+        lines.append(f"{indent}{text}")
 
 
 def _render_structure_input_lines(

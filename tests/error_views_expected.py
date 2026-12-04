@@ -373,7 +373,7 @@ Step B.vi(x, error in) -> r, error out""",
       out 'r' : I32
       out 'error out' : Error
     case 'Step A.vi'#120::'error out' (id 121) :
-      out  out0 : I32
+      out out0 : I32
       frame "No Error" :
         case_121::out0 = 1
       frame "Error 7" :
@@ -398,7 +398,7 @@ Step B.vi(x, error in) -> r, error out""",
       out 'r' : I32
       out 'error out' : Error
     case 'Step A.vi'#120::'error out' :
-      out  out0 : I32
+      out out0 : I32
       frame "No Error" :
         case_121::out0 = 1
       frame "Error 7" :
@@ -449,7 +449,7 @@ Case Structure (3 frames)
     out 'error out'@3 : Error
   block-diagram :
     case front-panel::'error in' (id 112) :
-      out  out0 : I32
+      out out0 : I32
       frame "No Error" :
         function 'Increment'#133 :
           out 'x+1' : I32
@@ -468,7 +468,7 @@ Case Structure (3 frames)
     out 'error out'@3 : Error
   block-diagram :
     case front-panel::'error in' :
-      out  out0 : I32
+      out out0 : I32
       frame "No Error" :
         function 'Increment'#133 :
           out 'x+1' : I32
@@ -1345,7 +1345,7 @@ Simple Error Handler.vi""",
       in 'input cluster' : Error = front-panel::'error in'
       out 'status'@1 : Boolean
     case 'Bundle/Unbundle By Name'#106::'status'@1 (id 111) :
-      out  out0 : I32
+      out out0 : I32
       frame "False" :
         case_111::out0 = 1
       frame "True" :
@@ -1361,7 +1361,7 @@ Simple Error Handler.vi""",
       in 'input cluster' : Error = front-panel::'error in'
       out 'status'@1 : Boolean
     case 'Bundle/Unbundle By Name'#106::'status'@1 :
-      out  out0 : I32
+      out out0 : I32
       frame "False" :
         case_111::out0 = 1
       frame "True" :

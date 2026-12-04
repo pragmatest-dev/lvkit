@@ -31,6 +31,7 @@ from ..parser.node_types import get_display_name
 from ..path_value import is_path_text
 from ..vi_files import strip_vi_extension
 from .interface_order import is_required
+from .lvnet_scalar import lvnet_literal_token
 from .models import (
     AnyGraphNode,
     CaseStructureNode,
@@ -74,7 +75,6 @@ from .op_walk import (
 from .operations import frame_key
 from .queries import collect_class_context
 from .reference_target import is_reference_constant, reference_phrase, reference_target
-from .render_lvnet import lvnet_literal_token
 from .tunnel_names import (
     carried_name,
     condition_name,

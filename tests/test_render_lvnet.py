@@ -62,9 +62,9 @@ vi loadTestsFromTestCase.vi :
     out 'error out'@0 : Error
   block-diagram :
     case front-panel::'error in (no error)' :
-      out  out0 : Error
-      out  out1 : Class{'TestLoader.lvclass'}
-      out  out2 : Class{'TestSuite.lvclass'}
+      out out0 : Error
+      out out1 : Class{'TestLoader.lvclass'}
+      out out2 : Class{'TestSuite.lvclass'}
       frame "No Error" :
         subvi 'listAllTestMethods.vi'#359 : 'TestCase.lvclass:listAllTestMethods.vi' :
           out 'error out' : Error
