@@ -133,8 +133,8 @@ def structure_terminal(text: str) -> StructureTerminal:
     if m is None or parsed is None:
         raise LvnetReconstructError(
             f"{text!r} is not a structure's net: expected <structure>_<uid>"
-            f"{_LVNET_TERMINAL_SEP}<out<K> | shift<K> | i | local<K> | get<K> | "
-            f"put<K> | in<K> | timeout | dynamic>"
+            f"{_LVNET_TERMINAL_SEP}<out<K> | shift<K> | i | local<K> | "
+            f"in<K> | timeout | dynamic>"
         )
     kind, ordinal, back = parsed
     return StructureTerminal(m["uid"], kind, ordinal, back=back)

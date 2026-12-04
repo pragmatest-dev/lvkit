@@ -105,7 +105,6 @@ from .netlist_models import (
     FeedbackRef,
     ForLoopSettings,
     HandleText,
-    InPlaceBorderDrive,
     MuMerge,
     NetlistConstant,
     NetlistControlRead,
@@ -425,8 +424,9 @@ def _lvnet_component(
     A ``function``, a Formula or Expression Node (whose text is a setting) and a
     Property or Invoke Node (whose class and method are settings) have none.
     """
-    if instance.kind in _LVNET_SETTINGS_ONLY_KINDS or instance.kind == (
-        NetlistInstanceKind.FUNCTION
+    if instance.kind in _LVNET_SETTINGS_ONLY_KINDS or instance.kind in (
+        NetlistInstanceKind.FUNCTION,
+        NetlistInstanceKind.BORDER_NODE,
     ):
         return None
     if instance.kind == NetlistInstanceKind.SUBVI:
@@ -786,25 +786,17 @@ def _render_lvnet_inplace_scope(
     verbose: bool,
 ) -> None:
     """``in-place-element#<uid> :`` (§8): a single implicit body (like a loop). The
-    block opens with the border terminals (``out get<k>``: what a border node
-    supplies to the body; ``in put<k>``: what the body writes into one;
-    ``tunnel out<k>``: a port the structure's result leaves by), then the body. Each
-    ``put<k>`` is wired by ``<handle>::put<k> = <source>`` at the end of the body,
-    the way a loop wires its ``condition``."""
+    block opens with the structure's ``tunnel out<k>`` terminals (the ports its
+    result leaves by), then the body, whose border nodes are ``border-node``
+    nodes (§7), then the value the body drives onto each port."""
     lines.append(_scope_header(scope, indent, handles))
     body_indent = indent + _LVNET_INDENT
     _render_terminal_lines(scope, body_indent, lines, handles)
     _render_lvnet_items(
         scope.frames[0].body, body_indent, lines, handles, verbose=verbose
     )
-    source_text = lvnet_source_text(handles)
-    for drive in scope.outputs:
-        if isinstance(drive, InPlaceBorderDrive):
-            site = terminal_type(scope.terminals, drive.net)
-            lines.append(
-                f"{body_indent}"
-                f"{drive_line(source_text(drive.net), source_text(drive.value, site))}"
-            )
+    for net, source in frame_drives(scope, 0, lvnet_source_text(handles)):
+        lines.append(f"{body_indent}{drive_line(net, source)}")
 
 
 def _render_lvnet_scope(

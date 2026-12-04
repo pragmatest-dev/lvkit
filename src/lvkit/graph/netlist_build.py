@@ -31,7 +31,6 @@ from typing import TYPE_CHECKING
 from lvkit.vi_files import is_vi_file
 
 from ..models import (
-    MAP_ACCESS_NODE_TYPE,
     CaseFrame,
     DisableStructureKind,
     EventFrame,
@@ -45,6 +44,7 @@ from ..models import (
     _is_error_cluster,
 )
 from ..parser.constants import (
+    NODE_CLASS_EVENT_DATA_NODE,
     NODE_CLASS_EXPRESSION,
     TUNNEL_CLASS_CASE_SEL,
     TUNNEL_CLASS_EVENT_DYNAMIC,
@@ -52,7 +52,15 @@ from ..parser.constants import (
 )
 from ..parser.node_types import get_display_name
 from .border_kind import BorderKind
-from .core import _OPERATION_KINDS, _graph_node_to_op_kind, _node_order_key, uid_of
+from .border_nodes import (
+    border_node_name,
+    border_output_leaves,
+    border_side,
+    border_terminal_of_port,
+    is_border_node,
+    structure_port_of,
+)
+from .core import _OPERATION_KINDS, _graph_node_to_op_kind, uid_of
 from .dependency_path import dependency_path
 from .interface_order import WiringRequirement, requirement_state
 from .lvnet_binding import needs_constant_line
@@ -81,6 +89,7 @@ from .models import (
     PrimitiveNode as GraphPrimitiveNode,
 )
 from .netlist_border_terminals import (
+    build_in_place_output_drives,
     build_in_place_terminals,
     build_sequence_local_terminals,
 )
@@ -95,6 +104,7 @@ from .netlist_loop_terminals import (
     build_shift_register_terminals,
 )
 from .netlist_models import (
+    BorderNodeSettings,
     BoundaryOutput,
     CaseSettings,
     CompoundMode,
@@ -111,7 +121,6 @@ from .netlist_models import (
     FunctionSettings,
     GammaCase,
     GammaMerge,
-    InPlaceBorderDrive,
     LoopCondition,
     MuMerge,
     NetlistBoundaryInput,
@@ -139,6 +148,7 @@ from .netlist_models import (
     SequenceLocalUnreadable,
     SharedVariableSettings,
     StructureTerminal,
+    UidText,
     UnknownDefault,
     UnresolvedRef,
     WhileLoopSettings,
@@ -154,6 +164,7 @@ from .netlist_structure_io import (
     build_selector_terminal,
     build_tunnel_terminals,
     frame_output_tunnel_outers,
+    inner_faces,
     input_tunnel_outers,
     output_tunnel_outers,
 )
@@ -402,7 +413,10 @@ def _display_name_gn(node: AnyGraphNode) -> str:
     (verified empirically -- swapping in ``display_name`` here changes
     ``test_render_lvnet.py``'s golden SubVI lines from
     ``listAllTestMethods_359`` to ``TestCase.lvclass:listAllTestMethods_359``).
+    A border node is named by NI's name for its pair.
     """
+    if isinstance(node, GraphPrimitiveNode) and is_border_node(node):
+        return border_node_name(node)
     node_word = get_display_name(node.node_type) if node.node_type else None
     return node.name or node_word or "Node"
 
@@ -663,69 +677,6 @@ def _is_inplace_output_gn(node: AnyGraphNode, term: Terminal) -> bool:
     return any(o.id == term.id for o in _inplace_output_outers_gn(node))
 
 
-def _ipes_border_nodes_gn(
-    graph: InMemoryVIGraph, node: InPlaceNode
-) -> list[AnyGraphNode]:
-    """The border nodes of an In Place Element structure (an Unbundle/Bundle
-    Elements pair, or an Array Index/Replace pair), ordered by border pair
-    (the pairing id shared by the two halves) and then by node uid."""
-    borders = [
-        child
-        for uid in node.children
-        if (child := graph.get_graph_node(uid)) is not None
-        and _is_ipes_border_node_gn(graph, child)
-    ]
-    return sorted(
-        borders,
-        key=lambda n: (
-            _node_order_key(graph.get_poser_uid(n.id) or ""),
-            _node_order_key(n.id),
-        ),
-    )
-
-
-def _ipes_border_terminals_gn(
-    graph: InMemoryVIGraph, node: InPlaceNode, direction: str
-) -> list[Terminal]:
-    """Every terminal of an In Place Element structure's border nodes in
-    ``direction`` -- ``"output"`` for the values the border nodes supply to
-    the body, ``"input"`` for the values the body feeds back into them --
-    ordered by border pair, then node, then terminal index. The position in
-    this list is the ``k`` of the ``IN_PLACE_GET`` / ``IN_PLACE_PUT`` nets, so
-    a net depends only on the
-    structure's border layout, never on which terminals are wired."""
-    terminals: list[Terminal] = []
-    for border in _ipes_border_nodes_gn(graph, node):
-        terminals.extend(
-            sorted(
-                (t for t in border.terminals if t.direction == direction),
-                key=lambda t: t.index,
-            )
-        )
-    return terminals
-
-
-def _inplace_border_read_net_gn(
-    graph: InMemoryVIGraph, node_id: str, terminal_id: str
-) -> StructureTerminal | None:
-    """The ``IN_PLACE_GET`` net when ``terminal_id`` is an output of a border
-    node (an Unbundle Elements element, an Array Index element), else
-    ``None`` -- the structure-scoped net a reader inside the body resolves to."""
-    border = graph.get_graph_node(node_id)
-    if border is None or border.parent is None:
-        return None
-    if not _is_ipes_border_node_gn(graph, border):
-        return None
-    ipes = graph.get_graph_node(border.parent)
-    if not isinstance(ipes, InPlaceNode):
-        return None
-    outputs = _ipes_border_terminals_gn(graph, ipes, "output")
-    k = next((i for i, t in enumerate(outputs) if t.id == terminal_id), None)
-    if k is None:
-        return None
-    return StructureTerminal(uid_of(ipes.id), BorderKind.IN_PLACE_GET, k)
-
-
 def _is_feedback_output_read_gn(
     graph: InMemoryVIGraph, node: AnyGraphNode, term: Terminal
 ) -> bool:
@@ -736,33 +687,6 @@ def _is_feedback_output_read_gn(
         return False
     info = graph.get_feedback_info(node.id)
     return info is not None and info[0]
-
-
-def _is_ipes_border_node_gn(graph: InMemoryVIGraph, node: AnyGraphNode) -> bool:
-    """True when ``node`` is an In-Place-Element-Structure DECOMPOSE or
-    RECOMPOSE border node (``graph.get_poser_uid`` set, and its own
-    terminals carry list fields in only ONE direction; a poser_uid'd node
-    with list terminals in BOTH directions, or none, is "regular", i.e.
-    NOT a border node here).
-
-    These border nodes sit on the structure's boundary, not its body, so a
-    wire sourced there falls all the way through ``_resolve_source_gn`` to the
-    raw ``uid.index`` structural fallback. Checked directly off the node's
-    own terminals (no sibling/IPES context needed -- the classification is
-    per-node)."""
-    if not isinstance(node, GraphPrimitiveNode):
-        return False
-    if not graph.get_poser_uid(node.id):
-        return False
-    if node.node_type == MAP_ACCESS_NODE_TYPE:
-        return True
-    has_list_out = any(
-        t.nmux_role == "list" and t.direction == "output" for t in node.terminals
-    )
-    has_list_in = any(
-        t.nmux_role == "list" and t.direction == "input" for t in node.terminals
-    )
-    return (has_list_out and not has_list_in) or (has_list_in and not has_list_out)
 
 
 # The graph-native netlist builder's OWN "real node" gate -- ``_OPERATION_
@@ -791,10 +715,7 @@ def _owning_node_gn(
     ``local_variable``; excludes constants/labels), explicitly excluding the
     VI's OWN definition node (``node_id == vi_name``: that node's own
     terminals are the VI's boundary controls -- ``ctx.inputs`` is the
-    separate boundary-control check the caller falls through to), and
-    excluding an IPES decompose/recompose border node (see
-    ``_is_ipes_border_node_gn``; its outputs resolve through
-    ``_inplace_border_read_net_gn``).
+    separate boundary-control check the caller falls through to).
     """
     if node_id == vi_name:
         return None
@@ -802,8 +723,6 @@ def _owning_node_gn(
     if node is None:
         return None
     if _graph_node_to_op_kind(node) not in _GRAPH_NETLIST_NODE_KINDS:
-        return None
-    if _is_ipes_border_node_gn(graph, node):
         return None
     return node
 
@@ -832,15 +751,14 @@ class TracedSource:
     structure tunnels. ``wire_end`` is the last wire end reached. At most one
     of the following says what it is: ``border`` (``owner`` is the structure
     or Feedback Node supplying the value, ``term`` its terminal), ``owner`` /
-    ``term`` alone (a node's own terminal), ``element_net`` (an In Place
-    Element border node), ``boundary`` (a VI front-panel input). With none of
+    ``term`` alone (a node's own terminal), ``boundary`` (a VI front-panel input).
+    With none of
     them set the source is a constant, or a node the graph does not model."""
 
     wire_end: WireEnd
     owner: AnyGraphNode | None = None
     term: Terminal | None = None
     border: StructureBorder | None = None
-    element_net: StructureTerminal | None = None
     boundary: Terminal | None = None
 
 
@@ -995,15 +913,15 @@ def trace_source_gn(
             border = _border_of_gn(graph, owner, term, stop_at_tunnels=stop_at_tunnels)
             if border is not None:
                 return TracedSource(src, owner=owner, term=term, border=border)
+            if isinstance(owner, InPlaceNode):
+                face = border_terminal_of_port(graph, owner, term)
+                if face is not None:
+                    return TracedSource(src, owner=face[0], term=face[1])
             paired = _paired_tunnel_id_gn(term)
             if paired is not None and paired not in seen:
                 tid = paired
                 continue
             return TracedSource(src, owner=owner, term=term)
-
-        element_net = _inplace_border_read_net_gn(graph, src.node_id, src.terminal_id)
-        if element_net is not None:
-            return TracedSource(src, element_net=element_net)
 
         for t in (*ctx.inputs, *ctx.off_pane_inputs):
             if t.id == src.terminal_id:
@@ -1044,9 +962,6 @@ def _resolve_net_gn(
         if traced.border is not None:
             return _border_terminal_gn(traced.border, traced.owner, traced.term)
         return _term_ref(uid_of(traced.owner.id), traced.term)
-
-    if traced.element_net is not None:
-        return traced.element_net
 
     if traced.boundary is not None:
         # An unnamed control reads under the name its front-panel row gives it.
@@ -1209,11 +1124,17 @@ _NETLIST_INSTANCE_KIND_BY_NODE_TYPE: dict[type, NetlistInstanceKind] = {
 
 
 def _instance_settings_gn(
-    node: AnyGraphNode, *, is_property: bool, is_invoke: bool
-) -> FunctionSettings | SharedVariableSettings | None:
+    graph: InMemoryVIGraph, node: AnyGraphNode, *, is_property: bool, is_invoke: bool
+) -> FunctionSettings | SharedVariableSettings | BorderNodeSettings | None:
     """The settings of a Compound Arithmetic node (its mode, ``None`` when the
-    file's mode is not one lvkit reads) or a Shared Variable node (its network
-    path); ``None`` for every other node."""
+    file's mode is not one lvkit reads), a Shared Variable node (its network
+    path) or a border node (its half and pair); ``None`` for every other node."""
+    if isinstance(node, GraphPrimitiveNode) and is_border_node(node):
+        pair = graph.get_poser_uid(node.id)
+        return BorderNodeSettings(
+            side=border_side(node, graph.get_graph_node(node.parent or "")),
+            pair=None if pair is None else UidText(pair),
+        )
     if isinstance(node, SharedVariableNode):
         return SharedVariableSettings(
             path=node.library.network_path if node.library is not None else None
@@ -1227,7 +1148,11 @@ def _instance_settings_gn(
 
 
 def _instance_kind_gn(
-    node: AnyGraphNode, *, is_property: bool, is_invoke: bool
+    graph: InMemoryVIGraph,
+    node: AnyGraphNode,
+    *,
+    is_property: bool,
+    is_invoke: bool,
 ) -> NetlistInstanceKind:
     """The §7 node-kind keyword for ``node`` (see ``NetlistInstanceKind``) --
     off the ``GraphNode`` SUBCLASS (and the property/invoke discriminators
@@ -1242,6 +1167,15 @@ def _instance_kind_gn(
         return NetlistInstanceKind.PROPERTY_NODE
     if is_invoke:
         return NetlistInstanceKind.INVOKE_NODE
+    if is_border_node(node):
+        return NetlistInstanceKind.BORDER_NODE
+    if node.node_type == NODE_CLASS_EVENT_DATA_NODE:
+        structure = graph.get_graph_node(node.parent or "")
+        if isinstance(structure, EventStructureNode) and (
+            node.id in structure.filter_node_uids
+        ):
+            return NetlistInstanceKind.EVENT_FILTER_NODE
+        return NetlistInstanceKind.EVENT_DATA_NODE
     if isinstance(node, FormulaNode) and node.node_type == NODE_CLASS_EXPRESSION:
         return NetlistInstanceKind.EXPRESSION_NODE
     for node_type, kind in _NETLIST_INSTANCE_KIND_BY_NODE_TYPE.items():
@@ -1280,7 +1214,11 @@ def _build_instance_gn(
         NetlistTerminalBinding(
             name=_terminal_display_name(t) or None,
             type=t.type_descriptor() or "?",
-            net=(net := _input_ref_gn(graph, ctx, vi_name, build_ctx, t)),
+            net=(
+                net := _border_aware_input_ref_gn(
+                    graph, ctx, vi_name, build_ctx, node, t
+                )
+            ),
             default=(
                 None
                 if net is not None or t.hidden
@@ -1304,7 +1242,8 @@ def _build_instance_gn(
             net=_term_ref(uid, t),
             type=t.type_descriptor() or "?",
             lv_type=t.lv_type,
-            read=bool(graph.outgoing_edges(t.id)),
+            read=bool(graph.outgoing_edges(t.id))
+            or border_output_leaves(graph, node, t),
             hidden=t.hidden,
         )
         for t in terminals
@@ -1316,7 +1255,9 @@ def _build_instance_gn(
         and not is_property
         and bool(node.method_name)
     )
-    settings = _instance_settings_gn(node, is_property=is_property, is_invoke=is_invoke)
+    settings = _instance_settings_gn(
+        graph, node, is_property=is_property, is_invoke=is_invoke
+    )
     object_name: str | None = None
     method_name: str | None = None
     properties: list[NetlistPropertyAccess] = []
@@ -1338,7 +1279,11 @@ def _build_instance_gn(
         if isinstance(node, VINode)
         else getattr(node, "qualified_name", None)
     ) or node.name
-    kind = _instance_kind_gn(node, is_property=is_property, is_invoke=is_invoke)
+    kind = _instance_kind_gn(
+        graph, node, is_property=is_property, is_invoke=is_invoke
+    )
+    if kind == NetlistInstanceKind.BORDER_NODE:
+        qualified_name = name
     return NetlistInstance(
         uid=uid,
         name=name,
@@ -1386,6 +1331,23 @@ def _build_instance_gn(
             graph.polymorphic_qualified_name(node) if isinstance(node, VINode) else None
         ),
     )
+
+
+def _border_aware_input_ref_gn(
+    graph: InMemoryVIGraph,
+    ctx: VIContext,
+    vi_name: str,
+    build_ctx: _GraphBuildCtx,
+    node: AnyGraphNode,
+    terminal: Terminal,
+) -> NetRef | None:
+    """The net driving an input terminal. A border node's input with no wire of its
+    own is fed by what feeds the structure's port that carries the same data."""
+    net = _input_ref_gn(graph, ctx, vi_name, build_ctx, terminal)
+    if net is not None or not is_border_node(node):
+        return net
+    port = structure_port_of(graph.get_graph_node(node.parent or ""), terminal)
+    return None if port is None else _input_ref_gn(graph, ctx, vi_name, build_ctx, port)
 
 
 def _reference_gn(
@@ -1549,20 +1511,6 @@ def _frame_nodes_gn(
     return _resolve_op_nodes_gn(graph, sorted_uids)
 
 
-def _ipes_regular_nodes_gn(
-    graph: InMemoryVIGraph, vi_name: str, node: AnyGraphNode
-) -> list[AnyGraphNode]:
-    """The "regular" (non decompose/recompose) children of an In-Place-
-    Element Structure (``_walk_flat_gn``/``_build_items_gn`` only ever
-    recurse into THIS subset; decompose/recompose nodes are dropped from the
-    flat walk/body entirely -- see the module's Phase 1 docstring). Filters via
-    ``_is_ipes_border_node_gn`` -- the SAME per-node classification
-    ``_owning_node_gn`` uses to exclude a border node's terminals from
-    wire-source resolution."""
-    all_nodes = _body_nodes_gn(graph, vi_name, node)
-    return [n for n in all_nodes if not _is_ipes_border_node_gn(graph, n)]
-
-
 def _walk_flat_nodes_gn(
     graph: InMemoryVIGraph, vi_name: str, nodes: list[AnyGraphNode]
 ) -> list[AnyGraphNode]:
@@ -1583,7 +1531,7 @@ def _walk_flat_nodes_gn(
         elif isinstance(node, InPlaceNode):
             flat.extend(
                 _walk_flat_nodes_gn(
-                    graph, vi_name, _ipes_regular_nodes_gn(graph, vi_name, node)
+                    graph, vi_name, _body_nodes_gn(graph, vi_name, node)
                 )
             )
         elif node.children:
@@ -2119,46 +2067,6 @@ def _build_loop_scope_gn(
     )
 
 
-def _build_inplace_border_drives_gn(
-    graph: InMemoryVIGraph,
-    ctx: VIContext,
-    vi_name: str,
-    node: InPlaceNode,
-    build_ctx: _GraphBuildCtx,
-) -> list[InPlaceBorderDrive]:
-    """One ``InPlaceBorderDrive`` per WIRED input terminal of the structure's
-    border nodes (``in-place-element#<uid>::put<k>``, ``k`` numbered over every border
-    input in ``_ipes_border_terminals_gn`` order, wired or not, so a name
-    stays stable whichever inputs are wired). A border input with no wire of
-    its own that names the same DCO as one of the structure's input ports (the
-    In Element port carrying the outer cluster/array in, the array index
-    port) is driven by what feeds that port."""
-    uid = uid_of(node.id)
-    drives: list[InPlaceBorderDrive] = []
-    for k, term in enumerate(_ipes_border_terminals_gn(graph, node, "input")):
-        value = _resolve_source_gn(graph, ctx, vi_name, term.id, build_ctx)
-        if value is None and term.dco_uid is not None:
-            value = next(
-                (
-                    resolved
-                    for port in node.terminals
-                    if port.direction == "input"
-                    and port.dco_uid == term.dco_uid
-                    and (
-                        resolved := _resolve_source_gn(
-                            graph, ctx, vi_name, port.id, build_ctx
-                        )
-                    )
-                    is not None
-                ),
-                None,
-            )
-        if value is not None:
-            net = StructureTerminal(uid, BorderKind.IN_PLACE_PUT, k)
-            drives.append(InPlaceBorderDrive(net=net, value=value))
-    return drives
-
-
 def _build_inplace_scope_gn(
     graph: InMemoryVIGraph,
     ctx: VIContext,
@@ -2167,19 +2075,15 @@ def _build_inplace_scope_gn(
     build_ctx: _GraphBuildCtx,
 ) -> NetlistScope:
     """An In Place Element Structure -- a scope with a single implicit body
-    (like a loop, NOT a per-frame family), whose body is the structure's
-    "regular" (non decompose/recompose border) children. Its border ports
-    (the ``decomposeRecomposeTunnel`` and the In-Place-In/Out-Element ports)
-    are NOT emitted as their own items here: a downstream reader of one of the
-    IPES's OUTPUT ports resolves straight to the structure-scoped
+    (like a loop, NOT a per-frame family), whose body is its children, the
+    border nodes (Unbundle/Bundle Elements, Array Index/Replace, ...) included
+    as ``border-node`` instances. Its output ports (the
+    ``decomposeRecomposeTunnel`` and the In-Place-In/Out-Element ports) are NOT
+    emitted as their own items here: a downstream reader of one of the IPES's
+    OUTPUT ports resolves straight to the structure-scoped
     ``in-place-element#<uid>::out<k>`` net (``_is_inplace_output_gn`` in
     ``_resolve_source_gn``), the same "the net's identity belongs to the
     STRUCTURE" rule the frame-only families apply to their own output tunnels.
-    The border nodes (Unbundle/Bundle Elements, Array Index/Replace) are named
-    the same way: a reader inside the body of a value a border node supplies
-    is ``in-place-element#<uid>::get<k>``, and each value the body wires into a border
-    node's input is one ``InPlaceBorderDrive`` in ``outputs`` (rendered as a
-    drive line at the end of the body, like a case frame's output drives).
     Faithful + round-trippable, NOT execution-worthy: an IPES has no headless
     Python analogue (it is transparent -- mutable references), so this projects
     its structure/containment without inventing decompose/recompose semantics
@@ -2188,7 +2092,7 @@ def _build_inplace_scope_gn(
         graph,
         ctx,
         vi_name,
-        _ipes_regular_nodes_gn(graph, vi_name, node),
+        _body_nodes_gn(graph, vi_name, node),
         build_ctx,
         owner_children=node.children,
         placement=(node.id, None),
@@ -2200,18 +2104,22 @@ def _build_inplace_scope_gn(
         body=body,
         passthrough=_has_output_tunnel_gn(node),
     )
-    drives = _build_inplace_border_drives_gn(graph, ctx, vi_name, node, build_ctx)
+    wires = _wires_gn(graph, ctx, vi_name, build_ctx)
+    outers = _inplace_output_outers_gn(node)
+
+    def inner_source(outer: Terminal) -> NetRef | None:
+        inner = inner_faces(node, outer)
+        if inner:
+            return wires.wire(inner[0].id)
+        face = border_terminal_of_port(graph, node, outer)
+        return None if face is None else _term_ref(uid_of(face[0].id), face[1])
+
     return NetlistScope(
         uid=uid_of(node.id),
         kind="inplace",
         frames=[frame],
-        terminals=build_in_place_terminals(
-            uid_of(node.id),
-            _ipes_border_terminals_gn(graph, node, "output"),
-            _ipes_border_terminals_gn(graph, node, "input"),
-            _inplace_output_outers_gn(node),
-        ),
-        outputs=[*drives],
+        terminals=build_in_place_terminals(uid_of(node.id), outers),
+        outputs=[*build_in_place_output_drives(uid_of(node.id), outers, inner_source)],
     )
 
 

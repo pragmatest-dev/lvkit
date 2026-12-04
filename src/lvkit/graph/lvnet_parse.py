@@ -377,7 +377,7 @@ class DriveKind(Enum):
     SHIFT_INIT_BACK = "shift init-back"  # `::shift<K>-init-back<J>`
     OUTPUT_CONDITION = "output condition"  # `::out<K>-condition`
     SEQUENCE_LOCAL = "local"  # `::local<K>`: a Stacked Sequence local
-    OUTPUT = "output"  # `::out<K>`, `::put<K>`: a value the structure passes out
+    OUTPUT = "output"  # `::out<K>`: a value the structure passes out
 
 
 DRIVE_NET_RE = re.compile(
@@ -1155,8 +1155,8 @@ def _parse_disable_scope(
 
 def _parse_inplace_scope(cursor: Cursor, indent: int, uid: str) -> ParsedScope:
     """``in-place-element#<uid> :`` (§8): its Terminal lines, then a single implicit
-    body (like a loop, via ``body``, NOT ``frames``). Its bare ``<handle>::put<k> =
-    <source>`` lines are the values the body wires into its border nodes' inputs
+    body (like a loop, via ``body``, NOT ``frames``). Its bare ``<handle>::out<k> =
+    <source>`` lines are the values the body drives onto its output ports
     (``ParsedScope.drives``)."""
     body_indent = indent + _LVNET_INDENT_WIDTH
     terminals, _ = _parse_structure_terminals(cursor, body_indent)

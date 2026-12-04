@@ -70,7 +70,6 @@ from lvkit.graph.netlist_models import (
     FeedbackRef,
     FrameOutputDrive,
     GammaMerge,
-    InPlaceBorderDrive,
     MuMerge,
     NetlistInstanceKind,
     NodeTerminal,
@@ -573,13 +572,6 @@ def _compare_scope(
             _compare_net(
                 ma.condition, mb.condition, f"{merge_path}.condition", errors, ctx
             )
-        elif isinstance(ma, InPlaceBorderDrive):
-            assert isinstance(mb, InPlaceBorderDrive)
-            if ma.net != mb.net:
-                errors.append(
-                    f"{merge_path}: drive net mismatch: {ma.net!r} vs {mb.net!r}"
-                )
-            _compare_net(ma.value, mb.value, f"{merge_path}.value", errors, ctx)
         elif isinstance(ma, FrameOutputDrive):
             assert isinstance(mb, FrameOutputDrive)
             if (ma.net, ma.frame) != (

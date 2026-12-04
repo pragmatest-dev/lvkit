@@ -1097,10 +1097,6 @@ class ConstructionMixin:
                     )
                     if renamed is not None:
                         graph_node.name = renamed
-                if node.poser_uid:
-                    g.add_node(q_node_uid, node=graph_node, poser_uid=node.poser_uid)
-                    vi_node_uids.add(q_node_uid)
-                    continue
 
             # Feedback Node (hiddenFBNode master / slaveFBInputNode write side):
             # stash the master<->slave link + z^-N delay as node attributes so
@@ -1127,7 +1123,10 @@ class ConstructionMixin:
                 vi_node_uids.add(q_node_uid)
                 continue
 
-            g.add_node(q_node_uid, node=graph_node)
+            if node.poser_uid:
+                g.add_node(q_node_uid, node=graph_node, poser_uid=node.poser_uid)
+            else:
+                g.add_node(q_node_uid, node=graph_node)
             vi_node_uids.add(q_node_uid)
 
         # === 4. Set parent/frame on inner operation nodes ===

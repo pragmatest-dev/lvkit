@@ -36,6 +36,7 @@ from lvkit.graph.netlist import (
 )
 from lvkit.graph.netlist_diff_helpers import instance_line
 from lvkit.graph.netlist_models import (
+    BorderNodeSettings,
     CaseSettings,
     CompoundMode,
     FeedbackSettings,
@@ -60,10 +61,11 @@ from lvkit.graph.netlist_models import (
     SubviSettings,
     TunnelModeSetting,
     TunnelType,
+    UidText,
     WhileLoopSettings,
 )
 from lvkit.graph.netref_text import net_names
-from lvkit.models import LVType, LVTypeKind
+from lvkit.models import InPlaceBorderSide, LVType, LVTypeKind
 
 from .test_lvnet_identity import _assert_graph_identity
 from .test_lvnet_structure_syntax import (
@@ -192,6 +194,13 @@ _SETTING_CASES: list[tuple[str, NodeSettings, str]] = [
     ("local-variable", NodeLabelSettings(), ""),
     ("global-variable", NodeLabelSettings(), ""),
     ("vi-server-reference", NodeLabelSettings(), ""),
+    (
+        "border-node",
+        BorderNodeSettings(side=InPlaceBorderSide.READ, pair=UidText("4855")),
+        " (side=read, pair=#4855)",
+    ),
+    ("event-data-node", NodeLabelSettings(), ""),
+    ("event-filter-node", NodeLabelSettings(), ""),
 ]
 
 

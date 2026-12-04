@@ -16,6 +16,7 @@ from .lvnet_grammar import _LVNET_INSTANCE_KEYWORDS, LVNET_SETTINGS_BY_KEYWORD
 from .lvnet_node_target import control_target_text
 from .lvnet_settings import label_settings_as_written
 from .netlist_models import (
+    BorderNodeSettings,
     FormulaSettings,
     FunctionSettings,
     HandleText,
@@ -82,6 +83,12 @@ def node_header_settings(
         if cls is InvokeNodeSettings:
             common["method"] = _name_text(instance.method_name)
             common["method_code"] = instance.method_code if verbose else None
+    elif cls is BorderNodeSettings:
+        if isinstance(kind_settings, BorderNodeSettings):
+            common["side"] = kind_settings.side
+            common["pair"] = kind_settings.pair
+        else:
+            common["side"] = None
     elif cls is FormulaSettings:
         common["text"] = instance.script
     elif cls is SharedVariableSettings and isinstance(
@@ -119,6 +126,8 @@ def instance_fields(settings: NodeLabelSettings) -> dict[str, Any]:
                 None if settings.method is None else str(settings.method)
             )
             fields["method_code"] = settings.method_code
+    elif isinstance(settings, BorderNodeSettings):
+        fields["settings"] = BorderNodeSettings(side=settings.side, pair=settings.pair)
     elif isinstance(settings, FormulaSettings):
         fields["script"] = settings.text
     elif isinstance(settings, SharedVariableSettings):

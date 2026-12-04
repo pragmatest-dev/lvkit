@@ -1,7 +1,7 @@
 """A node's handle (spec §9): the one name a node has where it is declared and
 wherever a wire reads it.
 
-A node that calls something named, a ``subvi`` or a ``function``, is
+A node that calls something named, a ``subvi``, a ``function`` or a ``border-node``, is
 ``'<name>'#<uid>``: the node's own name, quoted, and its block-diagram uid. The
 reference to one of its terminals is ``<handle>::<terminal>``. A Feedback Node is
 ``feedback-node#<uid>``. A variable, a VI Server reference and a formula are
@@ -27,7 +27,11 @@ _TERMINAL_SEP = "::"
 
 # The kinds whose handle is ``'<name>'#<uid>``.
 _NAME_HANDLE_KINDS = frozenset(
-    {NetlistInstanceKind.SUBVI, NetlistInstanceKind.FUNCTION}
+    {
+        NetlistInstanceKind.SUBVI,
+        NetlistInstanceKind.FUNCTION,
+        NetlistInstanceKind.BORDER_NODE,
+    }
 )
 
 
@@ -40,6 +44,8 @@ _KIND_HANDLE_KINDS = frozenset(
         NetlistInstanceKind.VI_SERVER_REFERENCE,
         NetlistInstanceKind.PROPERTY_NODE,
         NetlistInstanceKind.INVOKE_NODE,
+        NetlistInstanceKind.EVENT_DATA_NODE,
+        NetlistInstanceKind.EVENT_FILTER_NODE,
         NetlistInstanceKind.FORMULA_NODE,
         NetlistInstanceKind.EXPRESSION_NODE,
     }

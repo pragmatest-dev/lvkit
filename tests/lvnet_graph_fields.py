@@ -959,10 +959,10 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "graph/index_array_plan.py:99-100",
             "only as the unwired index's default text (unwired_default.py:265-290)",
         ),
-        dco_uid=carried(
-            "InPlaceBorderDrive.value",
-            f"{_BUILD}:2251-2266",
-            "only as the border drive it resolves",
+        dco_uid=derived(
+            "graph/border_nodes.py",
+            "the data-flow id that links an In Place Element border node to the "
+            "structure's port; read back as the port's drive, no netlist field",
         ),
         held_in=derived(
             "graph/held_values.py:47,65",

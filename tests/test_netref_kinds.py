@@ -391,5 +391,5 @@ def test_the_borders_of_an_in_place_element_structure_read_back_as_themselves(
     )
     views = load(tmp_path, xml, MAP_TYPES)
     built, rebuilt = _modules(views)
-    assert {BorderKind.IN_PLACE_GET, BorderKind.IN_PLACE_PUT} <= _kinds(built)
+    assert BorderKind.IN_PLACE_OUTPUT in _kinds(built)
     assert _structure_terminals(rebuilt) == _structure_terminals(built)

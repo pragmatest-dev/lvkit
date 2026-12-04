@@ -15,6 +15,7 @@ import re
 
 from ..models import DisableStructureKind
 from .netlist_models import (
+    BorderNodeSettings,
     CaseSettings,
     FeedbackSettings,
     ForLoopSettings,
@@ -86,6 +87,9 @@ LVNET_SETTINGS_BY_KEYWORD: dict[str, type[NodeSettings]] = {
     "function": FunctionSettings,
     "property-node": PropertyNodeSettings,
     "invoke-node": InvokeNodeSettings,
+    "border-node": BorderNodeSettings,
+    "event-data-node": NodeLabelSettings,
+    "event-filter-node": NodeLabelSettings,
     "formula-node": FormulaSettings,
     "expression-node": FormulaSettings,
     "local-variable": NodeLabelSettings,
@@ -206,6 +210,9 @@ _LVNET_INSTANCE_KEYWORDS: dict[NetlistInstanceKind, str] = {
     NetlistInstanceKind.FUNCTION: "function",
     NetlistInstanceKind.PROPERTY_NODE: "property-node",
     NetlistInstanceKind.INVOKE_NODE: "invoke-node",
+    NetlistInstanceKind.BORDER_NODE: "border-node",
+    NetlistInstanceKind.EVENT_DATA_NODE: "event-data-node",
+    NetlistInstanceKind.EVENT_FILTER_NODE: "event-filter-node",
     NetlistInstanceKind.FORMULA_NODE: "formula-node",
     NetlistInstanceKind.EXPRESSION_NODE: "expression-node",
     NetlistInstanceKind.SHARED_VARIABLE: "shared-variable",
@@ -227,11 +234,14 @@ _LVNET_SCRIPT_KINDS = frozenset(
 _LVNET_SCRIPT_KEYWORDS = frozenset(
     _LVNET_INSTANCE_KEYWORDS[kind] for kind in _LVNET_SCRIPT_KINDS
 )
-# The instance kinds whose header has no `` : <what>`` part: a formula's text and a
-# Property or Invoke Node's class and method are settings.
+# The instance kinds whose header has no `` : <what>`` part: a formula's text, a
+# Property or Invoke Node's class and method are settings, and an Event Data or
+# Event Filter Node has none.
 _LVNET_SETTINGS_ONLY_KINDS = _LVNET_SCRIPT_KINDS | {
     NetlistInstanceKind.PROPERTY_NODE,
     NetlistInstanceKind.INVOKE_NODE,
+    NetlistInstanceKind.EVENT_DATA_NODE,
+    NetlistInstanceKind.EVENT_FILTER_NODE,
 }
 _LVNET_SETTINGS_ONLY_KEYWORDS = frozenset(
     _LVNET_INSTANCE_KEYWORDS[kind] for kind in _LVNET_SETTINGS_ONLY_KINDS

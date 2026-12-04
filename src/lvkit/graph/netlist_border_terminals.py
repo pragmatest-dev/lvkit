@@ -1,8 +1,8 @@
 """The terminals a Stacked Sequence and an In Place Element structure declare on
-lines of their own (spec §8): a sequence local, and the border nodes' values.
-``sequence-local local<k> : <type> (frame=<i>)``, ``out get<k> : <type>`` (what a
-border node supplies to the body), ``in put<k> : <type>`` (what the body writes into
-one) and ``tunnel out<k> : <type>`` (a port the structure's result leaves by).
+lines of their own (spec §8): a sequence local, and an output port.
+``sequence-local local<k> : <type> (frame=<i>)`` and ``tunnel out<k> : <type>`` (a
+port the structure's result leaves by), and the value the body drives onto each
+port.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from ..models import Terminal
 from .border_kind import BorderKind
 from .core import uid_of
 from .models import SequenceNode
-from .netlist_models import ScopeTerminal, StructureTerminal
+from .netlist_models import FrameOutputDrive, NetRef, ScopeTerminal, StructureTerminal
 from .netlist_structure_io import tunnel_type_of
 
 
@@ -42,27 +42,38 @@ def build_sequence_local_terminals(
 
 
 def build_in_place_terminals(
-    uid: str,
-    reads: Sequence[Terminal],
-    writes: Sequence[Terminal],
-    outputs: Sequence[Terminal],
+    uid: str, outputs: Sequence[Terminal]
 ) -> list[ScopeTerminal]:
-    """The border terminals of an In Place Element structure: the values its border
-    nodes supply to the body (``reads``), the values the body writes into them
-    (``writes``) and the structure's output ports (``outputs``), each declared with
-    its type."""
-    terminals: list[ScopeTerminal] = []
-    for kind, direction, found in (
-        (BorderKind.IN_PLACE_GET, "out", reads),
-        (BorderKind.IN_PLACE_PUT, "in", writes),
-        (BorderKind.IN_PLACE_OUTPUT, "out", outputs),
-    ):
-        for k, terminal in enumerate(found):
-            terminals.append(
-                ScopeTerminal(
-                    net=StructureTerminal(uid, kind, k),
-                    direction=direction,
-                    declared=tunnel_type_of(terminal),
+    """The terminals an In Place Element structure declares: its output ports (the
+    ports its result leaves by), each declared with its type."""
+    return [
+        ScopeTerminal(
+            net=StructureTerminal(uid, BorderKind.IN_PLACE_OUTPUT, k),
+            direction="out",
+            declared=tunnel_type_of(terminal),
+        )
+        for k, terminal in enumerate(outputs)
+    ]
+
+
+def build_in_place_output_drives(
+    uid: str,
+    outputs: Sequence[Terminal],
+    inner_source: Callable[[Terminal], NetRef | None],
+) -> list[FrameOutputDrive]:
+    """The value the body drives onto each output port of an In Place Element
+    structure (``inner_source`` is the net feeding the port from inside, ``None``
+    when nothing does: no line for it)."""
+    drives: list[FrameOutputDrive] = []
+    for k, terminal in enumerate(outputs):
+        value = inner_source(terminal)
+        if value is not None:
+            drives.append(
+                FrameOutputDrive(
+                    net=StructureTerminal(uid, BorderKind.IN_PLACE_OUTPUT, k),
+                    frame="",
+                    value=value,
+                    position=0,
                 )
             )
-    return terminals
+    return drives

@@ -600,15 +600,15 @@ vi Stopper.vi :
         in dynamic : EventRegistrationRefnum{'Stop' 'User Event' : UserEventRefnum{Boolean}} = while-loop#147::in0
         tunnel out0 : Boolean
         case this-application 'Timeout' :
-          function 'Event Data Node'#175 :
+          event-data-node#175 :
             in @0 : Cluster{'Source' : U32, 'Type' : U32, 'Time' : U32} unwired ; default ?
           front-panel::'Timed Out' = True
           event-structure#158::out0 = True
         case event-structure#158::dynamic.'Stop' 'User Event' :
-          function 'Event Data Node'#178 :
+          event-data-node#178 :
             in @0 : Cluster{'Source' : U32, 'Type' : U32, 'Time' : U32, 'UsrEvtRef' : UserEventRefnum, 'Stop' : Boolean} unwired ; default ?
             out 'Stop'@1 : Boolean
-          front-panel::'Stop Seen' = 'Event Data Node'#178::'Stop'@1
+          front-panel::'Stop Seen' = event-data-node#178::'Stop'@1
           event-structure#158::out0 = True
       while-loop#147::condition = event-structure#158::out0"""  # noqa: E501
 

@@ -93,6 +93,9 @@ class ParsedNode:
     # label, which has nothing to hide.
     label_visible: bool = True
     caption: str | None = None  # LabVIEW caption (partID 82), see extract_caption
+    # The pair object an In Place Element border node is stored with (the
+    # ``<poser uid>`` of its two halves); None for any other node.
+    poser_uid: str | None = None
 
 
 @dataclass

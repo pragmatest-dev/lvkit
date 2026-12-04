@@ -440,36 +440,35 @@ def test_an_unwired_default_value_is_the_default_of_the_value_type(
 def test_the_border_nodes_are_nets_of_the_structure_in_the_views(
     tmp_path: Path,
 ) -> None:
-    """Like the other border nodes, the tiles sit on the structure's boundary: a
-    value one supplies to the body is ``get<k>``, a value the body feeds one is
-    ``put<k>`` (map, key, default value, value, action in terminal order)."""
+    """The tiles are the structure's border nodes, one per half of the pair
+    (``side=read``, ``side=write``), each with its terminals in node order."""
     _generate(tmp_path, action=1)
     views = load(
         tmp_path, (tmp_path / "T_BDHb.xml").read_text(encoding="utf-8"), MAP_TYPES
     )
     assert views.diagram == (
         "    in-place-element#100 :\n"
-        "      out get0 : I32\n"
-        "      out get1 : Boolean\n"
-        "      out get2 : Map{key : String, value : I32}\n"
-        "      out get3 : String\n"
-        "      out get4 : Boolean\n"
-        "      in put0 : Map{key : String, value : I32}\n"
-        "      in put1 : String\n"
-        "      in put2 : I32\n"
-        "      in put3 : I32\n"
-        "      in put4 : I32\n"
         "      tunnel out0 : Map{key : String, value : I32}\n"
         "      tunnel out1 : String\n"
         "      tunnel out2 : Boolean\n"
+        "      border-node 'Map Get / Replace Value'#120 (side=read, pair=#119) :\n"
+        "        in @0 : Map{key : String, value : I32} = front-panel::'m'\n"
+        "        out @1 : I32\n"
+        "        in @2 : String = front-panel::'k'\n"
+        "        out @3 : Boolean\n"
+        "        in @4 : I32 = front-panel::'d'\n"
         "      function 'Increment'#150 (primitive-id=1057) :\n"
         "        out 'x+1' : I32\n"
-        "        in 'x' : I32 = in-place-element#100::get0\n"
-        "      in-place-element#100::put0 = front-panel::'m'\n"
-        "      in-place-element#100::put1 = front-panel::'k'\n"
-        "      in-place-element#100::put2 = front-panel::'d'\n"
-        "      in-place-element#100::put3 = 'Increment'#150::'x+1'\n"
-        "      in-place-element#100::put4 (constant=#700) = 1\n"
+        "        in 'x' : I32 = 'Map Get / Replace Value'#120::@1\n"
+        "      border-node 'Map Get / Replace Value'#130 (side=write, pair=#119) :\n"
+        "        out @0 : Map{key : String, value : I32}\n"
+        "        in @1 : I32 = 'Increment'#150::'x+1'\n"
+        "        out @2 : String\n"
+        "        out @3 : Boolean\n"
+        "        in @4 : I32 (constant=#700) = 1\n"
+        "      in-place-element#100::out0 = 'Map Get / Replace Value'#130::@0\n"
+        "      in-place-element#100::out1 = 'Map Get / Replace Value'#130::@2\n"
+        "      in-place-element#100::out2 = 'Map Get / Replace Value'#130::@3\n"
         "    front-panel::'mo' = in-place-element#100::out0\n"
         "    front-panel::'ko' = in-place-element#100::out1\n"
         "    front-panel::'nf' = in-place-element#100::out2"

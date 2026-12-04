@@ -1,9 +1,9 @@
 """Which border of a structure a net is, and the word lvnet writes for it.
 
 A structure's border supplies values to the diagram: an output tunnel, a shift
-register, a loop's iteration terminal, a Stacked Sequence local, the borders of an
-In Place Element structure, an Event Structure's dynamic terminal and timeout, a
-wire into the structure itself.
+register, a loop's iteration terminal, a Stacked Sequence local, the output ports
+of an In Place Element structure, an Event Structure's dynamic terminal and
+timeout, a wire into the structure itself.
 ``StructureTerminal`` (``netlist_models``) names the structure, the kind of border
 and its ordinal; this module holds the kinds and how each is written, once.
 """
@@ -37,8 +37,6 @@ class BorderKind(Enum):
     EVENT_TIMEOUT = "Event Structure timeout terminal"
     SEQUENCE_LOCAL = "sequence local"
     IN_PLACE_OUTPUT = "In Place Element output"
-    IN_PLACE_GET = "In Place Element border read"
-    IN_PLACE_PUT = "In Place Element border input"
     STRUCTURE_INPUT = "structure input tunnel"
 
 
@@ -57,8 +55,6 @@ _TERMINAL_STEM: dict[BorderKind, tuple[str, bool]] = {
     BorderKind.EVENT_DYNAMIC: ("dynamic", False),
     BorderKind.EVENT_TIMEOUT: ("timeout", False),
     BorderKind.SEQUENCE_LOCAL: ("local", True),
-    BorderKind.IN_PLACE_GET: ("get", True),
-    BorderKind.IN_PLACE_PUT: ("put", True),
     BorderKind.STRUCTURE_INPUT: ("in", True),
 }
 

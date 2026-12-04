@@ -31,7 +31,6 @@ from .netlist_models import (
     FrameOutputDrive,
     GammaCase,
     GammaMerge,
-    InPlaceBorderDrive,
     MuMerge,
     NetlistComponent,
     NetlistConstant,
@@ -169,14 +168,6 @@ def _eta_to_dict(eta: EtaMerge, names: NetNames) -> dict[str, Any]:
     }
 
 
-def _border_drive_to_dict(drive: InPlaceBorderDrive, names: NetNames) -> dict[str, Any]:
-    return {
-        "net": structure_terminal_text(drive.net, names),
-        "kind": "border_input",
-        "value": _netref_to_dict(drive.value, names),
-    }
-
-
 def _sequence_local_drive_to_dict(
     drive: SequenceLocalDrive, names: NetNames
 ) -> dict[str, Any]:
@@ -238,8 +229,6 @@ def _merge_to_dict(merge: ScopeOutput, names: NetNames) -> dict[str, Any]:
         return _gamma_to_dict(merge, names)
     if isinstance(merge, MuMerge):
         return _mu_to_dict(merge, names)
-    if isinstance(merge, InPlaceBorderDrive):
-        return _border_drive_to_dict(merge, names)
     if isinstance(merge, SequenceLocalDrive):
         return _sequence_local_drive_to_dict(merge, names)
     if isinstance(merge, SequenceLocalUnreadable):
@@ -517,8 +506,7 @@ def _item_to_dict(
         "frames": [_frame_to_dict(f, names, verbose=verbose) for f in item.frames],
         # Always present (empty for sequence/disabled/event scopes) -- see
         # NetlistScope.outputs docstring: a case scope's GammaMerge, or a
-        # loop scope's MuMerge/EtaMerge, or an In Place Element scope's
-        # InPlaceBorderDrive, tagged-union by "kind".
+        # loop scope's MuMerge/EtaMerge, tagged-union by "kind".
         "outputs": [_merge_to_dict(m, names) for m in item.outputs],
     }
     # Loop-only facts (see NetlistScope docstring) -- omitted for non-loop

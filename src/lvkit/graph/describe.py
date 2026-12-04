@@ -765,12 +765,6 @@ def _name_traced_source(
         if isinstance(traced.owner, StructureNode):
             return _border_name(traced.owner, traced.term, traced.border)
         return _node_output_name(graph, traced.owner, traced.term)
-    if traced.element_net is not None:
-        node = graph.get_graph_node(src.node_id)
-        term = graph.get_terminal(src.terminal_id)
-        if node is not None and term is not None:
-            return _node_output_name(graph, node, term)
-        return None
     if traced.boundary is not None:
         return traced.boundary.name
     if (const := constants.get(src.node_id)) is not None:

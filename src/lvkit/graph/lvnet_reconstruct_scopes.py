@@ -87,7 +87,7 @@ def declared_tunnel_types(
 
 
 # The input terminals a wire line in the body wires, so their own line has no source.
-_WIRED_IN_THE_BODY = frozenset({BorderKind.CONDITION, BorderKind.IN_PLACE_PUT})
+_WIRED_IN_THE_BODY = frozenset({BorderKind.CONDITION})
 _MODE_OF_SETTING = {
     TunnelModeSetting.INDEXING: TunnelMode.INDEXING,
     TunnelModeSetting.CONCATENATING: TunnelMode.CONCATENATING,
@@ -160,11 +160,7 @@ def scope_terminals(
         kind, ordinal, _ = parsed
         lv_type = attach(t.type)
         source = _source(t, registry, lv_type)
-        if (
-            source is None
-            and _direction(t) == "in"
-            and kind not in _WIRED_IN_THE_BODY
-        ):
+        if source is None and _direction(t) == "in" and kind not in _WIRED_IN_THE_BODY:
             raise LvnetReconstructError(
                 f"{t.head} {t.id} of {scope.kind}#{scope.uid} has no "
                 f"'= <source>' and is not 'unwired'"

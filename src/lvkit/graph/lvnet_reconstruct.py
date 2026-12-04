@@ -71,6 +71,7 @@ from ..models import (
 )
 from ..parser.constants import (
     NODE_CLASS_CTL_REF_CONST,
+    NODE_CLASS_EVENT_DATA_NODE,
     NODE_CLASS_EXPRESSION,
     NODE_CLASS_FORMULA,
     NODE_CLASS_GREF,
@@ -165,7 +166,6 @@ from .netlist import (
     ConnectorPaneTerminal,
     DefaultValue,
     DependencyKind,
-    InPlaceBorderDrive,
     NetlistBoundaryInput,
     NetlistConstant,
     NetlistDependency,
@@ -181,6 +181,7 @@ from .netlist import (
 )
 from .netlist_models import (
     ForLoopSettings,
+    FrameOutputDrive,
     NetlistControlRead,
     NetlistIndicatorDrive,
     NetlistPropertyAccess,
@@ -224,6 +225,8 @@ _DEFAULT_NAME_CLASS: dict[NetlistInstanceKind, str] = {
     NetlistInstanceKind.VI_SERVER_REFERENCE: NODE_CLASS_CTL_REF_CONST,
     NetlistInstanceKind.FORMULA_NODE: NODE_CLASS_FORMULA,
     NetlistInstanceKind.EXPRESSION_NODE: NODE_CLASS_EXPRESSION,
+    NetlistInstanceKind.EVENT_DATA_NODE: NODE_CLASS_EVENT_DATA_NODE,
+    NetlistInstanceKind.EVENT_FILTER_NODE: NODE_CLASS_EVENT_DATA_NODE,
     NetlistInstanceKind.PROPERTY_NODE: NODE_CLASS_PROP_NODE,
     NetlistInstanceKind.INVOKE_NODE: NODE_CLASS_INVOKE_NODE,
 }
@@ -411,7 +414,7 @@ def _reconstruct_instance(
         control = getattr(item.settings, "control", None)
         if control is not None:
             reference = read_control_target(str(control), where)
-    elif kind_enum is NetlistInstanceKind.FUNCTION:
+    elif kind_enum in (NetlistInstanceKind.FUNCTION, NetlistInstanceKind.BORDER_NODE):
         qualified_name = target.name
     elif kind_enum is NetlistInstanceKind.SUBVI:
         qualified_name = target.name if component is None else component
@@ -746,14 +749,15 @@ def _reconstruct_scope(
         )
 
     if item.kind == IN_PLACE_WORD:
-        # A single implicit body (like a loop) plus one drive per
-        # ``<handle>::put<k> = <source>`` line.
+        # A single implicit body, like a loop, plus one drive per
+        # ``<handle>::out<k> = <source>`` line.
         frame = NetlistFrame(
             label="", value="", is_default=False, body=body_of(item.body)
         )
-        border_drives = [
-            InPlaceBorderDrive(
+        port_drives = [
+            FrameOutputDrive(
                 net=structure_terminal(d.net),
+                frame="",
                 value=require_netref(
                     parse_source_token(
                         d.source,
@@ -761,6 +765,7 @@ def _reconstruct_scope(
                         terminal_type(terminals, structure_terminal(d.net)),
                     )
                 ),
+                position=0,
             )
             for d in item.drives
         ]
@@ -768,7 +773,7 @@ def _reconstruct_scope(
             uid=item.uid,
             kind="inplace",
             frames=[frame],
-            outputs=[*border_drives],
+            outputs=[*port_drives],
             terminals=terminals,
         )
 

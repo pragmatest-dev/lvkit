@@ -15,6 +15,7 @@ from typing import TypeAlias
 
 from ..models import (
     DisableStructureKind,
+    InPlaceBorderSide,
     LVType,
     SavedTag,
     ScalarValue,
@@ -350,6 +351,16 @@ class InvokeNodeSettings(NodeLabelSettings):
 
 
 @dataclass(frozen=True)
+class BorderNodeSettings(NodeLabelSettings):
+    """A border node of an In Place Element structure (spec §7): ``side`` is the half
+    of its pair it is (``None`` when the file does not say) and ``pair`` the pair
+    object the file stores both halves with (``None`` when it stores none)."""
+
+    side: InPlaceBorderSide | None
+    pair: UidText | None = None
+
+
+@dataclass(frozen=True)
 class FormulaSettings(NodeLabelSettings):
     """A Formula Node or Expression Node: ``text`` is the node's whole formula, one
     string (``None`` when the VI stores none)."""
@@ -521,6 +532,7 @@ NodeSettings = (
     | FunctionSettings
     | PropertyNodeSettings
     | InvokeNodeSettings
+    | BorderNodeSettings
     | FormulaSettings
     | WhileLoopSettings
     | ForLoopSettings
@@ -557,6 +569,9 @@ class NetlistInstanceKind(StrEnum):
     GLOBAL_VARIABLE = "global-variable"
     SHARED_VARIABLE = "shared-variable"
     IN_PLACE_ELEMENT = "in-place-element"
+    BORDER_NODE = "border-node"
+    EVENT_DATA_NODE = "event-data-node"
+    EVENT_FILTER_NODE = "event-filter-node"
     FORMULA_NODE = "formula-node"
     EXPRESSION_NODE = "expression-node"
 
@@ -599,7 +614,9 @@ class NetlistInstance:
     # JSON ``settings``, but never folds into ``name``/``NetRef`` -- net names and
     # occurrence tags stay what they are (an And and an Or Compound Arithmetic are
     # different COMPONENTS but must not become different NET-naming identities).
-    settings: FunctionSettings | SharedVariableSettings | None = None
+    settings: FunctionSettings | SharedVariableSettings | BorderNodeSettings | None = (
+        None
+    )
     # A Property Node's target object CLASS (e.g. "Bool", "Numeric", "VI" --
     # LabVIEW's own label under the node's icon) -- ``None`` for every other
     # instance kind. An Invoke Node's target object CLASS (e.g. "Library",
@@ -830,22 +847,6 @@ class EtaMerge:
 
 
 @dataclass(frozen=True)
-class InPlaceBorderDrive:
-    """A value wired INSIDE an In Place Element structure's body into an
-    input of one of its border nodes (a Bundle Elements element, an Array
-    Replace element or an Array Index index): ONE named net
-    (``in-place-element#<uid>::put<k>``) driven by ``value``. A value the border
-    nodes supply to the body is the structure-scoped net
-    ``in-place-element#<uid>::get<k>``; a reader of one of the structure's output
-    ports is ``in-place-element#<uid>::out<k>`` (see ``netlist_build.
-    _inplace_border_read_net_gn`` / ``_build_inplace_border_drives_gn``).
-    """
-
-    net: StructureTerminal
-    value: NetRef
-
-
-@dataclass(frozen=True)
 class SequenceLocalDrive:
     """The value a Stacked Sequence frame writes into a sequence local: ONE
     named net (``sequence_<uid>.local<K>``, ``K`` the local's position in the
@@ -927,7 +928,6 @@ ScopeOutput = (
     GammaMerge
     | MuMerge
     | EtaMerge
-    | InPlaceBorderDrive
     | SequenceLocalDrive
     | SequenceLocalUnreadable
     | FrameOutputDrive
@@ -941,12 +941,9 @@ class NetlistScope:
     ``inplace`` is an In Place Element Structure -- like a loop, a single
     implicit body (``frames[0]``, no per-frame family, no selector). A
     downstream reader of one of its output ports resolves to the
-    ``in-place-element#<uid>::out<k>`` structure net directly; a reader inside the
-    body of a value a border node supplies resolves to
-    ``in-place-element#<uid>::get<k>``; each wired border-node input is one
-    ``InPlaceBorderDrive`` in ``outputs``; ``terminals`` declares every ``get<k>``,
-    ``put<k>`` and ``out<k>``. See
-    ``netlist_build._build_inplace_scope_gn`` / ``render_lvnet.
+    ``in-place-element#<uid>::out<k>`` structure net directly; its body holds its
+    border nodes as ``border-node`` instances, and ``terminals`` declares every
+    ``out<k>``. See ``netlist_build._build_inplace_scope_gn`` / ``render_lvnet.
     _render_lvnet_inplace_scope``."""
 
     uid: str
@@ -982,9 +979,7 @@ class NetlistScope:
     # ``_build_case_outputs_gn``); a loop (kind in ("for", "while")) carries
     # one ``MuMerge`` per shift register and one ``EtaMerge`` per output
     # tunnel (see ``_build_loop_shift_registers_gn``/``_build_loop_outputs_gn``,
-    # shift registers first); an In Place Element structure (kind ==
-    # "inplace") carries one ``InPlaceBorderDrive`` per wired border-node
-    # input; a sequence (kind == "sequence") carries one
+    # shift registers first); a sequence (kind == "sequence") carries one
     # ``SequenceLocalDrive`` per written sequence local. Empty for every other
     # scope kind (disabled/event have no such merge).
     outputs: list[ScopeOutput] = field(default_factory=list)
