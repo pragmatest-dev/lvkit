@@ -398,12 +398,22 @@ class TunnelModeSetting(StrEnum):
 class StructureTerminalSettings:
     """The settings of a structure's terminal line (spec §8): ``hidden`` is a
     loop terminal hidden by Visible Items; ``mode`` and ``conditional`` are a loop
-    tunnel's; ``depth`` a shift register's."""
+    tunnel's; ``depth`` a shift register's; ``frame`` the frame of a Stacked
+    Sequence that wires a sequence local."""
 
     hidden: bool = False
     mode: TunnelModeSetting | None = None
     conditional: bool = False
     depth: int | None = None
+    frame: int | None = None
+
+
+@dataclass(frozen=True)
+class SubdiagramSettings:
+    """The settings of a Disable structure's subdiagram line (spec §8.2): ``active``
+    marks the subdiagram that runs (a Diagram Disable says it with ``enabled``)."""
+
+    active: bool = False
 
 
 @dataclass(frozen=True)
@@ -489,6 +499,7 @@ NodeSettings = (
     | FeedbackSettings
     | ShiftRegisterSettings
     | StructureTerminalSettings
+    | SubdiagramSettings
     | SharedVariableSettings
     | ConstantSettings
     | TerminalSettings
@@ -638,9 +649,13 @@ class NetlistFrame:
     label: str
     # The frame's stored selector, always text: a case frame's ``values`` joined
     # by ``, `` (empty for a default frame that matches no value of its own), a
-    # sequence frame's or an event frame's index, a Disable frame's label. A
-    # frame is addressed by it in ``GammaCase`` and ``FrameOutputDrive``.
+    # sequence frame's or an event frame's index, a Diagram Disable or Type
+    # Specialization frame's index, a Conditional Disable frame's condition (empty
+    # for its default frame). A frame is addressed by it in ``GammaCase`` and
+    # ``FrameOutputDrive``.
     value: str
+    # A case's default frame, a Conditional Disable's default frame (the one with no
+    # condition).
     is_default: bool
     body: list[NetlistItem]
     # When ``body`` is empty: True -> render "(pass-through)" (the structure
@@ -656,6 +671,9 @@ class NetlistFrame:
     values: tuple[str, ...] = ()
     # An event frame's events, in the order the file lists them.
     events: list[NetlistEvent] = field(default_factory=list)
+    # A Disable structure's running subdiagram (``activeDiag``): a Diagram Disable's
+    # enabled one, the one a Conditional Disable or Type Specialization takes.
+    active: bool = False
 
     @property
     def output_key(self) -> str:
@@ -783,10 +801,10 @@ class InPlaceBorderDrive:
     """A value wired INSIDE an In Place Element structure's body into an
     input of one of its border nodes (a Bundle Elements element, an Array
     Replace element or an Array Index index): ONE named net
-    (``inplace_<uid>.put<k>``) driven by ``value``. A value the border nodes
-    supply to the body is the structure-scoped net ``inplace_<uid>.get<k>``;
-    a reader of one of the structure's output ports is
-    ``inplace_<uid>.out<k>`` (see ``netlist_build.
+    (``in-place-element#<uid>::put<k>``) driven by ``value``. A value the border
+    nodes supply to the body is the structure-scoped net
+    ``in-place-element#<uid>::get<k>``; a reader of one of the structure's output
+    ports is ``in-place-element#<uid>::out<k>`` (see ``netlist_build.
     _inplace_border_read_net_gn`` / ``_build_inplace_border_drives_gn``).
     """
 
@@ -850,7 +868,8 @@ class ScopeTerminal:
     terminal with no outside source (an output, ``condition``, ``i``). A loop tunnel
     has a ``mode``, an output one may be ``conditional``; a shift register has a
     ``depth`` and, when stacked, ``back``: the initializers of its extra left
-    elements."""
+    elements; a sequence local has the ``frame`` that wires it (``None`` when no
+    frame does)."""
 
     net: StructureTerminal
     direction: str
@@ -861,6 +880,7 @@ class ScopeTerminal:
     conditional: bool = False
     depth: int = 1
     back: tuple[NetRef | DefaultValue, ...] = ()
+    frame: int | None = None
 
     @property
     def shift_state(self) -> ShiftRegisterSettings:
@@ -888,10 +908,11 @@ class NetlistScope:
     ``inplace`` is an In Place Element Structure -- like a loop, a single
     implicit body (``frames[0]``, no per-frame family, no selector). A
     downstream reader of one of its output ports resolves to the
-    ``inplace_<uid>.out<k>`` structure net directly; a reader inside the body
-    of a value a border node supplies resolves to ``inplace_<uid>.get<k>``;
-    each wired border-node input is one ``InPlaceBorderDrive`` in
-    ``outputs``. See
+    ``in-place-element#<uid>::out<k>`` structure net directly; a reader inside the
+    body of a value a border node supplies resolves to
+    ``in-place-element#<uid>::get<k>``; each wired border-node input is one
+    ``InPlaceBorderDrive`` in ``outputs``; ``terminals`` declares every ``get<k>``,
+    ``put<k>`` and ``out<k>``. See
     ``netlist_build._build_inplace_scope_gn`` / ``render_lvnet.
     _render_lvnet_inplace_scope``."""
 
@@ -1216,7 +1237,7 @@ _DEPENDENCY_KIND_OF_NODE_TYPE = {
 class TypeSpecialization:
     """A Type Specialization Structure of a VI saved inside its caller (a
     malleable VI's copy) and the frame LabVIEW accepted for the types the call
-    wires: ``frame`` is the index the structure's ``frame [i]`` header numbers,
+    wires: ``frame`` is the index the structure's ``subdiagram <i>`` line numbers,
     ``uid`` the structure's own id (``NetlistScope.uid``)."""
 
     frame: int

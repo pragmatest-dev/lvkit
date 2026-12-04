@@ -569,7 +569,7 @@ def test_a_sequence_drives_a_tunnel_only_in_the_frame_that_wires_it() -> None:
     text, rebuilt = _identity_round_trip(_module(["u", "v"], [scope]))
     assert "tunnel in0 : Boolean = front-panel::'u'" in text
     assert text.count("flat-sequence#9::out0 = front-panel::'v'") == 1
-    assert text.index("frame [1]") < text.index(
+    assert text.index("frame 1") < text.index(
         "flat-sequence#9::out0 = front-panel::'v'"
     )
     rebuilt_scope = rebuilt.body[0]

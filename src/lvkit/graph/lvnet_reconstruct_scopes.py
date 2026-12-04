@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Sequence
 
-from ..models import DisableStructureKind, LVType, TunnelMode
+from ..models import LVType, TunnelMode
 from .border_kind import BorderKind, parse_terminal_word
 from .lvnet_grammar import (
     _LVNET_SEQUENCE_LOCAL_UNREADABLE,
@@ -34,6 +34,11 @@ from .lvnet_reconstruct_common import (
     require_netref,
     structure_terminal,
     unwired_default,
+)
+from .lvnet_structure_write import (
+    SEQUENCE_LOCAL_WORD,
+    SHIFT_REGISTER_WORD,
+    TUNNEL_WORD,
 )
 from .netlist_models import (
     DefaultValue,
@@ -62,10 +67,12 @@ Tunnels = dict[tuple[str, str], TunnelType]
 
 def _direction(terminal: ParsedStructureTerminal) -> str:
     """``"in"`` or ``"out"``: a ``tunnel`` says it with its id (``in0``, ``out0``),
-    a shift register is an input."""
-    if terminal.head == "tunnel":
+    a shift register is an input, a sequence local a value the structure supplies."""
+    if terminal.head == TUNNEL_WORD:
         return "out" if terminal.id.startswith("out") else "in"
-    return "in" if terminal.head == "shift-register" else terminal.head
+    if terminal.head == SHIFT_REGISTER_WORD:
+        return "in"
+    return "out" if terminal.head == SEQUENCE_LOCAL_WORD else terminal.head
 
 
 def declared_tunnel_types(
@@ -79,6 +86,8 @@ def declared_tunnel_types(
     }
 
 
+# The input terminals a wire line in the body wires, so their own line has no source.
+_WIRED_IN_THE_BODY = frozenset({BorderKind.CONDITION, BorderKind.IN_PLACE_PUT})
 _MODE_OF_SETTING = {
     TunnelModeSetting.INDEXING: TunnelMode.INDEXING,
     TunnelModeSetting.CONCATENATING: TunnelMode.CONCATENATING,
@@ -91,7 +100,7 @@ _OUT_CONDITION_RE = re.compile(r"^out(\d+)-condition$")
 def _loop_mode(terminal: ParsedStructureTerminal) -> TunnelMode | None:
     """A loop tunnel's mode: what its line states, else the mode that is not
     written (Last Value for an output, pass-through for an input)."""
-    if terminal.head != "tunnel":
+    if terminal.head != TUNNEL_WORD:
         return None
     if terminal.settings.mode is not None:
         return _MODE_OF_SETTING[terminal.settings.mode]
@@ -154,7 +163,7 @@ def scope_terminals(
         if (
             source is None
             and _direction(t) == "in"
-            and kind is not BorderKind.CONDITION
+            and kind not in _WIRED_IN_THE_BODY
         ):
             raise LvnetReconstructError(
                 f"{t.head} {t.id} of {scope.kind}#{scope.uid} has no "
@@ -169,6 +178,7 @@ def scope_terminals(
                 source=source,
                 mode=_loop_mode(t) if is_loop else None,
                 conditional=t.settings.conditional,
+                frame=t.settings.frame,
                 depth=(t.settings.depth or 1)
                 if kind is BorderKind.SHIFT_REGISTER
                 else 1,
@@ -178,12 +188,6 @@ def scope_terminals(
             )
         )
     return terminals
-
-
-def _terminal_type(
-    terminals: Sequence[ScopeTerminal], net: StructureTerminal
-) -> LVType | None:
-    return next((t.declared.lv_type for t in terminals if t.net == net), None)
 
 
 def loop_outputs(
@@ -252,14 +256,6 @@ def loop_outputs(
                 )
             )
     return outputs, condition, has_condition
-
-
-def disabled_frame_value(label: str, kind: DisableStructureKind) -> str:
-    """A Disable frame's value from its header label: a Conditional Disable
-    frame's label is its symbol condition, a string literal."""
-    if kind is DisableStructureKind.CONDITIONAL and label.startswith('"'):
-        return unescape_lvnet_string(label)
-    return label
 
 
 def _tunnel_type(tunnels: Tunnels, direction: str, net: str) -> LVType | None:
@@ -347,6 +343,27 @@ def sequence_outputs(
                     _frame_output_drive(d, value, position, registry, tunnels)
                 )
     return _in_tunnel_order(drives)
+
+
+def check_sequence_local_frames(
+    uid: str, terminals: Sequence[ScopeTerminal], outputs: Sequence[ScopeOutput]
+) -> None:
+    """Each ``sequence-local`` line's ``frame=`` is the frame whose wire line writes
+    that local (or says why it cannot be read), and absent when no frame does."""
+    wired = {
+        o.net: o.position
+        for o in outputs
+        if isinstance(o, SequenceLocalDrive | SequenceLocalUnreadable)
+    }
+    for t in terminals:
+        if t.net.kind is not BorderKind.SEQUENCE_LOCAL:
+            continue
+        if t.frame != wired.get(t.net):
+            word = terminal_word_of(t.net)
+            raise LvnetReconstructError(
+                f"{word} of #{uid} says frame={t.frame} but its wire line is in "
+                f"frame {wired.get(t.net)}"
+            )
 
 
 def check_outputs_declared(scope: ParsedScope) -> None:

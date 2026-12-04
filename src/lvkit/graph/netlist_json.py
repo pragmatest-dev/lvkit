@@ -95,6 +95,7 @@ def _frame_to_dict(
         "label": frame.label,
         "value": frame.value,
         "is_default": frame.is_default,
+        "active": frame.active,
         "passthrough": frame.passthrough,
         # ``_item_to_dict`` returns ``None`` for a Phase A ``NetlistConstant``
         # -- not part of the JSON shape (see ``_item_to_dict``'s
@@ -212,7 +213,8 @@ def _frame_output_drive_to_dict(
 def _terminal_to_dict(terminal: ScopeTerminal, names: NetNames) -> dict[str, Any]:
     """A Terminal line of a structure: its net, direction, declared type, hidden
     flag, the wire into it (the type default when unwired; absent for an output) and
-    a loop tunnel's mode and a shift register's depth and extra initializers."""
+    a loop tunnel's mode, a shift register's depth and extra initializers and the
+    frame that wires a sequence local."""
     return {
         "net": structure_terminal_text(terminal.net, names),
         "direction": terminal.direction,
@@ -226,6 +228,7 @@ def _terminal_to_dict(terminal: ScopeTerminal, names: NetNames) -> dict[str, Any
         "mode": _mode_to_json(terminal.mode),
         "conditional": terminal.conditional,
         "depth": terminal.depth,
+        "frame": terminal.frame,
         "initial_values_back": [_merge_source_to_dict(b, names) for b in terminal.back],
     }
 

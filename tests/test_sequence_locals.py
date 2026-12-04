@@ -231,14 +231,23 @@ def test_lvnet_names_the_local_and_round_trips(tmp_path: Path) -> None:
     graph, vi_name = _load(tmp_path)
     module = build_netlist_from_graph(graph, vi_name)
     text = render_lvnet(module)
+    assert "      sequence-local local0 : ? (frame=0)\n      frame 0 :\n" in text
     assert "stacked-sequence#100::local0 = " in text
     assert "in selector : ? = stacked-sequence#100::local0" in text
-    assert text.index("stacked-sequence#100::local0 = ") < text.index("frame [1]")
+    assert text.index("stacked-sequence#100::local0 = ") < text.index("frame 1")
     assert render_lvnet(reconstruct_module(parse_lvnet(text))) == text
     verbose = render_lvnet(module, verbose=True)
     rebuilt = reconstruct_module(parse_lvnet(verbose))
     assert_lossless(module, rebuilt, "sequence locals")
     assert render_lvnet(rebuilt, verbose=True) == verbose
+
+
+def test_json_declares_the_sequence_local_with_its_frame(tmp_path: Path) -> None:
+    graph, vi_name = _load(tmp_path)
+    scope = netlist_to_dict(build_netlist_from_graph(graph, vi_name))["body"][0]
+    (local,) = [t for t in scope["terminals"] if t["net"].endswith("local0")]
+    assert (local["direction"], local["frame"]) == ("out", 0)
+    assert [f["label"] for f in scope["frames"]] == ["0", "1", "2"]
 
 
 def test_describe_names_the_sequence_local(tmp_path: Path) -> None:

@@ -296,6 +296,7 @@ def _join_sequence_locals(
                     f"{early}; a read must come in a later frame"
                 )
         link = SequenceLocalLink(
+            frame_terminals=[ctx.qid(uid) for uid in local.frame_terminal_uids],
             write_terminal=(
                 ctx.term_lookup[writes[0][1]].terminal_id
                 if len(writes) == 1 and not off_boundary

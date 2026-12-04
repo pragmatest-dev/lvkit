@@ -33,16 +33,6 @@ positionally (beside the field-by-field ``compare_models`` of
 
 A Feedback Node's uid is written in its handle, ``feedback-node#<uid>``, and is
 compared like every other node's.
-
-This gate found a REAL gap on first run (not a theoretical one): a
-case/loop with no output tunnel/shift-register, and every sequence/
-disabled/event structure (none of which ever spell their own uid into a net
-name), reconstructed with a freshly-minted ``NetlistScope.uid`` instead of
-the original's. The fix -- carrying the structure's own uid directly on its
-header line (`` (id <uid>)``, verbose-only) -- closes it; see
-``lvnet_grammar._LVNET_SCOPE_ID_PREFIX``, ``render_lvnet.
-_lvnet_scope_id_suffix``, ``lvnet_parse._split_scope_header_id``, and
-``lvnet_reconstruct._reconstruct_scope``.
 """
 
 from __future__ import annotations
@@ -458,9 +448,7 @@ def _compare_instance(
         )
     else:
         for i, (ia, ib) in enumerate(zip(a_inputs, b.inputs)):
-            _compare_net(
-                ia.net, ib.net, f"{path}.in[{i}]({ia.name!r})", errors, ctx
-            )
+            _compare_net(ia.net, ib.net, f"{path}.in[{i}]({ia.name!r})", errors, ctx)
     # NOTE: an instance's OWN outputs are deliberately NOT compared here --
     # each output's net is the instance declaring ITSELF as producer (its
     # `.node`/`.producer_uid` is this SAME instance, already asserted
@@ -501,8 +489,7 @@ def _compare_scope(
 
     if len(a.terminals) != len(b.terminals):
         errors.append(
-            f"{path}: terminal count mismatch: {len(a.terminals)} vs "
-            f"{len(b.terminals)}"
+            f"{path}: terminal count mismatch: {len(a.terminals)} vs {len(b.terminals)}"
         )
     else:
         for i, (ta, tb) in enumerate(zip(a.terminals, b.terminals)):
@@ -532,13 +519,11 @@ def _compare_scope(
     else:
         for i, (fa, fb) in enumerate(zip(a.frames, b.frames)):
             frame_path = f"{path}.frame[{i}]"
-            # case AND disabled scopes encode ``is_default`` in the frame
-            # header (§8's ``, default`` marker) and must round-trip it. Case:
-            # the TextTestRunner/run.vi bug (two frames both labeled "Error",
-            # only one the default). Disabled: a diagram-disable's ``Enabled``
-            # frame (or a conditional-disable/type-spec matched frame) is the
-            # ACTIVE one, recovered by ``lvnet_reconstruct``
-            # via the same ``, default`` marker. sequence/event/loop
+            # case AND disabled scopes round-trip ``is_default``: a case frame's
+            # ``default`` marker (the TextTestRunner/run.vi bug: two frames both
+            # labeled "Error", only one the default), a Conditional Disable's
+            # ``subdiagram default``. A disabled frame also round-trips ``active``
+            # (``subdiagram enabled``, ``(active=True)``). sequence/event/loop
             # frames have no default concept (always ``is_default=False``).
             if a.kind == "event" and fa.events != fb.events:
                 errors.append(
@@ -558,11 +543,11 @@ def _compare_scope(
                 if a.kind == "case":
                     same_values = (fa.values, fa.value) == (fb.values, fb.value)
                 else:
-                    same_values = fa.label == fb.label
+                    same_values = (fa.value, fa.active) == (fb.value, fb.active)
                 if not same_values:
                     errors.append(
                         f"{frame_path}: selector value mismatch: "
-                        f"{fa.values or fa.label!r} vs {fb.values or fb.label!r}"
+                        f"{fa.values or fa.value!r} vs {fb.values or fb.value!r}"
                     )
             _compare_items(fa.body, fb.body, frame_path, errors, ctx)
 

@@ -164,8 +164,8 @@ def test_a_flat_sequence_drives_a_tunnel_only_in_the_frame_that_wires_it(
         "    flat-sequence#1000 :\n"
         "      tunnel in0 : I32 (constant=#701) = 7\n"
         "      tunnel out0 : I32\n"
-        "      frame [0] :\n"
-        "      frame [1] :\n"
+        "      frame 0 :\n"
+        "      frame 1 :\n"
         "        flat-sequence#1000::out0 (constant=#1030) = 3\n"
         + _INCREMENT.format(net="flat-sequence#1000::out0")
     )
@@ -189,11 +189,11 @@ def test_a_stacked_sequence_counts_every_input_tunnel_read_or_not(
         "      tunnel in0 : I32 (constant=#701) = 7\n"
         "      tunnel in1 : I32 (constant=#703) = 9\n"
         "      tunnel out0 : I32\n"
-        "      frame [0] :\n"
+        "      frame 0 :\n"
         "        function 'Increment'#820 (primitive-id=1057) :\n"
         "          out 'x+1' : I32\n"
         "          in 'x' : I32 = stacked-sequence#2000::in0\n"
-        "      frame [1] :\n"
+        "      frame 1 :\n"
         "        stacked-sequence#2000::out0 (constant=#2030) = 3\n"
         + _INCREMENT.format(net="stacked-sequence#2000::out0")
     )
@@ -208,9 +208,9 @@ def test_a_disable_structure_drives_its_output_in_the_frame_that_wires_it(
         "    diagram-disable#3000 :\n"
         "      tunnel in0 : I32 (constant=#701) = 7\n"
         "      tunnel out0 : I32\n"
-        "      frame Enabled, default :\n"
+        "      subdiagram enabled :\n"
         "        diagram-disable#3000::out0 (constant=#3030) = 3\n"
-        "      frame Disabled :\n"
+        "      subdiagram disabled :\n"
         "        diagram-disable#3000::out0 unwired\n"
         + _INCREMENT.format(net="diagram-disable#3000::out0")
     )
@@ -252,14 +252,18 @@ def test_a_conditional_disable_label_is_one_string_literal(tmp_path: Path) -> No
     assert views.diagram == (
         "    conditional-disable#3000 :\n"
         "      tunnel out0 : I32\n"
-        '      frame "TARGET==a\\"b", default :\n'
+        '      subdiagram "TARGET==a\\"b" (active=True) :\n'
         "        conditional-disable#3000::out0 (constant=#3030) = 3\n"
-        '      frame "Default" :\n'
+        "      subdiagram default :\n"
         "        conditional-disable#3000::out0 unwired\n"
         + _INCREMENT.format(net="conditional-disable#3000::out0")
     )
     labels = [f["label"] for f in views.json["body"][0]["frames"]]
     assert labels == ['TARGET==a"b', "Default"]
+    assert [
+        (f["value"], f["is_default"], f["active"])
+        for f in views.json["body"][0]["frames"]
+    ] == [('TARGET==a"b', False, True), ("", True, False)]
     assert 'Frame "TARGET==a"b" (default):' in views.describe
     assert views.graph.problems() == []
     _round_trips(views)
@@ -271,7 +275,7 @@ def test_a_condition_operator_lvkit_cannot_read_shows_and_is_reported(
     views = load(tmp_path, cases.conditional_disable_xml(operator="F0"))
     assert views.diagram.startswith(
         "    conditional-disable#3000 :\n      tunnel out0 : I32\n"
-        '      frame "TARGET ? a\\"b", default :\n'
+        '      subdiagram "TARGET ? a\\"b" (active=True) :\n'
     )
     labels = [f["label"] for f in views.json["body"][0]["frames"]]
     assert labels == ['TARGET ? a"b', "Default"]
@@ -361,7 +365,7 @@ def test_a_condition_reads_by_its_tree_in_every_view(
     escaped = label.replace('"', '\\"')
     assert views.diagram.startswith(
         "    conditional-disable#3000 :\n      tunnel out0 : I32\n"
-        f'      frame "{escaped}", default :\n'
+        f'      subdiagram "{escaped}" (active=True) :\n'
     )
     labels = [f["label"] for f in views.json["body"][0]["frames"]]
     assert labels == [label, "Default"]
@@ -398,9 +402,9 @@ def test_a_type_specialization_drives_its_output_like_the_other_disables(
     assert views.diagram == (
         "    type-specialization#3000 :\n"
         "      tunnel out0 : I32\n"
-        "      frame [0], default :\n"
+        "      subdiagram 0 (active=True) :\n"
         "        type-specialization#3000::out0 (constant=#3030) = 3\n"
-        "      frame [1] :\n"
+        "      subdiagram 1 :\n"
         "        type-specialization#3000::out0 unwired\n"
         + _INCREMENT.format(net="type-specialization#3000::out0")
     )
@@ -430,9 +434,9 @@ def test_a_value_handed_from_one_flat_sequence_frame_to_the_next_is_one_net(
         "    flat-sequence#1000 :\n"
         "      tunnel in0 : I32 = flat-sequence#1000::out0\n"
         "      tunnel out0 : I32\n"
-        "      frame [0] :\n"
+        "      frame 0 :\n"
         "        flat-sequence#1000::out0 (constant=#1030) = 3\n"
-        "      frame [1] :\n"
+        "      frame 1 :\n"
         "        function 'Increment'#820 (primitive-id=1057) :\n"
         "          out 'x+1' : I32\n"
         "          in 'x' : I32 = flat-sequence#1000::in0"
@@ -446,8 +450,8 @@ def test_a_value_handed_from_one_flat_sequence_frame_to_the_next_is_one_net(
         "    flat-sequence#1000 :\n"
         "      tunnel in0 : I32 = flat-sequence#1000::out0\n"
         "      tunnel out0 : I32\n"
-        "      frame [0] :\n"
+        "      frame 0 :\n"
         "        flat-sequence#1000::out0 (constant=#1030) = 3\n"
-        "      frame [1] :"
+        "      frame 1 :"
     )
     _round_trips(unread)

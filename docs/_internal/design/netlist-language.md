@@ -435,16 +435,21 @@ tunnel in<k> : <outside type> [(mode=indexing, frame=<i>)] [= <source> | unwired
 tunnel out<k> : <outside type> [(mode=indexing|concatenating, conditional=True, frame=<i>)]
 shift-register shift<k> : <type> [(depth=<n>)] [= <source> | unwired]          (§8.3)
 sequence-local local<k> : <type> (frame=<i>)
+out get<k> : <type>                                                              (In Place Element)
+in put<k> : <type>                                                               (In Place Element)
+tunnel out<k> : <type>                                                           (In Place Element)
 ```
 
-Terminal ids (closed): `selector`, `N`, `i` (read only), `condition`, `timeout`, `dynamic`, `dynamic-next`, `dynamic-out`, `in<k>`, `out<k>`, `out<k>-condition`, `shift<k>`, `shift<k>-back<j>`, `shift<k>-init-back<j>`, `shift<k>-next`, `shift<k>-out`, `local<k>`; on nodes `init`, `next`, `value`.
+Terminal ids (closed): `selector`, `N`, `i` (read only), `condition`, `timeout`, `dynamic`, `dynamic-next`, `dynamic-out`, `in<k>`, `out<k>`, `out<k>-condition`, `shift<k>`, `shift<k>-back<j>`, `shift<k>-init-back<j>`, `shift<k>-next`, `shift<k>-out`, `local<k>`, `get<k>`, `put<k>`; on nodes `init`, `next`, `value`.
 
-- **`<k>`** counts each kind from 0 in the structure's terminal order: `in<k>` over input tunnels, `out<k>` over output tunnels, `shift<k>` over shift registers, `local<k>` over sequence locals. `selector`, `N`, `timeout`, `dynamic` and `condition` are not counted. [VI 2 #470: terminals 1 (input), 2 (output), 3 (input) are `in0`, `out0`, `in1`.]
+- **`<k>`** counts each kind from 0 in the structure's terminal order: `in<k>` over input tunnels, `out<k>` over output tunnels, `shift<k>` over shift registers, `local<k>` over sequence locals, `get<k>` over the values an In Place Element's border nodes supply to its body, `put<k>` over the values the body writes into them (every border node input, wired or not, in border-node terminal order). `selector`, `N`, `timeout`, `dynamic` and `condition` are not counted. [VI 2 #470: terminals 1 (input), 2 (output), 3 (input) are `in0`, `out0`, `in1`.]
 - Inside a subdiagram, a tunnel's inner face is read `<handle>::in<k>`; the selector's inner face `<handle>::selector` (VI 2: `case-structure#487::selector` feeds `error in (no error)`).
 - **A loop's own terminals** are declared in its block like every structure terminal: `in N` (For Loop), `in condition` (While Loop, and a For Loop with a conditional terminal), `out i` (both). `condition` is wired inside the body by a Wire line, `while-loop#u::condition = <source>`, the way an output tunnel is; `i` is read inside the body as `<loop handle>::i`. A hidden one takes `(hidden=True)` in verbose and is left out in terse (§3). VI 33's While Loop #11697 declares `in condition` and `out i` in its block and wires `while-loop#11697::condition = event-structure#12153::out0` in its body (`33.verbose.txt:373` has the same wire).
 - **The Event Structure's dynamic event terminals** are four faces of one terminal: `dynamic` outside left (declared, wired from the registration), `::dynamic` inside left (read in a case; its rows name the events, §8.2), `::dynamic-next` inside right (wired in a case by a Wire line; what the registration is after this case), `::dynamic-out` outside right (read after the structure).
 - **Flat Sequence tunnels** sit on one frame: `frame=<i>` (`models.py:1328-1331`). Event structure tunnels have an inner face per case; no setting.
-- **In Place Element:** its border nodes are `border-node` nodes in its body (§7), each with its Terminal lines; outside sources wire onto the border node's input terminals; outside readers read `'<NI name>'#u::<terminal>`. Which terminals face outward follows from `side` (`read`: the input faces out; `write`: the output faces out).
+- **A sequence local** is declared on the Stacked Sequence with its type and `frame=<i>`, the frame whose Wire line writes it; a local no frame wires has no `frame`. It is read inside a frame as `<handle>::local<k>`.
+- **In Place Element terminals:** the structure declares each value its border nodes supply to the body as `out get<k>` (read inside as `<handle>::get<k>`), each value the body writes into a border node as `in put<k>` (wired inside by `<handle>::put<k> = <source>`), and each result port as `tunnel out<k>`. Each carries its type.
+- **In Place Element, border nodes as nodes:** its border nodes are `border-node` nodes in its body (§7), each with its Terminal lines; outside sources wire onto the border node's input terminals; outside readers read `'<NI name>'#u::<terminal>`. Which terminals face outward follows from `side` (`read`: the input faces out; `write`: the output faces out).
 
 ### 8.1 Tunnels, and terse declares every one
 

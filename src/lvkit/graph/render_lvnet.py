@@ -16,7 +16,6 @@ from collections import Counter
 from dataclasses import dataclass, field, replace
 
 from ..models import (
-    DisableStructureKind,
     LVType,
 )
 from ..string_literal import quote_name
@@ -76,9 +75,6 @@ from .lvnet_node_target import (
     global_target_text,
     shared_target_text,
 )
-from .lvnet_scalar import (
-    lvnet_literal_token,
-)
 from .lvnet_settings import (
     label_settings_as_written,
     lvnet_settings_group,
@@ -86,6 +82,7 @@ from .lvnet_settings import (
     with_inverted,
 )
 from .lvnet_structure_write import scope_terminal_lines, sink_text
+from .lvnet_subdiagram import FRAME_WORD, subdiagram_header
 from .lvnet_terminal_line import (
     PlannedTerminal,
     TerminalLine,
@@ -632,12 +629,12 @@ def _render_lvnet_loop_scope(
             if merge.recur is None:
                 continue
             sink = sink_text(handle, terminal_word(merge.net.kind, merge.net.ordinal))
-            site = terminal_type(scope, merge.net)
+            site = terminal_type(scope.terminals, merge.net)
             wire = drive_line(f"{sink}-next", source_text(merge.recur, site))
             lines.append(f"{body_indent}{wire}")
         elif isinstance(merge, EtaMerge):
             sink = source_text(merge.net)
-            site = terminal_type(scope, merge.net)
+            site = terminal_type(scope.terminals, merge.net)
             value = (
                 _LVNET_UNWIRED_KEYWORD
                 if isinstance(merge.value, DefaultValue)
@@ -694,17 +691,15 @@ def _render_lvnet_sequence_scope(
     *,
     verbose: bool,
 ) -> None:
-    """``flat-sequence :`` / ``stacked-sequence :`` (§8), ``frame [i] :`` per
-    frame -- picked from ``scope.sequence_is_flat``, the EXPLICIT
-    flat-vs-stacked discriminator surfaced from the parser's own XML class
-    (``SequenceNode.is_flat``), never inferred from the ambiguous
-    ``displayed_frame`` proxy (None for both a flat sequence and an
-    out-of-range legacy stacked one)."""
+    """``flat-sequence#<uid> :`` / ``stacked-sequence#<uid> :`` (§8): its Terminal
+    lines (tunnels, sequence locals), then ``frame <i> :`` per frame. The word comes
+    from ``scope.sequence_is_flat``, the flat-or-stacked fact of the file's own
+    node class."""
     lines.append(_scope_header(scope, indent, handles))
     body_indent = indent + _LVNET_INDENT
     _render_terminal_lines(scope, body_indent, lines, handles)
     for pos, frame in enumerate(scope.frames):
-        lines.append(f"{body_indent}frame [{frame.value}]{_LVNET_BLOCK_OPEN}")
+        lines.append(f"{body_indent}{FRAME_WORD} {frame.value}{_LVNET_BLOCK_OPEN}")
         _render_lvnet_items(
             frame.body, body_indent + _LVNET_INDENT, lines, handles, verbose=verbose
         )
@@ -720,32 +715,16 @@ def _render_lvnet_disabled_scope(
     *,
     verbose: bool,
 ) -> None:
-    """``diagram-disable :`` / ``conditional-disable :`` / ``type-
-    specialization :`` (§8) -- picked from ``scope.disable_kind``, sourced
-    from ``DisableStructureNode.kind`` (never a hard-coded default).
-    Frame-label quoting also
-    follows §8's own table: a Diagram Disable frame (``Enabled``/
-    ``Disabled``) and a Type Specialization frame (``[i]``) render BARE (no
-    quotes -- ``_frame_labels`` in parser/nodes/disable.py already produces
-    those exact tokens); a Conditional Disable frame's decoded symbol
-    condition (``SYMBOL==VALUE`` / ``Default``) is quoted, matching §8's
-    ``frame "<symbol cond>" :``."""
+    """``diagram-disable#<uid> :`` / ``conditional-disable#<uid> :`` /
+    ``type-specialization#<uid> :`` (§8), the word from ``scope.disable_kind``: its
+    Terminal lines, then ``subdiagram <head> :`` per subdiagram
+    (``lvnet_subdiagram``)."""
     lines.append(_scope_header(scope, indent, handles))
     body_indent = indent + _LVNET_INDENT
-    quote_labels = scope.disable_kind is DisableStructureKind.CONDITIONAL
     _render_terminal_lines(scope, body_indent, lines, handles)
     for pos, frame in enumerate(scope.frames):
-        label = lvnet_literal_token(frame.label) if quote_labels else frame.label
-        # A disable structure's ACTIVE frame (the enabled diagram-disable
-        # frame, the matched conditional-disable/type-spec frame) carries
-        # ``is_default`` -- encoded with the SAME ``, default`` marker as a
-        # case frame (§8), so it round-trips. The specific label is always
-        # kept explicit (never collapsed to a bare ``default``): unlike a
-        # case scope's synthetic "Default" sentinel, a disable frame's label
-        # (``Enabled``/a symbol condition/``[i]``) is real, load-bearing text.
-        if frame.is_default:
-            label = f"{label}, {_LVNET_DEFAULT_KEYWORD}"
-        lines.append(f"{body_indent}frame {label}{_LVNET_BLOCK_OPEN}")
+        header = subdiagram_header(scope.disable_kind, frame)
+        lines.append(f"{body_indent}{header}{_LVNET_BLOCK_OPEN}")
         _render_lvnet_items(
             frame.body, body_indent + _LVNET_INDENT, lines, handles, verbose=verbose
         )
@@ -795,29 +774,26 @@ def _render_lvnet_inplace_scope(
     *,
     verbose: bool,
 ) -> None:
-    """``in-place-element :`` (§8) -- a single implicit body (like a loop, not
-    a per-frame family), rendered directly under the header with no ``frame``
-    sub-headers. A downstream reader of one of its output ports resolves
-    straight to the ``inplace_<uid>::out<k>`` structure-scoped net (see
-    ``netlist_build._is_inplace_output_gn``), and a reader inside the body of
-    a value a border node supplies (an Unbundle Elements element) to
-    ``inplace_<uid>::get<k>``, so neither needs a line of its own. Each value
-    the body wires into a border node's input (a Bundle Elements element) is
-    one ``inplace_<uid>::put<k> = <source>`` drive line at the end of the body
-    (the same drive-line form a case frame uses for its output tunnels). The
-    ``(id <uid>)`` header suffix (verbose-only) is what lets
-    ``lvnet_reconstruct`` recover ``NetlistScope.uid`` when no drive line
-    spells it."""
+    """``in-place-element#<uid> :`` (§8): a single implicit body (like a loop). The
+    block opens with the border terminals (``out get<k>``: what a border node
+    supplies to the body; ``in put<k>``: what the body writes into one;
+    ``tunnel out<k>``: a port the structure's result leaves by), then the body. Each
+    ``put<k>`` is wired by ``<handle>::put<k> = <source>`` at the end of the body,
+    the way a loop wires its ``condition``."""
     lines.append(_scope_header(scope, indent, handles))
     body_indent = indent + _LVNET_INDENT
+    _render_terminal_lines(scope, body_indent, lines, handles)
     _render_lvnet_items(
         scope.frames[0].body, body_indent, lines, handles, verbose=verbose
     )
+    source_text = lvnet_source_text(handles)
     for drive in scope.outputs:
         if isinstance(drive, InPlaceBorderDrive):
-            net = _render_lvnet_source(drive.net, handles)
-            source_str = _render_lvnet_source(drive.value, handles)
-            lines.append(f"{body_indent}{net}{_LVNET_DRIVER_OP}{source_str}")
+            site = terminal_type(scope.terminals, drive.net)
+            lines.append(
+                f"{body_indent}"
+                f"{drive_line(source_text(drive.net), source_text(drive.value, site))}"
+            )
 
 
 def _render_lvnet_scope(
@@ -1029,17 +1005,7 @@ def render_lvnet(
     text alone; plus a bottom-appendix ``types :`` section (§10,
     ``_render_lvnet_types``) giving every NAMED type's own FULL lossless
     structure (enum ordinals, cluster field types) -- the piece that makes
-    verbose actually type-REHYDRATABLE, not just by-name-referenceable; plus
-    (Phase 4) every STRUCTURE's own header line (``case``/``for-loop``/
-    ``while-loop``/``flat-sequence``/``stacked-sequence``/``diagram-
-    disable``/``conditional-disable``/``type-specialization``/``event-
-    structure``) gains a trailing `` (id <uid>)`` annotation
-    (``_lvnet_scope_id_suffix``) -- the structure's own real BD ``uid``
-    (``NetlistScope.uid``), the piece that makes ``lvnet_reconstruct.py``
-    able to recover a structure's identity even when it drives no output
-    net that would otherwise spell it (a sequence/disabled/event structure
-    with no output tunnel; a case/loop with no output tunnel or shift
-    register).
+    verbose actually type-REHYDRATABLE, not just by-name-referenceable.
 
     Phase 2 (this pass) restructures the document into the LV-mirroring
     section layout: ``uses :`` -> ``front-panel :`` (the connector pane:

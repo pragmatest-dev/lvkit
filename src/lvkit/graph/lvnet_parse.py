@@ -54,7 +54,6 @@ from .lvnet_grammar import (
     _FRONT_PANEL_HEADER_LINE,
     _LVNET_ANNOTATION_SEP,
     _LVNET_BLOCK_OPEN,
-    _LVNET_DEFAULT_KEYWORD,
     _LVNET_DEP_TYPE_SPEC_RE,
     _LVNET_DRIVER_OP,
     _LVNET_INDENT_WIDTH,
@@ -108,6 +107,8 @@ from .lvnet_settings import (
     settings_absent,
     split_settings,
 )
+from .lvnet_structure_write import SEQUENCE_LOCAL_WORD, SHIFT_REGISTER_WORD, TUNNEL_WORD
+from .lvnet_subdiagram import FRAME_WORD, SUBDIAGRAM_WORD, read_subdiagram_header
 from .lvnet_terminal_line import HIDDEN_SETTING
 from .lvnet_terminal_line_read import read_terminal_token
 from .lvnet_uses_entry import read_uses_entry
@@ -170,9 +171,9 @@ _STRUCTURE_HANDLE_PATTERN = re.compile(
     rf"^(?P<word>{_STRUCTURE_WORDS_PATTERN})#(?P<uid>\d+)$"
 )
 # A Terminal line of a structure (§8): ``in <id> : ``, ``out <id> : ``,
-# ``tunnel <id> : ``, ``shift-register <id> : ``.
+# ``tunnel <id> : ``, ``shift-register <id> : ``, ``sequence-local <id> : ``.
 _STRUCTURE_TERMINAL_RE = re.compile(
-    r"^(?P<head>in|out|tunnel|shift-register) "
+    rf"^(?P<head>in|out|{TUNNEL_WORD}|{SHIFT_REGISTER_WORD}|{SEQUENCE_LOCAL_WORD}) "
     r"(?P<id>[A-Za-z][A-Za-z0-9]*)(?P<colon> : |$)"
 )
 
@@ -444,9 +445,10 @@ class ParsedControlRead:
 @dataclass(frozen=True)
 class ParsedStructureTerminal:
     """One Terminal line of a structure (§8): ``<head> <id> : <Type> [(<settings>)]
-    [= <source> | unwired ...]``. ``head`` is ``in``, ``out``, ``tunnel`` or
-    ``shift-register``; ``driver`` the text after ``=`` and ``default`` the unwired
-    clause as written (``unwired`` or ``unwired ; default <value>``)."""
+    [= <source> | unwired ...]``. ``head`` is ``in``, ``out``, ``tunnel``,
+    ``shift-register`` or ``sequence-local``; ``driver`` the text after ``=`` and
+    ``default`` the unwired clause as written (``unwired`` or ``unwired ; default
+    <value>``)."""
 
     head: str
     id: str
@@ -475,14 +477,18 @@ class ParsedFrame:
     items and its own case-output-drive lines (§8: "each frame declares what it
     drives ... inside the frame")."""
 
-    # The frame's header text as written: a sequence's or disable structure's
-    # label (quotes and all), a case's values joined by ``, `` (empty for a
-    # default frame with no value of its own).
+    # The frame's header text as written: a sequence frame's index, a disable
+    # subdiagram's head (``enabled``, ``default``, an index, a quoted condition), a
+    # case's values joined by ``, `` (empty for a default frame with no value of its
+    # own).
     label: str = ""
     body: tuple[ParsedBodyItem, ...] = ()
     drives: tuple[ParsedDrive, ...] = ()
-    # A case or disable frame's trailing ``default`` entry.
+    # A case frame's trailing ``default`` entry.
     is_default: bool = False
+    # A disable subdiagram's ``active`` setting as written; ``None`` when its line
+    # has no settings.
+    active: bool | None = None
     # A case frame's entries, as written (``lvnet_case_values``), in header order.
     values: tuple[str, ...] = ()
     # An event frame's events, one text each (``lvnet_reconstruct_events``).
@@ -1003,35 +1009,18 @@ def _parse_loop_scope(
     )
 
 
-_LVNET_CASE_DEFAULT_SUFFIX = f", {_LVNET_DEFAULT_KEYWORD}"
-
-
-def _split_trailing_default(header: str) -> tuple[str, bool]:
-    """Peel an optional trailing ``, default`` marker (§8) off a frame
-    header, returning ``(label, is_default)`` for the frame-only families
-    (``_parse_labeled_frames``: sequence/disabled/event, whose labels may be
-    BARE -- ``Enabled``, ``[0]`` -- or quoted).
-
-    A plain suffix strip is exact for BOTH, and -- unlike a quote-literal
-    scan -- never chokes on an event label whose OWN text embeds raw quotes
-    (``"[2] "Abort": Value Change"``, a real corpus label): a QUOTED label
-    always ends with its closing ``"``, so a genuine trailing marker
-    (appended AFTER the quote by ``_render_lvnet_disabled_scope``) is exactly
-    a header ending in ``", default"`` -- never confused with a ``, default``
-    occurring INSIDE the quotes (which is followed by that closing ``"``); a BARE label
-    (``Enabled``/``[0]``) is a comma-free token, so the same check is exact."""
-    if header.endswith(_LVNET_CASE_DEFAULT_SUFFIX):
-        return header[: -len(_LVNET_CASE_DEFAULT_SUFFIX)], True
-    return header, False
-
-
-def _parse_case_frames(
-    cursor: Cursor, frame_indent: int, body_indent: int, what: str, line_no: int
+def _parse_frame_blocks(
+    cursor: Cursor,
+    frame_indent: int,
+    body_indent: int,
+    word: str,
+    what: str,
+    line_no: int,
 ) -> tuple[tuple[ParsedStructureTerminal, ...], list[tuple[str, ParsedFrame]]]:
-    """The opening terminal lines and the run of ``case <header> :`` blocks of a
-    case or an event structure (§8) at EXACTLY ``frame_indent`` spaces: each
-    frame's header text (between ``case`` and `` :``) and its body, which ends
-    with the ``net = source`` drive lines of what it passes out."""
+    """The opening terminal lines and the run of ``<word> <header> :`` blocks of a
+    structure with frames (§8.2) at EXACTLY ``frame_indent`` spaces: each frame's
+    header text (between the word and `` :``) and its body, which ends with the
+    ``net = source`` drive lines of what it passes out."""
     terminals, _ = _parse_structure_terminals(cursor, frame_indent)
     frames: list[tuple[str, ParsedFrame]] = []
     while True:
@@ -1041,25 +1030,25 @@ def _parse_case_frames(
         frame_line_no = cursor.line_no
         frame_line = cursor.take()
         frame_content = frame_line[frame_indent:]
-        header = _case_line_header(frame_content)
+        header = _frame_line_header(frame_content, word)
         if header is None:
             raise LvnetParseError(
-                f"line {frame_line_no}: expected 'case <header> :' inside {what} "
-                f"(§8), got {frame_line!r}"
+                f"line {frame_line_no}: expected '{word} <header> :' inside {what} "
+                f"(§8.2), got {frame_line!r}"
             )
         items, drives = _parse_items(cursor, body_indent)
         frames.append((header, ParsedFrame(body=tuple(items), drives=tuple(drives))))
     if not frames:
-        raise LvnetParseError(f"line {line_no}: {what} has no frames (§8)")
+        raise LvnetParseError(f"line {line_no}: {what} has no frames (§8.2)")
     return terminals, frames
 
 
-def _case_line_header(content: str) -> str | None:
-    """The header text of a ``case <header> :`` line (``""`` for ``case :``);
+def _frame_line_header(content: str, word: str) -> str | None:
+    """The header text of a ``<word> <header> :`` line (``""`` for ``<word> :``);
     ``None`` when ``content`` is not one."""
-    if content == f"{CASE_FRAME_WORD}{_LVNET_BLOCK_OPEN}":
+    if content == f"{word}{_LVNET_BLOCK_OPEN}":
         return ""
-    opener = f"{CASE_FRAME_WORD} "
+    opener = f"{word} "
     if content.startswith(opener) and content.endswith(_LVNET_BLOCK_OPEN):
         return content[len(opener) : -len(_LVNET_BLOCK_OPEN)]
     return None
@@ -1073,10 +1062,11 @@ def _parse_case_scope(
     uid: str,
     settings: CaseSettings,
 ) -> ParsedScope:
-    terminals, framed = _parse_case_frames(
+    terminals, framed = _parse_frame_blocks(
         cursor,
         indent + _LVNET_INDENT_WIDTH,
         indent + _LVNET_INDENT_WIDTH * 2,
+        CASE_FRAME_WORD,
         "a case scope",
         line_no,
     )
@@ -1105,10 +1095,11 @@ def _parse_event_scope(
 ) -> ParsedScope:
     """``event-structure#<uid> :`` (§8): ``case <event>, <event> :`` blocks,
     matching ``_render_lvnet_event_scope`` exactly."""
-    terminals, framed = _parse_case_frames(
+    terminals, framed = _parse_frame_blocks(
         cursor,
         indent + _LVNET_INDENT_WIDTH,
         indent + _LVNET_INDENT_WIDTH * 2,
+        CASE_FRAME_WORD,
         "an event structure",
         line_no,
     )
@@ -1119,92 +1110,61 @@ def _parse_event_scope(
     return ParsedScope(kind=word, uid=uid, frames=frames, terminals=terminals)
 
 
-def _parse_labeled_frames(
-    cursor: Cursor,
-    frame_indent: int,
-    body_indent: int,
-) -> tuple[tuple[ParsedStructureTerminal, ...], list[ParsedFrame]]:
-    """Parse the opening input lines and a run of ``frame <label> :`` blocks (§8)
-    at EXACTLY ``frame_indent`` spaces -- shared by the sequence/disabled/event-
-    structure families (``_parse_sequence_scope``/``_parse_disabled_scope``/
-    ``_parse_event_scope``), unlike ``_parse_case_scope`` which requires its
-    label to be quoted: these families render some labels bare (``[0]``,
-    ``Enabled``) and some quoted (a Conditional Disable symbol condition, an
-    event label) -- so ``label`` is kept VERBATIM, quotes and all, exactly as
-    ``_parse_case_scope`` already does for its own (always-quoted) labels.
-    A frame ends with the ``net = source`` drive lines of what it passes out.
-    """
-    terminals, _ = _parse_structure_terminals(cursor, frame_indent)
-    frames: list[ParsedFrame] = []
-    while True:
-        line = cursor.peek()
-        if line is None or line.strip() == "" or _indent_len(line) != frame_indent:
-            break
-        frame_line_no = cursor.line_no
-        frame_line = cursor.take()
-        frame_content = frame_line[frame_indent:]
-        if not (
-            frame_content.startswith("frame ")
-            and frame_content.endswith(_LVNET_BLOCK_OPEN)
-        ):
-            raise LvnetParseError(
-                f"line {frame_line_no}: expected 'frame <label> :' (§8), "
-                f"got {frame_line!r}"
-            )
-        header = frame_content[len("frame ") : -len(_LVNET_BLOCK_OPEN)]
-        label, is_default = _split_trailing_default(header)
-        items, drives = _parse_items(cursor, body_indent)
-        frames.append(
-            ParsedFrame(
-                label=label,
-                body=tuple(items),
-                drives=tuple(drives),
-                is_default=is_default,
-            )
-        )
-    return terminals, frames
-
-
 def _parse_sequence_scope(
     cursor: Cursor, indent: int, word: str, uid: str, line_no: int
 ) -> ParsedScope:
-    """``flat-sequence#<uid> :`` / ``stacked-sequence#<uid> :`` (§8) -- ``frame [i] :``
-    per frame, matching ``_render_lvnet_sequence_scope`` exactly."""
-    terminals, frames = _parse_labeled_frames(
+    """``flat-sequence#<uid> :`` / ``stacked-sequence#<uid> :`` (§8): its Terminal
+    lines, then ``frame <i> :`` per frame."""
+    terminals, framed = _parse_frame_blocks(
         cursor,
         indent + _LVNET_INDENT_WIDTH,
         indent + _LVNET_INDENT_WIDTH * 2,
+        FRAME_WORD,
+        f"a {word}",
+        line_no,
     )
-    if not frames:
-        raise LvnetParseError(f"line {line_no}: {word} scope has no frames (§8)")
-    return ParsedScope(kind=word, uid=uid, frames=tuple(frames), terminals=terminals)
+    frames = tuple(replace(frame, label=header) for header, frame in framed)
+    return ParsedScope(kind=word, uid=uid, frames=frames, terminals=terminals)
 
 
-def _parse_frame_only_scope(
+def _parse_disable_scope(
     cursor: Cursor, indent: int, word: str, uid: str, line_no: int
 ) -> ParsedScope:
     """``diagram-disable#<uid> :`` / ``conditional-disable#<uid> :`` /
-    ``type-specialization#<uid> :`` / ``event-structure#<uid> :`` (§8): a block of
-    ``frame <label> :`` blocks, matching ``_render_lvnet_disabled_scope`` and
-    ``_render_lvnet_event_scope`` exactly."""
-    terminals, frames = _parse_labeled_frames(
-        cursor, indent + _LVNET_INDENT_WIDTH, indent + _LVNET_INDENT_WIDTH * 2
+    ``type-specialization#<uid> :`` (§8): its Terminal lines, then ``subdiagram
+    <head> [(active=True)] :`` per subdiagram."""
+    terminals, framed = _parse_frame_blocks(
+        cursor,
+        indent + _LVNET_INDENT_WIDTH,
+        indent + _LVNET_INDENT_WIDTH * 2,
+        SUBDIAGRAM_WORD,
+        f"a {word}",
+        line_no,
     )
-    if not frames:
-        raise LvnetParseError(f"line {line_no}: {word} scope has no frames (§8)")
-    return ParsedScope(kind=word, uid=uid, frames=tuple(frames), terminals=terminals)
+    frames = tuple(
+        replace(frame, label=head, active=active)
+        for head, active, frame in (
+            (*read_subdiagram_header(header, f"line {line_no}: {word}"), frame)
+            for header, frame in framed
+        )
+    )
+    return ParsedScope(kind=word, uid=uid, frames=frames, terminals=terminals)
 
 
 def _parse_inplace_scope(cursor: Cursor, indent: int, uid: str) -> ParsedScope:
-    """``in-place-element#<uid> :`` (§8) -- a single implicit body (like a loop, via
-    ``body``, NOT ``frames``), matching ``_render_lvnet_inplace_scope``
-    exactly: no ``frame`` sub-headers. Its bare ``<handle>::put<k> = <source>``
-    lines are the values the body wires into its border nodes' inputs
+    """``in-place-element#<uid> :`` (§8): its Terminal lines, then a single implicit
+    body (like a loop, via ``body``, NOT ``frames``). Its bare ``<handle>::put<k> =
+    <source>`` lines are the values the body wires into its border nodes' inputs
     (``ParsedScope.drives``)."""
     body_indent = indent + _LVNET_INDENT_WIDTH
+    terminals, _ = _parse_structure_terminals(cursor, body_indent)
     body, drives = _parse_items(cursor, body_indent)
     return ParsedScope(
-        kind=IN_PLACE_WORD, uid=uid, body=tuple(body), drives=tuple(drives)
+        kind=IN_PLACE_WORD,
+        uid=uid,
+        body=tuple(body),
+        terminals=terminals,
+        drives=tuple(drives),
     )
 
 
@@ -1311,7 +1271,7 @@ def _parse_one_item_or_drive(
             return _parse_inplace_scope(cursor, indent, uid)
         if word == EVENT_WORD:
             return _parse_event_scope(cursor, indent, word, uid, line_no)
-        return _parse_frame_only_scope(cursor, indent, word, uid, line_no)
+        return _parse_disable_scope(cursor, indent, word, uid, line_no)
     raise LvnetParseError(f"line {line_no}: unrecognized body line: {content!r}")
 
 

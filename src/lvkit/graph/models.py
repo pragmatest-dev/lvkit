@@ -374,6 +374,9 @@ class SequenceLocalLink(BaseModel):
     ``unreadable_frame`` (its first frame with a wired terminal) is where the
     reason is shown."""
 
+    # The local's terminal in every frame, in frame order (wired or not): the
+    # terminals that carry its type.
+    frame_terminals: list[str] = []
     write_terminal: str | None = None
     write_frame: int | None = None
     read_terminals: list[str] = []

@@ -22,6 +22,7 @@ from lvkit.graph.lvnet_parse import (
 )
 from lvkit.graph.lvnet_quoted import scan_quoted_literal, unescape_lvnet_string
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
+from lvkit.graph.lvnet_scalar import lvnet_literal_token
 from lvkit.graph.lvnet_value_write import value_text
 from lvkit.graph.netlist import (
     NetlistConstant,
@@ -34,7 +35,7 @@ from lvkit.graph.netlist_models import (
     NetlistBoundaryInput,
     WiringRequirement,
 )
-from lvkit.graph.render_lvnet import lvnet_literal_token, render_lvnet
+from lvkit.graph.render_lvnet import render_lvnet
 from lvkit.models import ClusterField, LVType, LVTypeKind
 from tests.corpus_graphs import load_corpus_vi
 from tests.helpers import error_cluster_type

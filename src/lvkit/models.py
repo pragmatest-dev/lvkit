@@ -1644,6 +1644,9 @@ class CaseFrame(Frame):
     # For an error-cluster selector: whether this is the "No Error" frame (the one
     # that matches status False).
     is_no_error: bool = False
+    # A Conditional Disable frame's condition as its label shows it; None for the
+    # frame with no condition (the default one) and for every other frame.
+    condition: str | None = None
 
 
 class SequenceFrame(Frame):

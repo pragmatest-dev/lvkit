@@ -499,6 +499,11 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
     ),
     **_rows(
         gm.SequenceLocalLink,
+        frame_terminals=carried(
+            "ScopeTerminal.declared",
+            "graph/netlist_border_terminals.py:32-37",
+            "the type of the local's terminals is the type of its Terminal line",
+        ),
         write_terminal=carried("SequenceLocalDrive.value", f"{_BUILD}:2014-2025"),
         write_frame=carried("SequenceLocalDrive.frame", f"{_BUILD}:2014-2025"),
         read_terminals=carried(
@@ -561,7 +566,16 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
     **_rows(
         m.CaseFrame,
         selector_value=carried("NetlistFrame.value", f"{_BUILD}:1842,1908"),
-        is_default=carried("NetlistFrame.is_default", f"{_BUILD}:1843,1909"),
+        is_default=carried(
+            "NetlistFrame.is_default",
+            f"{_BUILD}:1843,1909",
+            "a Disable structure's frame carries it as NetlistFrame.active",
+        ),
+        condition=carried(
+            "NetlistFrame.value",
+            f"{_BUILD}:1790",
+            "a Conditional Disable frame's condition; none is its default frame",
+        ),
         selector_ranges=carried(
             "NetlistFrame.values",
             f"{_BUILD}:1841,1844",

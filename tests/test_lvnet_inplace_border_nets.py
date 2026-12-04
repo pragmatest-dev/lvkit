@@ -1,7 +1,8 @@
 """An In Place Element structure's border nodes (Unbundle/Bundle Elements) are
-named nets inside the structure: a value a border node supplies to the body is
-``in-place-element#<uid>::get<k>``, and a value the body wires into a border node's
-input is the drive line ``in-place-element#<uid>::put<k> = <source>``.
+terminals the structure declares (``out get<k>``, ``in put<k>``): a value a border
+node supplies to the body is ``in-place-element#<uid>::get<k>``, and a value the
+body wires into a border node's input is the drive line
+``in-place-element#<uid>::put<k> = <source>``.
 
 Hand-built model so both faces are pinned independently of the sample corpus:
 render, parse, reconstruct, and the JSON projection must all carry them.
@@ -27,7 +28,7 @@ from lvkit.graph.netlist import (
     build_netlist_from_graph,
     netlist_to_dict,
 )
-from lvkit.graph.netlist_models import NodeTerminal, StructureTerminal
+from lvkit.graph.netlist_models import NodeTerminal, ScopeTerminal, StructureTerminal
 from lvkit.graph.render_lvnet import render_lvnet
 from tests.lvnet_lossless import assert_lossless
 from tests.test_lvnet_identity import _assert_graph_identity, _load
@@ -43,6 +44,7 @@ def _module() -> NetlistModule:
     output (``get0``) and writes the result back into the first border-node
     input (``put0``)."""
     read_net = StructureTerminal(_IPES_UID, BorderKind.IN_PLACE_GET, 0)
+    put_net = StructureTerminal(_IPES_UID, BorderKind.IN_PLACE_PUT, 0)
     result = NodeTerminal(node_uid=_READER_UID, name="out", index=0)
     reader = NetlistInstance(
         uid=_READER_UID,
@@ -58,9 +60,11 @@ def _module() -> NetlistModule:
         uid=_IPES_UID,
         kind="inplace",
         frames=[frame],
-        outputs=[InPlaceBorderDrive(
-            net=StructureTerminal(_IPES_UID, BorderKind.IN_PLACE_PUT, 0), value=result
-        )],
+        terminals=[
+            ScopeTerminal(read_net, "out"),
+            ScopeTerminal(put_net, "in"),
+        ],
+        outputs=[InPlaceBorderDrive(net=put_net, value=result)],
     )
     return NetlistModule(vi_name="Synthetic.vi", inputs=[], outputs=[], body=[scope])
 
@@ -68,6 +72,8 @@ def _module() -> NetlistModule:
 def test_both_faces_render_as_structure_scoped_nets() -> None:
     text = render_lvnet(_module(), display_name="Synthetic.vi", verbose=True)
     assert f"in-place-element#{_IPES_UID} :" in text
+    assert "  out get0 : ?\n" in text
+    assert "  in put0 : ?\n" in text
     assert f"= in-place-element#{_IPES_UID}::get0" in text
     put = f"in-place-element#{_IPES_UID}::put0"
     assert f"{put} = 'Increment'#{_READER_UID}::'out'" in text

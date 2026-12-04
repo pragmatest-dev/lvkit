@@ -76,6 +76,7 @@ from ..parser.constants import (
     NODE_CLASS_GREF,
 )
 from ..parser.node_types import get_display_name
+from .lvnet_drives import terminal_type
 from .lvnet_event_write import registration_rows_of
 from .lvnet_front_panel_line import pane_values
 from .lvnet_grammar import (
@@ -140,14 +141,15 @@ from .lvnet_reconstruct_front_panel import (
 from .lvnet_reconstruct_scopes import (
     case_outputs,
     check_outputs_declared,
+    check_sequence_local_frames,
     declared_tunnel_types,
-    disabled_frame_value,
     event_outputs,
     loop_outputs,
     scope_terminals,
     selector_source,
     sequence_outputs,
 )
+from .lvnet_subdiagram import disable_frame_fields
 from .lvnet_terminal_line import is_row_kind
 from .lvnet_terminal_line_read import (
     TerminalToken,
@@ -600,8 +602,7 @@ def _reconstruct_scope(
 
     tunnels = declared_tunnel_types(item, types.read)
     terminals = scope_terminals(item, registry, types.read)
-    if item.kind != IN_PLACE_WORD:
-        check_outputs_declared(item)
+    check_outputs_declared(item)
 
     if item.kind == CASE_WORD:
         frames = [
@@ -656,31 +657,43 @@ def _reconstruct_scope(
         )
 
     if item.kind in SEQUENCE_WORDS:
-        values = [_sequence_frame_value(f.label) for f in item.frames]
+        values = [_sequence_frame_value(f.label, item.uid) for f in item.frames]
         frames = [
             NetlistFrame(label=v, value=v, is_default=False, body=body_of(f.body))
             for f, v in zip(item.frames, values, strict=True)
         ]
+        outputs = sequence_outputs(item.frames, values, registry, tunnels)
+        check_sequence_local_frames(item.uid, terminals, outputs)
         return NetlistScope(
             uid=item.uid,
             kind="sequence",
             frames=frames,
-            outputs=sequence_outputs(item.frames, values, registry, tunnels),
+            outputs=outputs,
             sequence_is_flat=(item.kind == FLAT_SEQUENCE_WORD),
             terminals=terminals,
         )
 
     if item.kind in _REVERSE_DISABLE_KEYWORD:
         disable_kind = _REVERSE_DISABLE_KEYWORD[item.kind]
-        labels = [disabled_frame_value(f.label, disable_kind) for f in item.frames]
+        fields = [
+            disable_frame_fields(
+                disable_kind,
+                f.label,
+                f.active,
+                position,
+                f"{item.kind}#{item.uid}",
+            )
+            for position, f in enumerate(item.frames)
+        ]
         frames = [
             NetlistFrame(
-                label=label,
-                value=label,
-                is_default=f.is_default,
+                label=value,
+                value=value,
+                is_default=is_default,
+                active=active,
                 body=body_of(f.body),
             )
-            for f, label in zip(item.frames, labels, strict=True)
+            for f, (value, is_default, active) in zip(item.frames, fields, strict=True)
         ]
         return NetlistScope(
             uid=item.uid,
@@ -728,21 +741,33 @@ def _reconstruct_scope(
         border_drives = [
             InPlaceBorderDrive(
                 net=structure_terminal(d.net),
-                value=require_netref(parse_source_token(d.source, registry)),
+                value=require_netref(
+                    parse_source_token(
+                        d.source,
+                        registry,
+                        terminal_type(terminals, structure_terminal(d.net)),
+                    )
+                ),
             )
             for d in item.drives
         ]
         return NetlistScope(
-            uid=item.uid, kind="inplace", frames=[frame], outputs=[*border_drives]
+            uid=item.uid,
+            kind="inplace",
+            frames=[frame],
+            outputs=[*border_drives],
+            terminals=terminals,
         )
 
     raise LvnetReconstructError(f"unrecognized scope kind: {item.kind!r}")
 
 
-def _sequence_frame_value(label: str) -> str:
-    """A Sequence frame's value from its ``[i]`` header label."""
-    if label.startswith("[") and label.endswith("]"):
-        return label[1:-1]
+def _sequence_frame_value(label: str, uid: str) -> str:
+    """A Sequence frame's value: the index its ``frame <i> :`` line gives."""
+    if not (label.isascii() and label.isdigit()):
+        raise LvnetReconstructError(
+            f"a sequence frame of #{uid} is 'frame <index> :', got 'frame {label}'"
+        )
     return label
 
 

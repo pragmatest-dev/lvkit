@@ -33,6 +33,7 @@ from lvkit.vi_files import is_vi_file
 from ..models import (
     MAP_ACCESS_NODE_TYPE,
     CaseFrame,
+    DisableStructureKind,
     EventFrame,
     FPTerminal,
     LVType,
@@ -78,6 +79,10 @@ from .models import (
 )
 from .models import (
     PrimitiveNode as GraphPrimitiveNode,
+)
+from .netlist_border_terminals import (
+    build_in_place_terminals,
+    build_sequence_local_terminals,
 )
 from .netlist_events import netlist_event
 from .netlist_fp_placement import (
@@ -1780,13 +1785,17 @@ def _build_disabled_scope_gn(
     build_ctx: _GraphBuildCtx,
 ) -> NetlistScope:
     """Build the ``NetlistScope`` for a Diagram/Conditional/Type-
-    Specialization Disable structure: one frame per disable branch."""
+    Specialization Disable structure: one frame per disable branch. A Conditional
+    Disable frame is its condition (the default frame has none); the others are
+    their index."""
     passthrough = _has_output_tunnel_gn(node)
+    conditional = node.kind is DisableStructureKind.CONDITIONAL
     frames = [
         NetlistFrame(
             label=str(frame.selector_value),
-            value=str(frame.selector_value),
-            is_default=frame.is_default,
+            value=(frame.condition or "") if conditional else str(i),
+            is_default=conditional and frame.condition is None,
+            active=frame.is_default,
             body=_build_items_gn(
                 graph,
                 ctx,
@@ -1882,7 +1891,7 @@ def _build_sequence_scope_gn(
         for i, frame in enumerate(node.frames)
     ]
     seq_uid = uid_of(node.id)
-    drives: list[ScopeOutput] = []
+    drives: list[SequenceLocalDrive | SequenceLocalUnreadable] = []
     for k, link in enumerate(node.sequence_locals):
         if link.unreadable is not None and link.unreadable_frame is not None:
             drives.append(
@@ -1913,7 +1922,12 @@ def _build_sequence_scope_gn(
         frames=frames,
         outputs=[*drives, *build_frame_output_drives(wires, node, frames)],
         sequence_is_flat=node.is_flat,
-        terminals=build_tunnel_terminals(wires, node),
+        terminals=[
+            *build_tunnel_terminals(wires, node),
+            *build_sequence_local_terminals(
+                node, graph.get_terminal, {d.net: d.position for d in drives}
+            ),
+        ],
     )
 
 
@@ -2076,7 +2090,7 @@ def _build_inplace_border_drives_gn(
     build_ctx: _GraphBuildCtx,
 ) -> list[InPlaceBorderDrive]:
     """One ``InPlaceBorderDrive`` per WIRED input terminal of the structure's
-    border nodes (``inplace_<uid>.put<k>``, ``k`` numbered over every border
+    border nodes (``in-place-element#<uid>::put<k>``, ``k`` numbered over every border
     input in ``_ipes_border_terminals_gn`` order, wired or not, so a name
     stays stable whichever inputs are wired). A border input with no wire of
     its own that names the same DCO as one of the structure's input ports (the
@@ -2121,12 +2135,12 @@ def _build_inplace_scope_gn(
     (the ``decomposeRecomposeTunnel`` and the In-Place-In/Out-Element ports)
     are NOT emitted as their own items here: a downstream reader of one of the
     IPES's OUTPUT ports resolves straight to the structure-scoped
-    ``inplace_<uid>.out<k>`` net (``_is_inplace_output_gn`` in
+    ``in-place-element#<uid>::out<k>`` net (``_is_inplace_output_gn`` in
     ``_resolve_source_gn``), the same "the net's identity belongs to the
     STRUCTURE" rule the frame-only families apply to their own output tunnels.
     The border nodes (Unbundle/Bundle Elements, Array Index/Replace) are named
     the same way: a reader inside the body of a value a border node supplies
-    is ``inplace_<uid>.get<k>``, and each value the body wires into a border
+    is ``in-place-element#<uid>::get<k>``, and each value the body wires into a border
     node's input is one ``InPlaceBorderDrive`` in ``outputs`` (rendered as a
     drive line at the end of the body, like a case frame's output drives).
     Faithful + round-trippable, NOT execution-worthy: an IPES has no headless
@@ -2154,6 +2168,12 @@ def _build_inplace_scope_gn(
         uid=uid_of(node.id),
         kind="inplace",
         frames=[frame],
+        terminals=build_in_place_terminals(
+            uid_of(node.id),
+            _ipes_border_terminals_gn(graph, node, "output"),
+            _ipes_border_terminals_gn(graph, node, "input"),
+            _inplace_output_outers_gn(node),
+        ),
         outputs=[*drives],
     )
 

@@ -228,6 +228,14 @@ def _extract_one_disable_structure(
         else []
     )
     labels = _frame_labels(kind, n_frames, active, conditions)
+    # A Conditional Disable frame with no condition strings is its default one; when
+    # the per-frame array does not line up with the frames every frame keeps its
+    # index label as its condition.
+    default_frames = (
+        {i for i, si in enumerate(sel_infos) if not condition_tokens(si)}
+        if len(sel_infos) == n_frames
+        else set()
+    )
     unread_conditions = (
         [(i, c.unread) for i, c in enumerate(conditions) if c.unread is not None]
         if len(conditions) == n_frames
@@ -239,6 +247,12 @@ def _extract_one_disable_structure(
             selector_value=labels[idx],
             inner_node_uids=frame_inner_node_uids(diag_elem),
             is_default=idx == active,
+            condition=(
+                labels[idx]
+                if kind is DisableStructureKind.CONDITIONAL
+                and idx not in default_frames
+                else None
+            ),
             bg_color=heap_color(diag_elem.findtext("bgColor")),
         )
         for idx, diag_elem in enumerate(diag_elems)

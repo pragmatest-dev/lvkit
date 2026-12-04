@@ -4,7 +4,8 @@ on lines of its own block, each with its type, settings and the wire into it.
 ``in selector : Error = front-panel::'error in (no error)'``,
 ``tunnel in0 : I32 (mode=indexing) = <source>``, ``tunnel out0 : I32``,
 ``shift-register shift0 : Error (depth=2) = <source>``, ``in N : I32 (hidden=True)``,
-``out i : I32``. Each function takes the one function that spells a source
+``out i : I32``, ``sequence-local local0 : I32 (frame=1)``, ``out get0 : I32``,
+``in put0 : I32``. Each function takes the one function that spells a source
 (``render_lvnet._render_lvnet_source`` bound to its handle map) and the one that
 spells an unwired terminal.
 """
@@ -37,9 +38,11 @@ TUNNEL_KINDS = frozenset(
         BorderKind.CASE_OUTPUT,
         BorderKind.LOOP_OUTPUT,
         BorderKind.FRAME_OUTPUT,
+        BorderKind.IN_PLACE_OUTPUT,
     }
 )
 SHIFT_REGISTER_WORD = "shift-register"
+SEQUENCE_LOCAL_WORD = "sequence-local"
 TUNNEL_WORD = "tunnel"
 
 _MODE_SETTING = {
@@ -58,6 +61,7 @@ def terminal_settings(terminal: ScopeTerminal) -> StructureTerminalSettings:
         depth=terminal.depth
         if terminal.net.kind is BorderKind.SHIFT_REGISTER
         else None,
+        frame=terminal.frame,
     )
 
 
@@ -74,6 +78,8 @@ def terminal_head(terminal: ScopeTerminal) -> str:
     kind = terminal.net.kind
     if kind is BorderKind.SHIFT_REGISTER:
         return f"{SHIFT_REGISTER_WORD} {word}"
+    if kind is BorderKind.SEQUENCE_LOCAL:
+        return f"{SEQUENCE_LOCAL_WORD} {word}"
     if kind in TUNNEL_KINDS:
         return f"{TUNNEL_WORD} {word}"
     return f"{terminal.direction} {word}"

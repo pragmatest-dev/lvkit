@@ -26,6 +26,7 @@ from .netlist_models import (
     ReferenceTargetKind,
     SharedVariableSettings,
     StructureTerminalSettings,
+    SubdiagramSettings,
     SubviSettings,
     WhileLoopSettings,
 )
@@ -93,6 +94,8 @@ LVNET_SETTINGS_BY_KEYWORD: dict[str, type[NodeSettings]] = {
     "case-structure": CaseSettings,
     "feedback-node": FeedbackSettings,
     "shift-register": StructureTerminalSettings,
+    "sequence-local": StructureTerminalSettings,
+    "subdiagram": SubdiagramSettings,
     "tunnel": StructureTerminalSettings,
     "in": StructureTerminalSettings,
     "out": StructureTerminalSettings,
@@ -159,43 +162,9 @@ _LVNET_PATTERN_KEYWORD = "pattern"
 _FRONT_PANEL_HEADER_LINE = f"{_LVNET_INDENT}{_LVNET_FRONT_PANEL_WORD} :"
 _BLOCK_DIAGRAM_HEADER_LINE = f"{_LVNET_INDENT}block-diagram :"
 
-# The OPTIONAL trailing ``(id <uid>)`` structure-identity annotation on a
-# scope header line (§8, verbose-only -- render_lvnet's own render-
-# rehydration axis, md §11, not a readability nicety: terse output never
-# carries it, byte-identical to before this constant existed). Every
-# ``NetlistScope`` -- case/for-loop/while-loop/flat-sequence/stacked-
-# sequence/diagram-disable/conditional-disable/type-specialization/
-# event-structure -- carries a real BD ``uid`` (``netlist_build.uid_of``),
-# but only a structure that also happens to drive an output tunnel (case/
-# loop's shift-register/output-tunnel merges, or a sequence/disabled/event
-# structure's own output tunnel) ever spells
-# that uid into a net name (``case_UID::outK`` etc, below) -- a structure
-# with NO such output (e.g. a case/loop with no output tunnel/shift
-# register, or a sequence/disabled/event structure that drives nothing out)
-# has NO way to recover its own identity from the body text otherwise.
-# Verified against the real corpus (``.tmp/probe_scope_uid_gap.py``): WITHOUT
-# this annotation, ``WaveGen.vi``/``VI Tester Menu Launch.vi``/``Graphical
-# Test Runner - Main UI - .vi`` each reconstruct one or more scopes with a
-# freshly-minted uid instead of the original's -- a real, not theoretical,
-# graph-identity round-trip gap. Kept as its own named constant (mirrors
-# ``_LVNET_DEP_PATH_SEP``'s reasoning above): BOTH render
-# (``render_lvnet._lvnet_scope_id_suffix``) and parse
-# (``lvnet_parse._split_scope_header_id``) spell it out as a literal.
-_LVNET_SCOPE_ID_PREFIX = " (id "
-# The same suffix names a front-panel terminal on its ``front-panel :`` row and on
+# The suffix that names a front-panel terminal on its ``front-panel :`` row and on
 # its drive / ``read`` line, when its label is shared: ``Rate (id 5020) = 3``.
 _LVNET_ID_SUFFIX_RE = re.compile(r" \(id (\d+)\)$")
-
-
-def lvnet_id_suffix(uid: str | None) -> str:
-    """`` (id <uid>)``, or nothing for a terminal without an identity."""
-    return f"{_LVNET_SCOPE_ID_PREFIX}{uid})" if uid is not None else ""
-
-
-def split_id_suffix(token: str) -> tuple[str, str | None]:
-    """A name token and the uid of its trailing `` (id <uid>)``, if it has one."""
-    m = _LVNET_ID_SUFFIX_RE.search(token)
-    return (token[: m.start()], m.group(1)) if m is not None else (token, None)
 
 
 # A front-panel control name that spells a RENDERED structure net
@@ -228,7 +197,7 @@ _LVNET_REFERENCE_VALUE = "value"
 # ``netlist_build._build_inplace_scope_gn`` / ``render_lvnet.
 # _render_lvnet_inplace_scope``), so it never reaches the generic instance
 # render/parse path. Keeping the keyword here would also make
-# ``lvnet_parse._NODE_KEYWORDS`` match the ``in-place-element (id N) :`` scope
+# ``lvnet_parse._NODE_KEYWORDS`` match the ``in-place-element#<uid> :`` scope
 # header as a node line before the scope dispatch ever saw it.
 _LVNET_INSTANCE_KEYWORDS: dict[NetlistInstanceKind, str] = {
     NetlistInstanceKind.SUBVI: "subvi",

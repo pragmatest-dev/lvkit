@@ -54,6 +54,7 @@ from lvkit.graph.netlist_models import (
     ShiftRegisterSettings,
     StructureTerminal,
     StructureTerminalSettings,
+    SubdiagramSettings,
     SubviSettings,
     TunnelModeSetting,
     TunnelType,
@@ -141,6 +142,10 @@ _SETTING_CASES: list[tuple[str, NodeSettings, str]] = [
     ),
     ("in", StructureTerminalSettings(hidden=True), " (hidden=True)"),
     ("out", StructureTerminalSettings(), ""),
+    ("sequence-local", StructureTerminalSettings(), ""),
+    ("sequence-local", StructureTerminalSettings(frame=2), " (frame=2)"),
+    ("subdiagram", SubdiagramSettings(), ""),
+    ("subdiagram", SubdiagramSettings(active=True), " (active=True)"),
     ("shared-variable", SharedVariableSettings(), ""),
     (
         "shared-variable",

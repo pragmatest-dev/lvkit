@@ -7,6 +7,7 @@ source (``render_lvnet._render_lvnet_source`` bound to its handle map).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Protocol
 
 from ..models import LVType
@@ -22,6 +23,7 @@ from .netlist_models import (
     GammaMerge,
     NetlistScope,
     NetRef,
+    ScopeTerminal,
     SequenceLocalDrive,
     SequenceLocalUnreadable,
     StructureTerminal,
@@ -52,10 +54,12 @@ def is_dead_slot(type_descriptor: str, wired: bool) -> bool:
     return type_descriptor == "Void" and not wired
 
 
-def terminal_type(scope: NetlistScope, net: StructureTerminal) -> LVType | None:
-    """The type ``scope`` declares for the terminal ``net`` names (``None`` when it
-    declares none)."""
-    return next((t.declared.lv_type for t in scope.terminals if t.net == net), None)
+def terminal_type(
+    terminals: Sequence[ScopeTerminal], net: StructureTerminal
+) -> LVType | None:
+    """The type ``terminals`` (a structure's) declare for the terminal ``net`` names
+    (``None`` when they declare none)."""
+    return next((t.declared.lv_type for t in terminals if t.net == net), None)
 
 
 def frame_drives(
@@ -78,14 +82,14 @@ def frame_drives(
                         _LVNET_UNWIRED_KEYWORD
                         if isinstance(entry.source, DefaultValue)
                         else render_source(
-                            entry.source, terminal_type(scope, merge.net)
+                            entry.source, terminal_type(scope.terminals, merge.net)
                         ),
                     )
                 )
         elif isinstance(merge, SequenceLocalDrive | FrameOutputDrive):
             if merge.position == position:
                 site = (
-                    terminal_type(scope, merge.net)
+                    terminal_type(scope.terminals, merge.net)
                     if isinstance(merge, FrameOutputDrive)
                     else None
                 )

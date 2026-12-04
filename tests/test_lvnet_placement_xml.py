@@ -60,13 +60,13 @@ _TWO_FRAMES = (
             "case ? 'Timeout'",
             "case ? 'Value Change'",
         ),
-        ("flat", "    flat-sequence#1000 :\n", "frame [0]", "frame [1]"),
-        ("stacked", "    stacked-sequence#2000 :\n", "frame [0]", "frame [1]"),
+        ("flat", "    flat-sequence#1000 :\n", "frame 0", "frame 1"),
+        ("stacked", "    stacked-sequence#2000 :\n", "frame 0", "frame 1"),
         (
             "disable",
             "    diagram-disable#3000 :\n",
-            "frame Enabled, default",
-            "frame Disabled",
+            "subdiagram enabled",
+            "subdiagram disabled",
         ),
     ],
 )
