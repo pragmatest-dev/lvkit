@@ -24,7 +24,7 @@ from tests.lvnet_lossless import assert_lossless
 _BOOLEAN = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="Boolean")
 
 
-def _source() -> NetlistInstance:
+def _source(read: bool = True) -> NetlistInstance:
     return NetlistInstance(
         uid="5",
         name="Source",
@@ -35,7 +35,7 @@ def _source() -> NetlistInstance:
                 net=NodeTerminal("5", "a", 0),
                 type="Boolean",
                 lv_type=_BOOLEAN,
-                read=True,
+                read=read,
             )
         ],
     )
@@ -68,7 +68,8 @@ def _module(binding: NetlistTerminalBinding) -> NetlistModule:
         inputs=[binding],
         outputs=[],
     )
-    return NetlistModule(vi_name="T.vi", inputs=[], outputs=[], body=[_source(), call])
+    source = _source(isinstance(binding.net, NodeTerminal))
+    return NetlistModule(vi_name="T.vi", inputs=[], outputs=[], body=[source, call])
 
 
 def _round_trip(module: NetlistModule) -> None:

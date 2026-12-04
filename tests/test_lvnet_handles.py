@@ -148,8 +148,12 @@ def test_a_subvi_writes_its_identity_after_the_handle_only_when_it_differs() -> 
 
 
 def test_two_calls_of_one_name_have_two_handles() -> None:
-    first = _node("10", "Add", NetlistInstanceKind.SUBVI, outputs=[_out("10", "s")])
-    second = _node("11", "Add", NetlistInstanceKind.SUBVI, outputs=[_out("11", "s")])
+    first = _node(
+        "10", "Add", NetlistInstanceKind.SUBVI, outputs=[_out("10", "s", read=True)]
+    )
+    second = _node(
+        "11", "Add", NetlistInstanceKind.SUBVI, outputs=[_out("11", "s", read=True)]
+    )
     reader = _node(
         "20",
         "Reader",

@@ -37,6 +37,9 @@ from lvkit.graph.netlist import (
 from lvkit.graph.netlist_diff_helpers import instance_line
 from lvkit.graph.netlist_models import (
     BorderNodeSettings,
+    CallingConvention,
+    CallLibrarySettings,
+    CallThread,
     CaseSettings,
     CompoundMode,
     FeedbackSettings,
@@ -201,6 +204,16 @@ _SETTING_CASES: list[tuple[str, NodeSettings, str]] = [
     ),
     ("event-data-node", NodeLabelSettings(), ""),
     ("event-filter-node", NodeLabelSettings(), ""),
+    ("free-label", FormulaSettings(text="Notes"), ' (text="Notes")'),
+    (
+        "call-library",
+        CallLibrarySettings(
+            convention=CallingConvention.C,
+            library="./lib.dll",
+            thread=CallThread.ANY,
+        ),
+        ' (convention=c, library="./lib.dll", thread=any)',
+    ),
 ]
 
 

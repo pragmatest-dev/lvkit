@@ -122,7 +122,10 @@ def test_terminals_are_in_index_order_across_both_directions() -> None:
     index, `@k` after each gap, an unwired `Void` slot with no line."""
     source = _node(
         inputs=[],
-        outputs=[_out(0, "a", uid="5"), _out(1, "b", uid="5")],
+        outputs=[
+            _out(0, "a", uid="5", read=True),
+            _out(1, "b", uid="5", read=True),
+        ],
         uid="5",
         name="Source",
     )
@@ -180,7 +183,7 @@ def test_a_terminal_name_that_repeats_in_its_direction_carries_its_index() -> No
 
 
 def test_the_second_of_two_equal_outputs_is_named_by_its_index() -> None:
-    producer = _node(inputs=[], outputs=[_out(0, "v"), _out(1, "v")])
+    producer = _node(inputs=[], outputs=[_out(0, "v"), _out(1, "v", read=True)])
     reader = _node(
         inputs=[_in(0, "a", net=NodeTerminal(_UID, "v", 1))],
         outputs=[],
@@ -203,7 +206,7 @@ def test_an_unnamed_terminal_is_its_index_and_a_name_of_digits_is_a_name() -> No
 
 
 def test_a_reference_to_an_unnamed_terminal_is_its_index() -> None:
-    producer = _node(inputs=[], outputs=[_out(0, None)])
+    producer = _node(inputs=[], outputs=[_out(0, None, read=True)])
     reader = _node(
         inputs=[_in(0, "a", net=NodeTerminal(_UID, None, 0))],
         outputs=[],
@@ -217,7 +220,7 @@ def test_a_reference_to_an_unnamed_terminal_is_its_index() -> None:
 
 
 def test_a_name_holding_the_lines_own_separators_is_read_back() -> None:
-    producer = _node(inputs=[], outputs=[_out(0, "x = 0?", "Boolean")])
+    producer = _node(inputs=[], outputs=[_out(0, "x = 0?", "Boolean", read=True)])
     reader = _node(
         inputs=[_in(0, "y", "Boolean", net=NodeTerminal(_UID, "x = 0?", 0))],
         outputs=[_out(1, "a : b", uid=_READER_UID)],

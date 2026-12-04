@@ -38,7 +38,7 @@ def _round_trips(views: Views) -> None:
 _TWO_FRAMES = (
     "{header}"
     "      {first} :\n"
-    "        read front-panel::'Gain'\n"
+    "        terminal#5010 : front-panel::'Gain'\n"
     "      {second} :\n"
     "        front-panel::'Rate' (constant=#1040) = 3\n"
     "    front-panel::'Total' (constant=#709) = 9"
@@ -96,7 +96,7 @@ def test_a_terminal_in_a_single_body_is_a_line_of_that_body(
 ) -> None:
     views = _views(tmp_path, cases.placement_xml(kind))
     assert views.diagram == (
-        f"    {header}\n      read front-panel::'Gain'\n"
+        f"    {header}\n      terminal#5010 : front-panel::'Gain'\n"
         f"      front-panel::'Rate' (constant=#1040) = 3\n{tail}"
         "    front-panel::'Total' (constant=#709) = 9"
     )
@@ -111,7 +111,7 @@ def test_a_terminal_in_a_loop_in_a_frame_is_a_line_of_the_loop(
         "    case-structure#600 :\n"
         "      in selector : Boolean unwired\n"
         "      case False :\n"
-        "        read front-panel::'Gain'\n"
+        "        terminal#5010 : front-panel::'Gain'\n"
         "      case True :\n"
         "        while-loop#400 (stop=if-true) :\n"
         "          in condition : Boolean\n"
@@ -218,7 +218,7 @@ def test_two_controls_with_one_label_say_which_is_read(tmp_path: Path) -> None:
         "      in selector : Boolean unwired\n"
         "      case False :\n"
         "      case True :\n"
-        "        read front-panel::'x'#5020"
+        "        terminal#5020 : front-panel::'x'#5020"
     )
     _round_trips(views)
     assert [(i["name"], i.get("scope")) for i in views.json["inputs"]] == [
@@ -243,7 +243,7 @@ def test_an_unshared_label_has_its_identity_only_in_verbose_text(
     tmp_path: Path,
 ) -> None:
     views = _views(tmp_path, cases.placement_xml("case"))
-    assert "#50" not in views.terse
+    assert "#50" not in views.terse.replace("terminal#5010", "")
     assert "out 'Rate'#5020@0 : I32 ? ; default ?" in views.lvnet
     assert "in 'Gain'#5010 : I32 ; default ?" in views.lvnet
 
@@ -261,15 +261,17 @@ def test_a_name_that_ends_like_an_identity_is_quoted(tmp_path: Path) -> None:
 def test_a_read_of_no_control_is_an_error() -> None:
     text = (
         "vi V.vi :\n  block-diagram :\n"
-        "    for-loop#1 :\n      read front-panel::'Missing'\n"
+        "    for-loop#1 :\n      terminal#7 : front-panel::'Missing'\n"
     )
     with pytest.raises(LvnetReconstructError, match="names no control"):
         reconstruct_module(parse_lvnet(text))
 
 
 def test_read_on_the_vi_diagram_is_an_error() -> None:
-    with pytest.raises(LvnetParseError, match="read front-panel"):
-        parse_lvnet("vi V.vi :\n  block-diagram :\n    read front-panel::'Gain'\n")
+    with pytest.raises(LvnetParseError, match="belongs inside a structure"):
+        parse_lvnet(
+            "vi V.vi :\n  block-diagram :\n    terminal#5010 : front-panel::'Gain'\n"
+        )
 
 
 _PANE = "vi V.vi :\n  front-panel :\n    in 'Gain' : I32\n    out 'Rate' : I32\n"
@@ -279,7 +281,7 @@ def test_a_read_after_an_indicator_drive_is_an_error() -> None:
     text = (
         _PANE
         + "  block-diagram :\n    for-loop#1 :\n      front-panel::'Rate' = 3\n"
-        + "      read front-panel::'Gain'\n    front-panel::'Rate' = 1\n"
+        + "      terminal#5010 : front-panel::'Gain'\n    front-panel::'Rate' = 1\n"
     )
     with pytest.raises(LvnetReconstructError, match="first and its indicator"):
         reconstruct_module(parse_lvnet(text))
@@ -288,8 +290,9 @@ def test_a_read_after_an_indicator_drive_is_an_error() -> None:
 def test_a_control_is_read_once_in_a_body() -> None:
     text = (
         _PANE
-        + "  block-diagram :\n    for-loop#1 :\n      read front-panel::'Gain'\n"
-        + "      read front-panel::'Gain'\n    front-panel::'Rate' = 1\n"
+        + "  block-diagram :\n    for-loop#1 :\n"
+        + "      terminal#5010 : front-panel::'Gain'\n"
+        + "      terminal#5010 : front-panel::'Gain'\n    front-panel::'Rate' = 1\n"
     )
     with pytest.raises(LvnetReconstructError, match="appears twice"):
         reconstruct_module(parse_lvnet(text))

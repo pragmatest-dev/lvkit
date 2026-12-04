@@ -258,18 +258,7 @@ FIELD_RULES: dict[_Key, FieldRule] = {
         "§9",
         "a name reads back as its handle's text, except a subvi's and a function's, "
         "whose handle is the name",
-        [
-            (NetlistInstance, "name"),
-            (NetlistInstance, "qualified_name"),
-        ],
-        phase="D",
-    ),
-    **_rules(
-        _KL,
-        "§3",
-        "whether anything reads the output comes from the graph's wires; the "
-        "reader sets it only for the sources the text names",
-        [(NetlistOutput, "read")],
+        [(NetlistInstance, "name")],
         phase="D",
     ),
     **_rules(

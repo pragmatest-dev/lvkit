@@ -23,6 +23,8 @@ from .lvnet_quoted import LvnetParseError
 from .netlist_models import NetlistInstanceKind
 
 _UID_MARK = "#"
+# The name of a node whose name lvkit does not know: written ``?`` (§2.3).
+UNMAPPED_NAME = "?"
 _TERMINAL_SEP = "::"
 
 # The kinds whose handle is ``'<name>'#<uid>``.
@@ -31,6 +33,7 @@ _NAME_HANDLE_KINDS = frozenset(
         NetlistInstanceKind.SUBVI,
         NetlistInstanceKind.FUNCTION,
         NetlistInstanceKind.BORDER_NODE,
+        NetlistInstanceKind.CALL_LIBRARY,
     }
 )
 
@@ -48,6 +51,7 @@ _KIND_HANDLE_KINDS = frozenset(
         NetlistInstanceKind.EVENT_FILTER_NODE,
         NetlistInstanceKind.FORMULA_NODE,
         NetlistInstanceKind.EXPRESSION_NODE,
+        NetlistInstanceKind.FREE_LABEL,
     }
 )
 
@@ -88,9 +92,14 @@ def name_handle_text(name: str, uid: str) -> str:
     return f"{quote_name(name)}{_UID_MARK}{uid}"
 
 
+def unmapped_name_handle_text(uid: str) -> str:
+    """``?#<uid>``: the handle of a node whose name lvkit does not know (§7)."""
+    return f"{UNMAPPED_NAME}{_UID_MARK}{uid}"
+
+
 @dataclass(frozen=True)
 class NameHandle:
-    """A read ``'<name>'#<uid>``."""
+    """A read ``'<name>'#<uid>``, or ``?#<uid>`` (name ``?``)."""
 
     name: str
     uid: str
@@ -100,6 +109,11 @@ def read_name_handle(text: str, start: int = 0) -> tuple[NameHandle, int] | None
     """``(the handle, the index after it)`` of the ``'<name>'#<uid>`` at
     ``text[start]``, or ``None`` when the text there is not one (it does not open
     with a quote, the quote never closes, or no ``#<digits>`` follows it)."""
+    if text.startswith(f"{UNMAPPED_NAME}{_UID_MARK}", start):
+        end = scan_uid(text, start + len(UNMAPPED_NAME))
+        if end is None:
+            return None
+        return NameHandle(UNMAPPED_NAME, text[start + 2 : end]), end
     end = scan_name_handle(text, start)
     if end is None:
         return None
@@ -108,8 +122,8 @@ def read_name_handle(text: str, start: int = 0) -> tuple[NameHandle, int] | None
 
 
 def require_name_handle(text: str, where: str) -> NameHandle:
-    """The whole of ``text`` as a ``'<name>'#<uid>``; anything else is a grammar
-    violation."""
+    """The whole of ``text`` as a ``'<name>'#<uid>`` or ``?#<uid>``; anything else is
+    a grammar violation."""
     found = read_name_handle(text)
     if found is None or found[1] != len(text):
         raise LvnetParseError(

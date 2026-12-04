@@ -18,6 +18,7 @@ from ..models import (
     TunnelTerminal,
     inplace_border_side,
 )
+from .lvnet_handles import UNMAPPED_NAME
 from .models import AnyGraphNode, InPlaceNode
 from .models import PrimitiveNode as GraphPrimitiveNode
 
@@ -38,14 +39,26 @@ BORDER_NODE_NAMES: dict[str, str] = {
 }
 
 
-def is_border_node(node: AnyGraphNode) -> bool:
-    """Whether ``node`` is a border node of an In Place Element structure."""
-    return isinstance(node, GraphPrimitiveNode) and node.node_type in BORDER_NODE_NAMES
+# What a border node of a class lvkit does not map is named.
+UNMAPPED_BORDER_NODE_NAME = UNMAPPED_NAME
 
 
-def border_node_name(node: GraphPrimitiveNode) -> str:
-    """NI's name of the border node ``node`` is half of."""
-    return BORDER_NODE_NAMES[node.node_type or ""]
+def is_border_node(graph: InMemoryVIGraph, node: AnyGraphNode) -> bool:
+    """Whether ``node`` is a border node of an In Place Element structure: one of
+    the classes lvkit maps, or any node of the structure the file stores with a pair
+    object."""
+    if not isinstance(node, GraphPrimitiveNode):
+        return False
+    return node.node_type in BORDER_NODE_NAMES or (
+        graph.get_poser_uid(node.id) is not None
+        and isinstance(graph.get_graph_node(node.parent or ""), InPlaceNode)
+    )
+
+
+def border_node_name(node: GraphPrimitiveNode) -> str | None:
+    """NI's name of the border node ``node`` is half of; ``None`` for a class lvkit
+    does not map."""
+    return BORDER_NODE_NAMES.get(node.node_type or "")
 
 
 def border_side(
@@ -103,7 +116,9 @@ def border_terminal_of_port(
         return None
     for uid in parent.children:
         child = graph.get_graph_node(uid)
-        if not isinstance(child, GraphPrimitiveNode) or not is_border_node(child):
+        if not isinstance(child, GraphPrimitiveNode) or not is_border_node(
+            graph, child
+        ):
             continue
         for terminal in child.terminals:
             if terminal.dco_uid == port.dco_uid and terminal.direction == "output":
@@ -118,7 +133,7 @@ def border_output_leaves(
     its ports, which the file links by data-flow id, not by a wire: a port that
     carries one of the structure's results, or one a wire on the outside leaves."""
     parent = graph.get_graph_node(node.parent or "")
-    if not is_border_node(node) or not isinstance(parent, InPlaceNode):
+    if not is_border_node(graph, node) or not isinstance(parent, InPlaceNode):
         return False
     return any(
         port.dco_uid == terminal.dco_uid

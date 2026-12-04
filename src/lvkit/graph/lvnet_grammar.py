@@ -16,6 +16,7 @@ import re
 from ..models import DisableStructureKind
 from .netlist_models import (
     BorderNodeSettings,
+    CallLibrarySettings,
     CaseSettings,
     FeedbackSettings,
     ForLoopSettings,
@@ -88,10 +89,12 @@ LVNET_SETTINGS_BY_KEYWORD: dict[str, type[NodeSettings]] = {
     "property-node": PropertyNodeSettings,
     "invoke-node": InvokeNodeSettings,
     "border-node": BorderNodeSettings,
+    "call-library": CallLibrarySettings,
     "event-data-node": NodeLabelSettings,
     "event-filter-node": NodeLabelSettings,
     "formula-node": FormulaSettings,
     "expression-node": FormulaSettings,
+    "free-label": FormulaSettings,
     "local-variable": NodeLabelSettings,
     "global-variable": NodeLabelSettings,
     "vi-server-reference": NodeLabelSettings,
@@ -133,17 +136,17 @@ _LVNET_DEFAULT_CONSTRUCTOR_SUFFIX = "()"
 _LVNET_RESERVED_CONTROL_NAMES = frozenset(
     {"True", "False", "NotAPath", "default", "unwired", "?"}
 )
-# A control whose terminal sits inside a structure is read there: ``read <Control>``.
-_LVNET_READ_KEYWORD = "read"
+# A control whose terminal sits inside a structure is a ``terminal`` node there (§7).
+_LVNET_TERMINAL_NODE_KEYWORD = "terminal"
 _LVNET_REFERENCE_KEYWORD = "vi-server-reference"
 # A control name that opens with one of these reads as the construct the
 # prefix introduces: a ``Path(...)`` literal, a ``(default <Type>)`` or other
-# parenthesised form, the ``read <control>`` line, and the border constructs a
+# parenthesised form, a ``terminal#<uid>`` line, and the border constructs a
 # loop body hands back to its own parser.
 _LVNET_RESERVED_CONTROL_PREFIXES = (
     "Path(",
     "(",
-    f"{_LVNET_READ_KEYWORD} ",
+    f"{_LVNET_TERMINAL_NODE_KEYWORD}#",
     "shift-register ",
     "tunnel ",
 )
@@ -211,10 +214,12 @@ _LVNET_INSTANCE_KEYWORDS: dict[NetlistInstanceKind, str] = {
     NetlistInstanceKind.PROPERTY_NODE: "property-node",
     NetlistInstanceKind.INVOKE_NODE: "invoke-node",
     NetlistInstanceKind.BORDER_NODE: "border-node",
+    NetlistInstanceKind.CALL_LIBRARY: "call-library",
     NetlistInstanceKind.EVENT_DATA_NODE: "event-data-node",
     NetlistInstanceKind.EVENT_FILTER_NODE: "event-filter-node",
     NetlistInstanceKind.FORMULA_NODE: "formula-node",
     NetlistInstanceKind.EXPRESSION_NODE: "expression-node",
+    NetlistInstanceKind.FREE_LABEL: "free-label",
     NetlistInstanceKind.SHARED_VARIABLE: "shared-variable",
     NetlistInstanceKind.LOCAL_VARIABLE: "local-variable",
     NetlistInstanceKind.GLOBAL_VARIABLE: "global-variable",
@@ -235,9 +240,11 @@ _LVNET_SCRIPT_KEYWORDS = frozenset(
     _LVNET_INSTANCE_KEYWORDS[kind] for kind in _LVNET_SCRIPT_KINDS
 )
 # The instance kinds whose header has no `` : <what>`` part: a formula's text, a
-# Property or Invoke Node's class and method are settings, and an Event Data or
-# Event Filter Node has none.
+# Call Library Function Node's library, a Property or Invoke Node's class and method
+# are settings, and an Event Data or Event Filter Node has none.
 _LVNET_SETTINGS_ONLY_KINDS = _LVNET_SCRIPT_KINDS | {
+    NetlistInstanceKind.CALL_LIBRARY,
+    NetlistInstanceKind.FREE_LABEL,
     NetlistInstanceKind.PROPERTY_NODE,
     NetlistInstanceKind.INVOKE_NODE,
     NetlistInstanceKind.EVENT_DATA_NODE,

@@ -43,10 +43,10 @@ from .lvnet_grammar import (
     _LVNET_INDENT,
     _LVNET_INSTANCE_KEYWORDS,
     _LVNET_PATTERN_KEYWORD,
-    _LVNET_READ_KEYWORD,
     _LVNET_REFERENCE_VALUE,
     _LVNET_REQUIRED_KEYWORD,
     _LVNET_SETTINGS_ONLY_KINDS,
+    _LVNET_TERMINAL_NODE_KEYWORD,
     _LVNET_TERMINAL_SEP,
     _LVNET_TYPE_SEP,
     _LVNET_UNWIRED_KEYWORD,
@@ -62,6 +62,7 @@ from .lvnet_handles import (
     has_name_handle,
     kind_handle_text,
     name_handle_text,
+    unmapped_name_handle_text,
 )
 from .lvnet_name_token import lvnet_name_token
 from .lvnet_named_types import (
@@ -95,6 +96,7 @@ from .lvnet_uses_entry import uses_entry_text
 from .lvnet_value_write import value_text
 from .lvnet_wire_description import expand_wire_descriptions, tag_source
 from .netlist_models import (
+    BorderNodeSettings,
     BoundaryOutput,
     ConnectorPaneTerminal,
     ConstantRef,
@@ -235,6 +237,11 @@ def _instance_handle(instance: NetlistInstance) -> str:
     something named, ``<kind>#<uid>`` for a variable, a VI Server reference or a
     formula, else ``<base>_<uid>``."""
     if has_name_handle(instance.kind):
+        if (
+            isinstance(instance.settings, BorderNodeSettings)
+            and instance.settings.stored_class is not None
+        ):
+            return unmapped_name_handle_text(instance.uid)
         return name_handle_text(instance.name, instance.uid)
     if has_kind_handle(instance.kind):
         return kind_handle_text(_LVNET_INSTANCE_KEYWORDS[instance.kind], instance.uid)
@@ -897,10 +904,12 @@ def _render_lvnet_items(
             case NetlistIndicatorDrive():
                 lines.append(_lvnet_indicator_drive_line(item.output, indent, handles))
             case NetlistControlRead():
-                lines.append(
-                    f"{indent}{_LVNET_READ_KEYWORD} "
-                    f"{_control_reference(item.name, item.terminal_uid, handles)}"
+                assert item.terminal_uid is not None
+                handle = kind_handle_text(
+                    _LVNET_TERMINAL_NODE_KEYWORD, item.terminal_uid
                 )
+                control = _control_reference(item.name, item.terminal_uid, handles)
+                lines.append(f"{indent}{handle} : {control}")
 
 
 def _render_lvnet_front_panel(

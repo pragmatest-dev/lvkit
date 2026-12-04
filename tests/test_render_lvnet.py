@@ -61,6 +61,7 @@ vi loadTestsFromTestCase.vi :
     out 'TestSuite'@2 : Class{'TestSuite.lvclass'}
     out 'error out'@0 : Error
   block-diagram :
+    free-label#459 (text="JKI VI Tester for LabVIEW\\nhttp://jkisoft.com/vi-tester\\nCopyright (C) 2007-2009, JKI <info@jkisoft.com>\\nALL RIGHTS RESERVED\\n")
     case-structure#139 :
       in selector : Error = front-panel::'error in (no error)'
       tunnel in0 : Class{'TestLoader.lvclass'} = front-panel::'TestLoader in'
@@ -69,6 +70,9 @@ vi loadTestsFromTestCase.vi :
       tunnel out1 : Class{'TestLoader.lvclass'}
       tunnel out2 : Class{'TestSuite.lvclass'}
       case no-error :
+        free-label#117 (text="Create TestCase objects\\nfor each test")
+        free-label#335 (text="get tests from TestCase")
+        free-label#340 (text="create TestSuite object")
         subvi 'listAllTestMethods.vi'#359 : 'TestCase.lvclass:listAllTestMethods.vi' :
           out 'error out' : Error
           out 'test methods'@2 : Array{String}

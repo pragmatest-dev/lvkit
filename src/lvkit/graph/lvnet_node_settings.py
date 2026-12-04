@@ -17,6 +17,7 @@ from .lvnet_node_target import control_target_text
 from .lvnet_settings import label_settings_as_written
 from .netlist_models import (
     BorderNodeSettings,
+    CallLibrarySettings,
     FormulaSettings,
     FunctionSettings,
     HandleText,
@@ -29,6 +30,12 @@ from .netlist_models import (
     SharedVariableSettings,
     SubviSettings,
 )
+
+
+def library_file_name(library: str | None) -> str | None:
+    """The last part of a stored library path: the name a node's setup shows when
+    it types nothing else."""
+    return None if library is None else library.rsplit("/", 1)[-1]
 
 
 def settings_class(kind: NetlistInstanceKind) -> type[NodeLabelSettings]:
@@ -87,8 +94,18 @@ def node_header_settings(
         if isinstance(kind_settings, BorderNodeSettings):
             common["side"] = kind_settings.side
             common["pair"] = kind_settings.pair
+            common["stored_class"] = kind_settings.stored_class
         else:
             common["side"] = None
+    elif cls is CallLibrarySettings:
+        assert isinstance(kind_settings, CallLibrarySettings)
+        common["convention"] = kind_settings.convention
+        common["library"] = kind_settings.library
+        common["thread"] = kind_settings.thread
+        typed = kind_settings.library_name
+        common["library_name"] = (
+            None if typed == library_file_name(kind_settings.library) else typed
+        )
     elif cls is FormulaSettings:
         common["text"] = instance.script
     elif cls is SharedVariableSettings and isinstance(
@@ -127,7 +144,16 @@ def instance_fields(settings: NodeLabelSettings) -> dict[str, Any]:
             )
             fields["method_code"] = settings.method_code
     elif isinstance(settings, BorderNodeSettings):
-        fields["settings"] = BorderNodeSettings(side=settings.side, pair=settings.pair)
+        fields["settings"] = BorderNodeSettings(
+            side=settings.side, pair=settings.pair, stored_class=settings.stored_class
+        )
+    elif isinstance(settings, CallLibrarySettings):
+        fields["settings"] = CallLibrarySettings(
+            convention=settings.convention,
+            library=settings.library,
+            library_name=settings.library_name or library_file_name(settings.library),
+            thread=settings.thread,
+        )
     elif isinstance(settings, FormulaSettings):
         fields["script"] = settings.text
     elif isinstance(settings, SharedVariableSettings):

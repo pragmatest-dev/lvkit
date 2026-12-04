@@ -741,8 +741,7 @@ Error Cluster From Error Code.vi""",
       out 'r' : I32
       out 'error out' : Error
     front-panel::'result' = 'Step A.vi'#129::'r'
-    front-panel::'error out' = 'Step A.vi'#129::'error out'
-    front-panel::'saved' = local-variable#115::'saved'""",
+    front-panel::'error out' = 'Step A.vi'#129::'error out'""",
         "terse": r"""vi Err.vi :
   uses :
     subvi 'Step A.vi' (path="./Step A.vi")
@@ -764,8 +763,7 @@ Error Cluster From Error Code.vi""",
       out 'r' : I32
       out 'error out' : Error
     front-panel::'result' = 'Step A.vi'#129::'r'
-    front-panel::'error out' = 'Step A.vi'#129::'error out'
-    front-panel::'saved' = local-variable#115::'saved'""",
+    front-panel::'error out' = 'Step A.vi'#129::'error out'""",
         "describe": r"""# Err.vi
 
   err(x: I32, error in: Error) -> result: I32, error out: Error

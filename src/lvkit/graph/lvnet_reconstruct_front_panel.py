@@ -128,25 +128,23 @@ def claim_indicator_drives(
 def check_control_reads(
     rows: list[ParsedBoundaryTerminal], reads: list[NetlistControlRead]
 ) -> None:
-    """Every ``read`` names one control row, and each row is read once."""
-    shared = _shared(rows)
+    """Every ``terminal`` node names one control row, and each row is read once. A
+    row written without its uid (terse text) is the one control with that label."""
     seen: set[tuple[str, str | None]] = set()
     for read in reads:
         matching = [
-            r for r in rows if r.name == read.name and r.uid == read.terminal_uid
+            r
+            for r in rows
+            if r.name == read.name and r.uid in (None, read.terminal_uid)
         ]
         if not matching:
             raise LvnetReconstructError(
-                f"'read {read.name}' names no control of the front panel"
-            )
-        if read.terminal_uid is None and read.name in shared:
-            raise LvnetReconstructError(
-                f"{read.name!r} labels several controls and one is read inside a "
-                f"structure without a #<uid>: it cannot say which"
+                f"'terminal#{read.terminal_uid}' names no control "
+                f"{read.name!r} of the front panel"
             )
         key = (read.name, read.terminal_uid)
         if key in seen:
-            raise LvnetReconstructError(f"'read {read.name}' appears twice")
+            raise LvnetReconstructError(f"'terminal#{read.terminal_uid}' appears twice")
         seen.add(key)
 
 

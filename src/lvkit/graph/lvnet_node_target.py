@@ -34,6 +34,9 @@ def control_target_text(
     word = _LVNET_REFERENCE_TARGET_WORDS.get(target.kind)
     if word is not None:
         return word
+    if target.kind is ReferenceTargetKind.STATIC_VI:
+        assert target.vi is not None
+        return quote_name(target.vi)
     control = target.control
     assert control is not None
     uid = control.terminal_uid if control.name in shared_names else None
@@ -45,14 +48,22 @@ def read_control_target(text: str, where: str) -> ReferenceTarget:
     for kind, word in _LVNET_REFERENCE_TARGET_WORDS.items():
         if text == word:
             return ReferenceTarget(kind)
+    if text.startswith("'"):
+        try:
+            vi, end = read_name(text)
+        except LvnetParseError as error:
+            raise LvnetParseError(f"{where}: {error}") from error
+        if end != len(text):
+            raise LvnetParseError(f"{where}: text after the VI name: {text!r}")
+        return ReferenceTarget(ReferenceTargetKind.STATIC_VI, vi=vi)
     try:
         found = read_control_reference(text)
     except LvnetParseError as error:
         raise LvnetParseError(f"{where}: {error}") from error
     if found is None or found[1] != len(text):
         raise LvnetParseError(
-            f"{where}: a target is this-vi, this-application, ? or "
-            f"front-panel::'<label>': {text!r}"
+            f"{where}: a target is this-vi, this-application, ?, "
+            f"front-panel::'<label>' or '<VI identity>': {text!r}"
         )
     reference = found[0]
     return ReferenceTarget(

@@ -77,8 +77,9 @@ class ExtFuncCall:
     ``calling_convention`` is ``stdcall`` or ``c``. ``library`` is None when the
     node records no library (its path comes from the ``path in`` terminal); else
     it is the name as typed in the node's setup, wildcards (``vendorlib.*``)
-    included. ``library_path_tokens`` and ``library_path_kind`` are the path
-    LabVIEW recorded for it (see ``extfunc_links``).
+    included. ``library_path_tokens``, ``library_path_type`` and
+    ``library_path_kind`` are the path LabVIEW recorded for it (see
+    ``extfunc_links``).
     ``row_terminal_ids`` is each row's (input, output) terminal id, the return
     value first; the return value has no input terminal (None)."""
 
@@ -92,6 +93,9 @@ class ExtFuncCall:
     params: tuple[ExtFuncParam, ...] = field(default=())
     library_path_tokens: tuple[str, ...] = ()
     library_path_kind: LibraryPathKind = LibraryPathKind.BY_NAME
+    # The path record's type (0 absolute, 1 relative to the VI); None when the
+    # record stores none.
+    library_path_type: int | None = None
     # Set when ``function`` is 31 characters (LabVIEW cuts a node's name to 31) and
     # no link record gave the whole name: why, naming what it matches.
     cut_name: str | None = None

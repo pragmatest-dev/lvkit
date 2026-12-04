@@ -44,15 +44,20 @@ from ..models import (
     _is_error_cluster,
 )
 from ..parser.constants import (
+    FREE_LABEL_CLASS,
+    NODE_CLASS_CTL_REF_CONST,
     NODE_CLASS_EVENT_DATA_NODE,
     NODE_CLASS_EXPRESSION,
     TUNNEL_CLASS_CASE_SEL,
     TUNNEL_CLASS_EVENT_DYNAMIC,
     TUNNEL_CLASS_EVENT_TIMEOUT,
 )
+from ..parser.extfunc_prototype import ExtFuncCall, ExtFuncThread
 from ..parser.node_types import get_display_name
+from ..stored_path import to_stored
 from .border_kind import BorderKind
 from .border_nodes import (
+    UNMAPPED_BORDER_NODE_NAME,
     border_node_name,
     border_output_leaves,
     border_side,
@@ -75,6 +80,7 @@ from .models import (
     FormulaNode,
     GlobalVariableNode,
     InPlaceNode,
+    LabelNode,
     LocalVariableNode,
     LoopNode,
     SequenceLocalLink,
@@ -106,6 +112,9 @@ from .netlist_loop_terminals import (
 from .netlist_models import (
     BorderNodeSettings,
     BoundaryOutput,
+    CallingConvention,
+    CallLibrarySettings,
+    CallThread,
     CaseSettings,
     CompoundMode,
     ConnectorPane,
@@ -123,6 +132,7 @@ from .netlist_models import (
     GammaMerge,
     LoopCondition,
     MuMerge,
+    NameText,
     NetlistBoundaryInput,
     NetlistComponent,
     NetlistConstant,
@@ -189,6 +199,7 @@ from .saved_copy_dependencies import copy_type_specializations, saved_copy_calls
 from .shift_registers import group_by_depth
 from .type_default_value import default_structured_value
 from .unwired_default import instance_default
+from .vi_reference import is_static_vi_reference
 
 if TYPE_CHECKING:
     from .core import InMemoryVIGraph
@@ -398,6 +409,20 @@ class _GraphBuildCtx:
     # The front-panel terminals that sit inside a structure; filled once the
     # boundary terminals are built (see ``FrontPanelPlacements``).
     placements: FrontPanelPlacements
+    # The frame terminals of the sequence locals the text shows only as unreadable:
+    # a wire into one of them is not a wire the text draws.
+    unreadable_local_terminals: frozenset[str] = frozenset()
+
+
+def _unreadable_local_terminals_gn(flat: list[AnyGraphNode]) -> frozenset[str]:
+    return frozenset(
+        terminal
+        for node in flat
+        if isinstance(node, SequenceNode)
+        for link in node.sequence_locals
+        if link.unreadable is not None
+        for terminal in link.frame_terminals
+    )
 
 
 def _display_name_gn(node: AnyGraphNode) -> str:
@@ -415,8 +440,8 @@ def _display_name_gn(node: AnyGraphNode) -> str:
     ``listAllTestMethods_359`` to ``TestCase.lvclass:listAllTestMethods_359``).
     A border node is named by NI's name for its pair.
     """
-    if isinstance(node, GraphPrimitiveNode) and is_border_node(node):
-        return border_node_name(node)
+    if isinstance(node, GraphPrimitiveNode) and (name := border_node_name(node)):
+        return name
     node_word = get_display_name(node.node_type) if node.node_type else None
     return node.name or node_word or "Node"
 
@@ -871,6 +896,10 @@ def _border_terminal_gn(
             return FeedbackRef(uid)
 
 
+def _is_local_variable_write(node: AnyGraphNode | None) -> bool:
+    return isinstance(node, LocalVariableNode) and node.is_write
+
+
 def trace_source_gn(
     graph: InMemoryVIGraph,
     ctx: VIContext,
@@ -891,7 +920,13 @@ def trace_source_gn(
             return None
         seen.add(tid)
 
-        sources = graph.incoming_edges(tid)
+        # A Local Variable write of a control is a write to the control, shown by its
+        # own node; it is not the wire that reaches the control's own terminal.
+        sources = [
+            s
+            for s in graph.incoming_edges(tid)
+            if not _is_local_variable_write(graph.get_graph_node(s.node_id))
+        ]
         if not sources:
             return None
         src: WireEnd = sources[0]
@@ -971,6 +1006,10 @@ def _resolve_net_gn(
         )
 
     const = build_ctx.const_by_id.get(src.node_id)
+    if const is not None and is_static_vi_reference(const):
+        return NodeTerminal(
+            node_uid=uid_of(const.id), name=_STATIC_VI_REFERENCE_NAME, index=0
+        )
     if const is not None:
         # ``constant_uid`` is the constant's own trailing uid (the SAME one
         # ``NetlistConstant.uid`` uses, not the full qualified id -- see
@@ -1123,18 +1162,52 @@ _NETLIST_INSTANCE_KIND_BY_NODE_TYPE: dict[type, NetlistInstanceKind] = {
 }
 
 
+def _call_library_settings(call: ExtFuncCall) -> CallLibrarySettings:
+    """A Call Library Function Node's library path as the file stores it, the name
+    typed in its setup, its calling convention and thread."""
+    return CallLibrarySettings(
+        convention=CallingConvention(call.calling_convention),
+        library=(
+            to_stored(call.library_path_tokens, call.library_path_type)
+            if call.library_path_tokens
+            else None
+        ),
+        library_name=call.library,
+        thread=None if call.thread is None else _CALL_THREADS[call.thread],
+    )
+
+
+_CALL_THREADS = {
+    ExtFuncThread.UI_THREAD: CallThread.UI,
+    ExtFuncThread.ANY_THREAD: CallThread.ANY,
+}
+
+
 def _instance_settings_gn(
     graph: InMemoryVIGraph, node: AnyGraphNode, *, is_property: bool, is_invoke: bool
-) -> FunctionSettings | SharedVariableSettings | BorderNodeSettings | None:
+) -> (
+    FunctionSettings
+    | SharedVariableSettings
+    | BorderNodeSettings
+    | CallLibrarySettings
+    | None
+):
     """The settings of a Compound Arithmetic node (its mode, ``None`` when the
     file's mode is not one lvkit reads), a Shared Variable node (its network
     path) or a border node (its half and pair); ``None`` for every other node."""
-    if isinstance(node, GraphPrimitiveNode) and is_border_node(node):
+    if isinstance(node, GraphPrimitiveNode) and is_border_node(graph, node):
         pair = graph.get_poser_uid(node.id)
         return BorderNodeSettings(
             side=border_side(node, graph.get_graph_node(node.parent or "")),
             pair=None if pair is None else UidText(pair),
+            stored_class=(
+                None
+                if border_node_name(node) is not None
+                else NameText(node.node_type or "")
+            ),
         )
+    if isinstance(node, GraphPrimitiveNode) and node.ext_func is not None:
+        return _call_library_settings(node.ext_func)
     if isinstance(node, SharedVariableNode):
         return SharedVariableSettings(
             path=node.library.network_path if node.library is not None else None
@@ -1167,8 +1240,10 @@ def _instance_kind_gn(
         return NetlistInstanceKind.PROPERTY_NODE
     if is_invoke:
         return NetlistInstanceKind.INVOKE_NODE
-    if is_border_node(node):
+    if is_border_node(graph, node):
         return NetlistInstanceKind.BORDER_NODE
+    if isinstance(node, GraphPrimitiveNode) and node.ext_func is not None:
+        return NetlistInstanceKind.CALL_LIBRARY
     if node.node_type == NODE_CLASS_EVENT_DATA_NODE:
         structure = graph.get_graph_node(node.parent or "")
         if isinstance(structure, EventStructureNode) and (
@@ -1208,6 +1283,14 @@ def _build_instance_gn(
     """
     uid = uid_of(node.id)
     name = _display_name_gn(node)
+    if (
+        isinstance(node, GraphPrimitiveNode)
+        and is_border_node(graph, node)
+        and border_node_name(node) is None
+    ):
+        name = UNMAPPED_BORDER_NODE_NAME
+    elif isinstance(node, GraphPrimitiveNode) and node.ext_func is not None:
+        name = node.ext_func.function
     occurrence = build_ctx.occurrence_by_uid.get(uid)
     terminals = sorted(graph.enriched_terminals(node, vi_name), key=lambda t: t.index)
     inputs = [
@@ -1242,7 +1325,10 @@ def _build_instance_gn(
             net=_term_ref(uid, t),
             type=t.type_descriptor() or "?",
             lv_type=t.lv_type,
-            read=bool(graph.outgoing_edges(t.id))
+            read=any(
+                e.terminal_id not in build_ctx.unreadable_local_terminals
+                for e in graph.outgoing_edges(t.id)
+            )
             or border_output_leaves(graph, node, t),
             hidden=t.hidden,
         )
@@ -1274,16 +1360,16 @@ def _build_instance_gn(
         object_method_id = node.object_method_id or None
         method_name = (node.method_name or "").strip() or None
         method_code = node.method_code
-    qualified_name = (
-        graph.call_qualified_name(node)
-        if isinstance(node, VINode)
-        else getattr(node, "qualified_name", None)
-    ) or node.name
     kind = _instance_kind_gn(
         graph, node, is_property=is_property, is_invoke=is_invoke
     )
-    if kind == NetlistInstanceKind.BORDER_NODE:
-        qualified_name = name
+    # Only a subVI call has an identity of its own (the callee's qualified name);
+    # every other kind is known by its name.
+    qualified_name = (
+        (graph.call_qualified_name(node) or node.name)
+        if isinstance(node, VINode)
+        else name
+    )
     return NetlistInstance(
         uid=uid,
         name=name,
@@ -1344,7 +1430,7 @@ def _border_aware_input_ref_gn(
     """The net driving an input terminal. A border node's input with no wire of its
     own is fed by what feeds the structure's port that carries the same data."""
     net = _input_ref_gn(graph, ctx, vi_name, build_ctx, terminal)
-    if net is not None or not is_border_node(node):
+    if net is not None or not is_border_node(graph, node):
         return net
     port = structure_port_of(graph.get_graph_node(node.parent or ""), terminal)
     return None if port is None else _input_ref_gn(graph, ctx, vi_name, build_ctx, port)
@@ -1610,11 +1696,87 @@ def _constant_line_items_gn(
     result: list[NetlistConstant] = []
     for uid in child_uids:
         child = graph.get_graph_node(uid)
-        if isinstance(child, ConstantNode) and needs_constant_line(
-            child.label_text, child.label_visible, len(graph.outgoing_edges(child.id))
+        if (
+            isinstance(child, ConstantNode)
+            and not is_static_vi_reference(child)
+            and needs_constant_line(
+                child.label_text,
+                child.label_visible,
+                len(graph.outgoing_edges(child.id)),
+            )
         ):
             result.append(_build_constant_gn(child))
     return result
+
+
+# A Static VI Reference is a ``vi-server-reference`` node, named like the
+# Control Reference constant it shares the kind with.
+_STATIC_VI_REFERENCE_NAME = get_display_name(NODE_CLASS_CTL_REF_CONST)
+
+
+def _static_vi_reference_items_gn(
+    graph: InMemoryVIGraph,
+    child_uids: list[str] | tuple[str, ...],
+) -> list[NetlistInstance]:
+    """A ``vi-server-reference`` node for every Static VI Reference directly among
+    ``child_uids`` (spec §7): one output, the reference."""
+    nodes: list[NetlistInstance] = []
+    for uid in child_uids:
+        child = graph.get_graph_node(uid)
+        if isinstance(child, ConstantNode) and is_static_vi_reference(child):
+            node_uid = uid_of(child.id)
+            nodes.append(
+                NetlistInstance(
+                    uid=node_uid,
+                    name=_STATIC_VI_REFERENCE_NAME,
+                    occurrence=None,
+                    inputs=[],
+                    outputs=[
+                        NetlistOutput(
+                            net=NodeTerminal(
+                                node_uid=node_uid,
+                                name=_STATIC_VI_REFERENCE_NAME,
+                                index=0,
+                            ),
+                            type="VIRefnum",
+                            lv_type=child.lv_type,
+                            read=True,
+                        )
+                    ],
+                    kind=NetlistInstanceKind.VI_SERVER_REFERENCE,
+                    qualified_name=_STATIC_VI_REFERENCE_NAME,
+                    reference=ReferenceTarget(
+                        ReferenceTargetKind.STATIC_VI, vi=str(child.value)
+                    ),
+                )
+            )
+    return nodes
+
+
+def _free_label_items_gn(
+    graph: InMemoryVIGraph,
+    child_uids: list[str] | tuple[str, ...],
+) -> list[NetlistInstance]:
+    """A ``free-label`` node for every free label directly among ``child_uids``, in
+    their given order (spec §7): non-executing text, no terminals."""
+    labels: list[NetlistInstance] = []
+    for uid in child_uids:
+        child = graph.get_graph_node(uid)
+        if isinstance(child, LabelNode):
+            name = get_display_name(FREE_LABEL_CLASS)
+            labels.append(
+                NetlistInstance(
+                    uid=uid_of(child.id),
+                    name=name,
+                    occurrence=None,
+                    inputs=[],
+                    outputs=[],
+                    kind=NetlistInstanceKind.FREE_LABEL,
+                    qualified_name=name,
+                    script=child.text,
+                )
+            )
+    return labels
 
 
 def _build_case_outputs_gn(
@@ -2155,6 +2317,8 @@ def _build_items_gn(
     items: list[NetlistItem] = [
         *placed.reads,
         *_constant_line_items_gn(graph, owner_children),
+        *_free_label_items_gn(graph, owner_children),
+        *_static_vi_reference_items_gn(graph, owner_children),
     ]
     for node in nodes:
         if isinstance(node, CaseStructureNode):
@@ -2543,6 +2707,7 @@ def build_netlist_from_graph(graph: InMemoryVIGraph, vi_name: str) -> NetlistMod
         occurrence_by_uid=_assign_occurrences_gn(graph, flat),
         const_by_id={c.id: c for c in ctx.constants},
         placements=FrontPanelPlacements(),
+        unreadable_local_terminals=_unreadable_local_terminals_gn(flat),
     )
 
     inputs = [

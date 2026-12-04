@@ -7,6 +7,8 @@ field with `assert_lossless`."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from lvkit.graph.interface_order import WiringRequirement
@@ -108,7 +110,7 @@ def _node(uid: str, source: ControlRef | None) -> NetlistInstance:
                 net=NodeTerminal(node_uid=uid, name="x+1", index=0),
                 type="I32",
                 lv_type=_I32,
-                read=True,
+                read=False,
             )
         ],
         kind=NetlistInstanceKind.FUNCTION,
@@ -121,6 +123,8 @@ def _module(
 ) -> NetlistModule:
     """The panes, a function reading ``source`` and every indicator driven by it."""
     node = _node("73", source)
+    driven = any(p.direction == "output" and p.index is not None for p in panes)
+    node.outputs = [replace(o, read=driven) for o in node.outputs]
     drive = NodeTerminal(node_uid="73", name="x+1", index=0)
     inputs = [
         NetlistBoundaryInput(

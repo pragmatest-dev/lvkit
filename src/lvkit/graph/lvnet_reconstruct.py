@@ -70,6 +70,7 @@ from ..models import (
     LVType,
 )
 from ..parser.constants import (
+    FREE_LABEL_CLASS,
     NODE_CLASS_CTL_REF_CONST,
     NODE_CLASS_EVENT_DATA_NODE,
     NODE_CLASS_EXPRESSION,
@@ -225,6 +226,7 @@ _DEFAULT_NAME_CLASS: dict[NetlistInstanceKind, str] = {
     NetlistInstanceKind.VI_SERVER_REFERENCE: NODE_CLASS_CTL_REF_CONST,
     NetlistInstanceKind.FORMULA_NODE: NODE_CLASS_FORMULA,
     NetlistInstanceKind.EXPRESSION_NODE: NODE_CLASS_EXPRESSION,
+    NetlistInstanceKind.FREE_LABEL: FREE_LABEL_CLASS,
     NetlistInstanceKind.EVENT_DATA_NODE: NODE_CLASS_EVENT_DATA_NODE,
     NetlistInstanceKind.EVENT_FILTER_NODE: NODE_CLASS_EVENT_DATA_NODE,
     NetlistInstanceKind.PROPERTY_NODE: NODE_CLASS_PROP_NODE,
@@ -400,7 +402,8 @@ def _reconstruct_instance(
     if kind_enum is None:
         raise LvnetReconstructError(f"unrecognized node keyword: {item.kind!r}")
 
-    qualified_name: str | None = None
+    # A subVI call is known by its callee's identity; every other kind by its name.
+    qualified_name: str | None = target.name
     global_vi: str | None = None
     library: str | None = None
     library_unreadable: str | None = None
@@ -414,8 +417,12 @@ def _reconstruct_instance(
         control = getattr(item.settings, "control", None)
         if control is not None:
             reference = read_control_target(str(control), where)
-    elif kind_enum in (NetlistInstanceKind.FUNCTION, NetlistInstanceKind.BORDER_NODE):
-        qualified_name = target.name
+    elif kind_enum in (
+        NetlistInstanceKind.FUNCTION,
+        NetlistInstanceKind.BORDER_NODE,
+        NetlistInstanceKind.CALL_LIBRARY,
+    ):
+        pass
     elif kind_enum is NetlistInstanceKind.SUBVI:
         qualified_name = target.name if component is None else component
     elif component is None:
@@ -790,7 +797,7 @@ def _sequence_frame_value(label: str, uid: str) -> str:
 
 
 def _check_terminal_line_order(items: tuple[ParsedBodyItem, ...]) -> None:
-    """A body writes its ``read`` lines before everything else and its indicator
+    """A body writes its ``terminal`` nodes before everything else and its indicator
     drive lines after everything else."""
     stage = 0  # 0: reads, 1: the rest, 2: indicator drives
     for item in items:
@@ -802,10 +809,10 @@ def _check_terminal_line_order(items: tuple[ParsedBodyItem, ...]) -> None:
             else 1
         )
         if here < stage:
-            line = "'read front-panel::<label>'" if here == 0 else "an item"
+            line = "a 'terminal' node" if here == 0 else "an item"
             after = "an indicator drive" if stage == 2 else "another item"
             raise LvnetReconstructError(
-                f"{line} comes after {after}: a body writes its 'read' lines "
+                f"{line} comes after {after}: a body writes its 'terminal' nodes "
                 f"first and its indicator drives last"
             )
         stage = max(stage, here)
@@ -834,11 +841,7 @@ def _reconstruct_items(
                 )
             )
         elif isinstance(item, ParsedControlRead):
-            out.append(
-                NetlistControlRead(
-                    item.name, control_uid(item.name, item.uid, registry)
-                )
-            )
+            out.append(NetlistControlRead(item.name, item.terminal_uid))
         else:  # pragma: no cover -- exhaustive over ParsedBodyItem
             raise LvnetReconstructError(f"unrecognized parsed body item: {item!r}")
     _check_terminal_line_order(items)

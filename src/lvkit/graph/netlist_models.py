@@ -353,17 +353,51 @@ class InvokeNodeSettings(NodeLabelSettings):
 @dataclass(frozen=True)
 class BorderNodeSettings(NodeLabelSettings):
     """A border node of an In Place Element structure (spec §7): ``side`` is the half
-    of its pair it is (``None`` when the file does not say) and ``pair`` the pair
-    object the file stores both halves with (``None`` when it stores none)."""
+    of its pair it is (``None`` when the file does not say), ``pair`` the pair
+    object the file stores both halves with (``None`` when it stores none) and
+    ``stored_class`` the class of a node lvkit does not map."""
 
     side: InPlaceBorderSide | None
     pair: UidText | None = None
+    # The class the file stores, for a border node of a class lvkit does not map
+    # (its name is then ``?``); ``None`` for a mapped one.
+    stored_class: NameText | None = None
+
+
+class CallingConvention(StrEnum):
+    """A Call Library Function Node's calling convention (NI's dialog)."""
+
+    STDCALL = "stdcall"
+    C = "c"
+
+
+class CallThread(StrEnum):
+    """Where a Call Library Function Node's call runs: NI's "Run in UI thread" and
+    "Run in any thread"."""
+
+    UI = "ui"
+    ANY = "any"
+
+
+@dataclass(frozen=True)
+class CallLibrarySettings(NodeLabelSettings):
+    """A Call Library Function Node (spec §7): ``library`` is the path the file
+    records for the library, written as it is stored (``None`` when the node records
+    none and takes its path from a terminal), ``library_name`` the name typed in the
+    node's setup when it is not the last part of that path, ``convention`` the
+    calling convention and ``thread`` where the call runs (``None`` when the file
+    gives none)."""
+
+    convention: CallingConvention
+    library: str | None = None
+    library_name: str | None = None
+    thread: CallThread | None = None
 
 
 @dataclass(frozen=True)
 class FormulaSettings(NodeLabelSettings):
-    """A Formula Node or Expression Node: ``text`` is the node's whole formula, one
-    string (``None`` when the VI stores none)."""
+    """A Formula Node, an Expression Node or a free label: ``text`` is the node's
+    whole text, one string (``None`` when the VI stores none)."""
 
     text: str | None = None
 
@@ -533,6 +567,7 @@ NodeSettings = (
     | PropertyNodeSettings
     | InvokeNodeSettings
     | BorderNodeSettings
+    | CallLibrarySettings
     | FormulaSettings
     | WhileLoopSettings
     | ForLoopSettings
@@ -570,10 +605,12 @@ class NetlistInstanceKind(StrEnum):
     SHARED_VARIABLE = "shared-variable"
     IN_PLACE_ELEMENT = "in-place-element"
     BORDER_NODE = "border-node"
+    CALL_LIBRARY = "call-library"
     EVENT_DATA_NODE = "event-data-node"
     EVENT_FILTER_NODE = "event-filter-node"
     FORMULA_NODE = "formula-node"
     EXPRESSION_NODE = "expression-node"
+    FREE_LABEL = "free-label"
 
 
 class ReferenceTargetKind(Enum):
@@ -581,6 +618,8 @@ class ReferenceTargetKind(Enum):
 
     THIS_VI = "This VI"
     THIS_APPLICATION = "This Application"
+    # A Static VI Reference: the VI it names (``ReferenceTarget.vi``).
+    STATIC_VI = "static VI"
     CONTROL = "control"
     # The reference's type does not name its class and it names no control.
     UNKNOWN = "?"
@@ -589,10 +628,12 @@ class ReferenceTargetKind(Enum):
 @dataclass(frozen=True)
 class ReferenceTarget:
     """What a VI Server reference constant references: the VI or the application
-    (the class its type records), or the front-panel ``control``."""
+    (the class its type records), the front-panel ``control``, or, for a Static VI
+    Reference, the VI ``vi`` it names."""
 
     kind: ReferenceTargetKind
     control: ControlRef | None = None
+    vi: str | None = None
 
 
 @dataclass
@@ -614,9 +655,13 @@ class NetlistInstance:
     # JSON ``settings``, but never folds into ``name``/``NetRef`` -- net names and
     # occurrence tags stay what they are (an And and an Or Compound Arithmetic are
     # different COMPONENTS but must not become different NET-naming identities).
-    settings: FunctionSettings | SharedVariableSettings | BorderNodeSettings | None = (
-        None
-    )
+    settings: (
+        FunctionSettings
+        | SharedVariableSettings
+        | BorderNodeSettings
+        | CallLibrarySettings
+        | None
+    ) = None
     # A Property Node's target object CLASS (e.g. "Bool", "Numeric", "VI" --
     # LabVIEW's own label under the node's icon) -- ``None`` for every other
     # instance kind. An Invoke Node's target object CLASS (e.g. "Library",
@@ -643,7 +688,8 @@ class NetlistInstance:
     # qualified label -- ``name`` stays BARE because it is this instance's
     # by-name lookup convenience and ``uid`` is the real identity key.
     # Annotation ONLY, same treatment as ``operation``/``object_name`` above;
-    # never folds into ``name`` or net identities.
+    # never folds into ``name`` or net identities. Every node other than a call
+    # of a VI is identified by its ``name``, which is also its ``qualified_name``.
     qualified_name: str | None = None
     # Accessed properties (Property Node only) -- empty for every other
     # instance. See ``NetlistPropertyAccess``.
@@ -681,6 +727,10 @@ class NetlistInstance:
     # A subVI call's polymorphic VI, by its qualified name, when the call runs one
     # of its variants; ``None`` for every other call (``SubviSettings.polymorphic``).
     polymorphic: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.qualified_name is None:
+            self.qualified_name = self.name
 
 
 # What names the default frame in a ``GammaCase`` (``NetlistFrame.output_key``).

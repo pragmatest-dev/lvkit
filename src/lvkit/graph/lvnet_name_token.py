@@ -73,7 +73,7 @@ def name_reads_as_literal(name: str) -> bool:
     """Whether a front-panel control NAME would read as something other than
     a net where a net is expected (§2.2): a Boolean / Not-a-Path / number
     literal, the ``default`` keyword, the ``?`` unwired mark, a ``Path(...)``
-    or parenthesised form, a ``read <control>`` line, a rendered structure or
+    or parenthesised form, a ``terminal#<uid>`` line, a rendered structure or
     Feedback Node net, or any name holding the ``::`` terminal separator."""
     if name in _LVNET_RESERVED_CONTROL_NAMES:
         return True

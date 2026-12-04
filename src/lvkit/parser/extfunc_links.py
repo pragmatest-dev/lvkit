@@ -171,5 +171,6 @@ def complete_library(
         function=record.function or call.function,
         library=record.typed_name or call.library,
         library_path_tokens=record.path_tokens,
+        library_path_type=record.path_type,
         library_path_kind=library_path_kind(record.path_type, record.path_tokens),
     )

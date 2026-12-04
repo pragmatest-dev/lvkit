@@ -59,12 +59,12 @@ from .lvnet_grammar import (
     _LVNET_INDENT_WIDTH,
     _LVNET_INSTANCE_KEYWORDS,
     _LVNET_PATTERN_KEYWORD,
-    _LVNET_READ_KEYWORD,
     _LVNET_REQUIRED_KEYWORD,
     _LVNET_REQUIRED_UNWIRED,
     _LVNET_SETTING_ASSIGN,
     _LVNET_SETTING_ITEM_SEP,
     _LVNET_SETTINGS_ONLY_KEYWORDS,
+    _LVNET_TERMINAL_NODE_KEYWORD,
     _LVNET_TERMINAL_SEP,
     _LVNET_TYPE_SEP,
     _LVNET_TYPEDEF_NAV_PREFIX,
@@ -435,11 +435,13 @@ class ParsedIndicatorDrive:
 
 @dataclass(frozen=True)
 class ParsedControlRead:
-    """``read front-panel::'<label>'``: a control whose terminal sits inside this
-    structure."""
+    """``terminal#<uid> : front-panel::'<label>'``: a control whose terminal sits
+    inside this structure. ``terminal_uid`` is the node's own uid; ``uid`` the
+    ``#<uid>`` after the label, when it is shared."""
 
     name: str
     uid: str | None = None
+    terminal_uid: str | None = None
 
 
 @dataclass(frozen=True)
@@ -1235,20 +1237,31 @@ def _control_sink(text: str, line_no: int) -> ControlReference | None:
     return found[0]
 
 
+def _parse_terminal_node(content: str, line_no: int) -> ParsedControlRead:
+    """``terminal#<uid> : front-panel::'<label>'[#<uid>]`` (§7): a control whose
+    terminal sits inside this structure."""
+    handle, sep, what = content.partition(_LVNET_TYPE_SEP)
+    terminal_uid = read_kind_handle(_LVNET_TERMINAL_NODE_KEYWORD, handle)
+    control = _control_sink(what, line_no) if sep else None
+    if terminal_uid is None or control is None:
+        raise LvnetParseError(
+            f"line {line_no}: a terminal node is "
+            f"'{_LVNET_TERMINAL_NODE_KEYWORD}#<uid> : front-panel::'<label>'': "
+            f"{content!r}"
+        )
+    return ParsedControlRead(
+        name=control.name, uid=control.uid, terminal_uid=terminal_uid
+    )
+
+
 def _parse_one_item_or_drive(
     cursor: Cursor, indent: int, content: str, line_no: int
 ) -> ParsedBodyItem | ParsedDrive:
     drive = _parse_drive_line(content, line_no)
     if drive is not None:
         return drive
-    if content.startswith(f"{_LVNET_READ_KEYWORD} "):
-        control = _control_sink(content[len(_LVNET_READ_KEYWORD) + 1 :], line_no)
-        if control is None:
-            raise LvnetParseError(
-                f"line {line_no}: 'read' names a control, front-panel::'<label>': "
-                f"{content!r}"
-            )
-        return ParsedControlRead(name=control.name, uid=control.uid)
+    if opens_kind_handle(_LVNET_TERMINAL_NODE_KEYWORD, content):
+        return _parse_terminal_node(content, line_no)
     if opens_constant_line(content):
         return _parse_constant_line(content, line_no)
     if opens_feedback_line(content):
@@ -1585,8 +1598,8 @@ def parse_lvnet(text: str) -> ParsedLvnet:
         )
     if any(isinstance(item, ParsedControlRead) for item in body_items):
         raise LvnetParseError(
-            "'read front-panel::<label>' belongs inside a structure (§8): a control "
-            "on the VI's own diagram has no line"
+            "'terminal#<uid> : front-panel::<label>' belongs inside a structure "
+            "(§8): a control on the VI's own diagram has no line"
         )
 
     return ParsedLvnet(

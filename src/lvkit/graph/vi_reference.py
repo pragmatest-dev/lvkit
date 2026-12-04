@@ -16,7 +16,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..refnum_kinds import ServerClass
-from .models import AnyGraphNode, ConstantNode, LocalVariableNode, PrimitiveNode
+from .models import (
+    AnyGraphNode,
+    Constant,
+    ConstantNode,
+    LocalVariableNode,
+    PrimitiveNode,
+)
 from .node_kinds import NodeType
 from .op_walk import correlate_property_terminals
 from .wire_origin import PathNotConstant, WireOriginMixin
@@ -191,7 +197,7 @@ class VIReferenceMixin(WireOriginMixin):
         return _same_vi([self._reference_of(n, s) for n, s in origins])
 
     def _reference_of(self, node: AnyGraphNode, source: WireEnd) -> ReferencedVI:
-        if isinstance(node, ConstantNode) and _is_vi_reference(node):
+        if isinstance(node, ConstantNode) and is_static_vi_reference(node):
             if node.referenced_vi_key is None:
                 raise VIReferenceUnresolved(
                     f"The Static VI Reference {node.value!r} names no VI the "
@@ -484,7 +490,8 @@ def _same_vi(found: list[ReferencedVI]) -> ReferencedVI:
     )
 
 
-def _is_vi_reference(const: ConstantNode) -> bool:
+def is_static_vi_reference(const: ConstantNode | Constant) -> bool:
+    """Whether the constant ``const`` is a Static VI Reference."""
     return const.lv_type is not None and const.lv_type.underlying_type == "VIRefnum"
 
 
