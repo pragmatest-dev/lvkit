@@ -21,6 +21,7 @@ from .models import (
     vi_health_to_dict,
     vi_properties_to_dict,
 )
+from .netlist_events import NetlistEvent
 from .netlist_fp_placement import placed_scopes
 from .netlist_models import (
     ConnectorPaneTerminal,
@@ -77,10 +78,20 @@ def _netref_to_dict(ref: NetRef, names: NetNames) -> dict[str, Any]:
     }
 
 
+def _event_to_dict(event: NetlistEvent) -> dict[str, Any]:
+    source = {"kind": type(event.source).__name__, **_dataclass_asdict(event.source)}
+    return {
+        "source": source,
+        "type_code": event.type_code,
+        "lock_front_panel": event.lock_front_panel,
+        "reg_flags_other": event.reg_flags_other,
+    }
+
+
 def _frame_to_dict(
     frame: NetlistFrame, names: NetNames, *, verbose: bool = False
 ) -> dict[str, Any]:
-    return {
+    shown: dict[str, Any] = {
         "label": frame.label,
         "value": frame.value,
         "is_default": frame.is_default,
@@ -95,6 +106,9 @@ def _frame_to_dict(
             if (d := _item_to_dict(i, names, verbose=verbose)) is not None
         ],
     }
+    if frame.events:
+        shown["events"] = [_event_to_dict(e) for e in frame.events]
+    return shown
 
 
 def _merge_source_to_dict(

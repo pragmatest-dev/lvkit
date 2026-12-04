@@ -1,0 +1,122 @@
+"""The events one Event Structure frame handles, as the lvnet text states them
+(spec §8.2): where the event comes from, which event it is and the two Edit Events
+options the file stores for it.
+
+``NetlistEvent`` holds what ``<event source> '<event name>'`` and its settings say,
+built from the graph's ``FrameEvent`` (``netlist_event``) and read back from the
+text (``lvnet_reconstruct_events``). A control is named by its label and its terminal on
+the block diagram, the way every other reference to a control is
+(``ControlRef``); a front-panel object that is no control of the VI (a pane) is
+named by its uid.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+
+from ..event_source import EventSourceKind
+from ..models import FrameEvent, Terminal
+
+
+@dataclass(frozen=True)
+class FrontPanelEventSource:
+    """A control of the VI's front panel: its label and the uid of its terminal on
+    the block diagram."""
+
+    name: str
+    terminal_uid: str
+
+
+@dataclass(frozen=True)
+class PaneEventSource:
+    """A front-panel object that is no control of the VI (the pane): its uid."""
+
+    uid: str
+
+
+@dataclass(frozen=True)
+class ApplicationEventSource:
+    """The application (the Timeout event, Application Instance Close)."""
+
+
+@dataclass(frozen=True)
+class ThisVIEventSource:
+    """This VI."""
+
+
+@dataclass(frozen=True)
+class RegisteredEventSource:
+    """A registered event: ``dyn_index`` is the row of the registration the
+    structure's dynamic terminal carries (1-based; ``None`` when the file stores
+    none) and ``row`` that row's name, when the registration names it."""
+
+    row: str | None
+    dyn_index: int | None
+
+
+@dataclass(frozen=True)
+class UnstoredEventSource:
+    """An event whose stored source is none of the four lvkit names, or that has
+    none; ``code`` is the stored value."""
+
+    code: int | None
+
+
+EventSource = (
+    FrontPanelEventSource
+    | PaneEventSource
+    | ApplicationEventSource
+    | ThisVIEventSource
+    | RegisteredEventSource
+    | UnstoredEventSource
+)
+
+
+@dataclass(frozen=True)
+class NetlistEvent:
+    """One event of a frame: ``type_code`` is its stored event type (``None`` when
+    the file stores none), ``lock_front_panel`` Edit Events' "Lock front panel
+    until the event case for this event completes" (bit 0x1 of ``regFlags``, on
+    unless the file stores it clear) and ``reg_flags_other`` the other bits of
+    ``regFlags``, which lvkit does not decode (0 when none is set)."""
+
+    source: EventSource
+    type_code: int | None
+    lock_front_panel: bool = True
+    reg_flags_other: int = 0
+
+
+def netlist_event(
+    event: FrameEvent, controls: Sequence[Terminal], uid_of: Callable[[str], str]
+) -> NetlistEvent:
+    """The event ``event`` (a frame's ``FrameEvent``) as the text states it.
+    ``controls`` are the VI's front-panel terminals (the control an event names
+    is the one whose id is ``event.source_terminal_id``); ``uid_of`` is a node
+    id's uid."""
+    kind = event.source
+    source: EventSource
+    if kind is EventSourceKind.FRONT_PANEL:
+        control = next((t for t in controls if t.id == event.source_terminal_id), None)
+        if control is not None:
+            source = FrontPanelEventSource(
+                control.name or str(control.direction), uid_of(control.id)
+            )
+        elif event.source_ddo_uid is not None:
+            source = PaneEventSource(event.source_ddo_uid)
+        else:
+            source = UnstoredEventSource(event.source_code)
+    elif kind is EventSourceKind.APPLICATION:
+        source = ApplicationEventSource()
+    elif kind is EventSourceKind.THIS_VI:
+        source = ThisVIEventSource()
+    elif kind is EventSourceKind.REGISTERED:
+        source = RegisteredEventSource(event.dynamic_name, event.dyn_index)
+    else:
+        source = UnstoredEventSource(event.source_code)
+    return NetlistEvent(
+        source,
+        event.type_code,
+        lock_front_panel=event.lock_panel is not False,
+        reg_flags_other=event.reg_flags_other,
+    )

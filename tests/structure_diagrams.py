@@ -9,6 +9,7 @@ The VI's types are a flat list (``TypeID(n)`` is position ``n``).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -380,14 +381,27 @@ def event_structure(
     frames: list[str],
     types: list[int],
     sources: list[int] | None = None,
+    kinds: list[int | None] | None = None,
+    reg_flags: list[int] | None = None,
+    dyn_indexes: list[int] | None = None,
 ) -> str:
     """An Event Structure; ``types`` is each frame's event type code and
     ``sources`` the ``ddo`` uid of the control each frame's event is on (0, or
-    omitted, for none)."""
+    omitted, for none). ``kinds`` are the stored ``source`` of each event,
+    ``reg_flags`` its ``regFlags`` and ``dyn_indexes`` its ``dynIndex``; each is
+    left out of the spec when omitted."""
+
+    def optional(tag: str, values: Sequence[int | None] | None, i: int) -> str:
+        if values is None or values[i] is None:
+            return ""
+        return f"<{tag}>{values[i]}</{tag}>"
+
     specs = "".join(
         '<SL__arrayElement class="EventSpec">'
         f"<diagramIdx>{i}</diagramIdx>"
         f"<ddoUID>{(sources or [0] * len(types))[i]}</ddoUID><type>{code}</type>"
+        f"{optional('source', kinds, i)}{optional('regFlags', reg_flags, i)}"
+        f"{optional('dynIndex', dyn_indexes, i)}"
         "</SL__arrayElement>"
         for i, code in enumerate(types)
     )

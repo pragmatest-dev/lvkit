@@ -76,6 +76,7 @@ from ..parser.constants import (
     NODE_CLASS_GREF,
 )
 from ..parser.node_types import get_display_name
+from .lvnet_event_write import registration_rows_of
 from .lvnet_front_panel_line import pane_values
 from .lvnet_grammar import (
     _LVNET_INSTANCE_KEYWORDS,
@@ -111,7 +112,6 @@ from .lvnet_parse import (
     ParsedScope,
     ParsedTerminalLine,
 )
-from .lvnet_quoted import unescape_lvnet_string
 from .lvnet_reconstruct_common import (
     DESCRIPTIONS_KEY,
     TYPES_KEY,
@@ -127,6 +127,7 @@ from .lvnet_reconstruct_common import (
     structure_terminal,
     unwired_default,
 )
+from .lvnet_reconstruct_events import read_event
 from .lvnet_reconstruct_front_panel import (
     check_control_reads,
     claim_indicator_drives,
@@ -144,6 +145,7 @@ from .lvnet_reconstruct_scopes import (
     event_outputs,
     loop_outputs,
     scope_terminals,
+    selector_source,
     sequence_outputs,
 )
 from .lvnet_terminal_line import is_row_kind
@@ -612,14 +614,12 @@ def _reconstruct_scope(
             )
             for f in item.frames
         ]
-        # The builder keys a frame's output by "default" if is_default else its
-        # label: both sides must agree, or a default frame's case is dropped
-        # (two frames both labeled "Error", only one the default).
         outputs = case_outputs(
             item.frames,
-            ["default" if f.is_default else f.label for f in frames],
+            [f.output_key for f in frames],
             registry,
             tunnels,
+            selector_source(terminals),
         )
         return NetlistScope(
             uid=item.uid,
@@ -689,7 +689,7 @@ def _reconstruct_scope(
             disable_kind=disable_kind,
             outputs=case_outputs(
                 item.frames,
-                ["default" if f.is_default else f.label for f in frames],
+                [f.output_key for f in frames],
                 registry,
                 tunnels,
             ),
@@ -697,18 +697,25 @@ def _reconstruct_scope(
         )
 
     if item.kind == EVENT_WORD:
-        labels = [unescape_lvnet_string(f.label) for f in item.frames]
+        rows = registration_rows_of(terminals)
+        keys = [str(position) for position in range(len(item.frames))]
         frames = [
             NetlistFrame(
-                label=label, value=label, is_default=False, body=body_of(f.body)
+                label=key,
+                value=key,
+                is_default=False,
+                body=body_of(f.body),
+                events=[
+                    read_event(text, item.uid, rows, registry) for text in f.events
+                ],
             )
-            for f, label in zip(item.frames, labels, strict=True)
+            for f, key in zip(item.frames, keys, strict=True)
         ]
         return NetlistScope(
             uid=item.uid,
             kind="event",
             frames=frames,
-            outputs=event_outputs(item.frames, labels, registry, tunnels),
+            outputs=event_outputs(item.frames, keys, registry, tunnels),
             terminals=terminals,
         )
 

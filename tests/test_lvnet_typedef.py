@@ -144,12 +144,22 @@ def test_a_ring_control_writes_its_items_and_the_default_reads_back_as_an_item()
 
 
 def test_the_cluster_a_new_array_element_holds_is_written_when_it_differs() -> None:
-    element = LVType(LVTypeKind.CLUSTER, fields=[ClusterField("N", _I32)])
+    element = LVType(
+        LVTypeKind.CLUSTER, underlying_type="Cluster", fields=[ClusterField("N", _I32)]
+    )
     template = {"N": "3"}
     array = LVType(
-        LVTypeKind.ARRAY, element_type=element, dimensions=1, element_default=template
+        LVTypeKind.ARRAY,
+        underlying_type="Array",
+        element_type=element,
+        dimensions=1,
+        element_default=template,
     )
-    root = LVType(LVTypeKind.CLUSTER, fields=[ClusterField("Rows", array)])
+    root = LVType(
+        LVTypeKind.CLUSTER,
+        underlying_type="Cluster",
+        fields=[ClusterField("Rows", array)],
+    )
     info = _info(root_type=root, saved_default={"Rows": []})
     assert (
         "Array{Cluster{'N' : I32}, element-default=Cluster('N'=3)}" in _lines(info)[1]
@@ -160,9 +170,20 @@ def test_the_cluster_a_new_array_element_holds_is_written_when_it_differs() -> N
 
 
 def test_an_array_of_clusters_with_the_default_template_writes_none() -> None:
-    element = LVType(LVTypeKind.CLUSTER, fields=[ClusterField("N", _I32)])
-    array = LVType(LVTypeKind.ARRAY, element_type=element, dimensions=1)
-    root = LVType(LVTypeKind.CLUSTER, fields=[ClusterField("Rows", array)])
+    element = LVType(
+        LVTypeKind.CLUSTER, underlying_type="Cluster", fields=[ClusterField("N", _I32)]
+    )
+    array = LVType(
+        LVTypeKind.ARRAY,
+        underlying_type="Array",
+        element_type=element,
+        dimensions=1,
+    )
+    root = LVType(
+        LVTypeKind.CLUSTER,
+        underlying_type="Cluster",
+        fields=[ClusterField("Rows", array)],
+    )
     info = _info(root_type=root, saved_default={"Rows": []})
     assert "element-default" not in _lines(info)[1]
     _round_trip(info)
@@ -205,6 +226,7 @@ def test_a_reference_tag_is_the_last_part_of_the_reference_braces() -> None:
     )
     root = LVType(
         LVTypeKind.CLUSTER,
+        underlying_type="Cluster",
         fields=[ClusterField("Res", visa), ClusterField("Other", unlisted)],
     )
     info = _info(root_type=root, saved_default=None)
@@ -277,11 +299,17 @@ def test_a_control_cannot_use_a_library() -> None:
 def test_the_named_types_a_control_reaches_are_listed_in_both_modes() -> None:
     named = LVType(
         LVTypeKind.CLUSTER,
+        underlying_type="Cluster",
         typedef_name="Inner.ctl",
         typedef_path="Inner.ctl",
         fields=[ClusterField("A", _DBL)],
     )
-    root = LVType(LVTypeKind.ARRAY, element_type=named, dimensions=1)
+    root = LVType(
+        LVTypeKind.ARRAY,
+        underlying_type="Array",
+        element_type=named,
+        dimensions=1,
+    )
     info = _info(root_type=root, saved_default=None)
     for verbose in (False, True):
         assert _lines(info, verbose=verbose)[1:] == [

@@ -50,9 +50,9 @@ def test_a_case_selector_is_not_a_structure_input(tmp_path: Path) -> None:
         "      in selector : Boolean (constant=#703) = True\n"
         "      tunnel in0 : I32 (constant=#701) = 7\n"
         "      tunnel out0 : I32\n"
-        '      frame "False" :\n'
+        "      case False :\n"
         "        case-structure#600::out0 unwired\n"
-        '      frame "True" :\n'
+        "      case True :\n"
         "        case-structure#600::out0 (constant=#640) = 1\n"
         + _INCREMENT.format(net="case-structure#600::out0")
     )
@@ -224,9 +224,9 @@ def test_an_event_structure_has_a_timeout_and_one_dynamic_net(tmp_path: Path) ->
         "      in timeout : I32 (constant=#701) = -1\n"
         "      in dynamic : I32 (constant=#703) = 5\n"
         "      tunnel out0 : I32\n"
-        '      frame "[0] Timeout" :\n'
+        "      case ? 'Timeout' :\n"
         "        event-structure#4000::out0 unwired\n"
-        '      frame "[1] Value Change" :\n'
+        "      case ? 'Value Change' :\n"
         "        event-structure#4000::out0 (constant=#4050) = 3\n"
         "        event-structure#4000::dynamic (constant=#4052) = 9\n"
         + _INCREMENT.format(net="event-structure#4000::out0")
@@ -407,15 +407,15 @@ def test_a_type_specialization_drives_its_output_like_the_other_disables(
     _round_trips(views)
 
 
-def test_an_event_frame_label_with_quotes_is_escaped(tmp_path: Path) -> None:
+def test_an_event_on_a_control_names_the_control(tmp_path: Path) -> None:
     (tmp_path / "T_FPHb.xml").write_text(
         front_panel_xml({10: "stop"}, {}), encoding="utf-8"
     )
     views = load(tmp_path, cases.event_on_control_xml())
     assert views.diagram == (
         "    event-structure#4000 :\n"
-        '      frame "[0] Timeout" :\n'
-        '      frame "[1] \\"stop\\": Value Change" :'
+        "      case this-application 'Timeout' :\n"
+        "      case front-panel::'stop' 'Value Change' :"
     )
     assert views.json["body"][0]["frames"][1]["label"] == '[1] "stop": Value Change'
     _round_trips(views)

@@ -15,13 +15,12 @@ import pytest
 from lvkit.codegen.context import CodeGenContext
 from lvkit.codegen.nodes.case import _generate_match_case, generate
 from lvkit.conversion_gap import ConversionGap
-from lvkit.graph.lvnet_parse import _parse_case_frame_header
+from lvkit.graph.lvnet_case_values import case_entries, case_header, read_case_header
 from lvkit.graph.models import CaseStructureNode
 from lvkit.graph.op_walk import _selector_label, selector_frame_values
-from lvkit.graph.render_lvnet import _lvnet_case_header
-from lvkit.graph.selector_text import StringRangeText
 from lvkit.models import (
     CaseFrame,
+    EnumValue,
     LVType,
     LVTypeKind,
     SelectorRange,
@@ -290,24 +289,25 @@ def test_open_integer_ranges_compare_one_sided() -> None:
 
 
 @pytest.mark.parametrize(
-    ("values", "is_default", "header"),
+    ("entries", "is_default", "header"),
     [
         ((), True, "default"),
-        (("Error",), True, '"Error", default'),
-        (("A", "B"), False, '"A", "B"'),
-        (("0", "43"), False, '"0", "43"'),
-        (("", "x"), True, '"", "x", default'),
-        (("a, default", 'q"uote', "line\nbreak"), False, None),
+        (('"Error"',), True, '"Error", default'),
+        (('"A"', '"B"'), False, '"A", "B"'),
+        (("0", "43"), False, "0, 43"),
+        (("7..9", "..3"), False, "7..9, ..3"),
+        (("3 'Tool'", "5 'Glyph'"), True, "3 'Tool', 5 'Glyph', default"),
+        (("no-error", "43"), False, "no-error, 43"),
+        (('"a, default"', '"q\\"uote"'), False, None),
     ],
 )
 def test_case_frame_header_round_trips(
-    values: tuple[str, ...], is_default: bool, header: str | None
+    entries: tuple[str, ...], is_default: bool, header: str | None
 ) -> None:
-    text = _lvnet_case_header(values, is_default)
+    text = case_header(entries, is_default)
     if header is not None:
         assert text == header
-    _label, parsed_values, parsed_default = _parse_case_frame_header(text, 1, text)
-    assert (parsed_values, parsed_default) == (values, is_default)
+    assert read_case_header(text) == (entries, is_default)
 
 
 @pytest.mark.parametrize(
@@ -389,18 +389,25 @@ def test_a_boolean_case_writes_its_if_else_from_the_frames_boolean_values() -> N
 
 
 def test_string_range_header_and_label_quote_each_end() -> None:
-    values = ("/", StringRangeText("0", "9"), StringRangeText("m", None))
-    text = _lvnet_case_header(values, True)
+    string_type = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="String")
+    frame = CaseFrame(
+        selector_value="0..9",
+        selector_strings=["/"],
+        selector_string_ranges=[
+            StringRange(start="0", end="9"),
+            StringRange(start="m", end=None),
+        ],
+        is_default=True,
+    )
+    entries = case_entries(frame, string_type, False)
+    assert entries == ('"/"', '"0".."9"', '"m"..')
+    text = case_header(entries, True)
     assert text == '"/", "0".."9", "m".., default'
-    _label, parsed, is_default = _parse_case_frame_header(text, 1, text)
-    assert is_default
-    assert parsed == ("/", "0..9", "m..")
-    assert [type(v) for v in parsed] == [str, StringRangeText, StringRangeText]
-    assert (parsed[1].start, parsed[1].end) == ("0", "9")
-    assert (parsed[2].start, parsed[2].end) == ("m", None)
-    open_start = _lvnet_case_header((StringRangeText(None, "c"),), False)
-    assert open_start == '.."c"'
-    assert _parse_case_frame_header(open_start, 1, open_start)[1][0].end == "c"
+    assert read_case_header(text) == (entries, True)
+    open_start = CaseFrame(
+        selector_value="c", selector_string_ranges=[StringRange(start=None, end="c")]
+    )
+    assert case_entries(open_start, string_type, False) == ('.."c"',)
     string_type = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="String")
     frame = CaseFrame(
         selector_value="0..9",
@@ -408,3 +415,102 @@ def test_string_range_header_and_label_quote_each_end() -> None:
         selector_string_ranges=[StringRange(start="0", end="9")],
     )
     assert _selector_label(frame, string_type, False) == '"/", "0".."9"'
+
+
+# ---------------------------------------------------------------------------
+# lvnet case entries: the values as the file stores them
+# ---------------------------------------------------------------------------
+
+_TOOL_ENUM = LVType(
+    kind=LVTypeKind.ENUM,
+    underlying_type="EnumU16",
+    values={
+        "Default": EnumValue(value=0),
+        "Move Selection": EnumValue(value=1),
+        "Tool": EnumValue(value=3),
+    },
+)
+_ERROR = LVType(kind=LVTypeKind.CLUSTER, underlying_type="Cluster", fields=[])
+
+
+@pytest.mark.parametrize(
+    ("frame", "entries"),
+    [
+        (
+            CaseFrame(
+                selector_value=3, selector_ranges=[SelectorRange(start=3, end=3)]
+            ),
+            ("3 'Tool'",),
+        ),
+        (
+            CaseFrame(
+                selector_value=0,
+                selector_ranges=[
+                    SelectorRange(start=0, end=1),
+                    SelectorRange(start=3, end=3),
+                ],
+                is_default=True,
+            ),
+            ("0 'Default'..1 'Move Selection'", "3 'Tool'"),
+        ),
+        (CaseFrame(selector_value="Default", is_default=True), ()),
+    ],
+)
+def test_an_enum_frame_lists_each_value_by_number_then_item(
+    frame: CaseFrame, entries: tuple[str, ...]
+) -> None:
+    assert case_entries(frame, _TOOL_ENUM, False) == entries
+
+
+@pytest.mark.parametrize(
+    ("ranges", "expected"),
+    [
+        ([(7, 7)], ("7",)),
+        ([(7, 9), (12, 12)], ("7..9", "12")),
+        ([(None, 3)], ("..3",)),
+        ([(5, None)], ("5..",)),
+    ],
+)
+def test_an_integer_frame_lists_its_ranges_as_stored(
+    ranges: list[tuple[int | None, int | None]], expected: tuple[str, ...]
+) -> None:
+    frame = CaseFrame(
+        selector_value=0,
+        selector_ranges=[
+            SelectorRange(
+                start=lo or 0,
+                end=hi or 0,
+                open_start=lo is None,
+                open_end=hi is None,
+            )
+            for lo, hi in ranges
+        ],
+    )
+    int_type = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumInt32")
+    assert case_entries(frame, int_type, False) == expected
+
+
+def test_an_error_frame_lists_no_error_then_its_codes() -> None:
+    no_error = CaseFrame(
+        selector_value=0,
+        is_no_error=True,
+        selector_ranges=[SelectorRange(start=0, end=0), SelectorRange(start=5, end=9)],
+    )
+    assert case_entries(no_error, _ERROR, True) == ("no-error", "5..9")
+    codes_only = CaseFrame(
+        selector_value=1,
+        selector_ranges=[SelectorRange(start=1, end=1), SelectorRange(start=7, end=7)],
+    )
+    assert case_entries(codes_only, _ERROR, True) == ("7",)
+    any_error = CaseFrame(
+        selector_value=1, selector_ranges=[SelectorRange(start=1, end=1)]
+    )
+    assert case_entries(any_error, _ERROR, True) == ("error",)
+    assert case_entries(CaseFrame(is_default=True), _ERROR, True) == ()
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_a_boolean_frame_lists_its_value(value: bool) -> None:
+    frame = CaseFrame(selector_value=str(value), boolean_value=value)
+    boolean = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="Boolean")
+    assert case_entries(frame, boolean, False) == (str(value),)

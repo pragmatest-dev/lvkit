@@ -22,8 +22,6 @@ from .lvnet_named_types import named_identity
 from .netlist_models import (
     BoundaryOutput,
     ConnectorPaneTerminal,
-    GammaCase,
-    GammaMerge,
     NetlistBoundaryInput,
     NetlistConstant,
     NetlistFrame,
@@ -147,6 +145,12 @@ FIELD_RULES: dict[_Key, FieldRule] = {
     ),
     **_rules(
         _DV,
+        "§7a",
+        "the path of the type's `uses :` entry, which is compared as a dependency",
+        [(LVType, "typedef_path")],
+    ),
+    **_rules(
+        _DV,
         "§10.2",
         "filled from the class or typedef file when the graph loads, not from this VI",
         [
@@ -201,10 +205,8 @@ FIELD_RULES: dict[_Key, FieldRule] = {
         "a type reads back different from the one written",
         [
             (LVType, "kind"),
-            (LVType, "underlying_type"),
             (LVType, "classname"),
             (LVType, "typedef_name"),
-            (LVType, "typedef_path"),
             (LVType, "ref_type"),
             (LVType, "fields"),
             (LVType, "values"),
@@ -272,18 +274,6 @@ FIELD_RULES: dict[_Key, FieldRule] = {
             (NetlistInstance, "properties"),
         ],
         phase="D",
-    ),
-    **_rules(
-        _KL,
-        "§8.2",
-        "a case value and its selector are not read back",
-        [],
-        phase="D",
-        tiny=[
-            (NetlistFrame, "value"),
-            (GammaCase, "frame_key"),
-            (GammaMerge, "selector"),
-        ],
     ),
     **_rules(
         _KL,
@@ -362,7 +352,8 @@ def compare_models(
     ``lvnet_named_types.lvnet_ambiguous_named_types`` finds in ``original``: one name
     carrying more than one structure, which the one-entry-per-name ``types :``
     footnote cannot hold, spec §10.2 "A known lossy corner") is compared by name
-    alone."""
+    alone. A type lvkit could not read is written as its reason alone
+    (``?(reason="…")``, spec §10.2), so it is compared by its reason."""
     found: list[FieldMismatch] = []
     _walk(original, rebuilt, "module", type(original), "", found, ambiguous_named_types)
     return found
@@ -416,6 +407,18 @@ def _walk(
         return
     if isinstance(a, LVType):
         assert isinstance(b, LVType)
+        if a.unreadable is not None or b.unreadable is not None:
+            if a.unreadable != b.unreadable:
+                _note(
+                    found,
+                    path,
+                    owner,
+                    "unreadable",
+                    "value",
+                    a.unreadable,
+                    b.unreadable,
+                )
+            return
         name = named_identity(a)
         if name is not None and name in ambiguous:
             if named_identity(b) != name:

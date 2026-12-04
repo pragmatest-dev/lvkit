@@ -46,13 +46,22 @@ def _labels(views) -> list[str]:
     return [f.event_label for f in _node(views.graph, views.vi).frames]
 
 
+def _headers(text: str) -> list[str]:
+    """The ``case <events> :`` line of each frame, without indent."""
+    return [
+        line.strip()
+        for line in text.splitlines()
+        if line.strip().startswith("case ") and line.strip().endswith(" :")
+    ]
+
+
 def _assert_every_view_shows(views, labels: list[str]) -> None:
     assert _labels(views) == labels
     for label in labels:
         assert f"Frame {label}:" in views.describe
-        assert f"frame {json.dumps(label)} :" in views.lvnet
-        assert f"frame {json.dumps(label)} :" in views.terse
         assert json.dumps(label)[1:-1] in json.dumps(views.json)
+    assert len(_headers(views.lvnet)) == len(labels)
+    assert _headers(views.lvnet) == _headers(views.terse)
 
 
 def test_registered_rows_name_their_frames_in_every_view(
@@ -73,6 +82,9 @@ def test_registered_rows_name_their_frames_in_every_view(
         '"event_rows": [{"name": "Start", "event_type": 1000}, '
         '{"name": "Stop", "event_type": 1000}]'
     ) in json.dumps(views.json)
+    start, stop = _headers(views.lvnet)[1:]
+    assert start.endswith("::dynamic.'Start' 'User Event' :")
+    assert stop.endswith("::dynamic.'Stop' 'User Event' :")
     events = [f.events[0] for f in _node(views.graph, views.vi).frames[1:]]
     assert [(e.dyn_index, e.dynamic_name) for e in events] == [
         (1, "Start"),

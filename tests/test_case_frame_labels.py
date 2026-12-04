@@ -48,7 +48,7 @@ def test_two_frame_error_default_on_error_frame_is_not_marked(tmp_path: Path) ->
     _assert_lines(
         views,
         describe=['Frame "No Error":', 'Frame "Error":'],
-        lvnet=['frame "No Error" :', 'frame "Error", default :'],
+        lvnet=['case no-error :', 'case error, default :'],
         json_labels=["No Error", "Error"],
     )
     assert "(default)" not in views.describe
@@ -63,7 +63,7 @@ def test_two_frame_error_with_stored_values_and_no_default_reads_no_error_then_e
     _assert_lines(
         views,
         describe=['Frame "No Error":', 'Frame "Error":'],
-        lvnet=['frame "No Error" :', 'frame "Error" :'],
+        lvnet=['case no-error :', 'case error :'],
         json_labels=["No Error", "Error"],
     )
     assert "default" not in views.lvnet
@@ -79,7 +79,7 @@ def test_error_codes_with_valueless_default_between_no_error_and_code(
     _assert_lines(
         views,
         describe=['Frame "No Error":', 'Frame "Default":', 'Frame "Error -1012":'],
-        lvnet=['frame "No Error" :', "frame default :", 'frame "Error -1012" :'],
+        lvnet=['case no-error :', "case default :", 'case -1012 :'],
         json_labels=["No Error", "Default", "Error -1012"],
     )
 
@@ -92,7 +92,7 @@ def test_valueless_default_with_error_code_and_no_no_error_frame(
     _assert_lines(
         views,
         describe=['Frame "Default":', 'Frame "Error -1012":'],
-        lvnet=["frame default :", 'frame "Error -1012" :'],
+        lvnet=["case default :", 'case -1012 :'],
         json_labels=["Default", "Error -1012"],
     )
 
@@ -103,7 +103,7 @@ def test_default_error_frame_storing_status_one_reads_error(tmp_path: Path) -> N
     _assert_lines(
         views,
         describe=['Frame "Error -1012":', 'Frame "Error":'],
-        lvnet=['frame "Error -1012" :', 'frame "Error", default :'],
+        lvnet=['case -1012 :', 'case error, default :'],
         json_labels=["Error -1012", "Error"],
     )
     assert "(default)" not in views.describe
@@ -122,7 +122,7 @@ def test_labview_8_9_two_frame_error_reads_no_error_then_error(
     _assert_lines(
         views,
         describe=['Frame "No Error":', 'Frame "Error":'],
-        lvnet=['frame "No Error" :', 'frame "Error" :'],
+        lvnet=['case no-error :', 'case error :'],
         json_labels=["No Error", "Error"],
     )
     assert "(default)" not in views.describe
@@ -141,7 +141,7 @@ def test_pre_2010_boolean_case_storing_no_default_reads_false_then_true(
     _assert_lines(
         views,
         describe=['Frame "False":', 'Frame "True":'],
-        lvnet=['frame "False" :', 'frame "True" :'],
+        lvnet=['case False :', 'case True :'],
         json_labels=["False", "True"],
     )
     assert "Default" not in views.describe
@@ -157,7 +157,7 @@ def test_boolean_default_frame_with_its_value_takes_no_marker(tmp_path: Path) ->
     _assert_lines(
         views,
         describe=['Frame "False":', 'Frame "True":'],
-        lvnet=['frame "False" :', 'frame "True", default :'],
+        lvnet=['case False :', 'case True, default :'],
         json_labels=["False", "True"],
     )
     assert "Default" not in views.describe
@@ -175,7 +175,7 @@ def test_integer_default_with_explicit_value_keeps_default_suffix(
     _assert_lines(
         views,
         describe=['Frame "0, Default":', 'Frame "1":'],
-        lvnet=['frame "0", default :', 'frame "1" :'],
+        lvnet=['case 0, default :', 'case 1 :'],
         json_labels=["0, Default", "1"],
     )
 
@@ -190,7 +190,7 @@ def test_integer_valueless_default_reads_default(tmp_path: Path) -> None:
     _assert_lines(
         views,
         describe=['Frame "0":', 'Frame "Default":'],
-        lvnet=['frame "0" :', "frame default :"],
+        lvnet=['case 0 :', "case default :"],
         json_labels=["0", "Default"],
     )
 
@@ -206,7 +206,7 @@ def test_enum_frames_read_their_item_names(tmp_path: Path) -> None:
     _assert_lines(
         views,
         describe=['Frame "Red":', 'Frame "Green":'],
-        lvnet=['frame "Red" :', 'frame "Green" :'],
+        lvnet=["case 0 'Red' :", "case 1 'Green' :"],
         json_labels=["Red", "Green"],
     )
 
@@ -224,7 +224,7 @@ def test_enum_default_frame_with_a_value_reads_item_then_default(
     _assert_lines(
         views,
         describe=['Frame "Red":', 'Frame "Green, Default":'],
-        lvnet=['frame "Red" :', 'frame "Green", default :'],
+        lvnet=["case 0 'Red' :", "case 1 'Green', default :"],
         json_labels=["Red", "Green, Default"],
     )
 
@@ -240,7 +240,7 @@ def test_enum_valueless_default_reads_default(tmp_path: Path) -> None:
     _assert_lines(
         views,
         describe=['Frame "Red":', 'Frame "Default":'],
-        lvnet=['frame "Red" :', "frame default :"],
+        lvnet=["case 0 'Red' :", "case default :"],
         json_labels=["Red", "Default"],
     )
 
@@ -255,7 +255,7 @@ def test_no_error_frame_listing_a_code_reads_no_error_then_the_code(
     _assert_lines(
         views,
         describe=['Frame "No Error, Error 18":', 'Frame "Default":'],
-        lvnet=['frame "No Error", "Error 18" :', "frame default :"],
+        lvnet=['case no-error, 18 :', "case default :"],
         json_labels=["No Error, Error 18", "Default"],
     )
 
@@ -270,7 +270,7 @@ def test_open_ended_no_error_frame_listing_codes_reads_no_error_then_codes(
     _assert_lines(
         views,
         describe=['Frame "No Error, Error 18, 20..25":', 'Frame "Default":'],
-        lvnet=['frame "No Error", "Error 18, 20..25" :', "frame default :"],
+        lvnet=['case no-error, 18, 20..25 :', "case default :"],
         json_labels=["No Error, Error 18, 20..25", "Default"],
     )
 
@@ -287,7 +287,7 @@ def test_open_ended_no_error_frame_alone_still_reads_no_error(
     _assert_lines(
         views,
         describe=['Frame "No Error":', 'Frame "Error":'],
-        lvnet=['frame "No Error" :', 'frame "Error", default :'],
+        lvnet=['case no-error :', 'case error, default :'],
         json_labels=["No Error", "Error"],
     )
 
@@ -306,6 +306,6 @@ def test_a_string_range_shows_each_end_quoted_in_every_view(tmp_path: Path) -> N
     _assert_lines(
         views,
         describe=['Frame "/", "0".."9":', 'Frame "m"..:'],
-        lvnet=['frame "/", "0".."9" :', 'frame "m".. :', "frame default :"],
+        lvnet=['case "/", "0".."9" :', 'case "m".. :', "case default :"],
         json_labels=['"/", "0".."9"', '"m"..', "Default"],
     )

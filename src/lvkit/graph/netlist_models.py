@@ -25,6 +25,7 @@ from ..terminal_default import DefaultBehavior
 from .border_kind import BorderKind
 from .interface_order import WiringRequirement
 from .models import VIHealth, VIProperties
+from .netlist_events import NetlistEvent
 from .node_kinds import NodeType
 from .op_walk import ComponentPort
 from .queries import ClassContext
@@ -621,19 +622,24 @@ class NetlistInstance:
     polymorphic: str | None = None
 
 
+# What names the default frame in a ``GammaCase`` (``NetlistFrame.output_key``).
+DEFAULT_FRAME_KEY = "default"
+
+
 @dataclass
 class NetlistFrame:
-    """One frame of a scope (a case's frame, a sequence's frame, or a
-    loop's single implicit body)."""
+    """One frame of a scope (a case's frame, an event's frame, a sequence's frame,
+    or a loop's single implicit body)."""
 
-    # Faithful DISPLAY text -- "No Error"/enum item name(s)/range(s)/quoted
-    # string/"True"/"False"/"Default" for a case frame (via
-    # ``op_walk._selector_label``, the same labeler the renderer uses), the
-    # raw index for a sequence frame. What ``render_lvnet`` prints.
+    # The frame's display text (``op_walk._selector_label``: "No Error", an enum
+    # item name, a range, a quoted string, "True", "Default"; an event's
+    # ``[<n>] <event>`` label; the raw index for a sequence frame). Computed from
+    # the values below and never written.
     label: str
-    # The raw selector value (case) / index (sequence), always ``str()``.
-    # Kept SEPARATE from ``label``, which is enum-name-aware; the lvnet text
-    # and JSON write both.
+    # The frame's stored selector, always text: a case frame's ``values`` joined
+    # by ``, `` (empty for a default frame that matches no value of its own), a
+    # sequence frame's or an event frame's index, a Disable frame's label. A
+    # frame is addressed by it in ``GammaCase`` and ``FrameOutputDrive``.
     value: str
     is_default: bool
     body: list[NetlistItem]
@@ -643,11 +649,19 @@ class NetlistFrame:
     # build time via ``_has_output_tunnel_gn`` since the renderer only sees
     # the IR, not the original graph operation.
     passthrough: bool = False
-    # A case frame's selector values, one entry per value and unquoted (enum
-    # item names, integers/ranges, raw strings, ``Error``); empty for a default
-    # frame that matches no value of its own and for non-case frames. What
-    # ``render_lvnet`` writes as the frame header's comma list.
+    # A case frame's selector values, one entry per value or range, each as the
+    # text states it (``lvnet_case_values``: ``5``, ``7..9``, ``3 'Tool'``,
+    # ``"a".."c"``, ``True``, ``no-error``); empty for a default frame that
+    # matches no value of its own and for non-case frames.
     values: tuple[str, ...] = ()
+    # An event frame's events, in the order the file lists them.
+    events: list[NetlistEvent] = field(default_factory=list)
+
+    @property
+    def output_key(self) -> str:
+        """What names this frame in a ``GammaCase``: ``default`` for the default
+        frame, else its ``value``."""
+        return DEFAULT_FRAME_KEY if self.is_default else self.value
 
 
 class UnknownDefault(Enum):
@@ -688,12 +702,10 @@ class TunnelType:
 @dataclass(frozen=True)
 class GammaCase:
     """One frame's contribution to a gamma merge (see ``GammaMerge``):
-    ``frame_key`` is the frame's own faithful selector label (``"default"``
-    for the catch-all default frame -- a distinguished literal, never the
-    frame's own ``"Default"`` display text, so a gamma line can't be
-    confused with a case-frame header); ``source`` is that frame's real
-    producer net, or the tunnel's type ``DefaultValue`` when the frame left
-    it unwired (LabVIEW routes the type default through, per LV's own
+    ``frame_key`` is the frame's ``NetlistFrame.output_key`` (``"default"`` for
+    the catch-all default frame, else the frame's stored selector); ``source``
+    is that frame's real producer net, or the tunnel's type ``DefaultValue`` when
+    the frame left it unwired (LabVIEW routes the type default through, per LV's own
     "use default if unwired" tunnel semantics -- never omitted, never
     fabricated as a wire that doesn't exist). ``position`` is the frame's
     place in the scope's ``frames``: it, not the label, says which frame a
@@ -714,7 +726,9 @@ class GammaMerge:
     supplies the value is selector-dependent at runtime, so a case output
     tunnel is a genuine multi-producer merge, not a single wire). ``net`` is
     the SAME reference a downstream consumer's ``NetlistTerminalBinding``/
-    ``BoundaryOutput`` resolves to via ``_resolve_source_gn``.
+    ``BoundaryOutput`` resolves to via ``_resolve_source_gn``. ``selector`` is
+    the net wired to the case's selector terminal (``None`` when it is unwired):
+    the source of the ``in selector`` line of the structure's block.
     """
 
     net: StructureTerminal

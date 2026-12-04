@@ -37,9 +37,9 @@ def _round_trips(views: Views) -> None:
 
 _TWO_FRAMES = (
     "{header}"
-    "      frame {first} :\n"
+    "      {first} :\n"
     "        read front-panel::'Gain'\n"
-    "      frame {second} :\n"
+    "      {second} :\n"
     "        front-panel::'Rate' (constant=#1040) = 3\n"
     "    front-panel::'Total' (constant=#709) = 9"
 )
@@ -51,22 +51,22 @@ _TWO_FRAMES = (
         (
             "case",
             "    case-structure#600 :\n      in selector : Boolean unwired\n",
-            '"False"',
-            '"True"',
+            "case False",
+            "case True",
         ),
         (
             "event",
             "    event-structure#4000 :\n",
-            '"[0] Timeout"',
-            '"[1] Value Change"',
+            "case ? 'Timeout'",
+            "case ? 'Value Change'",
         ),
-        ("flat", "    flat-sequence#1000 :\n", "[0]", "[1]"),
-        ("stacked", "    stacked-sequence#2000 :\n", "[0]", "[1]"),
+        ("flat", "    flat-sequence#1000 :\n", "frame [0]", "frame [1]"),
+        ("stacked", "    stacked-sequence#2000 :\n", "frame [0]", "frame [1]"),
         (
             "disable",
             "    diagram-disable#3000 :\n",
-            "Enabled, default",
-            "Disabled",
+            "frame Enabled, default",
+            "frame Disabled",
         ),
     ],
 )
@@ -110,9 +110,9 @@ def test_a_terminal_in_a_loop_in_a_frame_is_a_line_of_the_loop(
     assert views.diagram == (
         "    case-structure#600 :\n"
         "      in selector : Boolean unwired\n"
-        '      frame "False" :\n'
+        "      case False :\n"
         "        read front-panel::'Gain'\n"
-        '      frame "True" :\n'
+        "      case True :\n"
         "        while-loop#400 (stop=if-true) :\n"
         "          in condition : Boolean\n"
         "          front-panel::'Rate' (constant=#1040) = 3\n"
@@ -159,8 +159,8 @@ def test_a_vi_with_no_placed_terminal_prints_what_it_always_did(
     assert views.diagram == (
         "    case-structure#600 :\n"
         "      in selector : Boolean unwired\n"
-        '      frame "False" :\n'
-        '      frame "True" :\n'
+        "      case False :\n"
+        "      case True :\n"
         "    front-panel::'Total' (constant=#709) = 9"
     )
     assert "read" not in views.diagram
@@ -189,8 +189,8 @@ def test_two_indicators_with_one_label_keep_their_own_sources(tmp_path: Path) ->
     assert views.diagram == (
         "    case-structure#600 :\n"
         "      in selector : Boolean unwired\n"
-        '      frame "False" :\n'
-        '      frame "True" :\n'
+        "      case False :\n"
+        "      case True :\n"
         "        front-panel::'x'#5020 (constant=#1040) = 2\n"
         "    front-panel::'x'#5030 (constant=#709) = 1"
     )
@@ -216,8 +216,8 @@ def test_two_controls_with_one_label_say_which_is_read(tmp_path: Path) -> None:
     assert views.diagram == (
         "    case-structure#600 :\n"
         "      in selector : Boolean unwired\n"
-        '      frame "False" :\n'
-        '      frame "True" :\n'
+        "      case False :\n"
+        "      case True :\n"
         "        read front-panel::'x'#5020"
     )
     _round_trips(views)

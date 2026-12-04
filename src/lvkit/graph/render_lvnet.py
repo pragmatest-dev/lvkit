@@ -23,12 +23,14 @@ from ..string_literal import quote_name
 from ..terminal_default import DefaultBehavior
 from ..vi_files import strip_vi_extension
 from .border_kind import BorderKind, terminal_word
+from .lvnet_case_values import case_header, case_line
 from .lvnet_drives import (
     SourceText,
     drive_line,
     frame_drives,
     terminal_type,
 )
+from .lvnet_event_write import events_header, registration_rows_of
 from .lvnet_front_panel_line import dependency_line_text, front_panel_line_text
 from .lvnet_grammar import (
     _BLOCK_DIAGRAM_HEADER_LINE,
@@ -139,7 +141,6 @@ from .netref_text import (
     structure_handle_text,
     structure_terminal_text,
 )
-from .selector_text import quote_selector_value
 from .structure_terminal_types import fixed_terminal_type
 from .type_default_value import holds_default_value
 
@@ -656,16 +657,6 @@ def _loop_has_condition(scope: NetlistScope) -> bool:
     )
 
 
-def _lvnet_case_header(values: tuple[str, ...], is_default: bool) -> str:
-    """A case frame's header text, between ``frame `` and `` :`` (§8): the
-    quoted selector values, then the bare ``default`` keyword when the frame is
-    the structure's default (the sole entry when it has no values)."""
-    entries = [quote_selector_value(v, lvnet_literal_token) for v in values]
-    if is_default:
-        entries.append(_LVNET_DEFAULT_KEYWORD)
-    return ", ".join(entries)
-
-
 def _render_lvnet_case_scope(
     scope: NetlistScope,
     indent: str,
@@ -675,25 +666,21 @@ def _render_lvnet_case_scope(
     verbose: bool,
 ) -> None:
     """``case-structure#<uid> :`` (§8): its Terminal lines (``in selector``, its
-    tunnels), then ``frame "<value>" :`` per case, each followed (at the SAME indent
+    tunnels), then ``case <values> :`` per case, each followed (at the SAME indent
     as its own body items) by that frame's contribution to every case-output
     tunnel, REDISTRIBUTED from the ``GammaMerge``/``GammaCase`` model built once per
     scope into per-frame ``<handle>::outK = <source>`` lines.
 
-    A case frame's header is the comma list of its selector values, each a
-    quoted literal (``frame "0", "43" :``). ``is_default`` is encoded IN that
-    list, mirroring LabVIEW's own ``"Error", Default`` selector convention: the
-    bare ``_LVNET_DEFAULT_KEYWORD`` is appended as the list's last entry when
-    ``frame.is_default``, and is the SOLE entry when the frame matches no value of
-    its own (``frame default :``). An Error-cluster default frame keeps its value
-    (``frame "Error", default :``), so two frames both labeled ``"Error"`` stay
-    distinguishable."""
+    A case frame's header is the comma list of its selector values as the file
+    stores them (``case 0, 43 :``, ``case 3 'Tool' :``, ``case no-error, 43 :``);
+    ``is_default`` is the bare ``default`` keyword, the list's last entry, and the
+    sole entry when the frame matches no value of its own (``case default :``)."""
     lines.append(_scope_header(scope, indent, handles))
     _render_terminal_lines(scope, indent + _LVNET_INDENT, lines, handles)
     body_indent = indent + _LVNET_INDENT * 2
     for pos, frame in enumerate(scope.frames):
-        header = _lvnet_case_header(frame.values, frame.is_default)
-        lines.append(f"{indent + _LVNET_INDENT}frame {header}{_LVNET_BLOCK_OPEN}")
+        header = case_header(frame.values, frame.is_default)
+        lines.append(f"{indent + _LVNET_INDENT}{case_line(header)}")
         _render_lvnet_items(frame.body, body_indent, lines, handles, verbose=verbose)
         for net, source_str in frame_drives(scope, pos, lvnet_source_text(handles)):
             lines.append(f"{body_indent}{drive_line(net, source_str)}")
@@ -774,17 +761,25 @@ def _render_lvnet_event_scope(
     *,
     verbose: bool,
 ) -> None:
-    """``event-structure :`` (§8), ``frame "<event>" :`` per event case. The
-    label is a §4 string literal (``frame "[1] \\"stop\\": Value Change" :``). Each
-    frame ends with the values it drives onto the structure's output tunnels
-    (``event_<uid>::out<K> = ...``) and, when it wires the inside right terminal
-    of the dynamic pair, ``event_<uid>::dynamic = ...``."""
+    """``event-structure#<uid> :`` (§8), ``case <event>, <event> :`` per frame
+    (``lvnet_event_write``). Each frame ends with the values it drives onto the
+    structure's output tunnels (``event-structure#<uid>::out<K> = ...``) and, when
+    it wires the inside right terminal of the dynamic pair,
+    ``event-structure#<uid>::dynamic = ...``."""
     lines.append(_scope_header(scope, indent, handles))
     body_indent = indent + _LVNET_INDENT
     _render_terminal_lines(scope, body_indent, lines, handles)
+    structure = structure_handle_text(scope.uid, handles.names)
+    rows = registration_rows_of(scope.terminals)
+
+    def control_text(name: str, uid: str | None) -> str:
+        return _control_reference(name, uid, handles)
+
     for pos, frame in enumerate(scope.frames):
-        label = lvnet_literal_token(frame.label)
-        lines.append(f"{body_indent}frame {label}{_LVNET_BLOCK_OPEN}")
+        header = events_header(
+            frame.events, structure, rows, control_text, verbose=verbose
+        )
+        lines.append(f"{body_indent}{case_line(header)}")
         _render_lvnet_items(
             frame.body, body_indent + _LVNET_INDENT, lines, handles, verbose=verbose
         )

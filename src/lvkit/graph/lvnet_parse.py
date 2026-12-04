@@ -37,11 +37,13 @@ silent best-effort fallback.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from typing import TypeVar
 
 from .interface_order import WiringRequirement
+from .lvnet_case_values import CASE_FRAME_WORD, case_value_text, read_case_header
+from .lvnet_event_write import split_events
 from .lvnet_front_panel_line import (
     FrontPanelLine,
     read_front_panel_line,
@@ -124,8 +126,13 @@ from .netlist_models import (
     TypeSpecialization,
     WhileLoopSettings,
 )
-from .selector_text import RANGE_SEPARATOR, StringRangeText
-from .structure_words import IN_PLACE_WORD, LOOP_WORDS, SEQUENCE_WORDS, STRUCTURE_WORDS
+from .structure_words import (
+    EVENT_WORD,
+    IN_PLACE_WORD,
+    LOOP_WORDS,
+    SEQUENCE_WORDS,
+    STRUCTURE_WORDS,
+)
 
 _TYPE_ENTRY_WORD = "type"
 
@@ -464,25 +471,22 @@ class ParsedFeedback:
 
 @dataclass(frozen=True)
 class ParsedFrame:
-    """One case frame: its (already-quoted, verbatim) display label, its own
-    body items, and its own case-output-drive lines (§8: "each frame
-    declares what it drives ... inside the frame")."""
+    """One frame of a case, event, sequence or disable structure: its own body
+    items and its own case-output-drive lines (§8: "each frame declares what it
+    drives ... inside the frame")."""
 
-    label: str  # kept WITH its surrounding quotes, verbatim as rendered
+    # The frame's header text as written: a sequence's or disable structure's
+    # label (quotes and all), a case's values joined by ``, `` (empty for a
+    # default frame with no value of its own).
+    label: str = ""
     body: tuple[ParsedBodyItem, ...] = ()
     drives: tuple[ParsedDrive, ...] = ()
-    # Case-scope ONLY (§8's ``"Error", default`` convention -- always
-    # ``False`` for the frame-only families, which don't encode this in
-    # their header): recovered by ``_parse_case_frame_header`` from the
-    # header's trailing/sole ``default`` list entry, matching
-    # ``NetlistFrame.is_default`` on the build side so
-    # ``lvnet_reconstruct``'s ``GammaCase.frame_key`` lookup (``"default" if
-    # is_default else label``) agrees with the original.
+    # A case or disable frame's trailing ``default`` entry.
     is_default: bool = False
-    # Case-scope ONLY: the frame's selector values, unquoted and unescaped, in
-    # header order (``NetlistFrame.values`` on the build side). Empty for a pure
-    # ``frame default :`` and for the frame-only families.
+    # A case frame's entries, as written (``lvnet_case_values``), in header order.
     values: tuple[str, ...] = ()
+    # An event frame's events, one text each (``lvnet_reconstruct_events``).
+    events: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -1002,60 +1006,6 @@ def _parse_loop_scope(
 _LVNET_CASE_DEFAULT_SUFFIX = f", {_LVNET_DEFAULT_KEYWORD}"
 
 
-def _parse_case_frame_header(
-    header: str, frame_line_no: int, frame_line: str
-) -> tuple[str, tuple[str, ...], bool]:
-    """Split one case-frame header's post-``frame ``, pre-``` :``` text into
-    ``(label, values, is_default)`` (§8 -- ``_lvnet_case_frame_header``'s exact
-    inverse): a comma list of quoted values, then the bare keyword ``default``
-    as the list's last (or only) entry.
-
-    - ``frame default :`` -- a pure default frame with no value of its own;
-      ``label`` is the ``"Default"`` sentinel and ``values`` is empty.
-    - ``frame "A", "B" :`` -- a plain frame; ``label`` is the quoted list
-      verbatim and ``values`` the unescaped values.
-    - ``frame "Error", default :`` -- a frame that catches values AND is the
-      default (the Error-cluster case).
-
-    Values are scanned one quoted literal at a time (honoring ``\\``-escapes
-    via ``scan_quoted_literal``), so a string value may itself contain
-    ``", default"``.
-    """
-    error = LvnetParseError(
-        f'line {frame_line_no}: expected \'frame "<value>"[, "<value>"]'
-        f"[, default] :' or 'frame default :' inside a case scope (§8), "
-        f"got {frame_line!r}"
-    )
-    values: list[str] = []
-    pos = 0
-    while True:
-        if header[pos:] == _LVNET_DEFAULT_KEYWORD:
-            label = header[:pos].removesuffix(", ") or "Default"
-            return label, tuple(values), True
-        start: str | None = None
-        if header.startswith('"', pos):
-            end = scan_quoted_literal(header, pos)
-            start = unescape_lvnet_string(header[pos:end])
-            pos = end
-        elif not header.startswith(RANGE_SEPARATOR + '"', pos):
-            raise error
-        if header.startswith(RANGE_SEPARATOR, pos):
-            pos += len(RANGE_SEPARATOR)
-            finish: str | None = None
-            if header.startswith('"', pos):
-                end = scan_quoted_literal(header, pos)
-                finish = unescape_lvnet_string(header[pos:end])
-                pos = end
-            values.append(StringRangeText(start, finish))
-        else:
-            values.append(start or "")
-        if pos == len(header):
-            return header, tuple(values), False
-        if not header.startswith(", ", pos):
-            raise error
-        pos += 2
-
-
 def _split_trailing_default(header: str) -> tuple[str, bool]:
     """Peel an optional trailing ``, default`` marker (§8) off a frame
     header, returning ``(label, is_default)`` for the frame-only families
@@ -1075,6 +1025,46 @@ def _split_trailing_default(header: str) -> tuple[str, bool]:
     return header, False
 
 
+def _parse_case_frames(
+    cursor: Cursor, frame_indent: int, body_indent: int, what: str, line_no: int
+) -> tuple[tuple[ParsedStructureTerminal, ...], list[tuple[str, ParsedFrame]]]:
+    """The opening terminal lines and the run of ``case <header> :`` blocks of a
+    case or an event structure (§8) at EXACTLY ``frame_indent`` spaces: each
+    frame's header text (between ``case`` and `` :``) and its body, which ends
+    with the ``net = source`` drive lines of what it passes out."""
+    terminals, _ = _parse_structure_terminals(cursor, frame_indent)
+    frames: list[tuple[str, ParsedFrame]] = []
+    while True:
+        line = cursor.peek()
+        if line is None or line.strip() == "" or _indent_len(line) != frame_indent:
+            break
+        frame_line_no = cursor.line_no
+        frame_line = cursor.take()
+        frame_content = frame_line[frame_indent:]
+        header = _case_line_header(frame_content)
+        if header is None:
+            raise LvnetParseError(
+                f"line {frame_line_no}: expected 'case <header> :' inside {what} "
+                f"(§8), got {frame_line!r}"
+            )
+        items, drives = _parse_items(cursor, body_indent)
+        frames.append((header, ParsedFrame(body=tuple(items), drives=tuple(drives))))
+    if not frames:
+        raise LvnetParseError(f"line {line_no}: {what} has no frames (§8)")
+    return terminals, frames
+
+
+def _case_line_header(content: str) -> str | None:
+    """The header text of a ``case <header> :`` line (``""`` for ``case :``);
+    ``None`` when ``content`` is not one."""
+    if content == f"{CASE_FRAME_WORD}{_LVNET_BLOCK_OPEN}":
+        return ""
+    opener = f"{CASE_FRAME_WORD} "
+    if content.startswith(opener) and content.endswith(_LVNET_BLOCK_OPEN):
+        return content[len(opener) : -len(_LVNET_BLOCK_OPEN)]
+    return None
+
+
 def _parse_case_scope(
     cursor: Cursor,
     indent: int,
@@ -1083,42 +1073,23 @@ def _parse_case_scope(
     uid: str,
     settings: CaseSettings,
 ) -> ParsedScope:
-    frame_indent = indent + _LVNET_INDENT_WIDTH
-    body_indent = indent + _LVNET_INDENT_WIDTH * 2
-    terminals, _ = _parse_structure_terminals(cursor, frame_indent)
-    frames: list[ParsedFrame] = []
-    while True:
-        line = cursor.peek()
-        if line is None or line.strip() == "" or _indent_len(line) != frame_indent:
-            break
-        frame_line_no = cursor.line_no
-        frame_line = cursor.take()
-        frame_content = frame_line[frame_indent:]
-        if not (
-            frame_content.startswith("frame ")
-            and frame_content.endswith(_LVNET_BLOCK_OPEN)
-        ):
-            raise LvnetParseError(
-                f"line {frame_line_no}: expected 'frame \"<value>\"[, default] :' "
-                f"or 'frame default :' inside a case scope (§8), got {frame_line!r}"
-            )
-        header = frame_content[len("frame ") : -len(_LVNET_BLOCK_OPEN)]
-        label, values, is_default = _parse_case_frame_header(
-            header, frame_line_no, frame_line
-        )
-        items, drives = _parse_items(cursor, body_indent)
+    terminals, framed = _parse_case_frames(
+        cursor,
+        indent + _LVNET_INDENT_WIDTH,
+        indent + _LVNET_INDENT_WIDTH * 2,
+        "a case scope",
+        line_no,
+    )
+    frames = []
+    for header, frame in framed:
+        values, is_default = read_case_header(header)
         frames.append(
-            ParsedFrame(
-                label=label,
-                body=tuple(items),
-                drives=tuple(drives),
-                is_default=is_default,
+            replace(
+                frame,
+                label=case_value_text(values),
                 values=values,
+                is_default=is_default,
             )
-        )
-    if not frames:
-        raise LvnetParseError(
-            f"line {line_no}: case scope has no frames (§8): {content!r}"
         )
     return ParsedScope(
         kind="case-structure",
@@ -1127,6 +1098,25 @@ def _parse_case_scope(
         terminals=terminals,
         settings=settings,
     )
+
+
+def _parse_event_scope(
+    cursor: Cursor, indent: int, word: str, uid: str, line_no: int
+) -> ParsedScope:
+    """``event-structure#<uid> :`` (§8): ``case <event>, <event> :`` blocks,
+    matching ``_render_lvnet_event_scope`` exactly."""
+    terminals, framed = _parse_case_frames(
+        cursor,
+        indent + _LVNET_INDENT_WIDTH,
+        indent + _LVNET_INDENT_WIDTH * 2,
+        "an event structure",
+        line_no,
+    )
+    frames = tuple(
+        replace(frame, events=split_events(header) if header else ())
+        for header, frame in framed
+    )
+    return ParsedScope(kind=word, uid=uid, frames=frames, terminals=terminals)
 
 
 def _parse_labeled_frames(
@@ -1319,6 +1309,8 @@ def _parse_one_item_or_drive(
             return _parse_sequence_scope(cursor, indent, word, uid, line_no)
         if word == IN_PLACE_WORD:
             return _parse_inplace_scope(cursor, indent, uid)
+        if word == EVENT_WORD:
+            return _parse_event_scope(cursor, indent, word, uid, line_no)
         return _parse_frame_only_scope(cursor, indent, word, uid, line_no)
     raise LvnetParseError(f"line {line_no}: unrecognized body line: {content!r}")
 

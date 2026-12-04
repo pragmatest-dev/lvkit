@@ -111,6 +111,16 @@ def panel_close_frame() -> FrameSpec:
     )
 
 
+def _source_kind(code: int, source: int | None, registered: bool) -> int:
+    """The ``source`` an event stores: a control (3), a registered event (1), the
+    application (4, the Timeout event) or this VI (5)."""
+    if source is not None:
+        return 3
+    if registered:
+        return 1
+    return 4 if code == TIMEOUT else 5
+
+
 def _label(template: str, name: str) -> str:
     if name:
         return template.format(label=name)
@@ -155,11 +165,12 @@ def event_structure(
         for position, (code, source) in enumerate(events):
             ddo = _ddo_uid(vi, source) if source is not None else 0
             dyn = f"<dynIndex>{spec.dyn_index}</dynIndex>" if position == 0 else ""
+            kind = _source_kind(code, source, bool(spec.dyn_index and position == 0))
             count += 1
             specs += (
                 '<SL__arrayElement class="EventSpec">'
                 f"<diagramIdx>{index}</diagramIdx><ddoUID>{ddo}</ddoUID>"
-                f"<type>{code}</type>{dyn}</SL__arrayElement>"
+                f"<type>{code}</type><source>{kind}</source>{dyn}</SL__arrayElement>"
             )
 
     def listed(uids: list[int]) -> str:

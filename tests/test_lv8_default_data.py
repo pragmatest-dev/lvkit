@@ -59,8 +59,8 @@ def test_8_2_case_frames_carry_their_selector_values() -> None:
     describe, lvnet, source, _ = _views(_TRIM)
     assert 'Frame "0, 1":' in describe
     assert 'Frame "0, 2":' in describe
-    assert 'frame "0", "1" :' in lvnet
-    assert 'frame "0", "2" :' in lvnet
+    assert "case 0..1 :" in lvnet
+    assert "case 0, 2 :" in lvnet
     assert "0 <= location <= 1" in source
 
 

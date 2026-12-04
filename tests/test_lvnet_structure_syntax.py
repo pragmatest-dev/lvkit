@@ -6,6 +6,8 @@ bytes. Corpus-backed checks live in ``test_lvnet_identity.py`` /
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from lvkit.graph.border_kind import BorderKind
@@ -32,6 +34,11 @@ from lvkit.graph.netlist import (
     NetlistScope,
     NetRef,
     render_lvnet,
+)
+from lvkit.graph.netlist_events import (
+    ApplicationEventSource,
+    FrontPanelEventSource,
+    NetlistEvent,
 )
 from lvkit.graph.netlist_models import (
     CaseSettings,
@@ -408,16 +415,16 @@ def test_every_unwired_drive_position_says_unwired() -> None:
     """A case output left unwired in one frame is ``unwired``, never a bare
     ``False`` that reads as a wired constant; the reconstruction keeps it
     unwired."""
-    frames = _frames("A", "B")
+    frames = _frames('"A"', '"B"')
     for frame in frames:
-        frame.values = (frame.label,)
+        frame.values = (frame.value,)
     wired_false = ConstantRef(constant_uid=None, value="False", lv_type=_BOOLEAN)
     merge = GammaMerge(
         net=StructureTerminal("5", BorderKind.CASE_OUTPUT, 0),
-        selector=None,
+        selector=_control_ref("sel"),
         cases=[
-            GammaCase("A", wired_false, 0),
-            GammaCase("B", DefaultValue("False", "TF", _BOOLEAN), 1),
+            GammaCase('"A"', wired_false, 0),
+            GammaCase('"B"', DefaultValue("False", "TF", _BOOLEAN), 1),
         ],
     )
     scope = NetlistScope(
@@ -450,8 +457,10 @@ def test_every_unwired_drive_position_says_unwired() -> None:
 
 
 def test_event_frames_drive_their_tunnels_and_the_dynamic_pair() -> None:
-    labels = ["[0] Timeout", '[1] "stop": Value Change']
+    labels = ["0", "1"]
     frames = _frames(*labels)
+    frames[0].events = [NetlistEvent(ApplicationEventSource(), 0x40000001)]
+    frames[1].events = [NetlistEvent(FrontPanelEventSource("stop", "9"), 0x40000002)]
     out0 = GammaMerge(
         net=StructureTerminal("70", BorderKind.FRAME_OUTPUT, 0),
         selector=None,
@@ -491,15 +500,37 @@ def test_event_frames_drive_their_tunnels_and_the_dynamic_pair() -> None:
             ),
         ],
     )
-    text, rebuilt = _identity_round_trip(_module(["v", "w", "t", "d"], [scope]))
-    assert 'frame "[1] \\"stop\\": Value Change" :' in text
-    assert text.index("in timeout : I32 = front-panel::'t'") < text.index("frame ")
+    module = _module(["v", "w", "t", "d", "stop"], [scope])
+
+    def with_uid(terminal):  # type: ignore[no-untyped-def]
+        return (
+            replace(terminal, terminal_uid="9") if terminal.name == "stop" else terminal
+        )
+
+    module = replace(
+        module,
+        inputs=[with_uid(t) for t in module.inputs],
+        connector_pane=replace(
+            module.connector_pane,
+            terminals=[with_uid(t) for t in module.connector_pane.terminals],
+        ),
+        outputs=[
+            replace(o, source=ControlRef(name="stop", terminal_uid="9"))
+            if isinstance(o.source, ControlRef) and o.source.name == "stop"
+            else o
+            for o in module.outputs
+        ],
+    )
+    text, rebuilt = _identity_round_trip(module)
+    assert "case front-panel::'stop' 'Value Change' :" in text
+    assert text.index("in timeout : I32 = front-panel::'t'") < text.index("case ")
     assert "in dynamic : Boolean = front-panel::'d'" in text
     assert "event-structure#70::out0 unwired" in text
     assert text.count("event-structure#70::dynamic = ") == 1
     event = rebuilt.body[0]
     assert isinstance(event, NetlistScope)
-    assert [f.label for f in event.frames] == labels
+    assert [f.value for f in event.frames] == labels
+    assert [f.events for f in event.frames] == [f.events for f in frames]
     assert not any(
         isinstance(o, GammaMerge) and o.net.kind is BorderKind.EVENT_DYNAMIC
         for o in event.outputs

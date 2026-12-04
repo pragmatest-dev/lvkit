@@ -68,7 +68,7 @@ vi loadTestsFromTestCase.vi :
       tunnel out0 : Error
       tunnel out1 : Class{'TestLoader.lvclass'}
       tunnel out2 : Class{'TestSuite.lvclass'}
-      frame "No Error" :
+      case no-error :
         subvi 'listAllTestMethods.vi'#359 : 'TestCase.lvclass:listAllTestMethods.vi' :
           out 'error out' : Error
           out 'test methods'@2 : Array{String}
@@ -101,7 +101,7 @@ vi loadTestsFromTestCase.vi :
         case-structure#139::out0 = 'TestSuite_Init.vi'#115::'error out'
         case-structure#139::out1 = case-structure#139::in0
         case-structure#139::out2 = 'TestSuite_Init.vi'#115::'TestSuite out'@3
-      frame "Error" :
+      case error :
         case-structure#139::out0 = case-structure#139::selector
         case-structure#139::out1 = case-structure#139::in0
         case-structure#139::out2 unwired

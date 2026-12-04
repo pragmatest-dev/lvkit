@@ -598,41 +598,48 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
     ),
     **_rows(
         m.EventFrame,
-        index=derived(
-            "graph/operations.py:342-354",
-            "a frame's place in NetlistScope.frames is its position",
+        index=carried(
+            "NetlistFrame.value",
+            f"{_BUILD}:1829",
+            "the frame's position in the structure, written as its value",
         ),
         event_label=carried("NetlistFrame.label", f"{_BUILD}:1947-1948"),
-        events=known_loss(
-            f"{_BUILD}:1945-1962",
-            "NetlistFrame has no field for the events a frame handles (spec §8.2 "
-            "writes each `<event source> '<event name>'`)",
-            "Event `<source>` not read",
+        events=carried(
+            "NetlistFrame.events",
+            f"{_BUILD}:1830",
+            "each event is a NetlistEvent (graph/netlist_events.py)",
         ),
     ),
     **_same(
         m.FrameEvent,
-        ["type_code", "source_ddo_uid", "source_terminal_id", "dyn_index", "label"],
-        known_loss(
-            f"{_BUILD}:1945-1962",
-            "no model field holds the events of a frame (only EventFrame.event_label)",
-            "Event `<source>` not read",
+        [
+            "type_code",
+            "dyn_index",
+            "dynamic_name",
+            "source_code",
+            "lock_panel",
+            "reg_flags_other",
+        ],
+        carried(
+            "NetlistFrame.events",
+            "graph/netlist_events.py:90-125",
+            "the event's source and settings",
         ),
     ),
     **_same(
         m.FrameEvent,
-        ["source_code", "lock_panel", "reg_flags_other"],
-        known_loss(
-            "models.py:1500-1514",
-            "the event's stored source and regFlags; " + _PHASE_D,
-            "Event `<source>` not read",
+        ["source_ddo_uid", "source_terminal_id"],
+        carried(
+            "NetlistFrame.events",
+            "graph/netlist_events.py:90-125",
+            "a control by its terminal's uid, a pane by its own uid",
         ),
     ),
     **_rows(
         m.FrameEvent,
-        dynamic_name=known_loss(
-            f"{_BUILD}:1945-1962",
-            "no model field holds the events of a frame (only EventFrame.event_label)",
+        label=derived(
+            "graph/netlist_events.py:90-125",
+            "the event's part of its frame's label is made from its source and type",
         ),
     ),
     # ----- other node kinds --------------------------------------------------

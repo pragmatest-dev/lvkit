@@ -60,6 +60,8 @@ from .lvnet_type_write import (
     MEASURE_WORD,
     RING_WORD,
     SET_WORD,
+    SUB_ARRAY_NAME,
+    SUB_ARRAY_WORD,
     TYPEDEF_WORD,
     UNDERLYING_BY_WORD,
     UNKNOWN,
@@ -234,8 +236,11 @@ class TypeTable:
             return _read_fixed_point(parts, text)
         if word == ERROR_WORD and not parts:
             return _error_cluster()
-        if word == ARRAY_WORD:
-            return self._read_array(parts, text)
+        if word in (ARRAY_WORD, SUB_ARRAY_WORD):
+            array = self._read_array(parts, text)
+            if word == SUB_ARRAY_WORD:
+                array.underlying_type = SUB_ARRAY_NAME
+            return array
         if word == CLUSTER_WORD:
             return self._read_cluster(parts)
         if word in (ENUM_WORD, RING_WORD):
@@ -409,7 +414,7 @@ class TypeTable:
         values: dict[str, EnumValue] = {}
         disabled: set[str] = set()
         items = []
-        for item in parts[1:]:
+        for item in [] if parts[1:] == [UNKNOWN] else parts[1:]:
             pair = keyword_part(item)
             if pair is not None and pair[0] == DISABLED_ITEMS_KEY:
                 disabled = set(_read_item_names(pair[1], item))

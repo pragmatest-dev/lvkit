@@ -394,7 +394,7 @@ def _terminal_display_name(term: Terminal) -> str | None:
 _DEFAULT_LABEL = "Default"
 
 
-def _is_string_selector(frame: CaseFrame, lv_type: LVType | None) -> bool:
+def is_string_selector(frame: CaseFrame, lv_type: LVType | None) -> bool:
     """Whether the frame's values are strings (shown quoted)."""
     return (
         bool(frame.selector_strings)
@@ -490,7 +490,7 @@ def selector_values_quoted_one_by_one(
 ) -> bool:
     """Whether a frame's label quotes each of its string values itself (a string
     selector that stores values). Every other label is one unquoted text."""
-    return _is_string_selector(frame, lv_type) and bool(
+    return is_string_selector(frame, lv_type) and bool(
         selector_frame_values(frame, lv_type, is_error)
     )
 
@@ -509,7 +509,7 @@ def _selector_label(
     the frame's own values are quoted, never the Default marker.
     """
     shown = selector_shown_values(frame, lv_type, is_error)
-    if not _is_string_selector(frame, lv_type):
+    if not is_string_selector(frame, lv_type):
         return ", ".join(shown)
     own = len(selector_frame_values(frame, lv_type, is_error))
     quoted = (quote_selector_value(v, quote_value) for v in shown[:own])

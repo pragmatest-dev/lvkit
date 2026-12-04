@@ -599,12 +599,12 @@ vi Stopper.vi :
         in timeout : I32 unwired ; default -1
         in dynamic : EventRegistrationRefnum{'Stop' 'User Event' : UserEventRefnum{Boolean}} = while-loop#147::in0
         tunnel out0 : Boolean
-        frame "[0] Timeout" :
+        case this-application 'Timeout' :
           function 'Event Data Node'#175 :
             in @0 : Cluster{'Source' : U32, 'Type' : U32, 'Time' : U32} unwired ; default ?
           front-panel::'Timed Out' = True
           event-structure#158::out0 = True
-        frame "[1] <Stop>: User Event" :
+        case event-structure#158::dynamic.'Stop' 'User Event' :
           function 'Event Data Node'#178 :
             in @0 : Cluster{'Source' : U32, 'Type' : U32, 'Time' : U32, 'UsrEvtRef' : UserEventRefnum, 'Stop' : Boolean} unwired ; default ?
             out 'Stop'@1 : Boolean

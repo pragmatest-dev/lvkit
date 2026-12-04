@@ -370,9 +370,11 @@ def case_outputs(
     keys: list[str],
     registry: Registry,
     tunnels: Tunnels,
+    selector: NetRef | None = None,
 ) -> list[ScopeOutput]:
     """A Case structure's output tunnels: one ``GammaMerge`` per net, with the
-    source each frame (keyed by ``keys``) drives onto it."""
+    source each frame (keyed by ``keys``) drives onto it; ``selector`` is the net
+    wired to the case's selector terminal."""
     cases_by_net: dict[StructureTerminal, list[GammaCase]] = {}
     for position, (frame, key) in enumerate(zip(frames, keys, strict=True)):
         for d in frame.drives:
@@ -386,9 +388,18 @@ def case_outputs(
                 )
             )
     return [
-        GammaMerge(net=net, selector=None, cases=cases)
+        GammaMerge(net=net, selector=selector, cases=cases)
         for net, cases in cases_by_net.items()
     ]
+
+
+def selector_source(terminals: Sequence[ScopeTerminal]) -> NetRef | None:
+    """The net wired to the selector terminal among ``terminals``; ``None`` when it
+    is unwired or there is none."""
+    source = next(
+        (t.source for t in terminals if t.net.kind is BorderKind.SELECTOR), None
+    )
+    return source if isinstance(source, NetRef) else None
 
 
 def event_outputs(

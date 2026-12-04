@@ -328,8 +328,9 @@ def build_gamma_outputs(
             source = wires.wire_or_default(
                 inner.id if inner is not None else None, inner, outer
             )
-            key = "default" if frame.is_default else frame.label
-            cases.append(GammaCase(frame_key=key, source=source, position=i))
+            cases.append(
+                GammaCase(frame_key=frame.output_key, source=source, position=i)
+            )
         outputs.append(
             GammaMerge(
                 net=StructureTerminal(uid, BorderKind.FRAME_OUTPUT, k),

@@ -26,7 +26,7 @@ from tests.panel_diagrams import array_type, cluster_type
 from tests.test_lvnet_identity import _assert_graph_identity
 
 PICTURE = '<TypeDesc Type="Picture" />'
-VARIANT = '<TypeDesc Type="Variant" Format="inline" />'
+VARIANT = '<TypeDesc Type="LVVariant" Format="inline" />'
 PICTURE_LIB = "picture/picture.llb"
 PIXMAP_LIB = "picture/pixmap.llb"
 
@@ -326,7 +326,7 @@ def test_an_array_default_is_read_to_its_dimensions() -> None:
         (["x"], _record(("a", _prim("NumInt32")))),
         ([True], _record(("a", _prim("NumInt32")))),
         ([1], _prim("NumInt32")),
-        ([0], _prim("Variant")),
+        ([0], _prim("LVVariant")),
         ([], None),
         ([], LVType(kind=LVTypeKind.CLUSTER, fields=[])),
     ],

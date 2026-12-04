@@ -540,9 +540,9 @@ def _compare_scope(
             # ACTIVE one, recovered by ``lvnet_reconstruct``
             # via the same ``, default`` marker. sequence/event/loop
             # frames have no default concept (always ``is_default=False``).
-            if a.kind == "event" and fa.label != fb.label:
+            if a.kind == "event" and fa.events != fb.events:
                 errors.append(
-                    f"{frame_path}: event label mismatch: {fa.label!r} vs {fb.label!r}"
+                    f"{frame_path}: events mismatch: {fa.events!r} vs {fb.events!r}"
                 )
             if a.kind in ("case", "disabled"):
                 if fa.is_default != fb.is_default:
@@ -556,7 +556,7 @@ def _compare_scope(
                 # reconstructed already-quoted text, so both sides are
                 # normalized to the same rendered token first.
                 if a.kind == "case":
-                    same_values = fa.values == fb.values
+                    same_values = (fa.values, fa.value) == (fb.values, fb.value)
                 else:
                     same_values = fa.label == fb.label
                 if not same_values:

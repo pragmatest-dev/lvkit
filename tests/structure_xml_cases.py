@@ -294,6 +294,49 @@ def event_on_control_xml() -> str:
                 [first, second],
                 [EVENT_TIMEOUT, EVENT_VALUE_CHANGE],
                 sources=[0, 101],
+                kinds=[4, 3],
+            )
+        ],
+        [],
+        [],
+    )
+
+
+def event_without_events_xml() -> str:
+    """An Event Structure whose second frame handles no event."""
+    frames = [frame_diagram(4101, 4102, []), frame_diagram(4201, 4202, [])]
+    return root_diagram(
+        [event_structure(4000, [], frames, [EVENT_TIMEOUT], sources=[0], kinds=[4])],
+        [],
+        [],
+    )
+
+
+def event_sources_xml() -> str:
+    """An Event Structure with one frame for each way an event names its source:
+    the application (Timeout, lock off), a control of the front panel, This VI
+    with a type no table names and a bit the text does not decode, a registered
+    event, a front-panel object that is no control, and an event that stores no
+    source."""
+    frames = [frame_diagram(4101 + 100 * i, 4102 + 100 * i, []) for i in range(6)]
+    return root_diagram(
+        [
+            event_structure(
+                4000,
+                [],
+                frames,
+                [
+                    EVENT_TIMEOUT,
+                    EVENT_VALUE_CHANGE,
+                    -2147483638,
+                    1000,
+                    EVENT_VALUE_CHANGE,
+                    EVENT_VALUE_CHANGE,
+                ],
+                sources=[0, 101, 0, 0, 999, 0],
+                kinds=[4, 3, 5, 1, 3, None],
+                reg_flags=[0, 1, -2147483647, 1, 1, 1],
+                dyn_indexes=[0, 0, 0, 1, 0, 0],
             )
         ],
         [],

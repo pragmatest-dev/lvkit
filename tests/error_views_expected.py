@@ -375,11 +375,11 @@ Step B.vi(x, error in) -> r, error out""",
     case-structure#121 :
       in selector : Error = 'Step A.vi'#120::'error out'
       tunnel out0 : I32
-      frame "No Error" :
+      case no-error :
         case-structure#121::out0 (constant=#138) = 1
-      frame "Error 7" :
+      case 7 :
         case-structure#121::out0 (constant=#140) = 100
-      frame default :
+      case default :
         case-structure#121::out0 (constant=#142) = 200
     front-panel::'result' = case-structure#121::out0
     front-panel::'error out' = 'Step A.vi'#120::'error out'""",
@@ -401,11 +401,11 @@ Step B.vi(x, error in) -> r, error out""",
     case-structure#121 :
       in selector : Error = 'Step A.vi'#120::'error out'
       tunnel out0 : I32
-      frame "No Error" :
+      case no-error :
         case-structure#121::out0 = 1
-      frame "Error 7" :
+      case 7 :
         case-structure#121::out0 = 100
-      frame default :
+      case default :
         case-structure#121::out0 = 200
     front-panel::'result' = case-structure#121::out0
     front-panel::'error out' = 'Step A.vi'#120::'error out'""",
@@ -439,7 +439,7 @@ Case Structure (3 frames)
     (unnamed): I32 = 100
   Frame "Default":
     (unnamed): I32 = 200""",
-        "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"},{"frames":[{"label":"No Error","passthrough":true,"value":"0"},{"label":"Error 7","passthrough":true,"value":"7"},{"is_default":true,"label":"Default","passthrough":true,"value":"Default"}],"kind":"scope","outputs":[{"cases":[{"frame":"No Error","source":{"bare":"1","terminal":"1"}},{"frame":"Error 7","source":{"bare":"100","terminal":"100"}},{"frame":"default","source":{"bare":"200","terminal":"200"}}],"kind":"tunnel","net":"case-structure#121.out0","selector":{"bare":"error out","node":"Step A.vi","terminal":"error out"}}],"scope_kind":"case","terminals":[{"depth":1,"direction":"in","net":"case-structure#121.selector","source":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"type":"Error"},{"depth":1,"direction":"out","net":"case-structure#121.out0","type":"I32"}],"uid":"121"}]',
+        "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"},{"frames":[{"label":"No Error","passthrough":true,"value":"no-error"},{"label":"Error 7","passthrough":true,"value":"7"},{"is_default":true,"label":"Default","passthrough":true,"value":""}],"kind":"scope","outputs":[{"cases":[{"frame":"no-error","source":{"bare":"1","terminal":"1"}},{"frame":"7","source":{"bare":"100","terminal":"100"}},{"frame":"default","source":{"bare":"200","terminal":"200"}}],"kind":"tunnel","net":"case-structure#121.out0","selector":{"bare":"error out","node":"Step A.vi","terminal":"error out"}}],"scope_kind":"case","terminals":[{"depth":1,"direction":"in","net":"case-structure#121.selector","source":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"type":"Error"},{"depth":1,"direction":"out","net":"case-structure#121.out0","type":"I32"}],"uid":"121"}]',
     },
     "error_case_panel_fed": {
         "lvnet": r"""vi Err.vi :
@@ -454,12 +454,12 @@ Case Structure (3 frames)
       in selector : Error = front-panel::'error in'
       tunnel in0 : I32 = front-panel::'x'
       tunnel out0 : I32
-      frame "No Error" :
+      case no-error :
         function 'Increment'#133 (primitive-id=1057) :
           out 'x+1' : I32
           in 'x' : I32 = case-structure#112::in0
         case-structure#112::out0 = 'Increment'#133::'x+1'
-      frame default :
+      case default :
         case-structure#112::out0 (constant=#139) = 100
     front-panel::'result' = case-structure#112::out0
     front-panel::'error out' = front-panel::'error in'""",
@@ -475,12 +475,12 @@ Case Structure (3 frames)
       in selector : Error = front-panel::'error in'
       tunnel in0 : I32 = front-panel::'x'
       tunnel out0 : I32
-      frame "No Error" :
+      case no-error :
         function 'Increment'#133 :
           out 'x+1' : I32
           in 'x' : I32 = case-structure#112::in0
         case-structure#112::out0 = 'Increment'#133::'x+1'
-      frame default :
+      case default :
         case-structure#112::out0 = 100
     front-panel::'result' = case-structure#112::out0
     front-panel::'error out' = front-panel::'error in'""",
@@ -508,7 +508,7 @@ Case Structure (2 frames)
     Increment [prim 1057]
   Frame "Default":
     (unnamed): I32 = 100""",
-        "json": '[{"frames":[{"body":[{"inputs":[{"net":{"bare":"case-structure#112.in0","terminal":"case-structure#112.in0"},"terminal":"x"}],"kind":"instance","name":"Increment","outputs":[{"bare":"x+1","node":"Increment","terminal":"x+1"}],"qualified_name":"Increment","settings":{"primitive-id":1057},"uid":"133"}],"label":"No Error","passthrough":true,"value":"0"},{"is_default":true,"label":"Default","passthrough":true,"value":"Default"}],"kind":"scope","outputs":[{"cases":[{"frame":"No Error","source":{"bare":"x+1","node":"Increment","terminal":"x+1"}},{"frame":"default","source":{"bare":"100","terminal":"100"}}],"kind":"tunnel","net":"case-structure#112.out0","selector":{"bare":"error in","terminal":"error in"}}],"scope_kind":"case","terminals":[{"depth":1,"direction":"in","net":"case-structure#112.selector","source":{"bare":"error in","terminal":"error in"},"type":"Error"},{"depth":1,"direction":"in","net":"case-structure#112.in0","source":{"bare":"x","terminal":"x"},"type":"I32"},{"depth":1,"direction":"out","net":"case-structure#112.out0","type":"I32"}],"uid":"112"}]',
+        "json": '[{"frames":[{"body":[{"inputs":[{"net":{"bare":"case-structure#112.in0","terminal":"case-structure#112.in0"},"terminal":"x"}],"kind":"instance","name":"Increment","outputs":[{"bare":"x+1","node":"Increment","terminal":"x+1"}],"qualified_name":"Increment","settings":{"primitive-id":1057},"uid":"133"}],"label":"No Error","passthrough":true,"value":"no-error"},{"is_default":true,"label":"Default","passthrough":true,"value":""}],"kind":"scope","outputs":[{"cases":[{"frame":"no-error","source":{"bare":"x+1","node":"Increment","terminal":"x+1"}},{"frame":"default","source":{"bare":"100","terminal":"100"}}],"kind":"tunnel","net":"case-structure#112.out0","selector":{"bare":"error in","terminal":"error in"}}],"scope_kind":"case","terminals":[{"depth":1,"direction":"in","net":"case-structure#112.selector","source":{"bare":"error in","terminal":"error in"},"type":"Error"},{"depth":1,"direction":"in","net":"case-structure#112.in0","source":{"bare":"x","terminal":"x"},"type":"I32"},{"depth":1,"direction":"out","net":"case-structure#112.out0","type":"I32"}],"uid":"112"}]',
     },
     "error_cluster_from_error_code": {
         "lvnet": r"""vi Err.vi :
@@ -1363,9 +1363,9 @@ Simple Error Handler.vi""",
     case-structure#111 :
       in selector : Boolean = 'Bundle/Unbundle By Name'#106::'status'@1
       tunnel out0 : I32
-      frame "False" :
+      case False :
         case-structure#111::out0 (constant=#124) = 1
-      frame "True" :
+      case True :
         case-structure#111::out0 (constant=#126) = 100
     front-panel::'result' = case-structure#111::out0""",
         "terse": r"""vi Err.vi :
@@ -1380,9 +1380,9 @@ Simple Error Handler.vi""",
     case-structure#111 :
       in selector : Boolean = 'Bundle/Unbundle By Name'#106::'status'@1
       tunnel out0 : I32
-      frame "False" :
+      case False :
         case-structure#111::out0 = 1
-      frame "True" :
+      case True :
         case-structure#111::out0 = 100
     front-panel::'result' = case-structure#111::out0""",
         "describe": r"""# Err.vi

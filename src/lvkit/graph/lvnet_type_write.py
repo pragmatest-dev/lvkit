@@ -29,12 +29,18 @@ from ..refnum_kinds import (
 from ..string_literal import quote_name, quote_string
 from .lvnet_tag_text import TAG_KEY, tag_text
 
+SUB_STRING_NAME = "SubString"
+SUB_STRING_WORD = "SubString"
+SUB_ARRAY_NAME = "SubArray"
+SUB_ARRAY_WORD = "SubArray"
+
 # Underlying type -> its type word (``I32``, ``DBL``, ``Boolean``, ``String``...).
 SCALAR_WORDS: dict[str, str] = {
     **SCALAR_TYPE_DESCRIPTOR,
     **{name: "Boolean" for name in BOOLEAN_TYPE_NAMES},
     "Picture": "Picture",
     "Void": "Void",
+    SUB_STRING_NAME: SUB_STRING_WORD,
 }
 # Type word -> the underlying type read back. Where several underlying types
 # share a word, the one the parser makes most often.
@@ -172,7 +178,8 @@ def _array_text(
                 values(lv_type.element_default, lv_type.element_type),
             )
         )
-    return _braced(ARRAY_WORD, *parts)
+    word = SUB_ARRAY_WORD if lv_type.underlying_type == SUB_ARRAY_NAME else ARRAY_WORD
+    return _braced(word, *parts)
 
 
 def _item_list_text(
@@ -180,8 +187,6 @@ def _item_list_text(
 ) -> str:
     is_enum = lv_type.kind == LVTypeKind.ENUM
     word = ENUM_WORD if is_enum else RING_WORD
-    if not lv_type.values:
-        return _braced(word, UNKNOWN)
     underlying = lv_type.underlying_type
     if underlying is None:
         rep = UNKNOWN
@@ -189,6 +194,10 @@ def _item_list_text(
         rep = ENUM_REPRESENTATION.get(underlying) or quote_name(underlying)
     else:
         rep = SCALAR_WORDS.get(underlying) or quote_name(underlying)
+    if not lv_type.values:
+        if underlying is None:
+            return _braced(word, UNKNOWN)
+        return _braced(word, rep, UNKNOWN)
     items = list(lv_type.values.items())
     ordinal = [ev.value for _, ev in items] == list(range(len(items)))
     parts = [rep]

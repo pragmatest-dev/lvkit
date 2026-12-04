@@ -453,40 +453,40 @@ _COMPOSITES = [
         id="empty-three-dimensions-sized",
     ),
     pytest.param(
-        _prim_type("Variant"), VariantData(None, None), "Variant()", id="variant"
+        _prim_type("LVVariant"), VariantData(None, None), "Variant()", id="variant"
     ),
     pytest.param(
-        _prim_type("Variant"),
+        _prim_type("LVVariant"),
         VariantData(_I32_TYPE, "5"),
         "Variant(I32=5)",
         id="variant-with-a-value",
     ),
     pytest.param(
-        _prim_type("Variant"),
+        _prim_type("LVVariant"),
         VariantData(_STRING_TYPE, "'x'"),
         'Variant(String="x")',
         id="variant-with-a-string",
     ),
     pytest.param(
-        _prim_type("Variant"),
+        _prim_type("LVVariant"),
         VariantData(_array_type(_I32_TYPE), ["1", "2"]),
         "Variant(Array{I32}=[1, 2])",
         id="variant-with-an-array",
     ),
     pytest.param(
-        _prim_type("Variant"),
+        _prim_type("LVVariant"),
         VariantData(_AB, {"a": "3", "b": "'x'"}),
         "Variant(Cluster{'a' : I32, 'b' : String}=Cluster('a'=3, 'b'=\"x\"))",
         id="variant-with-a-cluster",
     ),
     pytest.param(
-        _prim_type("Variant"),
+        _prim_type("LVVariant"),
         VariantData(_I32_TYPE, "5", (("a", VariantData(_STRING_TYPE, "'x'")),)),
         "Variant(I32=5, 'a'=Variant(String=\"x\"))",
         id="variant-with-an-attribute",
     ),
     pytest.param(
-        _prim_type("Variant"),
+        _prim_type("LVVariant"),
         VariantData(
             None,
             None,
@@ -499,7 +499,7 @@ _COMPOSITES = [
         id="variant-lookup-table",
     ),
     pytest.param(
-        _prim_type("Variant"),
+        _prim_type("LVVariant"),
         VariantData(
             _I32_TYPE,
             "5",

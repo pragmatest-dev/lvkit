@@ -55,6 +55,7 @@ from .core import _OPERATION_KINDS, _graph_node_to_op_kind, _node_order_key, uid
 from .dependency_path import dependency_path
 from .interface_order import WiringRequirement, requirement_state
 from .lvnet_binding import needs_constant_line
+from .lvnet_case_values import case_entries, case_value_text
 from .models import (
     AnyGraphNode,
     CaseStructureNode,
@@ -78,6 +79,7 @@ from .models import (
 from .models import (
     PrimitiveNode as GraphPrimitiveNode,
 )
+from .netlist_events import netlist_event
 from .netlist_fp_placement import (
     FrontPanelPlacements,
     PlacedTerminals,
@@ -158,7 +160,6 @@ from .op_walk import (
     _terminal_display_name,
     correlate_property_terminals,
     is_void_slot,
-    selector_frame_values,
 )
 from .operations import frame_key
 from .queries import ClassContext, collect_class_context
@@ -1667,8 +1668,9 @@ def _build_case_outputs_gn(
                 inner,
                 outer,
             )
-            label = "default" if nl_frame.is_default else nl_frame.label
-            cases.append(GammaCase(frame_key=label, source=source, position=i))
+            cases.append(
+                GammaCase(frame_key=nl_frame.output_key, source=source, position=i)
+            )
         gammas.append(
             GammaMerge(
                 net=StructureTerminal(case_uid, BorderKind.CASE_OUTPUT, k),
@@ -1710,12 +1712,13 @@ def _build_case_scope_gn(
     selector = _selector_ref_gn(graph, ctx, vi_name, build_ctx, node.selector_terminal)
     passthrough = _has_output_tunnel_gn(node)
     lv_type, is_error = case_selector_type_gn(node)
+    entries = [case_entries(frame, lv_type, is_error) for frame in node.frames]
     frames = [
         NetlistFrame(
             label=_selector_label(frame, lv_type, is_error),
-            value=str(frame.selector_value),
+            value=case_value_text(entries[i]),
             is_default=frame.is_default,
-            values=selector_frame_values(frame, lv_type, is_error),
+            values=entries[i],
             body=_build_items_gn(
                 graph,
                 ctx,
@@ -1818,11 +1821,13 @@ def _build_event_scope_gn(
     """Build the ``NetlistScope`` for an Event structure: one frame per
     event case."""
     passthrough = _has_output_tunnel_gn(node)
+    controls = (*ctx.inputs, *ctx.off_pane_inputs, *ctx.outputs, *ctx.off_pane_outputs)
     frames = [
         NetlistFrame(
             label=frame.event_label,
-            value=frame.event_label,
+            value=str(frame.index),
             is_default=False,
+            events=[netlist_event(e, controls, uid_of) for e in frame.events],
             body=_build_items_gn(
                 graph,
                 ctx,
