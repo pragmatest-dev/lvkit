@@ -10,7 +10,7 @@ lvnet is the text form of a VI's graph: a generated, lossless, line-oriented des
 
 **Three goals decide every syntax choice** (maintainer, 2026-12-01):
 - **Lossless**: verbose always reads back to the same graph; nothing the VI stores is dropped, and no form means two things. A token's kind is decided by its form, never by looking a word up.
-- **Clear**: one read of one VI's text makes its logic understandable to a person and to an AI, without looking anything up for the common case. A line read alone (in a search result, or in a chunk given to an AI) still says what it means.
+- **Clear**: one read of one VI's text makes its logic understandable to a person and to an AI, without looking anything up for the common case. A line read alone (in a search result, or in a chunk given to an AI) still says what it means. The test is "what does this read as" (maintainer, 2026-12-05): read aloud with the fixed meaning of each symbol (§2.3: `Word{…}` "a Word of …, with …", ` : ` "has type", `=` "is"), every form says something true and says one thing. A class followed by ` : I32` would read "the class has type I32", which is untrue; so a strict reference names its type: `VIServerRefnum{MCListbox, value : I32}`.
 - **Consistent**: reuse an existing form and rule before adding one; the same concept is spelled the same way in every type and every structure, inside a cluster as on a terminal.
 - **Terse and verbose are one syntax at two levels of information.** Verbose adds lines, settings and values; it never spells the same thing differently (§11).
 
