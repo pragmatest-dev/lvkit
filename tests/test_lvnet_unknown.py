@@ -43,8 +43,8 @@ def test_a_number_item_holds_a_decimal_number() -> None:
 
 
 def test_an_event_type_no_name_is_known_for_is_its_hex_word() -> None:
-    assert event_type_text(-2147483638) == "?(event-type=0x8000000A)"
-    assert read_event_type("?(event-type=0x8000000A)") == -2147483638
+    assert event_type_text(-2147483616) == "?(event-type=0x80000020)"
+    assert read_event_type("?(event-type=0x80000020)") == -2147483616
     assert event_type_text(None) == "?"
     assert read_event_type("?") is None
 

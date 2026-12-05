@@ -109,6 +109,29 @@ CONFIRMED_EVENT_TYPES: dict[int, str] = {
     # 0x80000003 (a filter event) -- configurable-af-example "Test Launcher AF
     # Configurable.vi": "[2] Panel Close?" (and 20 more corpus VIs)
     -2147483645: "Panel Close?",
+    # The codes below are named by the public LabVIEW Wiki class pages
+    # (Control/Pane/VI/Application/TreeControl class, "Events" tables), which
+    # list each code in decimal; a filter code is stored here as signed 32-bit.
+    # https://www.labviewwiki.org/wiki/Control_class
+    1073741833: "Mouse Move",
+    1073741836: "Key Up",
+    1073741838: "Mouse Leave",
+    1073741839: "Mouse Enter",
+    1073741876: "Shortcut Menu Selection (User)",
+    1073741878: "Shortcut Menu Selection (App)",
+    -2147483641: "Mouse Down?",
+    -2147483638: "Key Down?",
+    -2147483637: "Key Repeat?",
+    -2147483597: "Shortcut Menu Activation?",
+    # https://www.labviewwiki.org/wiki/VI_class
+    1073741849: "Panel Close",
+    1073741851: "Menu Selection (App)",
+    # https://www.labviewwiki.org/wiki/TreeControl_class
+    1073741846: "Double Click",
+    1073741854: "Item Open",
+    1073741855: "Item Close",
+    1073741880: "Edit Cell",
+    -2147483593: "Edit Cell?",
 }
 
 

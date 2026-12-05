@@ -328,7 +328,7 @@ def event_sources_xml() -> str:
                 [
                     EVENT_TIMEOUT,
                     EVENT_VALUE_CHANGE,
-                    -2147483638,
+                    -2147483616,
                     1000,
                     EVENT_VALUE_CHANGE,
                     EVENT_VALUE_CHANGE,
