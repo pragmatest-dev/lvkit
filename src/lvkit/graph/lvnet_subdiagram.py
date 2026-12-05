@@ -25,7 +25,7 @@ DISABLED_WORD = "disabled"
 
 def subdiagram_header(kind: DisableStructureKind, frame: NetlistFrame) -> str:
     """The text of a Disable structure's subdiagram line before its ``:``:
-    ``subdiagram enabled``, ``subdiagram "A==1" (active=True)``,
+    ``subdiagram enabled``, ``subdiagram "A==1" with (active=True)``,
     ``subdiagram 2``."""
     if kind is DisableStructureKind.DIAGRAM:
         head = ENABLED_WORD if frame.active else DISABLED_WORD

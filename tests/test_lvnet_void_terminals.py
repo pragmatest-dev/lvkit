@@ -66,9 +66,9 @@ def test_a_wired_void_keeps_its_line_and_an_unwired_one_does_not(
 ) -> None:
     views = _void_chain(tmp_path)
     assert views.diagram.splitlines()[:4] == [
-        "    function 'Increment'#10 (primitive-id=1057):",
+        "    function 'Increment'#10 with (primitive-id=1057):",
         "      out 'x+1' : Void",
-        "    function 'Increment'#20 (primitive-id=1057):",
+        "    function 'Increment'#20 with (primitive-id=1057):",
         "      in 'x'@1 : Void = 'Increment'#10::'x+1'",
     ]
     _round_trips(views)
@@ -79,10 +79,10 @@ def test_a_type_the_file_cannot_read_keeps_its_line_and_says_why(
 ) -> None:
     views = _void_chain(tmp_path)
     assert views.diagram.splitlines()[4:] == [
-        "    function 'Increment'#30 (primitive-id=1057):",
+        "    function 'Increment'#30 with (primitive-id=1057):",
         f"      out 'x+1' : {_UNREADABLE}",
         "      in 'x' : I32 unwired ; default ?",
-        "    function 'Increment'#40 (primitive-id=1057):",
+        "    function 'Increment'#40 with (primitive-id=1057):",
         f"      out 'x+1' : {_UNREADABLE}",
         f"      in 'x' : {_UNREADABLE} = 'Increment'#30::'x+1'",
     ]
@@ -103,7 +103,7 @@ def test_a_terminal_name_is_quoted_in_its_declaration_and_its_readers(
     prop = d.vi_name_property(60, 500, _PROPERTY)
     xml = root_diagram([], [prop, d.close_reference(80)], [d.wire(901, 69, 81)])
     views = load(tmp_path, xml)
-    assert f"      out '{_PROPERTY}'@4 : ? (property-code=" in views.lvnet
+    assert f"      out '{_PROPERTY}'@4 : ? with (property-code=" in views.lvnet
     assert f"= property-node#60::'{_PROPERTY}'@4" in views.lvnet
     _round_trips(views)
 

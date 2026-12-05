@@ -20,7 +20,7 @@ _DESCRIPTION_PREFIX = f"{_LVNET_INDENT}{DESCRIPTION_WORD} "
 
 
 def vi_header_text(name: str, language: int | None, *, verbose: bool) -> str:
-    """``vi '<name>' (language=<n>):``; the language is verbose only."""
+    """``vi '<name>' with (language=<n>):``; the language is verbose only."""
     settings = lvnet_settings_group(VISettings(language)) if verbose else ""
     return f"{_VI_PREFIX}{quote_name(name)}{settings}{_LVNET_BLOCK_OPEN}"
 

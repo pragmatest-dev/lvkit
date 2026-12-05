@@ -162,7 +162,7 @@ def test_every_view_shows_the_formula(tmp_path: Path) -> None:
         "## Operations\nExpression Node `2*x+3`"
     )
     assert render_lvnet(build_netlist_from_graph(graph, vi_name)).endswith(
-        '    expression-node#10 (text="2*x+3"):\n'
+        '    expression-node#10 with (text="2*x+3"):\n'
         "      in @0 : ? unwired ; default ?\n"
         "      out @1 : ?"
     )
@@ -222,7 +222,7 @@ def test_formula_node_script_is_one_quoted_literal(
     text = render_lvnet(module, verbose=verbose)
     assert _body_lines(text) == (
         "  block-diagram:\n"
-        '    formula-node#10 (text="a = \\"q\\";\\nb = x\\t;"):\n'
+        '    formula-node#10 with (text="a = \\"q\\";\\nb = x\\t;"):\n'
         "      in @0 : ? unwired ; default ?\n"
         "      out @1 : ?"
     )
@@ -237,7 +237,7 @@ def test_expression_node_formula_is_one_quoted_literal(
     text = render_lvnet(module, verbose=verbose)
     assert _body_lines(text) == (
         "  block-diagram:\n"
-        '    expression-node#10 (text="2*x+3"):\n'
+        '    expression-node#10 with (text="2*x+3"):\n'
         "      in @0 : ? unwired ; default ?\n"
         "      out @1 : ?"
     )

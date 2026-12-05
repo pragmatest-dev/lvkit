@@ -95,8 +95,8 @@ def _views(tmp_path: Path) -> Views:
 def test_a_stacked_register_is_one_line_with_its_depth(tmp_path: Path) -> None:
     views = _views(tmp_path)
     lines = views.diagram.splitlines()
-    assert "      shift-register shift0 : I32 (depth=2) (constant=#702) = 7" in lines
-    assert "      for-loop#400::shift0-init-back1 (constant=#703) = 9" in lines
+    assert "      shift-register shift0 : I32 with (depth=2, constant=#702) = 7" in lines  # noqa: E501
+    assert "      for-loop#400::shift0-init-back1 with (constant=#703) = 9" in lines
     assert "    front-panel::'result' = for-loop#400::shift0-out" in lines
     assert "        in 'x' : I32 = for-loop#400::shift0" in lines
     assert "        in 'x' : I32 = for-loop#400::shift0-back1" in lines
@@ -129,8 +129,8 @@ _MONITOR_TORQUE = (
 @pytest.mark.parametrize(
     ("vi", "register", "back_wires"),
     [
-        (_FILTER_MPA, "shift-register shift0 : DBL (depth=20) unwired", 19),
-        (_MONITOR_TORQUE, "shift-register shift0 : I32 (depth=9) = constant#600", 8),
+        (_FILTER_MPA, "shift-register shift0 : DBL with (depth=20) unwired", 19),
+        (_MONITOR_TORQUE, "shift-register shift0 : I32 with (depth=9) = constant#600", 8),  # noqa: E501
     ],
     ids=["twenty_deep_uninitialized", "nine_deep_initialized"],
 )

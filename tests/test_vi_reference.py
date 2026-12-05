@@ -240,17 +240,17 @@ def test_static_reference_name_open_start_submits_the_call(tmp_path: Path) -> No
         "Open VI Reference [prim 8010]\nStart Asynchronous Call"
     )
     assert _lvnet(loaded).endswith(
-        "    property-node#60 (class-name='VI'):\n"
+        "    property-node#60 with (class-name='VI'):\n"
         "      in 'reference'@0 : 'VIRefnum' = vi-server-reference#10::value\n"
         "      out 'reference out'@1 : ?\n"
         "      in 'error in (no error)'@2 : ? unwired ; default ?\n"
         "      out 'error out'@3 : ?\n"
-        "      out 'Name'@4 : ? (property-code=[500])\n"
+        "      out 'Name'@4 : ? with (property-code=[500])\n"
         "    function 'Open VI Reference'#20:\n"
         "      out 'vi reference'@3 : ?\n"
         "      in 'options'@9 : ? unwired ; default ?\n"
         "      in 'vi path' : ? = property-node#60::'Name'@4\n"
-        "    subvi 'Start Asynchronous Call'#30 (label=\"Start Asynchronous Call\"):\n"
+        "    subvi 'Start Asynchronous Call'#30 with (label=\"Start Asynchronous Call\"):\n"  # noqa: E501
         "      out @-4 : ?\n"
         "      in @-3 : ? unwired ; default ?\n"
         "      out @-2 : ?\n"

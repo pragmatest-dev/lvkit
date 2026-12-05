@@ -82,8 +82,8 @@ def test_the_views_show_the_auto_indexing_input_tunnels(
         "    in  indexing tunnel (stops)\n    out last value tunnel (last)"
     ) in views.describe
     assert (
-        "      tunnel in0 : Array{I32} (mode=indexing) = front-panel::'values'\n"
-        "      tunnel in1 : Array{Boolean} (mode=indexing) = front-panel::'stops'\n"
+        "      tunnel in0 : Array{I32} with (mode=indexing) = front-panel::'values'\n"
+        "      tunnel in1 : Array{Boolean} with (mode=indexing) = front-panel::'stops'\n"  # noqa: E501
         "      tunnel out0 : I32\n"
         "      while-loop#109::condition = while-loop#109::in1\n"
         "      while-loop#109::out0 = while-loop#109::in0\n"

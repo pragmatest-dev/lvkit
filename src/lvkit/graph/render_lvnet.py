@@ -458,7 +458,7 @@ def _render_lvnet_instance(
     *,
     verbose: bool,
 ) -> None:
-    """One ``<kind> <handle> [: <what>] [(<settings>)] [:]`` node (§7) and its
+    """One ``<kind> <handle> [: <what>] [with (<settings>)] [:]`` node (§7) and its
     Terminal lines, or, for a VI Server reference, its one line.
 
     ``<handle>`` is looked up in ``handles.by_uid``, built once for the whole
@@ -556,7 +556,7 @@ def _node_terminal_token(source: NodeTerminal, handles: _LvnetHandles) -> str:
 def _render_lvnet_constant(
     const: NetlistConstant, indent: str, lines: list[str], handles: _LvnetHandles
 ) -> None:
-    """``constant#<uid> : <Type> [(<settings>)] = <value>`` (lvnet §10.1) -- a
+    """``constant#<uid> : <Type> [with (<settings>)] = <value>`` (lvnet §10.1) -- a
     single line, no column alignment. The settings are its label (a shown label
     in terse text; every stored label, and whether it is shown, in verbose) and, in
     verbose text, its display format. The value is written from ``const.value``
@@ -583,7 +583,7 @@ def _render_lvnet_constant(
 
 
 def _scope_header(scope: NetlistScope, indent: str, handles: _LvnetHandles) -> str:
-    """``<word>#<uid>[ (<settings>)]:`` -- a structure's header is its handle,
+    """``<word>#<uid>[ with (<settings>)]:`` -- a structure's header is its handle,
     ``case-structure#487``, ``while-loop#11697`` (§8)."""
     handle = structure_handle_text(scope.uid, handles.names)
     return f"{indent}{handle}{lvnet_settings_group(scope.settings)}{_LVNET_BLOCK_OPEN}"
@@ -609,7 +609,7 @@ def _render_lvnet_loop_scope(
     *,
     verbose: bool,
 ) -> None:
-    """``for-loop#<uid>:`` / ``while-loop#<uid> (stop=if-true):`` (§8) -- a single
+    """``for-loop#<uid>:`` / ``while-loop#<uid> with (stop=if-true):`` (§8) -- a single
     implicit body. The block opens with the loop's Terminal lines (``in N``,
     ``in condition``, ``out i``, its tunnels and shift registers). The wires that
     leave the body follow it: the conditional terminal
@@ -824,7 +824,7 @@ def _render_lvnet_scope(
 def _render_lvnet_feedback(
     feedback: NetlistFeedback, indent: str, lines: list[str], handles: _LvnetHandles
 ) -> None:
-    """``feedback-node#<uid> [: <type>] (<settings>)`` and its wires (§7): the
+    """``feedback-node#<uid> [: <type>] with (<settings>)`` and its wires (§7): the
     node has no Terminal lines, so its initializer and its next value are Wire
     lines under it, ``feedback-node#<uid>::init = <source>`` (``unwired`` when it
     is not initialized: the value it held when the VI last ran) and

@@ -42,9 +42,9 @@ def test_a_no_index_output_terminal_is_a_quoted_name() -> None:
 
 
 def test_settings_move_past_a_name_with_both_quotes() -> None:
-    line = f"{_QUOTED} (inverted=True) = 5"
+    line = f"{_QUOTED} with (inverted=True) = 5"
     after = settings_after_value(line)
-    assert after == f"{_QUOTED} = 5 (inverted=True)"
+    assert after == f"{_QUOTED} = 5 with (inverted=True)"
     assert settings_before_operator(after) == line
 
 

@@ -25,18 +25,18 @@ _DESCRIPTION = (
     'zero). Otherwise, this function returns FALSE."'
 )
 _LABEL_START = (
-    '    free-label#42 (text="Empty Array.vi\\n\\nReturns TRUE if Array is empty'
+    '    free-label#42 with (text="Empty Array.vi\\n\\nReturns TRUE if Array is empty'
 )
 _LABEL_END = '### BSD License End ###")'
 
 _VERBOSE_HEAD = [
-    f"vi '{_NAME}' (language=0):",
+    f"vi '{_NAME}' with (language=0):",
     f"  {_DESCRIPTION}",
     "  front-panel:",
     "    pattern 4820",
-    "    in 'Array'@2 : Array{Boolean} required (class=Array, element-class=Boolean, "
+    "    in 'Array'@2 : Array{Boolean} required with (class=Array, element-class=Boolean, "  # noqa: E501
     "front-panel-uid=#12, block-diagram-uid=#66)",
-    "    out 'Empty Array?'@7 : Boolean (class=Boolean, front-panel-uid=#8, "
+    "    out 'Empty Array?'@7 : Boolean with (class=Boolean, front-panel-uid=#8, "
     "block-diagram-uid=#56)",
 ]
 _TERSE_HEAD = [
@@ -48,16 +48,16 @@ _TERSE_HEAD = [
 ]
 _VERBOSE_DIAGRAM = [
     "  block-diagram:",
-    "    function 'Array Size'#73 (primitive-id=1809):",
+    "    function 'Array Size'#73 with (primitive-id=1809):",
     "      out 'size(s)' : I32",
     "      in 'array' : Array{Boolean} = front-panel::'Array'",
-    "    function 'Equal To 0?'#59 (primitive-id=1113):",
+    "    function 'Equal To 0?'#59 with (primitive-id=1113):",
     "      out 'x = 0?' : Boolean",
     "      in 'x' : I32 = 'Array Size'#73::'size(s)'",
     "    front-panel::'Empty Array?' = 'Equal To 0?'#59::'x = 0?'",
 ]
 _TERSE_DIAGRAM = [
-    line.replace(" (primitive-id=1809)", "").replace(" (primitive-id=1113)", "")
+    line.replace(" with (primitive-id=1809)", "").replace(" with (primitive-id=1113)", "")  # noqa: E501
     for line in _VERBOSE_DIAGRAM
 ]
 

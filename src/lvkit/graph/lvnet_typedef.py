@@ -1,4 +1,4 @@
-"""lvnet text for a ``.ctl``: the ``control-file '<identity>' (status=<word>):``
+"""lvnet text for a ``.ctl``: the ``control-file '<identity>' with (status=<word>):``
 document of ``docs/_internal/design/netlist-language.md`` §2.1.
 
 Sections, each left out when empty: ``uses:`` (the manifest of §7a, written by
@@ -28,6 +28,7 @@ from .lvnet_named_types import (
     named_identity,
     render_lvnet_named_types,
 )
+from .lvnet_settings import settings_group_text
 from .lvnet_type_write import UNKNOWN, definition_text
 from .lvnet_typedef_status import STATUS_KEY, status_word
 from .lvnet_uses_block import render_lvnet_uses
@@ -61,13 +62,11 @@ def _named_types(root: LVType) -> dict[str, LVType]:
 
 
 def control_file_header(info: TypedefInfo) -> str:
-    """``control-file '<identity>' (status=<word>):``; the status is ``?`` when the
+    """``control-file '<identity>' with (status=<word>):``; the status is ``?`` when the
     file's records name none."""
     word = UNKNOWN if info.status is None else status_word(info.status)
-    return (
-        f"{_CONTROL_FILE_KEYWORD} {quote_name(info.name)} "
-        f"({STATUS_KEY}={word}){_LVNET_BLOCK_OPEN}"
-    )
+    status = settings_group_text([f"{STATUS_KEY}={word}"])
+    return f"{_CONTROL_FILE_KEYWORD} {quote_name(info.name)}{status}{_LVNET_BLOCK_OPEN}"
 
 
 def render_lvnet_typedef(info: TypedefInfo, *, verbose: bool = False) -> str:

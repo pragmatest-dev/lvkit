@@ -21,6 +21,7 @@ from .lvnet_grammar import (
     _LVNET_BLOCK_OPEN,
     _LVNET_DEFAULT_KEYWORD,
     _LVNET_INDENT,
+    _LVNET_SETTINGS_PREFIX,
     _LVNET_TYPE_SEP,
     _TYPE_KEYWORD,
 )
@@ -51,16 +52,18 @@ def _read_header(line: str) -> tuple[str, str]:
     prefix = f"{_CONTROL_FILE_KEYWORD} "
     if not line.startswith(prefix) or not line[len(prefix) :].startswith("'"):
         raise LvnetParseError(
-            f"line 1: expected a \"{prefix}'<identity>' (status=<word>) :\" header, "
+            f"line 1: expected a \"{prefix}'<identity>' with (status=<word>):\" "
+            f"header, "
             f"got {line!r}"
         )
     identity, end = read_name(line, len(prefix))
-    status_open = f" ({STATUS_KEY}="
+    status_open = f"{_LVNET_SETTINGS_PREFIX}({STATUS_KEY}="
     close = f"){_LVNET_BLOCK_OPEN}"
     rest = line[end:]
     if not (rest.startswith(status_open) and rest.endswith(close)):
         raise LvnetParseError(
-            f"line 1: expected ' ({STATUS_KEY}=<word>):' after the identity: {line!r}"
+            f"line 1: expected '{_LVNET_SETTINGS_PREFIX}({STATUS_KEY}=<word>):' after "
+            f"the identity: {line!r}"
         )
     return identity, rest[len(status_open) : -len(close)]
 

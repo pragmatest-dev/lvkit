@@ -560,7 +560,7 @@ def test_lvnet_and_describe_list_each_callee_with_its_own_path(tree: _Tree) -> N
         assert text.splitlines()[:5] == [
             f"vi '{caller}':",
             "  uses:",
-            f"    subvi '{owner}.lvclass:skip.vi' (path=\"./{owner}/skip.vi\")",
+            f"    subvi '{owner}.lvclass:skip.vi' with (path=\"./{owner}/skip.vi\")",
             "  block-diagram:",
             f"    subvi '{owner}.lvclass:skip.vi'#10",
         ]
@@ -576,7 +576,7 @@ def test_the_unique_name_call_reads_the_same_in_every_view(tree: _Tree) -> None:
     assert text.splitlines()[:5] == [
         "vi 'caller_unique':",
         "  uses:",
-        "    subvi 'unique.vi' (path=\"./Util/unique.vi\")",
+        "    subvi 'unique.vi' with (path=\"./Util/unique.vi\")",
         "  block-diagram:",
         "    subvi 'unique.vi'#10",
     ]

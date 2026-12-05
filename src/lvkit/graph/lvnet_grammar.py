@@ -77,9 +77,12 @@ _LVNET_BLOCK_OPEN = ":"  # block opener, attached to the line's last token (§2/
 _LVNET_ANNOTATION_SEP = " ; "  # fixed-width trailing-annotation sep (§6)
 _LVNET_TERMINAL_SEP = "::"  # `<handle>::<terminal>` / structure-scoped net (§9)
 _LVNET_TYPEDEF_NAV_PREFIX = "./"  # the `; ./path` nav clause's own prefix
-# The ``(<settings>)`` group of a node or structure header (§3): ``name=value``
-# items joined by ``, ``, no spaces around the ``=`` (the spaced `` = `` stays the
-# binding operator, §4).
+# The settings group of a line (§2.3): ``with (<settings>)``, its `(` after the word
+# ``with`` (a value constructor's `(` is attached to its type or value word).
+# ``name=value`` items are joined by ``, ``, no spaces around the ``=`` (the spaced
+# `` = `` stays the binding operator, §4).
+_LVNET_SETTINGS_WORD = "with"
+_LVNET_SETTINGS_PREFIX = f" {_LVNET_SETTINGS_WORD} "  # what precedes the group's `(`
 _LVNET_SETTING_ASSIGN = "="
 _LVNET_SETTING_ITEM_SEP = ", "
 # Each header keyword that carries settings -> the dataclass of its settings (one

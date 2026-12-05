@@ -120,17 +120,17 @@ def test_json_and_lvnet_carry_the_action_and_the_round_trip_keeps_it(
     ]
     assert rows == [
         "in 'plain'@0 : Boolean required "
-        "(class=Boolean, front-panel-uid=#100, block-diagram-uid=#101) ; default ?",
+        "with (class=Boolean, front-panel-uid=#100, block-diagram-uid=#101) ; default ?",  # noqa: E501
         "in 'stop'@1 : Boolean required "
-        "(class=Boolean, mechanical-action=latch-when-released, "
+        "with (class=Boolean, mechanical-action=latch-when-released, "
         "front-panel-uid=#103, block-diagram-uid=#104) ; default ?",
         "in 'go'@2 : Boolean required "
-        "(class=Boolean, visible=False, mechanical-action=switch-when-released, "
+        "with (class=Boolean, visible=False, mechanical-action=switch-when-released, "
         "front-panel-uid=#106, block-diagram-uid=#107) ; default ?",
         "in 'n'@3 : I32 required "
-        "(class=Digital, front-panel-uid=#109, block-diagram-uid=#110) ; default ?",
+        "with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110) ; default ?",  # noqa: E501
         "out 'out'@4 : I32 "
-        "(class=Digital, front-panel-uid=#112, block-diagram-uid=#113) ; default ?",
+        "with (class=Digital, front-panel-uid=#112, block-diagram-uid=#113) ; default ?",  # noqa: E501
     ]
     assert "mechanical-action=latch-when-released" in views.terse
     parsed = parse_lvnet(views.lvnet)

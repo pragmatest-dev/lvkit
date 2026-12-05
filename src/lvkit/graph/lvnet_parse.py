@@ -57,8 +57,6 @@ from .lvnet_grammar import (
     _LVNET_INSTANCE_KEYWORDS,
     _LVNET_REQUIRED_KEYWORD,
     _LVNET_REQUIRED_UNWIRED,
-    _LVNET_SETTING_ASSIGN,
-    _LVNET_SETTING_ITEM_SEP,
     _LVNET_SETTINGS_ONLY_KEYWORDS,
     _LVNET_TERMINAL_NODE_KEYWORD,
     _LVNET_TERMINAL_SEP,
@@ -87,7 +85,6 @@ from .lvnet_lex import (
     find_top_level,
     mask_terminal_names,
     read_name,
-    split_top_level,
     split_type_prefix,
 )
 from .lvnet_quoted import (
@@ -96,7 +93,6 @@ from .lvnet_quoted import (
 from .lvnet_settings import (
     read_header_settings,
     read_leading_settings,
-    read_settings,
     read_trailing_settings,
     settings_absent,
     validate_if_quoted,
@@ -292,7 +288,7 @@ class ParsedTerminalLine:
 
 @dataclass(frozen=True)
 class ParsedNode:
-    """One node declaration (§7): ``<kind> <handle> [: <what>] [(<settings>)] [:]``
+    """One node declaration (§7): ``<kind> <handle> [: <what>] [with (<settings>)] [:]``
     plus its terminal block. A ``subvi`` / ``function`` handle is
     ``'<name>'#<uid>`` and its ``component`` is the identity a ``subvi`` writes when
     it differs from the name, unquoted; a variable's, VI Server reference's and
@@ -311,7 +307,7 @@ class ParsedNode:
 
 @dataclass(frozen=True)
 class ParsedConstant:
-    """``constant#<uid> : <Type> [(<settings>)] = <value>`` (§10.1) -- a single
+    """``constant#<uid> : <Type> [with (<settings>)] = <value>`` (§10.1) -- a single
     line, no terminal block. ``label_visible`` is ``None`` when the line does not
     say (terse text writes shown labels only)."""
 
@@ -402,7 +398,7 @@ class ParsedControlRead:
 
 @dataclass(frozen=True)
 class ParsedStructureTerminal:
-    """One Terminal line of a structure (§8): ``<head> <id> : <Type> [(<settings>)]
+    """One Terminal line of a structure (§8): ``<head> <id> : <Type> [with (<settings>)]
     [= <source> | unwired ...]``. ``head`` is ``in``, ``out``, ``tunnel``,
     ``shift-register`` or ``sequence-local``; ``driver`` the text after ``=`` and
     ``default`` the unwired clause as written (``unwired`` or ``unwired ; default
@@ -418,7 +414,7 @@ class ParsedStructureTerminal:
 
 @dataclass(frozen=True)
 class ParsedFeedback:
-    """``feedback-node#<uid> [: <type>] (<settings>)`` + its ``::init`` and
+    """``feedback-node#<uid> [: <type>] with (<settings>)`` + its ``::init`` and
     ``::next`` wire lines (§7). ``init`` is the source text, or ``unwired`` when the
     node is not initialized; ``next`` is ``None`` when nothing is written to it."""
 
@@ -713,7 +709,7 @@ def _constant_settings(text: str, cls: type[_S], line_no: int, line: str) -> _S 
 
 
 def _parse_constant_line(content: str, line_no: int) -> ParsedConstant:
-    """``constant#<uid> : <Type> [(<settings>)] = <value>`` (§10.1). The
+    """``constant#<uid> : <Type> [with (<settings>)] = <value>`` (§10.1). The
     ``= <value>`` separator is found at brace DEPTH ZERO (``find_top_level``): a
     ``<Type>`` that is an inline anonymous ``enum{m = 2}`` carries its own
     ``=`` tokens, so a naive first-``" = "`` would split inside the type --
@@ -780,7 +776,7 @@ def _take_feedback_wire(
 def _parse_feedback(
     cursor: Cursor, indent: int, content: str, line_no: int
 ) -> ParsedFeedback:
-    """``feedback-node#<uid> [: <type>] (<settings>)``, then its ``::init`` wire
+    """``feedback-node#<uid> [: <type>] with (<settings>)``, then its ``::init`` wire
     line and, when something is written to the node, its ``::next`` wire line."""
     where = f"line {line_no}: {content!r}"
     head, settings = read_header_settings("feedback-node", content, where)
@@ -805,7 +801,7 @@ def _parse_feedback(
 
 def _parse_structure_terminal(cursor: Cursor, indent: int) -> ParsedStructureTerminal:
     """Read one Terminal line of a structure at EXACTLY ``indent`` spaces (§8):
-    ``<head> <id> : <Type> [(<settings>)] [= <source> | unwired ...]``."""
+    ``<head> <id> : <Type> [with (<settings>)] [= <source> | unwired ...]``."""
     line_no = cursor.line_no
     line = cursor.take()
     content = line[indent:]
@@ -819,21 +815,10 @@ def _parse_structure_terminal(cursor: Cursor, indent: int) -> ParsedStructureTer
             f"line {line_no}: missing ' : <Type>' clause (§8): {line!r}"
         )
     type_str, rest = _type_prefix(content[m.end() :], line_no, content)
-    settings = StructureTerminalSettings()
-    if rest.startswith(" ("):
-        close = rest.index(")")
-        items = [
-            tuple(part.split(_LVNET_SETTING_ASSIGN, 1))
-            for part in split_top_level(rest[2:close], _LVNET_SETTING_ITEM_SEP)
-        ]
-        if any(len(item) != 2 for item in items):
-            raise LvnetParseError(f"line {line_no}: bad settings group: {line!r}")
-        settings = read_settings(
-            StructureTerminalSettings,
-            [(a, b) for a, b in items],
-            f"line {line_no}: {content!r}",
-        )
-        rest = rest[close + 1 :]
+    read, rest = read_leading_settings(
+        StructureTerminalSettings, rest, f"line {line_no}: {content!r}"
+    )
+    settings = read if read is not None else StructureTerminalSettings()
     _, driver, default, _, _ = _split_node_terminal_tail(
         type_str + rest, line_no, content
     )
@@ -875,7 +860,7 @@ def _split_structure_header(
     content: str, line_no: int
 ) -> tuple[str, str, NodeSettings | None] | None:
     """``(word, uid, settings)`` of a structure's header line
-    ``<word>#<uid>[ (<settings>)]:``, or ``None`` when ``content`` is not one. A
+    ``<word>#<uid>[ with (<settings>)]:``, or ``None`` when ``content`` is not one. A
     loop header's settings are required where a kind has a setting without a
     default (a While Loop's ``stop``)."""
     if not content.endswith(_LVNET_BLOCK_OPEN):

@@ -142,35 +142,35 @@ def _lines(module: NetlistModule, *, verbose: bool) -> list[str]:
 
 def test_a_property_node_is_written_in_verbose_text() -> None:
     assert _lines(_module(_property_node()), verbose=True) == [
-        "    property-node#16295 (class-name='Bool', control=front-panel::'Abort', "
+        "    property-node#16295 with (class-name='Bool', control=front-panel::'Abort', "  # noqa: E501
         'label="Abort", label-visible=True, object-method-id="0045"):',
-        "      in 'reference'@0 : VIServerRefnum{?} (hidden=True)",
-        "      out 'reference out'@1 : VIServerRefnum{?} (hidden=True)",
-        "      in 'Label'.'Text'@4 : U8 (property-code=[11, 12]) unwired ; default ?",
+        "      in 'reference'@0 : VIServerRefnum{?} with (hidden=True)",
+        "      out 'reference out'@1 : VIServerRefnum{?} with (hidden=True)",
+        "      in 'Label'.'Text'@4 : U8 with (property-code=[11, 12]) unwired ; default ?",  # noqa: E501
         "      out 'SampClk.Rate'@5 : U8 "
-        "(property-code=[4932], class-type=VIServerRefnum{?})",
+        "with (property-code=[4932], class-type=VIServerRefnum{?})",
     ]
 
 
 def test_terse_text_leaves_out_hidden_terminals_and_stored_facts() -> None:
     assert _lines(_module(_property_node()), verbose=False) == [
-        "    property-node#16295 (class-name='Bool', "
+        "    property-node#16295 with (class-name='Bool', "
         "control=front-panel::'Abort', label=\"Abort\"):",
-        "      in 'Label'.'Text'@4 : U8 (property-code=[11, 12]) unwired ; default ?",
+        "      in 'Label'.'Text'@4 : U8 with (property-code=[11, 12]) unwired ; default ?",  # noqa: E501
         "      out 'SampClk.Rate'@5 : U8 "
-        "(property-code=[4932], class-type=VIServerRefnum{?})",
+        "with (property-code=[4932], class-type=VIServerRefnum{?})",
     ]
 
 
 def test_an_invoke_node_names_its_method_in_its_header() -> None:
     lines = _lines(_module(_invoke_node()), verbose=True)
     assert lines[0] == (
-        "    invoke-node#17125 (class-name='Tree (strict)', "
+        "    invoke-node#17125 with (class-name='Tree (strict)', "
         "method='Point To Row Column', method-code=1969895445, "
         'object-method-id="0046"):'
     )
     assert _lines(_module(_invoke_node()), verbose=False)[0] == (
-        "    invoke-node#17125 (class-name='Tree (strict)', "
+        "    invoke-node#17125 with (class-name='Tree (strict)', "
         "method='Point To Row Column'):"
     )
 

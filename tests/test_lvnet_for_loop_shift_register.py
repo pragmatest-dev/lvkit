@@ -95,7 +95,7 @@ def test_the_register_is_read_after_the_loop_in_lvnet(
     tmp_path: Path, listed: bool
 ) -> None:
     views = _views(tmp_path, listed=listed)
-    assert "shift-register shift0 : I32 (depth=1) (constant=#702) = 7" in views.lvnet
+    assert "shift-register shift0 : I32 with (constant=#702) = 7" in views.lvnet
     assert "\n    front-panel::'result' = for-loop#400::shift0-out" in views.lvnet
     assert "400::442" not in views.lvnet
     assert views.describe.endswith(

@@ -254,9 +254,9 @@ def test_a_shared_label_names_its_terminal_in_both_modes() -> None:
         "in 'Other'@3 : I32",
     ]
     assert _front_panel_lines(verbose) == [
-        "in 'Rate'#5020@1 : I32 (block-diagram-uid=#5020)",
-        "out 'Rate'#5030@2 : I32 (block-diagram-uid=#5030)",
-        "in 'Other'@3 : I32 (block-diagram-uid=#5040)",
+        "in 'Rate'#5020@1 : I32 with (block-diagram-uid=#5020)",
+        "out 'Rate'#5030@2 : I32 with (block-diagram-uid=#5030)",
+        "in 'Other'@3 : I32 with (block-diagram-uid=#5040)",
     ]
     assert "in 'x' : I32 = front-panel::'Rate'#5020" in terse
     assert _diagram(terse).splitlines()[-1] == (
@@ -325,8 +325,8 @@ def test_a_caption_is_a_setting_and_a_hidden_one_says_so() -> None:
     terse, verbose = _views(module)
     assert terse == verbose
     assert _front_panel_lines(terse) == [
-        "in 'Go'@0 : I32 (caption=\"Go\")",
-        "in 'Stop'@1 : I32 (caption=\"Stop\", caption-visible=False)",
+        "in 'Go'@0 : I32 with (caption=\"Go\")",
+        "in 'Stop'@1 : I32 with (caption=\"Stop\", caption-visible=False)",
     ]
 
 
@@ -349,9 +349,9 @@ def test_start_state_and_mechanical_action_are_settings() -> None:
     terse, verbose = _views(module)
     assert terse == verbose
     assert _front_panel_lines(terse) == [
-        "in 'Abort'@0 : I32 (visible=False, disabled=disabled-and-grayed-out, "
+        "in 'Abort'@0 : I32 with (visible=False, disabled=disabled-and-grayed-out, "
         "mechanical-action=latch-when-released)",
-        "in 'Open'@1 : I32 (disabled=disabled)",
+        "in 'Open'@1 : I32 with (disabled=disabled)",
         "in 'Plain'@2 : I32",
     ]
 
@@ -403,14 +403,14 @@ def test_the_saved_default_follows_the_settings_in_both_modes() -> None:
     terse, verbose = _views(module)
     assert terse == verbose
     assert _front_panel_lines(terse) == [
-        "in 'Status'@0 : String (disabled=disabled) ; default \"Initializing ...\"",
+        "in 'Status'@0 : String with (disabled=disabled) ; default \"Initializing ...\"",  # noqa: E501
         "in 'Empty'@1 : String",
     ]
 
 
 def test_a_setting_the_line_does_not_know_is_an_error() -> None:
     with pytest.raises(LvnetParseError, match="unknown setting"):
-        read_front_panel_line("in 'x'@0 : I32 (colour=red)", "line 1")
+        read_front_panel_line("in 'x'@0 : I32 with (colour=red)", "line 1")
 
 
 def test_the_settings_defaults_write_nothing() -> None:
@@ -479,9 +479,9 @@ _BOOLEAN = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="Boolean")
 @pytest.mark.parametrize(
     ("fields", "text"),
     [
-        ({"starts_hidden": None}, "(visible=?)"),
-        ({"enable_state": None}, "(disabled=?)"),
-        ({"mechanical_action": None}, "(mechanical-action=?)"),
+        ({"starts_hidden": None}, "with (visible=?)"),
+        ({"enable_state": None}, "with (disabled=?)"),
+        ({"mechanical_action": None}, "with (mechanical-action=?)"),
     ],
 )
 def test_a_start_state_the_file_does_not_record_is_a_question_mark(
@@ -521,13 +521,13 @@ def test_every_unrecorded_start_state_round_trips_with_the_rest() -> None:
     terse, verbose = _views(module)
     assert terse == verbose
     assert _front_panel_lines(terse)[0] == (
-        "in 'Go'@0 : Boolean (visible=?, disabled=?, mechanical-action=?)"
+        "in 'Go'@0 : Boolean with (visible=?, disabled=?, mechanical-action=?)"
     )
 
 
 def test_a_question_mark_is_no_value_for_a_caption() -> None:
     with pytest.raises(LvnetParseError):
-        read_front_panel_line("in 'x'@0 : I32 (caption=?)", "x")
+        read_front_panel_line("in 'x'@0 : I32 with (caption=?)", "x")
 
 
 def test_a_pane_terminal_with_no_front_panel_object_records_no_start_state() -> None:

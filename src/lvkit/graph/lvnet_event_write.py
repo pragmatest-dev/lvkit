@@ -1,6 +1,6 @@
 """An Event Structure frame's header as the lvnet text states it (spec §8.2):
 ``case <event>, <event>:``, each event ``<event source> '<event name>'`` with its
-settings, ``front-panel::'Abort' 'Value Change' (lock-front-panel=False)``.
+settings, ``front-panel::'Abort' 'Value Change' with (lock-front-panel=False)``.
 
 The source is the control (``front-panel::'<label>'``, with ``#<uid>`` when the label
 is shared), ``pane#<uid>``, ``this-application``, ``this-vi``, the row of the
@@ -22,6 +22,7 @@ from .border_kind import BorderKind
 from .event_registration import registration_rows
 from .lvnet_event_name import event_type_text
 from .lvnet_lex import split_top_level
+from .lvnet_settings import settings_group_text
 from .lvnet_type_write import UNKNOWN
 from .netlist_events import (
     ApplicationEventSource,
@@ -124,13 +125,13 @@ def event_text(
     *,
     verbose: bool,
 ) -> str:
-    """One event: ``<source> <name>[ (<settings>)]``."""
+    """One event: ``<source> <name>[ with (<settings>)]``."""
     text = (
         f"{source_text(event.source, structure, rows, control_text)} "
         f"{event_type_text(event.type_code)}"
     )
     items = event_settings(event, verbose=verbose)
-    return f"{text} ({SETTING_SEPARATOR.join(items)})" if items else text
+    return f"{text}{settings_group_text(items)}"
 
 
 def split_events(header: str) -> tuple[str, ...]:

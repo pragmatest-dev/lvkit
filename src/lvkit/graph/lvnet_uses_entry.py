@@ -1,4 +1,4 @@
-"""One ``uses:`` entry line (spec §7a): ``<kind> '<identity>' [(<settings>)]``.
+"""One ``uses:`` entry line (spec §7a): ``<kind> '<identity>' [with (<settings>)]``.
 
 The settings are ``path="<stored path>"``, then (verbose) ``missing=True`` and
 ``found="<path>"``, then ``status=strict-type-def`` for a strict type definition.
@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from ..string_literal import quote_name, quote_string
 from .lvnet_lex import read_name
 from .lvnet_quoted import LvnetParseError, scan_quoted_literal, unescape_lvnet_string
-from .lvnet_settings import split_settings
+from .lvnet_settings import settings_group_text, split_settings
 from .lvnet_type_write import UNKNOWN
 from .lvnet_typedef_status import STATUS_KEY, STRICT_WORD
 from .netlist_models import DependencyKind, NetlistDependency
@@ -55,7 +55,7 @@ def uses_entry_text(dep: NetlistDependency, *, verbose: bool) -> str:
     if dep.strict:
         settings.append(f"{STATUS_KEY}={STRICT_WORD}")
     text = f"{word} {quote_name(dep.qualified)}"
-    return f"{text} ({', '.join(settings)})" if settings else text
+    return f"{text}{settings_group_text(settings)}"
 
 
 def _string_value(text: str, where: str) -> str:

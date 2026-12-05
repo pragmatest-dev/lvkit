@@ -1,5 +1,5 @@
 """A front-panel terminal's line (spec §3, §5): ``in|out '<label>'[#<uid>][@<k>] :
-<type> [<requirement>] [(<settings>)] [; default <value>]``.
+<type> [<requirement>] [with (<settings>)] [; default <value>]``.
 
 ``@<k>`` is the connector-pane slot and is written exactly when the control is on
 the pane; ``#<uid>`` (the terminal's block-diagram uid) only when another control

@@ -203,8 +203,8 @@ def test_lvnet_renders_and_round_trips(tmp_path: Path) -> None:
     )
     module = build_netlist_from_graph(graph, vi)
     text = render_lvnet(module, display_name="Shared.vi", verbose=True)
-    assert "shared-variable#100 : ?::'TC-32_Out' (label=" in text
-    assert "shared-variable#200 : ?::'TC-32 : Out = 1' (label=" in text
+    assert "shared-variable#100 : ?::'TC-32_Out' with (label=" in text
+    assert "shared-variable#200 : ?::'TC-32 : Out = 1' with (label=" in text
     assert "out 'Variable'" in text and "out 'error out'" in text
     assert "out @5 " in text  # the unconfirmed terminal ID keeps its number
 

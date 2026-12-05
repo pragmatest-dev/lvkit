@@ -84,7 +84,7 @@ def _round_trip(module: NetlistModule) -> None:
 def test_an_inverted_input_is_the_setting_inverted() -> None:
     module = _module(_binding(NodeTerminal("5", "a", 0), inverted=True))
     text = render_lvnet(module, display_name="T.vi")
-    assert "in 'x'@1 : Boolean (inverted=True) = 'Source'#5::'a'" in text
+    assert "in 'x'@1 : Boolean with (inverted=True) = 'Source'#5::'a'" in text
     assert "; inverted" not in text
     _round_trip(module)
 
@@ -96,11 +96,11 @@ def test_an_inverted_input_wired_to_a_constant_has_one_group() -> None:
     module = _module(_binding(constant, inverted=True))
     verbose = render_lvnet(module, display_name="T.vi", verbose=True)
     assert (
-        "in 'x'@1 : Boolean (inverted=True, constant=#77, constant-label=\"flag\")"
+        "in 'x'@1 : Boolean with (inverted=True, constant=#77, constant-label=\"flag\")"
         " = True"
     ) in verbose
     terse = render_lvnet(module, display_name="T.vi")
-    assert "in 'x'@1 : Boolean (inverted=True) = True" in terse
+    assert "in 'x'@1 : Boolean with (inverted=True) = True" in terse
     _round_trip(module)
 
 

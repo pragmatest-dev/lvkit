@@ -53,7 +53,7 @@ class ParsedDependency:
 
 
 def type_specialization_text(specialization: TypeSpecialization) -> str:
-    """``type-specialization#<uid> (subdiagram=<i>)``."""
+    """``type-specialization#<uid> with (subdiagram=<i>)``."""
     handle = kind_handle_text(TYPE_SPECIALIZATION_WORD, specialization.uid)
     return handle + lvnet_settings_group(
         TypeSpecializationSettings(specialization.frame)

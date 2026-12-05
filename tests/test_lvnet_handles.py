@@ -180,7 +180,7 @@ def test_two_calls_of_one_name_have_two_handles() -> None:
         ("x = y", "'x = y'#10"),
         ("a::b", "'a::b'#10"),
         ("back\\slash", "'back\\\\slash'#10"),
-        ("Foo (a=b)", "'Foo (a=b)'#10"),
+        ("Foo with (a=b)", "'Foo with (a=b)'#10"),
         ("a ; b", "'a ; b'#10"),
     ],
 )
@@ -210,7 +210,7 @@ def test_a_function_reads_back_among_a_property_nodes() -> None:
         object_name="Bool",
     )
     assert _body(module) == [
-        "    property-node#10 (class-name='Bool'):",
+        "    property-node#10 with (class-name='Bool'):",
         "      out 'v'@0 : I32",
         "    function 'Reader'#20:",
         "      in 'a' : I32 = property-node#10::'v'@0",

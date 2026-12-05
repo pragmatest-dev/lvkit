@@ -40,8 +40,8 @@ _TWO_FRAMES = (
     "      {first}:\n"
     "        terminal#5010 : front-panel::'Gain'\n"
     "      {second}:\n"
-    "        front-panel::'Rate' (constant=#1040) = 3\n"
-    "    front-panel::'Total' (constant=#709) = 9"
+    "        front-panel::'Rate' with (constant=#1040) = 3\n"
+    "    front-panel::'Total' with (constant=#709) = 9"
 )
 
 
@@ -84,7 +84,7 @@ def test_a_terminal_in_a_frame_is_a_line_of_that_frame(
     [
         (
             "whileLoop",
-            "while-loop#400 (stop=if-true):\n      in condition : Boolean",
+            "while-loop#400 with (stop=if-true):\n      in condition : Boolean",
             "      while-loop#400::condition unwired\n",
         ),
         ("forLoop", "for-loop#400:", ""),
@@ -97,8 +97,8 @@ def test_a_terminal_in_a_single_body_is_a_line_of_that_body(
     views = _views(tmp_path, cases.placement_xml(kind))
     assert views.diagram == (
         f"    {header}\n      terminal#5010 : front-panel::'Gain'\n"
-        f"      front-panel::'Rate' (constant=#1040) = 3\n{tail}"
-        "    front-panel::'Total' (constant=#709) = 9"
+        f"      front-panel::'Rate' with (constant=#1040) = 3\n{tail}"
+        "    front-panel::'Total' with (constant=#709) = 9"
     )
     _round_trips(views)
 
@@ -113,11 +113,11 @@ def test_a_terminal_in_a_loop_in_a_frame_is_a_line_of_the_loop(
         "      case False:\n"
         "        terminal#5010 : front-panel::'Gain'\n"
         "      case True:\n"
-        "        while-loop#400 (stop=if-true):\n"
+        "        while-loop#400 with (stop=if-true):\n"
         "          in condition : Boolean\n"
-        "          front-panel::'Rate' (constant=#1040) = 3\n"
+        "          front-panel::'Rate' with (constant=#1040) = 3\n"
         "          while-loop#400::condition unwired\n"
-        "    front-panel::'Total' (constant=#709) = 9"
+        "    front-panel::'Total' with (constant=#709) = 9"
     )
     _round_trips(views)
 
@@ -161,7 +161,7 @@ def test_a_vi_with_no_placed_terminal_prints_what_it_always_did(
         "      in selector : Boolean unwired\n"
         "      case False:\n"
         "      case True:\n"
-        "    front-panel::'Total' (constant=#709) = 9"
+        "    front-panel::'Total' with (constant=#709) = 9"
     )
     assert "read" not in views.diagram
 
@@ -183,9 +183,9 @@ def test_two_indicators_with_one_label_keep_their_own_sources(tmp_path: Path) ->
     views = _shared(tmp_path, indicators=True)
     assert views.lvnet.split("  front-panel:\n")[1].splitlines()[:3] == [
         "    pattern 4800",
-        "    out 'x'#5020@0 : I32 ? (class=Digital, front-panel-uid=#20, "
+        "    out 'x'#5020@0 : I32 ? with (class=Digital, front-panel-uid=#20, "
         "block-diagram-uid=#5020) ; default ?",
-        "    out 'x'#5030@1 : I32 ? (class=Digital, front-panel-uid=#30, "
+        "    out 'x'#5030@1 : I32 ? with (class=Digital, front-panel-uid=#30, "
         "block-diagram-uid=#5030) ; default ?",
     ]
     assert views.diagram == (
@@ -193,8 +193,8 @@ def test_two_indicators_with_one_label_keep_their_own_sources(tmp_path: Path) ->
         "      in selector : Boolean unwired\n"
         "      case False:\n"
         "      case True:\n"
-        "        front-panel::'x'#5020 (constant=#1040) = 2\n"
-        "    front-panel::'x'#5030 (constant=#709) = 1"
+        "        front-panel::'x'#5020 with (constant=#1040) = 2\n"
+        "    front-panel::'x'#5030 with (constant=#709) = 1"
     )
     module = build_netlist_from_graph(views.graph, views.vi)
     rebuilt = reconstruct_module(parse_lvnet(views.lvnet))
@@ -248,9 +248,9 @@ def test_an_unshared_label_has_its_identity_only_in_verbose_text(
     assert "#50" not in views.terse.replace("terminal#5010", "")
     assert (
         "out 'Rate'@0 : I32 ? "
-        "(class=Digital, front-panel-uid=#20, block-diagram-uid=#5020) ; default ?"
+        "with (class=Digital, front-panel-uid=#20, block-diagram-uid=#5020) ; default ?"
     ) in views.lvnet
-    assert "in 'Gain' : I32 (class=Digital, front-panel-uid=" in views.lvnet
+    assert "in 'Gain' : I32 with (class=Digital, front-panel-uid=" in views.lvnet
     assert "block-diagram-uid=#5010) ; default ?" in views.lvnet
 
 
@@ -260,7 +260,7 @@ def test_a_name_that_ends_like_an_identity_is_quoted(tmp_path: Path) -> None:
         cases.placement_xml("case"),
         cases.FRONT_PANEL.replace('"Rate"', '"Rate (id 7)"'),
     )
-    assert "front-panel::'Rate (id 7)' (constant=#1040) = 3" in views.lvnet
+    assert "front-panel::'Rate (id 7)' with (constant=#1040) = 3" in views.lvnet
     _round_trips(views)
 
 

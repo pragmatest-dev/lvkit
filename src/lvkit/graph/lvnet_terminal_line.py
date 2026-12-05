@@ -154,7 +154,7 @@ class TerminalLine:
 
 
 def terminal_line_text(line: TerminalLine) -> str:
-    """``in|out <terminal> : <type>[ (<settings>)][ = <source> | <unwired>]``."""
+    """``in|out <terminal> : <type>[ with (<settings>)][ = <source> | <unwired>]``."""
     text = f"{line.terminal.direction} {line.terminal.token} : {line.type_text}"
     text += lvnet_settings_group(
         TerminalSettings(

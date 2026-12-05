@@ -243,7 +243,7 @@ def _identity_round_trip(module: NetlistModule) -> tuple[str, NetlistModule]:
 def test_a_while_loop_header_says_how_its_condition_reads(mode: LoopCondition) -> None:
     loop = _loop("43", "while", mode=mode, selector=_control_ref("stop"))
     text, rebuilt = _identity_round_trip(_module(["stop"], [loop]))
-    assert f"while-loop#43 (stop={mode.value}):" in text
+    assert f"while-loop#43 with (stop={mode.value}):" in text
     assert "while-loop#43::condition = front-panel::'stop'" in text
     scope = rebuilt.body[0]
     assert isinstance(scope, NetlistScope)
@@ -273,7 +273,7 @@ def test_a_for_loop_with_a_conditional_terminal_carries_the_setting() -> None:
         count=_control_ref("n"),
     )
     text, rebuilt = _identity_round_trip(_module(["n", "done"], [loop]))
-    assert "for-loop#8 (stop=if-true):" in text
+    assert "for-loop#8 with (stop=if-true):" in text
     scope = rebuilt.body[0]
     assert isinstance(scope, NetlistScope)
     assert scope.settings == ForLoopSettings(stop=LoopCondition.STOP_IF_TRUE)
@@ -296,7 +296,7 @@ def test_a_terse_loop_keeps_its_uid_in_its_handle() -> None:
     loop = _loop("43", "while", mode=LoopCondition.STOP_IF_TRUE)
     module = _module([], [loop])
     text = render_lvnet(module)
-    assert "while-loop#43 (stop=if-true):" in text
+    assert "while-loop#43 with (stop=if-true):" in text
     scope = reconstruct_module(parse_lvnet(text)).body[0]
     assert isinstance(scope, NetlistScope) and scope.uid == "43"
 
@@ -337,7 +337,7 @@ def test_an_uninitialized_shift_register_is_unwired() -> None:
     )
     text, rebuilt = _identity_round_trip(_module(["x"], [loop]))
     assert (
-        "shift-register shift0 : Array{String, dimensions=?} (depth=1) unwired" in text
+        "shift-register shift0 : Array{String, dimensions=?} unwired" in text
     )
     assert "while-loop#5::shift0-next = front-panel::'x'" in text
     scope = rebuilt.body[0]
@@ -356,7 +356,7 @@ def test_an_initialized_shift_register_keeps_its_source() -> None:
         registers=[register],
     )
     text, rebuilt = _identity_round_trip(_module(["seed", "x"], [loop]))
-    assert "shift-register shift0 : I32 (depth=1) = front-panel::'seed'" in text
+    assert "shift-register shift0 : I32 = front-panel::'seed'" in text
     scope = rebuilt.body[0]
     assert isinstance(scope, NetlistScope)
     (read,) = [t for t in scope.terminals if t.net.kind is BorderKind.SHIFT_REGISTER]
@@ -366,9 +366,9 @@ def test_an_initialized_shift_register_keeps_its_source() -> None:
 def test_a_shift_register_line_without_a_source_is_a_parse_error() -> None:
     text = (
         "vi 'V.vi':\n  block-diagram:\n"
-        "    while-loop#1 (stop=if-true):\n"
+        "    while-loop#1 with (stop=if-true):\n"
         "      in condition : Boolean\n"
-        "      shift-register shift0 : I32 (depth=1)\n"
+        "      shift-register shift0 : I32\n"
         "      while-loop#1::condition unwired\n"
     )
     with pytest.raises(LvnetReconstructError):
@@ -387,7 +387,7 @@ def test_a_feedback_node_marks_an_unwired_initializer(uninitialized: bool) -> No
         lv_type=_DBL,
     )
     text, rebuilt = _identity_round_trip(_module(["seed", "x"], [feedback]))
-    assert "feedback-node#12 : DBL (delay=1)" in text
+    assert "feedback-node#12 : DBL with (delay=1)" in text
     if uninitialized:
         assert "feedback-node#12::init unwired" in text
     else:

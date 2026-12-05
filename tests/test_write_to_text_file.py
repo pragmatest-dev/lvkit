@@ -94,7 +94,7 @@ def test_describe_and_lvnet_name_the_function(project: Project) -> None:  # noqa
     project.add(vi)
     views = project.views(NAME)
     assert "Write to Text File [prim 8080]" in views.describe
-    assert "function 'Write to Text File'#106 (primitive-id=8080):\n" in views.lvnet
+    assert "function 'Write to Text File'#106 with (primitive-id=8080):\n" in views.lvnet  # noqa: E501
 
 
 def test_a_path_is_created_and_its_contents_replaced(

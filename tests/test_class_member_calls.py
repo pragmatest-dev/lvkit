@@ -170,7 +170,7 @@ def test_method_the_class_declares_itself_is_not_the_parents(tree: _Tree) -> Non
     (call,) = _calls(graph, key)
     assert call.callee_key == _key(tree, "Over/Stop.vi")
     assert _uses(tree, "caller_over.vi") == [
-        "subvi 'Over.lvclass:Stop.vi' (path=\"./Over/Over.lvclass\")"
+        "subvi 'Over.lvclass:Stop.vi' with (path=\"./Over/Over.lvclass\")"
     ]
 
 

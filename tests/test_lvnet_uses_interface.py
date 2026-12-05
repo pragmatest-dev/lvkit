@@ -21,7 +21,7 @@ from lvkit.graph.netlist_models import (
 )
 from lvkit.models import LVType, LVTypeKind
 
-_ENTRY = "    subvi 'Sub.vi' (path=\"./Sub.vi\")"
+_ENTRY = "    subvi 'Sub.vi' with (path=\"./Sub.vi\")"
 _UNDERLYING = {"I32": "NumInt32", "Boolean": "Boolean"}
 
 
@@ -119,7 +119,7 @@ def test_a_source_on_an_interface_line_is_refused() -> None:
 
 
 def test_a_setting_on_an_interface_line_reads_back() -> None:
-    parsed = _read([_ENTRY, "      in 'x'@0 : I32 (visible=False)"])
+    parsed = _read([_ENTRY, "      in 'x'@0 : I32 with (visible=False)"])
     assert parsed.interface[0].starts_hidden is True
 
 

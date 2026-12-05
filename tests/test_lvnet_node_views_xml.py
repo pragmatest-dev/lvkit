@@ -83,9 +83,9 @@ def test_an_event_filter_node_is_its_own_kind_with_its_cluster_hidden(
         "          event-data-node#150:",
         f"            in @0 : {_FILTER_CLUSTER} unwired ; default ?",
         "          event-filter-node#153:",
-        f"            out @0 : {_FILTER_CLUSTER} (hidden=True)",
-        f"            in @1 : {_FILTER_CLUSTER} (hidden=True)",
-        "            in 'Discard?'@2 : Boolean (constant=#180) = False",
+        f"            out @0 : {_FILTER_CLUSTER} with (hidden=True)",
+        f"            in @1 : {_FILTER_CLUSTER} with (hidden=True)",
+        "            in 'Discard?'@2 : Boolean with (constant=#180) = False",
     ]
     assert views.terse.splitlines()[30:33] == [
         "          event-filter-node#153:",
@@ -167,15 +167,15 @@ def test_a_border_node_of_an_unmapped_class_is_named_by_a_question_mark(
     assert views.diagram == (
         "    in-place-element#100:\n"
         "      tunnel out0 : I32\n"
-        "      border-node ?#150 (side=?, pair=#119, stored-class='prim'):\n"
+        "      border-node ?#150 with (side=?, pair=#119, stored-class='prim'):\n"
         "        out 'x+1' : I32\n"
-        "        in 'x' : I32 (constant=#161) = 3\n"
+        "        in 'x' : I32 with (constant=#161) = 3\n"
         "    front-panel::'y' = in-place-element#100::out0"
     )
     assert views.terse.split("  block-diagram:\n")[1] == (
         "    in-place-element#100:\n"
         "      tunnel out0 : I32\n"
-        "      border-node ?#150 (side=?, pair=#119, stored-class='prim'):\n"
+        "      border-node ?#150 with (side=?, pair=#119, stored-class='prim'):\n"
         "        out 'x+1' : I32\n"
         "        in 'x' : I32 = 3\n"
         "    front-panel::'y' = in-place-element#100::out0"
@@ -291,7 +291,7 @@ def _express_views(
     return project.views("Caller.vi")
 
 
-_USES = "    subvi 'subElapsed.vi' (path=\"<vilib>/express/subElapsed.vi\")"
+_USES = "    subvi 'subElapsed.vi' with (path=\"<vilib>/express/subElapsed.vi\")"
 
 
 def test_an_express_vi_call_writes_the_values_its_copy_saves(
@@ -302,7 +302,7 @@ def test_an_express_vi_call_writes_the_values_its_copy_saves(
     views = _express_views(project, tmp_path, monkeypatch)
     call = (
         "    express-vi 'subElapsed.vi'#108 "
-        "(configuration=Cluster('Time Target (s)'=5, 'Auto Reset'=True)):\n"
+        "with (configuration=Cluster('Time Target (s)'=5, 'Auto Reset'=True)):\n"
         "      in 'Time Target (s)' : I32 unwired ; default 5\n"
         "      in 'Auto Reset' : Boolean unwired ; default True\n"
         "      in 'Reset' : Boolean unwired\n"

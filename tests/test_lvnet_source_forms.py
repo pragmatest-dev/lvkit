@@ -44,7 +44,7 @@ def test_an_unnamed_control_is_read_under_the_name_of_its_row(tmp_path: Path) ->
     )
     views = load(tmp_path, xml)
     row = (
-        "    in 'input' : I32 (visible=?, disabled=?, front-panel-uid=#99, "
+        "    in 'input' : I32 with (visible=?, disabled=?, front-panel-uid=#99, "
         "block-diagram-uid=#5010) ; default ?\n"
     )
     assert row in views.lvnet
@@ -79,10 +79,10 @@ def test_a_wire_from_a_control_with_a_shared_label_names_its_terminal(
 ) -> None:
     views = _two_controls_with_one_label(tmp_path)
     assert views.diagram == (
-        "    function 'Increment'#10 (primitive-id=1057):\n"
+        "    function 'Increment'#10 with (primitive-id=1057):\n"
         "      out 'x+1' : I32\n"
         "      in 'x' : I32 = front-panel::'x'#5020\n"
-        "    function 'Increment'#20 (primitive-id=1057):\n"
+        "    function 'Increment'#20 with (primitive-id=1057):\n"
         "      out 'x+1' : I32\n"
         "      in 'x' : I32 = front-panel::'x'#5030"
     )

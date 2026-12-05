@@ -133,7 +133,7 @@ def test_a_set_or_map_constant_shows_and_generates_its_entries(
     described = "map{String: I32}" if type_id == MAP else "set{String}"
     assert f"  (unnamed): {described} = {shown}" in views.describe.splitlines()
     assert f"    front-panel::'result' = {written}" in views.terse.splitlines()
-    line = f"    front-panel::'result' (constant=#701) = {written}"
+    line = f"    front-panel::'result' with (constant=#701) = {written}"
     assert line in views.diagram.splitlines()
     assert views.json["outputs"][0]["source"]["bare"] == written
     function, source, gaps = _generate(views)

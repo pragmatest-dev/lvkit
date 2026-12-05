@@ -101,7 +101,7 @@ def test_a_default_valued_named_cluster_is_shortened_in_terse(
     project.add(_vi(PAIR, DEFAULT_PAIR))
     views = project.views("Const.vi")
     assert "    front-panel::'out' = Pair()\n" in views.terse + "\n"
-    assert f"    front-panel::'out' (constant=#103) = {FULL_PAIR}" in views.lvnet
+    assert f"    front-panel::'out' with (constant=#103) = {FULL_PAIR}" in views.lvnet
     assert "Pair()" not in views.lvnet
     assert FULL_PAIR in json.dumps(views.json)
 
@@ -132,11 +132,11 @@ def test_a_labeled_constant_names_its_type_alone_in_terse(
     project.add(_vi(PAIR, DEFAULT_PAIR, label="Start"))
     views = project.views("Const.vi")
     assert (
-        "constant#103 : TypeDef{'Pair.ctl'} (label=\"Start\") = Pair()"
+        "constant#103 : TypeDef{'Pair.ctl'} with (label=\"Start\") = Pair()"
     ) in views.terse
     assert (
         "constant#103 : TypeDef{'Pair.ctl'} "
-        f'(label="Start", label-visible=True) = {FULL_PAIR}'
+        f'with (label="Start", label-visible=True) = {FULL_PAIR}'
     ) in views.lvnet
 
 
@@ -170,7 +170,7 @@ def test_a_shift_register_started_from_the_default_keeps_its_constant(
     vi.wire(register.right_outer, out)
     project.add(vi)
     views = project.views("Register.vi")
-    assert "(depth=1) = Pair()" in views.terse
+    assert "shift-register shift0 : TypeDef{'Pair.ctl'} = Pair()" in views.terse
     assert "Pair()" not in views.lvnet
     module = _module(project, "Register.vi")
     _assert_same_graph(module, views.terse)
@@ -252,7 +252,7 @@ def test_corpus_class_default_is_one_short_line_and_reads_back() -> None:
     ) in terse
     assert re.search(
         r"in 'input cluster' : TypeDef\{'Item_Interface.ctl'\} "
-        r"\(constant=#\d+, constant-label=[^)]*\) = Cluster\(\)",
+        r"with \(constant=#\d+, constant-label=[^)]*\) = Cluster\(\)",
         verbose,
     )
     # The value is one short line; the type's own definition is in the footnote.

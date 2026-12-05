@@ -43,7 +43,7 @@ def test_a_string_constant_is_its_text_in_quotes_once(
     vi.wire(vi.constant(STR, _string_hex(text)), out)
     project.add(vi)
     views = project.views(NAME)
-    assert f"front-panel::'out' (constant=#103) = {shown}" in views.lvnet
+    assert f"front-panel::'out' with (constant=#103) = {shown}" in views.lvnet
     assert f"front-panel::'out' = {shown}" in views.terse
     _round_trips(views)
     assert project.generate(NAME).function().out == text

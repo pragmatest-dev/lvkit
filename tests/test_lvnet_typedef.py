@@ -1,5 +1,6 @@
-"""lvnet text for a ``.ctl`` (spec 2.1): ``control-file '<identity>' (status=<word>):``
-with ``uses``, ``type : <definition> [; default <value>]`` and ``types``, read back
+"""lvnet text for a ``.ctl`` (spec 2.1):
+``control-file '<identity>' with (status=<word>):`` with ``uses``,
+``type : <definition> [; default <value>]`` and ``types``, read back
 by ``read_control_file``. Each case is one tiny control: its exact lines, and the
 control rebuilt from them."""
 
@@ -76,7 +77,7 @@ def _round_trip(
 def test_a_scalar_control_writes_its_type_and_a_default_that_differs() -> None:
     info = _info(saved_default=3.5, status=TypedefStatus.NOT_A_TYPEDEF)
     assert _lines(info) == [
-        "control-file 'Cfg.ctl' (status=control):",
+        "control-file 'Cfg.ctl' with (status=control):",
         "  type : DBL ; default 3.5",
     ]
     _round_trip(info)
@@ -85,7 +86,7 @@ def test_a_scalar_control_writes_its_type_and_a_default_that_differs() -> None:
 def test_a_default_equal_to_the_types_own_is_not_written() -> None:
     info = _info()
     assert _lines(info) == [
-        "control-file 'Cfg.ctl' (status=type-def):",
+        "control-file 'Cfg.ctl' with (status=type-def):",
         "  type : DBL",
     ]
     _round_trip(info)
@@ -113,19 +114,19 @@ def test_an_enum_control_writes_the_item_of_its_default() -> None:
 
 def test_a_strict_type_definition_has_its_own_status_word() -> None:
     info = _info(status=TypedefStatus.STRICT_TYPEDEF)
-    assert _lines(info)[0] == "control-file 'Cfg.ctl' (status=strict-type-def):"
+    assert _lines(info)[0] == "control-file 'Cfg.ctl' with (status=strict-type-def):"
     _round_trip(info)
 
 
 def test_a_status_the_file_does_not_record_is_unknown() -> None:
     info = _info(status=None)
-    assert _lines(info)[0] == "control-file 'Cfg.ctl' (status=?):"
+    assert _lines(info)[0] == "control-file 'Cfg.ctl' with (status=?):"
     assert _round_trip(info).status is None
 
 
 def test_a_name_with_a_quote_is_escaped() -> None:
     info = _info(name="It's.ctl")
-    assert _lines(info)[0] == "control-file 'It\\'s.ctl' (status=type-def):"
+    assert _lines(info)[0] == "control-file 'It\\'s.ctl' with (status=type-def):"
     assert _round_trip(info).name == "It's.ctl"
 
 
@@ -269,19 +270,19 @@ def test_uses_entries_are_the_stored_paths_with_marks_in_verbose() -> None:
     info = _info(uses=_uses())
     assert _lines(info)[1:6] == [
         "  uses:",
-        "    type-def 'Dep.ctl' (path=\"./sub/Dep.ctl\")",
-        "    type-def 'Lib.lvlib:Strict.ctl' (path=\"../Strict.ctl\", "
+        "    type-def 'Dep.ctl' with (path=\"./sub/Dep.ctl\")",
+        "    type-def 'Lib.lvlib:Strict.ctl' with (path=\"../Strict.ctl\", "
         "status=strict-type-def)",
         "    class 'Cls.lvclass'",
-        "    type-def 'Gone.ctl' (path=\"<vilib>/Gone.ctl\")",
+        "    type-def 'Gone.ctl' with (path=\"<vilib>/Gone.ctl\")",
     ]
     assert _lines(info, verbose=True)[1:6] == [
         "  uses:",
-        "    type-def 'Dep.ctl' (path=\"./sub/Dep.ctl\")",
-        "    type-def 'Lib.lvlib:Strict.ctl' (path=\"../Strict.ctl\", "
+        "    type-def 'Dep.ctl' with (path=\"./sub/Dep.ctl\")",
+        "    type-def 'Lib.lvlib:Strict.ctl' with (path=\"../Strict.ctl\", "
         'found="./other/Strict.ctl", status=strict-type-def)',
         "    class 'Cls.lvclass'",
-        "    type-def 'Gone.ctl' (path=\"<vilib>/Gone.ctl\", missing=True)",
+        "    type-def 'Gone.ctl' with (path=\"<vilib>/Gone.ctl\", missing=True)",
     ]
     back = _round_trip(info, modes=(True,))  # missing / found are verbose only
     assert back.uses[1].stored == DependencyPath(
@@ -333,11 +334,11 @@ def test_the_control_itself_is_not_in_its_own_types() -> None:
         ("", "no 'control-file' header"),
         ("typedef Cfg.ctl:", "line 1: expected"),
         ("control-file 'C':", "line 1: expected"),
-        ("control-file 'C' (status=plain):\n  type : DBL", "not a control status"),
-        ("control-file 'C' (status=control):", "expected a 'type :' line"),
-        ("control-file 'C' (status=control):\n  type : DBL ; note", "after the type"),
+        ("control-file 'C' with (status=plain):\n  type : DBL", "not a control status"),
+        ("control-file 'C' with (status=control):", "expected a 'type :' line"),
+        ("control-file 'C' with (status=control):\n  type : DBL ; note", "after the type"),  # noqa: E501
         (
-            "control-file 'C' (status=control):\n  type : DBL\n  front-panel:",
+            "control-file 'C' with (status=control):\n  type : DBL\n  front-panel:",
             "unexpected line after the document",
         ),
     ],
@@ -360,7 +361,7 @@ def test_read_tools_reject_an_unknown_format() -> None:
 def test_a_real_cluster_control_through_describe_and_mcp() -> None:
     text = describe_ctl_file(_CLUSTER_CTL, fmt="lvnet")
     assert isinstance(text, str)
-    assert text.startswith("control-file 'API_Test Settings.ctl' (status=")
+    assert text.startswith("control-file 'API_Test Settings.ctl' with (status=")
     assert "  type : Cluster{" in text and " ; default Cluster(" in text
     result = asyncio.run(srv.read_ctl(str(_CLUSTER_CTL), format="lvnet"))
     assert result == {"lvnet": text, "status": "Complete", "problems": []}

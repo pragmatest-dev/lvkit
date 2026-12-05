@@ -1,4 +1,4 @@
-"""A block-diagram free label is a ``free-label#<uid> (text="...")`` line in lvnet,
+"""A block-diagram free label is a ``free-label#<uid> with (text="...")`` line in lvnet,
 and a ``terminal`` node is the read of a control's terminal inside a structure."""
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ def _views(tmp_path: Path) -> Views:
 
 def test_a_free_label_is_a_line_with_its_text(tmp_path: Path) -> None:
     views = _views(tmp_path)
-    line = '    free-label#30 (text="Create TestCase objects")'
+    line = '    free-label#30 with (text="Create TestCase objects")'
     assert views.diagram == line
     assert line in views.terse.split("\n")
 
@@ -39,5 +39,5 @@ def test_a_free_label_round_trips(tmp_path: Path) -> None:
 @pytest.mark.parametrize("view", ["lvnet", "terse"])
 def test_a_free_label_has_no_terminals(tmp_path: Path, view: str) -> None:
     text = getattr(_views(tmp_path), view)
-    assert "free-label#30 (text=" in text
+    assert "free-label#30 with (text=" in text
     assert "free-label#30::" not in text

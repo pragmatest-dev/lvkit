@@ -31,8 +31,8 @@ def test_a_case_declares_its_output_and_input_tunnels(tmp_path: Path) -> None:
     lines = views.diagram.splitlines()
     assert lines[:4] == [
         "    case-structure#600:",
-        "      in selector : Boolean (constant=#703) = True",
-        "      tunnel in0 : I32 (constant=#701) = 7",
+        "      in selector : Boolean with (constant=#703) = True",
+        "      tunnel in0 : I32 with (constant=#701) = 7",
         "      tunnel out0 : I32",
     ]
     assert "        case-structure#600::out0 unwired" in lines
@@ -49,7 +49,7 @@ def test_a_loop_states_its_tunnel_types_on_their_own_lines(tmp_path: Path) -> No
     views = load(tmp_path, cases.loop_xml("forLoop"))
     assert views.diagram.splitlines()[:2] == [
         "    for-loop#400:",
-        "      in N : I32 (constant=#701) = 5",
+        "      in N : I32 with (constant=#701) = 5",
     ]
     _round_trips(views)
 
@@ -88,9 +88,9 @@ def test_a_declaration_is_the_head_the_bare_terminal_id_and_its_type(
         for line in views.lvnet.splitlines()
         if line.strip().startswith(("in ", "tunnel "))
     }
-    assert "in selector : Boolean (constant=#703) = True" in declared
+    assert "in selector : Boolean with (constant=#703) = True" in declared
     assert "tunnel out0 : I32" in declared
-    assert "tunnel in0 : I32 (constant=#701) = 7" in declared
+    assert "tunnel in0 : I32 with (constant=#701) = 7" in declared
 
 
 def test_a_declaration_without_its_type_is_a_grammar_error(tmp_path: Path) -> None:

@@ -2,8 +2,9 @@
 
 Its lines are, in this order, ``pattern <n>`` (verbose, the connector pane's
 pattern), one Terminal line per control and indicator of the panel (§3; verbose adds
-the control's ``description "<text>"`` line under it), ``pane#<uid> (label="…")`` for
-each pane an event names and ``free-label#<uid> (text="…")`` for each free label.
+the control's ``description "<text>"`` line under it), ``pane#<uid> with
+(label="…")`` for each pane an event names and ``free-label#<uid> with
+(text="…")`` for each free label.
 """
 
 from __future__ import annotations

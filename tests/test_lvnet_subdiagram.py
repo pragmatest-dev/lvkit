@@ -37,16 +37,16 @@ def _frame(
         (
             CONDITIONAL,
             _frame("RUN==1", active=True),
-            'subdiagram "RUN==1" (active=True)',
+            'subdiagram "RUN==1" with (active=True)',
         ),
         (CONDITIONAL, _frame("", is_default=True), "subdiagram default"),
         (
             CONDITIONAL,
             _frame("", is_default=True, active=True),
-            "subdiagram default (active=True)",
+            "subdiagram default with (active=True)",
         ),
         (TYPE_SPEC, _frame("2"), "subdiagram 2"),
-        (TYPE_SPEC, _frame("0", active=True), "subdiagram 0 (active=True)"),
+        (TYPE_SPEC, _frame("0", active=True), "subdiagram 0 with (active=True)"),
     ],
 )
 def test_a_subdiagram_line_is_read_back_to_the_frame_it_was_written_from(

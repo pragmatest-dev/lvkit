@@ -247,7 +247,7 @@ def test_control_char_string_constant_round_trips_on_one_physical_line() -> None
     # Phase 2: body items now nest under "block-diagram:" -- one level (2
     # spaces) deeper than the top level.
     assert const_lines == [
-        f'    constant#1 : String (label="StatusText", label-visible=True) = {escaped}'
+        f'    constant#1 : String with (label="StatusText", label-visible=True) = {escaped}'  # noqa: E501
     ]
 
     assert_lossless(module, reconstruct_module(parse_lvnet(text)), "control char")

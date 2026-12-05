@@ -124,13 +124,13 @@ def test_lvnet_clause_order_and_hidden_marker() -> None:
         _module("Last Run:", visible=True), display_name="S.vi", verbose=True
     )
     assert (
-        "in 'txt'@3 : String ? (caption=\"Last Run:\") ; default \"fallback\"" in text
+        "in 'txt'@3 : String ? with (caption=\"Last Run:\") ; default \"fallback\"" in text  # noqa: E501
     )
     hidden = render_lvnet(
         _module("Last Run:", visible=False), display_name="S.vi", verbose=True
     )
     assert (
-        "in 'txt'@3 : String ? (caption=\"Last Run:\", caption-visible=False) "
+        "in 'txt'@3 : String ? with (caption=\"Last Run:\", caption-visible=False) "
         "; default \"fallback\"" in hidden
     )
 

@@ -1,6 +1,6 @@
 """The terminals a Stacked Sequence and an In Place Element structure declare on
 lines of their own (spec §8): a sequence local, and an output port.
-``sequence-local local<k> : <type> (frame=<i>)`` and ``tunnel out<k> : <type>`` (a
+``sequence-local local<k> : <type> with (frame=<i>)`` and ``tunnel out<k> : <type>`` (a
 port the structure's result leaves by), and the value the body drives onto each
 port.
 """

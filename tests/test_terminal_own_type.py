@@ -69,7 +69,7 @@ def test_cluster_constant_in_frame_is_the_cluster(project: ProjectType) -> None:
     _constant_in_frame(project)
     lvnet = project.views(NAME).lvnet
     assert (
-        "      in 'input cluster' : Error (constant=#125) = "
+        "      in 'input cluster' : Error with (constant=#125) = "
         "Error()\n"
     ) in lvnet
     assert "= ''" not in lvnet
@@ -88,8 +88,8 @@ def test_neighbours_keep_their_types(project: ProjectType) -> None:  # noqa: F81
     _constant_outside_frame(project)
     lvnet = project.views(NAME).lvnet
     assert (
-        "      in 'input cluster' : Error (constant=#112) = "
+        "      in 'input cluster' : Error with (constant=#112) = "
         "Error()\n"
     ) in lvnet
-    assert "      in 'code'@2 : I32 (constant=#115) = 5" in lvnet
-    assert "    front-panel::'code' (constant=#119) = 3\n" in lvnet
+    assert "      in 'code'@2 : I32 with (constant=#115) = 5" in lvnet
+    assert "    front-panel::'code' with (constant=#119) = 3\n" in lvnet

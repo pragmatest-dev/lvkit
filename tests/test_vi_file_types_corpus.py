@@ -175,7 +175,7 @@ def test_caller_of_a_malleable_vi_lists_the_vi_in_lvnet_and_json() -> None:
         "NI Session Management V1 Client.lvlib:Session Reservation.lvclass:"
         "Create Annotations.vim"
     )
-    assert f"    subvi '{qualified}' (path=\"./" in lvnet
+    assert f"    subvi '{qualified}' with (path=\"./" in lvnet
     assert f"subvi 'Create Annotations.vim'#43 : '{qualified}':" in lvnet
     assert "Instance" not in lvnet
     assert "Instance" not in str(netlist_to_dict(module))

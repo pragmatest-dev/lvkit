@@ -174,7 +174,7 @@ def test_library_is_listed_without_its_file(tmp_path: Path) -> None:
     graph, vi = _load(lone)
     assert "SV Sample.lvlib (Shared Variable library)" in describe_vi(graph, vi)
     text = render_lvnet(build_netlist_from_graph(graph, vi), verbose=True)
-    assert "    library 'SV Sample.lvlib' (missing=True)\n" in text
+    assert "    library 'SV Sample.lvlib' with (missing=True)\n" in text
 
 
 def test_lvnet_names_the_library_and_lists_it_under_uses() -> None:
@@ -183,7 +183,7 @@ def test_lvnet_names_the_library_and_lists_it_under_uses() -> None:
     beside it: nothing is looked up by name."""
     graph, vi = _load()
     text = render_lvnet(build_netlist_from_graph(graph, vi), verbose=True)
-    assert "    library 'SV Sample.lvlib' (missing=True)\n" in text
+    assert "    library 'SV Sample.lvlib' with (missing=True)\n" in text
     for uid in ("1033", "1112", "977"):
         assert f"shared-variable#{uid} : 'SV Sample.lvlib'::'Value'" in text
     assert "out 'timestamp' : TimeStamp" in text
@@ -322,7 +322,7 @@ def test_network_fixture_lvnet_json_and_index_carry_the_path() -> None:
     escaped = NETWORK_PATH.replace("\\", "\\\\")
     expected = (
         "shared-variable#1033 : 'SV Sample.lvlib'::'Value' "
-        f'(path="{escaped}", label='
+        f'with (path="{escaped}", label='
     )
     assert expected in text
     body = netlist_to_dict(module)["body"]
@@ -476,7 +476,7 @@ def test_an_hpvr_record_reads_back_strictly_and_runs(
     graph, vi = _load(SV_NETWORK_SAMPLE)
     module = build_netlist_from_graph(graph, vi)
     text = render_lvnet(module, display_name="SV Sample.vi", verbose=True)
-    assert "(path=" in text
+    assert "with (path=" in text
     _assert_strict_round_trip(text, module)
 
     for sv_sample, shared in _generated_package(tmp_path, monkeypatch, graph, vi):

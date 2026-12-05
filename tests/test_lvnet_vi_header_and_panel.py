@@ -47,7 +47,7 @@ def test_the_language_is_a_verbose_setting_and_the_description_a_line() -> None:
         "vi 'T.vi':",
         '  description "Returns TRUE.\\nSecond line."',
     ]
-    assert verbose.splitlines()[0] == "vi 'T.vi' (language=0):"
+    assert verbose.splitlines()[0] == "vi 'T.vi' with (language=0):"
     assert (rebuilt.language, rebuilt.description) == (0, "Returns TRUE.\nSecond line.")
     assert_lossless(module, rebuilt, "T.vi")
 
@@ -79,9 +79,9 @@ def test_a_pane_and_a_free_label_close_the_front_panel_section() -> None:
     )
     for verbose in (False, True):
         text, rebuilt = _round_trip(module, verbose=verbose)
-        assert '    pane#7 (label="Tabs")' in text
+        assert '    pane#7 with (label="Tabs")' in text
         assert "    pane#9" in text
-        assert '    free-label#42 (text="Say \\"hi\\"\\nbye")' in text
+        assert '    free-label#42 with (text="Say \\"hi\\"\\nbye")' in text
         assert rebuilt.panes == module.panes
         assert rebuilt.front_panel_labels == module.front_panel_labels
 
@@ -97,14 +97,14 @@ def test_a_type_specialization_line_is_written_under_its_entry_and_read_back() -
     lines: list[str] = []
     render_lvnet_uses([dep], lines, verbose=True)
     assert lines[1:] == [
-        "    subvi 'Sub.vim' (path=\"./Sub.vim\")",
-        "      type-specialization#88 (subdiagram=1)",
-        "      type-specialization#91 (subdiagram=0)",
+        "    subvi 'Sub.vim' with (path=\"./Sub.vim\")",
+        "      type-specialization#88 with (subdiagram=1)",
+        "      type-specialization#91 with (subdiagram=0)",
     ]
     assert _read(lines[1:]).type_specializations == dep.type_specializations
     terse: list[str] = []
     render_lvnet_uses([dep], terse, verbose=False)
-    assert terse[1:] == ["    subvi 'Sub.vim' (path=\"./Sub.vim\")"]
+    assert terse[1:] == ["    subvi 'Sub.vim' with (path=\"./Sub.vim\")"]
 
 
 def test_a_uses_line_carries_the_settings_of_a_front_panel_line() -> None:
@@ -126,7 +126,7 @@ def test_a_uses_line_carries_the_settings_of_a_front_panel_line() -> None:
     render_lvnet_uses([dep], lines, verbose=True)
     assert lines[2] == (
         "      in 'x'@0 : I32 "
-        '(class=Digital, caption="X", '
+        'with (class=Digital, caption="X", '
         "front-panel-uid=#12, block-diagram-uid=#14)"
     )
     (rebuilt,) = _read(lines[1:]).interface

@@ -179,8 +179,8 @@ def test_verbose_lvnet_names_the_frame_each_copy_runs() -> None:
     [spec_one] = [ln for ln in lines_one if "type-specialization#" in ln]
     [spec_m] = [ln for ln in many.splitlines() if "type-specialization#" in ln]
     # The line closes the copy's entry, under its in/out lines.
-    assert spec_one == "      type-specialization#2171 (subdiagram=1)"
-    assert spec_m == "      type-specialization#2171 (subdiagram=0)"
+    assert spec_one == "      type-specialization#2171 with (subdiagram=1)"
+    assert spec_m == "      type-specialization#2171 with (subdiagram=0)"
     assert lines_one[lines_one.index(spec_one) - 1].startswith("      out 'error out'@")
     # No instance marker anywhere, and terse has none of these lines.
     assert "Instance:" not in one + many
@@ -202,7 +202,7 @@ def test_the_frame_lines_round_trip_through_the_lvnet_reader() -> None:
         (s.frame, s.uid) for d in rebuilt.dependencies for s in d.type_specializations
     ] == [(1, "2171")]
     again = render_lvnet(rebuilt, display_name="x", verbose=True)
-    assert again.count("      type-specialization#2171 (subdiagram=1)") == 1
+    assert again.count("      type-specialization#2171 with (subdiagram=1)") == 1
 
 
 def test_json_puts_the_frame_in_the_entrys_settings() -> None:

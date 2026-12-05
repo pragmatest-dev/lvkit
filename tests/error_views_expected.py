@@ -12,21 +12,21 @@ EXPECTED: dict[str, dict[str, str]] = {
         "lvnet": r"""vi 'Err.vi':
   front-panel:
     pattern 4800
-    in 'status'@0 : Boolean required (class=Digital, mechanical-action=?, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-    in 'code'@1 : I32 required (class=Digital, front-panel-uid=#103, block-diagram-uid=#104) ; default ?
-    in 'source'@2 : String required (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    in 'status'@0 : Boolean required with (class=Digital, mechanical-action=?, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'code'@1 : I32 required with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104) ; default ?
+    in 'source'@2 : String required with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram:
     function 'Bundle By Name'#112:
       out 'output cluster' : Error
-      in 'input cluster' : Error (constant=#122) = Error()
+      in 'input cluster' : Error with (constant=#122) = Error()
       in 'status'@2 : Boolean = front-panel::'status'
       in 'code'@3 : I32 = front-panel::'code'
       in 'source'@4 : String = front-panel::'source'
     front-panel::'error out' = 'Bundle By Name'#112::'output cluster'""",
         "terse": r"""vi 'Err.vi':
   front-panel:
-    in 'status'@0 : Boolean required (mechanical-action=?) ; default ?
+    in 'status'@0 : Boolean required with (mechanical-action=?) ; default ?
     in 'code'@1 : I32 required ; default ?
     in 'source'@2 : String required ; default ?
     out 'error out'@3 : Error
@@ -64,12 +64,12 @@ Bundle By Name""",
         "lvnet": r"""vi 'Err.vi':
   front-panel:
     pattern 4800
-    in 'file'@0 : ByteStreamFileRefnum required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101)
-    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-    out 'path'@2 : Path (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    in 'file'@0 : ByteStreamFileRefnum required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101)
+    in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'path'@2 : Path with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram:
-    function 'Close File'#120 (primitive-id=8052):
+    function 'Close File'#120 with (primitive-id=8052):
       out 'error out' : Error
       out 'path'@3 : Path
       in 'error in' : Error = front-panel::'error in'
@@ -113,12 +113,12 @@ Close File [prim 8052]""",
         "lvnet": r"""vi 'Err.vi':
   front-panel:
     pattern 4800
-    in 'file'@0 : ByteStreamFileRefnum required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101)
-    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-    out 'size'@2 : I64 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    in 'file'@0 : ByteStreamFileRefnum required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101)
+    in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'size'@2 : I64 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram:
-    function 'Get File Size'#122 (primitive-id=8063):
+    function 'Get File Size'#122 with (primitive-id=8063):
       out 'error out' : Error
       out 'size (in bytes)'@2 : I64
       out 'refnum out' : ByteStreamFileRefnum
@@ -163,23 +163,23 @@ Get File Size [prim 8063]""",
     "clear_errors": {
         "lvnet": r"""vi 'Err.vi':
   uses:
-    subvi 'Clear Errors.vi' (path="<vilib>/Utility/error.llb/Clear Errors.vi", missing=True)
-    subvi 'Step A.vi' (path="./Step A.vi")
-      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
-    subvi 'Step B.vi' (path="./Step B.vi")
-      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    subvi 'Clear Errors.vi' with (path="<vilib>/Utility/error.llb/Clear Errors.vi", missing=True)
+    subvi 'Step A.vi' with (path="./Step A.vi")
+      in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    subvi 'Step B.vi' with (path="./Step B.vi")
+      in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   front-panel:
     pattern 4800
-    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram:
     subvi 'Step A.vi'#120:
       in 'x' : I32 = front-panel::'x'
@@ -200,9 +200,9 @@ Get File Size [prim 8063]""",
     front-panel::'error out' = 'Step B.vi'#129::'error out'""",
         "terse": r"""vi 'Err.vi':
   uses:
-    subvi 'Clear Errors.vi' (path="<vilib>/Utility/error.llb/Clear Errors.vi")
-    subvi 'Step A.vi' (path="./Step A.vi")
-    subvi 'Step B.vi' (path="./Step B.vi")
+    subvi 'Clear Errors.vi' with (path="<vilib>/Utility/error.llb/Clear Errors.vi")
+    subvi 'Step A.vi' with (path="./Step A.vi")
+    subvi 'Step B.vi' with (path="./Step B.vi")
   front-panel:
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
@@ -255,23 +255,23 @@ Step B.vi(x, error in) -> r, error out""",
     "clear_errors_code": {
         "lvnet": r"""vi 'Err.vi':
   uses:
-    subvi 'Clear Errors.vi' (path="<vilib>/Utility/error.llb/Clear Errors.vi", missing=True)
-    subvi 'Step A.vi' (path="./Step A.vi")
-      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
-    subvi 'Step B.vi' (path="./Step B.vi")
-      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    subvi 'Clear Errors.vi' with (path="<vilib>/Utility/error.llb/Clear Errors.vi", missing=True)
+    subvi 'Step A.vi' with (path="./Step A.vi")
+      in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    subvi 'Step B.vi' with (path="./Step B.vi")
+      in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   front-panel:
     pattern 4800
-    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram:
     subvi 'Step A.vi'#120:
       in 'x' : I32 = front-panel::'x'
@@ -282,7 +282,7 @@ Step B.vi(x, error in) -> r, error out""",
       out 'error out' : Error
       out 'specific error cleared?'@3 : Boolean
       in 'error in (no error)' : Error = 'Step A.vi'#120::'error out'
-      in 'specific error code to clear (0: all)'@7 : I32 (constant=#143) = 7
+      in 'specific error code to clear (0: all)'@7 : I32 with (constant=#143) = 7
     subvi 'Step B.vi'#129:
       in 'x' : I32 = front-panel::'x'
       in 'error in' : Error = 'Clear Errors.vi'#138::'error out'
@@ -292,9 +292,9 @@ Step B.vi(x, error in) -> r, error out""",
     front-panel::'error out' = 'Step B.vi'#129::'error out'""",
         "terse": r"""vi 'Err.vi':
   uses:
-    subvi 'Clear Errors.vi' (path="<vilib>/Utility/error.llb/Clear Errors.vi")
-    subvi 'Step A.vi' (path="./Step A.vi")
-    subvi 'Step B.vi' (path="./Step B.vi")
+    subvi 'Clear Errors.vi' with (path="<vilib>/Utility/error.llb/Clear Errors.vi")
+    subvi 'Step A.vi' with (path="./Step A.vi")
+    subvi 'Step B.vi' with (path="./Step B.vi")
   front-panel:
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
@@ -350,17 +350,17 @@ Step B.vi(x, error in) -> r, error out""",
     "error_case_codes": {
         "lvnet": r"""vi 'Err.vi':
   uses:
-    subvi 'Step A.vi' (path="./Step A.vi")
-      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    subvi 'Step A.vi' with (path="./Step A.vi")
+      in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   front-panel:
     pattern 4800
-    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram:
     subvi 'Step A.vi'#120:
       in 'x' : I32 = front-panel::'x'
@@ -371,16 +371,16 @@ Step B.vi(x, error in) -> r, error out""",
       in selector : Error = 'Step A.vi'#120::'error out'
       tunnel out0 : I32
       case no-error:
-        case-structure#121::out0 (constant=#138) = 1
+        case-structure#121::out0 with (constant=#138) = 1
       case 7:
-        case-structure#121::out0 (constant=#140) = 100
+        case-structure#121::out0 with (constant=#140) = 100
       case default:
-        case-structure#121::out0 (constant=#142) = 200
+        case-structure#121::out0 with (constant=#142) = 200
     front-panel::'result' = case-structure#121::out0
     front-panel::'error out' = 'Step A.vi'#120::'error out'""",
         "terse": r"""vi 'Err.vi':
   uses:
-    subvi 'Step A.vi' (path="./Step A.vi")
+    subvi 'Step A.vi' with (path="./Step A.vi")
   front-panel:
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
@@ -439,22 +439,22 @@ Case Structure (3 frames)
         "lvnet": r"""vi 'Err.vi':
   front-panel:
     pattern 4800
-    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram:
     case-structure#112:
       in selector : Error = front-panel::'error in'
       tunnel in0 : I32 = front-panel::'x'
       tunnel out0 : I32
       case no-error:
-        function 'Increment'#133 (primitive-id=1057):
+        function 'Increment'#133 with (primitive-id=1057):
           out 'x+1' : I32
           in 'x' : I32 = case-structure#112::in0
         case-structure#112::out0 = 'Increment'#133::'x+1'
       case default:
-        case-structure#112::out0 (constant=#139) = 100
+        case-structure#112::out0 with (constant=#139) = 100
     front-panel::'result' = case-structure#112::out0
     front-panel::'error out' = front-panel::'error in'""",
         "terse": r"""vi 'Err.vi':
@@ -506,11 +506,11 @@ Case Structure (2 frames)
     "error_cluster_from_error_code": {
         "lvnet": r"""vi 'Err.vi':
   uses:
-    subvi 'Error Cluster From Error Code.vi' (path="<vilib>/Utility/error.llb/Error Cluster From Error Code.vi", missing=True)
+    subvi 'Error Cluster From Error Code.vi' with (path="<vilib>/Utility/error.llb/Error Cluster From Error Code.vi", missing=True)
   front-panel:
     pattern 4800
-    in 'code'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-    out 'error out'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    in 'code'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    out 'error out'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
   block-diagram:
     subvi 'Error Cluster From Error Code.vi'#118:
       out 'error out' : Error
@@ -522,7 +522,7 @@ Case Structure (2 frames)
     front-panel::'error out' = 'Error Cluster From Error Code.vi'#118::'error out'""",
         "terse": r"""vi 'Err.vi':
   uses:
-    subvi 'Error Cluster From Error Code.vi' (path="<vilib>/Utility/error.llb/Error Cluster From Error Code.vi")
+    subvi 'Error Cluster From Error Code.vi' with (path="<vilib>/Utility/error.llb/Error Cluster From Error Code.vi")
   front-panel:
     in 'code'@0 : I32 required ; default ?
     out 'error out'@1 : Error
@@ -558,15 +558,15 @@ Error Cluster From Error Code.vi""",
     "error_cluster_from_warning_code": {
         "lvnet": r"""vi 'Err.vi':
   uses:
-    subvi 'Error Cluster From Error Code.vi' (path="<vilib>/Utility/error.llb/Error Cluster From Error Code.vi", missing=True)
+    subvi 'Error Cluster From Error Code.vi' with (path="<vilib>/Utility/error.llb/Error Cluster From Error Code.vi", missing=True)
   front-panel:
     pattern 4800
-    in 'code'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-    out 'error out'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    in 'code'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    out 'error out'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
   block-diagram:
     subvi 'Error Cluster From Error Code.vi'#118:
       out 'error out' : Error
-      in 'is warning? (False)'@4 : Boolean (constant=#120) = True
+      in 'is warning? (False)'@4 : Boolean with (constant=#120) = True
       in 'show call chain? (False)' : Boolean unwired
       in 'error in (no error)' : Error unwired
       in 'error message ("")'@8 : String unwired
@@ -574,7 +574,7 @@ Error Cluster From Error Code.vi""",
     front-panel::'error out' = 'Error Cluster From Error Code.vi'#118::'error out'""",
         "terse": r"""vi 'Err.vi':
   uses:
-    subvi 'Error Cluster From Error Code.vi' (path="<vilib>/Utility/error.llb/Error Cluster From Error Code.vi")
+    subvi 'Error Cluster From Error Code.vi' with (path="<vilib>/Utility/error.llb/Error Cluster From Error Code.vi")
   front-panel:
     in 'code'@0 : I32 required ; default ?
     out 'error out'@1 : Error
@@ -614,9 +614,9 @@ Error Cluster From Error Code.vi""",
         "lvnet": r"""vi 'Err.vi':
   front-panel:
     pattern 4800
-    out 'error out'@0 : Error (class=Digital, front-panel-uid=#100, block-diagram-uid=#101)
+    out 'error out'@0 : Error with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101)
   block-diagram:
-    front-panel::'error out' (constant=#103) = Error('status'=True, 'code'=5)""",
+    front-panel::'error out' with (constant=#103) = Error('status'=True, 'code'=5)""",
         "terse": r"""vi 'Err.vi':
   front-panel:
     out 'error out'@0 : Error
@@ -645,9 +645,9 @@ Error Cluster From Error Code.vi""",
         "lvnet": r"""vi 'Err.vi':
   front-panel:
     pattern 4800
-    out 'error out'@0 : Error (class=Digital, front-panel-uid=#100, block-diagram-uid=#101)
+    out 'error out'@0 : Error with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101)
   block-diagram:
-    front-panel::'error out' (constant=#103) = Error()""",
+    front-panel::'error out' with (constant=#103) = Error()""",
         "terse": r"""vi 'Err.vi':
   front-panel:
     out 'error out'@0 : Error
@@ -676,9 +676,9 @@ Error Cluster From Error Code.vi""",
         "lvnet": r"""vi 'Err.vi':
   front-panel:
     pattern 4800
-    out 'error out'@0 : Error (class=Digital, front-panel-uid=#100, block-diagram-uid=#101)
+    out 'error out'@0 : Error with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101)
   block-diagram:
-    front-panel::'error out' (constant=#103) = Error('code'=5)""",
+    front-panel::'error out' with (constant=#103) = Error('code'=5)""",
         "terse": r"""vi 'Err.vi':
   front-panel:
     out 'error out'@0 : Error
@@ -706,18 +706,18 @@ Error Cluster From Error Code.vi""",
     "error_local_variable": {
         "lvnet": r"""vi 'Err.vi':
   uses:
-    subvi 'Step A.vi' (path="./Step A.vi")
-      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    subvi 'Step A.vi' with (path="./Step A.vi")
+      in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   front-panel:
     pattern 4800
-    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
-    out 'saved' : Error (class=Digital, front-panel-uid=#112, block-diagram-uid=#113)
+    in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    out 'saved' : Error with (class=Digital, front-panel-uid=#112, block-diagram-uid=#113)
   block-diagram:
     local-variable#115 : front-panel::'saved':
       in 'saved' : Error = front-panel::'error in'
@@ -732,7 +732,7 @@ Error Cluster From Error Code.vi""",
     front-panel::'error out' = 'Step A.vi'#129::'error out'""",
         "terse": r"""vi 'Err.vi':
   uses:
-    subvi 'Step A.vi' (path="./Step A.vi")
+    subvi 'Step A.vi' with (path="./Step A.vi")
   front-panel:
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
@@ -780,24 +780,24 @@ Step A.vi(x, error in) -> r, error out""",
     "error_loop_tunnel": {
         "lvnet": r"""vi 'Err.vi':
   uses:
-    subvi 'Step A.vi' (path="./Step A.vi")
-      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    subvi 'Step A.vi' with (path="./Step A.vi")
+      in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   front-panel:
     pattern 4800
-    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram:
     for-loop#112:
-      in N : I32 (constant=#124) = 1
+      in N : I32 with (constant=#124) = 1
       tunnel in0 : Error = front-panel::'error in'
       tunnel out0 : Error
       subvi 'Step A.vi'#134:
-        in 'x' : I32 (constant=#135) = 1
+        in 'x' : I32 with (constant=#135) = 1
         in 'error in' : Error = for-loop#112::in0
         out 'r' : I32
         out 'error out' : Error
@@ -806,7 +806,7 @@ Step A.vi(x, error in) -> r, error out""",
     front-panel::'error out' = for-loop#112::out0""",
         "terse": r"""vi 'Err.vi':
   uses:
-    subvi 'Step A.vi' (path="./Step A.vi")
+    subvi 'Step A.vi' with (path="./Step A.vi")
   front-panel:
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
@@ -862,23 +862,23 @@ For Loop
     "error_shift_register": {
         "lvnet": r"""vi 'Err.vi':
   uses:
-    subvi 'Step A.vi' (path="./Step A.vi")
-      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    subvi 'Step A.vi' with (path="./Step A.vi")
+      in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   front-panel:
     pattern 4800
-    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram:
     for-loop#112:
-      in N : I32 (constant=#124) = 3
-      shift-register shift0 : Error (depth=1) = front-panel::'error in'
+      in N : I32 with (constant=#124) = 3
+      shift-register shift0 : Error = front-panel::'error in'
       subvi 'Step A.vi'#134:
-        in 'x' : I32 (constant=#135) = 1
+        in 'x' : I32 with (constant=#135) = 1
         in 'error in' : Error = for-loop#112::shift0
         out 'r' : I32
         out 'error out' : Error
@@ -887,7 +887,7 @@ For Loop
     front-panel::'error out' = for-loop#112::shift0-out""",
         "terse": r"""vi 'Err.vi':
   uses:
-    subvi 'Step A.vi' (path="./Step A.vi")
+    subvi 'Step A.vi' with (path="./Step A.vi")
   front-panel:
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
@@ -896,7 +896,7 @@ For Loop
   block-diagram:
     for-loop#112:
       in N : I32 = 3
-      shift-register shift0 : Error (depth=1) = front-panel::'error in'
+      shift-register shift0 : Error = front-panel::'error in'
       subvi 'Step A.vi'#134:
         in 'x' : I32 = 1
         in 'error in' : Error = for-loop#112::shift0
@@ -942,24 +942,24 @@ For Loop
     "forked_error": {
         "lvnet": r"""vi 'Err.vi':
   uses:
-    subvi 'Step A.vi' (path="./Step A.vi")
-      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
-    subvi 'Step B.vi' (path="./Step B.vi")
-      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    subvi 'Step A.vi' with (path="./Step A.vi")
+      in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    subvi 'Step B.vi' with (path="./Step B.vi")
+      in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   front-panel:
     pattern 4800
-    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-    out 'result a'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-    out 'result b'@4 : I32 (class=Digital, front-panel-uid=#112, block-diagram-uid=#113) ; default ?
-    out 'error out a'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
-    out 'error out b'@5 : Error (class=Digital, front-panel-uid=#115, block-diagram-uid=#116)
+    in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result a'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'result b'@4 : I32 with (class=Digital, front-panel-uid=#112, block-diagram-uid=#113) ; default ?
+    out 'error out a'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    out 'error out b'@5 : Error with (class=Digital, front-panel-uid=#115, block-diagram-uid=#116)
   block-diagram:
     subvi 'Step A.vi'#126:
       in 'x' : I32 = front-panel::'x'
@@ -977,8 +977,8 @@ For Loop
     front-panel::'error out b' = 'Step B.vi'#135::'error out'""",
         "terse": r"""vi 'Err.vi':
   uses:
-    subvi 'Step A.vi' (path="./Step A.vi")
-    subvi 'Step B.vi' (path="./Step B.vi")
+    subvi 'Step A.vi' with (path="./Step A.vi")
+    subvi 'Step B.vi' with (path="./Step B.vi")
   front-panel:
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
@@ -1030,23 +1030,23 @@ Step B.vi(x, error in) -> r, error out""",
     "loop_stops_on_error": {
         "lvnet": r"""vi 'Err.vi':
   uses:
-    subvi 'Step A.vi' (path="./Step A.vi")
-      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    subvi 'Step A.vi' with (path="./Step A.vi")
+      in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   front-panel:
     pattern 4800
-    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram:
-    while-loop#112 (stop=if-true):
+    while-loop#112 with (stop=if-true):
       in condition : Error
       tunnel out0 : Error
       subvi 'Step A.vi'#128:
-        in 'x' : I32 (constant=#129) = 1
+        in 'x' : I32 with (constant=#129) = 1
         in 'error in' : Error unwired
         out 'r' : I32
         out 'error out' : Error
@@ -1056,14 +1056,14 @@ Step B.vi(x, error in) -> r, error out""",
     front-panel::'error out' = while-loop#112::out0""",
         "terse": r"""vi 'Err.vi':
   uses:
-    subvi 'Step A.vi' (path="./Step A.vi")
+    subvi 'Step A.vi' with (path="./Step A.vi")
   front-panel:
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
     out 'result'@2 : I32 ; default ?
     out 'error out'@3 : Error
   block-diagram:
-    while-loop#112 (stop=if-true):
+    while-loop#112 with (stop=if-true):
       in condition : Error
       tunnel out0 : Error
       subvi 'Step A.vi'#128:
@@ -1107,27 +1107,27 @@ While Loop
     "merge_errors": {
         "lvnet": r"""vi 'Err.vi':
   uses:
-    subvi 'Step A.vi' (path="./Step A.vi")
-      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
-    subvi 'Step B.vi' (path="./Step B.vi")
-      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
-    subvi 'Step C.vi' (path="./Step C.vi")
-      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    subvi 'Step A.vi' with (path="./Step A.vi")
+      in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    subvi 'Step B.vi' with (path="./Step B.vi")
+      in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    subvi 'Step C.vi' with (path="./Step C.vi")
+      in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   front-panel:
     pattern 4800
-    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram:
     subvi 'Step A.vi'#120:
       in 'x' : I32 = front-panel::'x'
@@ -1139,7 +1139,7 @@ While Loop
       in 'error in' : Error = front-panel::'error in'
       out 'r' : I32
       out 'error out' : Error
-    function 'Merge Errors'#139 (primitive-id=2147):
+    function 'Merge Errors'#139 with (primitive-id=2147):
       out 'error out' : Error
       in 'error in'@1 : Error = 'Step A.vi'#120::'error out'
       in 'error in'@2 : Error = 'Step B.vi'#129::'error out'
@@ -1152,9 +1152,9 @@ While Loop
     front-panel::'error out' = 'Step C.vi'#138::'error out'""",
         "terse": r"""vi 'Err.vi':
   uses:
-    subvi 'Step A.vi' (path="./Step A.vi")
-    subvi 'Step B.vi' (path="./Step B.vi")
-    subvi 'Step C.vi' (path="./Step C.vi")
+    subvi 'Step A.vi' with (path="./Step A.vi")
+    subvi 'Step B.vi' with (path="./Step B.vi")
+    subvi 'Step C.vi' with (path="./Step C.vi")
   front-panel:
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
@@ -1213,12 +1213,12 @@ Step C.vi(x, error in) -> r, error out""",
         "lvnet": r"""vi 'Err.vi':
   front-panel:
     pattern 4800
-    in 'path'@0 : Path required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-    out 'refnum'@2 : ByteStreamFileRefnum (class=Digital, front-panel-uid=#106, block-diagram-uid=#107)
-    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    in 'path'@0 : Path required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'refnum'@2 : ByteStreamFileRefnum with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107)
+    out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram:
-    function 'Open/Create/Replace File'#122 (primitive-id=8050):
+    function 'Open/Create/Replace File'#122 with (primitive-id=8050):
       out 'error out' : Error
       out 'cancelled' : Boolean
       out 'refnum out'@3 : ByteStreamFileRefnum
@@ -1263,13 +1263,13 @@ Open/Create/Replace File [prim 8050]""",
     "simple_error_handler": {
         "lvnet": r"""vi 'Err.vi':
   uses:
-    subvi 'Simple Error Handler.vi' (path="<vilib>/Utility/error.llb/Simple Error Handler.vi", missing=True)
+    subvi 'Simple Error Handler.vi' with (path="<vilib>/Utility/error.llb/Simple Error Handler.vi", missing=True)
   front-panel:
     pattern 4800
-    in 'error in'@0 : Error (class=Digital, front-panel-uid=#100, block-diagram-uid=#101)
-    out 'failed'@1 : Boolean (class=Digital, mechanical-action=?, front-panel-uid=#103, block-diagram-uid=#104) ; default ?
-    out 'code'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    in 'error in'@0 : Error with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101)
+    out 'failed'@1 : Boolean with (class=Digital, mechanical-action=?, front-panel-uid=#103, block-diagram-uid=#104) ; default ?
+    out 'code'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram:
     subvi 'Simple Error Handler.vi'#130:
       out 'error?' : Boolean
@@ -1286,10 +1286,10 @@ Open/Create/Replace File [prim 8050]""",
     front-panel::'error out' = 'Simple Error Handler.vi'#130::'error out'""",
         "terse": r"""vi 'Err.vi':
   uses:
-    subvi 'Simple Error Handler.vi' (path="<vilib>/Utility/error.llb/Simple Error Handler.vi")
+    subvi 'Simple Error Handler.vi' with (path="<vilib>/Utility/error.llb/Simple Error Handler.vi")
   front-panel:
     in 'error in'@0 : Error
-    out 'failed'@1 : Boolean (mechanical-action=?) ; default ?
+    out 'failed'@1 : Boolean with (mechanical-action=?) ; default ?
     out 'code'@2 : I32 ; default ?
     out 'error out'@3 : Error
   block-diagram:
@@ -1332,8 +1332,8 @@ Simple Error Handler.vi""",
         "lvnet": r"""vi 'Err.vi':
   front-panel:
     pattern 4800
-    in 'error in'@0 : Error (class=Digital, front-panel-uid=#100, block-diagram-uid=#101)
-    out 'result'@1 : I32 (class=Digital, front-panel-uid=#103, block-diagram-uid=#104) ; default ?
+    in 'error in'@0 : Error with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101)
+    out 'result'@1 : I32 with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104) ; default ?
   block-diagram:
     function 'Unbundle By Name'#106:
       in 'input cluster' : Error = front-panel::'error in'
@@ -1342,9 +1342,9 @@ Simple Error Handler.vi""",
       in selector : Boolean = 'Unbundle By Name'#106::'status'@1
       tunnel out0 : I32
       case False:
-        case-structure#111::out0 (constant=#124) = 1
+        case-structure#111::out0 with (constant=#124) = 1
       case True:
-        case-structure#111::out0 (constant=#126) = 100
+        case-structure#111::out0 with (constant=#126) = 100
     front-panel::'result' = case-structure#111::out0""",
         "terse": r"""vi 'Err.vi':
   front-panel:
@@ -1390,17 +1390,17 @@ Case Structure (2 frames)
     "subvi_call": {
         "lvnet": r"""vi 'Err.vi':
   uses:
-    subvi 'Step A.vi' (path="./Step A.vi")
-      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    subvi 'Step A.vi' with (path="./Step A.vi")
+      in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   front-panel:
     pattern 4800
-    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram:
     subvi 'Step A.vi'#120:
       in 'x' : I32 = front-panel::'x'
@@ -1411,7 +1411,7 @@ Case Structure (2 frames)
     front-panel::'error out' = 'Step A.vi'#120::'error out'""",
         "terse": r"""vi 'Err.vi':
   uses:
-    subvi 'Step A.vi' (path="./Step A.vi")
+    subvi 'Step A.vi' with (path="./Step A.vi")
   front-panel:
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
@@ -1450,22 +1450,22 @@ Step A.vi(x, error in) -> r, error out""",
     "subvi_chain": {
         "lvnet": r"""vi 'Err.vi':
   uses:
-    subvi 'Step A.vi' (path="./Step A.vi")
-      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
-    subvi 'Step B.vi' (path="./Step B.vi")
-      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    subvi 'Step A.vi' with (path="./Step A.vi")
+      in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    subvi 'Step B.vi' with (path="./Step B.vi")
+      in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   front-panel:
     pattern 4800
-    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram:
     subvi 'Step A.vi'#120:
       in 'x' : I32 = front-panel::'x'
@@ -1481,8 +1481,8 @@ Step A.vi(x, error in) -> r, error out""",
     front-panel::'error out' = 'Step B.vi'#129::'error out'""",
         "terse": r"""vi 'Err.vi':
   uses:
-    subvi 'Step A.vi' (path="./Step A.vi")
-    subvi 'Step B.vi' (path="./Step B.vi")
+    subvi 'Step A.vi' with (path="./Step A.vi")
+    subvi 'Step B.vi' with (path="./Step B.vi")
   front-panel:
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
@@ -1529,9 +1529,9 @@ Step B.vi(x, error in) -> r, error out""",
         "lvnet": r"""vi 'Err.vi':
   front-panel:
     pattern 4800
-    in 'error in'@0 : Error (class=Digital, front-panel-uid=#100, block-diagram-uid=#101)
-    out 'failed'@1 : Boolean (class=Digital, mechanical-action=?, front-panel-uid=#103, block-diagram-uid=#104) ; default ?
-    out 'code'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    in 'error in'@0 : Error with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101)
+    out 'failed'@1 : Boolean with (class=Digital, mechanical-action=?, front-panel-uid=#103, block-diagram-uid=#104) ; default ?
+    out 'code'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
   block-diagram:
     function 'Unbundle By Name'#109:
       in 'input cluster' : Error = front-panel::'error in'
@@ -1542,7 +1542,7 @@ Step B.vi(x, error in) -> r, error out""",
         "terse": r"""vi 'Err.vi':
   front-panel:
     in 'error in'@0 : Error
-    out 'failed'@1 : Boolean (mechanical-action=?) ; default ?
+    out 'failed'@1 : Boolean with (mechanical-action=?) ; default ?
     out 'code'@2 : I32 ; default ?
   block-diagram:
     function 'Unbundle By Name'#109:
@@ -1572,22 +1572,22 @@ Unbundle By Name""",
     "unwired_error_in": {
         "lvnet": r"""vi 'Err.vi':
   uses:
-    subvi 'Step A.vi' (path="./Step A.vi")
-      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
-    subvi 'Step B.vi' (path="./Step B.vi")
-      in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-      in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-      out 'r'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-      out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    subvi 'Step A.vi' with (path="./Step A.vi")
+      in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    subvi 'Step B.vi' with (path="./Step B.vi")
+      in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+      in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+      out 'r'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+      out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   front-panel:
     pattern 4800
-    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram:
     subvi 'Step A.vi'#120:
       in 'x' : I32 = front-panel::'x'
@@ -1603,8 +1603,8 @@ Unbundle By Name""",
     front-panel::'error out' = 'Step B.vi'#129::'error out'""",
         "terse": r"""vi 'Err.vi':
   uses:
-    subvi 'Step A.vi' (path="./Step A.vi")
-    subvi 'Step B.vi' (path="./Step B.vi")
+    subvi 'Step A.vi' with (path="./Step A.vi")
+    subvi 'Step B.vi' with (path="./Step B.vi")
   front-panel:
     in 'x'@0 : I32 required ; default ?
     in 'error in'@1 : Error
@@ -1651,12 +1651,12 @@ Step B.vi(x, error in) -> r, error out""",
         "lvnet": r"""vi 'Err.vi':
   front-panel:
     pattern 4800
-    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-    in 'error in'@1 : Error required (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error required with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram:
-    function 'Increment'#116 (primitive-id=1057):
+    function 'Increment'#116 with (primitive-id=1057):
       out 'x+1' : I32
       in 'x' : I32 = front-panel::'x'
     front-panel::'result' = 'Increment'#116::'x+1'
@@ -1696,12 +1696,12 @@ Increment [prim 1057]""",
         "lvnet": r"""vi 'Err.vi':
   front-panel:
     pattern 4800
-    in 'x'@0 : I32 required (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
-    in 'error in'@1 : Error (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
-    out 'result'@2 : I32 (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
-    out 'error out'@3 : Error (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
+    in 'x'@0 : I32 required with (class=Digital, front-panel-uid=#100, block-diagram-uid=#101) ; default ?
+    in 'error in'@1 : Error with (class=Digital, front-panel-uid=#103, block-diagram-uid=#104)
+    out 'result'@2 : I32 with (class=Digital, front-panel-uid=#106, block-diagram-uid=#107) ; default ?
+    out 'error out'@3 : Error with (class=Digital, front-panel-uid=#109, block-diagram-uid=#110)
   block-diagram:
-    function 'Increment'#116 (primitive-id=1057):
+    function 'Increment'#116 with (primitive-id=1057):
       out 'x+1' : I32
       in 'x' : I32 = front-panel::'x'
     front-panel::'result' = 'Increment'#116::'x+1'

@@ -32,9 +32,9 @@ def test_a_constant_with_a_shown_label_has_a_line_of_its_own(
 ) -> None:
     project.add(_vi(label="Start", label_hidden=False, wires=1))
     views = project.views("Const.vi")
-    assert 'constant#103 : I32 (label="Start") = 7' in views.terse
+    assert 'constant#103 : I32 with (label="Start") = 7' in views.terse
     assert "front-panel::'out0' = constant#103::value" in views.terse
-    assert 'constant#103 : I32 (label="Start", label-visible=True) = 7' in views.lvnet
+    assert 'constant#103 : I32 with (label="Start", label-visible=True) = 7' in views.lvnet  # noqa: E501
     _round_trips(views.terse, False)
     _round_trips(views.lvnet, True)
 
@@ -47,7 +47,7 @@ def test_a_constant_with_a_hidden_label_and_one_wire_is_written_where_it_is_read
     assert "constant#" not in views.terse
     assert "front-panel::'out0' = 7" in views.terse
     assert (
-        "front-panel::'out0' (constant=#103, constant-label=\"Start\") = 7"
+        "front-panel::'out0' with (constant=#103, constant-label=\"Start\") = 7"
         in views.lvnet
     )
     _round_trips(views.terse, False)
@@ -75,7 +75,7 @@ def test_a_constant_without_a_label_and_one_wire_is_written_where_it_is_read(
     views = project.views("Const.vi")
     assert "constant#" not in views.terse
     assert "front-panel::'out0' = 7" in views.terse
-    assert "front-panel::'out0' (constant=#103) = 7" in views.lvnet
+    assert "front-panel::'out0' with (constant=#103) = 7" in views.lvnet
     _round_trips(views.terse, False)
     _round_trips(views.lvnet, True)
 
@@ -95,7 +95,7 @@ def test_constants_labelled_with_quotes_are_lines_of_their_own_and_round_trip() 
     for verbose in (False, True):
         name = "Merge Diff Images.vi"
         text = render_lvnet(module, display_name=name, verbose=verbose)
-        assert ('constant#612 : U8 (label="225\\" observed to represent green"') in text
+        assert ('constant#612 : U8 with (label="225\\" observed to represent green"') in text  # noqa: E501
         assert "tunnel in2 : U8 = constant#2291::value" in text
         rebuilt = reconstruct_module(parse_lvnet(text))
         assert render_lvnet(rebuilt, display_name=name, verbose=verbose) == text

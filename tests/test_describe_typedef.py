@@ -115,5 +115,5 @@ def test_the_cli_describes_a_control(monkeypatch, capsys):
     )
     assert cli.main() == 0
     assert capsys.readouterr().out.startswith(
-        "control-file 'Permissions Enum.ctl' (status="
+        "control-file 'Permissions Enum.ctl' with (status="
     )

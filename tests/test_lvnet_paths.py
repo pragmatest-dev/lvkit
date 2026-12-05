@@ -76,7 +76,7 @@ def test_a_path_constant_is_written_by_its_type(
     tmp_path: Path, name: str, saved: bytes, text: str
 ) -> None:
     views = _constant_views(tmp_path, saved)
-    expected = f"      in 'x' : Path (constant=#701) = {text}"
+    expected = f"      in 'x' : Path with (constant=#701) = {text}"
     assert views.diagram.splitlines()[2] == expected, name
     assert f"(unnamed): Path = {text}" in views.describe
     _round_trips(views)
@@ -101,7 +101,7 @@ def test_a_path_control_default_is_written_by_its_type(
         # is the type's empty value: no default is written. Not a Path is not.
         row = (
             "    in 'p'@0 : Path ? "
-            "(class=Path, front-panel-uid=#20, block-diagram-uid=#5020)\n"
+            "with (class=Path, front-panel-uid=#20, block-diagram-uid=#5020)\n"
         )
         assert row in views.lvnet, name
     else:
@@ -112,7 +112,7 @@ def test_a_path_control_default_is_written_by_its_type(
 def test_a_path_of_an_unknown_type_is_unreadable(tmp_path: Path) -> None:
     views = _constant_views(tmp_path, path_bytes(3, [b"x"]))
     line = views.diagram.splitlines()[2]
-    assert line.startswith("      in 'x' : Path (constant=#701) = ")
+    assert line.startswith("      in 'x' : Path with (constant=#701) = ")
     assert "unknown type 3" in line
 
 

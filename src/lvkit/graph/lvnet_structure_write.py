@@ -2,9 +2,10 @@
 on lines of its own block, each with its type, settings and the wire into it.
 
 ``in selector : Error = front-panel::'error in (no error)'``,
-``tunnel in0 : I32 (mode=indexing) = <source>``, ``tunnel out0 : I32``,
-``shift-register shift0 : Error (depth=2) = <source>``, ``in N : I32 (hidden=True)``,
-``out i : I32``, ``sequence-local local0 : I32 (frame=1)``, ``out get0 : I32``,
+``tunnel in0 : I32 with (mode=indexing) = <source>``, ``tunnel out0 : I32``,
+``shift-register shift0 : Error with (depth=2) = <source>``,
+``in N : I32 with (hidden=True)``,
+``out i : I32``, ``sequence-local local0 : I32 with (frame=1)``, ``out get0 : I32``,
 ``in put0 : I32``. Each function takes the one function that spells a source
 (``render_lvnet._render_lvnet_source`` bound to its handle map) and the one that
 spells an unwired terminal.
@@ -53,13 +54,13 @@ _MODE_SETTING = {
 
 def terminal_settings(terminal: ScopeTerminal) -> StructureTerminalSettings:
     """The settings a terminal's line writes; indexing disabled (a plain tunnel, Last
-    Value) is not written."""
+    Value) and a shift register's depth of 1 are not written."""
     return StructureTerminalSettings(
         hidden=terminal.hidden,
         mode=_MODE_SETTING.get(terminal.mode) if terminal.mode is not None else None,
         conditional=terminal.conditional,
         depth=terminal.depth
-        if terminal.net.kind is BorderKind.SHIFT_REGISTER
+        if terminal.net.kind is BorderKind.SHIFT_REGISTER and terminal.depth != 1
         else None,
         frame=terminal.frame,
     )
@@ -104,7 +105,8 @@ def _source_clause(
 def terminal_line(
     terminal: ScopeTerminal, render_source: SourceText, unwired_text: UnwiredText
 ) -> str:
-    """One Terminal line: ``<head> : <type>[ (<settings>)][ = <source> | unwired]``."""
+    """One Terminal line: ``<head> : <type>[ with (<settings>)]
+    [ = <source> | unwired]``."""
     line = (
         f"{terminal_head(terminal)}{_LVNET_TYPE_SEP}{type_text(terminal.declared.lv_type)}"
         f"{lvnet_settings_group(terminal_settings(terminal))}"

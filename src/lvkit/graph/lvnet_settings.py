@@ -22,6 +22,7 @@ from .lvnet_grammar import (
     _LVNET_DRIVER_OP,
     _LVNET_SETTING_ASSIGN,
     _LVNET_SETTING_ITEM_SEP,
+    _LVNET_SETTINGS_PREFIX,
     _LVNET_UNWIRED,
     LVNET_SETTINGS_BY_KEYWORD,
 )
@@ -139,16 +140,23 @@ def settings_items(settings: NodeSettings | None) -> list[tuple[str, str]]:
     ]
 
 
-def lvnet_settings_group(settings: NodeSettings | None) -> str:
-    """`` (a=x, b=y)`` for the settings that are not at their default, in field
-    order, or the empty string when there are none."""
-    items = [
-        f"{name}{_LVNET_SETTING_ASSIGN}{token}"
-        for name, token in settings_items(settings)
-    ]
+def settings_group_text(items: list[str]) -> str:
+    """`` with (a=x, b=y)`` for the ``name=value`` ``items``, or the empty string
+    when there are none."""
     if not items:
         return ""
-    return f" ({_LVNET_SETTING_ITEM_SEP.join(items)})"
+    return f"{_LVNET_SETTINGS_PREFIX}({_LVNET_SETTING_ITEM_SEP.join(items)})"
+
+
+def lvnet_settings_group(settings: NodeSettings | None) -> str:
+    """`` with (a=x, b=y)`` for the settings that are not at their default, in
+    field order, or the empty string when there are none."""
+    return settings_group_text(
+        [
+            f"{name}{_LVNET_SETTING_ASSIGN}{token}"
+            for name, token in settings_items(settings)
+        ]
+    )
 
 
 def settings_changes(
@@ -186,7 +194,7 @@ def settings_to_json(settings: NodeSettings | None) -> dict[str, Any]:
 
 def _trailing_group_start(text: str) -> int | None:
     """Index of the ``(`` that opens the parenthesised group ending ``text``
-    (outside quotes, balanced, and preceded by a space), or ``None``."""
+    (outside quotes, balanced, and preceded by `` with ``), or ``None``."""
     if not text.endswith(")"):
         return None
     depth = 0
@@ -206,18 +214,18 @@ def _trailing_group_start(text: str) -> int | None:
             elif ch == "(":
                 depth -= 1
                 if depth == 0:
-                    return i if i > 0 and text[i - 1] == " " else None
+                    return i if text[:i].endswith(_LVNET_SETTINGS_PREFIX) else None
         i -= 1
     return None
 
 
 def split_trailing_group(text: str) -> tuple[str, str] | None:
     """``text`` as ``(head, group text)`` when it ends in a parenthesised group
-    set off by a space, else ``None``. The group text excludes the parentheses."""
+    after `` with ``, else ``None``. The group text excludes the parentheses."""
     start = _trailing_group_start(text)
     if start is None:
         return None
-    return text[: start - 1], text[start + 1 : -1]
+    return text[: start - len(_LVNET_SETTINGS_PREFIX)], text[start + 1 : -1]
 
 
 def _group_items(group: str) -> list[tuple[str, str]] | None:
@@ -235,12 +243,12 @@ def _group_items(group: str) -> list[tuple[str, str]] | None:
     return items
 
 
-def _leading_group_end(text: str) -> int | None:
+def _leading_group_end(text: str, start: int) -> int | None:
     """Index of the ``)`` that closes the parenthesised group opening ``text`` at
-    index 1 (outside quotes, balanced), or ``None``."""
+    index ``start`` (outside quotes, balanced), or ``None``."""
     depth = 0
     quote = ""
-    for i in range(1, len(text)):
+    for i in range(start, len(text)):
         ch = text[i]
         if ch in "\"'" and (not quote or ch == quote):
             backslashes = 0
@@ -261,14 +269,15 @@ def _leading_group_end(text: str) -> int | None:
 def read_leading_settings(
     cls: type[_S], text: str, where: str
 ) -> tuple[_S | None, str]:
-    """``(settings, rest)`` of a text that opens `` (<settings>)`` (a space, then a
-    settings-shaped group), or ``(None, text)`` when it does not."""
-    if not text.startswith(" ("):
+    """``(settings, rest)`` of a text that opens `` with (<settings>)`` (a settings-
+    shaped group after `` with ``), or ``(None, text)`` when it does not."""
+    open_at = len(_LVNET_SETTINGS_PREFIX)
+    if not text.startswith(f"{_LVNET_SETTINGS_PREFIX}("):
         return None, text
-    end = _leading_group_end(text)
+    end = _leading_group_end(text, open_at)
     if end is None:
         return None, text
-    items = _group_items(text[2:end])
+    items = _group_items(text[open_at + 1 : end])
     if items is None:
         return None, text
     return read_settings(cls, items, where), text[end + 1 :]
@@ -434,30 +443,49 @@ def _inline_constant_group(text: str) -> tuple[str, str] | None:
     return split
 
 
+_INVERTED_ITEM = f"inverted{_LVNET_SETTING_ASSIGN}True"
+
+
 def with_inverted(source: str) -> str:
     """``source`` marked as wired through the "Not" bubble: ``inverted=True`` is
     the first setting of the group it ends in, or a group of its own."""
     found = _inline_constant_group(source)
     if found is None:
-        return f"{source} (inverted=True)"
+        return f"{source}{settings_group_text([_INVERTED_ITEM])}"
     head, group = found
-    return f"{head} (inverted=True, {group})"
+    return f"{head}{settings_group_text([_INVERTED_ITEM, group])}"
 
 
 def settings_after_value(line: str) -> str:
-    """A line written ``<left> (<settings>) = <source>`` with the settings of the
-    inline constant it holds, as ``<left> = <source> (<settings>)``, the form the
-    reader of a source takes; any other line as it is."""
+    """A line written ``<left> with (<settings>) = <source>`` with the settings of the
+    inline constant it holds, as ``<left> = <source> with (<settings>)``, the form the
+    reader of a source takes; the other settings of the group stay in front of the
+    `` = ``. Any other line as it is."""
     body = line
     at = find_top_level(body, _LVNET_DRIVER_OP, quotes="'\"")
     if at == -1:
         return line
-    found = _inline_constant_group(body[:at])
-    if found is None:
+    split = split_trailing_group(body[:at])
+    items = _group_items(split[1]) if split is not None else None
+    if split is None or items is None:
         return line
-    head, group = found
+    moved = [
+        f"{name}{_LVNET_SETTING_ASSIGN}{value}"
+        for name, value in items
+        if name in _INLINE_CONSTANT_SETTING_NAMES
+    ]
+    if not moved:
+        return line
+    kept = [
+        f"{name}{_LVNET_SETTING_ASSIGN}{value}"
+        for name, value in items
+        if name not in _INLINE_CONSTANT_SETTING_NAMES
+    ]
     value = body[at + len(_LVNET_DRIVER_OP) :]
-    return f"{head}{_LVNET_DRIVER_OP}{value} ({group})"
+    return (
+        f"{split[0]}{settings_group_text(kept)}{_LVNET_DRIVER_OP}{value}"
+        f"{settings_group_text(moved)}"
+    )
 
 
 def settings_before_operator(line: str) -> str:
@@ -472,10 +500,11 @@ def settings_before_operator(line: str) -> str:
     if found is None:
         return line
     value, group = found
-    own = _inline_constant_group(body[:at])
-    if own is not None:
-        return f"{own[0]} ({own[1]}, {group}){_LVNET_DRIVER_OP}{value}"
-    return f"{body[:at]} ({group}){_LVNET_DRIVER_OP}{value}"
+    own = split_trailing_group(body[:at])
+    if own is not None and _group_items(own[1]) is not None:
+        merged = settings_group_text([own[1], group])
+        return f"{own[0]}{merged}{_LVNET_DRIVER_OP}{value}"
+    return f"{body[:at]}{settings_group_text([group])}{_LVNET_DRIVER_OP}{value}"
 
 
 def validate_if_quoted(value: str, line_no: int) -> None:

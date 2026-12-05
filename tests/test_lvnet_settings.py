@@ -90,84 +90,84 @@ _STRING = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="String")
 # ---------------------------------------------------------------------------
 
 _SETTING_CASES: list[tuple[str, NodeSettings, str]] = [
-    ("function", FunctionSettings(mode=CompoundMode.ADD), " (mode=add)"),
-    ("function", FunctionSettings(mode=CompoundMode.MULTIPLY), " (mode=multiply)"),
-    ("function", FunctionSettings(mode=CompoundMode.AND), " (mode=and)"),
-    ("function", FunctionSettings(mode=CompoundMode.OR), " (mode=or)"),
-    ("function", FunctionSettings(mode=CompoundMode.XOR), " (mode=xor)"),
-    ("function", FunctionSettings(mode=CompoundMode.UNREAD), " (mode=?)"),
+    ("function", FunctionSettings(mode=CompoundMode.ADD), " with (mode=add)"),
+    ("function", FunctionSettings(mode=CompoundMode.MULTIPLY), " with (mode=multiply)"),
+    ("function", FunctionSettings(mode=CompoundMode.AND), " with (mode=and)"),
+    ("function", FunctionSettings(mode=CompoundMode.OR), " with (mode=or)"),
+    ("function", FunctionSettings(mode=CompoundMode.XOR), " with (mode=xor)"),
+    ("function", FunctionSettings(mode=CompoundMode.UNREAD), " with (mode=?)"),
     (
         "while-loop",
         WhileLoopSettings(stop=LoopCondition.STOP_IF_TRUE),
-        " (stop=if-true)",
+        " with (stop=if-true)",
     ),
     (
         "while-loop",
         WhileLoopSettings(stop=LoopCondition.CONTINUE_IF_TRUE),
-        " (stop=if-false)",
+        " with (stop=if-false)",
     ),
     ("for-loop", ForLoopSettings(), ""),
-    ("for-loop", ForLoopSettings(stop=LoopCondition.STOP_IF_TRUE), " (stop=if-true)"),
-    ("for-loop", ForLoopSettings(parallel=True), " (parallel=True)"),
+    ("for-loop", ForLoopSettings(stop=LoopCondition.STOP_IF_TRUE), " with (stop=if-true)"),  # noqa: E501
+    ("for-loop", ForLoopSettings(parallel=True), " with (parallel=True)"),
     (
         "for-loop",
         ForLoopSettings(parallel_instances=4),
-        " (parallel-instances=4)",
+        " with (parallel-instances=4)",
     ),
     (
         "for-loop",
         ForLoopSettings(
             stop=LoopCondition.CONTINUE_IF_TRUE, parallel=True, parallel_instances=4
         ),
-        " (stop=if-false, parallel=True, parallel-instances=4)",
+        " with (stop=if-false, parallel=True, parallel-instances=4)",
     ),
     ("case-structure", CaseSettings(), ""),
     (
         "case-structure",
         CaseSettings(case_insensitive=True),
-        " (case-insensitive=True)",
+        " with (case-insensitive=True)",
     ),
-    ("feedback-node", FeedbackSettings(delay=1), " (delay=1)"),
-    ("feedback-node", FeedbackSettings(delay=3), " (delay=3)"),
-    ("feedback-node", FeedbackSettings(delay=None), " (delay=?)"),
+    ("feedback-node", FeedbackSettings(delay=1), " with (delay=1)"),
+    ("feedback-node", FeedbackSettings(delay=3), " with (delay=3)"),
+    ("feedback-node", FeedbackSettings(delay=None), " with (delay=?)"),
     (
         "feedback-node",
         FeedbackSettings(delay=1, initializer_on=HandleText("for-loop#7")),
-        " (delay=1, initializer-on=for-loop#7)",
+        " with (delay=1, initializer-on=for-loop#7)",
     ),
     ("shift-register", StructureTerminalSettings(), ""),
-    ("shift-register", StructureTerminalSettings(depth=2), " (depth=2)"),
+    ("shift-register", StructureTerminalSettings(depth=2), " with (depth=2)"),
     (
         "tunnel",
         StructureTerminalSettings(mode=TunnelModeSetting.INDEXING),
-        " (mode=indexing)",
+        " with (mode=indexing)",
     ),
     (
         "tunnel",
         StructureTerminalSettings(
             mode=TunnelModeSetting.CONCATENATING, conditional=True
         ),
-        " (mode=concatenating, conditional=True)",
+        " with (mode=concatenating, conditional=True)",
     ),
-    ("in", StructureTerminalSettings(hidden=True), " (hidden=True)"),
+    ("in", StructureTerminalSettings(hidden=True), " with (hidden=True)"),
     ("out", StructureTerminalSettings(), ""),
     ("sequence-local", StructureTerminalSettings(), ""),
-    ("sequence-local", StructureTerminalSettings(frame=2), " (frame=2)"),
+    ("sequence-local", StructureTerminalSettings(frame=2), " with (frame=2)"),
     ("subdiagram", SubdiagramSettings(), ""),
-    ("subdiagram", SubdiagramSettings(active=True), " (active=True)"),
+    ("subdiagram", SubdiagramSettings(active=True), " with (active=True)"),
     ("shared-variable", SharedVariableSettings(), ""),
     (
         "shared-variable",
         SharedVariableSettings(path="\\\\host\\SV Sample\\Value"),
-        ' (path="\\\\\\\\host\\\\SV Sample\\\\Value")',
+        ' with (path="\\\\\\\\host\\\\SV Sample\\\\Value")',
     ),
     ("subvi", SubviSettings(), ""),
     (
         "subvi",
         SubviSettings(polymorphic=NameText("Data Changed.vi")),
-        " (polymorphic='Data Changed.vi')",
+        " with (polymorphic='Data Changed.vi')",
     ),
-    ("function", FunctionSettings(primitive_id=1057), " (primitive-id=1057)"),
+    ("function", FunctionSettings(primitive_id=1057), " with (primitive-id=1057)"),
     (
         "property-node",
         PropertyNodeSettings(
@@ -178,7 +178,7 @@ _SETTING_CASES: list[tuple[str, NodeSettings, str]] = [
             caption="Stop",
             object_method_id="0045",
         ),
-        " (class-name='Bool', control=front-panel::'Abort', label=\"Abort\", "
+        " with (class-name='Bool', control=front-panel::'Abort', label=\"Abort\", "
         'label-visible=True, caption="Stop", object-method-id="0045")',
     ),
     (
@@ -191,29 +191,29 @@ _SETTING_CASES: list[tuple[str, NodeSettings, str]] = [
             method_code=7,
             object_method_id="0046",
         ),
-        " (class-name='Tree (strict)', method='Point To Row Column', "
+        " with (class-name='Tree (strict)', method='Point To Row Column', "
         'label="Tree", label-visible=False, method-code=7, object-method-id="0046")',
     ),
-    ("formula-node", FormulaSettings(text="c = a + b;"), ' (text="c = a + b;")'),
-    ("expression-node", FormulaSettings(text="a+b"), ' (text="a+b")'),
+    ("formula-node", FormulaSettings(text="c = a + b;"), ' with (text="c = a + b;")'),
+    ("expression-node", FormulaSettings(text="a+b"), ' with (text="a+b")'),
     ("local-variable", NodeLabelSettings(), ""),
     ("global-variable", NodeLabelSettings(), ""),
     ("vi-server-reference", NodeLabelSettings(), ""),
     (
         "border-node",
         BorderNodeSettings(side=InPlaceBorderSide.READ, pair=UidText("4855")),
-        " (side=read, pair=#4855)",
+        " with (side=read, pair=#4855)",
     ),
     (
         "express-vi",
         ExpressViSettings(
             configuration=ValueText("Cluster('Auto Reset'=True, 'Time Target (s)'=5)")
         ),
-        " (configuration=Cluster('Auto Reset'=True, 'Time Target (s)'=5))",
+        " with (configuration=Cluster('Auto Reset'=True, 'Time Target (s)'=5))",
     ),
     ("event-data-node", NodeLabelSettings(), ""),
     ("event-filter-node", NodeLabelSettings(), ""),
-    ("free-label", FormulaSettings(text="Notes"), ' (text="Notes")'),
+    ("free-label", FormulaSettings(text="Notes"), ' with (text="Notes")'),
     (
         "call-library",
         CallLibrarySettings(
@@ -221,7 +221,7 @@ _SETTING_CASES: list[tuple[str, NodeSettings, str]] = [
             library="./lib.dll",
             thread=CallThread.ANY,
         ),
-        ' (convention=c, library="./lib.dll", thread=any)',
+        ' with (convention=c, library="./lib.dll", thread=any)',
     ),
 ]
 
@@ -256,21 +256,21 @@ def test_a_kind_with_a_setting_that_has_no_default_has_no_absent_settings() -> N
 @pytest.mark.parametrize(
     ("keyword", "group", "message"),
     [
-        ("function", "(speed=3)", "unknown setting 'speed'"),
-        ("function", "(mode=or, mode=and)", "'mode' given twice"),
-        ("function", "(mode=sometimes)", "'mode' cannot be 'sometimes'"),
-        ("while-loop", "(stop=True)", "'stop' cannot be 'True'"),
-        ("for-loop", "(parallel=yes)", "'parallel' cannot be 'yes'"),
-        ("for-loop", "(parallel-instances=many)", "cannot be 'many'"),
-        ("for-loop", "(parallel-instances=?)", "cannot be '?'"),
-        ("feedback-node", "(delay=many)", "'delay' cannot be 'many'"),
+        ("function", "with (speed=3)", "unknown setting 'speed'"),
+        ("function", "with (mode=or, mode=and)", "'mode' given twice"),
+        ("function", "with (mode=sometimes)", "'mode' cannot be 'sometimes'"),
+        ("while-loop", "with (stop=True)", "'stop' cannot be 'True'"),
+        ("for-loop", "with (parallel=yes)", "'parallel' cannot be 'yes'"),
+        ("for-loop", "with (parallel-instances=many)", "cannot be 'many'"),
+        ("for-loop", "with (parallel-instances=?)", "cannot be '?'"),
+        ("feedback-node", "with (delay=many)", "'delay' cannot be 'many'"),
         (
             "feedback-node",
-            "(initializer-on=for-loop#7)",
+            "with (initializer-on=for-loop#7)",
             "a required setting is missing",
         ),
-        ("shared-variable", "(path=x)", "'path' cannot be 'x'"),
-        ("case-structure", "(case-insensitive=maybe)", "cannot be 'maybe'"),
+        ("shared-variable", "with (path=x)", "'path' cannot be 'x'"),
+        ("case-structure", "with (case-insensitive=maybe)", "cannot be 'maybe'"),
     ],
 )
 def test_a_bad_settings_group_is_an_error_naming_the_allowed_settings(
@@ -297,7 +297,7 @@ def test_a_bad_settings_group_is_an_error_naming_the_allowed_settings(
 
 def test_the_error_lists_exactly_the_settings_of_the_kind() -> None:
     with pytest.raises(LvnetParseError) as error:
-        read_header_settings("for-loop", "for-loop (nope=1)", "line 1")
+        read_header_settings("for-loop", "for-loop with (nope=1)", "line 1")
     assert str(error.value).endswith(
         "this header allows: stop, parallel, parallel-instances"
     )
@@ -318,7 +318,7 @@ def test_the_error_lists_exactly_the_settings_of_the_kind() -> None:
         "error in (no error)",
         "Value (x = 2)",
         "Empty ()",
-        "Mixed (a=b, Mixed)",
+        "Mixed with (a=b, Mixed)",
     ],
 )
 def test_a_name_ending_in_an_ordinary_group_stays_bare(name: str) -> None:
@@ -327,7 +327,7 @@ def test_a_name_ending_in_an_ordinary_group_stays_bare(name: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "name", ["Foo (a=b)", "Foo (a=b, c-d=1)", 'Foo (path="a) (b")', "Foo (x=)"]
+    "name", ["Foo with (a=b)", "Foo with (a=b, c-d=1)", 'Foo with (path="a) (b")', "Foo with (x=)"]  # noqa: E501
 )
 def test_a_name_ending_in_a_settings_shaped_group_would_be_read_as_settings(
     name: str,
@@ -336,13 +336,13 @@ def test_a_name_ending_in_a_settings_shaped_group_would_be_read_as_settings(
 
 
 def test_a_settings_group_after_a_quoted_name_is_found_outside_the_quotes() -> None:
-    head, settings = read_header_settings("function", '"Foo (a=b)" (mode=or)', "header")
-    assert head == '"Foo (a=b)"'
+    head, settings = read_header_settings("function", '"Foo with (a=b)" with (mode=or)', "header")  # noqa: E501
+    assert head == '"Foo with (a=b)"'
     assert settings == FunctionSettings(mode=CompoundMode.OR)
 
 
 def test_a_path_with_parentheses_in_its_quotes_is_one_value() -> None:
-    settings = SharedVariableSettings(path="a) (b=c")
+    settings = SharedVariableSettings(path="a) with (b=c")
     group = lvnet_settings_group(settings)
     assert read_header_settings("shared-variable", f"V{group}", "header") == (
         "V",
@@ -377,7 +377,7 @@ def test_compound_arithmetic_mode_round_trips(mode: CompoundMode) -> None:
     function = _function("Compound Arithmetic", FunctionSettings(mode=mode))
     module = _module(["a"], [function])
     text, rebuilt = _round_trip(module)
-    assert f"function 'Compound Arithmetic'#12 (mode={mode.value}):\n" in text
+    assert f"function 'Compound Arithmetic'#12 with (mode={mode.value}):\n" in text
     instance = rebuilt.body[0]
     assert isinstance(instance, NetlistInstance)
     assert instance.settings == FunctionSettings(mode=mode)
@@ -403,17 +403,17 @@ def test_a_function_named_with_a_settings_shaped_group_is_one_quoted_name() -> N
     module = _module(
         ["a"],
         [
-            _function("Foo (a=b)", None, "12"),
-            _function("Bar (a=b)", FunctionSettings(mode=CompoundMode.OR), "13"),
+            _function("Foo with (a=b)", None, "12"),
+            _function("Bar with (a=b)", FunctionSettings(mode=CompoundMode.OR), "13"),
         ],
     )
     text, rebuilt = _round_trip(module)
-    assert "function 'Foo (a=b)'#12:\n" in text
-    assert "function 'Bar (a=b)'#13 (mode=or):\n" in text
+    assert "function 'Foo with (a=b)'#12:\n" in text
+    assert "function 'Bar with (a=b)'#13 with (mode=or):\n" in text
     parsed = parse_lvnet(text)
     assert [getattr(item, "handle") for item in parsed.body] == [
-        "'Foo (a=b)'#12",
-        "'Bar (a=b)'#13",
+        "'Foo with (a=b)'#12",
+        "'Bar with (a=b)'#13",
     ]
     assert [
         item.settings for item in rebuilt.body if isinstance(item, NetlistInstance)
@@ -460,7 +460,7 @@ def test_while_loop_stop_round_trips(stop: LoopCondition) -> None:
     loop = _loop("43", "while", WhileLoopSettings(stop), selector=_control_ref("s"))
     module = _module(["s"], [loop])
     text, rebuilt = _round_trip(module)
-    assert f"while-loop#43 (stop={stop.value}):" in text
+    assert f"while-loop#43 with (stop={stop.value}):" in text
     assert rebuilt.body[0].settings == WhileLoopSettings(stop)  # type: ignore[union-attr]
     _assert_graph_identity(module, rebuilt, "synthetic")
 
@@ -469,14 +469,14 @@ def test_while_loop_stop_round_trips(stop: LoopCondition) -> None:
     ("settings", "header"),
     [
         (ForLoopSettings(), "for-loop#7:"),
-        (ForLoopSettings(parallel=True), "for-loop#7 (parallel=True):"),
+        (ForLoopSettings(parallel=True), "for-loop#7 with (parallel=True):"),
         (
             ForLoopSettings(parallel=True, parallel_instances=4),
-            "for-loop#7 (parallel=True, parallel-instances=4):",
+            "for-loop#7 with (parallel=True, parallel-instances=4):",
         ),
         (
             ForLoopSettings(parallel_instances=8),
-            "for-loop#7 (parallel-instances=8):",
+            "for-loop#7 with (parallel-instances=8):",
         ),
     ],
 )
@@ -499,7 +499,7 @@ def test_a_terse_for_loop_keeps_its_settings_and_its_handle() -> None:
         count=_control_ref("n"),
     )
     text = render_lvnet(_module(["n"], [loop]))
-    assert "for-loop#7 (parallel=True, parallel-instances=4):" in text
+    assert "for-loop#7 with (parallel=True, parallel-instances=4):" in text
 
 
 @pytest.mark.parametrize("insensitive", [False, True])
@@ -524,7 +524,7 @@ def test_case_insensitive_round_trips(insensitive: bool) -> None:
     module = _module(["sel"], [scope])
     text, rebuilt = _round_trip(module)
     header = (
-        "case-structure#5 (case-insensitive=True):"
+        "case-structure#5 with (case-insensitive=True):"
         if insensitive
         else "case-structure#5:"
     )
@@ -536,10 +536,10 @@ def test_case_insensitive_round_trips(insensitive: bool) -> None:
 @pytest.mark.parametrize(
     ("delay", "initialized", "header"),
     [
-        (1, True, "feedback-node#12 : DBL (delay=1)"),
-        (3, True, "feedback-node#12 : DBL (delay=3)"),
-        (None, True, "feedback-node#12 : DBL (delay=?)"),
-        (1, False, "feedback-node#12 : DBL (delay=1)"),
+        (1, True, "feedback-node#12 : DBL with (delay=1)"),
+        (3, True, "feedback-node#12 : DBL with (delay=3)"),
+        (None, True, "feedback-node#12 : DBL with (delay=?)"),
+        (1, False, "feedback-node#12 : DBL with (delay=1)"),
     ],
 )
 def test_feedback_node_settings_round_trip(
@@ -582,9 +582,9 @@ def test_shift_register_initialized_round_trips(initialized: bool) -> None:
     (read,) = [t for t in scope.terminals if t.net.kind is BorderKind.SHIFT_REGISTER]
     assert read.shift_state == ShiftRegisterSettings(initialized)
     assert (
-        "shift-register shift0 : Boolean (depth=1) = front-panel::'seed'" in text
+        "shift-register shift0 : Boolean = front-panel::'seed'" in text
     ) is (initialized)
-    assert ("shift-register shift0 : Boolean (depth=1) unwired" in text) is (
+    assert ("shift-register shift0 : Boolean unwired" in text) is (
         not initialized
     )
 
@@ -616,7 +616,7 @@ def _shared_variable(settings: SharedVariableSettings, unreadable: str | None = 
             SharedVariableSettings(path="\\\\host\\SV\\Value"),
             None,
             "shared-variable#9 : 'SV.lvlib'::'Value' "
-            '(path="\\\\\\\\host\\\\SV\\\\Value"):\n',
+            'with (path="\\\\\\\\host\\\\SV\\\\Value"):\n',
         ),
         (
             SharedVariableSettings(),
