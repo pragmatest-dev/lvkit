@@ -11,7 +11,8 @@ A control's own record extends its reference's braces, flat, after the type part
 ``variant-index=<n>, dll-name='<name>', dll-path="<path>",
 session-class=Session(…)``; a part the file does not store is not written. The
 record's kind is the nested I/O name type's; a control whose own kind is not that
-(the reference stores no nested I/O name type) writes ``kind=<word>`` first.
+(the reference stores no nested I/O name type) writes
+``io-name : IOName{<kind>}`` first.
 ``Session(…)`` writes the attributes of the session annotation the same way
 (``type-class``, ``display-filter``, ``class-string``, ``sub-type-class``,
 ``is-rt-context``, ``project-filter``, ``device``, ``other=['<name>'=<text>, …]``).
@@ -30,7 +31,7 @@ IO_NAME_WORD = "IOName"
 TYPE_NAME_KEY = "type-name"
 SESSION_WORD = "Session"
 
-_KIND_KEY = "kind"
+IO_NAME_KEY = "io-name"
 _VARIANT_INDEX_KEY = "variant-index"
 _DLL_NAME_KEY = "dll-name"
 _DLL_PATH_KEY = "dll-path"
@@ -39,7 +40,7 @@ _OTHER_KEY = "other"
 
 # The keywords of a control's own record, in the order they are written.
 RECORD_KEYS = (
-    _KIND_KEY,
+    IO_NAME_KEY,
     _VARIANT_INDEX_KEY,
     _DLL_NAME_KEY,
     _DLL_PATH_KEY,
@@ -126,12 +127,21 @@ def read_io_name(parts: list[str]) -> tuple[int | None, str | None]:
     return code, read_name(parts[1])[0] if len(parts) == 2 else None
 
 
+def _read_io_name_text(text: str) -> int | None:
+    prefix = f"{IO_NAME_WORD}{{"
+    if text == IO_NAME_WORD:
+        return None
+    if not (text.startswith(prefix) and text.endswith("}")):
+        raise LvnetParseError(f"expected {IO_NAME_WORD}{{…}}, found {text!r}")
+    return read_io_name(split_top_level(text[len(prefix) : -1], ","))[0]
+
+
 def record_parts(tag: RefnumTag, nested_code: int | None) -> list[str]:
     """The parts of a control's own record, in ``RECORD_KEYS`` order; ``nested_code``
     is the kind of the reference's nested I/O name type (None when it has none)."""
     parts = []
     if tag.tag_code is not None and tag.tag_code != nested_code:
-        parts.append(f"{_KIND_KEY}={_kind_text(tag.tag_code)}")
+        parts.append(f"{IO_NAME_KEY} : {io_name_text(tag.tag_code, None)}")
     if tag.variant_index is not None:
         parts.append(f"{_VARIANT_INDEX_KEY}={tag.variant_index}")
     if tag.dll_name is not None:
@@ -193,9 +203,9 @@ def _read_session(text: str) -> SessionClass:
 
 def read_record(named: dict[str, str], nested_code: int | None) -> RefnumTag:
     """The tag a control's own record writes: its ``RECORD_KEYS`` parts by keyword;
-    its kind is ``kind=`` when written, else the nested I/O name type's."""
-    kind = named.get(_KIND_KEY)
-    tag_code = nested_code if kind is None else _read_kind(kind)
+    its kind is ``io-name`` when written, else the nested I/O name type's."""
+    own = named.get(IO_NAME_KEY)
+    tag_code = nested_code if own is None else _read_io_name_text(own)
     index = named.get(_VARIANT_INDEX_KEY)
     dll_name = named.get(_DLL_NAME_KEY)
     dll_path = named.get(_DLL_PATH_KEY)

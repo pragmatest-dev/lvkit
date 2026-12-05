@@ -51,6 +51,7 @@ from .lvnet_quoted import (
     unescape_lvnet_string,
 )
 from .lvnet_tag_text import (
+    IO_NAME_KEY,
     IO_NAME_WORD,
     RECORD_KEYS,
     TYPE_NAME_KEY,
@@ -121,6 +122,12 @@ def _split_record(parts: list[str]) -> tuple[dict[str, str], list[str]]:
     record: dict[str, str] = {}
     rest = []
     for part in parts:
+        own = _split_pair(part)
+        if own is not None and own[0] == IO_NAME_KEY:
+            if IO_NAME_KEY in record:
+                raise LvnetParseError(f"{IO_NAME_KEY} is written once: {parts!r}")
+            record[IO_NAME_KEY] = own[1]
+            continue
         pair = keyword_part(part)
         if pair is not None and pair[0] in RECORD_KEYS:
             if pair[0] in record:

@@ -404,7 +404,8 @@ def test_a_control_kind_the_reference_has_no_io_name_type_for_is_written_as_kind
         _constant(4, 6, 3),
     )
     assert (
-        "constant-type=VISAResourceNameRefnum{'Instr', kind=visa-resource-name, "
+        "constant-type=VISAResourceNameRefnum{'Instr', "
+        "io-name : IOName{visa-resource-name}, "
         "variant-index=6, session-class=Session(type-class='Instr')})"
     ) in views.lvnet
     _round_trips(views)

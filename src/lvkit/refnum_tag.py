@@ -50,7 +50,7 @@ def refnum_tag_kind(code: int | None) -> RefnumTagKind | None:
 # The ``underlying_type`` of an I/O name type (a type descriptor of type Tag).
 TAG_TYPE_NAME = TD_FULL_TYPE.Tag.name
 
-_CODE_BY_STORED_NAME ={member.name.lower(): member.value for member in TAG_TYPE}
+_CODE_BY_STORED_NAME = {member.name: member.value for member in TAG_TYPE}
 
 
 def tag_code_from_stored(stored: str | None) -> int | None:
@@ -59,7 +59,7 @@ def tag_code_from_stored(stored: str | None) -> int | None:
     a value that table does not name. None when the text is absent."""
     if not stored:
         return None
-    code = _CODE_BY_STORED_NAME.get(stored.lower())
+    code = _CODE_BY_STORED_NAME.get(stored)
     if code is not None:
         return code
     try:
