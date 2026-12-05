@@ -535,6 +535,16 @@ class LVType:
     # The tag part of a reference control that names a resource (a VISA resource
     # name, a DAQmx task, ...); None for every other type.
     refnum_tag: RefnumTag | None = None
+    # A user-defined, VISA or IVI reference's stored class (``Ident``: ``Task``,
+    # ``Instr``, ``niDCPower``) and the library that owns it (``TypeName``:
+    # ``NIDAQ``); None when the file stores none and for every other type.
+    ref_ident: str | None = None
+    ref_type_name: str | None = None
+    # An I/O name type (a ``Tag`` type, standalone or inside a reference): the
+    # stored ``tagType`` number (``RefnumTagKind`` names the known ones) and, for
+    # a user-defined one, its own ``Ident``; None for every other type.
+    tag_code: int | None = None
+    tag_ident: str | None = None
     # An Event Registration refnum's rows, in row order; None for every other type.
     event_rows: tuple[EventRegRow, ...] | None = None
     # The .NET type of a .NET node's terminal, as the VI records it. The VI types

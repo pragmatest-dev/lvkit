@@ -27,8 +27,9 @@ from ..refnum_kinds import (
     RefnumParts,
     refnum_kind_for,
 )
+from ..refnum_tag import TAG_TYPE_NAME
 from ..string_literal import quote_name, quote_string
-from .lvnet_tag_text import TAG_KEY, tag_text
+from .lvnet_tag_text import TYPE_NAME_KEY, io_name_text, record_parts
 from .lvnet_unknown import (
     CLASS_ID_KEY,
     REASON_KEY,
@@ -113,6 +114,11 @@ WORD_LENGTH_KEY = "word-length"
 INTEGER_WORD_LENGTH_KEY = "integer-word-length"
 MAP_KEY = "key"
 MAP_VALUE = "value"
+# A strict reference names the type it refers to: a control reference its data
+# (``value``, as a Map's value), a VI reference its connector pane (``pane``).
+STRICT_VALUE_KEY = MAP_VALUE
+STRICT_PANE_KEY = "pane"
+FUNCTION_NAME = "Function"
 
 
 def _braced(word: str, *parts: str) -> str:
@@ -258,6 +264,8 @@ def _primitive_text(
         return UNKNOWN
     if underlying == "Refnum":
         return _tagged(_refnum_text(lv_type, expand, values), lv_type)
+    if underlying == TAG_TYPE_NAME:
+        return io_name_text(lv_type.tag_code, lv_type.tag_ident)
     if underlying == "Set":
         return _braced(SET_WORD, type_text(lv_type.element_type, expand, values))
     if underlying == "Map":
@@ -320,13 +328,37 @@ def _row_text(
 
 
 def _tagged(text: str, lv_type: LVType) -> str:
-    """``text``, a reference type's text, with its ``tag=`` part."""
+    """``text``, a reference type's text, extended with its control's own record."""
     if lv_type.refnum_tag is None:
         return text
-    part = _named(TAG_KEY, tag_text(lv_type.refnum_tag))
+    element = lv_type.element_type
+    nested = (
+        element.tag_code
+        if element is not None and element.underlying_type == TAG_TYPE_NAME
+        else None
+    )
+    parts = record_parts(lv_type.refnum_tag, nested)
+    if not parts:
+        return text
     if text.endswith("}"):
-        return f"{text[:-1]}, {part}}}"
-    return _braced(text, part)
+        return f"{text[:-1]}, {', '.join(parts)}}}"
+    return _braced(text, *parts)
+
+
+def _driver_text(
+    word: str, lv_type: LVType, expand: bool, values: ValueWriter | None
+) -> str:
+    """A reference that names a driver resource: its stored class, its I/O name
+    type, then its library (``UserDefinedTagRefnum{'Task', IOName{daqmx-task-name},
+    type-name='NIDAQ'}``); each part the file does not store is left out."""
+    parts = []
+    if lv_type.ref_ident is not None:
+        parts.append(quote_name(lv_type.ref_ident))
+    if lv_type.element_type is not None:
+        parts.append(type_text(lv_type.element_type, expand, values))
+    if lv_type.ref_type_name is not None:
+        parts.append(_named(TYPE_NAME_KEY, quote_name(lv_type.ref_type_name)))
+    return _braced(word, *parts) if parts else word
 
 
 def _unknown_class_text(lv_type: LVType) -> str:
@@ -354,15 +386,18 @@ def _refnum_text(
         name = quote_name(lv_type.ref_type or "")
         if element is None:
             return _braced(GENERIC_TYPE_WORD, name)
-        return _braced(
-            GENERIC_TYPE_WORD, f"{name} : {type_text(element, expand, values)}"
-        )
+        return _braced(GENERIC_TYPE_WORD, name, type_text(element, expand, values))
     word = kind.type_word
+    if kind.parts == RefnumParts.DRIVER:
+        return _driver_text(word, lv_type, expand, values)
     if kind.parts == RefnumParts.CLASS:
         server = lv_type.server_class or _unknown_class_text(lv_type)
         if element is None:
             return _braced(word, server)
-        return _braced(word, f"{server} : {type_text(element, expand, values)}")
+        key = STRICT_PANE_KEY if element.underlying_type == FUNCTION_NAME else (
+            STRICT_VALUE_KEY
+        )
+        return _braced(word, server, f"{key} : {type_text(element, expand, values)}")
     if kind.parts == RefnumParts.DOTNET:
         if lv_type.dotnet_type is None:
             return (

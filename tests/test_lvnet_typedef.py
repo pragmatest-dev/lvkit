@@ -207,38 +207,74 @@ def test_a_ring_item_shown_disabled_is_named_in_the_braces() -> None:
     )
 
 
-def test_a_reference_tag_is_the_last_part_of_the_reference_braces() -> None:
-    tag = RefnumTag(
-        tag_code=4,
-        variant_index=2,
-        dll_name="a'b",
-        dll_path="C:/x.dll",
-        session_class=SessionClass(
-            type_class="niScope", display_filter=3, other=(("k", 'say "hi"'),)
+def _io_name(code: int) -> LVType:
+    return LVType(LVTypeKind.PRIMITIVE, underlying_type="Tag", tag_code=code)
+
+
+def test_a_reference_controls_own_record_extends_the_reference_braces() -> None:
+    visa = LVType(
+        LVTypeKind.PRIMITIVE,
+        underlying_type="Refnum",
+        ref_type="VisaRef",
+        ref_ident="Instr",
+        element_type=_io_name(4),
+        refnum_tag=RefnumTag(
+            tag_code=4,
+            variant_index=2,
+            dll_name="a'b",
+            dll_path="C:/x.dll",
+            session_class=SessionClass(
+                type_class="Instr", display_filter=3, other=(("k", 'say "hi"'),)
+            ),
         ),
     )
-    visa = LVType(LVTypeKind.PRIMITIVE, underlying_type="Refnum", ref_type="VisaRef")
-    visa.refnum_tag = tag
+    differs = LVType(
+        LVTypeKind.PRIMITIVE,
+        underlying_type="Refnum",
+        ref_type="IVIRef",
+        ref_ident="niDCPower",
+        element_type=_io_name(3),
+        refnum_tag=RefnumTag(
+            tag_code=3,
+            variant_index=4,
+            session_class=SessionClass(type_class="niScope"),
+        ),
+    )
     unlisted = LVType(
         LVTypeKind.PRIMITIVE,
         underlying_type="Refnum",
         ref_type="UsrDefndTag",
-        refnum_tag=RefnumTag(tag_code=99),
+        element_type=_io_name(99),
+        refnum_tag=RefnumTag(tag_code=99, variant_index=7),
     )
     root = LVType(
         LVTypeKind.CLUSTER,
         underlying_type="Cluster",
-        fields=[ClusterField("Res", visa), ClusterField("Other", unlisted)],
+        fields=[
+            ClusterField("Res", visa),
+            ClusterField("Differs", differs),
+            ClusterField("Other", unlisted),
+        ],
     )
     info = _info(root_type=root, saved_default=None)
     text = _lines(info)[1]
     assert (
-        "tag=Tag(kind=visa-resource-name, variant-index=2, dll-name='a\\'b', " in text
-    )
-    assert "tag=Tag(kind=?(tag-kind=99))" in text
+        "'Res' : VISAResourceNameRefnum{'Instr', IOName{visa-resource-name}, "
+        "variant-index=2, dll-name='a\\'b', dll-path=\"C:/x.dll\", "
+        "session-class=Session(type-class='Instr', display-filter=3, "
+        "other=['k'=\"say \\\"hi\\\"\"])}"
+    ) in text
+    assert (
+        "'Differs' : IVIRefnum{'niDCPower', IOName{ivi-logical-name}, "
+        "variant-index=4, session-class=Session(type-class='niScope')}"
+    ) in text
+    assert (
+        "'Other' : UserDefinedTagRefnum{IOName{?(tag-kind=99)}, variant-index=7}"
+    ) in text
     back = _round_trip(info)
-    assert back.root_type.fields[0].type.refnum_tag == tag
-    assert back.root_type.fields[1].type.refnum_tag == RefnumTag(tag_code=99)
+    assert back.root_type.fields[0].type == visa
+    assert back.root_type.fields[1].type == differs
+    assert back.root_type.fields[2].type == unlisted
 
 
 def _uses() -> tuple[TypedefRef, ...]:

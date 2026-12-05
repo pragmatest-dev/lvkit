@@ -74,6 +74,9 @@ _KIND_WORDS = {
     "EventReg": "Event Registration refnum",
     "VisaRef": "VISA Resource Name refnum",
     "IVIRef": "IVI refnum",
+    "UsrDefndTag": "UsrDefndTag refnum",
+    "UsrDefined": "UsrDefined refnum",
+    "UsrDefTagFlt": "UsrDefTagFlt refnum",
 }
 
 
@@ -99,6 +102,9 @@ _TYPE_WORDS = {
     "EventReg": "EventRegistrationRefnum",
     "VisaRef": "VISAResourceNameRefnum",
     "IVIRef": "IVIRefnum",
+    "UsrDefndTag": "UserDefinedTagRefnum",
+    "UsrDefined": "UserDefinedRefnum",
+    "UsrDefTagFlt": "UserDefinedTagFltRefnum",
 }
 
 
@@ -138,7 +144,7 @@ def test_a_generic_vi_server_reference_of_no_known_class_keeps_its_number() -> N
     assert text == "VIServerRefnum{?(class-id=66)}"
     assert TypeTable().read(text) == lv_type
     typed = _refnum("LVObjCtl", class_id=66, element=_dbl())
-    assert type_text(typed) == "VIServerRefnum{?(class-id=66) : DBL}"
+    assert type_text(typed) == "VIServerRefnum{?(class-id=66), value : DBL}"
     assert TypeTable().read(type_text(typed)) == typed
 
 
@@ -198,7 +204,7 @@ def test_every_row_reads_back_to_the_same_type(
 
 def test_an_unknown_kind_reads_back_unchanged() -> None:
     mystery = _refnum("Mystery Thing", element=_dbl())
-    assert type_text(mystery) == "Refnum{'Mystery Thing' : DBL}"
+    assert type_text(mystery) == "Refnum{'Mystery Thing', DBL}"
     rebuilt = TypeTable().read(type_text(mystery))
     assert rebuilt is not None and rebuilt.ref_type == "Mystery Thing"
     bare = _refnum("Mystery Thing")

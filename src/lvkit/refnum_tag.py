@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import IntEnum
 
+from .lv_type_codes import TAG_TYPE, TD_FULL_TYPE
 from .session_class import SessionClass
 
 
@@ -42,6 +43,27 @@ def refnum_tag_kind(code: int | None) -> RefnumTagKind | None:
         return None
     try:
         return RefnumTagKind(code)
+    except ValueError:
+        return None
+
+
+# The ``underlying_type`` of an I/O name type (a type descriptor of type Tag).
+TAG_TYPE_NAME = TD_FULL_TYPE.Tag.name
+
+_CODE_BY_STORED_NAME ={member.name.lower(): member.value for member in TAG_TYPE}
+
+
+def tag_code_from_stored(stored: str | None) -> int | None:
+    """The ``tagType`` number of a Tag type's stored ``TagType`` text: the name of
+    a pylabview ``TAG_TYPE`` member (``DAQmxTaskName``), or the number itself for
+    a value that table does not name. None when the text is absent."""
+    if not stored:
+        return None
+    code = _CODE_BY_STORED_NAME.get(stored.lower())
+    if code is not None:
+        return code
+    try:
+        return int(stored, 0)
     except ValueError:
         return None
 

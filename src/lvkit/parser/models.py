@@ -73,6 +73,10 @@ class ParsedType:
     unit: tuple[tuple[int, int], ...] | None = None
     measure_flavor: str | None = None  # MeasureData flavor (waveform/digital data)
     user_event_name: str | None = None  # User Event refnum: its data type label
+    ref_ident: str | None = None  # A reference's stored class: "Task", "Instr"
+    ref_type_name: str | None = None  # The library that owns it: "NIDAQ"
+    tag_code: int | None = None  # An I/O name type: its stored tagType
+    tag_ident: str | None = None  # A user-defined I/O name type's own Ident
     event_rows: tuple[EventRegRow, ...] | None = None  # Event Registration rows
     dotnet_type: DotNetType | None = None  # .NET node terminal: its .NET type
     unreadable: str | None = None  # Why the type's descriptor could not be read

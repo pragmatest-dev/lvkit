@@ -21,6 +21,8 @@ from ..models import (
     LVTypeKind,
     PaneSlot,
 )
+from ..refnum_kinds import names_stored_class
+from ..refnum_tag import TAG_TYPE_NAME, tag_code_from_stored
 from ..vi_server_classes import class_number, class_of
 from .constants import CORRUPT_STUB_FORMAT
 from .fixed_point import FIXED_POINT_TYPE_NAME, fixed_point_type
@@ -508,6 +510,13 @@ def parse_vctp_types(xml_path: Path | str) -> dict[int, LVType]:
                                 _field_label(flat_types.get(int(tid)), "") or None
                             )
 
+            # Only a kind whose lvnet row writes the stored class and library
+            # keeps them; for any other kind the stored Ident is the kind's own
+            # constant (an IMAQ session's is always ``IMAQ``).
+            ref_ident = ref_type_name = None
+            if names_stored_class(ref_type):
+                ref_ident = td.get("Ident") or None
+                ref_type_name = td.get("TypeName") or None
             lv_type = LVType(
                 kind=LVTypeKind.PRIMITIVE,
                 underlying_type="Refnum",
@@ -524,7 +533,19 @@ def parse_vctp_types(xml_path: Path | str) -> dict[int, LVType]:
                 class_file=class_file,
                 element_type=element_type,
                 user_event_name=user_event_name,
+                ref_ident=ref_ident,
+                ref_type_name=ref_type_name,
                 event_rows=event_rows,
+            )
+
+        elif type_name == TAG_TYPE_NAME:
+            # An I/O name type: the stored kind of name, and for a user-defined
+            # one the name the tag carries.
+            lv_type = LVType(
+                kind=LVTypeKind.PRIMITIVE,
+                underlying_type=type_name,
+                tag_code=tag_code_from_stored(td.get("TagType")),
+                tag_ident=(td.findtext("Ident") or "").strip() or None,
             )
 
         elif type_name in _COLLECTION_TYPE_NAMES:

@@ -9,7 +9,7 @@ from lvkit.graph.lvnet_event_name import event_type_text, read_event_type
 from lvkit.graph.lvnet_event_write import event_text
 from lvkit.graph.lvnet_quoted import LvnetParseError
 from lvkit.graph.lvnet_reconstruct_events import read_event
-from lvkit.graph.lvnet_tag_text import read_tag, tag_text
+from lvkit.graph.lvnet_tag_text import io_name_text, read_io_name
 from lvkit.graph.lvnet_unknown import (
     read_number,
     read_unknown,
@@ -17,7 +17,6 @@ from lvkit.graph.lvnet_unknown import (
     unknown_text,
 )
 from lvkit.graph.netlist_events import NetlistEvent, UnstoredEventSource
-from lvkit.refnum_tag import RefnumTag
 
 
 def test_an_unknown_item_is_its_name_and_its_value_in_parentheses() -> None:
@@ -68,6 +67,5 @@ def test_a_stored_event_source_no_word_names_keeps_its_number(
 
 
 def test_a_tag_kind_no_name_is_known_for_is_its_number() -> None:
-    tag = RefnumTag(tag_code=99)
-    assert tag_text(tag) == "Tag(kind=?(tag-kind=99))"
-    assert read_tag(tag_text(tag)) == tag
+    assert io_name_text(99, None) == "IOName{?(tag-kind=99)}"
+    assert read_io_name(["?(tag-kind=99)"]) == (99, None)

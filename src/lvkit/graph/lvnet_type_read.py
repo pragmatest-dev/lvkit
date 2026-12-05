@@ -37,6 +37,7 @@ from ..refnum_kinds import (
     KIND_BY_TYPE_WORD,
     RefnumParts,
 )
+from ..refnum_tag import TAG_TYPE_NAME
 from .lvnet_lex import (
     find_top_level,
     keyword_part,
@@ -49,7 +50,13 @@ from .lvnet_quoted import (
     scan_quoted_literal,
     unescape_lvnet_string,
 )
-from .lvnet_tag_text import TAG_KEY, read_tag
+from .lvnet_tag_text import (
+    IO_NAME_WORD,
+    RECORD_KEYS,
+    TYPE_NAME_KEY,
+    read_io_name,
+    read_record,
+)
 from .lvnet_type_write import (
     ARRAY_WORD,
     CLASS_WORD,
@@ -71,6 +78,8 @@ from .lvnet_type_write import (
     MEASURE_WORD,
     RING_WORD,
     SET_WORD,
+    STRICT_PANE_KEY,
+    STRICT_VALUE_KEY,
     SUB_ARRAY_NAME,
     SUB_ARRAY_WORD,
     TYPEDEF_WORD,
@@ -106,17 +115,20 @@ def _primitive(underlying: str) -> LVType:
     return LVType(kind=LVTypeKind.PRIMITIVE, underlying_type=underlying)
 
 
-def _split_tag(parts: list[str]) -> tuple[str | None, list[str]]:
-    """The text of the ``tag=`` part among ``parts``, and the other parts."""
-    tag_text = None
+def _split_record(parts: list[str]) -> tuple[dict[str, str], list[str]]:
+    """The parts of a control's own record among ``parts`` (by keyword), and the
+    other parts."""
+    record: dict[str, str] = {}
     rest = []
     for part in parts:
         pair = keyword_part(part)
-        if pair is not None and pair[0] == TAG_KEY:
-            tag_text = pair[1]
+        if pair is not None and pair[0] in RECORD_KEYS:
+            if pair[0] in record:
+                raise LvnetParseError(f"{pair[0]} is written once: {parts!r}")
+            record[pair[0]] = pair[1]
         else:
             rest.append(part)
-    return tag_text, rest
+    return record, rest
 
 
 def _read_item_names(text: str, part: str) -> list[str]:
@@ -318,7 +330,7 @@ class TypeTable:
             )
         kind = KIND_BY_TYPE_WORD.get(word)
         if word == GENERIC_TYPE_WORD or kind is not None:
-            tag_text, rest = _split_tag(parts)
+            record, rest = _split_record(parts)
             made = (
                 self._read_generic_refnum(rest)
                 if kind is None
@@ -331,9 +343,23 @@ class TypeTable:
                 and "{" in text
             ):
                 made.event_rows = ()
-            if tag_text is not None:
-                made.refnum_tag = read_tag(tag_text)
+            if record:
+                element = made.element_type
+                made.refnum_tag = read_record(
+                    record,
+                    element.tag_code
+                    if element is not None and element.underlying_type == TAG_TYPE_NAME
+                    else None,
+                )
             return made
+        if word == IO_NAME_WORD:
+            code, ident = read_io_name(parts)
+            return LVType(
+                kind=LVTypeKind.PRIMITIVE,
+                underlying_type=TAG_TYPE_NAME,
+                tag_code=code,
+                tag_ident=ident,
+            )
         flavor = self._measure_flavor(word, parts)
         if flavor is not None:
             return _measure(flavor)
@@ -482,10 +508,11 @@ class TypeTable:
         ref_type = GENERIC_BINARY
         element = None
         if parts:
-            pair = _split_pair(parts[0])
-            name_text = pair[0] if pair else parts[0]
-            ref_type = read_name(name_text)[0]
-            element = self._part(pair[1]) if pair else None
+            ref_type = read_name(parts[0])[0]
+        if len(parts) == 2:
+            element = self._part(parts[1])
+        elif len(parts) > 2:
+            raise LvnetParseError(f"a reference is a kind and a type: {parts!r}")
         return LVType(
             kind=LVTypeKind.PRIMITIVE,
             underlying_type="Refnum",
@@ -501,15 +528,25 @@ class TypeTable:
         if not parts:
             return made
         first = parts[0]
-        if kind.parts == RefnumParts.CLASS:
-            pair = _split_pair(first)
-            server_text = pair[0] if pair else first
-            class_id = read_number(server_text, CLASS_ID_KEY)
+        if kind.parts == RefnumParts.DRIVER:
+            self._read_driver_parts(made, parts)
+        elif kind.parts == RefnumParts.CLASS:
+            class_id = read_number(first, CLASS_ID_KEY)
             if class_id is not None:
                 made.class_id = class_id
-            elif server_text != UNKNOWN:
-                made.server_class = server_text
-            if pair:
+            elif first != UNKNOWN:
+                made.server_class = first
+            for part in parts[1:]:
+                pair = _split_pair(part)
+                if (
+                    pair is None
+                    or pair[0] not in (STRICT_VALUE_KEY, STRICT_PANE_KEY)
+                    or made.element_type is not None
+                ):
+                    raise LvnetParseError(
+                        f"a strict reference is `value : <type>` or "
+                        f"`pane : <type>`: {part!r}"
+                    )
                 made.element_type = self._part(pair[1])
         elif kind.parts == RefnumParts.DOTNET and first.startswith("'"):
             made.dotnet_type = DotNetType.from_qualified(read_name(first)[0])
@@ -528,6 +565,25 @@ class TypeTable:
         else:
             made.element_type = self._part(first)
         return made
+
+    def _read_driver_parts(self, made: LVType, parts: list[str]) -> None:
+        """The braces of a driver reference: its stored class (a quoted name), its
+        I/O name type and ``type-name=``, each at most once."""
+        for part in parts:
+            pair = keyword_part(part)
+            if pair is not None and pair[0] == TYPE_NAME_KEY:
+                found = ("library", made.ref_type_name)
+                made.ref_type_name = read_name(pair[1])[0]
+            elif pair is not None:
+                raise LvnetParseError(f"not a part of a reference: {part!r}")
+            elif part.startswith("'"):
+                found = ("class", made.ref_ident)
+                made.ref_ident = read_name(part)[0]
+            else:
+                found = ("I/O name type", made.element_type)
+                made.element_type = self._part(part)
+            if found[1] is not None:
+                raise LvnetParseError(f"a reference has one {found[0]}: {parts!r}")
 
     def _read_row(self, part: str) -> EventRegRow:
         pair = _split_pair(part)

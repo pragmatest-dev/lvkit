@@ -5,8 +5,9 @@ A reference type's kind is stored in the VI as a binary name (``NotifierRef``,
 the kind in LabVIEW's words instead (``Notifier refnum{DBL}``, ``.NET refnum{...}``),
 and lvnet reads those words back. This module is the one table that maps both ways.
 
-A kind NI's public documentation gives no name for has no row: it prints under its
-binary name, and a kind word lvkit does not know reads back unchanged.
+A kind NI's public documentation gives no name for prints under its binary name in
+the descriptor text (its row, when it has one, has no NI page and names only its
+lvnet type word); a kind word lvkit does not know reads back unchanged.
 """
 
 from __future__ import annotations
@@ -41,7 +42,8 @@ class RefnumParts(Enum):
 
     NONE = "none"
     TYPE = "one type"
-    CLASS = "VI Server class, then ` : ` and a type when strict"
+    CLASS = "VI Server class, then `value : <type>` or `pane : <type>` when strict"
+    DRIVER = "stored class, then the I/O name type, then `type-name=`"
     EVENT_NAME = "`'<event name>' : <type>`"
     EVENT_ROWS = "registration rows"
     DOTNET = "the .NET class, a name"
@@ -227,10 +229,39 @@ REFNUM_KINDS: tuple[RefnumKind, ...] = (
         "VISA Resource Name",
         _VISA_OPEN,
         "VISAResourceNameRefnum",
-        RefnumParts.NONE,
+        RefnumParts.DRIVER,
     ),
     RefnumKind(
-        "IVIRef", None, "IVI", _REFNUM_TO_SESSION, "IVIRefnum", RefnumParts.TYPE
+        "IVIRef",
+        None,
+        "IVI",
+        _REFNUM_TO_SESSION,
+        "IVIRefnum",
+        RefnumParts.DRIVER,
+    ),
+    RefnumKind(
+        "UsrDefndTag",
+        None,
+        "UsrDefndTag",
+        "",
+        "UserDefinedTagRefnum",
+        RefnumParts.DRIVER,
+    ),
+    RefnumKind(
+        "UsrDefined",
+        None,
+        "UsrDefined",
+        "",
+        "UserDefinedRefnum",
+        RefnumParts.DRIVER,
+    ),
+    RefnumKind(
+        "UsrDefTagFlt",
+        None,
+        "UsrDefTagFlt",
+        "",
+        "UserDefinedTagFltRefnum",
+        RefnumParts.DRIVER,
     ),
 )
 
@@ -238,7 +269,7 @@ REFNUM_KINDS: tuple[RefnumKind, ...] = (
 GENERIC_BINARY = "Generic"
 
 # The lvnet type word of a reference of no particular kind, or of a kind with
-# no row (its binary name is then the one part: ``Refnum{'UsrDefndTag'}``).
+# no row (its binary name is then the first part: ``Refnum{'Foo', <type>}``).
 GENERIC_TYPE_WORD = "Refnum"
 
 _WORDS_BY_BINARY: dict[tuple[str, str | None], str] = {
@@ -297,3 +328,10 @@ def refnum_kind_for(ref_type: str | None) -> RefnumKind | None:
     if ref_type == "LVObjCtl":
         return VI_SERVER_KIND
     return next((k for k in REFNUM_KINDS if k.binary == ref_type), None)
+
+
+def names_stored_class(ref_type: str | None) -> bool:
+    """Whether a reference of binary kind ``ref_type`` is written with its stored
+    class (``Ident``) and library (``TypeName``): its row's braces hold them."""
+    kind = refnum_kind_for(ref_type)
+    return kind is not None and kind.parts == RefnumParts.DRIVER

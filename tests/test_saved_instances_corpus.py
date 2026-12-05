@@ -318,11 +318,11 @@ def test_footnote_names_the_typedefs_own_definition_and_reads_back() -> None:
     assert definition_text(definition) == (
         "Cluster{'connection' : TypeDef{'NI Session Management V1 Client.lvlib:"
         "Session Reservation.lvclass:Connection.ctl'}, "
-        "'session' : IVIRefnum{'Tag', tag=Tag(kind=ivi-logical-name, variant-index=2)}}"
+        "'session' : IVIRefnum{'niDCPower', IOName{ivi-logical-name}, variant-index=2}}"
     )
     # The saved copy also keeps the session annotation its own VI stores for the
     # tag, which the control's file does not.
-    own = definition_text(definition).removesuffix(")}}")
+    own = definition_text(definition).removesuffix("}}")
     assert any(
         line.startswith(
             "    type 'NI Session Management niDCPower.lvlib:Connection with "

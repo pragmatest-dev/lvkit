@@ -1,10 +1,17 @@
-"""The text of a reference control's tag (spec §10.2): the ``tag=`` part of a
-reference type's braces.
+"""The text of a reference's I/O name and of a reference control's own record
+(spec §10.2).
 
-``tag=Tag(kind=<word>[, variant-index=<n>][, dll-name='<name>'][, dll-path="<path>"]
-[, session-class=Session(…)])``: ``kind`` is the word of the stored tag kind (the
-member name of ``RefnumTagKind`` in lowercase with dashes), ``?(tag-kind=<n>)`` when the
-stored number names no kind; a part the file does not store is not written.
+``IOName{<kind>[, '<ident>']}`` is the I/O name type (a type descriptor of type
+Tag, nested in a reference or alone): ``kind`` is the word of the stored tag kind
+(the member name of ``RefnumTagKind`` in lowercase with dashes), ``?(tag-kind=<n>)``
+when the stored number names no kind; a user-defined name type adds the name it
+carries.
+
+A control's own record extends its reference's braces, flat, after the type parts:
+``variant-index=<n>, dll-name='<name>', dll-path="<path>",
+session-class=Session(…)``; a part the file does not store is not written. The
+record's kind is the nested I/O name type's; a control whose own kind is not that
+(the reference stores no nested I/O name type) writes ``kind=<word>`` first.
 ``Session(…)`` writes the attributes of the session annotation the same way
 (``type-class``, ``display-filter``, ``class-string``, ``sub-type-class``,
 ``is-rt-context``, ``project-filter``, ``device``, ``other=['<name>'=<text>, …]``).
@@ -12,15 +19,15 @@ stored number names no kind; a part the file does not store is not written.
 
 from __future__ import annotations
 
-from ..refnum_tag import RefnumTag, RefnumTagKind
+from ..refnum_tag import RefnumTag, RefnumTagKind, refnum_tag_kind
 from ..session_class import SessionClass
 from ..string_literal import quote_name, quote_string
 from .lvnet_lex import keyword_part, read_name, split_top_level
 from .lvnet_quoted import LvnetParseError, scan_quoted_literal, unescape_lvnet_string
 from .lvnet_unknown import TAG_KIND_KEY, read_number, unknown_text
 
-TAG_KEY = "tag"
-TAG_WORD = "Tag"
+IO_NAME_WORD = "IOName"
+TYPE_NAME_KEY = "type-name"
 SESSION_WORD = "Session"
 
 _KIND_KEY = "kind"
@@ -29,6 +36,15 @@ _DLL_NAME_KEY = "dll-name"
 _DLL_PATH_KEY = "dll-path"
 _SESSION_KEY = "session-class"
 _OTHER_KEY = "other"
+
+# The keywords of a control's own record, in the order they are written.
+RECORD_KEYS = (
+    _KIND_KEY,
+    _VARIANT_INDEX_KEY,
+    _DLL_NAME_KEY,
+    _DLL_PATH_KEY,
+    _SESSION_KEY,
+)
 
 _STRING_ATTRIBUTES = (
     ("type-class", "type_class"),
@@ -73,14 +89,49 @@ def _session_text(session: SessionClass) -> str:
     return _constructor(SESSION_WORD, parts)
 
 
-def tag_text(tag: RefnumTag) -> str:
-    """``Tag(…)`` for ``tag``."""
-    kind = tag.tag_type
-    parts = []
+def _kind_text(code: int) -> str:
+    kind = refnum_tag_kind(code)
     if kind is not None:
-        parts.append(f"{_KIND_KEY}={_kind_word(kind)}")
-    elif tag.tag_code is not None:
-        parts.append(f"{_KIND_KEY}={unknown_text(TAG_KIND_KEY, str(tag.tag_code))}")
+        return _kind_word(kind)
+    return unknown_text(TAG_KIND_KEY, str(code))
+
+
+def _read_kind(word: str) -> int:
+    number = read_number(word, TAG_KIND_KEY)
+    if number is not None:
+        return number
+    if word in _KIND_OF_WORD:
+        return int(_KIND_OF_WORD[word])
+    raise LvnetParseError(f"not a tag kind: {word!r}")
+
+
+def io_name_text(code: int | None, ident: str | None) -> str:
+    """``IOName{…}`` for an I/O name type of stored kind ``code`` and own name
+    ``ident``; bare ``IOName`` when the type stores no kind."""
+    if code is None:
+        return IO_NAME_WORD
+    parts = [_kind_text(code)]
+    if ident is not None:
+        parts.append(quote_name(ident))
+    return f"{IO_NAME_WORD}{{{', '.join(parts)}}}"
+
+
+def read_io_name(parts: list[str]) -> tuple[int | None, str | None]:
+    """The stored kind and own name of the braces of ``IOName{…}``."""
+    if not parts:
+        return None, None
+    if len(parts) > 2:
+        raise LvnetParseError(f"an I/O name is a kind and a name: {parts!r}")
+    code = _read_kind(parts[0])
+    return code, read_name(parts[1])[0] if len(parts) == 2 else None
+
+
+def record_parts(tag: RefnumTag, nested_code: int | None) -> list[str]:
+    """The parts of a control's own record, in ``RECORD_KEYS`` order; ``nested_code``
+    is the kind of the reference's nested I/O name type (None when it has none)."""
+    parts = []
+    if tag.tag_code is not None and tag.tag_code != nested_code:
+        parts.append(f"{_KIND_KEY}={_kind_text(tag.tag_code)}")
     if tag.variant_index is not None:
         parts.append(f"{_VARIANT_INDEX_KEY}={tag.variant_index}")
     if tag.dll_name is not None:
@@ -89,7 +140,7 @@ def tag_text(tag: RefnumTag) -> str:
         parts.append(f"{_DLL_PATH_KEY}={quote_string(tag.dll_path)}")
     if tag.session_class is not None:
         parts.append(f"{_SESSION_KEY}={_session_text(tag.session_class)}")
-    return _constructor(TAG_WORD, parts)
+    return parts
 
 
 def _arguments(text: str, word: str) -> list[str]:
@@ -140,25 +191,15 @@ def _read_session(text: str) -> SessionClass:
     return SessionClass(**values)  # type: ignore[arg-type]
 
 
-def read_tag(text: str) -> RefnumTag:
-    """The tag ``Tag(…)`` writes."""
-    named = _keyed(_arguments(text, TAG_WORD), text)
-    kind_word = named.pop(_KIND_KEY, None)
-    tag_code: int | None = None
-    if kind_word is not None:
-        number = read_number(kind_word, TAG_KIND_KEY)
-        if number is not None:
-            tag_code = number
-        elif kind_word in _KIND_OF_WORD:
-            tag_code = int(_KIND_OF_WORD[kind_word])
-        else:
-            raise LvnetParseError(f"not a tag kind: {kind_word!r}")
-    index = named.pop(_VARIANT_INDEX_KEY, None)
-    dll_name = named.pop(_DLL_NAME_KEY, None)
-    dll_path = named.pop(_DLL_PATH_KEY, None)
-    session = named.pop(_SESSION_KEY, None)
-    if named:
-        raise LvnetParseError(f"not a part of {text!r}: {sorted(named)}")
+def read_record(named: dict[str, str], nested_code: int | None) -> RefnumTag:
+    """The tag a control's own record writes: its ``RECORD_KEYS`` parts by keyword;
+    its kind is ``kind=`` when written, else the nested I/O name type's."""
+    kind = named.get(_KIND_KEY)
+    tag_code = nested_code if kind is None else _read_kind(kind)
+    index = named.get(_VARIANT_INDEX_KEY)
+    dll_name = named.get(_DLL_NAME_KEY)
+    dll_path = named.get(_DLL_PATH_KEY)
+    session = named.get(_SESSION_KEY)
     return RefnumTag(
         tag_code=tag_code,
         dll_name=None if dll_name is None else read_name(dll_name)[0],

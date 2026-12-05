@@ -350,6 +350,17 @@ def _lv_type_to_dict(lv_type: LVType) -> dict[str, Any]:
     if lv_type.dotnet_type is not None:
         # Only a .NET node's terminal has one: the assembly-qualified name.
         result["dotnet_type"] = lv_type.dotnet_type.qualified
+    # Only a driver reference stores a class and a library; only an I/O name type
+    # stores a kind (the number the file stores) and, for a user-defined one, its
+    # own name.
+    for key, stored in (
+        ("ref_ident", lv_type.ref_ident),
+        ("ref_type_name", lv_type.ref_type_name),
+        ("tag_code", lv_type.tag_code),
+        ("tag_ident", lv_type.tag_ident),
+    ):
+        if stored is not None:
+            result[key] = stored
     if lv_type.unreadable is not None:
         # Only a type whose descriptor could not be read has one: why.
         result["unreadable"] = lv_type.unreadable

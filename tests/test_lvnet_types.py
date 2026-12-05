@@ -40,6 +40,12 @@ def _prim(underlying: str) -> LVType:
     return LVType(LVTypeKind.PRIMITIVE, underlying_type=underlying)
 
 
+def _tag(code: int, ident: str | None = None) -> LVType:
+    return LVType(
+        LVTypeKind.PRIMITIVE, underlying_type="Tag", tag_code=code, tag_ident=ident
+    )
+
+
 def _refnum(ref_type: str | None, **fields: object) -> LVType:
     return LVType(
         LVTypeKind.PRIMITIVE,
@@ -183,7 +189,7 @@ _FORMS: list[tuple[str, LVType]] = [
     ("VIServerRefnum{VI}", _refnum("LVObjCtl", server_class=ServerClass.VI)),
     ("VIServerRefnum{?}", _refnum("LVObjCtl")),
     (
-        "VIServerRefnum{VI : I32}",
+        "VIServerRefnum{VI, value : I32}",
         _refnum(
             "LVObjCtl", server_class=ServerClass.VI, element_type=_prim("NumInt32")
         ),
@@ -203,9 +209,17 @@ _FORMS: list[tuple[str, LVType]] = [
         "UserEventRefnum{DBL}",
         _refnum("UserEvent", element_type=_prim("NumFloat64")),
     ),
-    ("IVIRefnum{'Tag'}", _refnum("IVIRef", element_type=_prim("Tag"))),
+    (
+        "IVIRefnum{IOName{ivi-logical-name}}",
+        _refnum("IVIRef", element_type=_tag(3)),
+    ),
+    (
+        "IVIRefnum{'niDCPower', IOName{ivi-logical-name}}",
+        _refnum("IVIRef", ref_ident="niDCPower", element_type=_tag(3)),
+    ),
     ("Refnum", _refnum("Generic")),
-    ("Refnum{'UsrDefndTag'}", _refnum("UsrDefndTag")),
+    ("Refnum{'Foo'}", _refnum("Foo")),
+    ("UserDefinedTagRefnum", _refnum("UsrDefndTag")),
     (
         "EventRegistrationRefnum{'Exit' 'User Event' : Boolean, @1 ?(event-type=0x00000002) : I32}",  # noqa: E501
         _refnum(
