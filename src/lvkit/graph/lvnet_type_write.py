@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from ..lv_type_codes import BOOLEAN_TYPE_NAMES
+from ..lv_type_codes import BOOLEAN_TYPE_NAMES, is_unit_number_name, plain_number_name
 from ..measure_flavors import flavor_type_word
 from ..models import (
     SCALAR_TYPE_DESCRIPTOR,
@@ -21,6 +21,7 @@ from ..models import (
     LVTypeKind,
     _is_error_cluster,
 )
+from ..physical_units import unit_part_text
 from ..refnum_kinds import (
     GENERIC_TYPE_WORD,
     RefnumParts,
@@ -269,6 +270,9 @@ def _primitive_text(
         return _measure_text(lv_type.measure_flavor)
     if lv_type.fixed_point is not None:
         return fixed_point_text(lv_type.fixed_point)
+    if is_unit_number_name(underlying):
+        number = SCALAR_WORDS[plain_number_name(underlying)]
+        return _braced(number, unit_part_text(lv_type.unit))
     word = SCALAR_WORDS.get(underlying)
     return word if word is not None else quote_name(underlying)
 

@@ -13,6 +13,7 @@ import re
 from collections.abc import Callable, Mapping
 
 from ..dotnet_types import DotNetType
+from ..lv_type_codes import unit_number_name
 from ..measure_flavors import flavor_of
 from ..models import (
     ClusterField,
@@ -24,6 +25,12 @@ from ..models import (
     StructuredValue,
 )
 from ..parser.fixed_point import FIXED_POINT_TYPE_NAME
+from ..physical_units import (
+    BASE_UNITS_KEY,
+    UNIT_KEY,
+    read_undecoded_pairs,
+    read_unit_text,
+)
 from ..refnum_kinds import (
     GENERIC_BINARY,
     GENERIC_TYPE_WORD,
@@ -37,7 +44,11 @@ from .lvnet_lex import (
     scan_type,
     split_top_level,
 )
-from .lvnet_quoted import LvnetParseError, unescape_lvnet_string
+from .lvnet_quoted import (
+    LvnetParseError,
+    scan_quoted_literal,
+    unescape_lvnet_string,
+)
 from .lvnet_tag_text import TAG_KEY, read_tag
 from .lvnet_type_write import (
     ARRAY_WORD,
@@ -155,6 +166,35 @@ def _read_fixed_point(parts: list[str], text: str) -> LVType:
     )
 
 
+def _read_unit_number(word: str, parts: list[str], text: str) -> LVType:
+    """``DBL{unit="m"}``, ``DBL{unit=?(base-units=[5^1])}`` or ``DBL{unit=?}``: a
+    number with units."""
+    unit_name = unit_number_name(UNDERLYING_BY_WORD[word])
+    named = _keyword_parts(parts, (UNIT_KEY,), text)
+    if unit_name is None or len(parts) != 1 or UNIT_KEY not in named:
+        raise LvnetParseError(f"not a type: {text!r}")
+    shown = named[UNIT_KEY]
+    unit: tuple[tuple[int, int], ...] | None
+    if shown == UNKNOWN:
+        unit = None
+    elif shown.startswith(UNKNOWN):
+        pairs = read_unknown(shown, BASE_UNITS_KEY)
+        if pairs is None:
+            raise LvnetParseError(f"not a unit: {shown!r} in {text!r}")
+        try:
+            unit = read_undecoded_pairs(pairs)
+        except ValueError as error:
+            raise LvnetParseError(f"{error} in {text!r}") from None
+    else:
+        if not (shown.startswith('"') and scan_quoted_literal(shown, 0) == len(shown)):
+            raise LvnetParseError(f"a unit is a quoted text: {text!r}")
+        try:
+            unit = read_unit_text(unescape_lvnet_string(shown))
+        except ValueError as error:
+            raise LvnetParseError(f"{error} in {text!r}") from None
+    return LVType(kind=LVTypeKind.PRIMITIVE, underlying_type=unit_name, unit=unit)
+
+
 def _read_dimension_sizes(text: str, dims: int | None) -> tuple[int | None, ...]:
     """``[1024, variable]``: one length or ``variable`` per dimension."""
     if not (text.startswith("[") and text.endswith("]")) or dims is None:
@@ -236,6 +276,11 @@ class TypeTable:
     def _read_word(self, word: str, parts: list[str], text: str) -> LVType | None:
         if word in UNDERLYING_BY_WORD and not parts:
             return _primitive(UNDERLYING_BY_WORD[word])
+        if (
+            word in UNDERLYING_BY_WORD
+            and unit_number_name(UNDERLYING_BY_WORD[word]) is not None
+        ):
+            return _read_unit_number(word, parts, text)
         if word == MEASURE_WORD:
             return _measure(parts[0] if parts else None)
         if word == FIXED_POINT_WORD:

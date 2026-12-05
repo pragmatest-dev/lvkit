@@ -69,6 +69,8 @@ class ParsedType:
     # Array size per dimension (None: variable)
     dimension_sizes: tuple[int | None, ...] | None = None
     fixed_point: FixedPointFormat | None = None  # FixedPoint: its format
+    # A number with units: its (base unit id, power) pairs
+    unit: tuple[tuple[int, int], ...] | None = None
     measure_flavor: str | None = None  # MeasureData flavor (waveform/digital data)
     user_event_name: str | None = None  # User Event refnum: its data type label
     event_rows: tuple[EventRegRow, ...] | None = None  # Event Registration rows
@@ -125,6 +127,10 @@ class ParsedConstant:
     # default decimal display). Interpreted at render time — the parser
     # does not decide what it means.
     display_format: str | None = None
+    # The unit label of a number with units (``mm``): its text whether or not it is
+    # shown, and whether it is shown (no unit label part: no text, not shown).
+    unit_label: str | None = None
+    unit_label_visible: bool = False
     # True when a cluster/array constant is drawn COLLAPSED ("View As Icon") —
     # its DDO ``objFlags`` bit 0x10000000. A collapsed constant shows a compact
     # icon, NOT its members/elements (LabVIEW cannot shrink a value's natural
@@ -778,6 +784,10 @@ class ParsedFPControl:
     # label is hidden. Defaults suit a hand-built control (label shown).
     label_visible: bool = True
     caption_visible: bool = False
+    # The unit a number with units is shown with (``mm``; part 65, see
+    # ``utils.extract_unit_label``) and whether it is shown.
+    unit_label: str | None = None
+    unit_label_visible: bool = False
     enum_values: list[str] = field(default_factory=list)
     # A Combo Box saved with this many drop-down strings whose form is not decoded
     # (0: none, or not a Combo Box); ``enum_values`` is then empty.

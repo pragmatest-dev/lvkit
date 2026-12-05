@@ -187,6 +187,7 @@ def _lv_type_rows() -> dict[tuple[type, str], GraphFieldRule]:
         "dimension_sizes",
         "element_default",
         "fixed_point",
+        "unit",
         "typedef_path",
         "typedef_name",
         "typedef_file",
@@ -432,9 +433,10 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "graph/models.py:250-252",
             "the recorded XNode library path; no netlist read",
         ),
-        unit=known_loss(
-            "graph/models.py:253-254",
-            "the unit string of Convert Unit; no netlist read",
+        unit=carried(
+            "FunctionSettings.unit_label",
+            f"{_BUILD}:1271-1272",
+            "the unit string of Convert Unit, written as `unit-label=` (spec §7)",
         ),
         error_ring=known_loss(
             "graph/models.py:255-257", "an Error Ring's configuration; no netlist read"
@@ -716,6 +718,16 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "the label's text, shown or hidden (ConstantRef.label for a constant "
             "written inline)",
         ),
+        unit_label=carried(
+            "NetlistConstant.unit_label",
+            f"{_BUILD}:1745 (ConstantRef.unit_label at 1074)",
+            "the unit a number with units is shown with; a setting in verbose text",
+        ),
+        unit_label_visible=carried(
+            "NetlistConstant.unit_label_visible",
+            f"{_BUILD}:1746 (ConstantRef.unit_label_visible at 1075)",
+            "whether that unit is shown",
+        ),
         collapsed=not_carried(
             ROW_BG, "graph/models.py:516-519", "a constant shown as icon"
         ),
@@ -996,6 +1008,10 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         caption_visible=carried(
             "ConnectorPaneTerminal.caption_visible", f"{_BUILD}:317-322,347"
         ),
+        unit_label=carried("ConnectorPaneTerminal.unit_label", f"{_BUILD}:372"),
+        unit_label_visible=carried(
+            "ConnectorPaneTerminal.unit_label_visible", f"{_BUILD}:373"
+        ),
         starts_hidden=carried("ConnectorPaneTerminal.starts_hidden", f"{_BUILD}:347"),
         enable_state=carried("ConnectorPaneTerminal.enable_state", f"{_BUILD}:348"),
         mechanical_action=carried(
@@ -1172,6 +1188,10 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "NetlistConstant.display_format", "graph/netlist_value.py"
         ),
         label_text=carried("NetlistConstant.label", f"{_BUILD}:998"),
+        unit_label=carried("NetlistConstant.unit_label", f"{_BUILD}:1074"),
+        unit_label_visible=carried(
+            "NetlistConstant.unit_label_visible", f"{_BUILD}:1075"
+        ),
         raw_value=known_loss("graph/queries.py:978", "describe only; no netlist read"),
         referenced_vi_key=known_loss(
             "graph/models.py:490-492",

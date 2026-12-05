@@ -214,6 +214,7 @@ from .utils import (
     extract_caption,
     extract_label,
     extract_label_strict,
+    extract_unit_label,
     extract_xtunnel_name,
     heap_rect,
     safe_int,
@@ -2343,6 +2344,7 @@ def _parse_ddo(
     # or matching).
     name = extract_label(ddo) or _placeholder_control_name(uid, unresolved_uids)
     caption = extract_caption(ddo)
+    unit_label, unit_label_visible = extract_unit_label(ddo)
 
     # Determine if indicator
     if indicator_dco_uids:
@@ -2546,6 +2548,8 @@ def _parse_ddo(
         caption=caption,
         label_visible=_part_shown(ddo, 16) is not None,
         caption_visible=_part_shown(ddo, 82) is not None and bool(caption),
+        unit_label=unit_label,
+        unit_label_visible=unit_label_visible,
         children=children,
         parts=_parse_fp_parts(ddo, fonts),
         enum_values=enum_values,

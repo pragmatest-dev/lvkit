@@ -352,6 +352,10 @@ def _index_handles(
                 display_format=item.format,
                 label=item.label,
                 label_visible=_label_is_shown(item),
+                unit_label=item.unit_label,
+                unit_label_visible=(
+                    item.unit_label is not None and item.unit_label_visible
+                ),
             )
         elif isinstance(item, ParsedFeedback):
             handle = feedback_handle_text(item.uid)
@@ -595,6 +599,8 @@ def _reconstruct_constant(
         label_visible=target.label_visible,
         lv_type=target.lv_type,
         display_format=target.display_format,
+        unit_label=target.unit_label,
+        unit_label_visible=target.unit_label_visible,
     )
 
 
@@ -920,6 +926,8 @@ def _pane_terminal(
         lv_type=lv_type,
         caption=fields.caption,
         caption_visible=fields.caption_visible,
+        unit_label=fields.unit_label,
+        unit_label_visible=fields.unit_label_visible,
         starts_hidden=fields.starts_hidden,
         enable_state=fields.enable_state,
         mechanical_action=fields.mechanical_action,

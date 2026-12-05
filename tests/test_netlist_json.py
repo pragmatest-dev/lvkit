@@ -171,6 +171,7 @@ def test_instance_and_scope_are_kind_tagged_and_nested():
     assert inst["settings"] == {
         "primitive-id": None,
         "mode": None,
+        "unit-label": None,
         "label": None,
         "label-visible": None,
         "caption": None,
@@ -450,6 +451,7 @@ def test_instance_carries_cpdarith_operation():
     assert body_inst["settings"] == {
         "primitive-id": None,
         "mode": "and",
+        "unit-label": None,
         "label": None, "label-visible": None, "caption": None,
     }
     # The operator annotation must not perturb the net identity fields.
@@ -1018,6 +1020,8 @@ def test_non_verbose_output_omits_all_new_verbose_fields():
         "default": None,
         "caption": None,
         "caption_visible": False,
+        "unit_label": None,
+        "unit_label_visible": False,
         "starts_hidden": False,
         "enable_state": 0,
         "mechanical_action": 0,

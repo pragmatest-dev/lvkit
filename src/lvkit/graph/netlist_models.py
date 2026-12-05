@@ -105,13 +105,16 @@ class ConstantRef:
     type is not known), which every view writes through
     ``lvnet_value_write.value_text``. ``display_format`` is the printf-style format
     the constant is shown with, when the file stores one; ``label`` the text of its
-    label, shown or hidden."""
+    label, shown or hidden; ``unit_label`` the unit a number with units is shown with
+    (``mm``), and ``unit_label_visible`` whether it is shown."""
 
     constant_uid: str | None
     value: StructuredValue
     lv_type: LVType | None
     display_format: str | None = None
     label: str | None = None
+    unit_label: str | None = None
+    unit_label_visible: bool = False
     description: str = field(default="", compare=False)
 
 
@@ -342,10 +345,12 @@ class FunctionSettings(NodeLabelSettings):
     """A function: ``primitive_id`` is the id the file stores for it (verbose text
     only) and ``mode`` the operation a Compound Arithmetic node combines its
     inputs with (``CompoundMode.UNREAD`` when the file's mode is not one lvkit
-    reads, ``None`` for any other function)."""
+    reads, ``None`` for any other function); ``unit_label`` is the unit a Convert
+    Unit node converts to, as drawn on it (``None`` for any other function)."""
 
     primitive_id: int | None = None
     mode: CompoundMode | None = None
+    unit_label: str | None = None
 
 
 @dataclass(frozen=True)
@@ -537,11 +542,15 @@ class ConstantSettings:
     ``label_visible`` whether it is shown (written in verbose text only; ``None``
     reads as shown, the only labels terse text writes); ``format`` is the
     printf-style format the file shows the constant with (``%.2f``, ``%x``);
-    ``None`` when it stores none."""
+    ``None`` when it stores none; ``unit_label`` is the unit a number with units is
+    shown with (``mm``) and ``unit_label_visible`` whether it is shown (written in
+    verbose text only)."""
 
     label: str | None = None
     label_visible: bool | None = None
     format: str | None = None
+    unit_label: str | None = None
+    unit_label_visible: bool = True
 
 
 @dataclass(frozen=True)
@@ -549,11 +558,12 @@ class TerminalSettings:
     """The settings of a node input or wire: ``inverted`` marks an input wired
     through its "Not" bubble; ``constant`` is the uid of the inline constant it is
     wired to, ``constant_label`` its hidden label's text, ``constant_format`` the
-    format it is shown with and ``constant_type`` its type, the type text of a
-    constant whose type is not the position's. ``hidden`` marks a node terminal
-    the node does not draw; ``property_code`` is the code of each segment of the
-    Property Node row the terminal is, and ``class_type`` the class type the row
-    stores when it differs from the node's reference type."""
+    format it is shown with, ``constant_unit_label`` the unit it is shown with and
+    ``constant_unit_label_visible`` whether that is shown, and ``constant_type`` its
+    type, the type text of a constant whose type is not the position's. ``hidden``
+    marks a node terminal the node does not draw; ``property_code`` is the code of
+    each segment of the Property Node row the terminal is, and ``class_type`` the
+    class type the row stores when it differs from the node's reference type."""
 
     hidden: bool = False
     property_code: tuple[int, ...] = ()
@@ -562,6 +572,8 @@ class TerminalSettings:
     constant: UidText | None = None
     constant_label: str | None = None
     constant_format: str | None = None
+    constant_unit_label: str | None = None
+    constant_unit_label_visible: bool = True
     constant_type: TypeText | None = None
 
 
@@ -603,6 +615,8 @@ class FrontPanelSettings:
     element_stored_class: NameText | None = None
     caption: str | None = None
     caption_visible: bool = True
+    unit_label: str | None = None
+    unit_label_visible: bool = True
     visible: bool | None = True
     disabled: DisabledState | None = DisabledState.ENABLED
     mechanical_action: MechanicalAction | None = MechanicalAction.SWITCH_WHEN_PRESSED
@@ -1141,7 +1155,9 @@ class NetlistConstant:
 
     ``label`` is the text of the constant's label, shown or not (``label_visible``);
     ``value`` is the constant's decoded value of type ``lv_type``, written by
-    ``lvnet_value_write.value_text`` in every view; ``display_format`` is the
+    ``lvnet_value_write.value_text`` in every view; ``unit_label`` is the unit a
+    number with units is shown with, shown or not (``unit_label_visible``);
+    ``display_format`` is the
     printf-style format the constant is shown with, when the file stores one.
     """
 
@@ -1156,6 +1172,8 @@ class NetlistConstant:
     # The structured type, whose named types the ``types:`` footnote lists.
     lv_type: LVType | None = None
     display_format: str | None = None
+    unit_label: str | None = None
+    unit_label_visible: bool = False
 
 
 @dataclass(frozen=True)
@@ -1288,6 +1306,9 @@ class ConnectorPaneTerminal:
     # label (``name``) stays the identity; the caption is display text.
     caption: str | None = None
     caption_visible: bool = False
+    # The unit a number with units is shown with (``mm``) and whether it is shown.
+    unit_label: str | None = None
+    unit_label_visible: bool = False
     # How the control starts (``FPTerminal.starts_hidden`` / ``enable_state``):
     # hidden, and its Disabled value (0 enabled, 1 disabled, 2 disabled and
     # grayed out); None where the file does not record it.

@@ -108,6 +108,10 @@ def front_panel_settings(
         ),
         caption=caption,
         caption_visible=pane.caption_visible if caption is not None else True,
+        unit_label=pane.unit_label,
+        unit_label_visible=(
+            pane.unit_label_visible if pane.unit_label is not None else True
+        ),
         visible=None if pane.starts_hidden is None else not pane.starts_hidden,
         disabled=(
             None if pane.enable_state is None else _DISABLED_BY_VALUE[pane.enable_state]
@@ -304,6 +308,8 @@ class PaneFields:
 
     caption: str | None
     caption_visible: bool
+    unit_label: str | None
+    unit_label_visible: bool
     starts_hidden: bool | None
     enable_state: int | None
     mechanical_action: int | None
@@ -332,6 +338,10 @@ def pane_fields(
         caption=settings.caption,
         caption_visible=(
             settings.caption_visible if settings.caption is not None else False
+        ),
+        unit_label=settings.unit_label,
+        unit_label_visible=(
+            settings.unit_label is not None and settings.unit_label_visible
         ),
         starts_hidden=None if settings.visible is None else not settings.visible,
         enable_state=(

@@ -186,15 +186,39 @@ _OWN_LABEL_XPATHS = (
 )
 
 
+# A number with units shows its unit as a label part of this id: the unit label,
+# never the object's own label.
+UNIT_LABEL_PART_ID = "65"
+_UNIT_LABEL_XPATHS = (
+    f"./partsList/*[@class='label'][partID='{UNIT_LABEL_PART_ID}']",
+    f"./label[partID='{UNIT_LABEL_PART_ID}']",
+)
+
+
 def _own_label_part(elem: ET.Element) -> ET.Element | None:
     """The label part ``extract_label`` reads the text of: the partID=16 label,
-    else any label of the object's own, the first with text."""
+    else any label of the object's own other than its unit label, the first with
+    text."""
     for xpath in (*_STRICT_LABEL_XPATHS, *_OWN_LABEL_XPATHS):
         for label in elem.findall(xpath):
+            if label.findtext("partID") == UNIT_LABEL_PART_ID:
+                continue
             text = _first_text(label)
             if text and text.lower() != "pane":
                 return label
     return None
+
+
+def extract_unit_label(elem: ET.Element) -> tuple[str | None, bool]:
+    """The unit label of a number with units (``mm``): its text and whether it is
+    shown (``label_is_hidden``), from the label part ``UNIT_LABEL_PART_ID`` alone;
+    ``(None, False)`` for an object with none."""
+    for xpath in _UNIT_LABEL_XPATHS:
+        for part in elem.findall(xpath):
+            text = _first_text(part)
+            if text:
+                return text, not label_is_hidden(part.findtext("objFlags"))
+    return None, False
 
 
 def extract_label(elem: ET.Element) -> str | None:

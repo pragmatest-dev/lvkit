@@ -1110,6 +1110,8 @@ class QueryMixin:
                     structured_value=gnode.structured_value,
                     label=gnode.label,
                     label_text=gnode.label_text,
+                    unit_label=gnode.unit_label,
+                    unit_label_visible=gnode.unit_label_visible,
                     default_matches_typedef=gnode.default_matches_typedef,
                     value_class=gnode.value_class,
                     value_class_version=gnode.value_class_version,

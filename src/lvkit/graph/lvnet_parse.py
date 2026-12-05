@@ -336,6 +336,8 @@ class ParsedConstant:
     label: str | None = None
     label_visible: bool | None = None
     format: str | None = None
+    unit_label: str | None = None
+    unit_label_visible: bool = True
 
 
 class DriveKind(Enum):
@@ -777,6 +779,10 @@ def _parse_constant_line(content: str, line_no: int) -> ParsedConstant:
         label=settings.label if settings is not None else None,
         label_visible=settings.label_visible if settings is not None else None,
         format=settings.format if settings is not None else None,
+        unit_label=settings.unit_label if settings is not None else None,
+        unit_label_visible=(
+            settings.unit_label_visible if settings is not None else True
+        ),
     )
 
 

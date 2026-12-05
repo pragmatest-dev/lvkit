@@ -12,6 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from ..lv_type_codes import is_unit_number_name
 from ..models import (
     ClusterField,
     EnumValue,
@@ -589,6 +590,7 @@ def parse_vctp_types(xml_path: Path | str) -> dict[int, LVType]:
             lv_type = LVType(
                 kind=_get_kind(type_name),
                 underlying_type=type_name,
+                unit=_physical_unit(td) if is_unit_number_name(type_name) else None,
             )
 
         if td.get("Format") == CORRUPT_STUB_FORMAT:
@@ -622,6 +624,14 @@ def parse_vctp_types(xml_path: Path | str) -> dict[int, LVType]:
         resolve_type(fid)
 
     return resolved
+
+
+def _physical_unit(td: ET.Element) -> tuple[tuple[int, int], ...]:
+    """The (base unit id, power) pairs of a number with units, in stored order."""
+    return tuple(
+        (int(unit.get("Val1", "0")), int(unit.get("Val2", "0")))
+        for unit in td.findall("PhysUnit")
+    )
 
 
 def _whole_number(element: ET.Element | None, attribute: str) -> int | None:

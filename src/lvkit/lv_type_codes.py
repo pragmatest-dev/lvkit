@@ -183,6 +183,15 @@ def plain_number_name(type_name: str) -> str:
     return _PLAIN_NUMBER.get(type_name, type_name)
 
 
+def unit_number_name(type_name: str) -> str | None:
+    """The number with units that wraps the plain number ``type_name``, ``None``
+    when ``type_name`` is no plain number a unit can be on."""
+    for unit_name, plain_name in _PLAIN_NUMBER.items():
+        if plain_name == type_name:
+            return unit_name
+    return None
+
+
 def is_unit_number_name(type_name: str | None) -> bool:
     """Whether ``type_name`` is a floating-point or complex number with a unit."""
     return type_name in _PLAIN_NUMBER

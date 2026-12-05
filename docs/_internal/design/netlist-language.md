@@ -175,6 +175,7 @@ A Terminal line declares one terminal of the connector pane, of a node, or of a 
 - `class=<class word>`: NI's VI Server class name (§2.2) when lvkit's table maps the stored front-panel class (`data/control_classes.json`, keyed by front-panel class and type kind, so the stored class is recovered from the two); `stored-class='<stored front-panel class>'` when it does not (`'stdRefNum'`, `'stdColorNum'`): the stored object class tag, in place of `class=`. Never `?`. `stored-class=` is one setting for every stored class name, a front-panel object's and a Property / Invoke Node's (§7). Terse writes `class=` only when it is not the usual class for the type: Digital (numbers), Boolean, String, Path, Cluster (including `Error`), Array, Enum, Ring, Picture; terse never writes `stored-class=`. So terse shows a ListBox, Table, Tab Control, Combo Box, Slide or Knob; verbose shows every class (`control_classes.json` rows 59-136).
 - `element-class=` / `element-stored-class=`: an array control's element (`models.py:1151`); `element-mechanical-action=` (`models.py:1152`). The same terse rule.
 - `caption="…"`, `caption-visible=False`.
+- `unit-label="mm"`, `unit-label-visible=False`: the unit a number with units is shown with (the label part of id 65 of the control; the value stays in SI, §10.2); not written when the control has none; `unit-label-visible` is written only when the unit label is hidden. Both modes.
 - `visible=False|?`, `disabled=disabled|disabled-and-grayed-out|?`: the starting values of LabVIEW's Visible and Disabled properties (`parser/flags.py:66-70`); `?` means the file does not record it (`models.py:1138-1143`).
 - `mechanical-action=switch-when-released|switch-until-released|latch-when-pressed|latch-when-released|latch-until-released|?`; Switch When Pressed is not written (`graph/netlist_models.py:965-967`); `?` means the flags name none (`models.py:1144-1146`).
 - `; default <value>` on a control or indicator whose stored default differs from its data type's default; a default equal to the data type's default is not written, which loses nothing (VI 16's stored `[]` and `False`, `fp_classes.py`); `; default ?` when the file's default lvkit cannot read (for example a VI saved before 8.6, `labview-binary-format.md:1972`).
@@ -189,7 +190,7 @@ terse   out 'Simple Status' : String with (disabled=disabled) ; default "Initial
 ```
 [VI 33 (33.verbose.txt:191, :214). Abort: `stdBool`, enable_state 2, mechanical_action 4, off the pane, `fp_dco_uid` 15616, terminal 15619. Simple Status: `stdString`, enable_state 1, default 'Initializing ...', `fp_dco_uid` 2499, terminal 2501 (`fp_classes.py`).]
 
-**Node terminal settings:** `inverted=True`; `hidden=True`; `constant=#<uid>` and, for that inline constant, `constant-label="…"` (its label is always hidden: a shown label gives the constant its own line), `constant-format="…"`, `constant-type=<type>` (only when the constant's type differs from the terminal's, for example a ring constant's items), all verbose only (§10.1); `property-code=[<n>, …]` (Property Node rows, verbose).
+**Node terminal settings:** `inverted=True`; `hidden=True`; `constant=#<uid>` and, for that inline constant, `constant-label="…"` (its label is always hidden: a shown label gives the constant its own line), `constant-format="…"`, `constant-unit-label="…"` and `constant-unit-label-visible=False` (the unit a constant that is a number with units is shown with, and whether it is shown, §10.1), `constant-type=<type>` (only when the constant's type differs from the terminal's, for example a ring constant's items), all verbose only (§10.1); `property-code=[<n>, …]` (Property Node rows, verbose).
 
 ## 4. Wires and the binding operator `=`
 
@@ -279,7 +280,7 @@ followed by its Terminal lines when it has any. `'<name>'#u` is for `subvi` (fil
 | Kind | `<what>` after `:` | Settings |
 |---|---|---|
 | `subvi` | the identity, when it differs from the file name | `polymorphic='<polymorphic VI>'` |
-| `function` | none | `primitive-id=<n>` (verbose, always); `mode=add\|multiply\|and\|or\|xor\|?` (Compound Arithmetic, `graph/netlist_models.py:234-238`) |
+| `function` | none | `primitive-id=<n>` (verbose, always); `mode=add\|multiply\|and\|or\|xor\|?` (Compound Arithmetic, `graph/netlist_models.py:234-238`); `unit-label="<unit>"` (Convert Unit: the unit it converts to, as drawn on the node, both modes: `function 'Convert Unit'#729 with (unit-label="h")`) |
 | `call-library` | none | `library="<stored path>"` (a string), `library-name="<name>"` (the name typed in the node's setup, written only when it is not the last part of the path), `convention=stdcall\|c`, `thread=ui\|any` |
 | `express-vi` | the identity, when it differs from the file name (as `subvi`) | `configuration=Cluster('<control>'=<value>, …)` |
 | `property-node` | none (the class: below) | `object=front-panel::'<label>'[#u]` (linked to a control); `stored-class='<stored class name>'`, `object-method-id="<stored>"` (verbose) |
@@ -568,7 +569,7 @@ A control or indicator has one terminal on the block diagram. When it sits insid
 constant#u : <type> [with (<settings>)] = <value>
 ```
 
-Settings: `format="…"` and the label settings. A constant is written inline (`= <value>` on the Terminal line it feeds) in both modes when it has one wire and no shown label; otherwise it has a Constant line, read `constant#u::value`. An inline constant's uid, hidden label, format and (when different from the terminal's) type are verbose settings on that Terminal or Wire line: `(constant=#1246, constant-label="millisecond multiple")` (§3, §4). So terse and verbose spell the line the same way and verbose only adds settings (§11).
+Settings: `format="…"`, `unit-label="…"` with `unit-label-visible=False` (verbose; the unit a number with units is shown with, §10.2) and the label settings. A constant is written inline (`= <value>` on the Terminal line it feeds) in both modes when it has one wire and no shown label; otherwise it has a Constant line, read `constant#u::value`. An inline constant's uid, hidden label, format, unit label and (when different from the terminal's) type are verbose settings on that Terminal or Wire line: `(constant=#1246, constant-label="millisecond multiple")` (§3, §4). So terse and verbose spell the line the same way and verbose only adds settings (§11).
 
 ```
 verbose constant#16725 : Boolean with (label="return elements?", label-visible=True) = True
@@ -579,9 +580,14 @@ terse   in 'millisecond multiple' : U32 = 100
 ```
 [VI 33 (33.verbose.txt:289) and VI 15 (15.verbose.txt:150). #16725's label is shown, objFlags 0x171142; #1217's input is fed by term 1246, a `bDConstDCO` whose label "millisecond multiple" is hidden (objFlags 1511754 = 0x17114A): BD XML lines 2950-2972 of VI 15 (`EX/fc48baef/vi-cfb95de895e19b71`); its stored `<format>"%.0f"</format>` at :3001. `constant-format=` is written whenever the file stores a format; checked on #1246, #16859 and #12336, not yet on #356 and #16616 (§17).]
 
+```
+verbose in 'number'@1 : EXT{unit="m"} with (constant=#312, constant-format="%#_13g", constant-unit-label="mm") = 0.0009999999999999999999584953855845393
+```
+[testNumericEXTPQ.vi (JKI-EasyXML): the constant's label parts hold one part of id 65, text "mm" and objFlags 0x371142 (bit 0x8 clear: shown), `vi_BDHb.xml:593-605`; its type descriptor is `UnitFloatExt` with `PhysUnit Val1="3" Val2="1"`. The unit label is not the constant's own label: the constant stores no other label, so it has none.]
+
 ### 10.2 Types and the `types:` entries (closed list, with the parts of each)
 
-- Numbers: `I8` … `U64`, `SGL`, `DBL`, `EXT`, `CSG`, `CDB`, `CXT` (`models.py:1532-1546`); `FixedPoint{signed|unsigned, word-length=<bits>, integer-word-length=<bits>}`, NI's "Encoding", "Word length" and "Integer word length" (docs-be.ni.com/bundle/labview/page/configuring-fixed-point-numbers.html): `FixedPoint{signed, word-length=32, integer-word-length=16}`.
+- Numbers: `I8` … `U64`, `SGL`, `DBL`, `EXT`, `CSG`, `CDB`, `CXT` (`models.py:1532-1546`); a floating-point or complex number with units is its word with the type part `unit="<unit>"`, NI's unit syntax (a space multiplies, `^` is the power, never `/`): `EXT{unit="m"}`, `DBL{unit="m s^-1"}`, `SGL{unit="s"}`. The stored type is `UnitFloat32|UnitFloat64|UnitFloatExt|UnitComplex64|UnitComplex128|UnitComplexExt` with one `PhysUnit` per factor, `Val1` the base unit id and `Val2` its power, written in stored order. `data/physical_units.json` names the base ids lvkit decoded (3 `m`, 2 `s`: id 3 sits beside the unit labels `mm` and `in`, id 2 beside `h` and `us`, in the sample corpus); a unit with another id keeps its stored pairs, `unit=?(base-units=[5^1])`, and a unit the file does not record is `unit=?`. A unit symbol the table lacks is a read error. The value itself is stored in SI; the unit a constant or control is shown with is the setting `unit-label` (§3, §10.1); `FixedPoint{signed|unsigned, word-length=<bits>, integer-word-length=<bits>}`, NI's "Encoding", "Word length" and "Integer word length" (docs-be.ni.com/bundle/labview/page/configuring-fixed-point-numbers.html): `FixedPoint{signed, word-length=32, integer-word-length=16}`.
 - `Boolean`, `String`, `Path`, `Variant`, `Picture`, `Void`, `Error`, `LabVIEWObject`, `TimeStamp`; `SubString`, the string a primitive such as Search/Split String returns that points into another string, and `SubArray{<element type>[, dimensions=<n>]}`, the array view of Reverse 1D Array, Rotate and Split, written exactly as `Array{…}` is.
 - A stored type kind NI does not name is a plain descriptive word of lvkit's own, unquoted like `U32`: the kind's own name spelled out: `AlignmentMarker`, `Block`, `TypeBlock`, `VoidBlock`, `AlignedBlock`, `RepeatedBlock`, `Pointer`, `PointerTo`, `ExtData`, `ArrayDataPointer`, `ArrayInterface`, `InterfaceToData`. What a pointer holds is not written (the graph does not keep it). `?` stays for what lvkit cannot identify.
 - Waveforms (`data/measure_data.json`): `Waveform{<number type>}`, `DigitalWaveform`, `DigitalData`, `DynamicData`.
@@ -700,13 +706,13 @@ Section words: `vi`, `control-file`, `uses`, `front-panel`, `block-diagram`, `ty
 | `visible` | `False`, `?` | `True` |
 | `mechanical-action`, `element-mechanical-action` | `switch-when-released`, `switch-until-released`, `latch-when-pressed`, `latch-when-released`, `latch-until-released`, `?` | Switch When Pressed |
 | `status` (`control-file`, `type-def`) | `control`, `type-def`, `strict-type-def` (LabVIEW's Type Def. Status words) | `type-def` entries: `type-def` |
-| `parallel`, `conditional`, `case-insensitive`, `inverted`, `caption-visible`, `missing`, `active`, `hidden` | `True`, `False` | `False` (`caption-visible`: `True`) |
+| `parallel`, `conditional`, `case-insensitive`, `inverted`, `caption-visible`, `unit-label-visible`, `constant-unit-label-visible`, `missing`, `active`, `hidden` | `True`, `False` | `False` (`caption-visible`, `unit-label-visible`, `constant-unit-label-visible`: `True`) |
 | `label-visible` | `True`, `False` | verbose always writes it with `label` |
 | `delay`, `depth`, `parallel-instances`, `subdiagram`, `primitive-id`, `method-code`, `frame`, `language` | number or `?` | — |
 | `property-code` | `[<number>, …]` | — |
 | `class`, `element-class` | a class word (§2) | in terse: §3 |
 | `polymorphic`, `stored-class`, `element-stored-class` | name | `stored-class`, `element-stored-class` in terse (never written) |
-| `label`, `caption`, `text`, `configuration`, `format`, `found`, `path`, `reason`, `library`, `object-method-id`, `text-encoding`, `constant-label`, `constant-format` | string | — |
+| `label`, `caption`, `text`, `configuration`, `format`, `found`, `path`, `reason`, `library`, `object-method-id`, `text-encoding`, `constant-label`, `constant-format`, `unit-label`, `constant-unit-label` | string | — |
 | `object` | `front-panel::'<label>'[#u]`, `this-vi`, `this-application`, `'<VI identity>'`, `'<global VI>'::front-panel::'<label>'[#u]`, `'<library>'::'<variable>'`, `?` | — |
 | `initializer-on` | a loop handle | — |
 | `constant`, `pair`, `terminal` | `#<uid>` | — |

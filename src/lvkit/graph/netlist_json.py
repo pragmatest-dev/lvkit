@@ -595,6 +595,8 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
                     ),
                     "caption": p.caption,
                     "caption_visible": p.caption_visible,
+                    "unit_label": p.unit_label,
+                    "unit_label_visible": p.unit_label_visible,
                     "starts_hidden": p.starts_hidden,
                     "enable_state": p.enable_state,
                     "mechanical_action": p.mechanical_action,

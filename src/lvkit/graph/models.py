@@ -537,6 +537,10 @@ class ConstantNode(GraphNode):
     # (``ParsedConstant.display_format``, e.g. ``%.0x`` for hex), threaded
     # through unchanged — render/nodes.py is where it's interpreted.
     display_format: str | None = None
+    # The unit label of a number with units (``ParsedConstant.unit_label``): its
+    # text whether or not it is shown, and whether it is shown.
+    unit_label: str | None = None
+    unit_label_visible: bool = False
     # True when this cluster/array constant is drawn COLLAPSED ("View As Icon",
     # ``ParsedConstant.collapsed``): render shows a compact icon, not its
     # members/elements (LabVIEW never shrinks a value's natural height).
@@ -812,6 +816,10 @@ class Constant(BaseModel):
     label: str | None = None  # LabVIEW label (partID 16), the author's caption
     # The label's text whether or not it is shown (``label`` is a shown label's).
     label_text: str | None = None
+    # The unit label of a number with units, whether or not it is shown, and
+    # whether it is shown.
+    unit_label: str | None = None
+    unit_label_visible: bool = False
     default_matches_typedef: bool | None = None
     value_class: str | None = None
     value_class_version: str | None = None

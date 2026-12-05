@@ -103,6 +103,8 @@ class HandleTarget:
     display_format: str | None = None
     label: str | None = None
     label_visible: bool = False
+    unit_label: str | None = None
+    unit_label_visible: bool = False
     # The document's type reader, held by the entry named ``TYPES_KEY``.
     types: TypeTable | None = None
     # The document's wire descriptions by source text, held by the entry named
@@ -267,6 +269,12 @@ def _constant_ref(
         lv_type=lv_type,
         display_format=stated.constant_format if stated is not None else None,
         label=stated.constant_label if stated is not None else None,
+        unit_label=stated.constant_unit_label if stated is not None else None,
+        unit_label_visible=(
+            stated is not None
+            and stated.constant_unit_label is not None
+            and stated.constant_unit_label_visible
+        ),
     )
 
 
@@ -329,6 +337,8 @@ def source_reference(
             lv_type=target.lv_type,
             display_format=target.display_format,
             label=target.label,
+            unit_label=target.unit_label,
+            unit_label_visible=target.unit_label_visible,
         )
     reference = split_reference(text)
     if reference is not None:

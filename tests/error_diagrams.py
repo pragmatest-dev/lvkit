@@ -111,6 +111,9 @@ class Pane:
     default_data: str = ""
     # The control's own ``ddo`` ``objFlags``: how it starts (hidden, disabled).
     ddo_flags: int = 0
+    # The text of the control's unit label part (partID 65) and whether it is hidden.
+    unit_label: str | None = None
+    unit_label_hidden: bool = False
 
 
 def _slot_flags(pane: Pane) -> int:
@@ -212,9 +215,12 @@ class Vi:
         inner: str = "",
         default_data: str = "",
         ddo_flags: int = 0,
+        unit_label: str | None = None,
+        unit_label_hidden: bool = False,
     ) -> int:
         """A control or indicator; ``rule`` puts it on the connector pane with
-        that wiring rule. Returns the uid of its terminal on the diagram."""
+        that wiring rule. ``unit_label`` gives it a unit label part, hidden with
+        ``unit_label_hidden``. Returns the uid of its terminal on the diagram."""
         uid = self.next_uid(3)
         slot = None
         if rule is not None:
@@ -222,7 +228,7 @@ class Vi:
         self.panes.append(
             Pane(
                 uid, label, type_id, indicator, rule, slot, ddo_class, bounds, inner,
-                default_data, ddo_flags,
+                default_data, ddo_flags, unit_label, unit_label_hidden,
             )
         )
         term = uid + 1
@@ -240,6 +246,8 @@ class Vi:
         inner: str = "",
         default_data: str = "",
         ddo_flags: int = 0,
+        unit_label: str | None = None,
+        unit_label_hidden: bool = False,
     ) -> int:
         return self.pane(
             label,
@@ -250,6 +258,8 @@ class Vi:
             inner=inner,
             default_data=default_data,
             ddo_flags=ddo_flags,
+            unit_label=unit_label,
+            unit_label_hidden=unit_label_hidden,
         )
 
     def indicator(
@@ -263,6 +273,8 @@ class Vi:
         inner: str = "",
         default_data: str = "",
         ddo_flags: int = 0,
+        unit_label: str | None = None,
+        unit_label_hidden: bool = False,
     ) -> int:
         return self.pane(
             label,
@@ -274,6 +286,8 @@ class Vi:
             inner=inner,
             default_data=default_data,
             ddo_flags=ddo_flags,
+            unit_label=unit_label,
+            unit_label_hidden=unit_label_hidden,
         )
 
     def error_in(self, rule: int | None = RECOMMENDED) -> int:
@@ -316,21 +330,34 @@ class Vi:
         nested_type: int | None = None,
         label: str | None = None,
         label_hidden: bool = False,
+        unit_label: str | None = None,
+        unit_label_hidden: bool = False,
     ) -> int:
         """A diagram constant holding the saved value ``hex_value``.
         ``nested_type`` gives it a display object whose first control has that
         type, ahead of the constant's own type as in a saved cluster constant.
-        ``label`` gives it a label, shown unless ``label_hidden``."""
+        ``label`` gives it a label, shown unless ``label_hidden``; ``unit_label``
+        a unit label part (partID 65), shown unless ``unit_label_hidden``."""
         uid = self.next_uid(2)
         ddo = ""
-        if label is not None:
-            ddo = (
-                '<ddo class="stdNum"><partsList>'
-                '<SL__arrayElement class="label">'
-                f"<objFlags>{8 if label_hidden else 0}</objFlags>"
-                f'<textRec><text>"{label}"</text></textRec></SL__arrayElement>'
-                "</partsList></ddo>"
-            )
+        if label is not None or unit_label is not None:
+            parts = ""
+            if label is not None:
+                parts += (
+                    '<SL__arrayElement class="label">'
+                    f"<objFlags>{8 if label_hidden else 0}</objFlags>"
+                    '<partID>16</partID>'
+                    f'<textRec><text>"{label}"</text></textRec></SL__arrayElement>'
+                )
+            if unit_label is not None:
+                parts += (
+                    '<SL__arrayElement class="label">'
+                    f"<objFlags>{8 if unit_label_hidden else 0}</objFlags>"
+                    '<partID>65</partID>'
+                    f'<textRec><text>"{unit_label}"</text></textRec>'
+                    "</SL__arrayElement>"
+                )
+            ddo = f'<ddo class="stdNum"><partsList>{parts}</partsList></ddo>'
         if nested_type is not None:
             ddo = (
                 '<ddo class="stdClust"><partsList><SL__arrayElement class="stdString">'
@@ -345,6 +372,24 @@ class Vi:
             "</SL__arrayElement>"
         )
         return uid
+
+    def convert_unit(self, in_type: int, out_type: int, unit: str) -> dict[str, int]:
+        """A Convert Unit node (class ``uCast``) drawn with the text ``unit``;
+        returns its terminal uids ``in`` and ``out``."""
+        uid = self.next_uid(5)
+        self.scope.nodes.append(
+            f'<SL__arrayElement class="uCast" uid="{uid}"><termList elements="2">'
+            f'<SL__arrayElement class="term" uid="{uid + 1}">'
+            f'<dco class="bDDCO" uid="{uid + 2}"><typeDesc>TypeID({in_type})'
+            "</typeDesc></dco></SL__arrayElement>"
+            f'<SL__arrayElement class="term" uid="{uid + 3}">'
+            f'<dco class="bDDCO" uid="{uid + 4}"><objFlags>1</objFlags>'
+            f"<typeDesc>TypeID({out_type})</typeDesc></dco></SL__arrayElement>"
+            '</termList><textNodeLabel class="label"><partID>65</partID>'
+            f'<textRec class="textHair"><text>"{unit}"</text></textRec>'
+            "</textNodeLabel></SL__arrayElement>"
+        )
+        return {"in": uid + 1, "out": uid + 3}
 
     def int_constant(self, value: int) -> int:
         return self.constant(I32, f"{value & 0xFFFFFFFF:08X}")
@@ -899,6 +944,14 @@ class Vi:
                 if p.default_data
                 else ""
             )
+            unit = (
+                '<SL__arrayElement class="label">'
+                f"<objFlags>{8 if p.unit_label_hidden else 0}</objFlags>"
+                f'<partID>65</partID><textRec><text>"{p.unit_label}"</text></textRec>'
+                "</SL__arrayElement>"
+                if p.unit_label is not None
+                else ""
+            )
             zplane += (
                 f'<SL__arrayElement class="fPDCO" uid="{p.uid}">'
                 f"<objFlags>{1 if p.indicator else 0}</objFlags>"
@@ -907,7 +960,7 @@ class Vi:
                 f"<typeDesc>TypeID({p.type_id})</typeDesc><partsList>"
                 f'<SL__arrayElement class="label" uid="{p.uid}2">'
                 f'<textRec class="textHair"><text>"{p.label}"</text></textRec>'
-                "</SL__arrayElement></partsList>"
+                f"</SL__arrayElement>{unit}</partsList>"
                 f"{p.inner}</ddo>{default}</SL__arrayElement>"
             )
         order = "".join(_ref(p.uid) for p in self.panes)

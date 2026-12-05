@@ -39,8 +39,11 @@ from .lv_type_codes import (
     is_boolean_type_name,
     is_int32_type_name,
     is_string_type_name,
+    is_unit_number_name,
+    plain_number_name,
 )
 from .measure_flavors import flavor_type_word
+from .physical_units import unit_part_text
 from .picture_records import PictureData
 from .refnum_kinds import (
     REFNUM_WORD,
@@ -540,6 +543,9 @@ class LVType:
     dotnet_type: DotNetType | None = None
     # A fixed-point number's format (``FixedPoint``); None for every other type.
     fixed_point: FixedPointFormat | None = None
+    # A number with units' unit: its pairs (base unit id, power) in stored order
+    # (``physical_units``); None for every other type.
+    unit: tuple[tuple[int, int], ...] | None = None
 
     values: dict[str, EnumValue] | None = None
     fields: list[ClusterField] | None = None
@@ -893,6 +899,11 @@ class LVType:
                     f"FixedPoint{{{sign}, word-length={self.fixed_point.word_bits}, "
                     f"integer-word-length={self.fixed_point.integer_bits}}}"
                 )
+            if is_unit_number_name(self.underlying_type):
+                number = SCALAR_TYPE_DESCRIPTOR[
+                    plain_number_name(self.underlying_type or "")
+                ]
+                return f"{number}{{{unit_part_text(self.unit)}}}"
             return SCALAR_TYPE_DESCRIPTOR.get(
                 self.underlying_type or "", self.underlying_type or "?"
             )
@@ -1332,6 +1343,9 @@ class FPTerminal(Terminal):
     # its label) and whether it is shown. The label stays the identity.
     caption: str | None = None
     caption_visible: bool = False
+    # The unit a number with units is shown with (``mm``) and whether it is shown.
+    unit_label: str | None = None
+    unit_label_visible: bool = False
     # How the control starts, from its front-panel flags (``parser/flags.py``):
     # whether it is hidden (Visible False), and its Disabled property's value
     # (0 enabled, 2 disabled and greyed out). None: the file does not record it

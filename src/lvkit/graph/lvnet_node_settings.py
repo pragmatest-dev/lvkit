@@ -141,6 +141,7 @@ def node_header_settings(
         common["primitive_id"] = instance.primitive_id if verbose else None
         if isinstance(kind_settings, FunctionSettings):
             common["mode"] = kind_settings.mode
+            common["unit_label"] = kind_settings.unit_label
     elif cls is PropertyNodeSettings or cls is InvokeNodeSettings:
         common["stored_class"] = stored_class_as_written(instance, verbose=verbose)
         common["object"] = _control_text(instance, control_text)
@@ -203,8 +204,10 @@ def instance_fields(settings: NodeLabelSettings) -> dict[str, Any]:
         fields["settings"] = ExpressViSettings(configuration=settings.configuration)
     elif isinstance(settings, FunctionSettings):
         fields["primitive_id"] = settings.primitive_id
-        if settings.mode is not None:
-            fields["settings"] = FunctionSettings(mode=settings.mode)
+        if settings.mode is not None or settings.unit_label is not None:
+            fields["settings"] = FunctionSettings(
+                mode=settings.mode, unit_label=settings.unit_label
+            )
     elif isinstance(settings, PropertyNodeSettings | InvokeNodeSettings):
         fields["object_method_id"] = settings.object_method_id
         if isinstance(settings, InvokeNodeSettings):

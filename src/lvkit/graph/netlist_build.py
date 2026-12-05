@@ -369,6 +369,8 @@ def _pane_terminal(
         lv_type=t.lv_type,
         caption=caption,
         caption_visible=caption_visible,
+        unit_label=t.unit_label if isinstance(t, FPTerminal) else None,
+        unit_label_visible=t.unit_label_visible if isinstance(t, FPTerminal) else False,
         starts_hidden=t.starts_hidden if isinstance(t, FPTerminal) else None,
         enable_state=t.enable_state if isinstance(t, FPTerminal) else None,
         mechanical_action=_pane_mechanical_action(t),
@@ -1069,6 +1071,8 @@ def _resolve_net_gn(
             lv_type=const.lv_type,
             display_format=const.display_format,
             label=const.label_text,
+            unit_label=const.unit_label,
+            unit_label_visible=const.unit_label_visible,
         )
 
     return UnresolvedRef(
@@ -1240,9 +1244,10 @@ def _instance_settings_gn(
     | None
 ):
     """The settings of a Compound Arithmetic node (its mode, ``None`` when the
-    file's mode is not one lvkit reads), a Shared Variable node (its network
-    path), a border node (its half and pair), a Call Library Function Node or an
-    Express VI call (its configuration); ``None`` for every other node."""
+    file's mode is not one lvkit reads), a Convert Unit node (its unit), a Shared
+    Variable node (its network path), a border node (its half and pair), a Call
+    Library Function Node or an Express VI call (its configuration); ``None`` for
+    every other node."""
     if isinstance(node, VINode) and node.express_vi is not None:
         return ExpressViSettings(configuration=configuration_text(node.express_vi))
     if isinstance(node, GraphPrimitiveNode) and is_border_node(graph, node):
@@ -1263,6 +1268,8 @@ def _instance_settings_gn(
             path=node.library.network_path if node.library is not None else None
         )
     if isinstance(node, GraphPrimitiveNode) and not is_property and not is_invoke:
+        if node.unit is not None:
+            return FunctionSettings(unit_label=node.unit)
         if node.operation is None:
             return None
         modes = {mode.value: mode for mode in CompoundMode}
@@ -1735,6 +1742,8 @@ def _build_constant_gn(node: ConstantNode) -> NetlistConstant:
         ),
         lv_type=node.lv_type,
         display_format=node.display_format,
+        unit_label=node.unit_label,
+        unit_label_visible=node.unit_label_visible,
     )
 
 

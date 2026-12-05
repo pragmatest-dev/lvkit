@@ -21,6 +21,7 @@ from ..models import ParsedConstant
 from ..refnum_tag_reader import read_refnum_tag_node
 from ..type_resolution import resolve_type_rich
 from ..utils import (
+    UNIT_LABEL_PART_ID,
     clean_labview_string,
     decode_xml_entities_to_bytes,
 )
@@ -72,37 +73,55 @@ def _extract_display_format(dco: ET.Element) -> str | None:
 
 
 class _ConstantLabel(NamedTuple):
-    """A constant's label: its text, whether or not it is shown, and whether it is
-    shown."""
+    """A label of a constant: its text, whether or not it is shown, and whether it
+    is shown."""
 
     text: str | None
     visible: bool
 
 
-def _extract_label(dco: ET.Element) -> _ConstantLabel:
-    """The constant's label: LabVIEW keeps it in the constant's own ``ddo`` as a
-    ``partsList`` part ``class="label"`` (NOT a ``<label>`` tag).
+def _constant_label_parts(dco: ET.Element) -> list[ET.Element]:
+    return dco.findall("ddo/partsList/SL__arrayElement[@class='label']")
 
-    When you "Create Constant" from a terminal, LabVIEW labels the constant with the
-    terminal's name + default (``offset (0)``, ``length (rest)``, ``Substring``, ...)
-    and hides it; a caption the developer made visible (e.g. ``largeNamesDict``) is
-    shown. Whether it is shown is the part's ``objFlags`` bit 0x8 (set = hidden,
-    ``label_is_hidden``).
 
-    The text is quoted and may span multiple lines; ``clean_labview_string``
-    strips the quotes and drops binary ``&#xNN;`` byte-entities (so a label that is
-    nothing but a control char, e.g. ``"&#x00;"``, cleans to empty and has no text).
-    A label with no text is never shown.
-    """
-    label_el = dco.find("ddo/partsList/SL__arrayElement[@class='label']")
-    if label_el is None:
-        return _ConstantLabel(None, False)
-    visible = not label_is_hidden(label_el.findtext("objFlags"))
-    text_el = label_el.find("textRec/text")
+def _label_part(part: ET.Element) -> _ConstantLabel:
+    """The text of one label part and whether it is shown: ``objFlags`` bit 0x8 (set
+    = hidden, ``label_is_hidden``). The text is quoted and may span multiple lines;
+    ``clean_labview_string`` strips the quotes and drops binary ``&#xNN;``
+    byte-entities (so a label that is nothing but a control char, e.g.
+    ``"&#x00;"``, cleans to empty and has no text). A label with no text is never
+    shown."""
+    visible = not label_is_hidden(part.findtext("objFlags"))
+    text_el = part.find("textRec/text")
     if text_el is None or not text_el.text:
         return _ConstantLabel(None, False)
     text = clean_labview_string(text_el.text).strip()
     return _ConstantLabel(text or None, visible and bool(text))
+
+
+def _extract_label(dco: ET.Element) -> _ConstantLabel:
+    """The constant's own label: LabVIEW keeps it in the constant's own ``ddo`` as a
+    ``partsList`` part ``class="label"`` (NOT a ``<label>`` tag), other than the
+    unit label (part ``UNIT_LABEL_PART_ID``).
+
+    When you "Create Constant" from a terminal, LabVIEW labels the constant with the
+    terminal's name + default (``offset (0)``, ``length (rest)``, ``Substring``, ...)
+    and hides it; a caption the developer made visible (e.g. ``largeNamesDict``) is
+    shown.
+    """
+    for part in _constant_label_parts(dco):
+        if part.findtext("partID") != UNIT_LABEL_PART_ID:
+            return _label_part(part)
+    return _ConstantLabel(None, False)
+
+
+def _extract_unit_label(dco: ET.Element) -> _ConstantLabel:
+    """The unit a number with units is shown with (``mm``): its text and whether it
+    is shown, from the label part ``UNIT_LABEL_PART_ID`` alone."""
+    for part in _constant_label_parts(dco):
+        if part.findtext("partID") == UNIT_LABEL_PART_ID:
+            return _label_part(part)
+    return _ConstantLabel(None, False)
 
 
 def _extract_ring(
@@ -214,6 +233,7 @@ def extract_constants(
             value_hex, value_gap = stored.value_hex, stored.gap
         stored_class = class_default(default_space, dco.findtext("tdOffset"))
         label = _extract_label(dco)
+        unit_label = _extract_unit_label(dco)
         ring_labels, ring_values, ring_disabled = _extract_ring(dco, default_space)
 
         constants.append(
@@ -230,6 +250,8 @@ def extract_constants(
                 label_text=label.text,
                 label_visible=label.visible,
                 display_format=_extract_display_format(dco),
+                unit_label=unit_label.text,
+                unit_label_visible=unit_label.visible,
                 collapsed=_extract_collapsed(dco),
                 ring_labels=ring_labels,
                 ring_values=ring_values,

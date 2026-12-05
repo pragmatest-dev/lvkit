@@ -596,8 +596,8 @@ def _render_lvnet_constant(
     """``constant#<uid> : <Type> [with (<settings>)] = <value>`` (lvnet §10.1) -- a
     single line, no column alignment. The settings are its label (a shown label
     in terse text; every stored label, and whether it is shown, in verbose) and, in
-    verbose text, its display format. The value is written from ``const.value``
-    and the type."""
+    verbose text, its display format and unit label. The value is written from
+    ``const.value`` and the type."""
     handle = handles.by_uid[const.uid]
     type_label = type_text(const.lv_type)
     value = value_text(const.value, const.lv_type)
@@ -607,6 +607,10 @@ def _render_lvnet_constant(
             label=const.label,
             label_visible=const.label_visible if const.label is not None else None,
             format=const.display_format,
+            unit_label=const.unit_label,
+            unit_label_visible=(
+                const.unit_label_visible if const.unit_label is not None else True
+            ),
         )
     else:
         settings = ConstantSettings(label=shown_label)
@@ -1054,6 +1058,10 @@ def _constant_group(
             constant=UidText(net.constant_uid) if net.constant_uid else None,
             constant_label=net.label,
             constant_format=net.display_format,
+            constant_unit_label=net.unit_label,
+            constant_unit_label_visible=(
+                net.unit_label_visible if net.unit_label is not None else True
+            ),
             constant_type=own,
         )
     )
