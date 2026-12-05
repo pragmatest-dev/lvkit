@@ -1,7 +1,7 @@
 """A generic VI Server reference (``RefType="LVObjCtl"``) names its class by the
 number in ``CtlFlags``: 1 Application, 2 VI, 3 to 56 NI's Class ID table, any other
-number the row ``vi_server_classes.json`` gives it, else ``?0x<8 hex digits>``
-(``labview-binary-format.md``, ``netlist-language.md`` section 10.2)."""
+number the row ``vi_server_classes.json`` gives it, else no class and the number
+as ``class_id`` (``labview-binary-format.md``, ``netlist-language.md`` section 10.2)."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from lvkit.parser.type_mapping import parse_vctp_types
-from lvkit.vi_server_classes import class_of
+from lvkit.vi_server_classes import class_number, class_of
 
 
 def _types(tmp_path: Path, body: str):
@@ -39,12 +39,20 @@ def _types(tmp_path: Path, body: str):
         ("0x0050", "Library"),
         ("0x4018", "CaseStructure"),
         ("0x0041", "SubPanel"),
-        ("0x0042", "?0x00000042"),  # unknown, never expanded by guess
-        ("0x4000", "?0x00004000"),
+        ("0x0042", None),  # unknown, never expanded by guess
+        ("0x4000", None),
     ],
 )
-def test_class_of_number(flags: str, name: str) -> None:
+def test_class_of_number(flags: str, name: str | None) -> None:
     assert class_of(flags) == name
+
+
+@pytest.mark.parametrize(
+    ("flags", "number"), [("0x0042", 66), ("0x4000", 16384), ("0x0002", 2)]
+)
+def test_class_number_is_the_stored_number(flags: str, number: int) -> None:
+    assert class_number(flags) == number
+    assert class_number(None) is None
 
 
 def test_no_ctl_flags_is_no_class() -> None:
@@ -60,17 +68,18 @@ def test_no_ctl_flags_is_no_class() -> None:
         ("0x0008", "Boolean"),
         ("0x0049", "Project"),
         ("0x0041", "SubPanel"),
-        ("0x0042", "?0x00000042"),
+        ("0x0042", None),
     ],
 )
 def test_reference_type_holds_the_class_name(
-    tmp_path: Path, flags: str, name: str
+    tmp_path: Path, flags: str, name: str | None
 ) -> None:
     lv_type = _types(
         tmp_path, f'<TypeDesc Type="Refnum" RefType="LVObjCtl" CtlFlags="{flags}" />'
     )[0]
     assert lv_type.ref_type == "LVObjCtl"
     assert lv_type.server_class == name
+    assert lv_type.class_id == (None if name else int(flags, 16))
 
 
 def test_strict_reference_keeps_its_class_and_type(tmp_path: Path) -> None:

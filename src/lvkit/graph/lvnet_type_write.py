@@ -28,6 +28,13 @@ from ..refnum_kinds import (
 )
 from ..string_literal import quote_name, quote_string
 from .lvnet_tag_text import TAG_KEY, tag_text
+from .lvnet_unknown import (
+    CLASS_ID_KEY,
+    REASON_KEY,
+    UNKNOWN,
+    unknown_event_type_text,
+    unknown_text,
+)
 
 SUB_STRING_NAME = "SubString"
 SUB_STRING_WORD = "SubString"
@@ -75,7 +82,6 @@ CLASS_WORD = "Class"
 FIXED_POINT_WORD = "FixedPoint"
 FIXED_POINT_SIGNED = "signed"
 FIXED_POINT_UNSIGNED = "unsigned"
-UNKNOWN = "?"
 # Writes a value of a type (``lvnet_value_write.value_text``): handed to the type
 # writer, as values hold types and types hold values.
 ValueWriter = Callable[[object, LVType | None], str]
@@ -106,7 +112,7 @@ def event_code_text(code: int | None) -> str:
         return quote_name(USER_EVENT_NAME)
     if code is None:
         return UNKNOWN
-    return f"?0x{code & 0xFFFFFFFF:08X}"
+    return unknown_event_type_text(code)
 
 
 def type_text(
@@ -133,7 +139,7 @@ def definition_text(
     """The structure of ``lv_type``, without its own typedef identity (what a
     ``types:`` entry holds); nested types are written by ``type_text``."""
     if lv_type.unreadable is not None:
-        return f"{UNKNOWN}(reason={quote_string(lv_type.unreadable)})"
+        return unknown_text(REASON_KEY, quote_string(lv_type.unreadable))
     kind = lv_type.kind
     if kind == LVTypeKind.ARRAY:
         return _array_text(lv_type, expand, values)
@@ -302,6 +308,14 @@ def _tagged(text: str, lv_type: LVType) -> str:
     return _braced(text, part)
 
 
+def _unknown_class_text(lv_type: LVType) -> str:
+    """The class of a generic reference no row names: ``?(class-id=<n>)`` with the
+    stored number, else ``?``."""
+    if lv_type.class_id is None:
+        return UNKNOWN
+    return unknown_text(CLASS_ID_KEY, str(lv_type.class_id))
+
+
 def _refnum_text(
     lv_type: LVType, expand: bool = False, values: ValueWriter | None = None
 ) -> str:
@@ -324,7 +338,7 @@ def _refnum_text(
         )
     word = kind.type_word
     if kind.parts == RefnumParts.CLASS:
-        server = lv_type.server_class or UNKNOWN
+        server = lv_type.server_class or _unknown_class_text(lv_type)
         if element is None:
             return _braced(word, server)
         return _braced(word, f"{server} : {type_text(element, expand, values)}")

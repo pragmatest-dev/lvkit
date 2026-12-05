@@ -174,6 +174,7 @@ def _lv_type_rows() -> dict[tuple[type, str], GraphFieldRule]:
         "ref_type",
         "classname",
         "server_class",
+        "class_id",
         "user_event_name",
         "event_rows",
         "dotnet_type",

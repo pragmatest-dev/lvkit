@@ -58,6 +58,7 @@ class ParsedType:
     typedef_file: str | None = None  # The typedef's own file: "Type.ctl"
     ref_type: str | None = None  # "UDClassInst", "Queue", etc.
     server_class: str | None = None  # a generic reference's VI Server class name
+    class_id: int | None = None  # its stored class number when no class names it
     classname: str | None = None  # "Lib.lvlib:TestCase.lvclass"
     class_file: str | None = None  # The class's own file: "TestCase.lvclass"
     fields: list[ClusterField] | None = None  # Recursive cluster fields

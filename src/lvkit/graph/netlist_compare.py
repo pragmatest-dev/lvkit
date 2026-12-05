@@ -216,6 +216,7 @@ FIELD_RULES: dict[_Key, FieldRule] = {
             (LVType, "fixed_point"),
             (LVType, "element_type"),
             (LVType, "server_class"),
+            (LVType, "class_id"),
             (LVType, "event_rows"),
             (LVType, "value_type"),
             (ClusterField, "name"),

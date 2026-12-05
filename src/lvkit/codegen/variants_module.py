@@ -206,7 +206,7 @@ class LVType:
     type that has none. A refnum also records
     what its code does not: its kind (``refnum_kind``, ``Queue``, ``LVObjCtl``,
     ...), the VI Server class of a generic reference (``server_class``, its class
-    name: ``VI``, ``Application``, ``Boolean``, or ``?0x00000042`` for a number no
+    name: ``VI``, ``Application``, ``Boolean``; none for a number no
     row names) and the type of what a typed refnum refers to (``strict``).
     An instance of a type definition records the definition's name
     (``typedef_name``) and whether that definition is a strict one

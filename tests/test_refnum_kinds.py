@@ -20,6 +20,7 @@ def _refnum(
     ref_type: str | None,
     *,
     server_class: ServerClass | None = None,
+    class_id: int | None = None,
     element: LVType | None = None,
     classname: str | None = None,
     event_name: str | None = None,
@@ -29,6 +30,7 @@ def _refnum(
         underlying_type="Refnum",
         ref_type=ref_type,
         server_class=server_class,
+        class_id=class_id,
         element_type=element,
         classname=classname,
         user_event_name=event_name,
@@ -119,7 +121,6 @@ def test_a_generic_vi_server_reference_names_its_class() -> None:
         (ServerClass.VI, "VI refnum"),
         (ServerClass.APPLICATION, "Application refnum"),
         ("Project", "Control refnum"),
-        ("?0x00000042", "Control refnum"),
         (None, "Control refnum"),
     ]
     for server_class, expected in cases:
@@ -128,6 +129,17 @@ def test_a_generic_vi_server_reference_names_its_class() -> None:
         text = type_text(lv_type)
         assert text == f"VIServerRefnum{{{server_class or '?'}}}"
         assert TypeTable().read(text) == lv_type
+
+
+def test_a_generic_vi_server_reference_of_no_known_class_keeps_its_number() -> None:
+    lv_type = _refnum("LVObjCtl", class_id=66)
+    assert lv_type.type_descriptor() == "Control refnum"
+    text = type_text(lv_type)
+    assert text == "VIServerRefnum{?(class-id=66)}"
+    assert TypeTable().read(text) == lv_type
+    typed = _refnum("LVObjCtl", class_id=66, element=_dbl())
+    assert type_text(typed) == "VIServerRefnum{?(class-id=66) : DBL}"
+    assert TypeTable().read(type_text(typed)) == typed
 
 
 def test_a_refnum_carries_its_type_in_braces() -> None:

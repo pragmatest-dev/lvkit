@@ -8,7 +8,8 @@ reference names its class in CtlFlags"). The rule, in order:
 2. 3 to 56 are the class NI's Class ID table names (``control_classes.json``);
 3. any other number in ``vi_server_classes.json`` is the class in NI's VI Server
    Class Hierarchy that the stored node class names of that number equal exactly;
-4. a number in no row is unknown: ``?0x<8 hex digits>``, never expanded by guess.
+4. a number in no row names no class: the number is kept (``class_number``), never
+   expanded by guess.
 """
 
 from __future__ import annotations
@@ -35,16 +36,16 @@ def _names() -> dict[int, str]:
     return names
 
 
-def unknown_class(number: int) -> str:
-    """The text of a class number no row names: ``?0x00000042``."""
-    return f"?0x{number:08X}"
+def class_number(ctl_flags: str | None) -> int | None:
+    """The class number a reference's stored ``CtlFlags`` holds; None when the type
+    stores no ``CtlFlags``."""
+    if not ctl_flags:
+        return None
+    return int(ctl_flags, 16)
 
 
 def class_of(ctl_flags: str | None) -> str | None:
     """The VI Server class a reference's stored ``CtlFlags`` names: the class name,
-    or ``?0x<8 hex digits>`` when no row names the number. None when the type
-    stores no ``CtlFlags``."""
-    if not ctl_flags:
-        return None
-    number = int(ctl_flags, 16)
-    return _names().get(number, unknown_class(number))
+    or None when no row names the number or the type stores no ``CtlFlags``."""
+    number = class_number(ctl_flags)
+    return None if number is None else _names().get(number)

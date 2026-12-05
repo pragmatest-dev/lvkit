@@ -521,6 +521,9 @@ class LVType:
     # The VI Server class a generic reference (``LVObjCtl``) is of, when its type
     # says. None for any other reference.
     server_class: str | None = None
+    # The stored class number of a generic reference whose number no class names
+    # (``server_class`` is then None); None for any other reference.
+    class_id: int | None = None
     # A User Event refnum's event name: the label of the data type wired to
     # Create User Event (for a type-definition data type, the label on the
     # constant's own instance of it, not the .ctl file name). None for every

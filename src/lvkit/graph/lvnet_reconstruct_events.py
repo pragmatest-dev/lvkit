@@ -29,7 +29,7 @@ from .lvnet_reconstruct_common import (
     control_reference,
 )
 from .lvnet_settings import split_trailing_group
-from .lvnet_type_write import UNKNOWN
+from .lvnet_unknown import EVENT_SOURCE_KEY, UNKNOWN, scan_unknown
 from .netlist_events import (
     ApplicationEventSource,
     EventSource,
@@ -43,7 +43,6 @@ from .netlist_events import (
 from .structure_words import EVENT_WORD, structure_handle
 
 _PANE = re.compile(rf"^{PANE_WORD}#(\d+)")
-_STORED_SOURCE = re.compile(rf"^{re.escape(UNKNOWN)}(\d*)")
 _ROW_INDEX = re.compile(r"^@(\d+)")
 _REG_FLAGS_ITEM = re.compile(rf"^'{REG_FLAGS_FIELD}'=0x([0-9A-Fa-f]{{8}})$")
 
@@ -100,10 +99,16 @@ def _source(
     dynamic = f"{structure_handle(EVENT_WORD, structure_uid)}::{DYNAMIC_WORD}"
     if text.startswith(dynamic):
         return _row_source(text[len(dynamic) :], rows, where)
-    stored = _STORED_SOURCE.match(text)
+    stored = scan_unknown(text, EVENT_SOURCE_KEY)
     if stored is not None:
-        code = int(stored.group(1)) if stored.group(1) else None
-        return UnstoredEventSource(code), text[stored.end() :]
+        if not stored[0].isascii() or not stored[0].isdigit():
+            raise LvnetReconstructError(
+                f"{where}: an event source is ?({EVENT_SOURCE_KEY}=<decimal>): "
+                f"{text!r}"
+            )
+        return UnstoredEventSource(int(stored[0])), text[stored[1] :]
+    if text.startswith(UNKNOWN):
+        return UnstoredEventSource(None), text[len(UNKNOWN) :]
     raise LvnetReconstructError(f"{where}: not an event source: {text!r}")
 
 

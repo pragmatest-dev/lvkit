@@ -235,7 +235,7 @@ def test_a_reference_tag_is_the_last_part_of_the_reference_braces() -> None:
     assert (
         "tag=Tag(kind=visa-resource-name, variant-index=2, dll-name='a\\'b', " in text
     )
-    assert "tag=Tag(code=99)" in text
+    assert "tag=Tag(kind=?(tag-kind=99))" in text
     back = _round_trip(info)
     assert back.root_type.fields[0].type.refnum_tag == tag
     assert back.root_type.fields[1].type.refnum_tag == RefnumTag(tag_code=99)

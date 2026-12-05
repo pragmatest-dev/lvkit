@@ -20,7 +20,7 @@ from ..models import (
     LVTypeKind,
     PaneSlot,
 )
-from ..vi_server_classes import class_of
+from ..vi_server_classes import class_number, class_of
 from .constants import CORRUPT_STUB_FORMAT
 from .fixed_point import FIXED_POINT_TYPE_NAME, fixed_point_type
 from .flags import CONPANE_FLAG_DYNAMIC_DISPATCH, CONPANE_FLAG_OUTPUT
@@ -512,8 +512,11 @@ def parse_vctp_types(xml_path: Path | str) -> dict[int, LVType]:
                 underlying_type="Refnum",
                 ref_type=ref_type,
                 server_class=(
-                    class_of(td.get("CtlFlags"))
-                    if ref_type == "LVObjCtl"
+                    class_of(td.get("CtlFlags")) if ref_type == "LVObjCtl" else None
+                ),
+                class_id=(
+                    class_number(td.get("CtlFlags"))
+                    if ref_type == "LVObjCtl" and class_of(td.get("CtlFlags")) is None
                     else None
                 ),
                 classname=classname,

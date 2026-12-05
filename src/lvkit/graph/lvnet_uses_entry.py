@@ -14,14 +14,13 @@ from ..string_literal import quote_name, quote_string
 from .lvnet_lex import read_name
 from .lvnet_quoted import LvnetParseError, scan_quoted_literal, unescape_lvnet_string
 from .lvnet_settings import settings_group_text, split_settings
-from .lvnet_type_write import UNKNOWN
 from .lvnet_typedef_status import STATUS_KEY, STRICT_WORD
+from .lvnet_unknown import REASON_KEY, UNKNOWN, read_unknown, unknown_text
 from .netlist_models import DependencyKind, NetlistDependency
 
 PATH_KEY = "path"
 MISSING_KEY = "missing"
 FOUND_KEY = "found"
-REASON_KEY = "reason"
 _SETTING_NAMES = (PATH_KEY, MISSING_KEY, FOUND_KEY, STATUS_KEY)
 _KIND_WORDS = {kind.lvnet_word: kind for kind in DependencyKind}
 
@@ -44,7 +43,7 @@ def uses_entry_text(dep: NetlistDependency, *, verbose: bool) -> str:
     verbose settings."""
     word = dep.kind.lvnet_word
     if dep.unreadable is not None:
-        return f"{word} {UNKNOWN}({REASON_KEY}={quote_string(dep.unreadable)})"
+        return f"{word} {unknown_text(REASON_KEY, quote_string(dep.unreadable))}"
     settings: list[str] = []
     if dep.path is not None:
         settings.append(f"{PATH_KEY}={quote_string(dep.path)}")
@@ -65,10 +64,12 @@ def _string_value(text: str, where: str) -> str:
 
 
 def _unreadable_reason(rest: str, where: str) -> str:
-    prefix = f"{UNKNOWN}({REASON_KEY}="
-    if not rest.endswith(")"):
-        raise LvnetParseError(f'{where}: expected {prefix}"<reason>"): {rest!r}')
-    return _string_value(rest[len(prefix) : -1], where)
+    reason = read_unknown(rest, REASON_KEY)
+    if reason is None:
+        raise LvnetParseError(
+            f'{where}: expected {UNKNOWN}({REASON_KEY}="<reason>"): {rest!r}'
+        )
+    return _string_value(reason, where)
 
 
 def read_uses_entry(content: str, where: str) -> UsesEntry:

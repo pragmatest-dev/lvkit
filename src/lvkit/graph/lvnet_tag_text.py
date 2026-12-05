@@ -3,7 +3,7 @@ reference type's braces.
 
 ``tag=Tag(kind=<word>[, variant-index=<n>][, dll-name='<name>'][, dll-path="<path>"]
 [, session-class=Session(…)])``: ``kind`` is the word of the stored tag kind (the
-member name of ``RefnumTagKind`` in lowercase with dashes), ``code=<n>`` when the
+member name of ``RefnumTagKind`` in lowercase with dashes), ``?(tag-kind=<n>)`` when the
 stored number names no kind; a part the file does not store is not written.
 ``Session(…)`` writes the attributes of the session annotation the same way
 (``type-class``, ``display-filter``, ``class-string``, ``sub-type-class``,
@@ -17,13 +17,13 @@ from ..session_class import SessionClass
 from ..string_literal import quote_name, quote_string
 from .lvnet_lex import keyword_part, read_name, split_top_level
 from .lvnet_quoted import LvnetParseError, scan_quoted_literal, unescape_lvnet_string
+from .lvnet_unknown import TAG_KIND_KEY, read_number, unknown_text
 
 TAG_KEY = "tag"
 TAG_WORD = "Tag"
 SESSION_WORD = "Session"
 
 _KIND_KEY = "kind"
-_CODE_KEY = "code"
 _VARIANT_INDEX_KEY = "variant-index"
 _DLL_NAME_KEY = "dll-name"
 _DLL_PATH_KEY = "dll-path"
@@ -80,7 +80,7 @@ def tag_text(tag: RefnumTag) -> str:
     if kind is not None:
         parts.append(f"{_KIND_KEY}={_kind_word(kind)}")
     elif tag.tag_code is not None:
-        parts.append(f"{_CODE_KEY}={tag.tag_code}")
+        parts.append(f"{_KIND_KEY}={unknown_text(TAG_KIND_KEY, str(tag.tag_code))}")
     if tag.variant_index is not None:
         parts.append(f"{_VARIANT_INDEX_KEY}={tag.variant_index}")
     if tag.dll_name is not None:
@@ -144,13 +144,15 @@ def read_tag(text: str) -> RefnumTag:
     """The tag ``Tag(…)`` writes."""
     named = _keyed(_arguments(text, TAG_WORD), text)
     kind_word = named.pop(_KIND_KEY, None)
-    code = named.pop(_CODE_KEY, None)
+    tag_code: int | None = None
     if kind_word is not None:
-        if kind_word not in _KIND_OF_WORD:
+        number = read_number(kind_word, TAG_KIND_KEY)
+        if number is not None:
+            tag_code = number
+        elif kind_word in _KIND_OF_WORD:
+            tag_code = int(_KIND_OF_WORD[kind_word])
+        else:
             raise LvnetParseError(f"not a tag kind: {kind_word!r}")
-        tag_code: int | None = int(_KIND_OF_WORD[kind_word])
-    else:
-        tag_code = None if code is None else int(code)
     index = named.pop(_VARIANT_INDEX_KEY, None)
     dll_name = named.pop(_DLL_NAME_KEY, None)
     dll_path = named.pop(_DLL_PATH_KEY, None)

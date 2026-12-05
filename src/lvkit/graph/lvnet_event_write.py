@@ -5,9 +5,9 @@ settings, ``front-panel::'Abort' 'Value Change' with (lock-front-panel=False)``.
 The source is the control (``front-panel::'<label>'``, with ``#<uid>`` when the label
 is shared), ``pane#<uid>``, ``this-application``, ``this-vi``, the row of the
 registration the structure's dynamic terminal carries
-(``event-structure#12153::dynamic.'Exit'``) or ``?<code>`` for a stored source lvkit
-has no word for. A row is named by its name when the registration's rows have no
-other one by it, else ``@<k>`` follows (``k``: the row's position, from 0).
+(``event-structure#12153::dynamic.'Exit'``) or ``?(event-source=<n>)`` for a stored
+source lvkit has no word for. A row is named by its name when the registration's rows
+have no other one by it, else ``@<k>`` follows (``k``: the row's position, from 0).
 ``'regFlags'=0x<8 hex digits>`` is the whole stored word, written in verbose text
 when a set bit is not decoded.
 """
@@ -23,7 +23,7 @@ from .event_registration import registration_rows
 from .lvnet_event_name import event_type_text
 from .lvnet_lex import split_top_level
 from .lvnet_settings import settings_group_text
-from .lvnet_type_write import UNKNOWN
+from .lvnet_unknown import EVENT_SOURCE_KEY, UNKNOWN, unknown_text
 from .netlist_events import (
     ApplicationEventSource,
     EventSource,
@@ -101,7 +101,9 @@ def source_text(
         case RegisteredEventSource():
             return f"{structure}::{DYNAMIC_WORD}{row_text(source, rows)}"
         case UnstoredEventSource():
-            return UNKNOWN if source.code is None else f"{UNKNOWN}{source.code}"
+            if source.code is None:
+                return UNKNOWN
+            return unknown_text(EVENT_SOURCE_KEY, str(source.code))
 
 
 def event_settings(event: NetlistEvent, *, verbose: bool) -> list[str]:

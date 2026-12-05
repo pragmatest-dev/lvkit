@@ -53,6 +53,7 @@ from .lvnet_type_write import (
     UNKNOWN,
     type_text,
 )
+from .lvnet_unknown import REASON_KEY, unknown_text
 from .lvnet_value_kind import ValueKind, value_kind
 from .lvnet_value_picture import PICTURE_WORD, picture_text
 from .lvnet_value_special import VARIANT_WORD, variant_text
@@ -63,7 +64,6 @@ from .type_default_value import (
 
 NOT_A_REFNUM = "NotARefnum"
 TIMESTAMP_WORD = "TimeStamp"
-REASON_KEY = "reason"
 REAL_KEY = "x"
 IMAGINARY_KEY = "y"
 ITEM_SEP = ", "
@@ -120,7 +120,7 @@ def empty_array_text(value: EmptyArray) -> str:
 
 def undecoded_text(reason: str) -> str:
     """``?(reason="...")``: a value lvkit does not decode, with why."""
-    return f"{UNKNOWN}({REASON_KEY}{KEY_ASSIGN}{quote_string(reason)})"
+    return unknown_text(REASON_KEY, quote_string(reason))
 
 
 def value_text(value: object, lv_type: LVType | None) -> str:

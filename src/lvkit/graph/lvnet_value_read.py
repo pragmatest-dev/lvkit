@@ -45,6 +45,7 @@ from .lvnet_type_write import (
     UNKNOWN,
     type_text,
 )
+from .lvnet_unknown import REASON_KEY, read_unknown
 from .lvnet_value_kind import ValueKind, value_kind
 from .lvnet_value_picture import read_picture
 from .lvnet_value_special import read_variant
@@ -55,7 +56,6 @@ from .lvnet_value_write import (
     NOT_A_REFNUM,
     POSITION_MARK,
     REAL_KEY,
-    REASON_KEY,
     TIMESTAMP_WORD,
 )
 from .type_default_value import default_structured_value
@@ -181,9 +181,8 @@ def read_value(text: str, lv_type: LVType | None) -> StructuredValue:
 
 
 def _read_undecoded(token: str) -> UndecodedValue:
-    prefix = f"{UNKNOWN}({REASON_KEY}{KEY_ASSIGN}"
-    reason = token[len(prefix) : -1]
-    if not token.startswith(prefix) or not token.endswith(")"):
+    reason = read_unknown(token, REASON_KEY)
+    if reason is None:
         raise LvnetParseError(f"not a value: {token!r}")
     if scan_quoted_literal(reason, 0) != len(reason):
         raise LvnetParseError(f"a reason is one quoted string: {token!r}")

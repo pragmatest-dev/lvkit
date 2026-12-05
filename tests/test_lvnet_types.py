@@ -207,7 +207,7 @@ _FORMS: list[tuple[str, LVType]] = [
     ("Refnum", _refnum("Generic")),
     ("Refnum{'UsrDefndTag'}", _refnum("UsrDefndTag")),
     (
-        "EventRegistrationRefnum{'Exit' 'User Event' : Boolean, @1 ?0x00000002 : I32}",
+        "EventRegistrationRefnum{'Exit' 'User Event' : Boolean, @1 ?(event-type=0x00000002) : I32}",  # noqa: E501
         _refnum(
             "EventReg",
             event_rows=(

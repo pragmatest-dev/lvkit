@@ -38,6 +38,7 @@ def _lvtype_to_parsed(lv_type: LVType) -> ParsedType:
         typedef_file=lv_type.typedef_file,
         ref_type=lv_type.ref_type,
         server_class=lv_type.server_class,
+        class_id=lv_type.class_id,
         classname=lv_type.classname,
         class_file=lv_type.class_file,
         fields=lv_type.fields,

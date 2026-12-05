@@ -35,7 +35,7 @@ def test_each_event_source_has_its_own_word(tmp_path: Path) -> None:
         "    event-structure#4000:\n"
         "      case this-application 'Timeout' with (lock-front-panel=False):\n"
         "      case front-panel::'stop' 'Value Change':\n"
-        "      case this-vi ?0x8000000A with ('regFlags'=0x80000001):\n"
+        "      case this-vi ?(event-type=0x8000000A) with ('regFlags'=0x80000001):\n"
         "      case event-structure#4000::dynamic@0 'User Event':\n"
         "      case pane#999 'Value Change':\n"
         "      case ? 'Value Change':"
@@ -47,7 +47,7 @@ def test_terse_leaves_out_the_regflags_bits_it_does_not_decode(
     tmp_path: Path,
 ) -> None:
     views = _sources(tmp_path)
-    assert "      case this-vi ?0x8000000A:\n" in views.terse
+    assert "      case this-vi ?(event-type=0x8000000A):\n" in views.terse
     assert "regFlags" not in views.terse
 
 

@@ -70,11 +70,16 @@ from .lvnet_type_write import (
     VARIABLE_SIZE,
     WORD_LENGTH_KEY,
 )
+from .lvnet_unknown import (
+    CLASS_ID_KEY,
+    REASON_KEY,
+    read_number,
+    read_unknown,
+    read_unknown_event_type,
+)
 
 _TYPE_QUOTES = "'\""
 _POSITION_LABEL = re.compile(r"^@(\d+)$")
-_EVENT_CODE = re.compile(r"^\?0x([0-9A-Fa-f]{8})$")
-_REASON_PREFIX = "reason="
 _TYPED_SEP = " : "
 
 
@@ -218,10 +223,11 @@ class TypeTable:
     def _read_unknown(self, text: str) -> LVType | None:
         if text == UNKNOWN:
             return None
-        inner = text[len(UNKNOWN) :]
-        if inner.startswith("(" + _REASON_PREFIX) and inner.endswith(")"):
-            reason = unescape_lvnet_string(inner[len(_REASON_PREFIX) + 1 : -1])
-            return LVType(kind=LVTypeKind.PRIMITIVE, unreadable=reason)
+        reason = read_unknown(text, REASON_KEY)
+        if reason is not None:
+            return LVType(
+                kind=LVTypeKind.PRIMITIVE, unreadable=unescape_lvnet_string(reason)
+            )
         raise LvnetParseError(f"not a type: {text!r}")
 
     def _part(self, text: str) -> LVType | None:
@@ -453,7 +459,10 @@ class TypeTable:
         if kind.parts == RefnumParts.CLASS:
             pair = _split_pair(first)
             server_text = pair[0] if pair else first
-            if server_text != UNKNOWN:
+            class_id = read_number(server_text, CLASS_ID_KEY)
+            if class_id is not None:
+                made.class_id = class_id
+            elif server_text != UNKNOWN:
                 made.server_class = server_text
             if pair:
                 made.element_type = self._part(pair[1])
@@ -499,7 +508,7 @@ class TypeTable:
             return None
         if text.startswith("'") and read_name(text)[0] == USER_EVENT_NAME:
             return USER_EVENT_CODE
-        coded = _EVENT_CODE.match(text)
-        if coded is None:
+        code = read_unknown_event_type(text)
+        if code is None:
             raise LvnetParseError(f"not an event: {text!r}")
-        return int(coded.group(1), 16)
+        return code
