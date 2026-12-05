@@ -91,7 +91,7 @@ def source_text(
     handle."""
     match source:
         case FrontPanelEventSource():
-            return control_text(source.name, source.terminal_uid)
+            return control_text(source.name, source.front_panel_uid)
         case PaneEventSource():
             return f"{PANE_WORD}#{source.uid}"
         case ApplicationEventSource():

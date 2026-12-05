@@ -26,6 +26,7 @@ from .lvnet_quoted import LvnetParseError
 from .lvnet_reconstruct_common import (
     HandleTarget,
     LvnetReconstructError,
+    control_front_panel_uid,
     control_reference,
 )
 from .lvnet_settings import split_trailing_group
@@ -84,9 +85,18 @@ def _source(
         assert found is not None
         end = found[1]
         control = control_reference(text[:end], registry)
-        if control is None or control.terminal_uid is None:
-            raise LvnetReconstructError(f"{where}: {text[:end]!r} names no terminal")
-        return FrontPanelEventSource(control.name, control.terminal_uid), text[end:]
+        if control is None:
+            raise LvnetReconstructError(f"{where}: {text[:end]!r} names no control")
+        return (
+            FrontPanelEventSource(
+                control.name,
+                control.terminal_uid,
+                control_front_panel_uid(
+                    control.name, control.front_panel_uid, registry
+                ),
+            ),
+            text[end:],
+        )
     pane = _PANE.match(text)
     if pane is not None:
         return PaneEventSource(pane.group(1)), text[pane.end() :]
@@ -103,8 +113,7 @@ def _source(
     if stored is not None:
         if not stored[0].isascii() or not stored[0].isdigit():
             raise LvnetReconstructError(
-                f"{where}: an event source is ?({EVENT_SOURCE_KEY}=<decimal>): "
-                f"{text!r}"
+                f"{where}: an event source is ?({EVENT_SOURCE_KEY}=<decimal>): {text!r}"
             )
         return UnstoredEventSource(int(stored[0])), text[stored[1] :]
     if text.startswith(UNKNOWN):

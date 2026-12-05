@@ -799,7 +799,7 @@ def _render_lvnet_event_scope(
     structure = structure_handle_text(scope.uid, handles.names)
     rows = registration_rows_of(scope.terminals)
 
-    control_text = handles.terminal_control_text
+    control_text = handles.control_text
 
     for pos, frame in enumerate(scope.frames):
         header = events_header(

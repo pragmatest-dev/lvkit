@@ -16,16 +16,17 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from ..event_source import EventSourceKind
-from ..models import FrameEvent, Terminal
+from ..models import FPTerminal, FrameEvent, Terminal
 
 
 @dataclass(frozen=True)
 class FrontPanelEventSource:
-    """A control of the VI's front panel: its label and the uid of its terminal on
-    the block diagram."""
+    """A control of the VI's front panel: its label, the uid of its terminal on the
+    block diagram and its object uid on the front panel."""
 
     name: str
-    terminal_uid: str
+    terminal_uid: str | None
+    front_panel_uid: str | None = None
 
 
 @dataclass(frozen=True)
@@ -100,7 +101,9 @@ def netlist_event(
         control = next((t for t in controls if t.id == event.source_terminal_id), None)
         if control is not None:
             source = FrontPanelEventSource(
-                control.name or str(control.direction), uid_of(control.id)
+                control.name or str(control.direction),
+                uid_of(control.id),
+                control.fp_dco_uid if isinstance(control, FPTerminal) else None,
             )
         elif event.source_ddo_uid is not None:
             source = PaneEventSource(event.source_ddo_uid)

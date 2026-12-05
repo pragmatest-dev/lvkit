@@ -67,6 +67,7 @@ def test_json_carries_each_event_as_data(tmp_path: Path) -> None:
         "kind": "FrontPanelEventSource",
         "name": "stop",
         "terminal_uid": "fp10",
+        "front_panel_uid": "10",
     }
     assert frames[2]["events"][0]["reg_flags_other"] == 0x80000000
     assert frames[3]["events"][0]["source"] == {
