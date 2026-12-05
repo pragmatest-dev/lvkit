@@ -143,11 +143,16 @@ def scope_terminal_lines(
     handle: str,
     render_source: SourceText,
     unwired_text: UnwiredText,
+    *,
+    verbose: bool,
 ) -> list[str]:
     """Every Terminal line of ``scope`` in the order of ``scope.terminals``, each
-    stacked shift register followed by its ``init-back`` wires."""
+    stacked shift register followed by its ``init-back`` wires. Terse text leaves
+    out a hidden terminal that nothing is wired to (§3)."""
     lines: list[str] = []
     for terminal in scope.terminals:
+        if terminal.hidden and not verbose and not isinstance(terminal.source, NetRef):
+            continue
         lines.append(terminal_line(terminal, render_source, unwired_text))
         lines.extend(init_back_lines(terminal, handle, render_source, unwired_text))
     return lines

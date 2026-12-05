@@ -13,6 +13,7 @@ import pytest
 from lvkit.graph.border_kind import BorderKind
 from lvkit.graph.lvnet_grammar import LVNET_SETTINGS_BY_KEYWORD
 from lvkit.graph.lvnet_parse import LvnetParseError, parse_lvnet
+from lvkit.graph.lvnet_reconstruct_common import unwired_default
 from lvkit.graph.lvnet_settings import (
     ends_in_settings_group,
     lvnet_settings_group,
@@ -80,6 +81,7 @@ from .test_lvnet_structure_syntax import (
     _I32,
     _control_ref,
     _frames,
+    _iteration,
     _module,
     _round_trip,
 )
@@ -426,13 +428,13 @@ def test_a_function_named_with_a_settings_shaped_group_is_one_quoted_name() -> N
 
 def _loop(uid: str, kind: str, settings, outputs=None, count=None, selector=None):
     terminals = []
-    if count is not None:
+    if kind == "for":
         terminals.append(
             ScopeTerminal(
                 net=StructureTerminal(uid, BorderKind.COUNT, None),
                 direction="in",
                 declared=TunnelType("I32", _I32),
-                source=count,
+                source=count or unwired_default("unwired", _I32),
             )
         )
     if getattr(settings, "parallel", False):
@@ -452,6 +454,7 @@ def _loop(uid: str, kind: str, settings, outputs=None, count=None, selector=None
                 declared=TunnelType("TF", _BOOLEAN),
             )
         )
+    terminals.append(_iteration(uid))
     return NetlistScope(
         uid=uid,
         kind=kind,

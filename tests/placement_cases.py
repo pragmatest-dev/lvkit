@@ -28,6 +28,7 @@ from tests.structure_diagrams import (
     srn,
     stacked_sequence,
     term,
+    tunnel,
     wire,
 )
 
@@ -82,8 +83,12 @@ def placement_xml(kind: str) -> str:
     if kind == "case":
         return _diagram(case_in())
     if kind in ("whileLoop", "forLoop"):
-        inner = frame_diagram(450, 460, [*FIRST, *SECOND])
-        return _diagram(loop(kind, 400, [], inner))
+        count = kind == "forLoop"
+        inner = frame_diagram(
+            450, 460, [*([face(412, 411)] if count else []), *FIRST, *SECOND]
+        )
+        border = [tunnel("lMax", 410, 411, [412])] if count else []
+        return _diagram(loop(kind, 400, border, inner))
     if kind == "event":
         first, second = _frames(4100, FIRST, SECOND)
         return _diagram(

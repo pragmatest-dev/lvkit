@@ -43,6 +43,7 @@ from .lvnet_structure_write import (
 from .netlist_models import (
     DefaultValue,
     EtaMerge,
+    ForLoopSettings,
     FrameOutputDrive,
     GammaCase,
     GammaMerge,
@@ -55,10 +56,11 @@ from .netlist_models import (
     StructureTerminal,
     TunnelModeSetting,
     TunnelType,
+    WhileLoopSettings,
 )
 from .netref_text import terminal_word_of
 from .structure_terminal_types import fixed_terminal_type
-from .structure_words import LOOP_WORDS
+from .structure_words import FOR_LOOP_WORD, LOOP_WORDS
 
 Registry = dict[str, HandleTarget]
 FrameDrive = SequenceLocalDrive | SequenceLocalUnreadable | FrameOutputDrive
@@ -183,7 +185,56 @@ def scope_terminals(
                 else (),
             )
         )
-    return terminals
+    return _with_hidden_loop_terminals(scope, terminals) if is_loop else terminals
+
+
+def _hidden_head(
+    scope: ParsedScope, kind: BorderKind, direction: str, word: str, *, wired: bool
+) -> ScopeTerminal:
+    """A loop terminal terse text leaves out because it is hidden: present, hidden,
+    unwired (a count terminal takes the type's default)."""
+    lv_type = fixed_terminal_type(word)
+    assert lv_type is not None
+    return ScopeTerminal(
+        net=StructureTerminal(scope.uid, kind, None),
+        direction=direction,
+        declared=TunnelType(lv_type.type_descriptor(), lv_type),
+        hidden=True,
+        source=unwired_default("unwired", lv_type) if wired else None,
+    )
+
+
+def _with_hidden_loop_terminals(
+    scope: ParsedScope, terminals: list[ScopeTerminal]
+) -> list[ScopeTerminal]:
+    """A loop's terminals with the ones terse text omits as hidden put back: ``N``
+    (a For Loop) and ``i`` always exist, ``P`` exactly when ``parallel=True``,
+    ``condition`` when the header says ``stop``. They come first, in the order the
+    writer declares them."""
+    settings = scope.settings
+    is_for = scope.kind == FOR_LOOP_WORD
+    parallel = isinstance(settings, ForLoopSettings) and settings.parallel
+    stops = isinstance(settings, ForLoopSettings | WhileLoopSettings) and (
+        settings.stop is not None
+    )
+    wanted = [
+        (is_for, BorderKind.COUNT, "in", "N", True),
+        (parallel, BorderKind.PARALLEL_INSTANCES, "in", "P", True),
+        (stops, BorderKind.CONDITION, "in", "condition", False),
+        (True, BorderKind.ITERATION, "out", "i", False),
+    ]
+    head: list[ScopeTerminal] = []
+    for needed, kind, direction, word, wired in wanted:
+        if not needed:
+            continue
+        found = next((t for t in terminals if t.net.kind is kind), None)
+        head.append(
+            found
+            if found is not None
+            else _hidden_head(scope, kind, direction, word, wired=wired)
+        )
+    head_kinds = {t.net.kind for t in head}
+    return [*head, *(t for t in terminals if t.net.kind not in head_kinds)]
 
 
 def loop_outputs(

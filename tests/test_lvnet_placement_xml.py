@@ -84,10 +84,11 @@ def test_a_terminal_in_a_frame_is_a_line_of_that_frame(
     [
         (
             "whileLoop",
-            "while-loop#400 with (stop=if-true):\n      in condition : Boolean",
+            "while-loop#400 with (stop=if-true):\n      in condition : Boolean\n"
+            "      out i : I32",
             "      while-loop#400::condition unwired\n",
         ),
-        ("forLoop", "for-loop#400:", ""),
+        ("forLoop", "for-loop#400:\n      in N : I32 unwired\n      out i : I32", ""),
         ("inplace", "in-place-element#5000:", ""),
     ],
 )
@@ -115,6 +116,7 @@ def test_a_terminal_in_a_loop_in_a_frame_is_a_line_of_the_loop(
         "      case True:\n"
         "        while-loop#400 with (stop=if-true):\n"
         "          in condition : Boolean\n"
+        "          out i : I32\n"
         "          front-panel::'Rate' with (constant=#1040) = 3\n"
         "          while-loop#400::condition unwired\n"
         "    front-panel::'Total' with (constant=#709) = 9"

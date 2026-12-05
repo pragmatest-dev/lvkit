@@ -631,13 +631,22 @@ def _scope_header(scope: NetlistScope, indent: str, handles: _LvnetHandles) -> s
 
 
 def _render_terminal_lines(
-    scope: NetlistScope, indent: str, lines: list[str], handles: _LvnetHandles
+    scope: NetlistScope,
+    indent: str,
+    lines: list[str],
+    handles: _LvnetHandles,
+    *,
+    verbose: bool,
 ) -> None:
     """The Terminal lines a structure's block opens with (§8), each shift register
     followed by its ``init-back`` wires."""
     handle = structure_handle_text(scope.uid, handles.names)
     for line in scope_terminal_lines(
-        scope, handle, lvnet_source_text(handles), lvnet_unwired_trailing
+        scope,
+        handle,
+        lvnet_source_text(handles),
+        lvnet_unwired_trailing,
+        verbose=verbose,
     ):
         lines.append(f"{indent}{line}")
 
@@ -661,7 +670,7 @@ def _render_lvnet_loop_scope(
     options."""
     lines.append(_scope_header(scope, indent, handles))
     body_indent = indent + _LVNET_INDENT
-    _render_terminal_lines(scope, body_indent, lines, handles)
+    _render_terminal_lines(scope, body_indent, lines, handles, verbose=verbose)
     _render_lvnet_items(
         scope.frames[0].body, body_indent, lines, handles, verbose=verbose
     )
@@ -725,7 +734,9 @@ def _render_lvnet_case_scope(
     ``is_default`` is the bare ``default`` keyword, the list's last entry, and the
     sole entry when the frame matches no value of its own (``case default:``)."""
     lines.append(_scope_header(scope, indent, handles))
-    _render_terminal_lines(scope, indent + _LVNET_INDENT, lines, handles)
+    _render_terminal_lines(
+        scope, indent + _LVNET_INDENT, lines, handles, verbose=verbose
+    )
     body_indent = indent + _LVNET_INDENT * 2
     for pos, frame in enumerate(scope.frames):
         header = case_header(frame.values, frame.is_default)
@@ -749,7 +760,7 @@ def _render_lvnet_sequence_scope(
     node class."""
     lines.append(_scope_header(scope, indent, handles))
     body_indent = indent + _LVNET_INDENT
-    _render_terminal_lines(scope, body_indent, lines, handles)
+    _render_terminal_lines(scope, body_indent, lines, handles, verbose=verbose)
     for pos, frame in enumerate(scope.frames):
         lines.append(f"{body_indent}{FRAME_WORD} {frame.value}{_LVNET_BLOCK_OPEN}")
         _render_lvnet_items(
@@ -773,7 +784,7 @@ def _render_lvnet_disabled_scope(
     (``lvnet_subdiagram``)."""
     lines.append(_scope_header(scope, indent, handles))
     body_indent = indent + _LVNET_INDENT
-    _render_terminal_lines(scope, body_indent, lines, handles)
+    _render_terminal_lines(scope, body_indent, lines, handles, verbose=verbose)
     for pos, frame in enumerate(scope.frames):
         header = subdiagram_header(scope.disable_kind, frame)
         lines.append(f"{body_indent}{header}{_LVNET_BLOCK_OPEN}")
@@ -799,7 +810,7 @@ def _render_lvnet_event_scope(
     ``event-structure#<uid>::dynamic = ...``."""
     lines.append(_scope_header(scope, indent, handles))
     body_indent = indent + _LVNET_INDENT
-    _render_terminal_lines(scope, body_indent, lines, handles)
+    _render_terminal_lines(scope, body_indent, lines, handles, verbose=verbose)
     structure = structure_handle_text(scope.uid, handles.names)
     rows = registration_rows_of(scope.terminals)
 
@@ -831,7 +842,7 @@ def _render_lvnet_inplace_scope(
     nodes (§7), then the value the body drives onto each port."""
     lines.append(_scope_header(scope, indent, handles))
     body_indent = indent + _LVNET_INDENT
-    _render_terminal_lines(scope, body_indent, lines, handles)
+    _render_terminal_lines(scope, body_indent, lines, handles, verbose=verbose)
     _render_lvnet_items(
         scope.frames[0].body, body_indent, lines, handles, verbose=verbose
     )

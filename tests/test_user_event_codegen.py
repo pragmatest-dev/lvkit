@@ -592,6 +592,7 @@ vi 'Stopper.vi':
       out 'error out' : Error
     while-loop#147 with (stop=if-true):
       in condition : Boolean
+      out i : I32
       tunnel in0 : EventRegistrationRefnum{'Stop' 'User Event' : UserEventRefnum{Boolean}} = 'Reg Events'#128::'event registration refnum'
       tunnel in1 : Error = 'Generate User Event'#141::'error out'
       event-structure#158:

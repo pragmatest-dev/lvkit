@@ -114,10 +114,15 @@ def test_a_for_loop_opens_with_its_unread_input_then_its_count(
     assert views.diagram == (
         "    for-loop#400:\n"
         "      in N : I32 with (constant=#701) = 5\n"
+        "      out i : I32\n"
         "      tunnel in0 : I32 with (constant=#703) = 7"
     )
     terminals = views.json["body"][0]["terminals"]
-    assert [t["net"] for t in terminals] == ["for-loop#400.N", "for-loop#400.in0"]
+    assert [t["net"] for t in terminals] == [
+        "for-loop#400.N",
+        "for-loop#400.i",
+        "for-loop#400.in0",
+    ]
     assert terminals[0]["source"]["terminal"] == "5"
     _round_trips(views)
 
@@ -128,6 +133,7 @@ def test_a_while_loop_says_how_its_condition_reads(tmp_path: Path) -> None:
     assert stop.diagram == (
         "    while-loop#400 with (stop=if-true):\n"
         "      in condition : Boolean\n"
+        "      out i : I32\n"
         "      tunnel in0 : I32 with (constant=#703) = 7\n"
         "      while-loop#400::condition with (constant=#705) = False"
     )
@@ -146,6 +152,7 @@ def test_a_while_loop_conditional_terminal_is_found_by_its_class(
     assert stop.diagram == (
         "    while-loop#400 with (stop=if-true):\n"
         "      in condition : Boolean\n"
+        "      out i : I32\n"
         "      tunnel in0 : I32 with (constant=#703) = 7\n"
         "      while-loop#400::condition with (constant=#705) = False"
     )

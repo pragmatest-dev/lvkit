@@ -917,6 +917,13 @@ class Vi:
                 ShiftRegister(left.outer, left.faces[0], right.faces[0], right.outer)
             )
 
+        index = 90000 + uid  # clear of every uid next_uid hands out
+        scope.terms.append(_term(index + 1, f'<dco uid="{index}" />'))
+        extra += (
+            f'<loopIndexDCO class="lCnt" uid="{index}"><termList elements="1">'
+            f'<SL__arrayElement uid="{index + 1}" /></termList></loopIndexDCO>'
+        )
+
         def xml() -> str:
             return (
                 f'<SL__arrayElement class="{kind}" uid="{uid}">'

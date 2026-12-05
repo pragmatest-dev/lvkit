@@ -15,6 +15,7 @@ from lvkit.graph.interface_order import WiringRequirement
 from lvkit.graph.lvnet_handles import control_reference_text
 from lvkit.graph.lvnet_parse import LvnetParseError, parse_lvnet
 from lvkit.graph.lvnet_reconstruct import LvnetReconstructError, reconstruct_module
+from lvkit.graph.lvnet_reconstruct_common import unwired_default
 from lvkit.graph.lvnet_scalar import lvnet_typed_scalar
 from lvkit.graph.lvnet_value_write import value_text
 from lvkit.graph.models import Constant
@@ -187,6 +188,14 @@ def test_a_boolean_constant_renders_as_a_boolean_not_a_string() -> None:
 # ---------------------------------------------------------------------------
 
 
+def _iteration(uid: str) -> ScopeTerminal:
+    return ScopeTerminal(
+        net=StructureTerminal(uid, BorderKind.ITERATION, None),
+        direction="out",
+        declared=TunnelType("I32", _I32),
+    )
+
+
 def _loop(
     uid: str,
     kind: str,
@@ -198,13 +207,13 @@ def _loop(
     registers: list[ScopeTerminal] | None = None,
 ) -> NetlistScope:
     terminals: list[ScopeTerminal] = []
-    if count is not None:
+    if kind == "for":
         terminals.append(
             ScopeTerminal(
                 net=StructureTerminal(uid, BorderKind.COUNT, None),
                 direction="in",
                 declared=TunnelType("I32", _I32),
-                source=count,
+                source=count or unwired_default("unwired", _I32),
             )
         )
     if mode is not None or kind == "while":
@@ -215,6 +224,7 @@ def _loop(
                 declared=TunnelType("TF", _BOOLEAN),
             )
         )
+    terminals.append(_iteration(uid))
     terminals.extend(registers or [])
     return NetlistScope(
         uid=uid,
@@ -278,7 +288,7 @@ def test_a_for_loop_with_a_conditional_terminal_carries_the_setting() -> None:
     assert isinstance(scope, NetlistScope)
     assert scope.settings == ForLoopSettings(stop=LoopCondition.STOP_IF_TRUE)
     kinds = [t.net.kind for t in scope.terminals]
-    assert kinds == [BorderKind.COUNT, BorderKind.CONDITION]
+    assert kinds == [BorderKind.COUNT, BorderKind.CONDITION, BorderKind.ITERATION]
     assert scope.condition is not None
 
 

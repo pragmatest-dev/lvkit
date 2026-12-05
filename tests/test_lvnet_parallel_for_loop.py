@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from lvkit.codegen.builder import build_module
+from lvkit.graph.border_kind import BorderKind
 from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import LvnetReconstructError, reconstruct_module
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
@@ -43,11 +44,6 @@ _PARALLEL = '<ParForWorkers uid="431" />'
 _STATIC_4 = "<ParForNumStaticWorkers>04</ParForNumStaticWorkers>"
 _STATIC_10 = "<ParForNumStaticWorkers>0A</ParForNumStaticWorkers>"
 _HIDDEN = 0x800000
-# The iteration terminal i (inner face 414), which nothing reads.
-_ITERATION = (
-    '<loopIndexDCO class="lCnt" uid="413"><termList elements="1">'
-    '<SL__arrayElement uid="414" /></termList></loopIndexDCO>'
-)
 
 
 def _loop_xml(
@@ -62,8 +58,7 @@ def _loop_xml(
     inner 432), wired from the constant 4 when ``wired``; ``read``: the body
     increments P's inner face, else the left shift register's."""
     border = [tunnel("lMax", 410, 411, [412]), tunnel("lSR", 420, 421, [422])]
-    faces = [face(412, 411), face(422, 421), face(441, 440), face(414, 413)]
-    extra += _ITERATION
+    faces = [face(412, 411), face(422, 421), face(441, 440)]
     constants = [constant(701, I32, 3), constant(702, I32, 7), fp_terminal(5030, 30)]
     wires = [
         wire(901, 701, 410),
@@ -141,7 +136,13 @@ def test_a_hidden_p_is_marked_like_a_hidden_n(tmp_path: Path) -> None:
         tmp_path, extra=_PARALLEL, parallel=True, wired=False, read=False, hidden=True
     )
     assert "      in P : I32 with (hidden=True) unwired\n" in views.lvnet
-    assert "      in P : I32 with (hidden=True) unwired\n" in views.terse
+    assert "in P" not in views.terse
+    reread = reconstruct_module(parse_lvnet(views.terse))
+    scope = reread.body[0]
+    assert any(
+        t.net.kind is BorderKind.PARALLEL_INSTANCES and t.hidden
+        for t in scope.terminals  # type: ignore[union-attr]
+    )
 
 
 def test_a_serial_loop_with_a_stored_count_writes_it_and_no_p(tmp_path: Path) -> None:
@@ -173,20 +174,24 @@ def test_the_text_reads_back_to_the_same_graph(
     assert render_lvnet(rebuilt, display_name="T.vi", verbose=True) == views.lvnet
 
 
-def test_parallel_and_in_p_must_agree(tmp_path: Path) -> None:
+def test_in_p_needs_parallel_and_a_missing_p_reads_hidden(tmp_path: Path) -> None:
     views = _views(tmp_path, extra=_PARALLEL + _STATIC_4, parallel=True)
     without_flag = views.lvnet.replace(
         "with (parallel=True, parallel-instances=4)", "with (parallel-instances=4)"
     )
     with pytest.raises(LvnetReconstructError, match="for-loop#400.*parallel=True"):
         reconstruct_module(parse_lvnet(without_flag))
-    (tmp_path / "s").mkdir()
-    serial = _views(tmp_path / "s", extra=_STATIC_10, parallel=False)
-    with_flag = serial.lvnet.replace(
-        "with (parallel-instances=10)", "with (parallel=True, parallel-instances=10)"
+    # In terse text a loop with parallel=True and no `in P` has its P hidden.
+    terse = views.terse.replace(
+        "      in P : I32 = 4\n", ""
     )
-    with pytest.raises(LvnetReconstructError, match="for-loop#400.*in P"):
-        reconstruct_module(parse_lvnet(with_flag))
+    reread = reconstruct_module(parse_lvnet(terse)).body[0]
+    p = next(
+        t
+        for t in reread.terminals  # type: ignore[union-attr]
+        if t.net.kind is BorderKind.PARALLEL_INSTANCES
+    )
+    assert p.hidden
 
 
 def test_the_generated_function_runs(tmp_path: Path) -> None:

@@ -9,6 +9,7 @@ The VI's types are a flat list (``TypeID(n)`` is position ``n``).
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -272,9 +273,42 @@ def frame_diagram(uid: int, srn_uid: int, terms: list[str]) -> str:
     return diag(uid, nodes=[srn(srn_uid, terms)])
 
 
+def _with_iteration(uid: int, inner: str) -> tuple[str, str]:
+    """The loop's iteration terminal ``i``: its ``lCnt`` border element and its
+    inner face, a terminal of the body's first ``sRN`` (one is added when the body
+    has none)."""
+    dco_uid, face_uid = uid + 90001, uid + 90002
+    element = (
+        f'<loopIndexDCO class="lCnt" uid="{dco_uid}"><termList elements="1">'
+        f'<SL__arrayElement uid="{face_uid}" /></termList></loopIndexDCO>'
+    )
+    inner_face = face(face_uid, dco_uid)
+    found = re.search(
+        r'(class="sRN" uid="\d+"><termList elements=")(\d+)(">)', inner
+    )
+    if found is None:
+        listed = re.search(r'<nodeList elements="(\d+)">', inner)
+        assert listed is not None
+        node = srn(uid + 90003, [inner_face])
+        count = int(listed[1]) + 1
+        inner = inner.replace(
+            listed[0], f'<nodeList elements="{count}">{node}', 1
+        )
+        return element, inner
+    inner = inner.replace(
+        found[0],
+        f"{found[1]}{int(found[2]) + 1}{found[3]}{inner_face}",
+        1,
+    )
+    return element, inner
+
+
 def loop(kind: str, uid: int, border: list[str], inner: str, extra: str = "") -> str:
     """A ``forLoop`` / ``whileLoop`` with its border terminals, one body diagram and
-    ``extra`` direct children (a ``loopTestDCO``)."""
+    ``extra`` direct children (a ``loopTestDCO``); the iteration terminal ``i`` is
+    always there."""
+    element, inner = _with_iteration(uid, inner)
+    extra += element
     return (
         f'<SL__arrayElement class="{kind}" uid="{uid}">'
         f'<termList elements="{len(border)}">{"".join(border)}</termList>'
