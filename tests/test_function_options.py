@@ -10,8 +10,10 @@ Each test builds a tiny diagram and reads it through every view.
 
 from __future__ import annotations
 
+import builtins
 import re
 from pathlib import Path
+from typing import IO, Any
 
 import pytest
 
@@ -27,6 +29,7 @@ from lvkit.graph.netlist import render_lvnet
 from lvkit.graph.netlist_models import FunctionSettings, NetlistInstance
 from tests.error_diagrams import (
     ERR,
+    I32,
     PATH,
     REQUIRED,
     STR,
@@ -233,23 +236,29 @@ def test_generated_code_with_convert_eol_off_writes_the_string_as_it_is(
     assert target.read_bytes() == b"a\nb"
 
 
-def _read_package(project: Project, flags: int) -> Package:  # noqa: F811
+def _read_package(
+    project: Project,  # noqa: F811
+    flags: int,
+    *,
+    with_count: bool = False,
+) -> Package:
     vi = Vi("Read Text.vi")
     target = vi.control("target", PATH, REQUIRED)
-    text_type = vi.add_type(_LINES) if flags & BIT_4 else STR
+    text_type = vi.add_type(_LINES) if with_count and flags & BIT_4 else STR
     text = vi.indicator("text", text_type)
     out = vi.error_out()
-    node = vi.primitive(
-        8070,
-        [
-            ("error out", 0, ERR, True),
-            ("text", 2, text_type, True),
-            ("error in", 8, ERR, False),
-            ("file", 11, PATH, False),
-        ],
-        obj_flags=flags,
-    )
+    slots = [
+        ("error out", 0, ERR, True),
+        ("text", 2, text_type, True),
+        ("error in", 8, ERR, False),
+        ("file", 11, PATH, False),
+    ]
+    if with_count:
+        slots.append(("count", 10, I32, False))
+    node = vi.primitive(8070, slots, obj_flags=flags)
     vi.wire(target, node["file"])
+    if with_count:
+        vi.wire(vi.control("count", I32, REQUIRED), node["count"])
     vi.wire(node["text"], text)
     vi.wire(node["error out"], out)
     project.add(vi)
@@ -262,15 +271,73 @@ _LINES = (
     f'<TypeDesc TypeID="{STR}" /></TypeDesc>'
 )
 
+_THREE_LINES = b"one\r\ntwo\nthree"
 
-def test_generated_code_with_read_lines_returns_a_list_of_lines(
+
+def _read_text(
     project: Project,  # noqa: F811
     tmp_path: Path,
+    flags: int,
+    count: int | None = None,
+) -> object:
+    source = tmp_path / "in.txt"
+    source.write_bytes(_THREE_LINES)
+    package = _read_package(project, flags, with_count=count is not None)
+    if count is None:
+        return package.function(source).text
+    return package.function(source, count=count).text
+
+
+@pytest.mark.parametrize("flags", [BIT_2 | BIT_4, BIT_4])
+def test_read_lines_without_count_reads_one_line_as_a_string(
+    project: Project,  # noqa: F811
+    tmp_path: Path,
+    flags: int,
+) -> None:
+    assert _read_text(project, tmp_path, flags) == "one"
+
+
+@pytest.mark.parametrize(
+    ("flags", "count", "expected"),
+    [
+        (BIT_2 | BIT_4, 2, ["one", "two"]),
+        (BIT_2 | BIT_4, -1, ["one", "two", "three"]),
+        (BIT_4, -1, ["one", "two", "three"]),
+        (BIT_2, 3, "one"),
+        (BIT_2, -1, "one\ntwo\nthree"),
+    ],
+)
+def test_count_limits_what_is_read(
+    project: Project,  # noqa: F811
+    tmp_path: Path,
+    flags: int,
+    count: int,
+    expected: object,
+) -> None:
+    assert _read_text(project, tmp_path, flags, count) == expected
+
+
+def test_a_file_opened_from_a_path_is_closed_after_the_read(
+    project: Project,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     source = tmp_path / "in.txt"
-    source.write_bytes(b"one\r\ntwo\nthree")
-    result = _read_package(project, BIT_2 | BIT_4).function(source)
-    assert (result.text, result.error_out) == (["one", "two", "three"], None)
+    source.write_bytes(_THREE_LINES)
+    package = _read_package(project, BIT_2)
+    opened: list[IO[str]] = []
+    real_open = builtins.open
+
+    def recording_open(*args: Any, **kwargs: Any) -> IO[str]:
+        handle = real_open(*args, **kwargs)
+        opened.append(handle)
+        return handle
+
+    monkeypatch.setattr(builtins, "open", recording_open)
+    package.function(source)
+    monkeypatch.undo()
+    assert opened
+    assert all(handle.closed for handle in opened)
 
 
 def test_generated_code_without_read_lines_returns_the_text(
