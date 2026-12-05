@@ -33,7 +33,6 @@ def _lvtype_to_parsed(lv_type: LVType) -> ParsedType:
     return ParsedType(
         kind=lv_type.kind,
         type_name=lv_type.underlying_type or "unknown",
-        typedef_path=lv_type.typedef_path,
         typedef_name=lv_type.typedef_name,
         typedef_file=lv_type.typedef_file,
         ref_type=lv_type.ref_type,

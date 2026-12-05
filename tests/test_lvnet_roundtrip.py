@@ -382,7 +382,7 @@ def test_a_typedef_field_named_with_a_semicolon_reads_back() -> None:
     named = LVType(
         LVTypeKind.CLUSTER,
         typedef_name="Cfg.ctl",
-        typedef_path="Cfg.ctl",
+        typedef_path="./Cfg.ctl",
         fields=[ClusterField("a ; b", LVType(LVTypeKind.PRIMITIVE, "NumInt32"))],
     )
     module = NetlistModule(
@@ -407,5 +407,5 @@ def test_a_typedef_field_named_with_a_semicolon_reads_back() -> None:
         ),
     )
     text = render_lvnet(module, verbose=True)
-    assert "    type 'Cfg.ctl' : Cluster{'a ; b' : I32} ; ./Cfg.ctl" in text
+    assert "    type 'Cfg.ctl' : Cluster{'a ; b' : I32}" in text
     assert render_lvnet(reconstruct_module(parse_lvnet(text)), verbose=True) == text

@@ -29,6 +29,7 @@ from ..models import (
 from ..parser.constants import NODE_CLASS_POLY_SUBVI
 from ..parser.fp_free_objects import free_labels, panes
 from ..parser.models import ParsedDependencyRef, ParsedFrontPanel
+from ..stored_path import to_stored
 from ..type_names import ROOT_CLASS
 from .core import _OPERATION_KINDS, _graph_node_to_op_kind, _node_order_key
 from .errors import AmbiguousVIReferenceError
@@ -162,6 +163,33 @@ class QueryMixin:
         in the VI or control at ``file_key`` (``resolve_type``): tied once, when
         the file loaded, through its link records; None when none gives it."""
         return resolve_type(file_key, lv_type, self.type_records_of)
+
+    def stored_path(self, key: str, caller: str) -> str | None:
+        """The path VI ``caller`` stores for its dependency ``key``, the way
+        LabVIEW stores it (``to_stored``): the one string a ``uses:`` entry and a
+        typedef's ``LVType.typedef_path`` both carry. None when neither the
+        caller nor any other file records a path for it."""
+        ref = self.recorded_ref(key, caller)
+        if ref is not None:
+            return to_stored(ref.path_tokens, ref.path_type)
+        installed = self.recorded_path(key)
+        return to_stored(installed.split("/"), None) if installed else None
+
+    def tie_type(self, file_key: str, lv_type: LVType) -> None:
+        """Tie the class or typedef ``lv_type`` to its file as the VI or control
+        at ``file_key`` records it: its ``file_key`` (``recorded_type_key``),
+        whether that file is a strict type definition, and, for a typedef, the
+        path ``file_key`` stores for it (``stored_path``), the one string the
+        ``uses:`` entry of that typedef writes. A type no record gives a file
+        keeps none of the three."""
+        lv_type.file_key = self.recorded_type_key(file_key, lv_type)
+        lv_type.strict_typedef = self.is_strict_typedef(lv_type)
+        is_typedef = bool(lv_type.typedef_name) and not lv_type.classname
+        lv_type.typedef_path = (
+            self.stored_path(lv_type.file_key, file_key)
+            if is_typedef and lv_type.file_key is not None
+            else None
+        )
 
     def recorded_name_key(self, file_key: str, name: str) -> str | None:
         """The dependency key of the file the qualified name ``name`` (a project

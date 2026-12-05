@@ -77,7 +77,6 @@ _LVNET_DRIVER_OP = " = "  # `= driver` / `name = def` (§4/§7/§8/§10)
 _LVNET_BLOCK_OPEN = ":"  # block opener, attached to the line's last token (§2/§7/§8)
 _LVNET_ANNOTATION_SEP = " ; "  # fixed-width trailing-annotation sep (§6)
 _LVNET_TERMINAL_SEP = "::"  # `<handle>::<terminal>` / structure-scoped net (§9)
-_LVNET_TYPEDEF_NAV_PREFIX = "./"  # the `; ./path` nav clause's own prefix
 # The settings group of a line (§2.3): ``with (<settings>)``, its `(` after the word
 # ``with`` (a value constructor's `(` is attached to its type or value word).
 # ``name=value`` items are joined by ``, ``, no spaces around the ``=`` (the spaced

@@ -18,7 +18,9 @@ from lvkit.graph.netlist_compare import compare_models
 from lvkit.graph.netlist_models import (
     ConnectorPane,
     ConnectorPaneTerminal,
+    DependencyKind,
     NetlistConstant,
+    NetlistDependency,
     NetlistInstance,
     NetlistModule,
     NetlistOutput,
@@ -89,7 +91,7 @@ _TYPEDEF_ENUM = LVType(
     values={"Default": EnumValue(0), "Move Selection": EnumValue(1)},
     typedef_name="SupportClass_Action.ctl",
 )
-_ENTRIES = {"SupportClass_Action.ctl": ("Enum{U16, 'Default', 'Move Selection'}", None)}
+_ENTRIES = {"SupportClass_Action.ctl": "Enum{U16, 'Default', 'Move Selection'}"}
 
 _FORMS: list[tuple[str, LVType]] = [
     ("I32", _prim("NumInt32")),
@@ -428,20 +430,39 @@ def test_a_typedef_only_a_constant_uses_is_listed_by_both_modes() -> None:
     )
 
 
-def test_a_scalar_typedef_and_its_path_round_trip_through_the_section() -> None:
+def test_a_typedefs_path_is_written_in_its_uses_entry_and_read_back_from_it() -> None:
     scalar = LVType(
         LVTypeKind.PRIMITIVE,
         underlying_type="NumUInt32",
         typedef_name="IEColor.ctl",
-        typedef_path="Support/IEColor.ctl",
+        typedef_path="./Support/IEColor.ctl",
     )
     module = _module(scalar, scalar)
+    module.dependencies.append(
+        NetlistDependency(
+            DependencyKind.TYPEDEF, "IEColor.ctl", "./Support/IEColor.ctl"
+        )
+    )
     text = render_lvnet(module, display_name="Synthetic.vi", verbose=True)
-    assert "    type 'IEColor.ctl' : U32 ; ./Support/IEColor.ctl\n" in text + "\n"
+    assert "    type-def 'IEColor.ctl' with (path=\"./Support/IEColor.ctl\")" in text
+    assert "    type 'IEColor.ctl' : U32\n" in text + "\n"
     rebuilt = reconstruct_module(parse_lvnet(text))
     assert rebuilt.body[0].lv_type == scalar  # type: ignore[union-attr]
-    assert rebuilt.body[0].lv_type.typedef_path == "Support/IEColor.ctl"  # type: ignore[union-attr]
+    assert rebuilt.body[0].lv_type.typedef_path == "./Support/IEColor.ctl"  # type: ignore[union-attr]
     assert render_lvnet(rebuilt, display_name="Synthetic.vi", verbose=True) == text
+
+
+def test_a_typedef_with_no_uses_entry_has_no_path_after_reading() -> None:
+    scalar = LVType(
+        LVTypeKind.PRIMITIVE,
+        underlying_type="NumUInt32",
+        typedef_name="IEColor.ctl",
+        typedef_path="./Elsewhere/IEColor.ctl",
+    )
+    text = render_lvnet(_module(scalar, scalar), display_name="S.vi", verbose=True)
+    assert "./Elsewhere" not in text
+    rebuilt = reconstruct_module(parse_lvnet(text))
+    assert rebuilt.body[0].lv_type.typedef_path is None  # type: ignore[union-attr]
 
 
 def test_a_void_terminal_and_an_untyped_one_keep_their_text() -> None:

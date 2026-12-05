@@ -156,12 +156,13 @@ def test_a_ctl_uses_line_and_types_footnote_show_library_paths() -> None:
             "Dir": LVType(
                 LVTypeKind.ENUM, typedef_name="Dir", typedef_path="<vilib>/U/Dir.ctl"
             ),
-            "Own": LVType(LVTypeKind.ENUM, typedef_name="Own", typedef_path="Own.ctl"),
+            "Own": LVType(
+                LVTypeKind.ENUM, typedef_name="Own", typedef_path="./Own.ctl"
+            ),
         },
         footnote,
     )
-    assert footnote[1].endswith("; <vilib>/U/Dir.ctl")
-    assert footnote[2].endswith("; ./Own.ctl")
+    assert footnote[1].endswith(": Enum{?}")
 
 
 def test_an_ambiguous_dependency_names_a_library_candidate_by_its_library_path(

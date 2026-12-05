@@ -346,20 +346,15 @@ class TestSalvagedTypeDescriptors:
 
 
 class TestTypedefIdentityOnSharedType:
-    def test_heap_type_and_nested_use_both_carry_the_typedef_path(self, tmp_path):
+    def test_heap_type_and_nested_use_both_carry_the_typedef_name(self, tmp_path):
         """A labelled heap type is a copy of the shared VCTP type; the typedef's
-        name and path reach the shared type too, so a cluster field of the same
-        flat type carries them."""
+        name reaches the shared type too, so a cluster field of the same flat
+        type carries it."""
         xml = tmp_path / "T.xml"
         xml.write_text(
             textwrap.dedent(
                 """\
                 <RSRC>
-                  <LIvi><VICC>
-                    <LinkSavePathRef>
-                      <String>Lib</String><String>Mode.ctl</String>
-                    </LinkSavePathRef>
-                  </VICC></LIvi>
                   <VCTP>
                     <TopLevel>
                       <TypeDesc Index="5" FlatTypeID="0" />
@@ -387,7 +382,7 @@ class TestTypedefIdentityOnSharedType:
         nested = type_map[2].fields[0].type
         for lv_type in (heap, nested):
             assert lv_type.typedef_name == "Mode.ctl"
-            assert lv_type.typedef_path == "Lib/Mode.ctl"
+            assert lv_type.typedef_path is None
 
 
 class TestDataSpaceTypeComments:

@@ -412,7 +412,6 @@ class InMemoryVIGraph(
             class_id=parsed_type.class_id,
             classname=parsed_type.classname,
             class_file=parsed_type.class_file,
-            typedef_path=parsed_type.typedef_path,
             typedef_name=parsed_type.typedef_name,
             typedef_file=parsed_type.typedef_file,
             values=parsed_type.enum_values,
@@ -459,8 +458,7 @@ class InMemoryVIGraph(
         # wire in the class's style with no graph — see LVType.wire_style /
         # render.style.wire_style.
         if parsed_type.classname or parsed_type.typedef_name:
-            lv_type.file_key = self.recorded_type_key(file_key, lv_type)
-            lv_type.strict_typedef = self.is_strict_typedef(lv_type)
+            self.tie_type(file_key, lv_type)
             if lv_type.file_key is None:
                 self._untied_type_vis.add(file_key)
         if parsed_type.classname:

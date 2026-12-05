@@ -12,14 +12,11 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-from ..library_folders import library_location
 from ..models import LVType, LVTypeKind, _is_error_cluster
 from ..string_literal import quote_name
 from .lvnet_grammar import (
-    _LVNET_ANNOTATION_SEP,
     _LVNET_INDENT,
     _LVNET_TYPE_SEP,
-    _LVNET_TYPEDEF_NAV_PREFIX,
     _TYPES_HEADER_LINE,
 )
 from .lvnet_type_write import definition_text
@@ -132,33 +129,18 @@ def collect_named_types(module: NetlistModule, *, verbose: bool) -> dict[str, LV
     return dict(sorted(seen.items()))
 
 
-def typedef_nav(typedef_path: str) -> str:
-    """A typedef's recorded path as an entry shows it: its library path when it was
-    recorded from an installation folder (``<vilib>/...``), else ``./`` and the
-    path as recorded."""
-    library = library_location(None, (), typedef_path)
-    if library is not None:
-        return "/".join(library)
-    return _LVNET_TYPEDEF_NAV_PREFIX + typedef_path
-
-
 def render_lvnet_named_types(named: dict[str, LVType], lines: list[str]) -> None:
     """The ``types:`` section for ``named`` (identity -> type): one
-    ``type '<identity>' : <definition>[ ; ./path]`` line per entry, in the given
+    ``type '<identity>' : <definition>`` line per entry, in the given
     order. Appends nothing (no empty header) when ``named`` is empty. Shared by a
     VI's section and a ``.ctl`` document's, so an entry has one spelling."""
     if not named:
         return
     lines.append(_TYPES_HEADER_LINE)
     for identity, lv_type in named.items():
-        path = (
-            f"{_LVNET_ANNOTATION_SEP}{typedef_nav(lv_type.typedef_path)}"
-            if lv_type.typedef_path
-            else ""
-        )
         lines.append(
             f"{_ENTRY_INDENT}{_TYPE_ENTRY_WORD} {quote_name(identity)}"
-            f"{_LVNET_TYPE_SEP}{definition_text(lv_type)}{path}"
+            f"{_LVNET_TYPE_SEP}{definition_text(lv_type)}"
         )
 
 

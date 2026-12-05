@@ -10,7 +10,8 @@ type is read once from its ``types:`` entry and shared by every use of it.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
+from typing import TYPE_CHECKING
 
 from ..dotnet_types import DotNetType
 from ..lv_type_codes import unit_number_name
@@ -98,6 +99,7 @@ from .lvnet_unknown import (
     read_unknown,
     read_unknown_event_type,
 )
+from .netlist_models import DependencyKind
 
 _TYPE_QUOTES = "'\""
 _POSITION_LABEL = re.compile(r"^@(\d+)$")
@@ -245,18 +247,35 @@ def _split_pair(part: str) -> tuple[str, str] | None:
     return part[:at].strip(), part[at + len(_TYPED_SEP) :].strip()
 
 
+if TYPE_CHECKING:
+    from .lvnet_uses_block import ParsedDependency
+
+
+def typedef_paths(uses: Iterable[ParsedDependency]) -> dict[str, str]:
+    """The stored path of each typedef a ``uses:`` block lists, by identity: the
+    only place a typedef's path is written."""
+    return {
+        d.qualified: d.path
+        for d in uses
+        if d.kind == DependencyKind.TYPEDEF.lvnet_word and d.path is not None
+    }
+
+
 class TypeTable:
     """The named types of one lvnet document, and the reader of its types.
 
-    ``entries`` maps a typedef identity to its ``types:`` definition text and
-    the path its entry records."""
+    ``entries`` maps a typedef identity to its ``types:`` definition text;
+    ``paths`` maps it to the stored path of its ``uses:`` entry (a typedef the
+    file records no link for has none)."""
 
     def __init__(
         self,
-        entries: Mapping[str, tuple[str, str | None]] | None = None,
+        entries: Mapping[str, str] | None = None,
         read_value: Callable[[str, LVType | None], StructuredValue] | None = None,
+        paths: Mapping[str, str] | None = None,
     ):
         self._entries = dict(entries or {})
+        self._paths = dict(paths or {})
         self._read_value = read_value
         self._named: dict[str, LVType] = {}
 
@@ -387,15 +406,15 @@ class TypeTable:
             return known
         shell = LVType(kind=LVTypeKind.PRIMITIVE, typedef_name=identity)
         self._named[identity] = shell
-        entry = self._entries.get(identity)
-        if entry is None:
+        definition = self._entries.get(identity)
+        if definition is None:
+            shell.typedef_path = self._paths.get(identity)
             return shell
-        definition, path = entry
         body = self.read(definition)
         if body is not None:
             shell.__dict__.update(body.__dict__)
         shell.typedef_name = identity
-        shell.typedef_path = path
+        shell.typedef_path = self._paths.get(identity)
         return shell
 
     def _written_named_type(self, label: str, definition: str) -> LVType:
@@ -407,9 +426,7 @@ class TypeTable:
             raise LvnetParseError(f"a named type needs a definition: {definition!r}")
         written = LVType(**body.__dict__)
         written.typedef_name = identity
-        entry = self._entries.get(identity)
-        if entry is not None:
-            written.typedef_path = entry[1]
+        written.typedef_path = self._paths.get(identity)
         return written
 
     def _read_array(self, parts: list[str], text: str) -> LVType:

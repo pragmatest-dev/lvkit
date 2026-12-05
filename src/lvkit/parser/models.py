@@ -53,7 +53,6 @@ class ParsedType:
 
     kind: str  # "primitive", "cluster", "array", "typedef_ref"
     type_name: str  # "Path", "Cluster", "NumInt32"
-    typedef_path: str | None = None
     typedef_name: str | None = None  # Qualified: "sysdir.llb:Type.ctl"
     typedef_file: str | None = None  # The typedef's own file: "Type.ctl"
     ref_type: str | None = None  # "UDClassInst", "Queue", etc.

@@ -28,7 +28,7 @@ from .constants import CORRUPT_STUB_FORMAT
 from .fixed_point import FIXED_POINT_TYPE_NAME, fixed_point_type
 from .flags import CONPANE_FLAG_DYNAMIC_DISPATCH, CONPANE_FLAG_OUTPUT
 from .heap_types import HeapTypes, decode_heap_types, heap_sidecar_path
-from .naming import build_qualified_name, build_relative_path
+from .naming import build_qualified_name
 from .pane_thrall import thrall_sources
 from .td_pool import dimension_size
 from .utils import clean_labview_string
@@ -131,8 +131,6 @@ def parse_type_map_rich(xml_path: Path | str) -> TypeMap:
                 # The FlatTypeID is the position in the section
                 flat_to_typedef[i] = (underlying_type, typedef_names)
 
-        vicc_paths = _typedef_ctl_paths(root)
-
         # Now update type_map: heap -> consolidated -> flat -> full type info
         for heap_id, cons_id in heap_to_consolidated.items():
             flat_id = consolidated_to_flat.get(cons_id)
@@ -156,12 +154,12 @@ def parse_type_map_rich(xml_path: Path | str) -> TypeMap:
             if flat_id in vctp_types:
                 lv_type = vctp_types[flat_id]
                 if typedef_names:
-                    _apply_typedef_identity(lv_type, typedef_names, vicc_paths)
+                    _apply_typedef_identity(lv_type, typedef_names)
                 if label:
                     lv_type = dataclasses.replace(lv_type, descriptor_label=label)
                 type_map[heap_id] = lv_type
             elif typedef_names and heap_id in type_map:
-                _apply_typedef_identity(type_map[heap_id], typedef_names, vicc_paths)
+                _apply_typedef_identity(type_map[heap_id], typedef_names)
 
     except ET.ParseError:
         pass  # Fall back to comment-based parsing only
@@ -189,30 +187,6 @@ def _container_child(
     return vctp_types.get(int(flat_id)) if flat_id and flat_id.isdigit() else None
 
 
-def _typedef_ctl_paths(root: ET.Element) -> dict[str, list[str]]:
-    """Map each ``.ctl`` filename to its path tokens, from the VI's VICC link
-    records (matched by filename, not type id; ``<vilib>``-style markers dropped).
-    """
-    vicc_paths: dict[str, list[str]] = {}
-    for vicc in root.findall(".//LIvi//VICC"):
-        path_ref = vicc.find("LinkSavePathRef")
-        if path_ref is None:
-            continue
-
-        path_parts = [s.text for s in path_ref.findall("String") if s.text]
-        if not path_parts:
-            continue
-
-        filename = path_parts[-1]
-        if not filename.endswith(".ctl"):
-            continue
-
-        clean_parts = [p for p in path_parts if not p.startswith("<")]
-        if clean_parts:
-            vicc_paths[filename] = clean_parts
-    return vicc_paths
-
-
 def _typedef_names(type_desc: ET.Element) -> list[str]:
     """The names a TypeDef descriptor records for its file (its ``Label``
     parts): its owners (libraries, classes), outermost first, then the
@@ -233,38 +207,22 @@ def typedef_qualified_name(type_desc: ET.Element) -> str | None:
     return build_qualified_name(names[:-1], names[-1]) if names else None
 
 
-def _apply_typedef_identity(
-    lv_type: LVType,
-    typedef_names: list[str],
-    vicc_paths: dict[str, list[str]],
-) -> None:
+def _apply_typedef_identity(lv_type: LVType, typedef_names: list[str]) -> None:
     """Stamp a typedef's qualified name -- the names the type records, its
-    owners then its ``.ctl`` file -- (and relative path, when its link record
-    gives one) onto ``lv_type``."""
+    owners then its ``.ctl`` file -- onto ``lv_type``."""
     ctl_filename = typedef_names[-1]
     lv_type.typedef_file = ctl_filename
     lv_type.typedef_name = build_qualified_name(typedef_names[:-1], ctl_filename)
-    if ctl_filename in vicc_paths:
-        lv_type.typedef_path = build_relative_path(vicc_paths[ctl_filename])
 
 
 def _parse_pre_lv9_heap_types(xml_path: Path | str) -> HeapTypes:
     """The heap ``TypeID`` map of a pre-LV9 VI, decoded from its ``DTHP`` sidecar
-    (see ``heap_types``); empty when the VI has none. A typedef whose ``.ctl`` has
-    a link record gains the same path an LV9+ typedef gets; its qualified name is
-    the one its type records (``td_pool``)."""
+    (see ``heap_types``); empty when the VI has none. A typedef's qualified name
+    is the one its type records (``td_pool``)."""
     sidecar = heap_sidecar_path(xml_path)
     if not sidecar.exists():
         return HeapTypes()
-    heap = decode_heap_types(sidecar.read_bytes())
-    try:
-        vicc_paths = _typedef_ctl_paths(parsed_xml(xml_path))
-    except ET.ParseError:
-        return heap
-    for lv_type in heap.types.values():
-        if lv_type.typedef_file is not None and lv_type.typedef_file in vicc_paths:
-            lv_type.typedef_path = build_relative_path(vicc_paths[lv_type.typedef_file])
-    return heap
+    return decode_heap_types(sidecar.read_bytes())
 
 
 def flat_type_descs(root: ET.Element) -> dict[int, ET.Element]:

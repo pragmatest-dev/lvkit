@@ -161,7 +161,7 @@ from .lvnet_reconstruct_scopes import (
 )
 from .lvnet_subdiagram import disable_frame_fields
 from .lvnet_terminal_line import terminal_names
-from .lvnet_type_read import TypeTable
+from .lvnet_type_read import TypeTable, typedef_paths
 from .lvnet_uses_block import ParsedDependency
 from .netlist import (
     BoundaryOutput,
@@ -1007,7 +1007,7 @@ def reconstruct_module(parsed: ParsedLvnet) -> NetlistModule:
     from a real ``render_lvnet`` output) -- see the module docstring for
     the handle/net/type re-derivation strategy.
     """
-    types = TypeTable({k: (v.def_text, v.path) for k, v in parsed.types.items()})
+    types = TypeTable(parsed.types, paths=typedef_paths(parsed.uses))
     fresh_uid = _UidSource()
 
     registry: dict[str, HandleTarget] = {}

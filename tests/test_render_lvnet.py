@@ -200,8 +200,8 @@ vi 'loadTestsFromTestCase.vi':
 #    `subvi_qualified_names`/`type_map` (`collect_direct_dep_qnames`, the same
 #    primitive `graph/loading.py`'s own dependency walk uses). Every one of
 #    the six resolves to a real on-disk file in this corpus, so every line
-#    carries a `; ./path` nav comment -- none unresolved in this particular
-#    VI (an unresolved dependency would render with no `; ./path` at all,
+#    carries a `path` setting -- none unresolved in this particular
+#    VI (an unresolved dependency would render with no `path` setting at all,
 #    never a fabricated one -- see `_build_dependency_manifest`'s docstring).
 #
 # NOTE: under §9 every node-port net is ALWAYS fully qualified as

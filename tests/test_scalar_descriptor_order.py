@@ -34,6 +34,6 @@ def test_a_name_sets_entries_are_in_sorted_order(table: dict[str, str]) -> None:
 
 
 def test_a_boolean_typedef_reads_back_as_boolean() -> None:
-    lv_type = TypeTable({"Flag": ("Boolean", None)}).read("TypeDef{'Flag'}")
+    lv_type = TypeTable({"Flag": "Boolean"}).read("TypeDef{'Flag'}")
     assert lv_type is not None
     assert lv_type.underlying_type == "Boolean"

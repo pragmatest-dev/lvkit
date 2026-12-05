@@ -29,7 +29,7 @@ from .lvnet_lex import read_name, split_type_prefix
 from .lvnet_parse import parse_types_block
 from .lvnet_quoted import LvnetParseError
 from .lvnet_reconstruct_common import LvnetReconstructError, parse_pane_default
-from .lvnet_type_read import TypeTable
+from .lvnet_type_read import TypeTable, typedef_paths
 from .lvnet_type_write import UNKNOWN
 from .lvnet_typedef_status import STATUS_KEY, read_status
 from .lvnet_uses_block import ParsedDependency, parse_uses_block
@@ -115,8 +115,7 @@ def read_control_file(text: str, key: str) -> TypedefInfo:
         cursor.take() if cursor.peek() is not None else None
     )
     types = TypeTable(
-        {k: (v.def_text, v.path) for k, v in parse_types_block(cursor).items()},
-        read_value=read_value,
+        parse_types_block(cursor), read_value=read_value, paths=typedef_paths(uses)
     )
     if cursor.peek() is not None:
         raise LvnetParseError(

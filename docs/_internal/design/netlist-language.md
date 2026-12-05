@@ -85,7 +85,7 @@ control-file '<identity>' with (status=control|type-def|strict-type-def):
   types:                                the named types its definition reaches (§10.2)
 ```
 
-`status` takes LabVIEW's Type Def. Status words. `; default <value>` is the control's own default, written when it differs from the type's default (§4.1, §10.3). A cluster's fields, with their types and defaults, are in the `Cluster{…}` definition. The `uses:` stored paths are relative to the control's own directory; `types:` entries carry the type's own project-relative `typedef_path`. A section with no lines is left out, so a control loaded alone never shows an empty `uses:`.
+`status` takes LabVIEW's Type Def. Status words. `; default <value>` is the control's own default, written when it differs from the type's default (§4.1, §10.3). A cluster's fields, with their types and defaults, are in the `Cluster{…}` definition. The `uses:` stored paths are relative to the control's own directory; a `types:` entry carries no path (a typedef's path is its `uses:` entry's). A section with no lines is left out, so a control loaded alone never shows an empty `uses:`.
 
 ### 2.2 Tokens
 
@@ -625,7 +625,7 @@ verbose in 'number'@1 : EXT{unit="m"} with (constant=#312, constant-format="%#_1
 type '<identity or name>' : <definition>
 ```
 
-A named type's full structure is written once, in `types:`, so a terminal line stays readable and every named type can be rebuilt from the text. Verbose lists every named type reachable anywhere in the VI (the boundary, every node's terminals, `uses:` dependency interfaces), sorted by identity; terse lists the named types its lines use. Footnotes are flat: one entry per identity, a named sub-type by name (never re-inlined, so a self-referential type cannot recurse forever), an anonymous composite expanded fully, a scalar as its own word. A type with no field list loaded, or an enum or ring with no member list loaded (an unresolved reference), is the honest `Cluster{?}` / `Enum{?}`, never a guess.
+A named type's full structure is written once, in `types:`, so a terminal line stays readable and every named type can be rebuilt from the text. Verbose lists every named type reachable anywhere in the VI (the boundary, every node's terminals, `uses:` dependency interfaces), sorted by identity; terse lists the named types its lines use. Footnotes are flat: one entry per identity, a named sub-type by name (never re-inlined, so a self-referential type cannot recurse forever), an anonymous composite expanded fully, a scalar as its own word. A type with no field list loaded, or an enum or ring with no member list loaded (an unresolved reference), is the honest `Cluster{?}` / `Enum{?}`, never a guess. A `types:` entry carries no path: a typedef's path, as the file that uses it stores it, is the `path` setting of the `uses:` entry of the same identity (§7a), and reading restores each typedef's path from that entry.
 
 ```
 type 'SupportClass_Action.ctl' : Enum{U16, 'Default', 'Move Selection', 'Glyph Library', 'Tool'}

@@ -338,7 +338,7 @@ def test_the_named_types_a_control_reaches_are_listed_in_both_modes() -> None:
         LVTypeKind.CLUSTER,
         underlying_type="Cluster",
         typedef_name="Inner.ctl",
-        typedef_path="Inner.ctl",
+        typedef_path="./Inner.ctl",
         fields=[ClusterField("A", _DBL)],
     )
     root = LVType(
@@ -352,7 +352,7 @@ def test_the_named_types_a_control_reaches_are_listed_in_both_modes() -> None:
         assert _lines(info, verbose=verbose)[1:] == [
             "  type : Array{TypeDef{'Inner.ctl'}} ; default ?",
             "  types:",
-            "    type 'Inner.ctl' : Cluster{'A' : DBL} ; ./Inner.ctl",
+            "    type 'Inner.ctl' : Cluster{'A' : DBL}",
         ]
     _round_trip(info)
 

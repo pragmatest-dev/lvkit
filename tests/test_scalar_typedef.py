@@ -31,7 +31,7 @@ COLOR = LVType(
     kind=LVTypeKind.PRIMITIVE,
     underlying_type="NumUInt32",
     typedef_name="IEColor.ctl",
-    typedef_path="Controls/IEColor.ctl",
+    typedef_path="./Controls/IEColor.ctl",
 )
 
 
@@ -107,10 +107,10 @@ def test_lvnet_names_the_typedef_and_the_footnote_defines_it() -> None:
     module = _module(COLOR)
     terse = render_lvnet(module, display_name="Check Color.vi")
     assert "Color in" in terse and ": TypeDef{'IEColor.ctl'}" in terse
-    assert "    type 'IEColor.ctl' : U32 ; ./Controls/IEColor.ctl" in terse
+    assert "    type 'IEColor.ctl' : U32" in terse
     verbose = render_lvnet(module, display_name="Check Color.vi", verbose=True)
     assert "types:" in verbose
-    entry = "    type 'IEColor.ctl' : U32 ; ./Controls/IEColor.ctl"
+    entry = "    type 'IEColor.ctl' : U32"
     assert entry in verbose.splitlines()
 
 
@@ -211,7 +211,7 @@ def test_a_typedef_with_no_module_annotates_its_value_type() -> None:
         kind=LVTypeKind.PRIMITIVE,
         underlying_type="NumUInt64",
         typedef_name="grpcId.ctl",
-        typedef_path="Shared/grpcId.ctl",
+        typedef_path="./Shared/grpcId.ctl",
     )
     assert missing.to_python(lambda t: None) == "int"
     source = without_panel_attributes(_generated(missing))

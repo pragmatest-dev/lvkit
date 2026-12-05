@@ -50,7 +50,6 @@ from .lvnet_front_panel_section import (
 )
 from .lvnet_grammar import (
     _BLOCK_DIAGRAM_HEADER_LINE,
-    _LVNET_ANNOTATION_SEP,
     _LVNET_BLOCK_OPEN,
     _LVNET_DRIVER_OP,
     _LVNET_INDENT_WIDTH,
@@ -59,7 +58,6 @@ from .lvnet_grammar import (
     _LVNET_TERMINAL_NODE_KEYWORD,
     _LVNET_TERMINAL_SEP,
     _LVNET_TYPE_SEP,
-    _LVNET_TYPEDEF_NAV_PREFIX,
     _LVNET_UNWIRED_BEHAVIOR_PREFIX,
     _LVNET_UNWIRED_KEYWORD,
     _LVNET_UNWIRED_NOTE_PREFIX,
@@ -512,18 +510,6 @@ ParsedBodyItem = (
 
 
 @dataclass(frozen=True)
-class ParsedTypeDef:
-    """One ``types:`` footnote entry (§10): the lossless structural
-    ``def_text`` (``enum{...}``/``Cluster{...}``) and, when the entry carried
-    a ``; ./path`` nav suffix, the ``path`` from it (the ``./`` prefix
-    removed) -- kept so ``reconstruct_module`` can restore
-    ``LVType.typedef_path`` and re-render the exact ``; ./path``."""
-
-    def_text: str
-    path: str | None = None
-
-
-@dataclass(frozen=True)
 class ParsedLvnet:
     """The result of parsing an lvnet text: header, the OPTIONAL ``uses:``
     dependency manifest, the Phase 2 ``front-panel:`` section (pattern +
@@ -535,10 +521,9 @@ class ParsedLvnet:
     when the ``front-panel:`` section carried no ``pattern :`` line (an
     unknown pattern, or no ``front-panel:`` section at all).
 
-    ``types`` maps each NAMED type to its ``ParsedTypeDef`` (the structural
-    ``def_text`` plus the optional ``; ./path``) -- ``reconstruct_module``
-    resolves a bare by-name type reference through this dict and reads each
-    entry's ``path``.
+    ``types`` maps each NAMED type to its structural definition text --
+    ``reconstruct_module`` resolves a bare by-name type reference through this
+    dict.
     """
 
     vi_name: str
@@ -553,7 +538,7 @@ class ParsedLvnet:
     output_drives: tuple[ParsedIndicatorDrive, ...] = field(default_factory=tuple)
     # The description of each wire that has one, by the text of its source.
     wire_descriptions: dict[str, str] = field(default_factory=dict)
-    types: dict[str, ParsedTypeDef] = field(default_factory=dict)
+    types: dict[str, str] = field(default_factory=dict)
 
 
 # ============================================================
@@ -1291,21 +1276,20 @@ def _parse_block_diagram_block(
     return _parse_items(cursor, content_indent)
 
 
-def parse_types_block(cursor: Cursor) -> dict[str, ParsedTypeDef]:
+def parse_types_block(cursor: Cursor) -> dict[str, str]:
     """Parse the OPTIONAL ``types:`` section (spec §10.2), at the very end of the
     document. Absent entirely (``{}``) when the next line isn't exactly the
     ``types:`` header -- the section is left out when the VI has no named
     types, so its absence is never itself an error.
 
-    Each entry is ``type '<identity>' : <definition>[ ; ./path]`` at 4-space
+    Each entry is ``type '<identity>' : <definition>`` at 4-space
     indent (one level deeper than the header's 2 spaces): the definition is
-    one type, and what follows it is the typedef's recorded path (a leading
-    ``./`` is removed).
+    one type.
     """
     if cursor.peek() != _TYPES_HEADER_LINE:
         return {}
     cursor.take()
-    defs: dict[str, ParsedTypeDef] = {}
+    defs: dict[str, str] = {}
     entry_prefix = f"{_TYPE_ENTRY_WORD} "
     while True:
         line = cursor.peek()
@@ -1326,19 +1310,11 @@ def parse_types_block(cursor: Cursor) -> dict[str, ParsedTypeDef]:
                 f"line {line_no}: expected a 'types:' entry "
                 f"\"type '<identity>' : <definition>\" (§10.2): {e}: {line!r}"
             ) from None
-        path: str | None = None
         if rest:
-            if not rest.startswith(_LVNET_ANNOTATION_SEP):
-                raise LvnetParseError(
-                    f"line {line_no}: text after the definition: {rest!r}"
-                )
-            path_suffix = rest[len(_LVNET_ANNOTATION_SEP) :]
-            path = (
-                path_suffix[len(_LVNET_TYPEDEF_NAV_PREFIX) :]
-                if path_suffix.startswith(_LVNET_TYPEDEF_NAV_PREFIX)
-                else (path_suffix or None)
+            raise LvnetParseError(
+                f"line {line_no}: text after the definition: {rest!r}"
             )
-        defs[identity] = ParsedTypeDef(def_text=def_text, path=path)
+        defs[identity] = def_text
     return defs
 
 
