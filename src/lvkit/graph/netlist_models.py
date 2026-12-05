@@ -372,11 +372,10 @@ class PropertyNodeSettings(ObjectNodeSettings):
 
 @dataclass(frozen=True)
 class InvokeNodeSettings(ObjectNodeSettings):
-    """An Invoke Node: ``method`` the method name the node stores, quoted whole;
-    ``stored_class``, ``method_code`` its code and ``object_method_id`` as on a
-    Property Node (verbose text only)."""
+    """An Invoke Node: ``stored_class``, ``method_code`` its code and
+    ``object_method_id`` as on a Property Node (verbose text only); the node's
+    method is its handle's name."""
 
-    method: NameText | None = None
     stored_class: NameText | None = None
     method_code: int | None = None
     object_method_id: str | None = None

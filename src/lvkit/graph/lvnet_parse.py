@@ -681,7 +681,9 @@ def _parse_node(
     if settings is None:
         settings = settings_absent(LVNET_SETTINGS_BY_KEYWORD[kw])
     component: str | None
-    if kw in _NAME_HANDLE_KEYWORDS:
+    if kw in _NAME_HANDLE_KEYWORDS and not (
+        kw in _KIND_HANDLE_KEYWORDS and opens_kind_handle(kw, content)
+    ):
         handle, component = _split_name_handle_header(rest, kw, line_no, content)
     elif kw in _KIND_HANDLE_KEYWORDS:
         handle, component = _split_kind_handle_header(rest, kw, line_no, content)

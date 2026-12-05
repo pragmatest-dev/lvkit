@@ -5,6 +5,8 @@ the node's reference type says so."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import render_lvnet
@@ -165,14 +167,27 @@ def test_terse_text_leaves_out_hidden_terminals_and_stored_facts() -> None:
 def test_an_invoke_node_names_its_method_in_its_header() -> None:
     lines = _lines(_module(_invoke_node()), verbose=True)
     assert lines[0] == (
-        "    invoke-node#17125 with (method='Point To Row Column', "
+        "    invoke-node 'Point To Row Column'#17125 with ("
         "stored-class='Tree (strict)', method-code=1969895445, "
         'object-method-id="0046"):'
     )
     assert _lines(_module(_invoke_node()), verbose=False)[0] == (
-        "    invoke-node#17125 with ("
-        "method='Point To Row Column'):"
+        "    invoke-node 'Point To Row Column'#17125:"
     )
+
+
+def test_an_invoke_node_with_no_stored_method_has_no_name() -> None:
+    node = replace(_invoke_node(), method_name=None, method_code=None)
+    module = _module(node)
+    lines = _lines(module, verbose=True)
+    assert lines[0].startswith(
+        "    invoke-node#17125 with (stored-class='Tree (strict)'"
+    )
+    for verbose in (True, False):
+        text = render_lvnet(module, display_name="T.vi", verbose=verbose)
+        rebuilt = reconstruct_module(parse_lvnet(text))
+        assert render_lvnet(rebuilt, display_name="T.vi", verbose=verbose) == text
+        assert rebuilt.body[0].method_name is None  # type: ignore[union-attr]
 
 
 def test_property_and_invoke_nodes_read_back_what_was_written() -> None:

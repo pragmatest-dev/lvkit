@@ -270,11 +270,11 @@ An inverted Boolean terminal is the setting `inverted=True` (§3), not a clause.
 Every node, even a primitive, presents its own typed terminals wired by handles, exactly as it appears on the diagram. There is no separate component or interface block, and two calls to the same subVI each show their own wiring.
 
 ```
-<kind> '<name>'#u [: '<identity>'] [with (<settings>)][:]     named by what it calls
+<kind> '<name>'#u [: '<identity>'] [with (<settings>)][:]     named by what it runs
 <kind>#u [: <what>] [with (<settings>)][:]                    every other node
 ```
 
-followed by its Terminal lines when it has any. `'<name>'#u` is for `subvi` (file name), `function` (NI's name), `call-library` (C function), `express-vi` and `border-node` (NI's border node name); `<kind>#u` otherwise. The handle is the node's own name, never its label, and the uid is the node's block-diagram uid (§9).
+followed by its Terminal lines when it has any. `'<name>'#u` is for `subvi` (file name), `function` (NI's name), `call-library` (C function), `express-vi`, `border-node` (NI's border node name) and `invoke-node` (the stored method name); `<kind>#u` otherwise, an `invoke-node` with no stored method included. The name slot says what the node runs; `object=` says what it is attached to. The handle is the node's own name, never its label, and the uid is the node's block-diagram uid (§9).
 
 | Kind | `<what>` after `:` | Settings |
 |---|---|---|
@@ -283,7 +283,7 @@ followed by its Terminal lines when it has any. `'<name>'#u` is for `subvi` (fil
 | `call-library` | none | `library="<stored path>"` (a string), `library-name="<name>"` (the name typed in the node's setup, written only when it is not the last part of the path), `convention=stdcall\|c`, `thread=ui\|any` |
 | `express-vi` | the identity, when it differs from the file name (as `subvi`) | `configuration=Cluster('<control>'=<value>, …)` |
 | `property-node` | none (the class: below) | `object=front-panel::'<label>'[#u]` (linked to a control); `stored-class='<stored class name>'`, `object-method-id="<stored>"` (verbose) |
-| `invoke-node` | none (the same) | `object=…` (as `property-node`), `method='<stored method name>'`; `stored-class='…'`, `method-code=<n>`, `object-method-id="<stored>"` (verbose) |
+| `invoke-node` | none (the same) | `object=…` (as `property-node`); `stored-class='…'`, `method-code=<n>`, `object-method-id="<stored>"` (verbose); the method is the handle's name: `invoke-node 'Point To Row Column'#17125` |
 | `event-data-node`, `event-filter-node` | none | none (the event data cluster is a hidden terminal, §3) |
 | `formula-node`, `expression-node` | none | `text="<formula>"` |
 | `border-node` | none (name: NI's, below) | `side=read\|write`, `pair=#<uid>` |
@@ -331,7 +331,7 @@ NI's Property Node page calls this "the Property Node class": the node "adapts t
 
 - **`object-method-id="<stored>"`** (verbose) on both node kinds: the stored `<oMId>` (#16295: `"0045"`, BD :2992), which the graph keeps for both (`graph/builders/operations.py:187-189`, `graph/models.py:212`, `parser/node_types.py:1060`, `:1089`). Within one file every node of one class shares it (`omid.py`); it is carried as stored, not decoded.
 - **`stored-class=`** (verbose) is written when the stored class name is not the class word of the node's reference type: `stored-class='Bool'` on `VIServerRefnum{Boolean}`, `stored-class='Tree (strict)'` on `VIServerRefnum{?(class-id=66) : String}`; nothing on #9, whose stored `'VI'` is the class word of `VIServerRefnum{VI}`. Terse never writes it, as on the front panel (§3).
-- **Stored names are written whole:** the stored class name (`stored-class='MCListbox (strict)'`, with its stored ` (strict)` suffix, which the nested type decides in every node), the invoke method as stored (`method='FP.Open'`, one string, `parser/node_types.py:1090`). A property row's name is stored as segments (`PropertySegment`, `models.py:1339-1359`), so it is written as names joined by `.`: `'Label'.'Text'@4`, with one code per segment in `property-code=[…]`. A Bundle By Name / Unbundle By Name element is named by its cluster path the same way (`'Support'.'Action'@4`, §3).
+- **Stored names are written whole:** the stored class name (`stored-class='MCListbox (strict)'`, with its stored ` (strict)` suffix, which the nested type decides in every node), the invoke method as stored (`invoke-node 'FP.Open'#6373`, one string, `parser/node_types.py:1090`). A property row's name is stored as segments (`PropertySegment`, `models.py:1339-1359`), so it is written as names joined by `.`: `'Label'.'Text'@4`, with one code per segment in `property-code=[…]`. A Bundle By Name / Unbundle By Name element is named by its cluster path the same way (`'Support'.'Action'@4`, §3).
 - **Fixed terminals** carry NI's names: `'reference'`, `'reference out'`, `'error in (no error)'`, `'error out'` (NI's Property Node page, fetched 2026-12-01), with `@k` in verbose. On a Property Node linked to a control the two reference terminals are hidden (§3).
 
 ```
@@ -554,7 +554,7 @@ A control or indicator has one terminal on the block diagram. When it sits insid
 
 **One name per wire end, spelled identically where it is declared and wherever it is read**: follow a wire by searching its handle and terminal and land once.
 
-- **Node handle:** `'<node name>'#<uid>` for a node that calls something named (`'Array Size'#73`), `<kind>#<uid>` for every other node and structure (`property-node#13975`, `constant#993`, `local-variable#16271`, `case-structure#139`, `feedback-node#7`). The uid is the node's own block-diagram uid. Because a uid is unique in the VI, every handle is unique with no bookkeeping, a repeated copy of one subVI and two same-named VIs in different classes included, and the handle is also the node's identity in a diff (§13). The node's name is its own name, never its label; the author's label is the `label=` setting (§7).
+- **Node handle:** `'<node name>'#<uid>` for a node that runs one named thing (`'Array Size'#73`; an Invoke Node by its method, `'Point To Row Column'#17125`), `<kind>#<uid>` for every other node and structure (`property-node#13975`, `constant#993`, `local-variable#16271`, `case-structure#139`, `feedback-node#7`). The uid is the node's own block-diagram uid. Because a uid is unique in the VI, every handle is unique with no bookkeeping, a repeated copy of one subVI and two same-named VIs in different classes included, and the handle is also the node's identity in a diff (§13). The node's name is its own name, never its label; the author's label is the `label=` setting (§7).
 - **Terminal reference:** `<handle>::<terminal>`. The kind is told by form: `::` after `#uid` is a node terminal; after a structure handle a tunnel or other structure terminal (§8); after `front-panel` a control (`front-panel::'<label>'[#u]`, the section's own word). `::` is scope resolution, "the terminal within this instance", and keeps an indexed terminal off the handle's uid, so an index is never read as a decimal fraction of the uid.
 - **`@k`** is a terminal's position on its owner (§3), written on a wire end only when the name cannot identify the terminal (empty or repeated), the same in terse and verbose: `'Unbundle By Name'#453::'Node Ref'@1` (§3). An unnamed terminal is `@k` alone.
 - **`#<uid>` on a control or indicator label** is its front-panel object uid (its block-diagram terminal's uid is the setting `terminal=#<uid>`, §3): verbose writes it on every front-panel terminal line (a front-panel-only control has no `terminal=`), and the reader keeps it; terse writes it only when the label is not unique on the whole front panel (§3).
@@ -704,7 +704,7 @@ Section words: `vi`, `control-file`, `uses`, `front-panel`, `block-diagram`, `ty
 | `delay`, `depth`, `parallel-instances`, `subdiagram`, `primitive-id`, `method-code`, `frame`, `language` | number or `?` | — |
 | `property-code` | `[<number>, …]` | — |
 | `class`, `element-class` | a class word (§2) | in terse: §3 |
-| `polymorphic`, `stored-class`, `element-stored-class`, `method` | name | `stored-class`, `element-stored-class` in terse (never written) |
+| `polymorphic`, `stored-class`, `element-stored-class` | name | `stored-class`, `element-stored-class` in terse (never written) |
 | `label`, `caption`, `text`, `configuration`, `format`, `found`, `path`, `reason`, `library`, `object-method-id`, `text-encoding`, `constant-label`, `constant-format` | string | — |
 | `object` | `front-panel::'<label>'[#u]`, `this-vi`, `this-application`, `'<VI identity>'`, `'<global VI>'::front-panel::'<label>'[#u]`, `'<library>'::'<variable>'`, `?` | — |
 | `initializer-on` | a loop handle | — |

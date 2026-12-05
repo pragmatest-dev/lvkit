@@ -94,6 +94,7 @@ from .lvnet_grammar import (
 from .lvnet_handles import (
     control_reference_text,
     feedback_handle_text,
+    opens_kind_handle,
     read_constant_handle,
     read_kind_handle,
     read_structure_handle,
@@ -239,7 +240,8 @@ _DEFAULT_NAME_CLASS: dict[NetlistInstanceKind, str] = {
 def _derive_instance_name(item: ParsedNode) -> str:
     """The display ``name`` of the instance a node line declares.
 
-    - ``subvi``/``function``: the name the handle ``'<name>'#<uid>`` writes.
+    - ``subvi``/``function``: the name the handle ``'<name>'#<uid>`` writes (an
+      Invoke Node's is its method, kept in ``method_name``).
     - a variable: the label of the control its target names (the target of a
       variable whose control is not known has none, and the node keeps its default
       name); a Shared Variable: the variable's name.
@@ -249,7 +251,7 @@ def _derive_instance_name(item: ParsedNode) -> str:
     assert item.handle is not None
     kind = _REVERSE_INSTANCE_KEYWORDS[item.kind]
     where = f"node {item.handle!r}"
-    if item.kind in _NAME_HANDLE_KEYWORDS:
+    if _is_named(item) and kind is not NetlistInstanceKind.INVOKE_NODE:
         return require_name_handle(item.handle, "a node handle").name
     if kind == NetlistInstanceKind.SHARED_VARIABLE:
         assert item.component is not None
@@ -270,10 +272,19 @@ def _derive_instance_name(item: ParsedNode) -> str:
     return base
 
 
+def _is_named(item: ParsedNode) -> bool:
+    """Whether a node line's handle is ``'<name>'#<uid>``: its kind has one and it is
+    not the ``<kind>#<uid>`` an Invoke Node with no stored method has."""
+    assert item.handle is not None
+    return item.kind in _NAME_HANDLE_KEYWORDS and not opens_kind_handle(
+        item.kind, item.handle
+    )
+
+
 def _handle_uid(item: ParsedNode) -> str:
     """The block-diagram uid a node line's handle ends in."""
     assert item.handle is not None
-    if item.kind in _NAME_HANDLE_KEYWORDS:
+    if _is_named(item):
         return require_name_handle(item.handle, "a node handle").uid
     if item.kind in _KIND_HANDLE_KEYWORDS:
         uid = read_kind_handle(item.kind, item.handle)
@@ -553,6 +564,11 @@ def _reconstruct_instance(
         library=library,
         library_unreadable=library_unreadable,
         reference=reference,
+        method_name=(
+            require_name_handle(item.handle, "a node handle").name
+            if kind_enum is NetlistInstanceKind.INVOKE_NODE and _is_named(item)
+            else None
+        ),
         **instance_fields(item.settings),
     )
 

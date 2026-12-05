@@ -146,7 +146,6 @@ def node_header_settings(
         common["object"] = _control_text(instance, control_text)
         common["object_method_id"] = instance.object_method_id if verbose else None
         if cls is InvokeNodeSettings:
-            common["method"] = _name_text(instance.method_name)
             common["method_code"] = instance.method_code if verbose else None
     elif cls is ObjectNodeSettings:
         if instance.kind is NetlistInstanceKind.GLOBAL_VARIABLE:
@@ -209,9 +208,6 @@ def instance_fields(settings: NodeLabelSettings) -> dict[str, Any]:
     elif isinstance(settings, PropertyNodeSettings | InvokeNodeSettings):
         fields["object_method_id"] = settings.object_method_id
         if isinstance(settings, InvokeNodeSettings):
-            fields["method_name"] = (
-                None if settings.method is None else str(settings.method)
-            )
             fields["method_code"] = settings.method_code
     elif isinstance(settings, BorderNodeSettings):
         fields["settings"] = BorderNodeSettings(

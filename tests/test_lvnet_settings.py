@@ -186,13 +186,12 @@ _SETTING_CASES: list[tuple[str, NodeSettings, str]] = [
         "invoke-node",
         InvokeNodeSettings(
             stored_class=NameText("Tree (strict)"),
-            method=NameText("Point To Row Column"),
             label="Tree",
             label_visible=False,
             method_code=7,
             object_method_id="0046",
         ),
-        " with (method='Point To Row Column', stored-class='Tree (strict)', "
+        " with (stored-class='Tree (strict)', "
         'label="Tree", label-visible=False, method-code=7, object-method-id="0046")',
     ),
     ("formula-node", FormulaSettings(text="c = a + b;"), ' with (text="c = a + b;")'),

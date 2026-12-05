@@ -57,6 +57,7 @@ from .lvnet_handles import (
     has_name_handle,
     kind_handle_text,
     name_handle_text,
+    opens_kind_handle,
     unmapped_name_handle_text,
 )
 from .lvnet_named_types import (
@@ -235,6 +236,12 @@ def _instance_handle(instance: NetlistInstance) -> str:
     something named, ``<kind>#<uid>`` for a variable, a VI Server reference or a
     formula, else ``<base>_<uid>``."""
     if has_name_handle(instance.kind):
+        if instance.kind is NetlistInstanceKind.INVOKE_NODE:
+            if instance.method_name is None:
+                return kind_handle_text(
+                    _LVNET_INSTANCE_KEYWORDS[instance.kind], instance.uid
+                )
+            return name_handle_text(instance.method_name, instance.uid)
         if (
             isinstance(instance.settings, BorderNodeSettings)
             and instance.settings.stored_class is not None
@@ -488,7 +495,7 @@ def _render_lvnet_instance(
     component = _lvnet_component(instance, handles)
     header = (
         f"{indent}{handle}"
-        if has_kind_handle(instance.kind)
+        if opens_kind_handle(header_kw, handle)
         else f"{indent}{header_kw} {handle}"
     )
     if component is not None:

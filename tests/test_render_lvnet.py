@@ -519,8 +519,8 @@ def test_property_and_invoke_nodes_render_handle_and_component_no_todo() -> None
         'label="Abort"):'
     ) in text
     assert (
-        "invoke-node#17125 with ("
-        "object=front-panel::'Test Hierarchy Tree', method='Point To Row Column', "
+        "invoke-node 'Point To Row Column'#17125 with ("
+        "object=front-panel::'Test Hierarchy Tree', "
         'label="Test Hierarchy Tree"):'
     ) in text
 

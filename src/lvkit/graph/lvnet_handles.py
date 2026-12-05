@@ -1,8 +1,9 @@
 """A node's handle (spec §9): the one name a node has where it is declared and
 wherever a wire reads it.
 
-A node that calls something named, a ``subvi``, a ``function`` or a ``border-node``, is
-``'<name>'#<uid>``: the node's own name, quoted, and its block-diagram uid. The
+A node that runs one named thing, a ``subvi``, a ``function``, a ``border-node`` or an
+``invoke-node`` (by its method), is ``'<name>'#<uid>``: that name, quoted, and the
+node's block-diagram uid. The
 reference to one of its terminals is ``<handle>::<terminal>``. A Feedback Node is
 ``feedback-node#<uid>``. A variable, a VI Server reference and a formula are
 ``<kind>#<uid>``, the kind's keyword and the uid. A structure is ``<word>#<uid>``
@@ -27,7 +28,8 @@ _UID_MARK = "#"
 UNMAPPED_NAME = "?"
 _TERMINAL_SEP = "::"
 
-# The kinds whose handle is ``'<name>'#<uid>``.
+# The kinds whose handle is ``'<name>'#<uid>``; an Invoke Node with no stored method
+# has no name to write, and its handle is ``invoke-node#<uid>`` (it is in both sets).
 _NAME_HANDLE_KINDS = frozenset(
     {
         NetlistInstanceKind.SUBVI,
@@ -35,6 +37,7 @@ _NAME_HANDLE_KINDS = frozenset(
         NetlistInstanceKind.FUNCTION,
         NetlistInstanceKind.BORDER_NODE,
         NetlistInstanceKind.CALL_LIBRARY,
+        NetlistInstanceKind.INVOKE_NODE,
     }
 )
 
