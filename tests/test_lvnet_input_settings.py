@@ -1,6 +1,5 @@
 """An input wired through the "Not" bubble is the setting ``inverted=True`` on its
-line (spec §3), alone or with its inline constant's settings; an unwired input its
-callee requires wired is ``required unwired`` (spec §5). One tiny model per case,
+line (spec §3), alone or with its inline constant's settings. One tiny model per case,
 in both modes and read back to the same model."""
 
 from __future__ import annotations
@@ -42,7 +41,7 @@ def _source(read: bool = True) -> NetlistInstance:
 
 
 def _binding(
-    net: NodeTerminal | ConstantRef | None, *, inverted: bool = False, required=False
+    net: NodeTerminal | ConstantRef | None, *, inverted: bool = False
 ) -> NetlistTerminalBinding:
     return NetlistTerminalBinding(
         name="x",
@@ -54,7 +53,6 @@ def _binding(
             else DefaultValue(UnknownDefault.UNKNOWN, "TF", _BOOLEAN)
         ),
         inverted=inverted,
-        required=required,
         lv_type=_BOOLEAN,
         index=1,
     )
@@ -101,13 +99,6 @@ def test_an_inverted_input_wired_to_a_constant_has_one_group() -> None:
     ) in verbose
     terse = render_lvnet(module, display_name="T.vi")
     assert "in 'x' : Boolean with (inverted=True) = True" in terse
-    _round_trip(module)
-
-
-def test_a_required_input_left_unwired_says_so() -> None:
-    module = _module(_binding(None, required=True))
-    text = render_lvnet(module, display_name="T.vi")
-    assert "in 'x' : Boolean required unwired" in text
     _round_trip(module)
 
 

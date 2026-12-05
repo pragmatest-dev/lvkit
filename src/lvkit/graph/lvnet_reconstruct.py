@@ -496,7 +496,6 @@ def _reconstruct_instance(
                     net=net,
                     default=default,
                     inverted=t.inverted,
-                    required=t.required,
                     lv_type=lv_type,
                     index=t.index,
                     path=t.path,

@@ -41,7 +41,6 @@ from .lvnet_grammar import (
     _LVNET_INDENT,
     _LVNET_INSTANCE_KEYWORDS,
     _LVNET_REFERENCE_VALUE,
-    _LVNET_REQUIRED_KEYWORD,
     _LVNET_SETTINGS_ONLY_KINDS,
     _LVNET_TERMINAL_NODE_KEYWORD,
     _LVNET_TERMINAL_SEP,
@@ -568,8 +567,6 @@ def _node_input_line(
         return TerminalLine(planned, type_label)
     assert b.default is not None
     unwired = lvnet_unwired_trailing(b.default)
-    if b.required:
-        unwired = f"{_LVNET_REQUIRED_KEYWORD} {unwired}"
     return TerminalLine(planned, type_label, unwired=unwired)
 
 

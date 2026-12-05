@@ -129,9 +129,6 @@ _LVNET_SEQUENCE_LOCAL_UNREADABLE = "sequence local unreadable"
 _LVNET_UNREADABLE_MARK = "unreadable"
 _LVNET_DEFAULT_KEYWORD = "default"  # the §4.1 non-empty-value keyword
 _LVNET_UNWIRED_KEYWORD = "unwired"  # the §4 not-connected keyword
-# Before ``unwired`` on an input the callee requires wired (§5).
-_LVNET_REQUIRED_KEYWORD = "required"
-_LVNET_REQUIRED_UNWIRED = f"{_LVNET_REQUIRED_KEYWORD} {_LVNET_UNWIRED_KEYWORD}"
 # What introduces the value of an unwired input that is not the empty value.
 _LVNET_UNWIRED_NOTE_PREFIX = f"{_LVNET_UNWIRED_KEYWORD} ; {_LVNET_DEFAULT_KEYWORD} "
 # A named type's value with every field at its default: ``Type()`` (§10.3).

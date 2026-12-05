@@ -180,8 +180,6 @@ class NetlistTerminalBinding:
     net: NetRef | None
     default: DefaultValue | None = None
     inverted: bool = False
-    # An unwired input the callee requires wired (spec §5): ``required unwired``.
-    required: bool = False
     # The STRUCTURED type this terminal's ``type`` string was flattened
     # from -- ``render_lvnet``-ONLY (lvnet §10/§11): lets it tell a NAMED
     # enum/cluster/typedef from an anonymous one (``LVType.type_descriptor(

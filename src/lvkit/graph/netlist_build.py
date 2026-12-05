@@ -67,7 +67,7 @@ from .border_nodes import (
 )
 from .core import _OPERATION_KINDS, _graph_node_to_op_kind, uid_of
 from .dependency_path import dependency_path
-from .interface_order import WiringRequirement, requirement_state
+from .interface_order import requirement_state
 from .lvnet_binding import needs_constant_line
 from .lvnet_case_values import case_entries, case_value_text
 from .lvnet_express_configuration import configuration_text
@@ -1367,9 +1367,6 @@ def _build_instance_gn(
                 else instance_default(graph, node, t, name)
             ),
             inverted=t.inverted,
-            required=net is None
-            and not t.hidden
-            and requirement_state(t, "input") == WiringRequirement.REQUIRED,
             lv_type=t.lv_type,
             index=t.index,
             path=t.field_path,

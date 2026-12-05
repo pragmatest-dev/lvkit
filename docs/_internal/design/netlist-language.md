@@ -228,7 +228,7 @@ A field is read only through an Unbundle By Name node (or an Unbundle / Bundle E
 - **`; default-behavior "<text>"`:** NI documents a behavior instead of a value.
 - A terminal where LabVIEW uses no value when nothing is wired (`N`, `condition`, `dynamic`, an input tunnel, the selector) takes bare `unwired`; there is no value for the clause to name, so bare `unwired` there is never read as a value.
 - A shift register's initializer and a Feedback Node's `init` take bare `unwired` for not initialized: the value is the one held from the last run, not a default (§8.3, §7).
-- A hidden terminal takes no `unwired` at all (§3). A required node input left unwired is `required unwired` (§5).
+- A hidden terminal takes no `unwired` at all (§3).
 
 **What an unwired input of a call holds is read from the callee, never from the input's type.** A function in the catalog (a primitive or a vi.lib VI) gives the value NI's public page documents. A call of a project VI shows the callee's saved value, the same value its `uses:` entry shows. Where the type itself fixes the value, bare `unwired` stands: a reference input is Not a Refnum (a reference is never saved) and an error cluster input is no error. Where nothing records a value and the type does not fix one, `unwired ; default ?` says lvkit does not know it. A value is shown only when it is a value of the input's type at that call: a Boolean on a Boolean input, a number on a numeric, enum or ring input, a string on a String input, path text on a Path input. One that is not is reported (a warning naming the function and the input) and the input shows the bare `unwired`. An Index Array input that repeats shows what the code does for it: `default-behavior` names a later set's previous index plus one, or a later dimension's entire row or column. In generated Python a documented value goes through the conversion a constant of its type goes through, and a documented behavior is written by the function's own generator. An input the function's code reads whose default is unknown, or whose behavior has no generator, is an `unknown_default` gap, one per input; an input the code never reads needs none. An input the code reads that the call does not have is a `terminal_mapping` gap (the catalog numbers the function's terminals differently from the call).
 
@@ -251,7 +251,7 @@ out 'Empty Array?'#8@7 : Boolean with (class=Boolean, terminal=#56)
 ```
 [VI 16 (16.verbose.txt:1-13): `Array` is required, `Empty Array?` recommended and so unwritten.]
 
-The two axes are independent. On a node terminal, `required` is written only when the input is unwired (a broken call), in both modes: `in 'x' : I32 required unwired`, because an unwired required input is a broken wire while an unwired optional one just takes its default value. No sample shows one: `required_unwired.py` found none in 10 of the 33 samples.
+The two axes are independent. The requirement word is written only on connector-pane lines (the VI's own front panel and `uses:` lines), never on a node's terminal lines.
 
 ## 6. Clauses
 

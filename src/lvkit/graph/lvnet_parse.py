@@ -55,8 +55,6 @@ from .lvnet_grammar import (
     _LVNET_DRIVER_OP,
     _LVNET_INDENT_WIDTH,
     _LVNET_INSTANCE_KEYWORDS,
-    _LVNET_REQUIRED_KEYWORD,
-    _LVNET_REQUIRED_UNWIRED,
     _LVNET_SETTINGS_ONLY_KEYWORDS,
     _LVNET_TERMINAL_NODE_KEYWORD,
     _LVNET_TERMINAL_SEP,
@@ -204,14 +202,13 @@ def _type_prefix(tail: str, line_no: int, line: str) -> tuple[str, str]:
 
 def _split_node_terminal_tail(
     tail: str, line_no: int, line: str
-) -> tuple[str, str | None, str | None, bool, TerminalSettings]:
+) -> tuple[str, str | None, str | None, TerminalSettings]:
     """Split a NODE terminal line's post-``:`` tail into ``(type, driver,
-    default, required, settings)`` -- the node-call counterpart of
+    default, settings)`` -- the node-call counterpart of
     a front-panel line: every INPUT line carries EXACTLY
     one of ``= <driver>`` / ``default <value>`` (never both, never neither
     -- ``_render_lvnet_instance``'s own invariant), optionally suffixed
-    the §3 setting `inverted=True` on its source, and `required unwired` for an
-    unwired input its callee requires wired; an
+    the §3 setting `inverted=True` on its source; an
     OUTPUT line carries neither. No requirement
     keyword ever appears here (§5).
 
@@ -230,9 +227,6 @@ def _split_node_terminal_tail(
     # wired line's group was moved after the value.
     own, text = read_leading_settings(TerminalSettings, text, f"line {line_no}")
     stated = own if own is not None else TerminalSettings()
-    required = text.lstrip().startswith(_LVNET_REQUIRED_UNWIRED)
-    if required:
-        text = text.replace(f"{_LVNET_REQUIRED_KEYWORD} ", "", 1)
 
     driver: str | None = None
     default: str | None = None
@@ -267,7 +261,7 @@ def _split_node_terminal_tail(
             f"line {line_no}: unexpected text after the type: {text.strip()!r}"
         )
 
-    return type_str, driver, default, required, stated
+    return type_str, driver, default, stated
 
 
 # ============================================================
@@ -294,7 +288,6 @@ class ParsedTerminalLine:
     driver: str | None
     default: str | None
     inverted: bool = False
-    required: bool = False
     path: tuple[str, ...] = ()
     index: int | None = None
     hidden: bool = False
@@ -593,7 +586,7 @@ def _parse_terminal_line(cursor: Cursor, indent: int) -> ParsedTerminalLine:
             f"line {line_no}: missing ' : <Type>' clause (§3): {line!r}"
         )
     tail = rest[end + len(_LVNET_TYPE_SEP) :]
-    type_str, driver, default, required, stated = _split_node_terminal_tail(
+    type_str, driver, default, stated = _split_node_terminal_tail(
         tail, line_no, line
     )
     return ParsedTerminalLine(
@@ -603,7 +596,6 @@ def _parse_terminal_line(cursor: Cursor, indent: int) -> ParsedTerminalLine:
         driver=driver,
         default=default,
         inverted=stated.inverted,
-        required=required,
         path=path,
         index=index,
         hidden=stated.hidden,
@@ -858,7 +850,7 @@ def _parse_structure_terminal(cursor: Cursor, indent: int) -> ParsedStructureTer
         StructureTerminalSettings, rest, f"line {line_no}: {content!r}"
     )
     settings = read if read is not None else StructureTerminalSettings()
-    _, driver, default, _, _ = _split_node_terminal_tail(
+    _, driver, default, _ = _split_node_terminal_tail(
         type_str + rest, line_no, content
     )
     return ParsedStructureTerminal(
