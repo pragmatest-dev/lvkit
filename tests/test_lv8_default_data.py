@@ -100,6 +100,6 @@ def test_8_5_library_member_constants_are_read() -> None:
     assert "(unnamed): I16 = 256" in describe
     assert "(unnamed): I32 = 7" in describe
     settings = 'constant=#78, constant-format="%.0f"'
-    assert f"in 'stringLength' : I16 ({settings}) = 256" in lvnet
+    assert f"in 'stringLength' : I16 with ({settings}) = 256" in lvnet
     assert "for i in range(7):" in source
     assert _NOT_DECODED not in describe + lvnet
