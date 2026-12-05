@@ -44,48 +44,48 @@ A VI's text is a list of lines. Each line has one of these kinds:
 ### The sections of a VI
 
 ```
-vi '<qualified name>' [(language=<n>[, text-encoding="<encoding>"])] :     verbose settings
+vi '<qualified name>' [with (language=<n>[, text-encoding="<encoding>"])]:     verbose settings
   description "<text>"
-  uses :
-    <uses kind> '<identity>' [(path="<stored path>"[, <settings>])]
+  uses:
+    <uses kind> '<identity>' [with (path="<stored path>"[, <settings>])]
       <connector-pane Terminal lines>                            verbose
-      type-specialization#u (subdiagram=<i>)                     verbose, a malleable VI
+      type-specialization#u with (subdiagram=<i>)                     verbose, a malleable VI
     <uses kind> ?(reason="…")
-  front-panel :
+  front-panel:
     pattern <n>                                                  verbose
-    <Terminal lines>
-    pane#<uid> (label="<label>")                                 a pane an event names
-    free-label#u (text="<text>")
-  block-diagram :
+    <Terminal lines>                                             a label is '<label>'#<front-panel uid>[@k]
+    pane#<uid> with (label="<label>")                                 a pane an event names
+    free-label#u with (text="<text>")
+  block-diagram:
     <Node, Constant, Structure and Wire lines>
-  types :
+  types:
     <Type lines>
 ```
 
-The document mirrors LabVIEW's two panes: a `front-panel :` section (the connector pane's identity and boundary terminals, then the controls and indicators off the pane) and a `block-diagram :` section (the body). Indentation (two spaces per level) is nesting, which gives editors folding for free. A section with no lines is not written.
+The document mirrors LabVIEW's two panes: a `front-panel:` section (the connector pane's identity and boundary terminals, then the controls and indicators off the pane) and a `block-diagram:` section (the body). Indentation (two spaces per level) is nesting, which gives editors folding for free. A section with no lines is not written.
 
-- **`uses :`** lists every external file the VI directly depends on (§7a), in both modes.
+- **`uses:`** lists every external file the VI directly depends on (§7a), in both modes.
 - **`pattern <n>`** (verbose) is the connector pane's pattern id, written only when known.
-- **`pane#<uid> (label="<label>")`** is declared when an event names the pane (`paneHierarchy class="pane"`). A pane is referenced by its handle `pane#<uid>`, the `<kind>#<uid>` shape of every handle; its uid is the front-panel object's uid, a different uid space from the `#u` on a front-panel label, which is the block-diagram terminal's uid (`graph/netlist_models.py:853-856`). `front-panel::'<label>'#u` names a control's terminal only. One unique event in the tally names a pane (§8.2): `lv_icon.vi` frame 3 is `case pane#12 'Mouse Up' :`.
-- **Front-panel free labels** are `free-label#u (text="<text>")` lines in `front-panel :`, in both modes. Their uid is the front-panel object's uid, the same space as `pane#<uid>`.
-- **`language=<n>`** (verbose) is the `Language` value of the VI's own `vers` resource, as stored (`EX/f93dae29/vi-bae81b3572ca61c0/vi.xml:309`, `Language="0"`; read by `text_encoding.vers_language_of`). A non-zero stored language decodes string values with the codepage that value names in a fixed table (`text_encoding.py:41-47`: 1 and 3 cp1252, 14 cp932, 23 cp949, 33 cp936), and cp1252 for any other non-zero value. A file whose stored language is 0 (every LabVIEW 20+ file) is decoded with the reading machine's text encoding: the Windows ANSI code page, Mac Roman on macOS, cp1252 on Linux. The `LVKIT_TEXT_ENCODING` environment variable, when set, overrides every one of these (`src/lvkit/text_encoding.py`). The `Encoding` attribute in the extracted `vi.xml` (`mac_roman`, `:2`) is the extractor's own setting, not a stored fact, and is not written. Verbose writes the encoding used on the `vi` line, `vi '<name>' (language=0, text-encoding="cp1252") :`, so the text says how its strings were decoded; one VI's text may differ by machine.
-- **`uses :` entry settings:** `missing=True` or `found="<path>"` (exclusive, `graph/netlist_models.py:1051-1054`); a `type-def` entry has `status=strict-type-def` when strict. There is no `#u` on a `uses :` entry.
+- **`pane#<uid> with (label="<label>")`** is declared when an event names the pane (`paneHierarchy class="pane"`). A pane is referenced by its handle `pane#<uid>`, the `<kind>#<uid>` shape of every handle; its uid is the front-panel object's uid, the same uid space as the `#u` on a front-panel label (the block-diagram terminal's uid is the setting `terminal=#u`, §3). `front-panel::'<label>'#u` names a control's terminal only. One unique event in the tally names a pane (§8.2): `lv_icon.vi` frame 3 is `case pane#12 'Mouse Up':`.
+- **Front-panel free labels** are `free-label#u with (text="<text>")` lines in `front-panel:`, in both modes. Their uid is the front-panel object's uid, the same space as `pane#<uid>`.
+- **`language=<n>`** (verbose) is the `Language` value of the VI's own `vers` resource, as stored (`EX/f93dae29/vi-bae81b3572ca61c0/vi.xml:309`, `Language="0"`; read by `text_encoding.vers_language_of`). A non-zero stored language decodes string values with the codepage that value names in a fixed table (`text_encoding.py:41-47`: 1 and 3 cp1252, 14 cp932, 23 cp949, 33 cp936), and cp1252 for any other non-zero value. A file whose stored language is 0 (every LabVIEW 20+ file) is decoded with the reading machine's text encoding: the Windows ANSI code page, Mac Roman on macOS, cp1252 on Linux. The `LVKIT_TEXT_ENCODING` environment variable, when set, overrides every one of these (`src/lvkit/text_encoding.py`). The `Encoding` attribute in the extracted `vi.xml` (`mac_roman`, `:2`) is the extractor's own setting, not a stored fact, and is not written. Verbose writes the encoding used on the `vi` line, `vi '<name>' with (language=0, text-encoding="cp1252"):`, so the text says how its strings were decoded; one VI's text may differ by machine.
+- **`uses:` entry settings:** `missing=True` or `found="<path>"` (exclusive, `graph/netlist_models.py:1051-1054`); a `type-def` entry has `status=strict-type-def` when strict. There is no `#u` on a `uses:` entry.
 
-**The closing `:`** belongs to the line kind, never to the mode: it ends every Section line (`vi`, `control-file`, `uses`, `front-panel`, `block-diagram`, `types`), every Structure and Subdiagram line, and every Node line of a kind that has Terminal lines (every kind in §7 except `vi-server-reference`, `feedback-node`, `terminal` and `free-label`). No other line ends with `:`. Verbose-only lines nested under a Terminal line, a Wire line or a `uses :` entry (descriptions, a callee's connector-pane lines) are nested by indentation alone, so the line above them reads the same in both modes.
+**The block-opening `:`** belongs to the line kind, never to the mode: it is attached to the line's last token and the line ends right after it (`case no-error:`, `uses:`, `subvi 'X.vi'#189 : 'Lib:X.vi':`). It ends every Section line (`vi`, `control-file`, `uses`, `front-panel`, `block-diagram`, `types`), every Structure and Subdiagram line, and every Node line of a kind that has Terminal lines (every kind in §7 except `vi-server-reference`, `feedback-node`, `terminal` and `free-label`), and it is written even when the block is empty. No other line ends with `:`. A spaced ` : ` only binds a type or the VI a call runs, so the two never read alike. Verbose-only lines nested under a Terminal line, a Wire line or a `uses:` entry (descriptions, a callee's connector-pane lines) are nested by indentation alone, so the line above them reads the same in both modes.
 
 ### 2.1 The typedef module (`.ctl`)
 
 A control is not a `vi`: a `.ctl` has no block diagram, so its document is a `control-file` module (`graph/lvnet_typedef.py`), emitted by `lvkit describe --format lvnet <file.ctl>` and the MCP `read_ctl(format="lvnet")`. The JSON form of a control is `typedef_to_dict` (§12).
 
 ```
-control-file '<identity>' (status=control|type-def|strict-type-def) :
-  uses :                                 the manifest (§7a) of the typedefs and classes it references
-    <uses kind> '<identity>' [(path="<stored path>")]
+control-file '<identity>' with (status=control|type-def|strict-type-def):
+  uses:                                 the manifest (§7a) of the typedefs and classes it references
+    <uses kind> '<identity>' [with (path="<stored path>")]
   type : <definition> [; default <value>]     the root type (§10)
-  types :                                the named types its definition reaches (§10.2)
+  types:                                the named types its definition reaches (§10.2)
 ```
 
-`status` takes LabVIEW's Type Def. Status words. `; default <value>` is the control's own default, written when it differs from the type's default (§4.1, §10.3). A cluster's fields, with their types and defaults, are in the `Cluster{…}` definition. The `uses :` stored paths are relative to the control's own directory; `types :` entries carry the type's own project-relative `typedef_path`. A section with no lines is left out, so a control loaded alone never shows an empty `uses :`.
+`status` takes LabVIEW's Type Def. Status words. `; default <value>` is the control's own default, written when it differs from the type's default (§4.1, §10.3). A cluster's fields, with their types and defaults, are in the `Cluster{…}` definition. The `uses:` stored paths are relative to the control's own directory; `types:` entries carry the type's own project-relative `typedef_path`. A section with no lines is left out, so a control loaded alone never shows an empty `uses:`.
 
 ### 2.2 Tokens
 
@@ -107,20 +107,19 @@ The cost is runs of capitals (`VISAResourceNameRefnum`, `TCPNetworkConnectionRef
 | Type word | a capital letter, then letters and digits; in a type position (closed list, §10) | `I32`, `Boolean`, `Array`, `QueueRefnum`, `NETRefnum` |
 | Class word | the same form; NI's name for a VI Server class exactly as NI's Class ID table spells it (§10; NI's class hierarchy page spells some differently, `MulticolumnListbox` for `MCListbox`, and is used only for a number outside the table, by an exact match of the stored class name), in a class position: the part of `VIServerRefnum{…}` before any `:`, the value of `class=` / `element-class=` | `Boolean`, `MCListbox`, `TabControl` |
 | Value word | the same form, in a value position; `-Inf` (closed list, §10.3) | `True`, `NaN`, `NotAPath`, `PictureBytes` |
-| `?` | not known; `?(reason="…")` when lvkit knows why | `; default ?` |
+| `?` | not known; `?(<items>)` carries what is known, each item named by its fact: `reason="…"` (why lvkit does not know), `class-id=<decimal>` (NI's Class ID of a VI Server class the table does not name), `event-type=0x<8 hex digits>` (a stored event type code, as an unsigned 32-bit number; the top bits mark filter and notify events, §8.2), `tag-kind=<n>` (a stored tag kind that names none) | `; default ?`, `?(reason="…")`, `VIServerRefnum{?(class-id=66)}`, `?(event-type=0x8000000A)` |
 | Stored field | a settings item named by the file's own field name, quoted (a name the VI stores, §2.2 casing): `'<field>'=0x<8 hex digits>`, the stored number as an unsigned 32-bit hex code; written only when a set bit is not decoded; verbose only (§8.2, §18) | `(lock-front-panel=False, 'regFlags'=0x00000104)` |
-| `?<code>` | a stored code lvkit cannot name: `?0x` + 8 hex digits, the code as an unsigned 32-bit number (§8.2); the width is the form's, not the file's (a 16-bit `CtlFlags="0x0049"` is `?0x00000049`) | `?0x8000000A`, `?0x00000049` |
 | Number | a digit, or `-` then a digit; decimal as stored; exponent `1e-5` | `42`, `-0.0`, `1e-5` |
 | Range | `<value>..<value>`, `<value>..`, `..<value>` | `2..`, `"a".."c"`, `1 'a'..3 'c'` |
-| Uid | `#<digits>`, attached to a handle or a front-panel label, or a uid setting's value (`constant=`, `pair=`, `front-panel-uid=`, `block-diagram-uid=`) | `#13975` |
-| Index | `@<digits>`: a 0-based position on its owner (§3) | `@4` |
+| Uid | `#<digits>`, attached to a handle or a front-panel label, or a uid setting's value (`constant=`, `pair=`, `terminal=`) | `#13975` |
+| Index | `@<digits>`: a terminal's 0-based position on its owner: the connector pane for a front-panel control or a `uses:` callee line, the node for a node terminal (§3) | `@4` |
 
 - **A stored bit field** is written as one setting per decoded bit, in LabVIEW's words, LabVIEW's default not written (`hidden=True`, `inverted=True`, `visible=False`, `label-visible=` and `mechanical-action=` are this rule). The raw field is never split: when every set bit is decoded only the settings are written; when any set bit is not decoded, the whole stored value is written as well, as the settings item `'<field>'=0x<8 hex>` (maintainer 2026-12-03: "Just store it when there's a bit you don't understand"), and the reader takes it as the stored value (the settings beside it must agree).
 - **Escapes** in names and strings: `\\`, `\n`, `\r`, `\t`, `\'` (name), `\"` (string), `\xHH`. `\xHH` always means one stored byte: a byte that does not decode in the VI's text encoding, and every other byte below 0x20. A string value is otherwise the text decoded with the VI's text encoding (`graph/models.py:492-497`). That encoding follows from the language the file stores (`language=` on the `vi` line): a non-zero language by the fixed table, language 0 by the reading machine's text encoding (§2); the `vi` line's `text-encoding=` names the one used. A stored multi-line string stays on one physical line.
-- Spaces separate tokens; padding means nothing, with one exception: before `(` (below). Indentation (two spaces per level) is nesting.
-- **Parentheses, three uses, decided by what is directly before `(`:**
+- Spaces separate tokens; padding means nothing. Indentation (two spaces per level) is nesting.
+- **Parentheses, three uses, decided by what is directly before `(`, a constructor's attached `(` or the word `with`:**
   1. **A value constructor**: `(` attached to a type word, a value word, `}` or `?`: `Error('code'=2)`, `Class{'X.lvclass'}('a'=1)`, `Path("…")`, `Operation(code=29, …)`, `?(reason="…")`. Inside: a comma list of items (§10.3 lists each constructor's items).
-  2. **Settings**: `(` after a space: `case-structure#470 (label="UI Opened?")`. Inside: `name=value` items (a keyword name).
+  2. **Settings**: `(` after `with`, in the slot of the settings (§2.3): `case-structure#470 with (label="UI Opened?")`. Inside: `name=value` items (a keyword name).
   3. Nothing else. The enum and ring item after a number is a name, not parenthesized: `3 'Tool'` (the same pattern as `<event source> '<event name>'`).
 - **Inside any brackets** (`{}`, `()`, `[]`) items are separated by commas at that bracket's own depth; a value may itself hold brackets, whose commas belong to it (`constant-type=Ring{U8, 'enabled'=0, 'disabled'=1}` is one setting). `=` inside brackets has no spaces round it (`'code'=2`, `'enabled'=0`, `label="x"`); ` = ` with spaces appears only at line level, before a line's source or value. `:` inside braces (`Cluster{'x' : I16}`) has spaces, as at line level.
 - No comment mark: lvnet is generated. `#` is only the uid mark.
@@ -132,21 +131,21 @@ The cost is runs of capitals (`VISAResourceNameRefnum`, `TCPNetworkConnectionRef
 Every section after this one applies these rules; a form that breaks one is a defect in that form.
 
 **Lines**
-- **A line starts with its kind**: a keyword (`in`, `out`, `case`, `while-loop`, `type`, `description`, …) or, for a Wire line, the wire end it wires. A line that opens a block (a section, structure, subdiagram, or a node with Terminal lines) ends with ` :` and its children are indented two spaces (§2); an indented `description` line under a line does not make it a block.
-- **One fact, one place on every line kind**: the subject (handle or terminal), then ` : <type>`, then the requirement word, then `(<settings>)`, then `= <source>` or `unwired`, then `; <clause>`s, then ` :` (§3, §4).
+- **A line starts with its kind**: a keyword (`in`, `out`, `case`, `while-loop`, `type`, `description`, …) or, for a Wire line, the wire end it wires. A line that opens a block (a section, structure, subdiagram, or a node with Terminal lines) ends with `:` attached to its last token (`case no-error:`), written even when the block is empty, and its children are indented two spaces (§2); an indented `description` line under a line does not make it a block.
+- **One fact, one place on every line kind**: the subject (handle or terminal), then ` : <type>`, then the requirement word, then `with (<settings>)`, then `= <source>` or `unwired`, then `; <clause>`s, then the block-opening `:` attached to the last token (§2, §3, §4).
 - **A line read alone says what it means**: every reference carries its owner's handle, also inside that owner (§4).
 - **A number stands alone only directly after its kind word**, as that kind's index or value: `frame 1`, `pattern 2`, `case 3 'Tool'`. Anywhere else a number is named.
 
 **Names and words** (§2.2)
 - Quoted `'…'`: a name the VI stores or an NI name outside lvnet's closed lists. `like-this`: a word of lvnet's grammar (line kinds, setting names, their closed choices). `LikeThis`: a type word or value word. `"…"`: text.
 - A word means one thing everywhere; one concept has one word (NI's "Type Def." is `type-def` in every grammar role).
-- **One operator per role**: ` : ` binds a type ("has type"; for a node, "is an instance of": `'x' : I16`, `Map{key : String, value : I32}`, `local-variable#7 : front-panel::'Status'`); `=` binds a value (spaced at line level, unspaced inside brackets); `::` reaches into an owner; `.` joins a name path; `..` makes a range; `@k` is a position; `#u` is a uid.
-- **A uid always carries its kind**: `<kind>#u` as a handle, `<kind>=#u` as a setting, whose name is the kind (`constant=#16859`, `pair=#496`).
-- **An object's own properties are settings; only its identity is a quoted name**: a label, text or path that is not how the object is referenced is `label="…"`, `text="…"`, `path="…"` (`pane#12 (label="Pane")`, `free-label#42 (text="…")`).
+- **One operator per role**: ` : ` binds a type ("has type"; for a call, the VI it runs: `'x' : I16`, `Map{key : String, value : I32}`, `subvi 'X.vi'#189 : 'Lib:X.vi'`); the object a node is attached to is the setting `object=` (§7); `=` binds a value (spaced at line level, unspaced inside brackets); `::` reaches into an owner; `.` joins a name path; `..` makes a range; `@k` is a position; `#u` is a uid.
+- **A uid always carries its kind**: `<kind>#u` as a handle, `<kind>=#u` as a setting, whose name is the kind (`constant=#16859`, `pair=#496`, `terminal=#15619`).
+- **An object's own properties are settings; only its identity is a quoted name**: a label, text or path that is not how the object is referenced is `label="…"`, `text="…"`, `path="…"` (`pane#12 with (label="Pane")`, `free-label#42 with (text="…")`).
 - **A repeated name keeps the name**: `'Exit'@1`, on a terminal and in a value alike.
 
 **Parts: by position only when the part says what it is**
-- Inside any brackets, a part stands by position only when it says what it is by itself: a type, a quoted name or item, a self-naming word (`signed`, `NotARefnum`), a constructor (`PictureBytes("…")`), or one element of a list whose order is its meaning (array elements, set members, enum items). A type word's one unnamed part is what the word is "of": the element (`Array{DBL}`), the representation (`Enum{U16, …}`), the referent (`QueueRefnum{I32}`), the class (`VIServerRefnum{Boolean}`); a second part of the same kind is named. Every other part is named, `name=value` (`name : <type>` when it binds a type), no spaces round `=`: a name the VI stores quoted (`'code'=2`, `'enabled'=0`), a name lvnet or NI defines as a keyword (`dimensions=2`, `word-length=32`). The same keyword means the same fact in a type, a value and a setting. A terminal's position is `@k` (§3), written only where its name cannot identify it.
+- Inside any brackets, a part stands by position only when it says what it is by itself: a type, a quoted name or item, a self-naming word (`signed`, `NotARefnum`), a constructor (`PictureBytes("…")`), or one element of a list whose order is its meaning (array elements, set members, enum items). A type word's one unnamed part is what the word is "of": the element (`Array{DBL}`), the representation (`Enum{U16, …}`), the referent (`QueueRefnum{I32}`), the class (`VIServerRefnum{Boolean}`); a second part of the same kind is named. Every other part is named, `name=value` (`name : <type>` when it binds a type), no spaces round `=`: a name the VI stores quoted (`'code'=2`, `'enabled'=0`), a name lvnet or NI defines as a keyword (`dimensions=2`, `word-length=32`). The same keyword means the same fact in a type, a value and a setting. A terminal's position is `@k` (§3): on a node terminal declaration verbose always, terse only where the name is empty or repeated; on a wire end only where the name cannot identify the terminal.
 - **A type** is a type word, followed by its parts in braces when it has any (§10.2); braces appear in types only, and a type's own facts live inside them (types nest where no settings reach).
 - **A value** follows `=`, `default`, or a constructor's `=`. A value with parts is a constructor (§10.3).
 - **Settings** are `(name=value, …)` after a space, at the place the Lines rule gives.
@@ -154,39 +153,39 @@ Every section after this one applies these rules; a form that breaks one is a de
 **What is written**
 - **A part, field or setting at its default is not written when the type is known**, in types, values and settings alike; the default is the data type's (or LabVIEW's, for a setting, §11.4); `Error()` is the default error.
 - **A stored bit field** is one setting per decoded bit; the whole raw field is added as the settings item `'<field>'=0x…` only when a set bit is not decoded (§2.2).
-- **Unknown is `?`**, with `?(reason="…")` when lvkit knows why; never a guessed value.
+- **Unknown is `?`**, with `?(<items>)` for what is known (`reason="…"`, `class-id=<decimal>`, `event-type=0x<8 hex>`, `tag-kind=<n>`, §2.2); never a guessed value.
 - **Terse and verbose are one syntax**: verbose adds lines, settings and values and never spells anything differently (§11).
 
 ## 3. The terminal line (core grammar)
 
 ```
-in|out <terminal> : <type> [<requirement>] [(<settings>)] [= <source> | unwired] [; <clause>]…
+in|out <terminal> : <type> [<requirement>] [with (<settings>)] [= <source> | unwired] [; <clause>]…
 ```
 
 A Terminal line declares one terminal of the connector pane, of a node, or of a structure, and begins with `in` or `out`. A tunnel or shift register is not a terminal but an object on the structure's border, declared by its own kind (`tunnel in0`, §8.1). The type is written on every terminal, wired or not, as a type word with its parts (§10), never a Python type. `<requirement>` is §5, `= <source>` and `unwired` are §4, clauses are §6.
 
 - **`<terminal>`** is `'<name>'`, `@k`, or `'<name>'@k`; on a front-panel terminal also `'<name>'#u` / `'<name>'#u@k`. A Bundle By Name / Unbundle By Name element (and an In Place Element Unbundle / Bundle Elements border node's element) inside a nested cluster is named by its path, one quoted name per cluster level, joined by `.`: `'Support'.'Action'@4` (the graph flattens the path per element, `graph/op_walk.py:138-158`). A Property Node row is named by its property's stored segments the same way (§7).
-- **`@k`** is the terminal's 0-based index on its owner. It is written when the name is empty or repeats among the owner's terminals in that direction, on every Bundle By Name / Unbundle By Name element terminal and every Property Node and Invoke Node row, and, in both modes, on a node terminal whose index is not the previous line written plus one: after an unwired `Void` slot of a subVI call (which has no line, below) and, in terse text only, after a hidden terminal (whose line terse leaves out; verbose writes that line, so the next line follows it by the general rule). A node terminal line without `@k` has the index of the previous line written plus one, and the first line index 0, so every node terminal's index is recoverable from either mode. On a front-panel terminal, `@k` is the connector-pane slot, written exactly when the control is on the pane (an off-pane control has no `@k` and no requirement word, `models.py:1124-1133`).
-- **`#u`** on a front-panel label: verbose writes it on every front-panel terminal line and the reader keeps it (a front-panel-only control's uid is `fp<digits>`); terse writes it only when another control or indicator has the same label.
-- **Order.** A node's terminals are in the node's terminal order: index order across both directions, so an output can come before an input (`graph/render_lvnet.py:1189-1211`); with the `@k` rule above this makes every index recoverable without `@k` on every line. Front-panel terminals: connector-pane inputs, then connector-pane outputs, then the controls and indicators that are not on the pane (`graph/render_lvnet.py:2122-2166`). Front-panel order carries no information (lossless is graph identity, not position); tabbing order is excluded (§11.3).
+- **`@k`** is a terminal's 0-based position on its owner. On a front-panel control and on a `uses:` callee line the owner is the connector pane: `@k` is the pane slot, written exactly when the control is on the pane (an off-pane control has no `@k` and no requirement word, `models.py:1124-1133`; absent = not on the pane). On a node terminal declaration the owner is the node: verbose writes `@k` on every line; terse writes it only when the name is empty or repeats among the node's terminals. A call's terminal `@k` is the callee's connector-pane slot. On a wire end (both modes) `@k` is written only when the name cannot identify the terminal (empty or repeated), so a wire end reads the same in terse and verbose.
+- **`#u`** on a front-panel label is the control's front-panel object uid (its block-diagram terminal's uid is the setting `terminal=#u`, below): verbose writes it on every front-panel terminal line and the reader keeps it (a front-panel-only control has no `terminal=`); terse writes it only when another control or indicator has the same label.
+- **Order.** A node's terminals are in the node's terminal order: index order across both directions, so an output can come before an input (`graph/render_lvnet.py:1189-1211`); Front-panel terminals: connector-pane inputs, then connector-pane outputs, then the controls and indicators that are not on the pane (`graph/render_lvnet.py:2122-2166`). Front-panel order carries no information (lossless is graph identity, not position); tabbing order is excluded (§11.3).
 - **A hidden terminal** is a node terminal whose objFlags carry 0x800000, LabVIEW's hidden-terminal bit (`docs/_internal/design/labview-binary-format.md:1979`); for example the reference terminals of a Property Node linked to a control (VI 33 BD XML :2908, :2916). It cannot be wired: verbose writes its line with `(hidden=True)` and no `= …` or `unwired`; terse leaves the line out (a line removed, never respelled). The parser does not read this bit on node terminals yet (§18). A hidden loop terminal (`i`, `N`, `condition`, `graph/models.py:353-357`) is the same: its structure Terminal line (§8) takes `(hidden=True)` in verbose and is left out in terse.
 - An unwired `Void` terminal on a subVI call is not written (`graph/lvnet_drives.py:54-58`): the callee's connector pane holds it, and when the callee is missing lvkit has no type for it either. A `Void` terminal with a wire is a real terminal whose type the file does not record, so it keeps its line and every wire end a reader names is declared. A type the file records but lvnet cannot read is `?(reason="…")` (`models.py:431-433`), not `Void`; `?` stands where a type is not loaded at all.
 
 **Front-panel terminal settings:**
-- `class=<class word>`: NI's VI Server class name (§2.2) when lvkit's table maps the stored front-panel class (`data/control_classes.json`, keyed by front-panel class and type kind, so the stored class is recovered from the two); `stored-class='<stored front-panel class>'` when it does not (`'stdRefNum'`, `'stdColorNum'`): the stored object class tag, in place of `class=`. Never `?`. One setting name per name space; a Property / Invoke Node's stored class name is a different field with its own setting, `class-name=` (§7). Terse writes `class=` only when it is not the usual class for the type: Digital (numbers), Boolean, String, Path, Cluster (including `Error`), Array, Enum, Ring, Picture; terse never writes `stored-class=`. So terse shows a ListBox, Table, Tab Control, Combo Box, Slide or Knob; verbose shows every class (`control_classes.json` rows 59-136).
+- `class=<class word>`: NI's VI Server class name (§2.2) when lvkit's table maps the stored front-panel class (`data/control_classes.json`, keyed by front-panel class and type kind, so the stored class is recovered from the two); `stored-class='<stored front-panel class>'` when it does not (`'stdRefNum'`, `'stdColorNum'`): the stored object class tag, in place of `class=`. Never `?`. `stored-class=` is one setting for every stored class name, a front-panel object's and a Property / Invoke Node's (§7). Terse writes `class=` only when it is not the usual class for the type: Digital (numbers), Boolean, String, Path, Cluster (including `Error`), Array, Enum, Ring, Picture; terse never writes `stored-class=`. So terse shows a ListBox, Table, Tab Control, Combo Box, Slide or Knob; verbose shows every class (`control_classes.json` rows 59-136).
 - `element-class=` / `element-stored-class=`: an array control's element (`models.py:1151`); `element-mechanical-action=` (`models.py:1152`). The same terse rule.
 - `caption="…"`, `caption-visible=False`.
 - `visible=False|?`, `disabled=disabled|disabled-and-grayed-out|?`: the starting values of LabVIEW's Visible and Disabled properties (`parser/flags.py:66-70`); `?` means the file does not record it (`models.py:1138-1143`).
 - `mechanical-action=switch-when-released|switch-until-released|latch-when-pressed|latch-when-released|latch-until-released|?`; Switch When Pressed is not written (`graph/netlist_models.py:965-967`); `?` means the flags name none (`models.py:1144-1146`).
 - `; default <value>` on a control or indicator whose stored default differs from its data type's default; a default equal to the data type's default is not written, which loses nothing (VI 16's stored `[]` and `False`, `fp_classes.py`); `; default ?` when the file's default lvkit cannot read (for example a VI saved before 8.6, `labview-binary-format.md:1972`).
-- `front-panel-uid=#<n>`, `block-diagram-uid=#<n>` (verbose): the control's front-panel object uid and its block-diagram terminal's uid (`FPTerminal.fp_dco_uid`, the key `graph/diff.py` uses to follow a renamed control, and the terminal `id`; `models.py:1153-1160`).
+- `terminal=#<n>` (verbose): the control's block-diagram terminal's uid (the terminal `id`; `models.py:1153-1160`). The control's front-panel object uid (`FPTerminal.fp_dco_uid`, the key `graph/diff.py` uses to follow a renamed control) is the `#u` on its label: written in verbose always, in terse when the label repeats.
 
 ```
-verbose in 'Abort' : Boolean (class=Boolean, disabled=disabled-and-grayed-out, mechanical-action=latch-when-released, front-panel-uid=#15616, block-diagram-uid=#15619)
-terse   in 'Abort' : Boolean (disabled=disabled-and-grayed-out, mechanical-action=latch-when-released)
+verbose in 'Abort'#15616 : Boolean with (class=Boolean, disabled=disabled-and-grayed-out, mechanical-action=latch-when-released, terminal=#15619)
+terse   in 'Abort' : Boolean with (disabled=disabled-and-grayed-out, mechanical-action=latch-when-released)
 
-verbose out 'Simple Status' : String (class=String, disabled=disabled, front-panel-uid=#2499, block-diagram-uid=#2501) ; default "Initializing ..."
-terse   out 'Simple Status' : String (disabled=disabled) ; default "Initializing ..."
+verbose out 'Simple Status'#2499 : String with (class=String, disabled=disabled, terminal=#2501) ; default "Initializing ..."
+terse   out 'Simple Status' : String with (disabled=disabled) ; default "Initializing ..."
 ```
 [VI 33 (33.verbose.txt:191, :214). Abort: `stdBool`, enable_state 2, mechanical_action 4, off the pane, `fp_dco_uid` 15616, terminal 15619. Simple Status: `stdString`, enable_state 1, default 'Initializing ...', `fp_dco_uid` 2499, terminal 2501 (`fp_classes.py`).]
 
@@ -195,10 +194,10 @@ terse   out 'Simple Status' : String (disabled=disabled) ; default "Initializing
 ## 4. Wires and the binding operator `=`
 
 ```
-<handle>::<terminal> [(<settings>)] = <source>
-<handle>::<terminal> [(<settings>)] unwired
-front-panel::'<label>'[#u] [(<settings>)] = <source>   an indicator
-front-panel::'<label>'[#u] [(<settings>)] unwired      an indicator left unwired
+<handle>::<terminal> [with (<settings>)] = <source>
+<handle>::<terminal> [with (<settings>)] unwired
+front-panel::'<label>'[#u] [with (<settings>)] = <source>   an indicator
+front-panel::'<label>'[#u] [with (<settings>)] unwired      an indicator left unwired
 ```
 
 `=` means "connected to a source" and nothing else; `unwired` means "not connected" and nothing else, so an unwired input is never disguised as a wire from a signal named `""`. Settings on a Wire line are the same node-terminal settings as on a Terminal line (§3): an inline constant's `constant=#<uid>` and its `constant-…` settings, `hidden=True`.
@@ -230,7 +229,7 @@ A field is read only through an Unbundle By Name node (or an Unbundle / Bundle E
 - A shift register's initializer and a Feedback Node's `init` take bare `unwired` for not initialized: the value is the one held from the last run, not a default (§8.3, §7).
 - A hidden terminal takes no `unwired` at all (§3). A required node input left unwired is `required unwired` (§5).
 
-**What an unwired input of a call holds is read from the callee, never from the input's type.** A function in the catalog (a primitive or a vi.lib VI) gives the value NI's public page documents. A call of a project VI shows the callee's saved value, the same value its `uses :` entry shows. Where the type itself fixes the value, bare `unwired` stands: a reference input is Not a Refnum (a reference is never saved) and an error cluster input is no error. Where nothing records a value and the type does not fix one, `unwired ; default ?` says lvkit does not know it. A value is shown only when it is a value of the input's type at that call: a Boolean on a Boolean input, a number on a numeric, enum or ring input, a string on a String input, path text on a Path input. One that is not is reported (a warning naming the function and the input) and the input shows the bare `unwired`. An Index Array input that repeats shows what the code does for it: `default-behavior` names a later set's previous index plus one, or a later dimension's entire row or column. In generated Python a documented value goes through the conversion a constant of its type goes through, and a documented behavior is written by the function's own generator. An input the function's code reads whose default is unknown, or whose behavior has no generator, is an `unknown_default` gap, one per input; an input the code never reads needs none. An input the code reads that the call does not have is a `terminal_mapping` gap (the catalog numbers the function's terminals differently from the call).
+**What an unwired input of a call holds is read from the callee, never from the input's type.** A function in the catalog (a primitive or a vi.lib VI) gives the value NI's public page documents. A call of a project VI shows the callee's saved value, the same value its `uses:` entry shows. Where the type itself fixes the value, bare `unwired` stands: a reference input is Not a Refnum (a reference is never saved) and an error cluster input is no error. Where nothing records a value and the type does not fix one, `unwired ; default ?` says lvkit does not know it. A value is shown only when it is a value of the input's type at that call: a Boolean on a Boolean input, a number on a numeric, enum or ring input, a string on a String input, path text on a Path input. One that is not is reported (a warning naming the function and the input) and the input shows the bare `unwired`. An Index Array input that repeats shows what the code does for it: `default-behavior` names a later set's previous index plus one, or a later dimension's entire row or column. In generated Python a documented value goes through the conversion a constant of its type goes through, and a documented behavior is written by the function's own generator. An input the function's code reads whose default is unknown, or whose behavior has no generator, is an `unknown_default` gap, one per input; an input the code never reads needs none. An input the code reads that the call does not have is a `terminal_mapping` gap (the catalog numbers the function's terminals differently from the call).
 
 ```
 in timeout : I32 unwired ; default -1
@@ -243,11 +242,11 @@ in timeout : I32 unwired ; default -1
 
 A connector-pane terminal's **wiring requirement** is a separate axis from whether it is wired. `Terminal.wiring_rule` (`models.py:937`) carries the full three-state value plus unknown; `describe --format json` collapses it to a `required` bool, which is why the emitter reads the graph.
 
-`<requirement>` (front-panel terminals, both modes; a `uses :` entry's connector-pane lines, verbose) is one of `required`, `optional`, `dynamic-dispatch`, `?`. Recommended, LabVIEW's default, is not written; `dynamic-dispatch` implies required (input) / recommended (output), because the bit is always stored with them (`parser/flags.py:75-77`), so the reader restores those. NI's words: "Dynamic Dispatch Input (Required)" / "Output (Recommended)".
+`<requirement>` (front-panel terminals, both modes; a `uses:` entry's connector-pane lines, verbose) is one of `required`, `optional`, `dynamic-dispatch`, `?`. Recommended, LabVIEW's default, is not written; `dynamic-dispatch` implies required (input) / recommended (output), because the bit is always stored with them (`parser/flags.py:75-77`), so the reader restores those. NI's words: "Dynamic Dispatch Input (Required)" / "Output (Recommended)".
 
 ```
-in 'Array'@2 : Array{Boolean} required (class=Array, element-class=Boolean, front-panel-uid=#12, block-diagram-uid=#66)
-out 'Empty Array?'@7 : Boolean (class=Boolean, front-panel-uid=#8, block-diagram-uid=#56)
+in 'Array'#12@2 : Array{Boolean} required with (class=Array, element-class=Boolean, terminal=#66)
+out 'Empty Array?'#8@7 : Boolean with (class=Boolean, terminal=#56)
 ```
 [VI 16 (16.verbose.txt:1-13): `Array` is required, `Empty Array?` recommended and so unwritten.]
 
@@ -271,8 +270,8 @@ An inverted Boolean terminal is the setting `inverted=True` (§3), not a clause.
 Every node, even a primitive, presents its own typed terminals wired by handles, exactly as it appears on the diagram. There is no separate component or interface block, and two calls to the same subVI each show their own wiring.
 
 ```
-<kind> '<name>'#u [: '<identity>'] [(<settings>)] [:]      named by what it calls
-<kind>#u [: <what>] [(<settings>)] [:]                     every other node
+<kind> '<name>'#u [: '<identity>'] [with (<settings>)][:]     named by what it calls
+<kind>#u [: <what>] [with (<settings>)][:]                    every other node
 ```
 
 followed by its Terminal lines when it has any. `'<name>'#u` is for `subvi` (file name), `function` (NI's name), `call-library` (C function), `express-vi` and `border-node` (NI's border node name); `<kind>#u` otherwise. The handle is the node's own name, never its label, and the uid is the node's block-diagram uid (§9).
@@ -283,39 +282,39 @@ followed by its Terminal lines when it has any. `'<name>'#u` is for `subvi` (fil
 | `function` | none | `primitive-id=<n>` (verbose, always); `mode=add\|multiply\|and\|or\|xor\|?` (Compound Arithmetic, `graph/netlist_models.py:234-238`) |
 | `call-library` | none | `library="<stored path>"` (a string), `library-name="<name>"` (the name typed in the node's setup, written only when it is not the last part of the path), `convention=stdcall\|c`, `thread=ui\|any` |
 | `express-vi` | the identity, when it differs from the file name (as `subvi`) | `configuration=Cluster('<control>'=<value>, …)` |
-| `property-node` | none (the class: below) | `class-name='<stored class name>'`, `control=front-panel::'<label>'[#u]`; `object-method-id="<stored>"` (verbose) |
-| `invoke-node` | none (the same) | `class-name='…'`, `method='<stored method name>'`; `method-code=<n>`, `object-method-id="<stored>"` (verbose) |
+| `property-node` | none (the class: below) | `object=front-panel::'<label>'[#u]` (linked to a control); `stored-class='<stored class name>'`, `object-method-id="<stored>"` (verbose) |
+| `invoke-node` | none (the same) | `object=…` (as `property-node`), `method='<stored method name>'`; `stored-class='…'`, `method-code=<n>`, `object-method-id="<stored>"` (verbose) |
 | `event-data-node`, `event-filter-node` | none | none (the event data cluster is a hidden terminal, §3) |
 | `formula-node`, `expression-node` | none | `text="<formula>"` |
 | `border-node` | none (name: NI's, below) | `side=read\|write`, `pair=#<uid>` |
-| `vi-server-reference` | `this-vi`, `this-application`, `front-panel::'<label>'[#u]`, `'<VI identity>'` (Static VI Reference), `?` | none |
+| `vi-server-reference` | its reference type (`: VIServerRefnum{<class>[ : <type>]}`, §10.2) | `object=front-panel::'<label>'[#u] \| this-vi \| this-application \| '<VI identity>' \| ?` (`'<VI identity>'` is a Static VI Reference) |
 | `feedback-node` | its type | `delay=<n>\|?`, `initializer-on=<loop handle>` |
-| `local-variable` | `front-panel::'<label>'[#u]` | none |
-| `global-variable` | `'<global VI>'::front-panel::'<label>'[#u]` | none |
-| `shared-variable` | `'<library>'::'<variable>'` (`?::'<variable>'` when the library is not stored) | `path="<stored path>"` |
-| `terminal` | `front-panel::'<label>'[#u]`: a control's terminal inside a structure (`graph/netlist_models.py:847-856`) | none |
-| `free-label` | `free-label#u (text="<text>")` | none |
+| `local-variable` | none | `object=front-panel::'<label>'[#u]` |
+| `global-variable` | none | `object='<global VI>'::front-panel::'<label>'[#u]` |
+| `shared-variable` | none | `object='<library>'::'<variable>'` (`?::'<variable>'` when the library is not stored), `path="<stored path>"` |
+| `terminal` | none | `object=front-panel::'<label>'[#u]`: a control's terminal inside a structure (`graph/netlist_models.py:847-856`) |
+| `free-label` | `free-label#u with (text="<text>")` | none |
 
 - **Express VI:** LabVIEW saves each Express VI call as a private copy of the VI in the calling file, an embedded instance like a malleable VI's (`embedded_instances.py`: the call is a `class="iUse"` node; the copy records the VI it was made from in its `_OriginalInstancePath` tag, `embedded_instances.py:41`). The file extension of that original tells them apart, the rule of §7a: a `.vim` is a malleable VI (`subvi`), any other original makes the copy an Express VI (`express-vi`). The dialog's settings are the values the copy's input controls hold, so `configuration` is one cluster value (§10.3) of those controls by name, written by each control's own type; a control at its type's default is left out, and with every control at its default the setting is not written. A copy lvkit cannot read is `configuration=?(reason="…")`. The values are the copy's front panel (`graph/express_vi.py`), the same ones that give an unwired input of the call its default (§4.1).
 
-- **Label settings on every kind:** verbose `(label="…", label-visible=True|False)` for every stored label; terse `(label="…")` for shown labels only. LabVIEW stores per node no label, a label's text, or whether it is shown (bit 0x8 of the label's objFlags is hidden). A node's caption: `caption="…"` (`graph/models.py:62`), both modes.
-- **A function lvkit cannot name:** `function ?#u (primitive-id=<n>) :`.
+- **Label settings on every kind:** verbose `with (label="…", label-visible=True|False)` for every stored label; terse `with (label="…")` for shown labels only. LabVIEW stores per node no label, a label's text, or whether it is shown (bit 0x8 of the label's objFlags is hidden). A node's caption: `caption="…"` (`graph/models.py:62`), both modes.
+- **A function lvkit cannot name:** `function ?#u with (primitive-id=<n>):`.
 - **Unwired `Void`:** an unwired `Void` terminal on a subVI call is not written (§3).
 - **Local, global and shared variables:** the node's `in` terminal is a write, its `out` terminal a read; the terminal's name is the target's label. One form for every node. Several writes to one control are several drivers (LabVIEW's race and ordering), and the text shows each plainly.
 - **Bundle By Name / Unbundle By Name:** `function 'Bundle By Name'#u` when its element terminals are inputs, `'Unbundle By Name'` when they are outputs.
 - **Feedback Node:** wired `feedback-node#u::init = <source> | unwired`, `feedback-node#u::next = <source>`, read `feedback-node#u::value`. When its initializer sits on an enclosing loop's edge (`models.py:1332-1336`), `initializer-on=` names that loop and `::init` is still wired on the Feedback Node's handle. An unwired `init` means not initialized, as for a shift register (§4.1, §8.3). `delay=<n>` is how many iterations back the value is handed; it is not drawn as `z^-N`, a DSP glyph. `delay=?` when the delay did not parse.
-- **VI Server reference constant:** one line, no terminal block: a source whose single output is the reference itself, read as `<handle>::value`. `<what>` is read from decoded fields, never from the constant's label: `this-vi` / `this-application` when the reference's type records that VI Server class (`CtlFlags` 0x0002 / 0x0001, `labview-binary-format.md`) and the constant names no control; `front-panel::'<label>'[#u]` when the constant's `ddo` resolves to a front-panel control; `?` when neither is decoded (a VI saved before the type records its class). It is never a `local-variable`, which taps a control's value.
-- **Global Variable:** a tap on one control of a Global VI. `<global VI>` is the qualified name the calling VI's block-diagram link table records for the VI, the label the control of it that the node's connector cluster names at the node's control index. The Global VI also appears under `uses :` as a `global` entry. The node has no wire to any control of the calling VI.
-- **Shared Variable:** a node reading or writing a variable of a project library, with the standard terminal block (`Variable`, an output on a read and an input on a write; `error in (no error)`; `error out`; and on a read node that shows it, `timestamp`; a terminal whose id is not a confirmed one shows its number). `<library>` is the qualified name the calling VI's block-diagram link table records for the variable's library, found by the node's uid, never from the node's label text. A record that could not be decoded has no library, and carries its reason as `?(reason="…")`. `path="<stored path>"` is the path the link table records for a variable published to the network; a single-process variable has none. The library also appears under `uses :` as a `library` entry.
+- **VI Server reference constant:** one line, no terminal block: a source whose single output is the reference itself, read as `<handle>::value`. Its type is the reference type, `vi-server-reference#u : VIServerRefnum{<class>[ : <type>]}`, so the class is the class word in that type, never a separate slot. The setting `object=` is read from decoded fields, never from the constant's label: `this-vi` / `this-application` when the reference's type records that VI Server class (`CtlFlags` 0x0002 / 0x0001, `labview-binary-format.md`) and the constant names no control; `front-panel::'<label>'[#u]` when the constant's `ddo` resolves to a front-panel control; `'<VI identity>'` for a Static VI Reference; `?` when none is decoded (a VI saved before the type records its class). It is never a `local-variable`, which taps a control's value.
+- **Global Variable:** a tap on one control of a Global VI. `<global VI>` is the qualified name the calling VI's block-diagram link table records for the VI, the label the control of it that the node's connector cluster names at the node's control index. The Global VI also appears under `uses:` as a `global` entry. It is the setting `object='<global VI>'::front-panel::'<label>'[#u]`. The node has no wire to any control of the calling VI.
+- **Shared Variable:** a node reading or writing a variable of a project library, with the standard terminal block (`Variable`, an output on a read and an input on a write; `error in (no error)`; `error out`; and on a read node that shows it, `timestamp`; a terminal whose id is not a confirmed one shows its number). The setting `object='<library>'::'<variable>'` names it: `<library>` is the qualified name the calling VI's block-diagram link table records for the variable's library, found by the node's uid, never from the node's label text. A record that could not be decoded has no library, and carries its reason as `?(reason="…")`. `path="<stored path>"` is the path the link table records for a variable published to the network; a single-process variable has none. The library also appears under `uses:` as a `library` entry.
 - **Formula Node and Expression Node:** the node's whole text is the setting `text="<formula>"`, one string, so a multi-line script stays on one physical line (§2.2 escapes) and reads back to the same text. A node whose VI stores no formula has no `text=`.
-- **Free label:** non-executing text. A free label is in both modes. It sits in the subdiagram that owns it, and in `front-panel :` for a front-panel label. No attachment to a node is written until the attachment's link to a node is decoded from the bytes (`attach_uid` points at an attachment object, read only at `parser/nodes/free_label.py:96`).
+- **Free label:** non-executing text. A free label is in both modes. It sits in the subdiagram that owns it, and in `front-panel:` for a front-panel label. No attachment to a node is written until the attachment's link to a node is decoded from the bytes (`attach_uid` points at an attachment object, read only at `parser/nodes/free_label.py:96`).
 
 ### Local variable
 
 ```
-verbose local-variable#16271 : front-panel::'Simple Status' (label="Graphical Test Runner - Main UI - .vi", label-visible=False) :
-          in 'Simple Status' : String (constant=#16616, constant-label="Simple Status") = "Aborting ..."
-terse   local-variable#16271 : front-panel::'Simple Status' :
+verbose local-variable#16271 with (object=front-panel::'Simple Status', label="Graphical Test Runner - Main UI - .vi", label-visible=False):
+          in 'Simple Status'@0 : String with (constant=#16616, constant-label="Simple Status") = "Aborting ..."
+terse   local-variable#16271 with (object=front-panel::'Simple Status'):
           in 'Simple Status' : String = "Aborting ..."
 ```
 [VI 33 (33.verbose.txt:370). `LocalVariableNode` 16271, input terminal `Simple Status` fed by 16616 (probe); 16616 is a string constant whose label "Simple Status" is hidden (objFlags 1511754 = 0x17114A); the node's own label (uid 16280) is hidden (398667 = 0x6154B): BD XML lines 2996-3028, 3326-3346. An `in` terminal is a write, an `out` terminal a read.]
@@ -324,39 +323,40 @@ terse   local-variable#16271 : front-panel::'Simple Status' :
 
 The file stores the class three ways:
 
-1. **The reference's class**, in the reference terminal's type: a `Refnum` TypeDesc with `RefType="LVObjCtl"` and `CtlFlags` = the VI Server class number, plus a nested data type when the reference is strict (VI 33 #16295: `CtlFlags="0x0008"`, `vi.xml:8302`). The number is NI's Class ID: every number in NI's table (3–56) that occurs in the corpus pairs with the matching stored class name (`pn_tally.py`: 0x08 Bool, 0x0C LstBox, 0x12 DigNum, 0x1B Str, 0x1E Clust, 0x2E MCListbox, 0x37 TabCtl, 0x38 ConPane, …), and 1 / 2 are Application / VI (`parser/type_mapping.py:31-36`). lvnet writes it as the reference terminal's type (§10): `VIServerRefnum{Boolean}`, strict `VIServerRefnum{MCListbox : I32}`, `VIServerRefnum{Application}`, `VIServerRefnum{VI}`, `Class{'…'}` for a LabVIEW class, and, for a number NI's table does not list (0x39 and up, for example 0x49 on every "Project" node, 0x41 on "SubPanel", 0x4018 on "CaseSel"), the exact hierarchy name its stored class name gives (`VIServerRefnum{Project}`) or else `?0x…` (§10).
+1. **The reference's class**, in the reference terminal's type: a `Refnum` TypeDesc with `RefType="LVObjCtl"` and `CtlFlags` = the VI Server class number, plus a nested data type when the reference is strict (VI 33 #16295: `CtlFlags="0x0008"`, `vi.xml:8302`). The number is NI's Class ID: every number in NI's table (3–56) that occurs in the corpus pairs with the matching stored class name (`pn_tally.py`: 0x08 Bool, 0x0C LstBox, 0x12 DigNum, 0x1B Str, 0x1E Clust, 0x2E MCListbox, 0x37 TabCtl, 0x38 ConPane, …), and 1 / 2 are Application / VI (`parser/type_mapping.py:31-36`). lvnet writes it as the reference terminal's type (§10): `VIServerRefnum{Boolean}`, strict `VIServerRefnum{MCListbox : I32}`, `VIServerRefnum{Application}`, `VIServerRefnum{VI}`, `Class{'…'}` for a LabVIEW class, and, for a number NI's table does not list (0x39 and up, for example 0x49 on every "Project" node, 0x41 on "SubPanel", 0x4018 on "CaseSel"), the exact hierarchy name its stored class name gives (`VIServerRefnum{Project}`) or else `?(class-id=<n>)` (§10).
 2. **Each property row's class**, `<omidTypeDesc>` on the row's `propItemInfo`: a `VoidBlock` around a reference type (VI 33 #16295's "Disabled" row: flat 397 around flat 324, `CtlFlags="0x0008"`, `vi.xml:7993`, `:8307-8309`). Over the same corpus 3,143 rows carry the reference's own type and 28 a different one: 23 DAQmx rows ("DAQmx Timing", "DAQmx Write", … on a `Ident="Task"` reference, for example #1044 below) and 5 rows reading a LabVIEW class through a Data Value Reference (`refvsrow.py`). lvnet writes it only when it differs, as the row's verbose setting `class-type=<type>`, like `constant-type=`: the type of this part when it differs from the terminal's; equal, it is restored from the reference. Invoke Node rows store none (952 of 952 Invoke Nodes, `omid.py --tally`). lvkit does not read it yet (§18).
-3. **The node's stored class name**, `<nodeName>` (VI 33 BD XML :2991, `"Bool"`; at most 31 characters, for example "Engine Parent Editor Node.lvcla", `pn_rows.tsv`). Neither 1 nor 2 determines it: over 933 distinct block diagrams and 3,569 Property and Invoke Nodes, 10 of the 346 traced (node kind, reference type) groups store more than one name: 0x08 as "Bool" and "Boolean" (all 10 "Boolean" and 5 "Bool" nodes are in one file, `EX/3d6f5066/vi-94bed930e7477e14`, so not a version difference), 0x1B "Str" / "String", 0x4018 Invoke Nodes "CaseSel" 11 / "CaseStructure" 2, 0x41 "SubPanel" 5 / "SubPnl" 2, one strict VI reference type as "VI Interface Type 2" / "VI (strict)", and the DAQmx pairs that 2 explains; keyed by the row classes of 2 instead, "Bool"/"Boolean", "Str"/"String" and "Clust (strict)"/"Cluster (strict)" still differ (`omid.py --tally`). A LabVIEW class node stores a name that is neither the class file nor the reference's label (VI 28 #205, `EX/671ffc3f/vi-4cf4d38748a6e024`: `nodeName "Mod Admin"` BD :1893; reference TypeID(149) BD :1784 → flat 10, `RefType="UDClassInst"`, `Label="Module Admin in"`, `Item Text="Delacor_lib_QMH_Cloneable Module Admin.lvclass"`, vi.xml :1026-1028; `pn_tally.py`, 28 nodes in files saved by LabVIEW 8, whose type ids the script could not follow, are left out of the groups). So it is carried whole and quoted as `class-name='Bool'`, **in both modes**: for about 923 of 3,404 VI Server nodes the class number is one NI's table lacks, so the type says `?0x…`; Invoke Nodes have no row class; ActiveX, XML and LabVIEW class nodes have no class word at all. The stored class name is then the only readable class. Its own setting name, not `stored-class=`: that one is a front-panel object's class tag (`'stdRefNum'`), a different field.
+3. **The node's stored class name**, `<nodeName>` (VI 33 BD XML :2991, `"Bool"`; at most 31 characters, for example "Engine Parent Editor Node.lvcla", `pn_rows.tsv`). Neither 1 nor 2 determines it: over 933 distinct block diagrams and 3,569 Property and Invoke Nodes, 10 of the 346 traced (node kind, reference type) groups store more than one name: 0x08 as "Bool" and "Boolean" (all 10 "Boolean" and 5 "Bool" nodes are in one file, `EX/3d6f5066/vi-94bed930e7477e14`, so not a version difference), 0x1B "Str" / "String", 0x4018 Invoke Nodes "CaseSel" 11 / "CaseStructure" 2, 0x41 "SubPanel" 5 / "SubPnl" 2, one strict VI reference type as "VI Interface Type 2" / "VI (strict)", and the DAQmx pairs that 2 explains; keyed by the row classes of 2 instead, "Bool"/"Boolean", "Str"/"String" and "Clust (strict)"/"Cluster (strict)" still differ (`omid.py --tally`). A LabVIEW class node stores a name that is neither the class file nor the reference's label (VI 28 #205, `EX/671ffc3f/vi-4cf4d38748a6e024`: `nodeName "Mod Admin"` BD :1893; reference TypeID(149) BD :1784 → flat 10, `RefType="UDClassInst"`, `Label="Module Admin in"`, `Item Text="Delacor_lib_QMH_Cloneable Module Admin.lvclass"`, vi.xml :1026-1028; `pn_tally.py`, 28 nodes in files saved by LabVIEW 8, whose type ids the script could not follow, are left out of the groups). So it is carried whole and quoted as `stored-class='Bool'`, in verbose, written only when the class word does not give it: for about 923 of 3,404 VI Server nodes the class number is one NI's table lacks, so the type says `?(class-id=<n>)`; Invoke Nodes have no row class; ActiveX, XML and LabVIEW class nodes have no class word at all. The stored class name is then the only readable class. It is the same setting as a front-panel object's stored class tag (`'stdRefNum'`, §3).
 
 NI's Property Node page calls this "the Property Node class": the node "adapts to the class automatically" when a reference is wired, "You also can right-click the node and select a class from the shortcut menu", and "Downcast to Class" can "typecast a reference to a more specific class" (docs-be.ni.com/api/bundle/labview-api-ref/page/functions/property-node.html, fetched 2026-12-02). The node line carries no unnamed class slot: each stored class field is named by its setting or its type.
 
 - **`object-method-id="<stored>"`** (verbose) on both node kinds: the stored `<oMId>` (#16295: `"0045"`, BD :2992), which the graph keeps for both (`graph/builders/operations.py:187-189`, `graph/models.py:212`, `parser/node_types.py:1060`, `:1089`). Within one file every node of one class shares it (`omid.py`); it is carried as stored, not decoded.
-- **Stored names are written whole:** the stored class name (`class-name='MCListbox (strict)'`, with its stored ` (strict)` suffix, which the nested type decides in every node), the invoke method as stored (`method='FP.Open'`, one string, `parser/node_types.py:1090`). A property row's name is stored as segments (`PropertySegment`, `models.py:1339-1359`), so it is written as names joined by `.`: `'Label'.'Text'@4`, with one code per segment in `property-code=[…]`. A Bundle By Name / Unbundle By Name element is named by its cluster path the same way (`'Support'.'Action'@4`, §3).
-- **Fixed terminals** carry NI's names: `'reference'`, `'reference out'`, `'error in (no error)'`, `'error out'` (NI's Property Node page, fetched 2026-12-01), with `@k`. On a Property Node linked to a control the two reference terminals are hidden (§3).
+- **`stored-class=`** (verbose) is written when the stored class name is not the class word of the node's reference type: `stored-class='Bool'` on `VIServerRefnum{Boolean}`, `stored-class='Tree (strict)'` on `VIServerRefnum{?(class-id=66) : String}`; nothing on #9, whose stored `'VI'` is the class word of `VIServerRefnum{VI}`. Terse never writes it, as on the front panel (§3).
+- **Stored names are written whole:** the stored class name (`stored-class='MCListbox (strict)'`, with its stored ` (strict)` suffix, which the nested type decides in every node), the invoke method as stored (`method='FP.Open'`, one string, `parser/node_types.py:1090`). A property row's name is stored as segments (`PropertySegment`, `models.py:1339-1359`), so it is written as names joined by `.`: `'Label'.'Text'@4`, with one code per segment in `property-code=[…]`. A Bundle By Name / Unbundle By Name element is named by its cluster path the same way (`'Support'.'Action'@4`, §3).
+- **Fixed terminals** carry NI's names: `'reference'`, `'reference out'`, `'error in (no error)'`, `'error out'` (NI's Property Node page, fetched 2026-12-01), with `@k` in verbose. On a Property Node linked to a control the two reference terminals are hidden (§3).
 
 ```
-verbose property-node#16295 (class-name='Bool', control=front-panel::'Abort', label="Abort", label-visible=True, object-method-id="0045") :
-          in 'reference'@0 : VIServerRefnum{Boolean} (hidden=True)
-          out 'reference out'@1 : VIServerRefnum{Boolean} (hidden=True)
+verbose property-node#16295 with (object=front-panel::'Abort', stored-class='Bool', label="Abort", label-visible=True, object-method-id="0045"):
+          in 'reference'@0 : VIServerRefnum{Boolean} with (hidden=True)
+          out 'reference out'@1 : VIServerRefnum{Boolean} with (hidden=True)
           in 'error in (no error)'@2 : Error unwired
           out 'error out'@3 : Error
-          in 'Disabled'@4 : U8 (property-code=[104013825], constant=#16859, constant-format="%.0f", constant-type=Enum{U16, 'enabled', 'disabled', 'grayed out'}) = 2 'grayed out'
-terse   property-node#16295 (class-name='Bool', control=front-panel::'Abort', label="Abort") :
-          in 'error in (no error)'@2 : Error unwired
-          out 'error out'@3 : Error
-          in 'Disabled'@4 : U8 = 2 'grayed out'
+          in 'Disabled'@4 : U8 with (property-code=[104013825], constant=#16859, constant-format="%.0f", constant-type=Enum{U16, 'enabled', 'disabled', 'grayed out'}) = 2 'grayed out'
+terse   property-node#16295 with (object=front-panel::'Abort', label="Abort"):
+          in 'error in (no error)' : Error unwired
+          out 'error out' : Error
+          in 'Disabled' : U8 = 2 'grayed out'
 
-property-node#699 (class-name='MCListbox (strict)', control=front-panel::'Available Measurements', …) :
-          in 'reference'@0 : VIServerRefnum{MCListbox : I32} (hidden=True)
-property-node#8148 (class-name='Project') :
+verbose property-node#699 with (object=front-panel::'Available Measurements', stored-class='MCListbox (strict)', …):
+          in 'reference'@0 : VIServerRefnum{MCListbox : I32} with (hidden=True)
+verbose property-node#8148 with (stored-class='Project'):
           in 'reference'@0 : VIServerRefnum{Project} = …
           out 'reference out'@1 : VIServerRefnum{Project}
           …
           out 'Path'@4 : Path
-property-node#1044 (class-name='DAQmx Timing') :
+verbose property-node#1044 with (stored-class='DAQmx Timing'):
           in 'reference'@0 : <the DAQmx task reference type, §17> = …
           …
-          out 'SampClk.Rate'@4 : DBL (class-type=<the "DAQmx Timing" reference type, §17>)
+          out 'SampClk.Rate'@4 : DBL with (class-type=<the "DAQmx Timing" reference type, §17>)
 ```
 [VI 33 #16295 (33.verbose.txt:364-369): termList order 16328 … 16346, `propItem` "Disabled" fifth, `PropItemCode 104013825`, `nodeName "Bool"`, linked `ddo uid="10449"`, label "Abort" shown (1511746): BD XML lines 2904-2995. Class: the reference terminal's `TypeID(220)` (:2911) is flat type 394 of the VI's type table (`flat_id.py`), `<TypeDesc Type="Refnum" RefType="LVObjCtl" CtlFlags="0x0008" …/>` (`EX/f93dae29/vi-0c5061b42f8eb83e/vi.xml:8302`; `reference out`, TypeID(221), the same, `:8304`); 8 is Boolean in NI's Class ID table (docs-be.ni.com/api/bundle/labview-api-ref/page/properties-and-methods/vi-server/generic/classid.html; `data/control_classes.json:10`); no nested type, so not strict. On #16295 the row's `omidTypeDesc` TypeID(225) → flat 397, a `VoidBlock` around flat 324, `CtlFlags="0x0008"` (vi.xml :7993, :8307-8309): the same type as the reference, so no `class-type=`. The two reference terminals 16328 / 16331 carry objFlags 8392704 = 0x801000: bit 0x800000 is LabVIEW's hidden-terminal bit (`labview-binary-format.md:1979`, the hidden `multiline?` terminal); the error terminals carry 4096 (shown). A hidden terminal cannot be wired, so it has no `unwired`; terse leaves it out (§3). The constant 16859 is an enum constant, representation U16 (stored value `0002`, :3529; graph kind enum, `UnitUInt16`), drawn with the `stdRing` control class (:3430), items `"enabled""disabled""grayed out"`, format `"%.0f"` (:3472).
 Node #699 (VI 7, `EX/3d6f5066/vi-4219542fee58fa99`; 7.verbose.txt:110): reference terminal objFlags 8392704 (hidden; BD XML :406), TypeID(59) → flat 108, `CtlFlags="0x002E"` (46, MCListbox) with a nested `TypeDesc TypeID="8"`, flat type 8 `NumInt32` (vi.xml :2194-2195, :2806-2809; a nested TypeID indexes the flat types, `parser/type_mapping.py:477-479`); linked: `<ddo uid="564" />` (BD XML :506), the FP `listbox` ddo 564 whose label text is "Available Measurements" (FP XML :862, :967); `nodeName "MCListbox (strict)"` (BD :504).
@@ -368,53 +368,53 @@ Node #1044 (BD XML `EX/3d6f5066/vi-6cb931c07ddb8e66/vi_BDHb.xml:9770-9836`): ref
 The cluster of this case's event data (the node's own cluster terminal; the filter node's pair `in 1` / `out 0`) is a hidden terminal (objFlags bit 0x800000, for example 0x801040 on #12194's terminal 12202, VI 33 BD XML :2128-2129), so §3's hidden-terminal rule applies: verbose writes it as a Terminal line with `(hidden=True)`, terse leaves it out. The other rows are the item terminals: Event Data Node `out`, Event Filter Node `in` (the value to replace) and `out`. Whether the filter node's pair carries the hidden bit is not verified (§17). Unlabelled fields are `@k` (`out @4 : 'AlignmntMarker'`, `33.verbose.txt:357`). The parser reads an Event Filter Node as an Event Data Node (§18).
 
 ```
-verbose event-data-node#12194 :
-          in @0 : Cluster{'Source' : 'eventsource', 'Type' : 'lveventtype', 'Time' : U32} (hidden=True)
+verbose event-data-node#12194:
+          in @0 : Cluster{'Source' : 'eventsource', 'Type' : 'lveventtype', 'Time' : U32} with (hidden=True)
           out 'Type'@1 : 'lveventtype'
-          out 'Time' : U32
-terse   event-data-node#12194 :
-          out 'Type'@1 : 'lveventtype'
+          out 'Time'@2 : U32
+terse   event-data-node#12194:
+          out 'Type' : 'lveventtype'
           out 'Time' : U32
 ```
 [VI 33 (33.verbose.txt:426-433); the cluster terminal 12202 carries the hidden bit (objFlags 0x801040, BD XML :2128-2129).]
 
 ### Border nodes (In Place Element)
 
-NI's In Place Element page lists nine border nodes (docs-be.ni.com/api/bundle/labview-api-ref/page/structures/in-place-element-structure.html, fetched 2026-12-01): Array Index / Replace Elements, Array Split / Replace Subarrays, Unbundle / Bundle Elements, Waveform Unbundle / Bundle Elements, Variant To / From Element, In Place In / Out Element, Data Value Reference Read / Write Element, Variant Attribute Get / Replace, Map Get / Replace Value. The handle name is NI's name without "border node": `border-node 'Array Index / Replace Elements'#u`. Each half is its own node (`side=read` the left half, `side=write` the right), and both name the pair object the file stores them in, `pair=#<uid>` (`dataValRefPoserInterface uid="496"` holds #511 and #522, `EX/f93dae29/vi-61aefbc9bf2c2e5c/vi_BDHb.xml:785-793`; pair classes in the samples: `arrayPoserInterface`, `clusterPoserInterface`, `dataValRefPoserInterface`, `matchPoserInterface`). Stored node classes lvkit maps to these names: `decomposeDataValRefNode`, `decomposeArrayNode` (`models.py:1094-1114`), `Class018D` (Map, `models.py:1027`), `decomposeMatchNode` (In Place In / Out Element, `parser/node_types.py:1903-1906`), `decomposeClusterNode` (Unbundle / Bundle Elements: "a cluster into its fields inside an In Place Element Structure", with `<poser uid>` linking the pair, `parser/node_types.py:1805-1809`). A border node class lvkit does not map: `border-node ?#u (stored-class='<class>', …)`. NI's page also names a Mark As Modifier option on these nodes; whether and where the file stores it is not read (§17, §18).
+NI's In Place Element page lists nine border nodes (docs-be.ni.com/api/bundle/labview-api-ref/page/structures/in-place-element-structure.html, fetched 2026-12-01): Array Index / Replace Elements, Array Split / Replace Subarrays, Unbundle / Bundle Elements, Waveform Unbundle / Bundle Elements, Variant To / From Element, In Place In / Out Element, Data Value Reference Read / Write Element, Variant Attribute Get / Replace, Map Get / Replace Value. The handle name is NI's name without "border node": `border-node 'Array Index / Replace Elements'#u`. Each half is its own node (`side=read` the left half, `side=write` the right), and both name the pair object the file stores them in, `pair=#<uid>` (`dataValRefPoserInterface uid="496"` holds #511 and #522, `EX/f93dae29/vi-61aefbc9bf2c2e5c/vi_BDHb.xml:785-793`; pair classes in the samples: `arrayPoserInterface`, `clusterPoserInterface`, `dataValRefPoserInterface`, `matchPoserInterface`). Stored node classes lvkit maps to these names: `decomposeDataValRefNode`, `decomposeArrayNode` (`models.py:1094-1114`), `Class018D` (Map, `models.py:1027`), `decomposeMatchNode` (In Place In / Out Element, `parser/node_types.py:1903-1906`), `decomposeClusterNode` (Unbundle / Bundle Elements: "a cluster into its fields inside an In Place Element Structure", with `<poser uid>` linking the pair, `parser/node_types.py:1805-1809`). A border node class lvkit does not map: `border-node ?#u with (stored-class='<class>', …)`. NI's page also names a Mark As Modifier option on these nodes; whether and where the file stores it is not read (§17, §18).
 
 ```
-border-node 'Data Value Reference Read / Write Element'#511 (side=read, pair=#496) :
+border-node 'Data Value Reference Read / Write Element'#511 with (side=read, pair=#496):
   in @0 : DataValueRefnum{Class{'PL Framework Configuration Tool.lvlib:module editor node.lvclass'}} = 'Unbundle By Name'#453::'Node Ref'@1
   out @1 : Class{'PL Framework Configuration Tool.lvlib:module editor node.lvclass'}
   out @2 : Error
 ```
 [VI 13 (13.verbose.txt:19-22). Side: `InPlaceBorderSide.READ`, `models.py:1028-1033`; pair: `dataValRefPoserInterface uid="496"` holds #511 and #522 (BD XML :785-793). Source: signal 576 joins term 490 (#453's terminal 1, the `Node Ref` field, `13.verbose.txt:16`) to the structure's outer terminal 536 (`:903-906`), which `:505-511` links to #511's input. `out 1` is a class value, not a reference.]
 
-## 7a. The `uses :` dependency manifest
+## 7a. The `uses:` dependency manifest
 
-A plain reference list of every external file this VI directly depends on, each once, in the `uses :` section after the `vi` line (§2). It is in both terse and verbose. It is omitted when the VI has no dependencies.
+A plain reference list of every external file this VI directly depends on, each once, in the `uses:` section after the `vi` line (§2). It is in both terse and verbose. It is omitted when the VI has no dependencies.
 
 ```
-<uses kind> '<identity>' [(path="<stored path>"[, <settings>])]
+<uses kind> '<identity>' [with (path="<stored path>"[, <settings>])]
 ```
 
-- **`<uses kind>`** is derived from the identity's file extension, never guessed independently: `.vi` is `subvi` (a `.vim` too), `.ctl` is `type-def`, `.lvclass` is `class`; a Global VI that a `global-variable` node refers to is `global` (also a `.vi`). The project library (`.lvlib`) that a `shared-variable` node refers to is `library`. A .NET assembly the VI calls is `assembly`: its identity is the assembly's name, version, culture and public key token as .NET spells them, and it has no `; stored` (no file: it comes from the GAC). A .NET node's terminal type is `NETRefnum{'<.NET type name>'}`. A `DNDA`/`DNVA` link record that could not be read is `assembly ?(reason="…")`. No view drops it. The closed list is `graph/netlist_models.py:1002-1007`.
+- **`<uses kind>`** is derived from the identity's file extension, never guessed independently: `.vi` is `subvi` (a `.vim` too), `.ctl` is `type-def`, `.lvclass` is `class`; a Global VI that a `global-variable` node refers to is `global` (also a `.vi`). The project library (`.lvlib`) that a `shared-variable` node refers to is `library`. A .NET assembly the VI calls is `assembly`: its identity is the assembly's name, version, culture and public key token as .NET spells them, and it has no file (it comes from the GAC). A .NET node's terminal type is `NETRefnum{'<.NET type name>'}`. A `DNDA`/`DNVA` link record that could not be read is `assembly ?(reason="…")`. No view drops it. The closed list is `graph/netlist_models.py:1002-1007`.
 - **`'<identity>'`** is the same fully qualified identity a `subvi`, `class` or `type-def` node spells at its own declaration elsewhere in the file, for example `'MeasurementServerTests.lvlib:Create Connection Cluster.vim'`. A qualified identity is one quoted name. Each `class:member` component is whitespace-stripped at the source (`metadata.py` `LinkSaveQualName` decode): the string can carry a spurious leading or trailing whitespace character from the binary (a corpus case decoded a member as `"\nToTable.vi"`) that a legitimate VI or class name never has, and left in it corrupts the `class:member` identity.
 - **`path="<stored path>"`** is the path the VI stores for the dependency, as LabVIEW stores it (`stored_path.py`): relative to the VI that records it (`./B.vi` beside it, `../shared/X.vi` one folder up), a pseudo path (`<vilib>/Utility/error.llb/Clear Errors.vi`, `<userlib>/…`, `<instrlib>/…`), or an absolute path (`/opt/X.vi`, `C:/Program Files/X.vi`). It is the same on every machine, whether or not the file is on this one, and it is the text git diffs. It is always written, found or not, and omitted only when the VI records none (a method it names through its class).
 - **`missing=True`** is set when the file was not found, and **`found="<path>"`** when it was found somewhere other than the stored path points (the VI search path), the path from the VI's folder (exclusive, `graph/netlist_models.py:1051-1054`). A `type-def` entry has `status=strict-type-def` when strict.
 - **Sorted by identity**, for byte-reproducibility.
 - **Verbose: each `subvi` entry inlines its own connector-pane interface** right under its line, one Terminal line per connector-pane terminal (inputs then outputs, the same pane order as everywhere else, §3's shape reused), indented one level, with the requirement word (§5) but no `= <source>`: this is the dependency's own signature, not a call site's wiring (a call site's bindings render under its own `subvi` node in the body, §7). A `class` or `type-def` entry never gets one (a connector pane is VI-only), and an unresolved `subvi` dependency (not reachable in the loaded graph) renders with no interface rather than a fabricated one. This is the payload verbose needs to rebuild the loaded graph's own leaf connector pane for each direct dependency from the text.
-- **A malleable VI (`.vim`) is shown as the copy each call runs.** LabVIEW saves, in the calling VI, a copy of the `.vim` adapted to each call: its controls have the types wired to the call, and each Type Specialization Structure keeps the subdiagram LabVIEW accepted for them. The entry of a `.vim` has the identity and path of the `.vim`, and (verbose) the connector pane of the copy, so two calls whose copies differ in pane or in an accepted subdiagram are two entries (same identity, one after the other); copies with one pane and the same subdiagrams are one entry. Nothing marks the entry as a copy. After the Terminal lines, verbose adds one `type-specialization#u (subdiagram=<i>)` line per Type Specialization Structure of the copy, in document order, at the interface's indent: `<i>` is the accepted subdiagram (§8.2) and `#u` the structure's handle uid. Terse shows none of these lines; the JSON form carries them as the entry's `settings` (§12).
+- **A malleable VI (`.vim`) is shown as the copy each call runs.** LabVIEW saves, in the calling VI, a copy of the `.vim` adapted to each call: its controls have the types wired to the call, and each Type Specialization Structure keeps the subdiagram LabVIEW accepted for them. The entry of a `.vim` has the identity and path of the `.vim`, and (verbose) the connector pane of the copy, so two calls whose copies differ in pane or in an accepted subdiagram are two entries (same identity, one after the other); copies with one pane and the same subdiagrams are one entry. Nothing marks the entry as a copy. After the Terminal lines, verbose adds one `type-specialization#u with (subdiagram=<i>)` line per Type Specialization Structure of the copy, in document order, at the interface's indent: `<i>` is the accepted subdiagram (§8.2) and `#u` the structure's handle uid. Terse shows none of these lines; the JSON form carries them as the entry's `settings` (§12).
 
 ```
-subvi 'MeasurementServerTests.lvlib:Create Connection Cluster.vim' (path="../Helpers/Create Connection Cluster.vim")
+subvi 'MeasurementServerTests.lvlib:Create Connection Cluster.vim' with (path="../Helpers/Create Connection Cluster.vim")
 ```
 [VI 8 (8.verbose.txt:12). Verbose adds the callee's connector-pane Terminal lines indented under the entry; the entry line itself is the same in both modes, with no closing `:` (§2).]
 
 ## 8. Structures
 
 ```
-<structure kind>#u [(<settings>)] :
+<structure kind>#u [with (<settings>)]:
   <structure Terminal lines>     every structure terminal, declared, inputs with their source
   <Shift register lines>         loops
   <Subdiagram lines>             case, event, sequence, disable structures
@@ -428,15 +428,15 @@ Kinds (closed): `case-structure` (`case-insensitive=True`), `event-structure`, `
 Structure Terminal lines (closed):
 ```
 in selector : <type> [= <source> | unwired]
-in N : I32 [(hidden=True)] [= <source> | unwired]
-in condition : Boolean [(hidden=True)]
-out i : I32 [(hidden=True)]
+in N : I32 [with (hidden=True)] [= <source> | unwired]
+in condition : Boolean [with (hidden=True)]
+out i : I32 [with (hidden=True)]
 in timeout : I32 = <source> | unwired ; default -1
 in dynamic : <type> [= <source> | unwired]
-tunnel in<k> : <outside type> [(mode=indexing, frame=<i>)] [= <source> | unwired]
-tunnel out<k> : <outside type> [(mode=indexing|concatenating, conditional=True, frame=<i>)]
-shift-register shift<k> : <type> [(depth=<n>)] [= <source> | unwired]          (§8.3)
-sequence-local local<k> : <type> (frame=<i>)
+tunnel in<k> : <outside type> [with (mode=indexing, frame=<i>)] [= <source> | unwired]
+tunnel out<k> : <outside type> [with (mode=indexing|concatenating, conditional=True, frame=<i>)]
+shift-register shift<k> : <type> [with (depth=<n>)] [= <source> | unwired]          (§8.3)
+sequence-local local<k> : <type> with (frame=<i>)
 tunnel out<k> : <type>                                                           (In Place Element)
 ```
 
@@ -459,12 +459,12 @@ Terse declares every tunnel, the same as verbose. Goal 3 decides it, not a fork:
 
 ```
 terse
-    case-structure#487 :
+    case-structure#487:
       in selector : Error = front-panel::'error in (no error)'
       tunnel in0 : VIServerRefnum{Application} = front-panel::'application reference (This Application)'
       tunnel out0 : Error
-      case no-error :
-        subvi 'Launch VI Tester.vi'#189 : 'VI Tester Project API.lvlib:Launch VI Tester.vi' :
+      case no-error:
+        subvi 'Launch VI Tester.vi'#189 : 'VI Tester Project API.lvlib:Launch VI Tester.vi':
           …
           in 'application reference' : VIServerRefnum{Application} = case-structure#487::in0
 ```
@@ -482,19 +482,19 @@ Cost of declaring every tunnel in terse, measured with `tunnel_cost.py` (upper b
 ### 8.2 Subdiagrams
 
 ```
-case <case values> [(<settings>)] :                Case Structure
-case <event>, … [(<settings>)] :                   Event Structure
-frame <i> :                                        Flat and Stacked Sequence
-subdiagram enabled | disabled :                    Diagram Disable
-subdiagram "<condition>" | default [(active=True)] :   Conditional Disable
-subdiagram <i> [(active=True)] :                   Type Specialization
+case <case values> [with (<settings>)]:                Case Structure
+case <event>, … [with (<settings>)]:                   Event Structure
+frame <i>:                                        Flat and Stacked Sequence
+subdiagram enabled | disabled:                    Diagram Disable
+subdiagram "<condition>" | default [with (active=True)]:   Conditional Disable
+subdiagram <i> [with (active=True)]:                   Type Specialization
 ```
 
 In these forms `[…]` marks an optional part; brackets are never written literally here. A frame or subdiagram index is a bare number after the word, as `pattern 4820` (a bracket would read like an array value).
 
-- **`<case values>`:** values and ranges, comma-separated, `default` last on the Default case, `default` alone when it has no values. Enum: `case 3 'Tool', default :`. String ranges `"a".."c"` (`models.py:1387-1402`). Error-cluster selector: `no-error` (with any listed codes: `no-error, 5, 7..9`) and `error`, the whole error domain, which the file stores as a range open at both ends (`parser/nodes/case.py:172-178`). Subdiagrams are written in stored order; a frame index only for sequences and Type Specialization (`models.py:1513`). `case-structure#487 … case no-error :` is the error case of VI 2 (§16).
+- **`<case values>`:** values and ranges, comma-separated, `default` last on the Default case, `default` alone when it has no values. Enum: `case 3 'Tool', default:`. String ranges `"a".."c"` (`models.py:1387-1402`). Error-cluster selector: `no-error` (with any listed codes: `no-error, 5, 7..9`) and `error`, the whole error domain, which the file stores as a range open at both ends (`parser/nodes/case.py:172-178`). Subdiagrams are written in stored order; a frame index only for sequences and Type Specialization (`models.py:1513`). `case-structure#487 … case no-error:` is the error case of VI 2 (§16).
 - **The running subdiagram:** Diagram Disable's `enabled`; Conditional Disable and Type Specialization `(active=True)` (`parser/nodes/disable.py:27-29`, `:45-50`).
-- **`<event>`** is `<event source> '<event name>'`, or `<event source> ?<code>` when lvkit has no name for the type code; an event carries its stored `regFlags` as the setting `lock-front-panel=` and, when a set bit is not decoded, as the settings item `'regFlags'=0x…` in verbose (below). One form for every event: the Timeout event is `this-application 'Timeout'`, because the file stores every Timeout event with source 4, the application (119 of 119 unique, `event_tally2.py`), and lvkit names type 0x40000001 "Timeout" (`parser/nodes/event.py:95`). The source comes from the event's stored `<source>` (§18: `parser/nodes/event.py:275-290` reads only diagramIdx, ddoUID, type, dynIndex). Tally, de-duplicated by block-diagram content (`event_tally2.py`: 856 files, 155 unique, 156 Event Structures, 895 events):
+- **`<event>`** is `<event source> '<event name>'`, or `<event source> ?(event-type=0x<8 hex digits>)` when lvkit has no name for the type code; an event carries its stored `regFlags` as the setting `lock-front-panel=` and, when a set bit is not decoded, as the settings item `'regFlags'=0x…` in verbose (below). One form for every event: the Timeout event is `this-application 'Timeout'`, because the file stores every Timeout event with source 4, the application (119 of 119 unique, `event_tally2.py`), and lvkit names type 0x40000001 "Timeout" (`parser/nodes/event.py:95`). The source comes from the event's stored `<source>` (§18: `parser/nodes/event.py:275-290` reads only diagramIdx, ddoUID, type, dynIndex). Tally, de-duplicated by block-diagram content (`event_tally2.py`: 856 files, 155 unique, 156 Event Structures, 895 events):
 
 | Stored `source` | Source | lvnet | Unique events |
 |---|---|---|---|
@@ -502,32 +502,32 @@ In these forms `[…]` marks an optional part; brackets are never written litera
 | 4 | the application | `this-application` | 121 (119 Timeout, 2 Application Instance Close) |
 | 5 | this VI | `this-vi` | 87 |
 | 1 | a registered event, row `dynIndex` | `<structure>::dynamic.'<row>'` | 211 (185 user events, 25 control, 1 VI) |
-| other | not decoded | `?<code>` | none |
+| other | not decoded | `?` | none |
 
   **The other stored fields of an event** (`regflags_tally.py` over 151 unique block diagrams, the same 895 events):
   - `eFlags` follows the source in every entry (3→4, 4→1, 5→2, 1→0 for user events and 4/2 for registered control/VI events): restored, not written.
   - `eSource` is 25 on every User Event (185 of 185: source 1, type 1000) and 0 on every other event: restored, not written.
   - `menuTag` is empty in every entry: not written; a non-empty one would be a parser gap.
-  - `regFlags` takes 0x00000000 (187: 110 Timeout, 74 User Event, 3 control), 0x00000001 (609), 0x80000001 (87), 0x80000000 (3: 2 Application Instance Close, 1 Value Change), 0x00000104 (6) and 0x80000104 (3) (the last two only on Value Change, in three VIs, for example `EX/cb7937a8/vi-e3af6ff917fbab8a/vi_BDHb.xml:1722`). No bit is fixed by the source, the type or any other stored field (bit 0x1 is clear on 110 of 115 Timeout events but set on 5, and split on User Events 74 / 111). It is a stored bit field (§2.2). Bit 0x1 is NI's Edit Events option "Lock front panel until the event case for this event completes" (NI, "Ensure That Event Structures Handle Events Whenever Events Occur", https://docs-be.ni.com/api/bundle/labview/page/ensure-that-event-structures-handle-events-whenever-events-occur.html: "By default, LabVIEW locks the front panel of a VI that generates an event"; "You cannot turn off front panel locking for filter events"): written `lock-front-panel=False` when clear, nothing when set. Bits 0x80000000, 0x100 and 0x4 are not decoded, so an event whose value has any of them set also carries `'regFlags'=0x…` with the whole value, after its settings. Examples: `0x00000001` is nothing; `0x00000000` is `(lock-front-panel=False)`; `0x80000001` is `'regFlags'=0x80000001`; `0x00000104` is `(lock-front-panel=False) 'regFlags'=0x00000104`. The meaning of the other bits is §18.
+  - `regFlags` takes 0x00000000 (187: 110 Timeout, 74 User Event, 3 control), 0x00000001 (609), 0x80000001 (87), 0x80000000 (3: 2 Application Instance Close, 1 Value Change), 0x00000104 (6) and 0x80000104 (3) (the last two only on Value Change, in three VIs, for example `EX/cb7937a8/vi-e3af6ff917fbab8a/vi_BDHb.xml:1722`). No bit is fixed by the source, the type or any other stored field (bit 0x1 is clear on 110 of 115 Timeout events but set on 5, and split on User Events 74 / 111). It is a stored bit field (§2.2). Bit 0x1 is NI's Edit Events option "Lock front panel until the event case for this event completes" (NI, "Ensure That Event Structures Handle Events Whenever Events Occur", https://docs-be.ni.com/api/bundle/labview/page/ensure-that-event-structures-handle-events-whenever-events-occur.html: "By default, LabVIEW locks the front panel of a VI that generates an event"; "You cannot turn off front panel locking for filter events"): written `lock-front-panel=False` when clear, nothing when set. Bits 0x80000000, 0x100 and 0x4 are not decoded, so an event whose value has any of them set also carries `'regFlags'=0x…` with the whole value, after its settings. Examples: `0x00000001` is nothing; `0x00000000` is `(lock-front-panel=False)`; `0x80000001` is `'regFlags'=0x80000001`; `0x00000104` is `(lock-front-panel=False, 'regFlags'=0x00000104)`. The meaning of the other bits is §18.
 - **Registered events:** a registration row is named by its name in the registration type (`graph/event_registration.py:50-66, 127-148`, a row inside a cluster of registrations `'<cluster row>.<row>'`, one quoted name), `event-structure#<u>::dynamic.'<row>'` (VI 33's #12153 has a single row, `event-structure#12153::dynamic.'Exit'`). The row's position, `@k`, is the stored `dynIndex` minus 1, counted across every row of the registration: it follows the name when the registration has another row of that name (`'Exit'@1`) and stands alone for a row with no name (`event-structure#<u>::dynamic@2`, an array row `#k`). A User Event: `<row> 'User Event'`. A registered event whose `dynIndex` is not stored is `event-structure#<u>::dynamic`.
-- **Typedef-instance controls as sources:** the label of a control inside a type definition is read from that control (`parser/nodes/event.py:326-334`; 38 of 476 unique control events are stored this way). lv_icon's frame `[16] Value Change, Value Change` (`lv_icon:1196`) is `case front-panel::'Fill Color' 'Value Change', front-panel::'Line Color' 'Value Change' :` (uids 15339 / 15303).
-- **Unknown codes** are hex, because the top bits carry meaning: 0x8… filter events such as Panel Close? 0x80000003, 0x4… notify events such as Value Change 0x40000002. Hex appears in exactly two places: an unknown event code `?0x…` and a stored field item `'<stored name>'=0x…`; no value is ever spelled in hex.
+- **Typedef-instance controls as sources:** the label of a control inside a type definition is read from that control (`parser/nodes/event.py:326-334`; 38 of 476 unique control events are stored this way). lv_icon's frame `[16] Value Change, Value Change` (`lv_icon:1196`) is `case front-panel::'Fill Color' 'Value Change', front-panel::'Line Color' 'Value Change':` (uids 15339 / 15303).
+- **Unknown codes** are hex, because the top bits carry meaning: 0x8… filter events such as Panel Close? 0x80000003, 0x4… notify events such as Value Change 0x40000002. Hex appears in exactly two places: the `event-type=0x…` item of an unknown event and a stored bit-field item `'<stored name>'=0x…`; no value is ever spelled in hex.
 - Inside a subdiagram: its items, then its Wire lines to the structure's terminals in declaration order.
 
 ```
-verbose tunnel in2 : I32 (constant=#12336, constant-format="%.0f") = 100        (in while-loop#11697's block)
+verbose tunnel in2 : I32 with (constant=#12336, constant-format="%.0f") = 100        (in while-loop#11697's block)
 terse   tunnel in2 : I32 = 100
         in timeout : I32 = while-loop#11697::in2                                (in event-structure#12153's block, both modes)
 
         in timeout : I32 unwired ; default -1                                   (event structure 200)
 
-case event-structure#12153::dynamic.'Exit' 'User Event' :                  (regFlags 0x00000001)
-case front-panel::'Abort' 'Value Change' :                                 (regFlags 0x00000001)
-case this-vi ?0x8000000A, this-vi ?0x8000000B :                            (regFlags 0x00000001 each)
-case front-panel::'Preview' 'Mouse Down' (lock-front-panel=False), … :   (regFlags 0x00000000)
+case event-structure#12153::dynamic.'Exit' 'User Event':                  (regFlags 0x00000001)
+case front-panel::'Abort' 'Value Change':                                 (regFlags 0x00000001)
+case this-vi ?(event-type=0x8000000A), this-vi ?(event-type=0x8000000B):                            (regFlags 0x00000001 each)
+case front-panel::'Preview' 'Mouse Down' with (lock-front-panel=False), …:   (regFlags 0x00000000)
 
-verbose case <event> ('regFlags'=0x80000001) :                            (form, regFlags 0x80000001)
-verbose case <event> (lock-front-panel=False, 'regFlags'=0x00000104) : (form, regFlags 0x00000104)
+verbose case <event> with ('regFlags'=0x80000001):                            (form, regFlags 0x80000001)
+verbose case <event> with (lock-front-panel=False, 'regFlags'=0x00000104):  (form, regFlags 0x00000104)
 ```
 [lv_icon frame 11 (`ni-labview-icon-editor/resource/plugins/lv_icon.vi`): its three Mouse Down events store regFlags 0, the lock bit clear; frames 0–10 store 1 (parsed `FrameEvent.lock_panel`, `reg_flags_other`).]
 [VI 33 events (33.verbose.txt:258-262, 277-280, 316, 326; lv_icon:878): `EX/f93dae29/vi-0c5061b42f8eb83e/vi_BDHb.xml:3808-3830`. Abort: diagramIdx 2, source 3, ddoUID 10449, type 0x40000002, regFlags 1. Exit: diagramIdx 1, source 1, dynIndex 1, type 1000, eSource 25, regFlags 1. lv_icon frame 4: both entries `source` 5 (This VI), types -2147483638 / -2147483637 = 0x8000000A / 0x8000000B, regFlags 1 and 1, BD XML lines 48115-48124, 48588-48596. Timeout: signal 12340 joins term 4143 to the timeout terminal 12190 (:3905-3909, :1070-1072); 4143 is the inner face of loop tunnel 4140, outer 4150 (:957-968), the loop's third input tunnel (`in2`; inputs 12212, 13298, 4150, 16740, 12448, :887-1000), fed by I32 constant #12336, `ConstValue 00000064`, format `"%.0f"`, no label (:78669-78746).]
@@ -535,7 +535,7 @@ verbose case <event> (lock-front-panel=False, 'regFlags'=0x00000104) : (form, re
 ### 8.3 Shift registers
 
 ```
-shift-register shift<k> : <type> [(depth=<n>)] [= <source> | unwired]
+shift-register shift<k> : <type> [with (depth=<n>)] [= <source> | unwired]
 ```
 
 In the loop's block. `= <source>` is the initializer; `unwired` means not initialized (`ShiftRegisterSettings.initialized`, `graph/netlist_models.py:300-304`), and the register keeps the value it held when the VI last ran. A stacked shift register (`depth=<n>`): its extra left elements are wired by Wire lines right after the declaration, `<loop>::shift<k>-init-back<j> = <source> | unwired`. Body: `<loop>::shift<k>-next = <source>`. Read `<loop>::shift<k>`, `<loop>::shift<k>-back<j>`; after the loop `<loop>::shift<k>-out`.
@@ -556,8 +556,8 @@ A control or indicator has one terminal on the block diagram. When it sits insid
 
 - **Node handle:** `'<node name>'#<uid>` for a node that calls something named (`'Array Size'#73`), `<kind>#<uid>` for every other node and structure (`property-node#13975`, `constant#993`, `local-variable#16271`, `case-structure#139`, `feedback-node#7`). The uid is the node's own block-diagram uid. Because a uid is unique in the VI, every handle is unique with no bookkeeping, a repeated copy of one subVI and two same-named VIs in different classes included, and the handle is also the node's identity in a diff (§13). The node's name is its own name, never its label; the author's label is the `label=` setting (§7).
 - **Terminal reference:** `<handle>::<terminal>`. The kind is told by form: `::` after `#uid` is a node terminal; after a structure handle a tunnel or other structure terminal (§8); after `front-panel` a control (`front-panel::'<label>'[#u]`, the section's own word). `::` is scope resolution, "the terminal within this instance", and keeps an indexed terminal off the handle's uid, so an index is never read as a decimal fraction of the uid.
-- **`@k`** is a terminal's index on its owner, written on the name the same way at the declaration and at the reference: `'Unbundle By Name'#453::'Node Ref'@1` (§3). An unnamed terminal is `@k` alone.
-- **`#<uid>` on a control or indicator label**: verbose writes it on every front-panel terminal line (a front-panel-only control's uid is `fp<digits>`), and the reader keeps it; terse writes it only when the label is not unique on the whole front panel (§3).
+- **`@k`** is a terminal's position on its owner (§3), written on a wire end only when the name cannot identify the terminal (empty or repeated), the same in terse and verbose: `'Unbundle By Name'#453::'Node Ref'@1` (§3). An unnamed terminal is `@k` alone.
+- **`#<uid>` on a control or indicator label** is its front-panel object uid (its block-diagram terminal's uid is the setting `terminal=#<uid>`, §3): verbose writes it on every front-panel terminal line (a front-panel-only control has no `terminal=`), and the reader keeps it; terse writes it only when the label is not unique on the whole front panel (§3).
 - **A component's identity is spelled once, at the declaration:** a subVI's fully qualified `'Class.lvclass:Name.vi'`, a primitive's LabVIEW name. A reference names the handle, never the component.
 
 ## 10. Constants, types and values
@@ -565,21 +565,21 @@ A control or indicator has one terminal on the block diagram. When it sits insid
 ### 10.1 Constant
 
 ```
-constant#u : <type> [(<settings>)] = <value>
+constant#u : <type> [with (<settings>)] = <value>
 ```
 
 Settings: `format="…"` and the label settings. A constant is written inline (`= <value>` on the Terminal line it feeds) in both modes when it has one wire and no shown label; otherwise it has a Constant line, read `constant#u::value`. An inline constant's uid, hidden label, format and (when different from the terminal's) type are verbose settings on that Terminal or Wire line: `(constant=#1246, constant-label="millisecond multiple")` (§3, §4). So terse and verbose spell the line the same way and verbose only adds settings (§11).
 
 ```
-verbose constant#16725 : Boolean (label="return elements?", label-visible=True) = True
-terse   constant#16725 : Boolean (label="return elements?") = True
+verbose constant#16725 : Boolean with (label="return elements?", label-visible=True) = True
+terse   constant#16725 : Boolean with (label="return elements?") = True
 
-verbose in 'millisecond multiple' : U32 (constant=#1246, constant-label="millisecond multiple", constant-format="%.0f") = 100
+verbose in 'millisecond multiple'@1 : U32 with (constant=#1246, constant-label="millisecond multiple", constant-format="%.0f") = 100
 terse   in 'millisecond multiple' : U32 = 100
 ```
 [VI 33 (33.verbose.txt:289) and VI 15 (15.verbose.txt:150). #16725's label is shown, objFlags 0x171142; #1217's input is fed by term 1246, a `bDConstDCO` whose label "millisecond multiple" is hidden (objFlags 1511754 = 0x17114A): BD XML lines 2950-2972 of VI 15 (`EX/fc48baef/vi-cfb95de895e19b71`); its stored `<format>"%.0f"</format>` at :3001. `constant-format=` is written whenever the file stores a format; checked on #1246, #16859 and #12336, not yet on #356 and #16616 (§17).]
 
-### 10.2 Types and the `types :` entries (closed list, with the parts of each)
+### 10.2 Types and the `types:` entries (closed list, with the parts of each)
 
 - Numbers: `I8` … `U64`, `SGL`, `DBL`, `EXT`, `CSG`, `CDB`, `CXT` (`models.py:1532-1546`); `FixedPoint{signed|unsigned, word-length=<bits>, integer-word-length=<bits>}`, NI's "Encoding", "Word length" and "Integer word length" (docs-be.ni.com/bundle/labview/page/configuring-fixed-point-numbers.html): `FixedPoint{signed, word-length=32, integer-word-length=16}`.
 - `Boolean`, `String`, `Path`, `Variant`, `Picture`, `Void`, `Error`, `LabVIEWObject`, `TimeStamp`; `SubString`, the string a primitive such as Search/Split String returns that points into another string, and `SubArray{<element type>[, dimensions=<n>]}`, the array view of Reverse 1D Array, Rotate and Split, written exactly as `Array{…}` is.
@@ -587,12 +587,12 @@ terse   in 'millisecond multiple' : U32 = 100
 - `Array{<element type>[, dimensions=<n>][, dimension-sizes=[…]][, element-default=<value>]}`: `dimensions=` written when more than 1, `dimensions=?` when the file stores none (`models.py:407`); `dimension-sizes=` written only when a dimension has a fixed length (`LVType.dimension_sizes`), one item per dimension in dimension order, a length or `variable` (NI's "dimension size", Initialize Array): `Array{DBL, dimensions=2}`, `Array{I32, dimension-sizes=[2]}` (Array Size's output on a 2-D array, Merge Diff Images.vi), `Array{DBL, dimensions=2, dimension-sizes=[1024, variable]}`. `element-default=` is written on an array of clusters in a control file when the cluster a new element holds (the array control's template) differs from the cluster's own default; its value is that cluster, written as a cluster value (§10.3): `Array{TypeDef{'Message Element Metadata.ctl'}, element-default=Cluster('Protobuf Index'=1, 'MessageElementType'=4 'StringValue')}`. Without it a new element holds the cluster's default.
 - `Cluster{'<field>' : <type>, …}`; an unlabelled field `@k : <type>` (`models.py:805`). An anonymous cluster inline lists its fields' types the same way, so a named type reachable only through an anonymous cluster's field is recoverable from the text; an error cluster stays the opaque `Error`.
 - `Enum{<representation>, '<item>', …}`; `Ring{<representation>, '<item>'=<n>, …}`: the representation is the first part (`U8`, `U16`, `U32`, …), both modes. A ring's items belong to the control or constant, not the wire (`graph/construction.py:148-156`): a ring control or constant has the `Ring{…}` type, a wire from it the plain number type. With no items loaded: `Enum{<representation>, ?}`, or `Enum{?}` when the representation is not stored either. A ring item shown disabled is named in `disabled-items=['<item>', …]`, the last part of the braces: `Ring{U16, 'DC'=0, 'AC'=1, disabled-items=['AC']}`; an enum has none.
-- A reference control that names a resource (VISA resource name, IVI logical name, DAQmx task, user-defined tag) carries its tag in `tag=Tag(kind=<kind>[, variant-index=<n>][, dll-name='<name>'][, dll-path="<path>"][, session-class=Session(…)])`, the last part of the reference type's braces: `Refnum{'UsrDefndTag' : 'Tag', tag=Tag(kind=daqmx-task-name, variant-index=2)}`, `IVIRefnum{'Tag', tag=Tag(kind=ivi-logical-name, variant-index=2, session-class=Session(type-class='niDCPower', display-filter=69635))}`. `kind` is the stored tag kind in NI's pylabview words, lowercase with dashes (`visa-resource-name`, `daqmx-channel`, …), `code=<n>` for a number that names none; a part the file does not store is not written. `Session(…)` writes the session annotation's attributes the same way: `type-class`, `class-string`, `sub-type-class`, `device` (names), `display-filter`, `is-rt-context`, `project-filter` (numbers), `other=['<name>'="<text>", …]`.
+- A reference control that names a resource (VISA resource name, IVI logical name, DAQmx task, user-defined tag) carries its tag in `tag=Tag(kind=<kind>[, variant-index=<n>][, dll-name='<name>'][, dll-path="<path>"][, session-class=Session(…)])`, the last part of the reference type's braces: `Refnum{'UsrDefndTag' : 'Tag', tag=Tag(kind=daqmx-task-name, variant-index=2)}`, `IVIRefnum{'Tag', tag=Tag(kind=ivi-logical-name, variant-index=2, session-class=Session(type-class='niDCPower', display-filter=69635))}`. `kind` is the stored tag kind in NI's pylabview words, lowercase with dashes (`visa-resource-name`, `daqmx-channel`, …), `kind=?(tag-kind=<n>)` for a number that names none (`Tag(kind=?(tag-kind=7))`); a part the file does not store is not written. `Session(…)` writes the session annotation's attributes the same way: `type-class`, `class-string`, `sub-type-class`, `device` (names), `display-filter`, `is-rt-context`, `project-filter` (numbers), `other=['<name>'="<text>", …]`.
 - `Set{<type>}`, `Map{key : <type>, value : <type>}` (NI's "key" and "value", Insert Into Map; ` : ` binds a type): `Map{key : String, value : I32}`; an unknown member type is `?`.
-- File-backed named types: `TypeDef{'<identity>'}`, `Class{'<identity>'}`: the full identity, one spelling everywhere; every class a type names gets a `uses :` entry. A LabVIEW class value is `Class{…}` (`parser/td_pool.py:423-425`, `RefType="UDClassInst"`): a class value, not a reference.
-- A typedef instance whose definition differs from its `types :` entry is written `TypeDef{'<identity>' : <definition>}`, the definition spelled as `type '<identity>' : <definition>` spells it; only a `constant-type=` value does so. In Add Remove Test.vi (DCAF-DAQModule) the constant on `input cluster` holds a `Line.ctl` instance whose `Parameters.ctl` has `'in terminal configuration (V)' : I32` where the `types :` entry of `Parameters.ctl` has a `Ring{I32, …}`, so the setting reads `constant-type=TypeDef{'DAQmx Module Configuration.lvclass:Line.ctl' : Cluster{…, 'Parameters' : TypeDef{'DAQmx Module Configuration.lvclass:Parameters.ctl' : Cluster{…}}, …}}`.
-- Named types with no file: the name alone in a type position, defined in `types :` (`'eventsource'`, `33.verbose.txt:2899`).
-- An error cluster: `Error`. An error cluster that is a typedef instance is `TypeDef{'…'}` in both modes, whose `types :` entry reads `type '…' : Error` (`models.py:809-811`): the same spelling in both modes; terse lists that `types :` entry because its lines use the name.
+- File-backed named types: `TypeDef{'<identity>'}`, `Class{'<identity>'}`: the full identity, one spelling everywhere; every class a type names gets a `uses:` entry. A LabVIEW class value is `Class{…}` (`parser/td_pool.py:423-425`, `RefType="UDClassInst"`): a class value, not a reference.
+- A typedef instance whose definition differs from its `types:` entry is written `TypeDef{'<identity>' : <definition>}`, the definition spelled as `type '<identity>' : <definition>` spells it; only a `constant-type=` value does so. In Add Remove Test.vi (DCAF-DAQModule) the constant on `input cluster` holds a `Line.ctl` instance whose `Parameters.ctl` has `'in terminal configuration (V)' : I32` where the `types:` entry of `Parameters.ctl` has a `Ring{I32, …}`, so the setting reads `constant-type=TypeDef{'DAQmx Module Configuration.lvclass:Line.ctl' : Cluster{…, 'Parameters' : TypeDef{'DAQmx Module Configuration.lvclass:Parameters.ctl' : Cluster{…}}, …}}`.
+- Named types with no file: the name alone in a type position, defined in `types:` (`'eventsource'`, `33.verbose.txt:2899`).
+- An error cluster: `Error`. An error cluster that is a typedef instance is `TypeDef{'…'}` in both modes, whose `types:` entry reads `type '…' : Error` (`models.py:809-811`): the same spelling in both modes; terse lists that `types:` entry because its lines use the name.
 - An anonymous cluster used more than once: `type 'Cluster 1' : …`, a generated name quoted like every named type.
 - A type lvkit could not read: `?(reason="…")` (`models.py:431-433`): the reason is all the text says of it, so a round trip compares such a type by its reason.
 - References (`refnum_kinds.py:51-76`), with what each part is:
@@ -600,21 +600,21 @@ terse   in 'millisecond multiple' : U32 = 100
 | Type word | Parts |
 |---|---|
 | `OccurrenceRefnum`, `MenuRefnum`, `DataSocketRefnum`, `ByteStreamFileRefnum`, `TCPNetworkConnectionRefnum`, `UDPNetworkConnectionRefnum`, `IrDANetworkConnectionRefnum`, `BluetoothNetworkConnectionRefnum`, `AutomationRefnum`, `EventCallbackRefnum`, `IMAQSessionRefnum`, `TDMSFileRefnum`, `VISAResourceNameRefnum` | none |
-| `VIServerRefnum` | the reference's VI Server class (every VI Server reference, `RefType="LVObjCtl"`, 3,404 of 3,404 nodes; NI's phrase "VI Server refnums", `data/vilib/application-control.json:507`; maintainer 2026-12-02: "Project is the same level as VI and Application" — NI's VI Server Class Hierarchy has seven roots, Application, Generic, Project, ProjectItem, Scene, Variable, VI, https://docs-be.ni.com/api/bundle/labview-api-ref/page/properties-and-methods/vi-server/class-hierarchy.html). The class word, in this order: (1) 1 Application, 2 VI (`parser/type_mapping.py:33-36`); numbers 3–56 NI's Class ID table name as the table spells it (`data/control_classes.json`); (2) any other number, its row in one fixed table lvkit ships (§18): the class name in NI's hierarchy that the stored node class names of that number equal exactly in the corpus (`exact_classes.py`: 0x49 Project, 71 of 71 rows; 0x4A ProjectItem, 0x50 Library, 0x4018 CaseStructure, …). The table is keyed by the number alone, so a front-panel reference control, a constant and a Property Node of one number read the same class word, whether or not that object stores a class name; 0x41 is `SubPanel` on every reference, including the 2 rows whose node stores `'SubPnl'` (kept as `class-name='SubPnl'`, §7); (3) a number not in the table is `?0x<8 hex digits>` (§2.2 `?<code>`), never an abbreviation expanded by guess (0x42 "Tree" stays `?0x00000042`). Then, when strict (a nested data type is stored), ` : ` and that data type, the `name : type` pattern of cluster fields: `VIServerRefnum{Application}`, `VIServerRefnum{VI}`, `VIServerRefnum{Project}`, `VIServerRefnum{Boolean}`, `VIServerRefnum{MCListbox : I32}`; a strict VI reference holds a connector pane (`models.py:399-401`), whose form is open (§17). One word, because a word per class would collide: the VISAResourceName control class and the VISA refnum would both be `VISAResourceNameRefnum`. A class word keeps NI's spelling, so `VIServerRefnum{VIRefNum}` (a reference to a VI refnum control; no corpus node) differs from `VIServerRefnum{VI}`. |
+| `VIServerRefnum` | the reference's VI Server class (every VI Server reference, `RefType="LVObjCtl"`, 3,404 of 3,404 nodes; NI's phrase "VI Server refnums", `data/vilib/application-control.json:507`; maintainer 2026-12-02: "Project is the same level as VI and Application" — NI's VI Server Class Hierarchy has seven roots, Application, Generic, Project, ProjectItem, Scene, Variable, VI, https://docs-be.ni.com/api/bundle/labview-api-ref/page/properties-and-methods/vi-server/class-hierarchy.html). The class word, in this order: (1) 1 Application, 2 VI (`parser/type_mapping.py:33-36`); numbers 3–56 NI's Class ID table name as the table spells it (`data/control_classes.json`); (2) any other number, its row in one fixed table lvkit ships (§18): the class name in NI's hierarchy that the stored node class names of that number equal exactly in the corpus (`exact_classes.py`: 0x49 Project, 71 of 71 rows; 0x4A ProjectItem, 0x50 Library, 0x4018 CaseStructure, …). The table is keyed by the number alone, so a front-panel reference control, a constant and a Property Node of one number read the same class word, whether or not that object stores a class name; 0x41 is `SubPanel` on every reference, including the 2 rows whose node stores `'SubPnl'` (kept as `stored-class='SubPnl'`, §7); (3) a number not in the table is `?(class-id=<decimal>)` (§2.2), never an abbreviation expanded by guess (0x42 "Tree" stays `?(class-id=66)`): `VIServerRefnum{?(class-id=66) : String}`. Then, when strict (a nested data type is stored), ` : ` and that data type, the `name : type` pattern of cluster fields: `VIServerRefnum{Application}`, `VIServerRefnum{VI}`, `VIServerRefnum{Project}`, `VIServerRefnum{Boolean}`, `VIServerRefnum{MCListbox : I32}`; a strict VI reference holds a connector pane (`models.py:399-401`), whose form is open (§17). One word, because a word per class would collide: the VISAResourceName control class and the VISA refnum would both be `VISAResourceNameRefnum`. A class word keeps NI's spelling, so `VIServerRefnum{VIRefNum}` (a reference to a VI refnum control; no corpus node) differs from `VIServerRefnum{VI}`. |
 | `DataLogFileRefnum`, `QueueRefnum`, `NotifierRefnum`, `DataValueRefnum` | one type |
 | `IVIRefnum` | one type (`IVIRefnum{'Tag'}`, a named type, `8.verbose.txt:76`) |
 | `NETRefnum` | the .NET class, a name. NI calls it ".NET Refnum"; a type word starts with a capital letter (§2), so the leading `.` is dropped rather than giving the form an exception |
 | `UserEventRefnum` | `'<event name>' : <type>` |
-| `EventRegistrationRefnum` | rows `<row> <event> : <type>`, row a name path or `@k` (§8.2), event a name or `?<code>` |
+| `EventRegistrationRefnum` | rows `<row> <event> : <type>`, row a name path or `@k` (§8.2), event a name or `?(event-type=0x<8 hex digits>)` |
 | `Refnum` | none for a reference of no particular kind (stored `Generic`, `refnum_kinds.py:79`); the stored kind, a name, for a kind lvkit cannot name, `Refnum{'UsrDefndTag'}` (`refnum_kinds.py:89-103`; that form drops the other stored fields of such a kind, §17) |
 
-**`types :` entries**
+**`types:` entries**
 
 ```
 type '<identity or name>' : <definition>
 ```
 
-A named type's full structure is written once, in `types :`, so a terminal line stays readable and every named type can be rebuilt from the text. Verbose lists every named type reachable anywhere in the VI (the boundary, every node's terminals, `uses :` dependency interfaces), sorted by identity; terse lists the named types its lines use. Footnotes are flat: one entry per identity, a named sub-type by name (never re-inlined, so a self-referential type cannot recurse forever), an anonymous composite expanded fully, a scalar as its own word. A type with no field list loaded, or an enum or ring with no member list loaded (an unresolved reference), is the honest `Cluster{?}` / `Enum{?}`, never a guess.
+A named type's full structure is written once, in `types:`, so a terminal line stays readable and every named type can be rebuilt from the text. Verbose lists every named type reachable anywhere in the VI (the boundary, every node's terminals, `uses:` dependency interfaces), sorted by identity; terse lists the named types its lines use. Footnotes are flat: one entry per identity, a named sub-type by name (never re-inlined, so a self-referential type cannot recurse forever), an anonymous composite expanded fully, a scalar as its own word. A type with no field list loaded, or an enum or ring with no member list loaded (an unresolved reference), is the honest `Cluster{?}` / `Enum{?}`, never a guess.
 
 ```
 type 'SupportClass_Action.ctl' : Enum{U16, 'Default', 'Move Selection', 'Glyph Library', 'Tool'}
@@ -641,8 +641,8 @@ type 'NI Session Management V1 Client.lvlib:Session Reservation.lvclass:Connecti
 - Not decoded: `?(reason="…")`, including an array whose values are not kept (`ValuesNotKept`, `models.py:61-82`).
 
 ```
-verbose in 'Support'.'Action'@4 : TypeDef{'SupportClass_Action.ctl'} (constant=#356, constant-label="Action") = 3 'Tool'
-terse   in 'Support'.'Action'@4 : TypeDef{'SupportClass_Action.ctl'} = 3 'Tool'
+verbose in 'Support'.'Action'@4 : TypeDef{'SupportClass_Action.ctl'} with (constant=#356, constant-label="Action") = 3 'Tool'
+terse   in 'Support'.'Action' : TypeDef{'SupportClass_Action.ctl'} = 3 'Tool'
 ```
 [VI 11 (11.verbose.txt:157). `node_terms.py` on #396: Bundle By Name, terminal 4 `field_path='Support.Action'`, fed by constant #356; the element sits in the cluster field `Support`, so its name is the path `'Support'.'Action'` (§3). #356's label "Action" is hidden (objFlags 1507662 = 0x17014E, `EX/671ffc3f/vi-c06bd86ef214c2ac/vi_BDHb.xml:1922-1946`). Its handle is `function 'Bundle By Name'#396` (element terminals are inputs).]
 
@@ -654,14 +654,14 @@ Only **lvnet and JSON** have the two modes and are lossless targets. `text` is h
 
 ### 11.1 What verbose adds
 
-The `language=` / `text-encoding=` settings, `pattern`, `uses :` connector-pane lines and `type-specialization` lines, `label-visible=` and hidden labels, hidden terminals' lines (§3; a hidden loop `N`, `condition` or `i` too), control and wire descriptions, `primitive-id=`, `property-code=`, `method-code=`, `object-method-id=`, `class-type=`, every stored-field item `'<field>'=0x…`, the `constant…=` settings, `front-panel-uid=` / `block-diagram-uid=`, `class=` where terse leaves it out (§3), every `stored-class=` (front-panel controls, border nodes), and the full `types :` (terse lists the named types its lines use). Both modes carry everything else, `class-name=` included (§7).
+The `language=` / `text-encoding=` settings, `pattern`, `uses:` connector-pane lines and `type-specialization` lines, `label-visible=` and hidden labels, hidden terminals' lines (§3; a hidden loop `N`, `condition` or `i` too), control and wire descriptions, `primitive-id=`, `property-code=`, `method-code=`, `object-method-id=`, `class-type=`, every stored-field item `'<field>'=0x…`, the `constant…=` settings, `terminal=`, `class=` where terse leaves it out (§3), every `stored-class=` (front-panel controls, border nodes, Property and Invoke Nodes), and the full `types:` (terse lists the named types its lines use). Both modes carry everything else.
 
 The parser reads both modes by one rule and never needs to know which one it reads: it rebuilds what the text writes, and a setting the text does not write takes the value of §11.4's "Not written when" column. Terse leaves out the facts listed above, so a model rebuilt from terse lacks them (a hidden label, a control's stored class); verbose leaves nothing out, so only verbose rebuilds the whole graph, and the checks of §18 run on verbose text.
 
 ### 11.2 Descriptions and labels
 
 `description "<text>"` lines.
-- **VI description:** the first line inside `vi '…' :`, both modes. A multi-line one is stored as `<Chunk>` children (VI 28 `vi.xml:323-330`) and is a parser gap (§18: `parser/metadata.py:227-229` reads it as whitespace).
+- **VI description:** the first line inside `vi '…':`, both modes. A multi-line one is stored as `<Chunk>` children (VI 28 `vi.xml:323-330`) and is a parser gap (§18: `parser/metadata.py:227-229` reads it as whitespace).
 - **Control description:** verbose, indented under the front-panel Terminal line, which is unchanged (§2). Stored (`vi_FPHb.xml` `<description>`, VI 29 `:585-591`); a parser gap (§18: `parser/fp_starting_properties.py:68-73` reads only the tip strip). Control descriptions are mostly NI's error-cluster text, about 300 characters on nearly every VI, which is why they are verbose only.
 - **Wire description:** verbose, §4 (stored on a `signal`, VI 33 BD `:84679`; read by `parser/wire_description.py`, carried on `NetRef.description`, written and read by `graph/lvnet_wire_description.py`).
 - **Never** the "node description" lvkit copies onto a call from its catalogue or the callee (`graph/construction.py:969-985`, `:1446-1449`): it is not stored in this VI.
@@ -679,15 +679,15 @@ So "lossless" has a stated boundary: everything else on the graph is carried, an
 | structure / frame background colour, free label colour, constant shown as icon | `graph/models.py:322`, `models.py:1417`, `graph/models.py:512-515`, `:531-536` | appearance |
 | free label attachment | `graph/models.py:531-536` | until its link to a node is decoded |
 | enum item descriptions, a type's description and descriptor label | `models.py:780`, `:430-438` | with VI properties |
-| a type's position in the VI's type table | `LVType.type_id`, `models.py:415-418` | where the file keeps the type descriptor; it ties a typedef instance to its file (`graph/type_records.py:139-140`), which lvnet names by its identity, `TypeDef{'<identity>'}`, and its `uses :` entry (§7a, §10.2) |
-| a node terminal's own uid | the terminal `id` in the graph | a node terminal is identified by its node's uid and its index (`@k`, or the previous line's index plus one, §3); the check in §18 compares terminals by (node uid, index). A front-panel terminal's uids are carried (§3) |
+| a type's position in the VI's type table | `LVType.type_id`, `models.py:415-418` | where the file keeps the type descriptor; it ties a typedef instance to its file (`graph/type_records.py:139-140`), which lvnet names by its identity, `TypeDef{'<identity>'}`, and its `uses:` entry (§7a, §10.2) |
+| a node terminal's own uid | the terminal `id` in the graph | a node terminal is identified by its node's uid and its index (`@k`, §3); the check in §18 compares terminals by (node uid, index). A front-panel terminal's uids are carried (§3) |
 | layout: bounds, positions, sizes, wire routes | `graph/models.py` bounds fields, render layout | appearance |
 | an unwired `Void` terminal of a subVI call | the call's terminal list | the callee's connector pane holds it (`graph/lvnet_drives.py:54-58`); when the callee is missing, lvkit has no type for it either |
 | `eFlags`, `eSource` of an event | the event's stored fields | restored: fixed by the source and the event type in every unique event (§8.2) |
 
 ### 11.4 Keywords and settings (closed lists)
 
-Section words: `vi`, `control-file`, `uses`, `front-panel`, `block-diagram`, `types`, `type`, `pattern`, `pane`, `description`. `uses :` kinds (`graph/netlist_models.py:1002-1007`): `subvi` (a `.vim` too), `type-def`, `class`, `global`, `library`, `assembly`. Line words: `in`, `out`, `tunnel`, `shift-register`, `sequence-local`, `case`, `frame`, `subdiagram`, `unwired`, `default`, `default-behavior`, `stored`, `note`, `no-error`, `error`, `enabled`, `disabled`, `this-vi`, `this-application`, `required`, `optional`, `dynamic-dispatch`; node and structure kinds (§7, §8). `timeout` is a terminal id only (§8); the Timeout event is `this-application 'Timeout'` (§8.2).
+Section words: `vi`, `control-file`, `uses`, `front-panel`, `block-diagram`, `types`, `type`, `pattern`, `pane`, `description`. `uses:` kinds (`graph/netlist_models.py:1002-1007`): `subvi` (a `.vim` too), `type-def`, `class`, `global`, `library`, `assembly`. Line words: `in`, `out`, `with`, `tunnel`, `shift-register`, `sequence-local`, `case`, `frame`, `subdiagram`, `unwired`, `default`, `default-behavior`, `note`, `no-error`, `error`, `enabled`, `disabled`, `this-vi`, `this-application`, `required`, `optional`, `dynamic-dispatch`; node and structure kinds (§7, §8). `timeout` is a terminal id only (§8); the Timeout event is `this-application 'Timeout'` (§8.2).
 
 | Setting | Value | Not written when |
 |---|---|---|
@@ -704,11 +704,11 @@ Section words: `vi`, `control-file`, `uses`, `front-panel`, `block-diagram`, `ty
 | `delay`, `depth`, `parallel-instances`, `subdiagram`, `primitive-id`, `method-code`, `frame`, `language` | number or `?` | — |
 | `property-code` | `[<number>, …]` | — |
 | `class`, `element-class` | a class word (§2) | in terse: §3 |
-| `polymorphic`, `stored-class`, `element-stored-class`, `class-name`, `method` | name | `stored-class`, `element-stored-class` in terse (never written) |
+| `polymorphic`, `stored-class`, `element-stored-class`, `method` | name | `stored-class`, `element-stored-class` in terse (never written) |
 | `label`, `caption`, `text`, `configuration`, `format`, `found`, `path`, `reason`, `library`, `object-method-id`, `text-encoding`, `constant-label`, `constant-format` | string | — |
-| `control` | `front-panel::'<label>'[#u]` | — |
+| `object` | `front-panel::'<label>'[#u]`, `this-vi`, `this-application`, `'<VI identity>'`, `'<global VI>'::front-panel::'<label>'[#u]`, `'<library>'::'<variable>'`, `?` | — |
 | `initializer-on` | a loop handle | — |
-| `constant`, `pair`, `front-panel-uid`, `block-diagram-uid` | `#<uid>` | — |
+| `constant`, `pair`, `terminal` | `#<uid>` | — |
 | `constant-type`, `class-type` | a type | not written when equal to the terminal's type (`constant-type`) or the reference's type (`class-type`) |
 
 A setting's value is one of these kinds; brackets inside it nest (§2.2).
@@ -722,8 +722,8 @@ The same model, serialized. Top level: `vi`, `connector_pane.terminals[]` (`name
 Verbose (`-v`/`verbose=True`) adds, on top of everything terse carries, the JSON counterparts of lvnet's own verbose-only elements, **never present, not even as an empty value, in non-verbose output**:
 
 - `connector_pane.terminals[]` gain `wiring_rule` (the three states plus unknown, in place of the always-present terse `required: bool` collapse).
-- A top-level `dependencies[]`, the `uses :` manifest: one entry per directly referenced file, `{kind, qualified, path}` (`kind` is the `uses :` kind, §7a); a resolved `subvi` entry also carries `interface[]`, its own connector pane, ordered inputs then outputs, each `{name, type, direction, lv_type?}` (omitted entirely, never `[]`, for a `class`/`type-def` dependency or an unresolved `subvi`); the entry of a malleable VI's saved copy that has Type Specialization Structures also carries `settings`: `[{"subdiagram": N, "uid": "<uid>"}, ...]`, the `subdiagram=` setting and `#u` of each `type-specialization` line (§7a).
-- Every terminal that carries a structured type (`connector_pane.terminals[]`, boundary `inputs[]`/`outputs[]`, a dependency's own `interface[]`, and each body instance's wired `inputs[]`/`outputs[]`) gains an `lv_type` object alongside its existing flattened `type` string: a direct recursive mirror of the `LVType` dataclass itself (`kind`, `underlying_type`, `ref_type`, `classname`, `values` (enum/ring members keyed by name with explicit ordinals), `fields` (cluster fields with their own nested `type`), `element_type`, `dimensions`, `typedef_path`, `typedef_name`, `description`, `measure_flavor`). Unlike lvnet's `types :` section (one entry per named type, referenced by name to stay line-length-sane in text), the JSON form nests each type's full structure inline at every occurrence: JSON has no line-length pressure forcing a by-name indirection, so repetition costs nothing and every terminal is self-contained. `lv_type` is omitted (never `null`) when the underlying type did not resolve.
+- A top-level `dependencies[]`, the `uses:` manifest: one entry per directly referenced file, `{kind, qualified, path}` (`kind` is the `uses:` kind, §7a); a resolved `subvi` entry also carries `interface[]`, its own connector pane, ordered inputs then outputs, each `{name, type, direction, lv_type?}` (omitted entirely, never `[]`, for a `class`/`type-def` dependency or an unresolved `subvi`); the entry of a malleable VI's saved copy that has Type Specialization Structures also carries `settings`: `[{"subdiagram": N, "uid": "<uid>"}, ...]`, the `subdiagram=` setting and `#u` of each `type-specialization` line (§7a).
+- Every terminal that carries a structured type (`connector_pane.terminals[]`, boundary `inputs[]`/`outputs[]`, a dependency's own `interface[]`, and each body instance's wired `inputs[]`/`outputs[]`) gains an `lv_type` object alongside its existing flattened `type` string: a direct recursive mirror of the `LVType` dataclass itself (`kind`, `underlying_type`, `ref_type`, `classname`, `values` (enum/ring members keyed by name with explicit ordinals), `fields` (cluster fields with their own nested `type`), `element_type`, `dimensions`, `typedef_path`, `typedef_name`, `description`, `measure_flavor`). Unlike lvnet's `types:` section (one entry per named type, referenced by name to stay line-length-sane in text), the JSON form nests each type's full structure inline at every occurrence: JSON has no line-length pressure forcing a by-name indirection, so repetition costs nothing and every terminal is self-contained. `lv_type` is omitted (never `null`) when the underlying type did not resolve.
 
 ## 13. Diff
 
@@ -735,7 +735,7 @@ One lossless text form; density lives in the viewer.
 
 - **Folding:** the text is block-structured by indentation, so the viewer collapses a `subvi`, a subdiagram, a whole `case-structure` or `for-loop` for free.
 - **Optional compact one-liner:** a viewer toggle, not a different text form: one line per node, wired terminals inline, unwired defaults hidden until expanded.
-- **Column alignment** is a viewer choice, because padding means nothing (§2.2). A viewer aligning a terminal block's name and type columns should cap the width, so one long type (a 300-member named enum rendered anonymously, or just one long name) does not stretch every sibling line's column out to match it. Naming a type once in `types :` (§10.2) usually avoids the long case entirely.
+- **Column alignment** is a viewer choice, because padding means nothing (§2.2). A viewer aligning a terminal block's name and type columns should cap the width, so one long type (a 300-member named enum rendered anonymously, or just one long name) does not stretch every sibling line's column out to match it. Naming a type once in `types:` (§10.2) usually avoids the long case entirely.
 
 Density never costs data.
 
@@ -753,36 +753,36 @@ The two examples to build against are real renders of corpus VIs, each line chec
 
 Verbose:
 ```
-vi 'Empty 1D Array (Boolean)__ogtk.vi' (language=0) :
+vi 'Empty 1D Array (Boolean)__ogtk.vi' with (language=0):
   description "Returns TRUE if Array is empty (any dimension has length equal zero). Otherwise, this function returns FALSE."
-  front-panel :
+  front-panel:
     pattern 4820
-    in 'Array'@2 : Array{Boolean} required (class=Array, element-class=Boolean, front-panel-uid=#12, block-diagram-uid=#66)
-    out 'Empty Array?'@7 : Boolean (class=Boolean, front-panel-uid=#8, block-diagram-uid=#56)
-    free-label#42 (text="Empty Array.vi\n\nReturns TRUE if Array is empty (any dimension has length equal zero). Otherwise, this function returns FALSE.\n\nPlease visit http://www.OpenG.org …")
-  block-diagram :
-    function 'Array Size'#73 (primitive-id=1809) :
-      out 'size(s)' : I32
-      in 'array' : Array{Boolean} = front-panel::'Array'
-    function 'Equal To 0?'#59 (primitive-id=1113) :
-      out 'x = 0?' : Boolean
-      in 'x' : I32 = 'Array Size'#73::'size(s)'
+    in 'Array'#12@2 : Array{Boolean} required with (class=Array, element-class=Boolean, terminal=#66)
+    out 'Empty Array?'#8@7 : Boolean with (class=Boolean, terminal=#56)
+    free-label#42 with (text="Empty Array.vi\n\nReturns TRUE if Array is empty (any dimension has length equal zero). Otherwise, this function returns FALSE.\n\nPlease visit http://www.OpenG.org …")
+  block-diagram:
+    function 'Array Size'#73 with (primitive-id=1809):
+      out 'size(s)'@0 : I32
+      in 'array'@1 : Array{Boolean} = front-panel::'Array'
+    function 'Equal To 0?'#59 with (primitive-id=1113):
+      out 'x = 0?'@0 : Boolean
+      in 'x'@1 : I32 = 'Array Size'#73::'size(s)'
     front-panel::'Empty Array?' = 'Equal To 0?'#59::'x = 0?'
 ```
 
-Terse is the same without `(language=0)`, `pattern 4820`, and the `class=`, `element-class=`, `…-uid=` and `primitive-id=` settings (a line left with no settings has no parentheses):
+Terse is the same without `with (language=0)`, `pattern 4820`, the `#u` on the front-panel labels (neither label repeats), and the `class=`, `element-class=`, `terminal=` and `primitive-id=` settings, and the `@k` of every node terminal line whose name is unique on the node (a line left with no settings has no `with`):
 ```
-vi 'Empty 1D Array (Boolean)__ogtk.vi' :
+vi 'Empty 1D Array (Boolean)__ogtk.vi':
   description "Returns TRUE if Array is empty (any dimension has length equal zero). Otherwise, this function returns FALSE."
-  front-panel :
+  front-panel:
     in 'Array'@2 : Array{Boolean} required
     out 'Empty Array?'@7 : Boolean
-    free-label#42 (text="Empty Array.vi\n\nReturns TRUE if Array is empty (any dimension has length equal zero). Otherwise, this function returns FALSE.\n\nPlease visit http://www.OpenG.org …")
-  block-diagram :
-    function 'Array Size'#73 :
+    free-label#42 with (text="Empty Array.vi\n\nReturns TRUE if Array is empty (any dimension has length equal zero). Otherwise, this function returns FALSE.\n\nPlease visit http://www.OpenG.org …")
+  block-diagram:
+    function 'Array Size'#73:
       out 'size(s)' : I32
       in 'array' : Array{Boolean} = front-panel::'Array'
-    function 'Equal To 0?'#59 :
+    function 'Equal To 0?'#59:
       out 'x = 0?' : Boolean
       in 'x' : I32 = 'Array Size'#73::'size(s)'
     front-panel::'Empty Array?' = 'Equal To 0?'#59::'x = 0?'
@@ -795,34 +795,34 @@ The free label is in both modes; the `…` here only shortens the page: the line
 
 Verbose:
 ```
-case-structure#487 :
+case-structure#487:
   in selector : Error = front-panel::'error in (no error)'
   tunnel in0 : VIServerRefnum{Application} = front-panel::'application reference (This Application)'
   tunnel out0 : Error
-  case no-error :
-    subvi 'Launch VI Tester.vi'#189 : 'VI Tester Project API.lvlib:Launch VI Tester.vi' (label="Launch VI Tester.vi", label-visible=False) :
-      out 'error out' : Error
+  case no-error:
+    subvi 'Launch VI Tester.vi'#189 : 'VI Tester Project API.lvlib:Launch VI Tester.vi' with (label="Launch VI Tester.vi", label-visible=False):
+      out 'error out'@0 : Error
       out 'Opened UI?'@2 : Boolean
-      out 'VI Tester Ref' : VIServerRefnum{VI}
+      out 'VI Tester Ref'@3 : VIServerRefnum{VI}
       in 'error in (no error)'@8 : Error = case-structure#487::selector
       in 'application reference'@11 : VIServerRefnum{Application} = case-structure#487::in0
-    case-structure#470 (label="UI Opened?", label-visible=True) :
+    case-structure#470 with (label="UI Opened?", label-visible=True):
       in selector : Boolean = 'Launch VI Tester.vi'#189::'Opened UI?'
       tunnel in0 : Error = 'Launch VI Tester.vi'#189::'error out'
       tunnel out0 : Error
       tunnel in1 : VIServerRefnum{VI} = 'Launch VI Tester.vi'#189::'VI Tester Ref'
-      case False :
-        free-label#473 (text="UI Already open or error")
+      case False:
+        free-label#473 with (text="UI Already open or error")
         case-structure#470::out0 = case-structure#470::in0
-      case True :
+      case True:
         case-structure#470::out0 = case-structure#470::in0
     case-structure#487::out0 = case-structure#470::out0
-  case error :
+  case error:
     case-structure#487::out0 = case-structure#487::selector
 front-panel::'error out' = case-structure#487::out0
 ```
 
-Terse is the same, except `subvi 'Launch VI Tester.vi'#189 : '…'` has no label settings (its label is hidden) and the inner structure's line is `case-structure#470 (label="UI Opened?") :`.
+Terse is the same, except `subvi 'Launch VI Tester.vi'#189 : '…'` has no label settings (its label is hidden) and has no `@k` (names unique on the node), and the inner structure's line is `case-structure#470 with (label="UI Opened?"):`.
 
 [#470: selector ← #189 `Opened UI?`; terminal 1 ← `error out` (→ `in0`), terminal 2 output (→ `out0`), terminal 3 ← `VI Tester Ref` (→ `in1`): `tunnel_sources.py` on 470. #487: selector ← `error in (no error)`, terminal 1 ← `application reference (This Application)`: same script. #189's inputs 8 and 11 are fed from #487's inner terminals (same script); its outputs are terminals 0, 2 and 3 (terminal 2's wire, signal 758, ends at #470's terminal 690, the selector); its other slots are unwired `Void` (not written, §3), so `@2`, `@8` and `@11` follow a slot with no line (`EX/f93dae29/vi-49e8e9455f57863c/vi_BDHb.xml:297-420`, `:491`). Labels: #189 hidden (objFlags 0x26154B), #470 shown (0x171142), #487 none: BD XML. Free label #473 "UI Already open or error" sits in diagram 674, the first subdiagram (False) of #470 (`EX/cb7937a8/vi-49e8e9455f57863c/vi_BDHb.xml:150-163`, objFlags 0x170002, shown).]
 
@@ -840,10 +840,16 @@ Terse is the same, except `subvi 'Launch VI Tester.vi'#189 : '…'` has no label
 - A property row's read / write direction from its `propItem` objFlags 1 (§7, #1044): inferred from two rows, not tallied.
 - The 5 rows reading a LabVIEW class through a Data Value Reference (`refvsrow.py`): no example traced in §7.
 - **Open: the type form of a DAQmx reference** (`RefType="UsrDefndTag"`, with `TypeName="NIDAQ"`, `Ident="Task"` / `"DAQmx Timing"` / …, `FirstClient`, a nested type or variant). §7's #1044 shows its two places as `<…, §17>`; the form needs NI's names for these references and a tally of the stored fields across the 23 DAQmx rows before it is proposed.
-- **Open: the form of a strict VI reference's connector pane** (`VIServerRefnum{VI : …}`, the `pane` slots of `models.py:399-401`: each slot's index, direction, type and name). It is proposed with the `uses :` interface lines (§7a), which state the same connector pane.
+- **Open: the form of a strict VI reference's connector pane** (`VIServerRefnum{VI : …}`, the `pane` slots of `models.py:399-401`: each slot's index, direction, type and name). It is proposed with the `uses:` interface lines (§7a), which state the same connector pane.
 - **Open: the setting words for a function's options stored in its object flags** (§18): Search and Replace String's regular-expression mode, Write to Text File's end-of-line conversion, In Range and Coerce's limits; the words come from NI's page for each function, and the full list from a tally of which functions' flags lvkit reads.
 - **Open: a Parallel For Loop's `P` terminal** (the instance count, which can be wired): lvkit keeps a static count only (`graph/models.py:351-352`); whether the corpus wires `P` is not tallied.
 - Not designed: VI properties, health and class-context lines (§11.3); a `+`/`-`/`~` gutter for lvnet text (§13); which remarks lvkit writes as `; note "…"` (§6; the candidates are an output nothing reads and a control nothing reads) and their text; constructs lvkit does not model yet (`timed-loop`, Call By Reference, MathScript); collapsing a tunnel whose subdiagrams are all identical to one plain wire versus showing it per subdiagram.
+
+- **Open: JSON values JSON cannot hold exactly** (NaN, Inf, EXT digits, integers past 2^53, Path, TimeStamp, an enum item, Not a Refnum). The rest are JSON's own types (`true`, `0`, `"abc"`, arrays, objects; maintainer 2026-12-03: "why would we use \"True\" for a bool instead of how a bool is stored in json?").
+- **Open: the JSON form (§12).** Decision E5 (keys and values in lvnet's words, each port's terminal index, the same losslessness check) and the maintainer's 2026-12-04 "plain structured data … lvnet words for keys": no lvnet text inside a JSON string (`'Launch VI Tester.vi'#189`, `case-structure#487.out0`); `lv_type` today uses internal names (`underlying_type`, `NumInt32`, `type_id`).
+- **Open: a reference input's default written as text:** `in 'application reference' : VIServerRefnum{…} unwired ; default (application of the calling VI)`.
+- **Open: wording.** The spec's word "handle" (§9 and 34 other places) is replaced by what the line shows: the kind, the name, the uid.
+- **Implementation does not match §2.3 / §8.3:** a shift register writes two settings groups and `depth=1` (today's output `shift-register shift0 : Picture (depth=1) (constant=#811, constant-label="new picture") = Picture()`).
 
 ## 18. Implementation work
 
@@ -866,7 +872,7 @@ The implementation writes and reads the language above, and closes these gaps in
 - Array dimension sizes are skipped (`parser/td_pool.py:327`); `dimensions=ndims or 1` turns a stored 0 into 1 (`:336`); empty multi-dimensional array shapes.
 - Repeated terminal names collapse in the netlist model (`netlist_build.py:231-254`).
 - In Place Element: the outside wire into a border node is lost (`13.verbose.txt:19-20`), and so is the pairing of its two halves.
-- VI Server reference classes: only Application and VI are read from `CtlFlags` (`parser/type_mapping.py:31-36`, `labview-binary-format.md:2015`); every other number is read as no class. The implementation reads all of them, by the rule of §10.2: 1 and 2 are Application and VI; 3–56 are NI's Class ID table spelling (`data/control_classes.json:4-58`); any other number by one fixed table lvkit ships, keyed by the number, each row the NI hierarchy class name that the stored node class names of that number equal exactly, with its corpus count (generated by `lvnet-evidence/exact_classes.py`; the table's rows and their evidence go into `labview-binary-format.md`'s `CtlFlags` section); a number not in the table is `?0x…`. NI's class hierarchy page names classes above 56 (Project, ProjectItem, Library, SubPanel, …) but gives no numbers.
+- VI Server reference classes: only Application and VI are read from `CtlFlags` (`parser/type_mapping.py:31-36`, `labview-binary-format.md:2015`); every other number is read as no class. The implementation reads all of them, by the rule of §10.2: 1 and 2 are Application and VI; 3–56 are NI's Class ID table spelling (`data/control_classes.json:4-58`); any other number by one fixed table lvkit ships, keyed by the number, each row the NI hierarchy class name that the stored node class names of that number equal exactly, with its corpus count (generated by `lvnet-evidence/exact_classes.py`; the table's rows and their evidence go into `labview-binary-format.md`'s `CtlFlags` section); a number not in the table is `?(class-id=<n>)`. NI's class hierarchy page names classes above 56 (Project, ProjectItem, Library, SubPanel, …) but gives no numbers.
 - The JSON form (§12) is not yet lossless or in lvnet's words, and nothing reads it back:
   - a node terminal's index is not in its ports (VI 2's `Launch VI Tester.vi` #189 wires terminals 0, 2, 3, 8 and 11 of 12; its JSON `inputs[]` / `outputs[]` carry names only);
   - it has no place for hidden terminals, descriptions, `label-visible`, an inline constant's `constant=` settings or `regFlags`;
