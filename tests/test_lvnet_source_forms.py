@@ -48,14 +48,14 @@ def test_an_unnamed_control_is_read_under_the_name_of_its_row(tmp_path: Path) ->
         "terminal=#5010) ; default ?\n"
     )
     assert row in views.lvnet
-    assert "      in 'x' : I32 = front-panel::'input'" in views.lvnet
+    assert "      in 'x'@1 : I32 = front-panel::'input'" in views.lvnet
     _round_trips(views)
 
 
 def test_a_source_the_diagram_does_not_have_is_spelled_by_uid(tmp_path: Path) -> None:
     xml = root_diagram([increment(10)], [], [wire(901, 999, 13)])
     views = load(tmp_path, xml)
-    assert views.diagram.splitlines()[2] == "      in 'x' : I32 = 999::'999'"
+    assert views.diagram.splitlines()[2] == "      in 'x'@1 : I32 = 999::'999'"
     _round_trips(views)
 
 
@@ -80,11 +80,11 @@ def test_a_wire_from_a_control_with_a_shared_label_names_its_terminal(
     views = _two_controls_with_one_label(tmp_path)
     assert views.diagram == (
         "    function 'Increment'#10 with (primitive-id=1057):\n"
-        "      out 'x+1' : I32\n"
-        "      in 'x' : I32 = front-panel::'x'#20\n"
+        "      out 'x+1'@0 : I32\n"
+        "      in 'x'@1 : I32 = front-panel::'x'#20\n"
         "    function 'Increment'#20 with (primitive-id=1057):\n"
-        "      out 'x+1' : I32\n"
-        "      in 'x' : I32 = front-panel::'x'#30"
+        "      out 'x+1'@0 : I32\n"
+        "      in 'x'@1 : I32 = front-panel::'x'#30"
     )
     _round_trips(views)
     rebuilt = reconstruct_module(parse_lvnet(views.lvnet))

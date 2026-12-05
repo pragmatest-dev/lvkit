@@ -89,7 +89,7 @@ def test_an_event_filter_node_is_its_own_kind_with_its_cluster_hidden(
     ]
     assert views.terse.splitlines()[30:33] == [
         "          event-filter-node#153:",
-        "            in 'Discard?'@2 : Boolean = False",
+        "            in 'Discard?' : Boolean = False",
         "          front-panel::'Closed' = True",
     ]
     _assert_round_trips(views, "Events.vi")
@@ -168,8 +168,8 @@ def test_a_border_node_of_an_unmapped_class_is_named_by_a_question_mark(
         "    in-place-element#100:\n"
         "      tunnel out0 : I32\n"
         "      border-node ?#150 with (side=?, pair=#119, stored-class='prim'):\n"
-        "        out 'x+1' : I32\n"
-        "        in 'x' : I32 with (constant=#161) = 3\n"
+        "        out 'x+1'@0 : I32\n"
+        "        in 'x'@1 : I32 with (constant=#161) = 3\n"
         "    front-panel::'y' = in-place-element#100::out0"
     )
     assert views.terse.split("  block-diagram:\n")[1] == (
@@ -308,7 +308,15 @@ def test_an_express_vi_call_writes_the_values_its_copy_saves(
         "      in 'Reset' : Boolean unwired\n"
         "      out 'Time has Elapsed' : Boolean"
     )
-    assert views.diagram == call
+    verbose_call = (
+        "    express-vi 'subElapsed.vi'#108 "
+        "with (configuration=Cluster('Time Target (s)'=5, 'Auto Reset'=True)):\n"
+        "      in 'Time Target (s)'@0 : I32 unwired ; default 5\n"
+        "      in 'Auto Reset'@1 : Boolean unwired ; default True\n"
+        "      in 'Reset'@2 : Boolean unwired\n"
+        "      out 'Time has Elapsed'@3 : Boolean"
+    )
+    assert views.diagram == verbose_call
     assert views.terse.split("  uses:\n")[1] == f"{_USES}\n  block-diagram:\n{call}"
     _assert_round_trips(views, "Caller.vi")
 

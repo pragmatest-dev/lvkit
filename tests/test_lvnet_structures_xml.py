@@ -33,8 +33,8 @@ def _round_trips(views: Views) -> None:
 
 _INCREMENT = (
     "    function 'Increment'#810 with (primitive-id=1057):\n"
-    "      out 'x+1' : I32\n"
-    "      in 'x' : I32 = {net}"
+    "      out 'x+1'@0 : I32\n"
+    "      in 'x'@1 : I32 = {net}"
 )
 
 
@@ -71,7 +71,7 @@ def test_an_unwired_selector_changes_nothing_else(tmp_path: Path) -> None:
 def test_an_input_tunnel_a_frame_reads_has_no_line_of_its_own(tmp_path: Path) -> None:
     views = load(tmp_path, cases.case_xml(read_input=True))
     assert "      tunnel in0 : I32 with (constant=#701) = 7\n" in views.diagram
-    assert "      in 'x' : I32 = case-structure#600::in0\n" in views.diagram
+    assert "      in 'x'@1 : I32 = case-structure#600::in0\n" in views.diagram
     _round_trips(views)
 
 
@@ -191,8 +191,8 @@ def test_a_stacked_sequence_counts_every_input_tunnel_read_or_not(
         "      tunnel out0 : I32\n"
         "      frame 0:\n"
         "        function 'Increment'#820 with (primitive-id=1057):\n"
-        "          out 'x+1' : I32\n"
-        "          in 'x' : I32 = stacked-sequence#2000::in0\n"
+        "          out 'x+1'@0 : I32\n"
+        "          in 'x'@1 : I32 = stacked-sequence#2000::in0\n"
         "      frame 1:\n"
         "        stacked-sequence#2000::out0 with (constant=#2030) = 3\n"
         + _INCREMENT.format(net="stacked-sequence#2000::out0")
@@ -231,8 +231,8 @@ def test_an_event_structure_has_a_timeout_and_one_dynamic_net(tmp_path: Path) ->
         "        event-structure#4000::dynamic with (constant=#4052) = 9\n"
         + _INCREMENT.format(net="event-structure#4000::out0")
         + "\n    function 'Increment'#820 with (primitive-id=1057):\n"
-        "      out 'x+1' : I32\n"
-        "      in 'x' : I32 = event-structure#4000::dynamic"
+        "      out 'x+1'@0 : I32\n"
+        "      in 'x'@1 : I32 = event-structure#4000::dynamic"
     )
     terminals = views.json["body"][0]["terminals"]
     assert [t["net"] for t in terminals] == [
@@ -438,8 +438,8 @@ def test_a_value_handed_from_one_flat_sequence_frame_to_the_next_is_one_net(
         "        flat-sequence#1000::out0 with (constant=#1030) = 3\n"
         "      frame 1:\n"
         "        function 'Increment'#820 with (primitive-id=1057):\n"
-        "          out 'x+1' : I32\n"
-        "          in 'x' : I32 = flat-sequence#1000::in0"
+        "          out 'x+1'@0 : I32\n"
+        "          in 'x'@1 : I32 = flat-sequence#1000::in0"
     )
     _round_trips(read)
     (tmp_path / "unread").mkdir()

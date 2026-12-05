@@ -5,16 +5,10 @@ structure's, whose ``<terminal>`` is its bare terminal id (``in0``, ``selector``
 
 ``<terminal>`` is ``'<name>'``, ``@k`` or ``'<name>'@k``; a Bundle / Unbundle By
 Name element inside a nested cluster is named by its path, ``'Support'.'Action'@4``.
-``@k``, the terminal's index on its node, is written when the name is empty or
-repeats among the node's terminals in its direction, on every element and every
-Property / Invoke Node row, and after a gap in the lines written (an unwired ``Void``
-slot has no line; a hidden terminal's line is verbose-only, ``(hidden=True)``). A
-line without ``@k`` has the index of the previous line written plus one, and the
-first line index 0, so every index is recoverable from either mode.
-
-The writer (``plan_terminals``, ``terminal_token``, ``terminal_line_text``) and the
-reader (``lvnet_terminal_line_read``) share ``needs_index``: what the writer needs
-``@k`` for, the reader reads back as that terminal's facts.
+``@k``, the terminal's index on its node, is written on every line in verbose text;
+in terse text only when the name is empty or repeats among the node's terminals in
+its direction. A terminal read from terse text without ``@k`` has no index, and the
+node keeps its terminals in the order the lines were written.
 """
 
 from __future__ import annotations
@@ -27,20 +21,11 @@ from .lvnet_drives import is_dead_slot
 from .lvnet_settings import lvnet_settings_group
 from .netlist_models import (
     NetlistInstance,
-    NetlistInstanceKind,
+    NetlistOutput,
+    NetlistTerminalBinding,
     TerminalSettings,
     TypeText,
 )
-
-_ROW_KINDS = frozenset(
-    {NetlistInstanceKind.PROPERTY_NODE, NetlistInstanceKind.INVOKE_NODE}
-)
-
-
-def is_row_kind(kind: NetlistInstanceKind) -> bool:
-    """Whether every terminal of the node is a Property / Invoke row, which always
-    carries ``@k``."""
-    return kind in _ROW_KINDS
 
 
 def terminal_names(name: str | None, path: tuple[str, ...]) -> tuple[str, ...]:
@@ -51,27 +36,14 @@ def terminal_names(name: str | None, path: tuple[str, ...]) -> tuple[str, ...]:
     return () if name is None else (name,)
 
 
-def needs_index(
-    *,
-    names: tuple[str, ...],
-    repeated: bool,
-    gap: bool,
-    element: bool,
-    row: bool,
-) -> bool:
-    """Whether a terminal's token carries ``@k``: the name is empty or repeats in
-    its direction, a gap precedes it, or it is an element or a Property / Invoke
-    row."""
-    return not names or repeated or gap or element or row
-
-
 def terminal_token(
-    name: str | None, path: tuple[str, ...], index: int, at_index: bool
+    name: str | None, path: tuple[str, ...], index: int | None, at_index: bool
 ) -> str:
     """``'name'``, ``@k`` or ``'name'@k``; ``'a'.'b'@k`` for a nested element."""
     names = terminal_names(name, path)
     text = ".".join(quote_name(segment) for segment in names)
-    if at_index or not names:
+    if (at_index and index is not None) or not names:
+        assert index is not None, "a terminal with neither a name nor an index"
         text += f"@{index}"
     return text
 
@@ -81,59 +53,81 @@ class PlannedTerminal:
     """One written terminal of a node: where it sits and how its token reads."""
 
     direction: str  # "in" | "out"
-    index: int
+    index: int | None
     name: str | None
     path: tuple[str, ...]
     at_index: bool
     hidden: bool = False
+    line_order: int | None = None
+    # The input binding or the output port the line declares.
+    binding: NetlistTerminalBinding | None = None
+    output: NetlistOutput | None = None
 
     @property
     def token(self) -> str:
         return terminal_token(self.name, self.path, self.index, self.at_index)
 
 
+@dataclass(frozen=True)
+class _Fact:
+    index: int | None
+    direction: str
+    name: str | None
+    path: tuple[str, ...]
+    hidden: bool
+    line_order: int | None = None
+    binding: NetlistTerminalBinding | None = None
+    output: NetlistOutput | None = None
+
+
 def plan_terminals(
     instance: NetlistInstance, *, verbose: bool = True
 ) -> list[PlannedTerminal]:
-    """The terminals ``instance`` writes, in index order across both directions: an
-    unwired ``Void`` slot (``is_dead_slot``) has no line, and an unwired hidden
-    terminal has its line in verbose text only. The index a line follows is the one
-    of the previous line written, hidden or not, so a verbose line after a hidden one
-    carries ``@k`` only for the reasons any line does."""
-    row = is_row_kind(instance.kind)
-    # (index, direction, name, path, element, hidden)
-    facts: list[tuple[int, str, str | None, tuple[str, ...], bool, bool]] = []
+    """The terminals ``instance`` writes: an unwired ``Void`` slot (``is_dead_slot``)
+    has no line, and an unwired hidden terminal has its line in verbose text only.
+    In index order across both directions when every terminal has an index, else in
+    the order the lines were read in (``line_order``). Verbose text writes ``@k``
+    on every line; terse text only where the name is empty or repeats in its
+    direction."""
+    facts: list[_Fact] = []
     for b in instance.inputs:
         if is_dead_slot(b.type, b.net is not None):
             continue
         if b.hidden and b.net is None and not verbose:
             continue
-        assert b.index is not None
-        facts.append((b.index, "in", b.name, b.path, b.element, b.hidden))
+        facts.append(
+            _Fact(b.index, "in", b.name, b.path, b.hidden, b.line_order, binding=b)
+        )
     for o in instance.outputs:
         if is_dead_slot(o.type, o.read):
             continue
         if o.hidden and not o.read and not verbose:
             continue
         n = o.net
-        assert n.index is not None
-        facts.append((n.index, "out", n.name, n.path, n.element, o.hidden))
-    facts.sort(key=lambda f: f[0])
-    counts = Counter((f[1], terminal_names(f[2], f[3])) for f in facts)
-    planned: list[PlannedTerminal] = []
-    previous = -1
-    for index, direction, name, path, element, hidden in facts:
-        names = terminal_names(name, path)
-        at_index = needs_index(
-            names=names,
-            repeated=counts[(direction, names)] > 1,
-            gap=index != previous + 1,
-            element=element,
-            row=row,
+        facts.append(
+            _Fact(n.index, "out", n.name, n.path, o.hidden, o.line_order, output=o)
         )
-        planned.append(PlannedTerminal(direction, index, name, path, at_index, hidden))
-        previous = index
-    return planned
+    if all(f.index is not None for f in facts):
+        facts.sort(key=lambda f: f.index or 0)
+    elif all(f.line_order is not None for f in facts):
+        facts.sort(key=lambda f: f.line_order or 0)
+    counts = Counter((f.direction, terminal_names(f.name, f.path)) for f in facts)
+    return [
+        PlannedTerminal(
+            f.direction,
+            f.index,
+            f.name,
+            f.path,
+            at_index=verbose
+            or not terminal_names(f.name, f.path)
+            or counts[(f.direction, terminal_names(f.name, f.path))] > 1,
+            hidden=f.hidden,
+            line_order=f.line_order,
+            binding=f.binding,
+            output=f.output,
+        )
+        for f in facts
+    ]
 
 
 @dataclass(frozen=True)

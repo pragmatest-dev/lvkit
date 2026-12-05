@@ -28,6 +28,7 @@ from .netlist_models import (
     NetlistInstance,
     NetlistModule,
     NetlistOutput,
+    NetlistPropertyAccess,
     NetlistTerminalBinding,
     NodeTerminal,
     TunnelType,
@@ -104,6 +105,17 @@ FIELD_RULES: dict[_Key, FieldRule] = {
         [(LVType, "type_id")],
     ),
     # --- derived ---
+    **_rules(
+        _DV,
+        "§3",
+        "the position of a terminal's line in the text it was read from, which "
+        "orders a node's lines when terse text writes no `@k`",
+        [
+            (NetlistOutput, "line_order"),
+            (NetlistPropertyAccess, "line_order"),
+            (NetlistTerminalBinding, "line_order"),
+        ],
+    ),
     **_rules(
         _DV,
         "§2",

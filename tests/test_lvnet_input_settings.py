@@ -84,7 +84,7 @@ def _round_trip(module: NetlistModule) -> None:
 def test_an_inverted_input_is_the_setting_inverted() -> None:
     module = _module(_binding(NodeTerminal("5", "a", 0), inverted=True))
     text = render_lvnet(module, display_name="T.vi")
-    assert "in 'x'@1 : Boolean with (inverted=True) = 'Source'#5::'a'" in text
+    assert "in 'x' : Boolean with (inverted=True) = 'Source'#5::'a'" in text
     assert "; inverted" not in text
     _round_trip(module)
 
@@ -100,20 +100,20 @@ def test_an_inverted_input_wired_to_a_constant_has_one_group() -> None:
         " = True"
     ) in verbose
     terse = render_lvnet(module, display_name="T.vi")
-    assert "in 'x'@1 : Boolean with (inverted=True) = True" in terse
+    assert "in 'x' : Boolean with (inverted=True) = True" in terse
     _round_trip(module)
 
 
 def test_a_required_input_left_unwired_says_so() -> None:
     module = _module(_binding(None, required=True))
     text = render_lvnet(module, display_name="T.vi")
-    assert "in 'x'@1 : Boolean required unwired" in text
+    assert "in 'x' : Boolean required unwired" in text
     _round_trip(module)
 
 
 def test_an_optional_input_left_unwired_is_just_unwired() -> None:
     module = _module(_binding(None))
     text = render_lvnet(module, display_name="T.vi")
-    assert "in 'x'@1 : Boolean unwired" in text
+    assert "in 'x' : Boolean unwired" in text
     assert "required" not in text
     _round_trip(module)

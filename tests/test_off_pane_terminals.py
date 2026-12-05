@@ -91,8 +91,9 @@ def test_unwired_pane_lvnet_has_no_pane_slot_rows(vi: Path) -> None:
     assert all(t.index is None for t in module.connector_pane.terminals)
     for verbose in (False, True):
         text = render_lvnet(module, display_name=vi.name, verbose=verbose)
-        assert "@0" not in text
-        assert " @" not in text.split("block-diagram:")[0]
+        front_panel = text.split("block-diagram:")[0]
+        assert "@0" not in front_panel
+        assert " @" not in front_panel
     payload = netlist_to_dict(module)
     assert all(t["index"] is None for t in payload["connector_pane"]["terminals"])
 

@@ -123,14 +123,18 @@ def _chain(
 
 def test_a_function_is_its_name_and_uid_and_a_wire_names_the_same_handle() -> None:
     module = _chain("Array Size", NetlistInstanceKind.FUNCTION)
-    expected = [
+    assert _body(module, verbose=True) == [
+        "    function 'Array Size'#10:",
+        "      out 'v'@0 : I32",
+        "    function 'Reader'#20:",
+        "      in 'a'@0 : I32 = 'Array Size'#10::'v'",
+    ]
+    assert _body(module, verbose=False) == [
         "    function 'Array Size'#10:",
         "      out 'v' : I32",
         "    function 'Reader'#20:",
         "      in 'a' : I32 = 'Array Size'#10::'v'",
     ]
-    assert _body(module, verbose=True) == expected
-    assert _body(module, verbose=False) == expected
     _round_trip(module)
 
 
@@ -166,8 +170,8 @@ def test_two_calls_of_one_name_have_two_handles() -> None:
     module = _module(first, second, reader)
     assert _body(module)[4:] == [
         "    function 'Reader'#20:",
-        "      in 'a' : I32 = 'Add'#10::'s'",
-        "      in 'b' : I32 = 'Add'#11::'s'",
+        "      in 'a'@0 : I32 = 'Add'#10::'s'",
+        "      in 'b'@1 : I32 = 'Add'#11::'s'",
     ]
     _round_trip(module)
 
@@ -192,7 +196,7 @@ def test_a_name_holding_the_lines_own_separators_is_one_quoted_name(
         body = _body(module)
         keyword = "function" if kind is NetlistInstanceKind.FUNCTION else "subvi"
         assert body[0] == f"    {keyword} {handle}:"
-        assert body[3] == f"      in 'a' : I32 = {handle}::'v'"
+        assert body[3] == f"      in 'a'@0 : I32 = {handle}::'v'"
         _round_trip(module)
 
 
@@ -213,7 +217,7 @@ def test_a_function_reads_back_among_a_property_nodes() -> None:
         "    property-node#10 with (stored-class='Bool'):",
         "      out 'v'@0 : I32",
         "    function 'Reader'#20:",
-        "      in 'a' : I32 = property-node#10::'v'@0",
+        "      in 'a'@0 : I32 = property-node#10::'v'",
     ]
     text = _text(module)
     rebuilt = reconstruct_module(parse_lvnet(text))

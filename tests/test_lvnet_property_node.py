@@ -156,8 +156,8 @@ def test_terse_text_leaves_out_hidden_terminals_and_stored_facts() -> None:
     assert _lines(_module(_property_node()), verbose=False) == [
         "    property-node#16295 with ("
         "object=front-panel::'Abort', label=\"Abort\"):",
-        "      in 'Label'.'Text'@4 : U8 with (property-code=[11, 12]) unwired ; default ?",  # noqa: E501
-        "      out 'SampClk.Rate'@5 : U8 "
+        "      in 'Label'.'Text' : U8 with (property-code=[11, 12]) unwired ; default ?",  # noqa: E501
+        "      out 'SampClk.Rate' : U8 "
         "with (property-code=[4932], class-type=VIServerRefnum{?})",
     ]
 

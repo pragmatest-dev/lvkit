@@ -18,8 +18,8 @@ EXPECTED: dict[str, dict[str, str]] = {
     out 'error out'#109@3 : Error with (class=Digital, terminal=#110)
   block-diagram:
     function 'Bundle By Name'#112:
-      out 'output cluster' : Error
-      in 'input cluster' : Error with (constant=#122) = Error()
+      out 'output cluster'@0 : Error
+      in 'input cluster'@1 : Error with (constant=#122) = Error()
       in 'status'@2 : Boolean = front-panel::'status'
       in 'code'@3 : I32 = front-panel::'code'
       in 'source'@4 : String = front-panel::'source'
@@ -34,9 +34,9 @@ EXPECTED: dict[str, dict[str, str]] = {
     function 'Bundle By Name'#112:
       out 'output cluster' : Error
       in 'input cluster' : Error = Error()
-      in 'status'@2 : Boolean = front-panel::'status'
-      in 'code'@3 : I32 = front-panel::'code'
-      in 'source'@4 : String = front-panel::'source'
+      in 'status' : Boolean = front-panel::'status'
+      in 'code' : I32 = front-panel::'code'
+      in 'source' : String = front-panel::'source'
     front-panel::'error out' = 'Bundle By Name'#112::'output cluster'""",
         "describe": r"""# Err.vi
 
@@ -70,11 +70,11 @@ Bundle By Name""",
     out 'error out'#109@3 : Error with (class=Digital, terminal=#110)
   block-diagram:
     function 'Close File'#120 with (primitive-id=8052):
-      out 'error out' : Error
+      out 'error out'@0 : Error
       out 'path'@3 : Path
-      in 'error in' : Error = front-panel::'error in'
+      in 'error in'@4 : Error = front-panel::'error in'
       in 'refnum'@7 : ByteStreamFileRefnum = front-panel::'file'
-    front-panel::'path' = 'Close File'#120::'path'@3
+    front-panel::'path' = 'Close File'#120::'path'
     front-panel::'error out' = 'Close File'#120::'error out'""",
         "terse": r"""vi 'Err.vi':
   front-panel:
@@ -85,10 +85,10 @@ Bundle By Name""",
   block-diagram:
     function 'Close File'#120:
       out 'error out' : Error
-      out 'path'@3 : Path
+      out 'path' : Path
       in 'error in' : Error = front-panel::'error in'
-      in 'refnum'@7 : ByteStreamFileRefnum = front-panel::'file'
-    front-panel::'path' = 'Close File'#120::'path'@3
+      in 'refnum' : ByteStreamFileRefnum = front-panel::'file'
+    front-panel::'path' = 'Close File'#120::'path'
     front-panel::'error out' = 'Close File'#120::'error out'""",
         "describe": r"""# Err.vi
 
@@ -119,12 +119,12 @@ Close File [prim 8052]""",
     out 'error out'#109@3 : Error with (class=Digital, terminal=#110)
   block-diagram:
     function 'Get File Size'#122 with (primitive-id=8063):
-      out 'error out' : Error
+      out 'error out'@0 : Error
       out 'size (in bytes)'@2 : I64
-      out 'refnum out' : ByteStreamFileRefnum
-      in 'error in' : Error = front-panel::'error in'
+      out 'refnum out'@3 : ByteStreamFileRefnum
+      in 'error in'@4 : Error = front-panel::'error in'
       in 'file'@7 : ByteStreamFileRefnum = front-panel::'file'
-    front-panel::'size' = 'Get File Size'#122::'size (in bytes)'@2
+    front-panel::'size' = 'Get File Size'#122::'size (in bytes)'
     front-panel::'error out' = 'Get File Size'#122::'error out'""",
         "terse": r"""vi 'Err.vi':
   front-panel:
@@ -135,11 +135,11 @@ Close File [prim 8052]""",
   block-diagram:
     function 'Get File Size'#122:
       out 'error out' : Error
-      out 'size (in bytes)'@2 : I64
+      out 'size (in bytes)' : I64
       out 'refnum out' : ByteStreamFileRefnum
       in 'error in' : Error = front-panel::'error in'
-      in 'file'@7 : ByteStreamFileRefnum = front-panel::'file'
-    front-panel::'size' = 'Get File Size'#122::'size (in bytes)'@2
+      in 'file' : ByteStreamFileRefnum = front-panel::'file'
+    front-panel::'size' = 'Get File Size'#122::'size (in bytes)'
     front-panel::'error out' = 'Get File Size'#122::'error out'""",
         "describe": r"""# Err.vi
 
@@ -182,20 +182,20 @@ Get File Size [prim 8063]""",
     out 'error out'#109@3 : Error with (class=Digital, terminal=#110)
   block-diagram:
     subvi 'Step A.vi'#120:
-      in 'x' : I32 = front-panel::'x'
-      in 'error in' : Error = front-panel::'error in'
-      out 'r' : I32
-      out 'error out' : Error
+      in 'x'@0 : I32 = front-panel::'x'
+      in 'error in'@1 : Error = front-panel::'error in'
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
     subvi 'Clear Errors.vi'#138:
-      out 'error out' : Error
+      out 'error out'@0 : Error
       out 'specific error cleared?'@3 : Boolean
-      in 'error in (no error)' : Error = 'Step A.vi'#120::'error out'
+      in 'error in (no error)'@4 : Error = 'Step A.vi'#120::'error out'
       in 'specific error code to clear (0: all)'@7 : I32 unwired
     subvi 'Step B.vi'#129:
-      in 'x' : I32 = front-panel::'x'
-      in 'error in' : Error = 'Clear Errors.vi'#138::'error out'
-      out 'r' : I32
-      out 'error out' : Error
+      in 'x'@0 : I32 = front-panel::'x'
+      in 'error in'@1 : Error = 'Clear Errors.vi'#138::'error out'
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
     front-panel::'result' = 'Step B.vi'#129::'r'
     front-panel::'error out' = 'Step B.vi'#129::'error out'""",
         "terse": r"""vi 'Err.vi':
@@ -216,9 +216,9 @@ Get File Size [prim 8063]""",
       out 'error out' : Error
     subvi 'Clear Errors.vi'#138:
       out 'error out' : Error
-      out 'specific error cleared?'@3 : Boolean
+      out 'specific error cleared?' : Boolean
       in 'error in (no error)' : Error = 'Step A.vi'#120::'error out'
-      in 'specific error code to clear (0: all)'@7 : I32 unwired
+      in 'specific error code to clear (0: all)' : I32 unwired
     subvi 'Step B.vi'#129:
       in 'x' : I32 = front-panel::'x'
       in 'error in' : Error = 'Clear Errors.vi'#138::'error out'
@@ -274,20 +274,20 @@ Step B.vi(x, error in) -> r, error out""",
     out 'error out'#109@3 : Error with (class=Digital, terminal=#110)
   block-diagram:
     subvi 'Step A.vi'#120:
-      in 'x' : I32 = front-panel::'x'
-      in 'error in' : Error = front-panel::'error in'
-      out 'r' : I32
-      out 'error out' : Error
+      in 'x'@0 : I32 = front-panel::'x'
+      in 'error in'@1 : Error = front-panel::'error in'
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
     subvi 'Clear Errors.vi'#138:
-      out 'error out' : Error
+      out 'error out'@0 : Error
       out 'specific error cleared?'@3 : Boolean
-      in 'error in (no error)' : Error = 'Step A.vi'#120::'error out'
+      in 'error in (no error)'@4 : Error = 'Step A.vi'#120::'error out'
       in 'specific error code to clear (0: all)'@7 : I32 with (constant=#143) = 7
     subvi 'Step B.vi'#129:
-      in 'x' : I32 = front-panel::'x'
-      in 'error in' : Error = 'Clear Errors.vi'#138::'error out'
-      out 'r' : I32
-      out 'error out' : Error
+      in 'x'@0 : I32 = front-panel::'x'
+      in 'error in'@1 : Error = 'Clear Errors.vi'#138::'error out'
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
     front-panel::'result' = 'Step B.vi'#129::'r'
     front-panel::'error out' = 'Step B.vi'#129::'error out'""",
         "terse": r"""vi 'Err.vi':
@@ -308,9 +308,9 @@ Step B.vi(x, error in) -> r, error out""",
       out 'error out' : Error
     subvi 'Clear Errors.vi'#138:
       out 'error out' : Error
-      out 'specific error cleared?'@3 : Boolean
+      out 'specific error cleared?' : Boolean
       in 'error in (no error)' : Error = 'Step A.vi'#120::'error out'
-      in 'specific error code to clear (0: all)'@7 : I32 = 7
+      in 'specific error code to clear (0: all)' : I32 = 7
     subvi 'Step B.vi'#129:
       in 'x' : I32 = front-panel::'x'
       in 'error in' : Error = 'Clear Errors.vi'#138::'error out'
@@ -363,10 +363,10 @@ Step B.vi(x, error in) -> r, error out""",
     out 'error out'#109@3 : Error with (class=Digital, terminal=#110)
   block-diagram:
     subvi 'Step A.vi'#120:
-      in 'x' : I32 = front-panel::'x'
-      in 'error in' : Error = front-panel::'error in'
-      out 'r' : I32
-      out 'error out' : Error
+      in 'x'@0 : I32 = front-panel::'x'
+      in 'error in'@1 : Error = front-panel::'error in'
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
     case-structure#121:
       in selector : Error = 'Step A.vi'#120::'error out'
       tunnel out0 : I32
@@ -450,8 +450,8 @@ Case Structure (3 frames)
       tunnel out0 : I32
       case no-error:
         function 'Increment'#133 with (primitive-id=1057):
-          out 'x+1' : I32
-          in 'x' : I32 = case-structure#112::in0
+          out 'x+1'@0 : I32
+          in 'x'@1 : I32 = case-structure#112::in0
         case-structure#112::out0 = 'Increment'#133::'x+1'
       case default:
         case-structure#112::out0 with (constant=#139) = 100
@@ -513,12 +513,12 @@ Case Structure (2 frames)
     out 'error out'#103@1 : Error with (class=Digital, terminal=#104)
   block-diagram:
     subvi 'Error Cluster From Error Code.vi'#118:
-      out 'error out' : Error
+      out 'error out'@0 : Error
       in 'is warning? (False)'@4 : Boolean unwired
-      in 'show call chain? (False)' : Boolean unwired
-      in 'error in (no error)' : Error unwired
+      in 'show call chain? (False)'@5 : Boolean unwired
+      in 'error in (no error)'@6 : Error unwired
       in 'error message ("")'@8 : String unwired
-      in 'error code (0)' : I32 = front-panel::'code'
+      in 'error code (0)'@9 : I32 = front-panel::'code'
     front-panel::'error out' = 'Error Cluster From Error Code.vi'#118::'error out'""",
         "terse": r"""vi 'Err.vi':
   uses:
@@ -529,10 +529,10 @@ Case Structure (2 frames)
   block-diagram:
     subvi 'Error Cluster From Error Code.vi'#118:
       out 'error out' : Error
-      in 'is warning? (False)'@4 : Boolean unwired
+      in 'is warning? (False)' : Boolean unwired
       in 'show call chain? (False)' : Boolean unwired
       in 'error in (no error)' : Error unwired
-      in 'error message ("")'@8 : String unwired
+      in 'error message ("")' : String unwired
       in 'error code (0)' : I32 = front-panel::'code'
     front-panel::'error out' = 'Error Cluster From Error Code.vi'#118::'error out'""",
         "describe": r"""# Err.vi
@@ -565,12 +565,12 @@ Error Cluster From Error Code.vi""",
     out 'error out'#103@1 : Error with (class=Digital, terminal=#104)
   block-diagram:
     subvi 'Error Cluster From Error Code.vi'#118:
-      out 'error out' : Error
+      out 'error out'@0 : Error
       in 'is warning? (False)'@4 : Boolean with (constant=#120) = True
-      in 'show call chain? (False)' : Boolean unwired
-      in 'error in (no error)' : Error unwired
+      in 'show call chain? (False)'@5 : Boolean unwired
+      in 'error in (no error)'@6 : Error unwired
       in 'error message ("")'@8 : String unwired
-      in 'error code (0)' : I32 = front-panel::'code'
+      in 'error code (0)'@9 : I32 = front-panel::'code'
     front-panel::'error out' = 'Error Cluster From Error Code.vi'#118::'error out'""",
         "terse": r"""vi 'Err.vi':
   uses:
@@ -581,10 +581,10 @@ Error Cluster From Error Code.vi""",
   block-diagram:
     subvi 'Error Cluster From Error Code.vi'#118:
       out 'error out' : Error
-      in 'is warning? (False)'@4 : Boolean = True
+      in 'is warning? (False)' : Boolean = True
       in 'show call chain? (False)' : Boolean unwired
       in 'error in (no error)' : Error unwired
-      in 'error message ("")'@8 : String unwired
+      in 'error message ("")' : String unwired
       in 'error code (0)' : I32 = front-panel::'code'
     front-panel::'error out' = 'Error Cluster From Error Code.vi'#118::'error out'""",
         "describe": r"""# Err.vi
@@ -720,14 +720,14 @@ Error Cluster From Error Code.vi""",
     out 'saved'#112 : Error with (class=Digital, terminal=#113)
   block-diagram:
     local-variable#115 with (object=front-panel::'saved'):
-      in 'saved' : Error = front-panel::'error in'
+      in 'saved'@0 : Error = front-panel::'error in'
     local-variable#118 with (object=front-panel::'saved'):
-      out 'saved' : Error
+      out 'saved'@0 : Error
     subvi 'Step A.vi'#129:
-      in 'x' : I32 = front-panel::'x'
-      in 'error in' : Error = local-variable#118::'saved'
-      out 'r' : I32
-      out 'error out' : Error
+      in 'x'@0 : I32 = front-panel::'x'
+      in 'error in'@1 : Error = local-variable#118::'saved'
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
     front-panel::'result' = 'Step A.vi'#129::'r'
     front-panel::'error out' = 'Step A.vi'#129::'error out'""",
         "terse": r"""vi 'Err.vi':
@@ -797,10 +797,10 @@ Step A.vi(x, error in) -> r, error out""",
       tunnel in0 : Error = front-panel::'error in'
       tunnel out0 : Error
       subvi 'Step A.vi'#134:
-        in 'x' : I32 with (constant=#135) = 1
-        in 'error in' : Error = for-loop#112::in0
-        out 'r' : I32
-        out 'error out' : Error
+        in 'x'@0 : I32 with (constant=#135) = 1
+        in 'error in'@1 : Error = for-loop#112::in0
+        out 'r'@2 : I32
+        out 'error out'@3 : Error
       for-loop#112::out0 = 'Step A.vi'#134::'error out'
     front-panel::'result' = front-panel::'x'
     front-panel::'error out' = for-loop#112::out0""",
@@ -878,10 +878,10 @@ For Loop
       in N : I32 with (constant=#124) = 3
       shift-register shift0 : Error = front-panel::'error in'
       subvi 'Step A.vi'#134:
-        in 'x' : I32 with (constant=#135) = 1
-        in 'error in' : Error = for-loop#112::shift0
-        out 'r' : I32
-        out 'error out' : Error
+        in 'x'@0 : I32 with (constant=#135) = 1
+        in 'error in'@1 : Error = for-loop#112::shift0
+        out 'r'@2 : I32
+        out 'error out'@3 : Error
       for-loop#112::shift0-next = 'Step A.vi'#134::'error out'
     front-panel::'result' = front-panel::'x'
     front-panel::'error out' = for-loop#112::shift0-out""",
@@ -962,15 +962,15 @@ For Loop
     out 'error out b'#115@5 : Error with (class=Digital, terminal=#116)
   block-diagram:
     subvi 'Step A.vi'#126:
-      in 'x' : I32 = front-panel::'x'
-      in 'error in' : Error = front-panel::'error in'
-      out 'r' : I32
-      out 'error out' : Error
+      in 'x'@0 : I32 = front-panel::'x'
+      in 'error in'@1 : Error = front-panel::'error in'
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
     subvi 'Step B.vi'#135:
-      in 'x' : I32 = front-panel::'x'
-      in 'error in' : Error = front-panel::'error in'
-      out 'r' : I32
-      out 'error out' : Error
+      in 'x'@0 : I32 = front-panel::'x'
+      in 'error in'@1 : Error = front-panel::'error in'
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
     front-panel::'result a' = 'Step A.vi'#126::'r'
     front-panel::'result b' = 'Step B.vi'#135::'r'
     front-panel::'error out a' = 'Step A.vi'#126::'error out'
@@ -1046,10 +1046,10 @@ Step B.vi(x, error in) -> r, error out""",
       in condition : Error
       tunnel out0 : Error
       subvi 'Step A.vi'#128:
-        in 'x' : I32 with (constant=#129) = 1
-        in 'error in' : Error unwired
-        out 'r' : I32
-        out 'error out' : Error
+        in 'x'@0 : I32 with (constant=#129) = 1
+        in 'error in'@1 : Error unwired
+        out 'r'@2 : I32
+        out 'error out'@3 : Error
       while-loop#112::condition = 'Step A.vi'#128::'error out'
       while-loop#112::out0 = 'Step A.vi'#128::'error out'
     front-panel::'result' = front-panel::'x'
@@ -1130,24 +1130,24 @@ While Loop
     out 'error out'#109@3 : Error with (class=Digital, terminal=#110)
   block-diagram:
     subvi 'Step A.vi'#120:
-      in 'x' : I32 = front-panel::'x'
-      in 'error in' : Error = front-panel::'error in'
-      out 'r' : I32
-      out 'error out' : Error
+      in 'x'@0 : I32 = front-panel::'x'
+      in 'error in'@1 : Error = front-panel::'error in'
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
     subvi 'Step B.vi'#129:
-      in 'x' : I32 = front-panel::'x'
-      in 'error in' : Error = front-panel::'error in'
-      out 'r' : I32
-      out 'error out' : Error
+      in 'x'@0 : I32 = front-panel::'x'
+      in 'error in'@1 : Error = front-panel::'error in'
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
     function 'Merge Errors'#139 with (primitive-id=2147):
-      out 'error out' : Error
+      out 'error out'@0 : Error
       in 'error in'@1 : Error = 'Step A.vi'#120::'error out'
       in 'error in'@2 : Error = 'Step B.vi'#129::'error out'
     subvi 'Step C.vi'#138:
-      in 'x' : I32 = front-panel::'x'
-      in 'error in' : Error = 'Merge Errors'#139::'error out'
-      out 'r' : I32
-      out 'error out' : Error
+      in 'x'@0 : I32 = front-panel::'x'
+      in 'error in'@1 : Error = 'Merge Errors'#139::'error out'
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
     front-panel::'result' = 'Step C.vi'#138::'r'
     front-panel::'error out' = 'Step C.vi'#138::'error out'""",
         "terse": r"""vi 'Err.vi':
@@ -1219,12 +1219,12 @@ Step C.vi(x, error in) -> r, error out""",
     out 'error out'#109@3 : Error with (class=Digital, terminal=#110)
   block-diagram:
     function 'Open/Create/Replace File'#122 with (primitive-id=8050):
-      out 'error out' : Error
-      out 'cancelled' : Boolean
+      out 'error out'@0 : Error
+      out 'cancelled'@1 : Boolean
       out 'refnum out'@3 : ByteStreamFileRefnum
       in 'error in'@8 : Error = front-panel::'error in'
       in 'file path (use dialog)'@11 : Path = front-panel::'path'
-    front-panel::'refnum' = 'Open/Create/Replace File'#122::'refnum out'@3
+    front-panel::'refnum' = 'Open/Create/Replace File'#122::'refnum out'
     front-panel::'error out' = 'Open/Create/Replace File'#122::'error out'""",
         "terse": r"""vi 'Err.vi':
   front-panel:
@@ -1236,10 +1236,10 @@ Step C.vi(x, error in) -> r, error out""",
     function 'Open/Create/Replace File'#122:
       out 'error out' : Error
       out 'cancelled' : Boolean
-      out 'refnum out'@3 : ByteStreamFileRefnum
-      in 'error in'@8 : Error = front-panel::'error in'
-      in 'file path (use dialog)'@11 : Path = front-panel::'path'
-    front-panel::'refnum' = 'Open/Create/Replace File'#122::'refnum out'@3
+      out 'refnum out' : ByteStreamFileRefnum
+      in 'error in' : Error = front-panel::'error in'
+      in 'file path (use dialog)' : Path = front-panel::'path'
+    front-panel::'refnum' = 'Open/Create/Replace File'#122::'refnum out'
     front-panel::'error out' = 'Open/Create/Replace File'#122::'error out'""",
         "describe": r"""# Err.vi
 
@@ -1272,15 +1272,15 @@ Open/Create/Replace File [prim 8050]""",
     out 'error out'#109@3 : Error with (class=Digital, terminal=#110)
   block-diagram:
     subvi 'Simple Error Handler.vi'#130:
-      out 'error?' : Boolean
-      out 'code out' : I32
+      out 'error?'@0 : Boolean
+      out 'code out'@1 : I32
       in 'error code (no error:0)'@3 : I32 unwired
-      in 'error source (" ")' : String unwired ; default " "
-      out 'source out' : String
-      out 'error out' : Error
-      out 'message' : String
-      in 'type of dialog (OK msg:1)' : I32 unwired ; default 1
-      in 'error in (no error)' : Error = front-panel::'error in'
+      in 'error source (" ")'@4 : String unwired ; default " "
+      out 'source out'@5 : String
+      out 'error out'@6 : Error
+      out 'message'@7 : String
+      in 'type of dialog (OK msg:1)'@8 : I32 unwired ; default 1
+      in 'error in (no error)'@9 : Error = front-panel::'error in'
     front-panel::'failed' = 'Simple Error Handler.vi'#130::'error?'
     front-panel::'code' = 'Simple Error Handler.vi'#130::'code out'
     front-panel::'error out' = 'Simple Error Handler.vi'#130::'error out'""",
@@ -1296,7 +1296,7 @@ Open/Create/Replace File [prim 8050]""",
     subvi 'Simple Error Handler.vi'#130:
       out 'error?' : Boolean
       out 'code out' : I32
-      in 'error code (no error:0)'@3 : I32 unwired
+      in 'error code (no error:0)' : I32 unwired
       in 'error source (" ")' : String unwired ; default " "
       out 'source out' : String
       out 'error out' : Error
@@ -1336,10 +1336,10 @@ Simple Error Handler.vi""",
     out 'result'#103@1 : I32 with (class=Digital, terminal=#104) ; default ?
   block-diagram:
     function 'Unbundle By Name'#106:
-      in 'input cluster' : Error = front-panel::'error in'
+      in 'input cluster'@0 : Error = front-panel::'error in'
       out 'status'@1 : Boolean
     case-structure#111:
-      in selector : Boolean = 'Unbundle By Name'#106::'status'@1
+      in selector : Boolean = 'Unbundle By Name'#106::'status'
       tunnel out0 : I32
       case False:
         case-structure#111::out0 with (constant=#124) = 1
@@ -1353,9 +1353,9 @@ Simple Error Handler.vi""",
   block-diagram:
     function 'Unbundle By Name'#106:
       in 'input cluster' : Error = front-panel::'error in'
-      out 'status'@1 : Boolean
+      out 'status' : Boolean
     case-structure#111:
-      in selector : Boolean = 'Unbundle By Name'#106::'status'@1
+      in selector : Boolean = 'Unbundle By Name'#106::'status'
       tunnel out0 : I32
       case False:
         case-structure#111::out0 = 1
@@ -1403,10 +1403,10 @@ Case Structure (2 frames)
     out 'error out'#109@3 : Error with (class=Digital, terminal=#110)
   block-diagram:
     subvi 'Step A.vi'#120:
-      in 'x' : I32 = front-panel::'x'
-      in 'error in' : Error = front-panel::'error in'
-      out 'r' : I32
-      out 'error out' : Error
+      in 'x'@0 : I32 = front-panel::'x'
+      in 'error in'@1 : Error = front-panel::'error in'
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
     front-panel::'result' = 'Step A.vi'#120::'r'
     front-panel::'error out' = 'Step A.vi'#120::'error out'""",
         "terse": r"""vi 'Err.vi':
@@ -1468,15 +1468,15 @@ Step A.vi(x, error in) -> r, error out""",
     out 'error out'#109@3 : Error with (class=Digital, terminal=#110)
   block-diagram:
     subvi 'Step A.vi'#120:
-      in 'x' : I32 = front-panel::'x'
-      in 'error in' : Error = front-panel::'error in'
-      out 'r' : I32
-      out 'error out' : Error
+      in 'x'@0 : I32 = front-panel::'x'
+      in 'error in'@1 : Error = front-panel::'error in'
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
     subvi 'Step B.vi'#129:
-      in 'x' : I32 = 'Step A.vi'#120::'r'
-      in 'error in' : Error = 'Step A.vi'#120::'error out'
-      out 'r' : I32
-      out 'error out' : Error
+      in 'x'@0 : I32 = 'Step A.vi'#120::'r'
+      in 'error in'@1 : Error = 'Step A.vi'#120::'error out'
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
     front-panel::'result' = 'Step B.vi'#129::'r'
     front-panel::'error out' = 'Step B.vi'#129::'error out'""",
         "terse": r"""vi 'Err.vi':
@@ -1534,11 +1534,11 @@ Step B.vi(x, error in) -> r, error out""",
     out 'code'#106@2 : I32 with (class=Digital, terminal=#107) ; default ?
   block-diagram:
     function 'Unbundle By Name'#109:
-      in 'input cluster' : Error = front-panel::'error in'
+      in 'input cluster'@0 : Error = front-panel::'error in'
       out 'status'@1 : Boolean
       out 'code'@2 : I32
-    front-panel::'failed' = 'Unbundle By Name'#109::'status'@1
-    front-panel::'code' = 'Unbundle By Name'#109::'code'@2""",
+    front-panel::'failed' = 'Unbundle By Name'#109::'status'
+    front-panel::'code' = 'Unbundle By Name'#109::'code'""",
         "terse": r"""vi 'Err.vi':
   front-panel:
     in 'error in'@0 : Error
@@ -1547,10 +1547,10 @@ Step B.vi(x, error in) -> r, error out""",
   block-diagram:
     function 'Unbundle By Name'#109:
       in 'input cluster' : Error = front-panel::'error in'
-      out 'status'@1 : Boolean
-      out 'code'@2 : I32
-    front-panel::'failed' = 'Unbundle By Name'#109::'status'@1
-    front-panel::'code' = 'Unbundle By Name'#109::'code'@2""",
+      out 'status' : Boolean
+      out 'code' : I32
+    front-panel::'failed' = 'Unbundle By Name'#109::'status'
+    front-panel::'code' = 'Unbundle By Name'#109::'code'""",
         "describe": r"""# Err.vi
 
   err(error in: Error) -> failed: TF, code: I32
@@ -1590,15 +1590,15 @@ Unbundle By Name""",
     out 'error out'#109@3 : Error with (class=Digital, terminal=#110)
   block-diagram:
     subvi 'Step A.vi'#120:
-      in 'x' : I32 = front-panel::'x'
-      in 'error in' : Error = front-panel::'error in'
-      out 'r' : I32
-      out 'error out' : Error
+      in 'x'@0 : I32 = front-panel::'x'
+      in 'error in'@1 : Error = front-panel::'error in'
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
     subvi 'Step B.vi'#129:
-      in 'x' : I32 = 'Step A.vi'#120::'r'
-      in 'error in' : Error unwired
-      out 'r' : I32
-      out 'error out' : Error
+      in 'x'@0 : I32 = 'Step A.vi'#120::'r'
+      in 'error in'@1 : Error unwired
+      out 'r'@2 : I32
+      out 'error out'@3 : Error
     front-panel::'result' = 'Step B.vi'#129::'r'
     front-panel::'error out' = 'Step B.vi'#129::'error out'""",
         "terse": r"""vi 'Err.vi':
@@ -1657,8 +1657,8 @@ Step B.vi(x, error in) -> r, error out""",
     out 'error out'#109@3 : Error with (class=Digital, terminal=#110)
   block-diagram:
     function 'Increment'#116 with (primitive-id=1057):
-      out 'x+1' : I32
-      in 'x' : I32 = front-panel::'x'
+      out 'x+1'@0 : I32
+      in 'x'@1 : I32 = front-panel::'x'
     front-panel::'result' = 'Increment'#116::'x+1'
     front-panel::'error out' = front-panel::'error in'""",
         "terse": r"""vi 'Err.vi':
@@ -1702,8 +1702,8 @@ Increment [prim 1057]""",
     out 'error out'#109@3 : Error with (class=Digital, terminal=#110)
   block-diagram:
     function 'Increment'#116 with (primitive-id=1057):
-      out 'x+1' : I32
-      in 'x' : I32 = front-panel::'x'
+      out 'x+1'@0 : I32
+      in 'x'@1 : I32 = front-panel::'x'
     front-panel::'result' = 'Increment'#116::'x+1'
     front-panel::'error out' = front-panel::'error in'""",
         "terse": r"""vi 'Err.vi':

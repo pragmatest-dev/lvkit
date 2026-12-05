@@ -4,6 +4,7 @@ so only its two ends are compared)."""
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -49,15 +50,17 @@ _TERSE_HEAD = [
 _VERBOSE_DIAGRAM = [
     "  block-diagram:",
     "    function 'Array Size'#73 with (primitive-id=1809):",
-    "      out 'size(s)' : I32",
-    "      in 'array' : Array{Boolean} = front-panel::'Array'",
+    "      out 'size(s)'@0 : I32",
+    "      in 'array'@1 : Array{Boolean} = front-panel::'Array'",
     "    function 'Equal To 0?'#59 with (primitive-id=1113):",
-    "      out 'x = 0?' : Boolean",
-    "      in 'x' : I32 = 'Array Size'#73::'size(s)'",
+    "      out 'x = 0?'@0 : Boolean",
+    "      in 'x'@1 : I32 = 'Array Size'#73::'size(s)'",
     "    front-panel::'Empty Array?' = 'Equal To 0?'#59::'x = 0?'",
 ]
 _TERSE_DIAGRAM = [
-    line.replace(" with (primitive-id=1809)", "").replace(" with (primitive-id=1113)", "")  # noqa: E501
+    re.sub(r"(?<=')@\d+", "", line)
+    .replace(" with (primitive-id=1809)", "")
+    .replace(" with (primitive-id=1113)", "")
     for line in _VERBOSE_DIAGRAM
 ]
 

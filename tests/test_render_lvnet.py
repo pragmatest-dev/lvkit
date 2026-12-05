@@ -75,36 +75,36 @@ vi 'loadTestsFromTestCase.vi':
         free-label#340 with (text="create TestSuite object")
         subvi 'listAllTestMethods.vi'#359 : 'TestCase.lvclass:listAllTestMethods.vi':
           out 'error out' : Error
-          out 'test methods'@2 : Array{String}
+          out 'test methods' : Array{String}
           out 'TestCase out' : Class{'TestCase.lvclass'}
-          in 'error in (no error)'@8 : Error = case-structure#139::selector
-          in 'TestCase in'@11 : Class{'TestCase.lvclass'} = case-structure#139::in1
+          in 'error in (no error)' : Error = case-structure#139::selector
+          in 'TestCase in' : Class{'TestCase.lvclass'} = case-structure#139::in1
         for-loop#879:
           in N : I32 unwired
           tunnel in0 : Class{'TestCase.lvclass'} = 'listAllTestMethods.vi'#359::'TestCase out'
-          tunnel in1 : Array{String} with (mode=indexing) = 'listAllTestMethods.vi'#359::'test methods'@2
+          tunnel in1 : Array{String} with (mode=indexing) = 'listAllTestMethods.vi'#359::'test methods'
           tunnel out0 : Array{Class{'TestCase.lvclass'}} with (mode=indexing)
           shift-register shift0 : Error = 'listAllTestMethods.vi'#359::'error out'
           subvi 'TestCase_Init.vi'#772 : 'TestCase.lvclass:TestCase_Init.vi':
             out 'error out' : Error
-            out 'TestCase out'@3 : Class{'TestCase.lvclass'}
-            in 'GUID ("")'@7 : String unwired
+            out 'TestCase out' : Class{'TestCase.lvclass'}
+            in 'GUID ("")' : String unwired
             in 'error in (no error)' : Error = for-loop#879::shift0
-            in 'methodName ("runTest")'@10 : String = for-loop#879::in1
+            in 'methodName ("runTest")' : String = for-loop#879::in1
             in 'TestCase in' : Class{'TestCase.lvclass'} = for-loop#879::in0
           for-loop#879::shift0-next = 'TestCase_Init.vi'#772::'error out'
-          for-loop#879::out0 = 'TestCase_Init.vi'#772::'TestCase out'@3
+          for-loop#879::out0 = 'TestCase_Init.vi'#772::'TestCase out'
         subvi 'TestSuite_Init.vi'#115 : 'TestSuite.lvclass:TestSuite_Init.vi':
           out 'error out' : Error
-          out 'TestSuite out'@3 : Class{'TestSuite.lvclass'}
-          in 'GUID ("")'@7 : String unwired
+          out 'TestSuite out' : Class{'TestSuite.lvclass'}
+          in 'GUID ("")' : String unwired
           in 'error in (no error)' : Error = for-loop#879::shift0-out
           in 'testSuiteStatusChanged EventRef' : UserEventRefnum{'suiteStatusChanged' : TypeDef{'TestSuite.lvclass:suiteStatusChanged--Cluster.ctl'}} unwired
           in 'tests (none)' : Array{Class{'LabVIEW Object'}} = for-loop#879::out0
           in 'TestSuite in' : Class{'TestSuite.lvclass'} unwired
         case-structure#139::out0 = 'TestSuite_Init.vi'#115::'error out'
         case-structure#139::out1 = case-structure#139::in0
-        case-structure#139::out2 = 'TestSuite_Init.vi'#115::'TestSuite out'@3
+        case-structure#139::out2 = 'TestSuite_Init.vi'#115::'TestSuite out'
       case error:
         case-structure#139::out0 = case-structure#139::selector
         case-structure#139::out1 = case-structure#139::in0

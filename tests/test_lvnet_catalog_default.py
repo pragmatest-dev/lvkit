@@ -64,7 +64,7 @@ def test_a_documented_value_is_shown(tmp_path: Path) -> None:
         tmp_path, one_input_primitive(10, ONE_BUTTON_DIALOG, STR, out_type=BOOL)
     )
     assert (
-        '      in \'button name ("OK")\' : String unwired ; default "OK"'
+        '      in \'button name ("OK")\'@1 : String unwired ; default "OK"'
     ) in views.lvnet
     _round_trips(views)
 
@@ -227,9 +227,9 @@ def test_a_project_vi_call_shows_the_default_its_uses_entry_shows(
     for terminal in call.terminals:
         graph._term_to_node[terminal.id] = call.id  # noqa: SLF001
     text = render_lvnet(build_netlist_from_graph(graph, caller), verbose=True)
-    assert "      in 'x' : I32 unwired ; default 7\n" in text + "\n"
-    assert "      in 'z' : I32 unwired ; default ?\n" in text + "\n"
-    assert "    in 'x' : I32 unwired ; default 7" in text
+    assert "      in 'x'@0 : I32 unwired ; default 7\n" in text + "\n"
+    assert "      in 'z'@1 : I32 unwired ; default ?\n" in text + "\n"
+    assert "    in 'x'@0 : I32 unwired ; default 7" in text
 
 
 def test_simple_error_handler_inputs_sit_at_the_slots_its_calls_wire() -> None:
@@ -373,8 +373,8 @@ VILIB_CALL_DEFAULTS = [
         [(5, "NumUInt32"), (6, "Boolean"), (7, "Boolean"), (11, "String")],
         [
             "in 'expected output size (4096)'@5 : U32 unwired ; default 4096",
-            "in 'run minimized? (F)' : Boolean unwired",
-            "in 'wait until completion? (T)' : Boolean unwired ; default True",
+            "in 'run minimized? (F)'@6 : Boolean unwired",
+            "in 'wait until completion? (T)'@7 : Boolean unwired ; default True",
             "in 'command line'@11 : String unwired ; default ?",
         ],
         id="System Exec",
@@ -387,9 +387,10 @@ VILIB_CALL_DEFAULTS = [
             "in 'Allow user to close window? (TRUE)'@4 : Boolean unwired"
             " ; default True",
             "in 'Window Title (\"\")'@7 : String unwired",
-            "in 'Right Button Text (\"Cancel\")' : String unwired ; default \"Cancel\"",
-            "in 'Center Button Text (\"No\")' : String unwired ; default \"No\"",
-            "in 'Left Button Text (\"Yes\")' : String unwired ; default \"Yes\"",
+            "in 'Right Button Text (\"Cancel\")'@8 : String unwired"
+            ' ; default "Cancel"',
+            "in 'Center Button Text (\"No\")'@9 : String unwired ; default \"No\"",
+            "in 'Left Button Text (\"Yes\")'@10 : String unwired ; default \"Yes\"",
         ],
         id="Three Button Dialog",
     ),
@@ -412,7 +413,7 @@ VILIB_CALL_DEFAULTS = [
         ["Analysis", "3filter.llb"],
         [(0, "Boolean"), (4, "NumInt32"), (8, "NumFloat64")],
         [
-            "in 'init/cont (init:F)' : Boolean unwired",
+            "in 'init/cont (init:F)'@0 : Boolean unwired",
             "in 'order'@4 : I32 unwired ; default 2",
             "in 'sampling freq: fs'@8 : DBL unwired ; default 1.0",
         ],

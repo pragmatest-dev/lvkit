@@ -1,16 +1,13 @@
-"""Reading Terminal lines (spec §3, §8): a node's terminal token and each line's
-index and element flag, and a structure's bare terminal id. The inverse of
+"""Reading Terminal lines (spec §3, §8): a node's terminal token and its ``@k``,
+and a structure's bare terminal id. The inverse of
 ``lvnet_terminal_line``."""
 
 from __future__ import annotations
 
-from collections import Counter
-from collections.abc import Sequence
 from dataclasses import dataclass
 
 from .lvnet_lex import read_name
 from .lvnet_quoted import LvnetParseError
-from .lvnet_terminal_line import needs_index, terminal_names
 
 _NAME_QUOTE = "'"
 _PATH_SEP = "."
@@ -62,42 +59,3 @@ def read_terminal_token(text: str, start: int = 0) -> tuple[TerminalToken, int]:
         ),
         i,
     )
-
-
-@dataclass(frozen=True)
-class WrittenTerminal:
-    """What the reader recovers for one terminal line: its index on the node and
-    whether it is a Bundle / Unbundle By Name element."""
-
-    index: int
-    element: bool
-
-
-def written_terminals(
-    lines: Sequence[tuple[str, TerminalToken, bool]], *, row: bool
-) -> list[WrittenTerminal]:
-    """Each line's index and element flag, from its ``(direction, token, hidden)``
-    in text order: the inverse of ``plan_terminals``. A line without ``@k`` has the
-    index of the previous line written plus one; an ``@k`` that no empty name,
-    repeat or gap explains is an element's, unless the node's terminals are all rows."""
-    counts = Counter(
-        (direction, terminal_names(t.name, t.path)) for direction, t, _ in lines
-    )
-    result: list[WrittenTerminal] = []
-    previous = -1
-    for direction, token, _ in lines:
-        index = previous + 1 if token.index is None else token.index
-        explained = needs_index(
-            names=terminal_names(token.name, token.path),
-            repeated=counts[(direction, terminal_names(token.name, token.path))] > 1,
-            gap=index != previous + 1,
-            element=False,
-            row=False,
-        )
-        result.append(
-            WrittenTerminal(
-                index, element=token.index is not None and not explained and not row
-            )
-        )
-        previous = index
-    return result

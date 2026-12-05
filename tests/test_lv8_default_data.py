@@ -75,7 +75,7 @@ def test_8_5_error_string_constants_are_read() -> None:
         "I32 = -1",
     ):
         assert text in describe
-    assert "in 'y' : I32 with (constant=#622, constant-format=\"%.0f\") = -1" in lvnet
+    assert "in 'y'@1 : I32 with (constant=#622, constant-format=\"%.0f\") = -1" in lvnet
     assert _NOT_DECODED not in describe + lvnet
     assert "string = 'PICO_STATUS OK '" in source
     assert "'PICO_STATUS Unknown Error ' + '\\r' + 'Error code '" in source
@@ -86,7 +86,10 @@ def test_8_5_error_string_constants_are_read() -> None:
 def test_8_5_status_codes_are_read() -> None:
     describe, lvnet, source, _ = _views(_PICO / "shared" / "PicoStatus2.vi")
     for code, uid in ((39, 406), (281, 596), (282, 670), (286, 563)):
-        line = f"in 'y' : U32 with (constant=#{uid}, constant-format=\"%.0f\") = {code}"
+        line = (
+            f"in 'y'@1 : U32 with (constant=#{uid}, constant-format=\"%.0f\")"
+            f" = {code}"
+        )
         assert line in lvnet
         assert f"{code} == pico_status" in source
     assert _NOT_DECODED not in describe + lvnet
@@ -100,6 +103,6 @@ def test_8_5_library_member_constants_are_read() -> None:
     assert "(unnamed): I16 = 256" in describe
     assert "(unnamed): I32 = 7" in describe
     settings = 'constant=#78, constant-format="%.0f"'
-    assert f"in 'stringLength' : I16 with ({settings}) = 256" in lvnet
+    assert f"in 'stringLength'@10 : I16 with ({settings}) = 256" in lvnet
     assert "for i in range(7):" in source
     assert _NOT_DECODED not in describe + lvnet

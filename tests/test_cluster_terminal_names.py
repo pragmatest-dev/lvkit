@@ -18,20 +18,26 @@ from tests.error_diagrams import Project, project  # noqa: F401
 
 def test_unbundle_names_its_input_cluster(project: Project) -> None:  # noqa: F811
     views = project.views(C.unbundle_error(project))
-    for text in (views.lvnet, views.terse):
-        assert "      in 'input cluster' : Error = front-panel::'error in'\n" in text
-        assert "      out 'status'@1 : Boolean\n" in text
+    for text, slot in ((views.lvnet, "@0"), (views.terse, "")):
+        assert (
+            f"      in 'input cluster'{slot} : Error = front-panel::'error in'\n"
+        ) in text
+    assert "      out 'status'@1 : Boolean\n" in views.lvnet
+    assert "      out 'status' : Boolean\n" in views.terse
     assert '"terminal":"input cluster"' in json.dumps(views.json, separators=(",", ":"))
 
 
 def test_bundle_names_both_cluster_terminals(project: Project) -> None:  # noqa: F811
     views = project.views(C.bundle_error(project))
-    for text, setting in ((views.lvnet, " with (constant=#122)"), (views.terse, "")):
+    for text, setting, slots in (
+        (views.lvnet, " with (constant=#122)", ("@1", "@0")),
+        (views.terse, "", ("", "")),
+    ):
         assert (
-            f"      in 'input cluster' : Error{setting} = "
+            f"      in 'input cluster'{slots[0]} : Error{setting} = "
             "Error()\n"
         ) in text
-        assert "      out 'output cluster' : Error\n" in text
+        assert f"      out 'output cluster'{slots[1]} : Error\n" in text
         assert "= 'Bundle By Name'#112::'output cluster'" in text
     assert "in 0" not in views.describe
 

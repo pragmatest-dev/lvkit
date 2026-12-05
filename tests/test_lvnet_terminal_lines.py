@@ -147,16 +147,23 @@ def test_terminals_are_in_index_order_across_both_directions() -> None:
             _out(3, "VI Tester Ref"),
         ],
     )
-    expected = [
+    terse = [
         "      out 'error out' : I32",
-        "      out 'Opened UI?'@2 : Boolean",
+        "      out 'Opened UI?' : Boolean",
         "      out 'VI Tester Ref' : I32",
+        "      in 'error in (no error)' : I32 = 'Source'#5::'a'",
+        "      in 'application reference' : I32 = 'Source'#5::'b'",
+    ]
+    verbose = [
+        "      out 'error out'@0 : I32",
+        "      out 'Opened UI?'@2 : Boolean",
+        "      out 'VI Tester Ref'@3 : I32",
         "      in 'error in (no error)'@8 : I32 = 'Source'#5::'a'",
         "      in 'application reference'@11 : I32 = 'Source'#5::'b'",
     ]
     module = _module(source, node)
-    assert _lines(module, verbose=True)[2:] == expected
-    assert _lines(module, verbose=False)[2:] == expected
+    assert _lines(module, verbose=True)[2:] == verbose
+    assert _lines(module, verbose=False)[2:] == terse
     _round_trip(module)
 
 
@@ -173,11 +180,11 @@ def test_a_terminal_name_that_repeats_in_its_direction_carries_its_index() -> No
     assert lines[:3] == [
         "      in 'x'@0 : I32 unwired ; default ?",
         "      in 'x'@1 : I32 unwired ; default ?",
-        "      out 'y' : I32",
+        "      out 'y'@2 : I32",
     ]
     assert lines[3:] == [
-        "      in 'a' : I32 = 'Thing'#10::'y'",
-        "      out 'z' : I32",
+        "      in 'a'@0 : I32 = 'Thing'#10::'y'",
+        "      out 'z'@1 : I32",
     ]
     _round_trip(module)
 
@@ -191,14 +198,14 @@ def test_the_second_of_two_equal_outputs_is_named_by_its_index() -> None:
         name="Reader",
     )
     text = render_lvnet(_module(producer, reader), display_name="T.vi", verbose=True)
-    assert "      in 'a' : I32 = 'Thing'#10::'v'@1\n" in text + "\n"
+    assert "      in 'a'@0 : I32 = 'Thing'#10::'v'@1\n" in text + "\n"
     _round_trip(_module(producer, reader))
 
 
 def test_an_unnamed_terminal_is_its_index_and_a_name_of_digits_is_a_name() -> None:
     node = _node(inputs=[_in(0, "3"), _in(1, None), _in(3, None)], outputs=[])
     assert _lines(_module(node), verbose=True) == [
-        "      in '3' : I32 unwired ; default ?",
+        "      in '3'@0 : I32 unwired ; default ?",
         "      in @1 : I32 unwired ; default ?",
         "      in @3 : I32 unwired ; default ?",
     ]
@@ -215,7 +222,7 @@ def test_a_reference_to_an_unnamed_terminal_is_its_index() -> None:
     )
     module = _module(producer, reader)
     text = render_lvnet(module, display_name="T.vi", verbose=True)
-    assert "      in 'a' : I32 = 'Thing'#10::@0\n" in text + "\n"
+    assert "      in 'a'@0 : I32 = 'Thing'#10::@0\n" in text + "\n"
     _round_trip(module)
 
 
@@ -229,22 +236,22 @@ def test_a_name_holding_the_lines_own_separators_is_read_back() -> None:
     )
     module = _module(producer, reader)
     lines = _lines(module, verbose=True)
-    assert "      out 'x = 0?' : Boolean" in lines
-    assert "      in 'y' : Boolean = 'Thing'#10::'x = 0?'" in lines
-    assert "      out 'a : b' : I32" in lines
+    assert "      out 'x = 0?'@0 : Boolean" in lines
+    assert "      in 'y'@0 : Boolean = 'Thing'#10::'x = 0?'" in lines
+    assert "      out 'a : b'@1 : I32" in lines
     _round_trip(module)
 
 
 def test_a_quote_and_a_backslash_in_a_name_are_escaped() -> None:
     node = _node(inputs=[], outputs=[_out(0, "it's"), _out(1, "a\\b")])
     assert _lines(_module(node), verbose=True) == [
-        "      out 'it\\'s' : I32",
-        "      out 'a\\\\b' : I32",
+        "      out 'it\\'s'@0 : I32",
+        "      out 'a\\\\b'@1 : I32",
     ]
     _round_trip(_module(node))
 
 
-def test_an_element_names_its_path_and_always_carries_its_index() -> None:
+def test_an_element_names_its_path() -> None:
     producer = _node(
         inputs=[],
         outputs=[
@@ -280,7 +287,7 @@ def test_an_element_names_its_path_and_always_carries_its_index() -> None:
         "      out 'Support'.'Mode'@1 : I32",
     ]
     assert lines[2] == (
-        "      in 'Action' : I32 = 'Unbundle By Name'#10::'Support'.'Mode'@1"
+        "      in 'Action'@0 : I32 = 'Unbundle By Name'#10::'Support'.'Mode'"
     )
     _round_trip(module)
 

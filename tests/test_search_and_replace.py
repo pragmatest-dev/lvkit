@@ -352,7 +352,7 @@ def test_describe_and_lvnet_show_the_node_terminals(tmp_path: Path) -> None:
         "      in 'multiline?' : ? unwired ; default ?\n"
         "      out 'result string' : ?\n"
         "      in 'search string' : ? unwired ; default ?\n"
-        "      in 'replace string'@7 : ? unwired ; default ?\n"
+        "      in 'replace string' : ? unwired ; default ?\n"
         "      out 'number of replacements' : ?\n"
         "      in 'offset' : ? unwired ; default ?\n"
         "      out 'offset past replacement' : ?"

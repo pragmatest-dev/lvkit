@@ -78,6 +78,7 @@ from .lvnet_terminal_line import (
     TerminalLine,
     plan_terminals,
     terminal_line_text,
+    terminal_names,
     terminal_token,
 )
 from .lvnet_type_write import definition_text, type_text
@@ -283,26 +284,39 @@ def _collect_lvnet_handle_targets(items: list[NetlistItem]) -> list[tuple[str, s
 _SINGLE_LINE_KINDS = frozenset({NetlistInstanceKind.VI_SERVER_REFERENCE})
 
 
-def _collect_output_indices(items: list[NetlistItem]) -> dict[str, frozenset[int]]:
-    """``_LvnetHandles.output_indices`` of every node under ``items``."""
+def _collect_output_indices(
+    items: list[NetlistItem], *, verbose: bool
+) -> dict[str, frozenset[int]]:
+    """``_LvnetHandles.output_indices`` of every node under ``items``: the outputs
+    whose name is empty or repeats among the node's output lines."""
     found: dict[str, frozenset[int]] = {}
     for item in items:
         match item:
             case NetlistInstance() if item.kind not in _SINGLE_LINE_KINDS:
+                outputs = [
+                    t
+                    for t in plan_terminals(item, verbose=verbose)
+                    if t.direction == "out"
+                ]
+                counts = Counter(terminal_names(t.name, t.path) for t in outputs)
                 found[item.uid] = frozenset(
                     t.index
-                    for t in plan_terminals(item)
-                    if t.direction == "out" and t.at_index
+                    for t in outputs
+                    if t.index is not None
+                    and (
+                        not terminal_names(t.name, t.path)
+                        or counts[terminal_names(t.name, t.path)] > 1
+                    )
                 )
             case NetlistScope():
                 for frame in item.frames:
-                    found.update(_collect_output_indices(frame.body))
+                    found.update(_collect_output_indices(frame.body, verbose=verbose))
             case _:
                 pass
     return found
 
 
-def _assign_lvnet_handles(module: NetlistModule) -> _LvnetHandles:
+def _assign_lvnet_handles(module: NetlistModule, *, verbose: bool) -> _LvnetHandles:
     """Build the ONE handle map for this module (lvnet §7/§9): every CLOSED
     instance/constant gets its handle -- Phase 3: ``uid`` is the
     node's own stable BD uid (``uid_of``), not a positional occurrence
@@ -315,7 +329,8 @@ def _assign_lvnet_handles(module: NetlistModule) -> _LvnetHandles:
     return _LvnetHandles(
         by_uid=by_uid,
         names=net_names(module),
-        output_indices=_collect_output_indices(module.body),
+        output_indices=_collect_output_indices(module.body, verbose=verbose),
+        show_ids=verbose,
         named_definitions={
             identity: definition_text(named)
             for identity, named in collect_named_types(module, verbose=True).items()
@@ -425,9 +440,7 @@ def _source_text(
             return f"{written}{_constant_group(source, site_type, handles)}"
 
 
-def _lvnet_component(
-    instance: NetlistInstance, handles: _LvnetHandles
-) -> str | None:
+def _lvnet_component(instance: NetlistInstance, handles: _LvnetHandles) -> str | None:
     """The ``<what>`` half of a declaration line (§7) -- the faithful identity
     spelled ONLY at the declaration, never repeated on a net reference. Per §7's
     table: a subVI's fully-qualified ``qualified_name`` when it differs from the
@@ -493,17 +506,14 @@ def _render_lvnet_instance(
         header += _LVNET_BLOCK_OPEN
     lines.append(header)
 
-    inputs = {b.index: b for b in instance.inputs}
-    outputs = {o.net.index: o for o in instance.outputs}
-    rows = {r.index: r for r in instance.properties}
+    rows = {_row_key(r.index, r.line_order): r for r in instance.properties}
     for planned in planned_terminals:
-        if planned.direction == "in":
-            b = inputs[planned.index]
-            line = _node_input_line(b, planned, handles)
+        if planned.binding is not None:
+            line = _node_input_line(planned.binding, planned, handles)
         else:
-            o = outputs[planned.index]
-            line = TerminalLine(planned, type_text(o.lv_type))
-        row = rows.get(planned.index)
+            assert planned.output is not None
+            line = TerminalLine(planned, type_text(planned.output.lv_type))
+        row = rows.get(_row_key(planned.index, planned.line_order))
         if row is not None and (row.direction == "write") == (
             planned.direction == "in"
         ):
@@ -517,6 +527,12 @@ def _render_lvnet_instance(
                 ),
             )
         lines.append(f"{indent}{_LVNET_INDENT}{terminal_line_text(line)}")
+
+
+def _row_key(index: int | None, line_order: int | None) -> tuple[str, int | None]:
+    """What ties a Property Node row to its terminal line: the terminal's index, or
+    the position of its line when the node was read from text with no ``@k``."""
+    return ("index", index) if index is not None else ("line", line_order)
 
 
 def _node_input_line(
@@ -548,6 +564,8 @@ def _node_terminal_token(source: NodeTerminal, handles: _LvnetHandles) -> str:
     if indices is None:
         return _LVNET_REFERENCE_VALUE
     if source.index is None:
+        if source.path:
+            return terminal_token(source.name, source.path, None, False)
         return quote_name(node_terminal_name(source))
     return terminal_token(
         source.name, source.path, source.index, source.index in indices
@@ -949,7 +967,7 @@ def render_lvnet(
     ``types:``. The gate is the round-trip + reconstruct-idempotence +
     the golden.
     """
-    handles = replace(_assign_lvnet_handles(module), show_ids=verbose)
+    handles = _assign_lvnet_handles(module, verbose=verbose)
     header_name = display_name if display_name is not None else module.vi_name
     lines: list[str] = [vi_header_text(header_name, module.language, verbose=verbose)]
     if module.description is not None:

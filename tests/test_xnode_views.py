@@ -44,7 +44,13 @@ def test_a_match_regular_expression_xnode_is_named_by_its_library(
         "      out 'whole match' : String\n"
         "    front-panel::'whole' = 'Match Regular Expression'#112::'whole match'"
     )
-    assert views.diagram == block
+    assert views.diagram == (
+        "    function 'Match Regular Expression'#112:\n"
+        "      in 'input string'@0 : String = front-panel::'text'\n"
+        "      in 'regular expression'@1 : String with (constant=#114) = \"^\"\n"
+        "      out 'whole match'@2 : String\n"
+        "    front-panel::'whole' = 'Match Regular Expression'#112::'whole match'"
+    )
     assert views.terse == (
         "vi 'Regex.vi':\n"
         "  front-panel:\n"

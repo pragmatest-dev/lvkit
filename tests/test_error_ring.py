@@ -128,8 +128,8 @@ def test_the_views_show_the_ring_as_one_node(project: Project) -> None:  # noqa:
     views, _, _ = _views_and_run(project, _FORMAT_RING, "Mod")
     assert views.diagram == (
         "    function 'Error Ring'#110:\n"
-        "      out 'error out' : Error\n"
-        "      in 'parameter 0' : String = front-panel::'name 0'\n"
+        "      out 'error out'@0 : Error\n"
+        "      in 'parameter 0'@1 : String = front-panel::'name 0'\n"
         "    front-panel::'error out' = 'Error Ring'#110::'error out'"
     )
     assert views.describe_body() == (

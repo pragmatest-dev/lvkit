@@ -251,7 +251,7 @@ def test_corpus_class_default_is_one_short_line_and_reads_back() -> None:
         " = Item_Interface()"
     ) in terse
     assert re.search(
-        r"in 'input cluster' : TypeDef\{'Item_Interface.ctl'\} "
+        r"in 'input cluster'@\d+ : TypeDef\{'Item_Interface.ctl'\} "
         r"with \(constant=#\d+, constant-label=[^)]*\) = Cluster\(\)",
         verbose,
     )

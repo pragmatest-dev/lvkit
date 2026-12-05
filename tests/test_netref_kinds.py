@@ -109,7 +109,7 @@ def test_a_node_output_is_a_node_terminal(tmp_path: Path) -> None:
         ref_render(ref, names, qualified=True)
         == "Increment#1.x+1"
     )
-    assert "      in 'x' : I32 = 'Increment'#10::'x+1'" in views.lvnet
+    assert "      in 'x'@1 : I32 = 'Increment'#10::'x+1'" in views.lvnet
     back = _input_net(rebuilt, "20")
     assert isinstance(back, NodeTerminal)
     assert (back.node_uid, back.name, back.index) == ("10", "x+1", 0)
@@ -146,7 +146,7 @@ def test_a_constant_is_a_constant_reference(tmp_path: Path) -> None:
     names = net_names(built)
     assert ref_node(ref, names.names_by_uid) is None
     assert ref_bare(ref, names) == "7"
-    assert "      in 'x' : I32 with (constant=#701) = 7" in views.lvnet
+    assert "      in 'x'@1 : I32 with (constant=#701) = 7" in views.lvnet
     back = _input_net(rebuilt, "10")
     assert isinstance(back, ConstantRef)
     assert (back.constant_uid, back.value) == ("701", "7")
@@ -166,7 +166,7 @@ def test_a_front_panel_control_is_a_control_reference(tmp_path: Path) -> None:
     names = net_names(built)
     assert ref_node(ref, names.names_by_uid) is None
     assert ref_bare(ref, names) == "gain"
-    assert "      in 'x' : I32 = front-panel::'gain'" in views.lvnet
+    assert "      in 'x'@1 : I32 = front-panel::'gain'" in views.lvnet
     back = _input_net(rebuilt, "10")
     assert isinstance(back, ControlRef)
     assert (back.name, back.terminal_uid) == ("gain", "5010")
@@ -183,7 +183,7 @@ def test_a_structure_terminal_is_a_structure_net(tmp_path: Path) -> None:
     assert ref_node(ref, names.names_by_uid) is None
     assert ref_bare(ref, names) == "case-structure#600.out0"
     assert structure_terminal_text(ref, names, "::") == "case-structure#600::out0"
-    assert "      in 'x' : I32 = case-structure#600::out0" in views.lvnet
+    assert "      in 'x'@1 : I32 = case-structure#600::out0" in views.lvnet
     back = _input_net(rebuilt, "810")
     assert back == ref
 
@@ -199,7 +199,7 @@ def test_a_source_the_diagram_does_not_have_is_an_unresolved_reference(
     names = net_names(built)
     assert ref_node(ref, names.names_by_uid) == "999"
     assert ref_bare(ref, names) == "999.999"
-    assert "      in 'x' : I32 = 999::'999'" in views.lvnet
+    assert "      in 'x'@1 : I32 = 999::'999'" in views.lvnet
     assert _input_net(rebuilt, "10") == ref
 
 

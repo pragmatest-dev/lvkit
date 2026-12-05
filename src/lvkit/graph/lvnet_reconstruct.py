@@ -120,7 +120,6 @@ from .lvnet_parse import (
     ParsedLvnet,
     ParsedNode,
     ParsedScope,
-    ParsedTerminalLine,
 )
 from .lvnet_reconstruct_common import (
     DESCRIPTIONS_KEY,
@@ -159,12 +158,7 @@ from .lvnet_reconstruct_scopes import (
     sequence_outputs,
 )
 from .lvnet_subdiagram import disable_frame_fields
-from .lvnet_terminal_line import is_row_kind, terminal_names
-from .lvnet_terminal_line_read import (
-    TerminalToken,
-    WrittenTerminal,
-    written_terminals,
-)
+from .lvnet_terminal_line import terminal_names
 from .lvnet_type_read import TypeTable
 from .lvnet_uses_block import ParsedDependency
 from .netlist import (
@@ -311,22 +305,20 @@ def _index_handles(
                     NodeTerminal(
                         node_uid=uid,
                         name=line.name,
-                        index=written.index,
+                        index=line.index,
                         path=line.path,
-                        element=written.element,
                     )
-                    for line, written in _written_lines(item)
+                    for line in item.terminals
                     if line.direction == "out"
                 ),
                 input_terminals=tuple(
                     NodeTerminal(
                         node_uid=uid,
                         name=line.name,
-                        index=written.index,
+                        index=line.index,
                         path=line.path,
-                        element=written.element,
                     )
-                    for line, written in _written_lines(item)
+                    for line in item.terminals
                     if line.direction == "in"
                 ),
                 value_terminal=(
@@ -381,23 +373,6 @@ _REVERSE_DISABLE_KEYWORD: dict[str, DisableStructureKind] = {
 }
 
 
-def _written_lines(
-    item: ParsedNode,
-) -> list[tuple[ParsedTerminalLine, WrittenTerminal]]:
-    """Each Terminal line of ``item`` with the index and element flag the text
-    gives it."""
-    kind = _REVERSE_INSTANCE_KEYWORDS.get(item.kind)
-    row = kind is not None and is_row_kind(kind)
-    written = written_terminals(
-        [
-            (t.direction, TerminalToken(t.name, t.path, t.index), t.hidden)
-            for t in item.terminals
-        ],
-        row=row,
-    )
-    return list(zip(item.terminals, written, strict=True))
-
-
 def _reconstruct_instance(
     item: ParsedNode,
     registry: dict[str, HandleTarget],
@@ -418,9 +393,14 @@ def _reconstruct_instance(
     reference: ReferenceTarget | None = None
     component = item.component
     where = f"node {item.handle!r}"
-    lines = _written_lines(item)
-    # A variable's one value terminal is an input when the node writes it.
-    writes = any(t.direction == "in" and w.index == 0 for t, w in lines)
+    lines = item.terminals
+    # A variable's value terminal is its index 0, else its first line (terse text
+    # has no ``@k`` and writes the lines in terminal order); it is an input when the
+    # node writes it.
+    value_line = next((t for t in lines if t.index == 0), lines[0] if lines else None)
+    writes = value_line is not None and value_line.direction == "in"
+    # A node whose lines do not all carry ``@k`` keeps the order they were written in.
+    ordered = any(t.index is None for t in lines)
     if kind_enum in _LVNET_SETTINGS_ONLY_KINDS - _LVNET_VARIABLE_KINDS:
         target_object = getattr(item.settings, "object", None)
         if target_object is not None and kind_enum in (
@@ -475,7 +455,8 @@ def _reconstruct_instance(
     inputs: list[NetlistTerminalBinding] = []
     outputs: list[NetlistOutput] = []
     properties: list[NetlistPropertyAccess] = []
-    for t, written in lines:
+    for position, t in enumerate(lines):
+        line_order = position if ordered else None
         lv_type = types.read(t.type)
         row_net: NetRef | None = None
         if t.direction == "in":
@@ -502,10 +483,10 @@ def _reconstruct_instance(
                     inverted=t.inverted,
                     required=t.required,
                     lv_type=lv_type,
-                    index=written.index,
+                    index=t.index,
                     path=t.path,
-                    element=written.element,
                     hidden=t.hidden,
+                    line_order=line_order,
                 )
             )
             row_net = net
@@ -513,12 +494,17 @@ def _reconstruct_instance(
             ref = NodeTerminal(
                 node_uid=target.uid,
                 name=t.name,
-                index=written.index,
+                index=t.index,
                 path=t.path,
-                element=written.element,
             )
             outputs.append(
-                NetlistOutput(net=ref, type=t.type, lv_type=lv_type, hidden=t.hidden)
+                NetlistOutput(
+                    net=ref,
+                    type=t.type,
+                    lv_type=lv_type,
+                    hidden=t.hidden,
+                    line_order=line_order,
+                )
             )
             row_net = ref
         if t.property_code:
@@ -528,7 +514,8 @@ def _reconstruct_instance(
                     name=".".join(segments),
                     direction="write" if t.direction == "in" else "read",
                     net=row_net,
-                    index=written.index,
+                    index=t.index,
+                    line_order=line_order,
                     segments=segments,
                     codes=t.property_code,
                     class_type=(

@@ -79,10 +79,10 @@ LVNET_NODE = {
     "new": (
         "    function 'Variant To Data'#10:\n"
         "      in 'error in' : ? unwired ; default ?\n"
-        "      out 'error out'@3 : ?\n"
-        "      in 'Variant'@8 : ? unwired ; default ?\n"
+        "      out 'error out' : ?\n"
+        "      in 'Variant' : ? unwired ; default ?\n"
         "      in 'type' : ? unwired ; default ?\n"
-        "      out 'data'@11 : ?"
+        "      out 'data' : ?"
     ),
 }
 TOOLTIP = (

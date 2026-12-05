@@ -50,7 +50,7 @@ def _round_trips(views: Views) -> None:
 def test_a_ring_with_its_own_values_names_the_selected_item(tmp_path: Path) -> None:
     views = _views(tmp_path, ring_constant(701, 2, _ITEMS, [2, 3, 4]))
     assert views.diagram.splitlines()[2] == (
-        "      in 'x' : I32 "
+        "      in 'x'@1 : I32 "
         'with (constant=#701, constant-type='
         'Ring{I32, \'verify\'=2, \'commit\'=3, \'reserve\'=4}) '
         "= 2 'verify'"
@@ -66,7 +66,7 @@ def test_a_ring_numbered_from_zero_lists_names_and_still_names_the_item(
 ) -> None:
     views = _views(tmp_path, ring_constant(701, 1, ["a", "b", "c"]))
     assert views.diagram.splitlines()[2] == (
-        "      in 'x' : I32 "
+        "      in 'x'@1 : I32 "
         'with (constant=#701, constant-type=Ring{I32, \'a\'=0, \'b\'=1, \'c\'=2}) '
         "= 1 'b'"
     )
@@ -77,7 +77,7 @@ def test_a_ring_numbered_from_zero_lists_names_and_still_names_the_item(
 def test_a_value_that_is_no_item_has_no_name(tmp_path: Path) -> None:
     views = _views(tmp_path, ring_constant(701, 9, _ITEMS, [2, 3, 4]))
     assert views.diagram.splitlines()[2] == (
-        "      in 'x' : I32 "
+        "      in 'x'@1 : I32 "
         'with (constant=#701, constant-type='
         'Ring{I32, \'verify\'=2, \'commit\'=3, \'reserve\'=4}) '
         "= 9"
@@ -89,7 +89,7 @@ def test_a_value_that_is_no_item_has_no_name(tmp_path: Path) -> None:
 def test_an_item_that_needs_quotes_is_quoted(tmp_path: Path) -> None:
     views = _views(tmp_path, ring_constant(701, 7, ["a, b", "c = d"], [7, 8]))
     assert views.diagram.splitlines()[2] == (
-        "      in 'x' : I32 "
+        "      in 'x'@1 : I32 "
         'with (constant=#701, constant-type=Ring{I32, \'a, b\'=7, \'c = d\'=8}) '
         "= 7 'a, b'"
     )

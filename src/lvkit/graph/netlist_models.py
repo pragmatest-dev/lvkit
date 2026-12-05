@@ -194,6 +194,10 @@ class NetlistTerminalBinding:
     # The terminal is hidden (objFlags bit 0x800000): it cannot be wired, so it has
     # no ``net`` and no ``default`` (spec §3, §4.1).
     hidden: bool = False
+    # The position of this terminal's line among its node's lines in the text it was
+    # read from, set by the reader on a node whose lines do not all carry ``@k``;
+    # it orders those lines when written again.
+    line_order: int | None = None
 
 
 @dataclass(frozen=True)
@@ -212,10 +216,12 @@ class NetlistPropertyAccess:
     name: str
     direction: str  # "read" | "write"
     net: NetRef | None
-    index: int = 0
+    index: int | None = 0
     segments: tuple[str, ...] = ()
     codes: tuple[int, ...] = ()
     class_type: LVType | None = None
+    # See ``NetlistTerminalBinding.line_order``.
+    line_order: int | None = None
 
 
 @dataclass(frozen=True)
@@ -238,6 +244,8 @@ class NetlistOutput:
     read: bool = False
     # The terminal is hidden (objFlags bit 0x800000), see ``NetlistTerminalBinding``.
     hidden: bool = False
+    # See ``NetlistTerminalBinding.line_order``.
+    line_order: int | None = None
 
 
 class LoopCondition(StrEnum):

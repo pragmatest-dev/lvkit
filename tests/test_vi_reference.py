@@ -179,14 +179,14 @@ def test_open_vi_reference_of_a_constant_path_calls_that_vi(tmp_path: Path) -> N
     )
     assert _lvnet(loaded).endswith(
         "    function 'Open VI Reference'#20:\n"
-        "      out 'vi reference'@3 : ?\n"
-        "      in 'options'@9 : ? unwired ; default ?\n"
+        "      out 'vi reference' : ?\n"
+        "      in 'options' : ? unwired ; default ?\n"
         '      in \'vi path\' : ? = Path("Callee_BDHb.xml")\n'
         "    subvi 'Call By Reference'#30:\n"
         "      out @-4 : ?\n"
         "      in @-3 : ? unwired ; default ?\n"
         "      out @-2 : ?\n"
-        "      in @-1 : ? = 'Open VI Reference'#20::'vi reference'@3\n"
+        "      in @-1 : ? = 'Open VI Reference'#20::'vi reference'\n"
         "      in @0 : ? = 5\n"
         "      out @1 : ?"
     )
@@ -241,20 +241,20 @@ def test_static_reference_name_open_start_submits_the_call(tmp_path: Path) -> No
     )
     assert _lvnet(loaded).endswith(
         "    property-node#60:\n"
-        "      in 'reference'@0 : 'VIRefnum' = vi-server-reference#10::value\n"
-        "      out 'reference out'@1 : ?\n"
-        "      in 'error in (no error)'@2 : ? unwired ; default ?\n"
-        "      out 'error out'@3 : ?\n"
-        "      out 'Name'@4 : ? with (property-code=[500])\n"
+        "      in 'reference' : 'VIRefnum' = vi-server-reference#10::value\n"
+        "      out 'reference out' : ?\n"
+        "      in 'error in (no error)' : ? unwired ; default ?\n"
+        "      out 'error out' : ?\n"
+        "      out 'Name' : ? with (property-code=[500])\n"
         "    function 'Open VI Reference'#20:\n"
-        "      out 'vi reference'@3 : ?\n"
-        "      in 'options'@9 : ? unwired ; default ?\n"
-        "      in 'vi path' : ? = property-node#60::'Name'@4\n"
+        "      out 'vi reference' : ?\n"
+        "      in 'options' : ? unwired ; default ?\n"
+        "      in 'vi path' : ? = property-node#60::'Name'\n"
         "    subvi 'Start Asynchronous Call'#30 with (label=\"Start Asynchronous Call\"):\n"  # noqa: E501
         "      out @-4 : ?\n"
         "      in @-3 : ? unwired ; default ?\n"
         "      out @-2 : ?\n"
-        "      in @-1 : ? = 'Open VI Reference'#20::'vi reference'@3\n"
+        "      in @-1 : ? = 'Open VI Reference'#20::'vi reference'\n"
         "      in @0 : ? = 5\n"
         "      out @1 : ?"
     )

@@ -575,25 +575,25 @@ vi 'Stopper.vi':
   block-diagram:
     function 'Create User Event'#114:
       in 'user event datatype' : Boolean = False
-      in 'error in (no error)'@3 : Error unwired
-      out 'user event'@8 : UserEventRefnum{Boolean}
-      out 'error out'@11 : Error
+      in 'error in (no error)' : Error unwired
+      out 'user event' : UserEventRefnum{Boolean}
+      out 'error out' : Error
     function 'Reg Events'#128:
       in 'event registration refnum' : EventRegistrationRefnum{'Stop' 'User Event' : UserEventRefnum{Boolean}} unwired
       out 'event registration refnum' : EventRegistrationRefnum{'Stop' 'User Event' : UserEventRefnum{Boolean}}
-      in 'error in (no error)' : Error = 'Create User Event'#114::'error out'@11
+      in 'error in (no error)' : Error = 'Create User Event'#114::'error out'
       out 'error out' : Error
-      in 'event source' : UserEventRefnum{Boolean} = 'Create User Event'#114::'user event'@8
+      in 'event source' : UserEventRefnum{Boolean} = 'Create User Event'#114::'user event'
     function 'Generate User Event'#141:
-      in 'user event' : UserEventRefnum{Boolean} = 'Create User Event'#114::'user event'@8
+      in 'user event' : UserEventRefnum{Boolean} = 'Create User Event'#114::'user event'
       in 'event data' : Boolean = True
-      in 'error in'@3 : Error = 'Reg Events'#128::'error out'
-      out 'user event out'@8 : UserEventRefnum{Boolean}
-      out 'error out'@11 : Error
+      in 'error in' : Error = 'Reg Events'#128::'error out'
+      out 'user event out' : UserEventRefnum{Boolean}
+      out 'error out' : Error
     while-loop#147 with (stop=if-true):
       in condition : Boolean
       tunnel in0 : EventRegistrationRefnum{'Stop' 'User Event' : UserEventRefnum{Boolean}} = 'Reg Events'#128::'event registration refnum'
-      tunnel in1 : Error = 'Generate User Event'#141::'error out'@11
+      tunnel in1 : Error = 'Generate User Event'#141::'error out'
       event-structure#158:
         in timeout : I32 unwired ; default -1
         in dynamic : EventRegistrationRefnum{'Stop' 'User Event' : UserEventRefnum{Boolean}} = while-loop#147::in0
@@ -606,8 +606,8 @@ vi 'Stopper.vi':
         case event-structure#158::dynamic.'Stop' 'User Event':
           event-data-node#178:
             in @0 : Cluster{'Source' : U32, 'Type' : U32, 'Time' : U32, 'UsrEvtRef' : UserEventRefnum, 'Stop' : Boolean} unwired ; default ?
-            out 'Stop'@1 : Boolean
-          front-panel::'Stop Seen' = event-data-node#178::'Stop'@1
+            out 'Stop' : Boolean
+          front-panel::'Stop Seen' = event-data-node#178::'Stop'
           event-structure#158::out0 = True
       while-loop#147::condition = event-structure#158::out0"""  # noqa: E501
 

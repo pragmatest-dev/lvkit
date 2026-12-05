@@ -7,6 +7,7 @@ field with `assert_lossless`."""
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 
 import pytest
@@ -188,6 +189,13 @@ def _views(module: NetlistModule) -> tuple[str, str]:
     return texts[0], texts[1]
 
 
+def _same_but_for_node_slots(terse: str, verbose: str) -> None:
+    """Terse and verbose are the same text but for the `@k` verbose writes on a
+    node's terminal lines."""
+    slots = re.compile(r"(?m)^(      (?:in|out) '[^']*')@\d+")
+    assert slots.sub(r"\1", verbose) == terse
+
+
 def _front_panel_lines(text: str) -> list[str]:
     head = text.split("  block-diagram:")[0]
     return [
@@ -213,7 +221,7 @@ def test_a_control_is_read_and_an_indicator_driven_by_their_labels() -> None:
         source=ControlRef("Array", None),
     )
     terse, verbose = _views(module)
-    assert terse == verbose
+    _same_but_for_node_slots(terse, verbose)
     assert terse == (
         "vi 'T.vi':\n"
         "  front-panel:\n"
@@ -230,7 +238,7 @@ def test_a_control_is_read_and_an_indicator_driven_by_their_labels() -> None:
 def test_an_indicator_nothing_drives_is_unwired() -> None:
     module = _module([_pane("Out", "output", None, rule=WiringRequirement.UNKNOWN)])
     terse, verbose = _views(module)
-    assert terse == verbose
+    _same_but_for_node_slots(terse, verbose)
     assert _diagram(terse).splitlines()[-1] == "    front-panel::'Out' unwired"
 
 
@@ -292,7 +300,7 @@ def test_a_control_off_the_pane_has_neither_a_slot_nor_a_requirement() -> None:
         source=ControlRef("On", None),
     )
     terse, verbose = _views(module)
-    assert terse == verbose
+    _same_but_for_node_slots(terse, verbose)
     assert _front_panel_lines(terse) == ["in 'On'@0 : I32 optional", "out 'Off' : I32"]
 
 
@@ -324,7 +332,7 @@ def test_a_caption_is_a_setting_and_a_hidden_one_says_so() -> None:
         source=ControlRef("Go", None),
     )
     terse, verbose = _views(module)
-    assert terse == verbose
+    _same_but_for_node_slots(terse, verbose)
     assert _front_panel_lines(terse) == [
         "in 'Go'@0 : I32 with (caption=\"Go\")",
         "in 'Stop'@1 : I32 with (caption=\"Stop\", caption-visible=False)",
@@ -348,7 +356,7 @@ def test_start_state_and_mechanical_action_are_settings() -> None:
         source=ControlRef("Abort", None),
     )
     terse, verbose = _views(module)
-    assert terse == verbose
+    _same_but_for_node_slots(terse, verbose)
     assert _front_panel_lines(terse) == [
         "in 'Abort'@0 : I32 with (visible=False, disabled=disabled-and-grayed-out, "
         "mechanical-action=latch-when-released)",
@@ -402,7 +410,7 @@ def test_the_saved_default_follows_the_settings_in_both_modes() -> None:
         source=ControlRef("Status", None),
     )
     terse, verbose = _views(module)
-    assert terse == verbose
+    _same_but_for_node_slots(terse, verbose)
     assert _front_panel_lines(terse) == [
         "in 'Status'@0 : String with (disabled=disabled) ; default \"Initializing ...\"",  # noqa: E501
         "in 'Empty'@1 : String",
@@ -520,7 +528,7 @@ def test_every_unrecorded_start_state_round_trips_with_the_rest() -> None:
         source=ControlRef("Go", None),
     )
     terse, verbose = _views(module)
-    assert terse == verbose
+    _same_but_for_node_slots(terse, verbose)
     assert _front_panel_lines(terse)[0] == (
         "in 'Go'@0 : Boolean with (visible=?, disabled=?, mechanical-action=?)"
     )

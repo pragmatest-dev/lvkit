@@ -186,7 +186,7 @@ def test_lvnet_names_the_library_and_lists_it_under_uses() -> None:
     assert "    library 'SV Sample.lvlib' with (missing=True)\n" in text
     for uid in ("1033", "1112", "977"):
         assert f"shared-variable#{uid} with (object='SV Sample.lvlib'::'Value'" in text
-    assert "out 'timestamp' : TimeStamp" in text
+    assert "out 'timestamp'@3 : TimeStamp" in text
 
 
 def _assert_strict_round_trip(text: str, module: NetlistModule) -> None:

@@ -98,8 +98,8 @@ def test_a_stacked_register_is_one_line_with_its_depth(tmp_path: Path) -> None:
     assert "      shift-register shift0 : I32 with (depth=2, constant=#702) = 7" in lines  # noqa: E501
     assert "      for-loop#400::shift0-init-back1 with (constant=#703) = 9" in lines
     assert "    front-panel::'result' = for-loop#400::shift0-out" in lines
-    assert "        in 'x' : I32 = for-loop#400::shift0" in lines
-    assert "        in 'x' : I32 = for-loop#400::shift0-back1" in lines
+    assert "        in 'x'@1 : I32 = for-loop#400::shift0" in lines
+    assert "        in 'x'@1 : I32 = for-loop#400::shift0-back1" in lines
     assert "      for-loop#400::shift0-next = 'Increment'#20::'x+1'" in lines
 
 

@@ -77,8 +77,8 @@ def test_this_vi_names_the_vi_by_its_decoded_class(tmp_path: Path) -> None:
         "    vi-server-reference#80 : VIServerRefnum{VI} with (object=this-vi, "
         'label="This VI", label-visible=True)\n'
         "    function 'Increment'#810 with (primitive-id=1057):\n"
-        "      out 'x+1' : I32\n"
-        "      in 'x' : I32 = vi-server-reference#80::value"
+        "      out 'x+1'@0 : I32\n"
+        "      in 'x'@1 : I32 = vi-server-reference#80::value"
     )
     _round_trips(views)
 

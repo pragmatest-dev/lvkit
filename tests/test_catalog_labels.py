@@ -37,12 +37,12 @@ def test_a_label_with_default_parentheticals_and_an_enum_default(
     lvnet writes every name in single quotes."""
     views = _views(tmp_path, 1165, [(8, STR), (9, I32), (10, BOOL), (11, STR)], STR)
     assert views.diagram.splitlines()[1:] == [
-        "      out 'error out' : String",
+        "      out 'error out'@0 : String",
         "      in 'error in (no error)'@8 : String unwired ; default ?",
-        "      in 'byte order (0:big-endian, network order)' : I32 unwired",
-        "      in 'data includes array or string size? (T)' : Boolean "
+        "      in 'byte order (0:big-endian, network order)'@9 : I32 unwired",
+        "      in 'data includes array or string size? (T)'@10 : Boolean "
         "unwired ; default True",
-        "      in 'binary string' : String unwired ; default ?",
+        "      in 'binary string'@11 : String unwired ; default ?",
     ]
     assert [t["name"] for t in views.json["components"][0]["inputs"]] == [
         "error in (no error)",
@@ -60,7 +60,7 @@ def test_an_expression_label_is_shown_whole(tmp_path: Path) -> None:
         (1210, [(1, I32)], "log(x)"),
     ):
         views = _views(tmp_path / str(prim_id), prim_id, inputs, I32)
-        assert f"      out '{label}' : I32" in views.diagram
+        assert f"      out '{label}'@0 : I32" in views.diagram
 
 
 def test_a_label_that_is_not_a_default_keeps_its_parenthetical(
