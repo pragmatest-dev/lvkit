@@ -11,7 +11,15 @@ from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from tests import structure_xml_cases as cases
-from tests.structure_diagrams import Views, front_panel_xml, load
+from tests.structure_diagrams import (
+    EVENT_VALUE_CHANGE,
+    Views,
+    event_structure,
+    frame_diagram,
+    front_panel_xml,
+    load,
+    root_diagram,
+)
 from tests.test_lvnet_identity import _assert_graph_identity
 
 
@@ -111,3 +119,41 @@ def test_the_case_selector_is_read_back(tmp_path: Path) -> None:
     assert views.diagram.splitlines()[4] == "      case False:"
     _round_trips(views)
     assert module is not None
+
+
+_TYPEDEF_FRONT_PANEL = (
+    '<SL__rootObject class="oHExt" uid="1"><root class="supC" uid="2">'
+    '<ddoList><SL__arrayElement uid="10" /></ddoList>'
+    '<paneHierarchy class="pane" uid="3"><zPlaneList>'
+    '<SL__arrayElement class="fPDCO" uid="10"><objFlags>0</objFlags>'
+    "<typeDesc>TypeID(4)</typeDesc>"
+    '<ddo class="typeDef" uid="101"><partsList>'
+    '<SL__arrayElement class="label" uid="102"><textRec class="textHair">'
+    '<text>"stop"</text></textRec></SL__arrayElement>'
+    '<SL__arrayElement class="stdNum" uid="103"><typeDesc>TypeID(4)</typeDesc>'
+    "<partsList /></SL__arrayElement>"
+    "</partsList></ddo></SL__arrayElement>"
+    "</zPlaneList></paneHierarchy></root></SL__rootObject>"
+)
+
+
+def test_an_event_names_a_typedef_control_by_the_control_it_wraps(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "T_FPHb.xml").write_text(_TYPEDEF_FRONT_PANEL, encoding="utf-8")
+    frame = frame_diagram(4101, 4102, [])
+    xml = root_diagram(
+        [
+            event_structure(
+                4000, [], [frame], [EVENT_VALUE_CHANGE], sources=[103], kinds=[3]
+            )
+        ],
+        [],
+        [],
+    )
+    views = load(tmp_path, xml)
+    assert views.diagram == (
+        "    event-structure#4000:\n      case front-panel::'stop' 'Value Change':"
+    )
+    assert "pane#" not in views.terse
+    _round_trips(views)

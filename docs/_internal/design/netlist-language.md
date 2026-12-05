@@ -645,7 +645,7 @@ type 'NI Session Management V1 Client.lvlib:Session Reservation.lvclass:Connecti
 - Array: `[<value>, …]`, nested one level per dimension. An empty array is `[]`; an empty array whose stored sizes are not all 0, which the brackets cannot show, is `Array(dimension-sizes=[0, 3])`, the same keyword as the type's (`models.py` `EmptyArray`).
 - Cluster: `Cluster('<field>'=<value>, …)`, an unnamed field `@k=<value>`, a repeated one `'<field>'@k=<value>` (the name kept, as on a terminal), for every cluster, anonymous or typedef (the line gives the type). `Error()`, `Error('status'=True, 'code'=2, 'source'="msg")`. A field at its data type's default is left out when the type is known, in both modes, so a class's private data at its defaults is `Cluster()`; every field is written when the type is missing.
 - A class object: `Class{'<the object's own class>'}('<field>'=<value>, …)`: the object's class, which can be a child of the wire's class or sit on a `LabVIEWObject` wire (`33.verbose.txt:222`).
-- `Variant()`, `Variant(<type>=<value>, '<attribute>'=<value>, …)` (items: the data's type and value, then named attributes; `models.py:163-172`).
+- `Variant()`, `Variant(value : <type> = <value>, '<attribute>'=<variant>, …)` (the data's type and value first, then named attributes, each another variant: `Variant(value : I32 = 5, 'units'=Variant(value : String = "V"))`; `models.py:163-172`). Read: "a Variant of a value, which has type I32 and is 5, with attribute units".
 - `Set(<value>, …)`; `Map(<key value>=<value>, …)`.
 - `Waveform{DBL}('t0'=…, 'dt'=…, 'Y'=[…])` (`measure_data.py:10-14`).
 - `Picture()` empty; a picture with content: `Picture(Operation(code=<n>, PictureBytes("<base64 of its payload>")), …)`, one `Operation` per stored record, the operation number only: no file stores a name for it (the Picture type is a header, a size and a label, pylabview `LVdatatype.py:1506-1527`; a record is a u16 code, a length and the payload, `picture_records.py`).
@@ -858,9 +858,7 @@ Terse is the same, except `subvi 'Launch VI Tester.vi'#189 : '…'` has no label
 
 - **Open: JSON values JSON cannot hold exactly** (NaN, Inf, EXT digits, integers past 2^53, Path, TimeStamp, an enum item, Not a Refnum). The rest are JSON's own types (`true`, `0`, `"abc"`, arrays, objects; maintainer 2026-12-03: "why would we use \"True\" for a bool instead of how a bool is stored in json?").
 - **Open: the JSON form (§12).** Decision E5 (keys and values in lvnet's words, each port's terminal index, the same losslessness check) and the maintainer's 2026-12-04 "plain structured data … lvnet words for keys": no lvnet text inside a JSON string (`'Launch VI Tester.vi'#189`, `case-structure#487.out0`); `lv_type` today uses internal names (`underlying_type`, `NumInt32`, `type_id`).
-- **Open: a reference input's default written as text:** `in 'application reference' : VIServerRefnum{…} unwired ; default (application of the calling VI)`.
 - **Open: wording.** The spec's word "handle" (§9 and 34 other places) is replaced by what the line shows: the kind, the name, the uid.
-- **Implementation does not match §2.3 / §8.3:** a shift register writes two settings groups and `depth=1` (today's output `shift-register shift0 : Picture (depth=1) (constant=#811, constant-label="new picture") = Picture()`).
 
 ## 18. Implementation work
 

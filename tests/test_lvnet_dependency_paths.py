@@ -120,13 +120,16 @@ def _entry(lines: list[str], qualified: str) -> str:
     return " ".join(line.split())
 
 
-def test_terse_writes_the_stored_path_and_no_marks(tmp_path: Path) -> None:
+def test_terse_writes_the_stored_path_and_a_missing_mark(tmp_path: Path) -> None:
     lines = _text(_manifest(tmp_path), verbose=False)
     assert _entry(lines, "B.vi") == "subvi 'B.vi' with (path=\"./B.vi\")"
     assert _entry(lines, "L.vi") == "subvi 'L.vi' with (path=\"<userlib>/_OpenG.lib/L.vi\")"  # noqa: E501
-    assert _entry(lines, "G.vi") == "subvi 'G.vi' with (path=\"<vilib>/Utility/G.vi\")"
+    assert (
+        _entry(lines, "G.vi")
+        == "subvi 'G.vi' with (path=\"<vilib>/Utility/G.vi\", missing=True)"
+    )
     assert _entry(lines, "D.vi") == "subvi 'D.vi' with (path=\"./D.vi\")"
-    assert not any("missing=" in ln or "found=" in ln for ln in lines)
+    assert not any("found=" in ln for ln in lines)
 
 
 def test_verbose_marks_a_missing_file_and_one_found_elsewhere(tmp_path: Path) -> None:

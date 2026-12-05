@@ -139,4 +139,4 @@ def test_the_saved_broken_setup_vis_print_numchans_as_u32(relative: str) -> None
     text = render_lvnet(build_netlist_from_graph(graph, vi), display_name=vi_path.name)
     rows = [x.strip() for x in text.splitlines() if "out 'NumChans'" in x]
     assert rows
-    assert all(" : U32 " in x for x in rows)
+    assert all(x.split(" : ")[1].split()[0] == "U32" for x in rows)

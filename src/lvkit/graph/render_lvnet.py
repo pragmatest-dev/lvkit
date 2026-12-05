@@ -18,7 +18,7 @@ from dataclasses import dataclass, field, replace
 from ..models import (
     LVType,
 )
-from ..string_literal import quote_name
+from ..string_literal import quote_name, quote_string
 from ..terminal_default import DefaultBehavior
 from ..vi_files import strip_vi_extension
 from .border_kind import BorderKind, terminal_word
@@ -35,7 +35,7 @@ from .lvnet_grammar import (
     _BLOCK_DIAGRAM_HEADER_LINE,
     _LVNET_ANNOTATION_SEP,
     _LVNET_BLOCK_OPEN,
-    _LVNET_DEFAULT_CONSTRUCTOR_SUFFIX,
+    _LVNET_DEFAULT_BEHAVIOR_KEYWORD,
     _LVNET_DEFAULT_KEYWORD,
     _LVNET_DRIVER_OP,
     _LVNET_INDENT,
@@ -119,7 +119,6 @@ from .netlist_models import (
     UnresolvedRef,
     WhileLoopSettings,
 )
-from .netlist_value import default_type_label
 from .netref_text import (
     NetNames,
     feedback_ref_text,
@@ -143,21 +142,20 @@ from .type_default_value import holds_default_value
 def lvnet_unwired_trailing(dv: DefaultValue) -> str:
     """The trailing text of an unwired input line (lvnet §4.1): ``unwired`` alone
     when the input holds the type's default value, else ``unwired ; default
-    <value>`` (the value, ``?`` when none is known, or a documented behaviour in
-    parentheses)."""
+    <value>`` (the value, or ``?`` when none is known), or ``unwired ;
+    default-behavior "<text>"`` for a documented behaviour."""
     value = dv.value
+    keyword = _LVNET_DEFAULT_KEYWORD
     if isinstance(value, UnknownDefault):
         shown = value.value
     elif isinstance(value, DefaultBehavior):
-        shown = f"({value.value})"
+        keyword = _LVNET_DEFAULT_BEHAVIOR_KEYWORD
+        shown = quote_string(value.value)
     elif holds_default_value(value, dv.lv_type):
         return _LVNET_UNWIRED_KEYWORD
     else:
         shown = value_text(value, dv.lv_type)
-    return (
-        f"{_LVNET_UNWIRED_KEYWORD}{_LVNET_ANNOTATION_SEP}"
-        f"{_LVNET_DEFAULT_KEYWORD} {shown}"
-    )
+    return f"{_LVNET_UNWIRED_KEYWORD}{_LVNET_ANNOTATION_SEP}{keyword} {shown}"
 
 
 def _lvnet_handle_base(name: str) -> str:
@@ -449,9 +447,6 @@ def _source_text(
             uid = source.constant_uid
             if uid is not None and uid in handles.by_uid:
                 return constant_reference_text(uid)
-            default_label = default_type_label(source.value, source.lv_type)
-            if default_label is not None and not handles.show_ids:
-                return f"{default_label}{_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX}"
             # An inlined (unlabeled) constant's value, written from its type.
             written = value_text(source.value, source.lv_type)
             return f"{written}{_constant_group(source, site_type, handles)}"
@@ -536,11 +531,11 @@ def _render_lvnet_instance(
         ):
             line = replace(
                 line,
-                property_code=row.codes,
+                property_code=row.codes if verbose else (),
                 class_type=(
-                    None
-                    if row.class_type is None
-                    else TypeText(type_text(row.class_type))
+                    TypeText(type_text(row.class_type))
+                    if verbose and row.class_type is not None
+                    else None
                 ),
             )
         lines.append(f"{indent}{_LVNET_INDENT}{terminal_line_text(line)}")
@@ -614,9 +609,6 @@ def _render_lvnet_constant(
             label=shown_label,
             unit_label=const.unit_label if const.unit_label_visible else None,
         )
-    default_label = default_type_label(const.value, const.lv_type)
-    if not handles.show_ids and default_label is not None:
-        value = f"{default_label}{_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX}"
     lines.append(
         f"{indent}{handle}{_LVNET_TYPE_SEP}{type_label}"
         f"{lvnet_settings_group(settings)}{_LVNET_DRIVER_OP}{value}"

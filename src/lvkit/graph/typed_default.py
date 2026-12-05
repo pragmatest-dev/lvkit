@@ -37,10 +37,9 @@ from .lvnet_value_kind import ValueKind, value_kind
 from .type_default_value import (
     DEFAULT_PATH_TEXT,
     EMPTY_PICTURE_TEXT,
+    EMPTY_VARIANT_TEXT,
     default_structured_value,
 )
-
-_EMPTY_VARIANT_TEXT = "Variant()"
 
 
 @dataclass(frozen=True)
@@ -81,7 +80,7 @@ def typed_default(value: DefaultData, lv_type: LVType | None) -> TypedDefault | 
     if is_variant_type_name(lv_type.underlying_type):
         if value != []:
             return None
-        return TypedDefault(_EMPTY_VARIANT_TEXT, VariantData(None, None))
+        return TypedDefault(EMPTY_VARIANT_TEXT, VariantData(None, None))
     if lv_type.underlying_type == "Picture":
         # The empty picture, as an empty Picture constant decodes (``None``).
         return (
@@ -207,6 +206,10 @@ def is_empty_default(value: DefaultData, lv_type: LVType | None) -> bool:
         return value == DEFAULT_PATH_TEXT
     if underlying == "Refnum" and not lv_type.classname:
         return value == NULL_REFNUM
+    if is_variant_type_name(underlying):
+        return value == EMPTY_VARIANT_TEXT
+    if underlying == "Picture":
+        return value == EMPTY_PICTURE_TEXT
     if is_string_type_name(underlying):
         return value in ("", "''")
     if (

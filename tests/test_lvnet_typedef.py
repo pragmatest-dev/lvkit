@@ -302,7 +302,7 @@ def _uses() -> tuple[TypedefRef, ...]:
     )
 
 
-def test_uses_entries_are_the_stored_paths_with_marks_in_verbose() -> None:
+def test_uses_entries_are_the_stored_paths_with_marks() -> None:
     info = _info(uses=_uses())
     assert _lines(info)[1:6] == [
         "  uses:",
@@ -310,7 +310,7 @@ def test_uses_entries_are_the_stored_paths_with_marks_in_verbose() -> None:
         "    type-def 'Lib.lvlib:Strict.ctl' with (path=\"../Strict.ctl\", "
         "status=strict-type-def)",
         "    class 'Cls.lvclass'",
-        "    type-def 'Gone.ctl' with (path=\"<vilib>/Gone.ctl\")",
+        "    type-def 'Gone.ctl' with (path=\"<vilib>/Gone.ctl\", missing=True)",
     ]
     assert _lines(info, verbose=True)[1:6] == [
         "  uses:",
@@ -320,7 +320,7 @@ def test_uses_entries_are_the_stored_paths_with_marks_in_verbose() -> None:
         "    class 'Cls.lvclass'",
         "    type-def 'Gone.ctl' with (path=\"<vilib>/Gone.ctl\", missing=True)",
     ]
-    back = _round_trip(info, modes=(True,))  # missing / found are verbose only
+    back = _round_trip(info, modes=(True,))  # found is verbose only
     assert back.uses[1].stored == DependencyPath(
         "../Strict.ctl", False, "./other/Strict.ctl"
     )

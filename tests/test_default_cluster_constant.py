@@ -1,8 +1,7 @@
-"""Terse lvnet writes a constant of a named cluster type that holds the type's
-default value as ``<Type>()``, and a named type's name alone; verbose
-lvnet and JSON keep the full value, and both read back to the same graph: the
-constant stays a constant, an unwired terminal stays unwired (#273). One tiny
-diagram per case."""
+"""A constant of a named cluster type that holds the type's default value is
+``Cluster()`` in terse and verbose lvnet alike (the line's type names the cluster),
+and both read back to the same graph: the constant stays a constant, an unwired
+terminal stays unwired (#273). One tiny diagram per case."""
 
 from __future__ import annotations
 
@@ -95,14 +94,14 @@ def _assert_same_graph(module: NetlistModule, text: str) -> None:
     assert _drive_kinds(rebuilt) == _drive_kinds(module)
 
 
-def test_a_default_valued_named_cluster_is_shortened_in_terse(
+def test_a_default_valued_named_cluster_is_an_empty_cluster_in_both_modes(
     project: Project,  # noqa: F811
 ) -> None:
     project.add(_vi(PAIR, DEFAULT_PAIR))
     views = project.views("Const.vi")
-    assert "    front-panel::'out' = Pair()\n" in views.terse + "\n"
+    assert "    front-panel::'out' = Cluster()\n" in views.terse + "\n"
     assert f"    front-panel::'out' with (constant=#103) = {FULL_PAIR}" in views.lvnet
-    assert "Pair()" not in views.lvnet
+    assert "Pair()" not in views.lvnet + views.terse
     assert FULL_PAIR in json.dumps(views.json)
 
 
@@ -126,13 +125,13 @@ def test_a_value_that_is_not_the_default_or_an_anonymous_cluster_stays_full(
     assert out_line.startswith("    front-panel::'out' = Cluster(")
 
 
-def test_a_labeled_constant_names_its_type_alone_in_terse(
+def test_a_labeled_default_constant_is_an_empty_cluster_in_both_modes(
     project: Project,  # noqa: F811
 ) -> None:
     project.add(_vi(PAIR, DEFAULT_PAIR, label="Start"))
     views = project.views("Const.vi")
     assert (
-        "constant#103 : TypeDef{'Pair.ctl'} with (label=\"Start\") = Pair()"
+        "constant#103 : TypeDef{'Pair.ctl'} with (label=\"Start\") = Cluster()"
     ) in views.terse
     assert (
         "constant#103 : TypeDef{'Pair.ctl'} "
@@ -170,17 +169,17 @@ def test_a_shift_register_started_from_the_default_keeps_its_constant(
     vi.wire(register.right_outer, out)
     project.add(vi)
     views = project.views("Register.vi")
-    assert "shift-register shift0 : TypeDef{'Pair.ctl'} = Pair()" in views.terse
-    assert "Pair()" not in views.lvnet
+    assert "shift-register shift0 : TypeDef{'Pair.ctl'} = Cluster()" in views.terse
+    assert "Pair()" not in views.lvnet + views.terse
     module = _module(project, "Register.vi")
     _assert_same_graph(module, views.terse)
     _assert_same_graph(module, views.lvnet)
 
 
-def test_an_output_tunnel_driven_by_the_default_constant_is_written_short(
+def test_an_output_tunnel_driven_by_the_default_constant_is_an_empty_cluster(
     project: Project,  # noqa: F811
 ) -> None:
-    """A constant on an output tunnel is written ``<Type>()`` in terse too."""
+    """A constant on an output tunnel is ``Cluster()`` in terse too."""
     vi = Vi("Tunnel.vi")
     pair = vi.add_type(PAIR)
     n = vi.control("n", I32, REQUIRED)
@@ -193,7 +192,7 @@ def test_an_output_tunnel_driven_by_the_default_constant_is_written_short(
     vi.wire(loop.tunnels[0].outer, out)
     project.add(vi)
     views = project.views("Tunnel.vi")
-    assert "= Pair()" in views.terse
+    assert f"= {FULL_PAIR}" in views.terse
     assert f"= {FULL_PAIR}" in views.lvnet
     module = _module(project, "Tunnel.vi")
     _assert_same_graph(module, views.terse)
@@ -233,7 +232,7 @@ def test_an_unwired_input_still_reads_back_unwired(
     _assert_same_graph(module, views.terse)
 
 
-def test_corpus_class_default_is_one_short_line_and_reads_back() -> None:
+def test_corpus_typedef_default_is_one_short_line_and_reads_back() -> None:
     from lvkit.graph.netlist_build import build_netlist_from_graph
     from tests.corpus_graphs import load_corpus_vi
 
@@ -247,8 +246,7 @@ def test_corpus_class_default_is_one_short_line_and_reads_back() -> None:
     terse = render_lvnet(module, display_name=path.name)
     verbose = render_lvnet(module, display_name=path.name, verbose=True)
     assert (
-        "in 'input cluster' : TypeDef{'Item_Interface.ctl'}"
-        " = Item_Interface()"
+        "in 'input cluster' : TypeDef{'Item_Interface.ctl'} = Cluster()"
     ) in terse
     assert re.search(
         r"in 'input cluster'@\d+ : TypeDef\{'Item_Interface.ctl'\} "

@@ -8,42 +8,28 @@ from __future__ import annotations
 
 from ..models import (
     LVType,
-    LVTypeKind,
     ScalarValue,
     StructuredValue,
     Terminal,
     UndecodedValue,
+    VariantData,
     keeps_default_bytes,
     undecoded_parts_as_values,
 )
 from ..terminal_default import DefaultBehavior
 from .control_default import saved_default
-from .lvnet_named_types import lvnet_named_stem
 from .lvnet_scalar import lvnet_typed_scalar, string_text_of_literal
 from .lvnet_value_kind import ValueKind, value_kind
 from .lvnet_value_write import value_text
 from .models import Constant, ConstantNode
 from .netlist_models import DefaultValue, UnknownDefault
 from .type_default_value import (
+    EMPTY_VARIANT_TEXT,
     default_structured_value,
     holds_default_value,
     unstored_default,
 )
 from .typed_default import is_empty_default
-
-
-def default_type_label(value: StructuredValue, lv_type: LVType | None) -> str | None:
-    """The type label of a constant of a NAMED cluster type that holds that type's
-    default value, else ``None``: terse lvnet writes ``<label>()`` for it instead of
-    every field's value."""
-    if (
-        lv_type is None
-        or lv_type.kind not in (LVTypeKind.CLUSTER, LVTypeKind.TYPEDEF_REF)
-        or lvnet_named_stem(lv_type) is None
-        or not holds_default_value(value, lv_type)
-    ):
-        return None
-    return lv_type.type_descriptor(expand_named=False)
 
 
 def constant_model_value(const: Constant | ConstantNode) -> StructuredValue:
@@ -81,6 +67,8 @@ def pane_type_default(lv_type: LVType | None) -> ScalarValue | StructuredValue:
     none, in the form ``pane_saved_default`` gives; None for a type whose default is
     not read."""
     default = default_structured_value(lv_type)
+    if isinstance(default, VariantData):
+        return EMPTY_VARIANT_TEXT
     if default is None or keeps_default_bytes(lv_type) or not isinstance(default, str):
         return default
     return lvnet_typed_scalar(string_text_of_literal(default, lv_type), lv_type)

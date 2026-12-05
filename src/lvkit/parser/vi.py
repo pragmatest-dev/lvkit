@@ -100,6 +100,7 @@ from .fp_heap_type import (
     ring_disabled_items,
     ring_item_values,
     typedef_default_matches,
+    wrapped_control_uids,
 )
 from .fp_listbox import read_listbox
 from .fp_parts import (
@@ -797,6 +798,7 @@ def _parse_front_panel(
         )
         if control:
             control.ddo_uid = ddo.get("uid")
+            control.wrapped_ddo_uids = wrapped_control_uids(ddo)
             if (
                 default_elem is not None
                 and default_elem.text

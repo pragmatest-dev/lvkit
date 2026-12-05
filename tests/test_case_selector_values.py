@@ -177,6 +177,19 @@ def test_integer_multi_value_frame_has_separate_values() -> None:
     assert _selector_label(frame, None, False) == "0, 43"
 
 
+def test_an_error_frame_stored_as_the_whole_domain_is_error() -> None:
+    whole = CaseFrame(
+        selector_value="1",
+        selector_ranges=[SelectorRange(start=0, end=0, open_start=True, open_end=True)],
+    )
+    status_one = CaseFrame(
+        selector_value="1", selector_ranges=[SelectorRange(start=1, end=1)]
+    )
+    assert case_entries(whole, None, True) == ("error",)
+    assert case_entries(status_one, None, True) == ("error",)
+    assert case_header(case_entries(whole, None, True), False) == "error"
+
+
 # ---------------------------------------------------------------------------
 # Generated Python
 # ---------------------------------------------------------------------------

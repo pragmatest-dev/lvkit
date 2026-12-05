@@ -131,8 +131,12 @@ _LVNET_DEFAULT_KEYWORD = "default"  # the §4.1 non-empty-value keyword
 _LVNET_UNWIRED_KEYWORD = "unwired"  # the §4 not-connected keyword
 # What introduces the value of an unwired input that is not the empty value.
 _LVNET_UNWIRED_NOTE_PREFIX = f"{_LVNET_UNWIRED_KEYWORD} ; {_LVNET_DEFAULT_KEYWORD} "
-# A named type's value with every field at its default: ``Type()`` (§10.3).
-_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX = "()"
+# What introduces the documented behavior of an unwired input that holds no value
+# (§4.1): ``unwired ; default-behavior "<text>"``.
+_LVNET_DEFAULT_BEHAVIOR_KEYWORD = "default-behavior"
+_LVNET_UNWIRED_BEHAVIOR_PREFIX = (
+    f"{_LVNET_UNWIRED_KEYWORD} ; {_LVNET_DEFAULT_BEHAVIOR_KEYWORD} "
+)
 # A control whose terminal sits inside a structure is a ``terminal`` node there (§7).
 _LVNET_TERMINAL_NODE_KEYWORD = "terminal"
 _LVNET_REFERENCE_KEYWORD = "vi-server-reference"

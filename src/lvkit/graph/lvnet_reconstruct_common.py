@@ -12,11 +12,11 @@ from ..models import LVType, ScalarValue, StructuredValue, keeps_default_bytes
 from ..terminal_default import DefaultBehavior
 from .border_kind import parse_terminal_word
 from .lvnet_grammar import (
-    _LVNET_DEFAULT_CONSTRUCTOR_SUFFIX,
     _LVNET_REFERENCE_VALUE,
     _LVNET_SEQUENCE_LOCAL_UNREADABLE,
     _LVNET_STRUCTURE_NET_TEXT_RE,
     _LVNET_TERMINAL_SEP,
+    _LVNET_UNWIRED_BEHAVIOR_PREFIX,
     _LVNET_UNWIRED_KEYWORD,
     _LVNET_UNWIRED_NOTE_PREFIX,
 )
@@ -38,7 +38,7 @@ from .lvnet_parse import (
     ParsedNode,
     ParsedScope,
 )
-from .lvnet_quoted import LvnetParseError, scan_quoted_literal
+from .lvnet_quoted import LvnetParseError, scan_quoted_literal, unescape_lvnet_string
 from .lvnet_settings import read_trailing_settings
 from .lvnet_terminal_line_read import read_terminal_token
 from .lvnet_type_read import TypeTable
@@ -320,12 +320,6 @@ def source_reference(
         return LiteralToken(text)
     if _is_literal_text(text):
         return LiteralToken(text)
-    if (
-        text.endswith(_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX)
-        and len(text) > len(_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX)
-        and _LVNET_TERMINAL_SEP not in text
-    ):
-        return LiteralToken(text)
     constant_uid = read_constant_reference(text)
     if constant_uid is not None:
         target = registry.get(constant_handle_text(constant_uid))
@@ -486,13 +480,8 @@ def check_shared_references(
 
 
 def read_declared_value(text: str, lv_type: LVType | None) -> StructuredValue:
-    """The value ``text`` writes, of the type its position declares; ``Type()`` is
-    a named type's value with every field at its default."""
+    """The value ``text`` writes, of the type its position declares."""
     try:
-        if text.endswith(_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX) and (
-            not opens_value_constructor(text)
-        ):
-            return default_structured_value(lv_type)
         return read_value(text, lv_type)
     except ValueError as error:
         raise LvnetReconstructError(str(error)) from error
@@ -503,7 +492,8 @@ def unwired_default(
 ) -> DefaultValue:
     """What an unwired terminal of ``lv_type`` holds, from its text: ``unwired``
     alone is the type's default (none known for a type whose default is not read),
-    ``unwired ; default <value>`` that value, ``?`` or ``(<behaviour>)``."""
+    ``unwired ; default <value>`` that value or ``?``, ``unwired ; default-behavior
+    "<text>"`` a documented behaviour."""
     descriptor = type_descriptor
     if descriptor is None:
         descriptor = lv_type.type_descriptor() if lv_type is not None else "?"
@@ -511,15 +501,20 @@ def unwired_default(
     if text == _LVNET_UNWIRED_KEYWORD:
         found = default_structured_value(lv_type)
         content = UnknownDefault.UNKNOWN if found is None else found
+    elif text.startswith(_LVNET_UNWIRED_BEHAVIOR_PREFIX):
+        quoted = text[len(_LVNET_UNWIRED_BEHAVIOR_PREFIX) :]
+        if scan_quoted_literal(quoted, 0) != len(quoted):
+            raise LvnetReconstructError(
+                f"a default-behavior is a quoted string: {text!r}"
+            )
+        try:
+            content = DefaultBehavior(unescape_lvnet_string(quoted))
+        except ValueError as error:
+            raise LvnetReconstructError(str(error)) from error
     else:
         shown = text[len(_LVNET_UNWIRED_NOTE_PREFIX) :]
         if shown.strip() == UNKNOWN:
             content = UnknownDefault.UNKNOWN
-        elif shown.startswith("(") and shown.endswith(")"):
-            try:
-                content = DefaultBehavior(shown[1:-1])
-            except ValueError as error:
-                raise LvnetReconstructError(str(error)) from error
         else:
             content = read_declared_value(shown, lv_type)
     return DefaultValue(value=content, type_descriptor=descriptor, lv_type=lv_type)

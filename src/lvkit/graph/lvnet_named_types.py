@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from ..library_folders import library_location
-from ..models import LVType, LVTypeKind, _is_error_cluster, _strip_typedef_stem
+from ..models import LVType, LVTypeKind, _is_error_cluster
 from ..string_literal import quote_name
 from .lvnet_grammar import (
     _LVNET_ANNOTATION_SEP,
@@ -33,26 +33,6 @@ from .netlist_models import (
 
 _TYPE_ENTRY_WORD = "type"
 _ENTRY_INDENT = _LVNET_INDENT * 2
-
-
-def lvnet_named_stem(lv_type: LVType) -> str | None:
-    """This type's own bare stripped display name IFF it is one of the NAMED
-    kinds (enum/ring/cluster/typedef_ref/scalar) with a real ``typedef_name``
-    -- the SAME check ``LVType.type_descriptor(expand_named=False)`` applies to
-    decide when to collapse to a bare name. A typedef of a single value
-    (``LVType.is_named_scalar``) is named too. ``None`` for an anonymous type, an
-    unwrapped primitive, a class identity and an error cluster."""
-    if lv_type.kind in (LVTypeKind.ENUM, LVTypeKind.RING):
-        if not lv_type.typedef_name:
-            return None
-        return _strip_typedef_stem(lv_type.typedef_name)
-    if lv_type.kind in (LVTypeKind.CLUSTER, LVTypeKind.TYPEDEF_REF):
-        if not lv_type.typedef_name or _is_error_cluster(lv_type):
-            return None
-        return _strip_typedef_stem(lv_type.typedef_name)
-    if lv_type.is_named_scalar():
-        return _strip_typedef_stem(lv_type.typedef_name or "")
-    return None
 
 
 def named_identity(lv_type: LVType) -> str | None:

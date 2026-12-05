@@ -39,7 +39,7 @@ def test_another_value_and_a_behaviour_follow_default() -> None:
         lvnet_unwired_trailing(DefaultValue("7", "I32", _I32)) == "unwired ; default 7"
     )
     rest = DefaultValue(DefaultBehavior.REST, "String", _STRING)
-    assert lvnet_unwired_trailing(rest) == "unwired ; default (rest)"
+    assert lvnet_unwired_trailing(rest) == 'unwired ; default-behavior "rest"'
 
 
 @pytest.mark.parametrize(
@@ -47,7 +47,7 @@ def test_another_value_and_a_behaviour_follow_default() -> None:
     [
         "unwired",
         "unwired ; default 7",
-        "unwired ; default (rest)",
+        'unwired ; default-behavior "rest"',
         "unwired ; default ?",
     ],
 )

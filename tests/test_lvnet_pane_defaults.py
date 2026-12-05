@@ -9,10 +9,13 @@ from __future__ import annotations
 
 import pytest
 
+from lvkit.graph.lvnet_front_panel_line import default_clause
 from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
+from lvkit.graph.lvnet_reconstruct_common import parse_pane_default
 from lvkit.graph.netlist import build_netlist_from_graph
 from lvkit.graph.netlist_models import ConnectorPaneTerminal, NetlistModule
+from lvkit.models import LVType, LVTypeKind
 from tests.error_diagrams import (
     I32,
     REQUIRED,
@@ -140,3 +143,14 @@ def test_a_control_that_stores_no_default_is_written_unknown_and_reads_back_as_n
     assert _row(text, "data").endswith("; default ?")
     assert _pane(module, "data").default is None
     assert _pane(rebuilt, "data").default is None
+
+
+@pytest.mark.parametrize(
+    ("underlying", "shown"), [("Variant", "Variant()"), ("Picture", "None")]
+)
+def test_an_empty_variant_or_picture_default_is_the_types_own_and_not_written(
+    underlying: str, shown: str
+) -> None:
+    lv_type = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type=underlying)
+    assert default_clause(shown, lv_type) is None
+    assert parse_pane_default(None, lv_type) == shown

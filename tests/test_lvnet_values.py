@@ -458,31 +458,31 @@ _COMPOSITES = [
     pytest.param(
         _prim_type("LVVariant"),
         VariantData(_I32_TYPE, "5"),
-        "Variant(I32=5)",
+        "Variant(value : I32 = 5)",
         id="variant-with-a-value",
     ),
     pytest.param(
         _prim_type("LVVariant"),
         VariantData(_STRING_TYPE, "'x'"),
-        'Variant(String="x")',
+        'Variant(value : String = "x")',
         id="variant-with-a-string",
     ),
     pytest.param(
         _prim_type("LVVariant"),
         VariantData(_array_type(_I32_TYPE), ["1", "2"]),
-        "Variant(Array{I32}=[1, 2])",
+        "Variant(value : Array{I32} = [1, 2])",
         id="variant-with-an-array",
     ),
     pytest.param(
         _prim_type("LVVariant"),
         VariantData(_AB, {"a": "3", "b": "'x'"}),
-        "Variant(Cluster{'a' : I32, 'b' : String}=Cluster('a'=3, 'b'=\"x\"))",
+        "Variant(value : Cluster{'a' : I32, 'b' : String} = Cluster('a'=3, 'b'=\"x\"))",
         id="variant-with-a-cluster",
     ),
     pytest.param(
         _prim_type("LVVariant"),
         VariantData(_I32_TYPE, "5", (("a", VariantData(_STRING_TYPE, "'x'")),)),
-        "Variant(I32=5, 'a'=Variant(String=\"x\"))",
+        "Variant(value : I32 = 5, 'a'=Variant(value : String = \"x\"))",
         id="variant-with-an-attribute",
     ),
     pytest.param(
@@ -495,7 +495,7 @@ _COMPOSITES = [
                 ("b", VariantData(_DBL_TYPE, "1.5")),
             ),
         ),
-        "Variant('a'=Variant(String=\"x\"), 'b'=Variant(DBL=1.5))",
+        "Variant('a'=Variant(value : String = \"x\"), 'b'=Variant(value : DBL = 1.5))",
         id="variant-lookup-table",
     ),
     pytest.param(
@@ -512,7 +512,8 @@ _COMPOSITES = [
                 ),
             ),
         ),
-        "Variant(I32=5, 'a'=Variant(I32=1, 'b'=Variant(DBL=1.5)))",
+        "Variant(value : I32 = 5, "
+        "'a'=Variant(value : I32 = 1, 'b'=Variant(value : DBL = 1.5)))",
         id="variant-attribute-with-an-attribute",
     ),
     pytest.param(_SET_TYPE, ["1", "2"], "Set(1, 2)", id="set"),

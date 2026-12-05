@@ -89,7 +89,7 @@ def test_text_views_declare_the_library_call_not_the_caller() -> None:
     assert uses == [
         "subvi 'NI Measurement Plug-In SDK.lvlib:Post-Build Action.vi' "
         'with (path="<vilib>/Plug-In SDKs/Measurements/Build Assets/'
-        'Post-Build Action.vi")'
+        'Post-Build Action.vi", missing=True)'
     ]
     described = describe_vi(graph, key)
     assert "NI Measurement Plug-In SDK.lvlib:Post-Build Action.vi" in described
@@ -136,7 +136,7 @@ def test_absent_class_declared_by_its_stored_machine_path() -> None:
         "C:/Program Files/National Instruments/LabVIEW 2024/vi.lib/Plug-In SDKs/"
         "Measurements/Measurement Plugin Service/Measurement Plugin Service.lvclass"
     )
-    assert f"    class '{sdk_class}' with (path=\"{stored}\")\n" in lvnet
+    assert f"    class '{sdk_class}' with (path=\"{stored}\", missing=True)\n" in lvnet
     as_json = netlist_to_dict(build_netlist_from_graph(graph, key), verbose=True)
     assert sdk_class in {d["qualified"] for d in as_json["dependencies"]}
 

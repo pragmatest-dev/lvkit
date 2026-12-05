@@ -1,7 +1,8 @@
 """One ``uses:`` entry line (spec §7a): ``<kind> '<identity>' [with (<settings>)]``.
 
-The settings are ``path="<stored path>"``, then (verbose) ``missing=True`` and
-``found="<path>"``, then ``status=strict-type-def`` for a strict type definition.
+The settings are ``path="<stored path>"``, then ``missing=True`` (both modes) and
+``found="<path>"`` (verbose), then ``status=strict-type-def`` for a strict type
+definition.
 An assembly whose link record could not be read is ``assembly ?(reason="…")``.
 One writer and one reader serve a VI's manifest and a ``.ctl`` document's.
 """
@@ -39,15 +40,14 @@ class UsesEntry:
 
 
 def uses_entry_text(dep: NetlistDependency, *, verbose: bool) -> str:
-    """``dep`` as its entry line, without indent. ``missing`` and ``found`` are
-    verbose settings."""
+    """``dep`` as its entry line, without indent. ``found`` is a verbose setting."""
     word = dep.kind.lvnet_word
     if dep.unreadable is not None:
         return f"{word} {unknown_text(REASON_KEY, quote_string(dep.unreadable))}"
     settings: list[str] = []
     if dep.path is not None:
         settings.append(f"{PATH_KEY}={quote_string(dep.path)}")
-    if verbose and dep.missing:
+    if dep.missing:
         settings.append(f"{MISSING_KEY}=True")
     if verbose and dep.found is not None:
         settings.append(f"{FOUND_KEY}={quote_string(dep.found)}")

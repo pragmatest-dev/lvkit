@@ -1,9 +1,9 @@
 """The ``Variant(...)`` value of lvnet (spec §10.3): ``Variant()`` for the empty
-Variant; ``Variant(<type>=<value>)`` for one that holds a value, the type written as
-a type (every named type by its structure) and the value written by that type; then
+Variant; ``Variant(value : <type> = <value>)`` for one that holds a value, the type
+written as a type (every named type by its structure) and the value by that type; then
 ``'<attribute>'=<Variant>`` for each attribute in stored order, an attribute's value
 being a Variant written the same way. A Variant with attributes and no value is
-LabVIEW's lookup table: ``Variant('a'=Variant(DBL=1.5))``.
+LabVIEW's lookup table: ``Variant('a'=Variant(value : DBL = 1.5))``.
 
 The writer and the reader of a value call these with the recursive value writer or
 reader of their module, so this module imports neither.
@@ -24,6 +24,7 @@ VARIANT_WORD = "Variant"
 _ITEM_QUOTES = "'\""
 _ASSIGN = "="
 _NAME_QUOTE = "'"
+_VALUE_LABEL = "value : "
 
 
 def variant_text(
@@ -33,7 +34,7 @@ def variant_text(
     items: list[str] = []
     if value.value_type is not None:
         items.append(
-            f"{type_text(value.value_type, expand=True)}{_ASSIGN}"
+            f"{_VALUE_LABEL}{type_text(value.value_type, expand=True)} {_ASSIGN} "
             f"{write(value.value, value.value_type)}"
         )
     items.extend(
@@ -65,9 +66,12 @@ def read_variant(
                 raise LvnetParseError(f"text after the attribute name: {label!r}")
             attributes.append((name, read_variant(text, read)))
             continue
-        if position != 0:
-            raise LvnetParseError(f"the value comes first in a Variant: {token!r}")
-        value_type = TypeTable(read_value=read).read(label)
+        if position != 0 or not label.startswith(_VALUE_LABEL):
+            raise LvnetParseError(
+                f"the value comes first in a Variant, as 'value : <type> = <value>': "
+                f"{token!r}"
+            )
+        value_type = TypeTable(read_value=read).read(label[len(_VALUE_LABEL) :])
         if value_type is None:
             raise LvnetParseError(f"a Variant's value needs a type: {item!r}")
         held = read(text, value_type)

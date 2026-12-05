@@ -91,9 +91,17 @@ def case_entries(
     matches status False, ``error`` when it matches every error, and the codes it
     stores besides."""
     if is_error:
-        codes = [_range_text(r, _number) for r in error_code_ranges(frame)]
+        ranges = error_code_ranges(frame)
+        whole = any(r.open_start and r.open_end for r in ranges)
+        codes = [
+            _range_text(r, _number)
+            for r in ranges
+            if not (r.open_start and r.open_end)
+        ]
         if frame.is_no_error:
             return (NO_ERROR_WORD, *codes)
+        if whole:
+            return (ERROR_WORD, *codes)
         if codes:
             return tuple(codes)
         return (ERROR_WORD,) if frame.selector_ranges else ()

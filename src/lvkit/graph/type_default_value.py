@@ -36,6 +36,8 @@ from .lvnet_value_kind import ValueKind, value_kind
 DEFAULT_PATH_TEXT = 'Path("/")'
 # An empty Picture decodes to this text (``parser.vi._decode_element``).
 EMPTY_PICTURE_TEXT = "None"
+# An empty Variant is shown as this text (``parser.vi._decode_variant``).
+EMPTY_VARIANT_TEXT = "Variant()"
 
 _ZERO_INTEGER = "0"
 _ZERO_REAL = "0.0"

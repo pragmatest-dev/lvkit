@@ -823,6 +823,9 @@ class ParsedFPControl:
     # ``keyMappingList``); empty for none.
     key_bindings: tuple[KeyBinding, ...] = ()
     ddo_uid: str | None = None  # UID of the inner ddo element (for ctlRefConst lookup)
+    # The uids of the controls a ``typeDef`` ddo wraps, outermost first: an event
+    # names a typedef control by the wrapped control's uid. Empty for any other.
+    wrapped_ddo_uids: tuple[str, ...] = ()
     children: list[ParsedFPControl] = field(default_factory=list)  # For clusters
     # Constituent parts with control-local geometry (array index display /
     # element cell / frame). Empty for simple scalar controls.

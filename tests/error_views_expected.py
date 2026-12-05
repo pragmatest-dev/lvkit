@@ -200,7 +200,7 @@ Get File Size [prim 8063]""",
     front-panel::'error out' = 'Step B.vi'#129::'error out'""",
         "terse": r"""vi 'Err.vi':
   uses:
-    subvi 'Clear Errors.vi' with (path="<vilib>/Utility/error.llb/Clear Errors.vi")
+    subvi 'Clear Errors.vi' with (path="<vilib>/Utility/error.llb/Clear Errors.vi", missing=True)
     subvi 'Step A.vi' with (path="./Step A.vi")
     subvi 'Step B.vi' with (path="./Step B.vi")
   front-panel:
@@ -292,7 +292,7 @@ Step B.vi(x, error in) -> r, error out""",
     front-panel::'error out' = 'Step B.vi'#129::'error out'""",
         "terse": r"""vi 'Err.vi':
   uses:
-    subvi 'Clear Errors.vi' with (path="<vilib>/Utility/error.llb/Clear Errors.vi")
+    subvi 'Clear Errors.vi' with (path="<vilib>/Utility/error.llb/Clear Errors.vi", missing=True)
     subvi 'Step A.vi' with (path="./Step A.vi")
     subvi 'Step B.vi' with (path="./Step B.vi")
   front-panel:
@@ -522,7 +522,7 @@ Case Structure (2 frames)
     front-panel::'error out' = 'Error Cluster From Error Code.vi'#118::'error out'""",
         "terse": r"""vi 'Err.vi':
   uses:
-    subvi 'Error Cluster From Error Code.vi' with (path="<vilib>/Utility/error.llb/Error Cluster From Error Code.vi")
+    subvi 'Error Cluster From Error Code.vi' with (path="<vilib>/Utility/error.llb/Error Cluster From Error Code.vi", missing=True)
   front-panel:
     in 'code'@0 : I32 required ; default ?
     out 'error out'@1 : Error
@@ -574,7 +574,7 @@ Error Cluster From Error Code.vi""",
     front-panel::'error out' = 'Error Cluster From Error Code.vi'#118::'error out'""",
         "terse": r"""vi 'Err.vi':
   uses:
-    subvi 'Error Cluster From Error Code.vi' with (path="<vilib>/Utility/error.llb/Error Cluster From Error Code.vi")
+    subvi 'Error Cluster From Error Code.vi' with (path="<vilib>/Utility/error.llb/Error Cluster From Error Code.vi", missing=True)
   front-panel:
     in 'code'@0 : I32 required ; default ?
     out 'error out'@1 : Error
@@ -1292,7 +1292,7 @@ Open/Create/Replace File [prim 8050]""",
     front-panel::'error out' = 'Simple Error Handler.vi'#130::'error out'""",
         "terse": r"""vi 'Err.vi':
   uses:
-    subvi 'Simple Error Handler.vi' with (path="<vilib>/Utility/error.llb/Simple Error Handler.vi")
+    subvi 'Simple Error Handler.vi' with (path="<vilib>/Utility/error.llb/Simple Error Handler.vi", missing=True)
   front-panel:
     in 'error in'@0 : Error
     out 'failed'@1 : Boolean with (mechanical-action=?) ; default ?

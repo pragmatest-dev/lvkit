@@ -245,7 +245,7 @@ def test_static_reference_name_open_start_submits_the_call(tmp_path: Path) -> No
         "      out 'reference out' : ?\n"
         "      in 'error in (no error)' : ? unwired ; default ?\n"
         "      out 'error out' : ?\n"
-        "      out 'Name' : ? with (property-code=[500])\n"
+        "      out 'Name' : ?\n"
         "    function 'Open VI Reference'#20:\n"
         "      out 'vi reference' : ?\n"
         "      in 'options' : ? unwired ; default ?\n"

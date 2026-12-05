@@ -60,6 +60,7 @@ from .lvnet_grammar import (
     _LVNET_TERMINAL_SEP,
     _LVNET_TYPE_SEP,
     _LVNET_TYPEDEF_NAV_PREFIX,
+    _LVNET_UNWIRED_BEHAVIOR_PREFIX,
     _LVNET_UNWIRED_KEYWORD,
     _LVNET_UNWIRED_NOTE_PREFIX,
     _STRUCTURE_WORDS_PATTERN,
@@ -235,14 +236,17 @@ def _split_node_terminal_tail(
     un_pos = find_top_level(text, unwired_sep, quotes="'\"")
     if un_pos != -1 and (eq_pos == -1 or un_pos < eq_pos):
         default = text[un_pos + 1 :]
-        if default != _LVNET_UNWIRED_KEYWORD and not default.startswith(
+        if default.startswith(_LVNET_UNWIRED_BEHAVIOR_PREFIX):
+            validate_if_quoted(default[len(_LVNET_UNWIRED_BEHAVIOR_PREFIX) :], line_no)
+        elif default == _LVNET_UNWIRED_KEYWORD or default.startswith(
             _LVNET_UNWIRED_NOTE_PREFIX
         ):
+            validate_if_quoted(default[len(_LVNET_UNWIRED_NOTE_PREFIX) :], line_no)
+        else:
             raise LvnetParseError(
-                f"line {line_no}: after 'unwired' only '; default <value>' may "
-                f"follow: {line!r}"
+                f"line {line_no}: after 'unwired' only '; default <value>' or "
+                f"'; default-behavior \"<text>\"' may follow: {line!r}"
             )
-        validate_if_quoted(default[len(_LVNET_UNWIRED_NOTE_PREFIX) :], line_no)
     elif eq_pos != -1:
         if text[:eq_pos].strip():
             raise LvnetParseError(

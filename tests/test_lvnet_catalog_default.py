@@ -80,10 +80,10 @@ def test_a_value_that_is_not_of_the_inputs_type_is_reported_and_shown_bare(
     _round_trips(views)
 
 
-def test_a_documented_behaviour_is_shown_in_parentheses(tmp_path: Path) -> None:
+def test_a_documented_behaviour_is_shown_as_default_behavior(tmp_path: Path) -> None:
     node = primitive(10, STRING_SUBSET, [(1, I32), (2, I32), (3, STR)], out_type=STR)
     views = _views(tmp_path, node)
-    assert " unwired ; default (rest)\n" in views.lvnet + "\n"
+    assert ' unwired ; default-behavior "rest"\n' in views.lvnet + "\n"
     _round_trips(views)
 
 

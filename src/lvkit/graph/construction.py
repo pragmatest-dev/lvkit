@@ -556,14 +556,16 @@ class ConstructionMixin:
             for ctrl in fp.controls:
                 fp_by_uid[ctrl.uid] = ctrl
 
-        # Build inner ddo_uid → fPDCO uid mapping for ctlRefConst resolution.
-        # ctlRefConst.ddo_uid points to the inner ddo element inside an fPDCO;
-        # we need to map that back to the fPDCO uid to find the FP terminal.
-        ddo_to_fpdco: dict[str, str] = (
-            {ctrl.ddo_uid: ctrl.uid for ctrl in fp.controls if ctrl.ddo_uid}
-            if fp
-            else {}
-        )
+        # Build inner ddo_uid → fPDCO uid mapping for ctlRefConst resolution and
+        # for the front-panel object an event names. ctlRefConst.ddo_uid points
+        # to the inner ddo element inside an fPDCO; we need to map that back to
+        # the fPDCO uid to find the FP terminal. An event names a typedef
+        # control by the control it wraps.
+        ddo_to_fpdco: dict[str, str] = {}
+        for ctrl in fp.controls if fp else []:
+            for ddo_uid in (ctrl.ddo_uid, *ctrl.wrapped_ddo_uids):
+                if ddo_uid:
+                    ddo_to_fpdco[ddo_uid] = ctrl.uid
 
         # Build connector pane lookup: fp_dco_uid -> slot index
         conpane_slots: dict[str, int] = {}

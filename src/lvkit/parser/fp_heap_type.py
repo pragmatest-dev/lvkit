@@ -142,6 +142,20 @@ def _wrapped_control(typedef: ET.Element) -> ET.Element | None:
     return None
 
 
+def wrapped_control_uids(ddo: ET.Element) -> tuple[str, ...]:
+    """The uids of the controls a ``typeDef`` ddo wraps, outermost first (a typedef
+    of a typedef lists both): an Event Structure's event names a typedef control by
+    the uid of the control it wraps, not by the ``typeDef``'s own. Empty for a ddo
+    that is not a ``typeDef``."""
+    uids: list[str] = []
+    current: ET.Element | None = ddo
+    while current is not None and current.get("class") == "typeDef":
+        current = _wrapped_control(current)
+        if current is not None and (uid := current.get("uid")):
+            uids.append(uid)
+    return tuple(uids)
+
+
 def typedef_instance_of(fp_root: ET.Element, control: ET.Element) -> ET.Element | None:
     """The ``typeDef`` element ``control`` is the wrapped control of (the inverse of
     ``_wrapped_control``), or None when the control is not wrapped. The instance's

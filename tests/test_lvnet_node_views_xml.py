@@ -291,7 +291,10 @@ def _express_views(
     return project.views("Caller.vi")
 
 
-_USES = "    subvi 'subElapsed.vi' with (path=\"<vilib>/express/subElapsed.vi\")"
+_USES = (
+    "    subvi 'subElapsed.vi' "
+    'with (path="<vilib>/express/subElapsed.vi", missing=True)'
+)
 
 
 def test_an_express_vi_call_writes_the_values_its_copy_saves(
