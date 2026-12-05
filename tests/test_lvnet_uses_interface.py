@@ -1,4 +1,4 @@
-"""A ``uses :`` entry's connector-pane lines (spec §3, §5, §7a): ``in|out '<name>'@k :
+"""A ``uses:`` entry's connector-pane lines (spec §3, §5, §7a): ``in|out '<name>'@k:
 <type> [<requirement>] [; default <value>]``, verbose only, no source and no
 settings; every line reads back to its name, direction, type, pane slot,
 requirement and default."""
@@ -63,8 +63,8 @@ def _lines(dep: NetlistDependency, *, verbose: bool) -> list[str]:
 def _read(lines: list[str]) -> NetlistDependency:
     body = "\n".join(lines)
     parsed = parse_lvnet(
-        f"vi 'X' :\n  uses :\n{body}\n  front-panel :\n    pattern 4815\n"
-        "  block-diagram :\n"
+        f"vi 'X':\n  uses:\n{body}\n  front-panel:\n    pattern 4815\n"
+        "  block-diagram:\n"
     )
     (entry,) = parsed.uses
     return _reconstruct_dependency(entry, TypeTable())

@@ -244,7 +244,7 @@ def test_control_char_string_constant_round_trips_on_one_physical_line() -> None
     const_lines = [
         line for line in text.split("\n") if line.strip().startswith("constant#")
     ]
-    # Phase 2: body items now nest under "block-diagram :" -- one level (2
+    # Phase 2: body items now nest under "block-diagram:" -- one level (2
     # spaces) deeper than the top level.
     assert const_lines == [
         f'    constant#1 : String (label="StatusText", label-visible=True) = {escaped}'
@@ -360,7 +360,7 @@ _AMBIGUOUS_TYPE_CASES = [
 @pytest.mark.needs_samples
 @pytest.mark.parametrize("vi_path", _AMBIGUOUS_TYPE_CASES)
 def test_ambiguous_named_type_footnote_re_renders_identically(vi_path: Path) -> None:
-    """A type name that stands for two structures gets one ``types :`` entry; the
+    """A type name that stands for two structures gets one ``types:`` entry; the
     footnote lists only the types that entry spells, so the text re-renders
     byte-identically from its own parse."""
     loaded = _load(vi_path)
@@ -377,7 +377,7 @@ def test_ambiguous_named_type_footnote_re_renders_identically(vi_path: Path) -> 
 
 
 def test_a_typedef_field_named_with_a_semicolon_reads_back() -> None:
-    """#239: the ``types :`` footnote's ``; <file>`` is found outside quotes, so
+    """#239: the ``types:`` footnote's ``; <file>`` is found outside quotes, so
     a field named ``a ; b`` in a typedef is not cut there."""
     named = LVType(
         LVTypeKind.CLUSTER,

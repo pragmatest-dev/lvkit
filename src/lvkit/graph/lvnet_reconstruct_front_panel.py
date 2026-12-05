@@ -1,4 +1,4 @@
-"""Which ``front-panel :`` row a drive line or ``read`` line belongs to.
+"""Which ``front-panel:`` row a drive line or ``read`` line belongs to.
 
 An indicator's drive line and a control's ``read`` line name their terminal by
 its label, ``front-panel::'<label>'``; a terminal whose label another control or
@@ -38,7 +38,7 @@ from .netref_text import terminal_key
 def _indicator_type(
     item: ParsedIndicatorDrive, registry: dict[str, HandleTarget]
 ) -> LVType | None:
-    """The type the ``front-panel :`` row of the indicator a drive line names
+    """The type the ``front-panel:`` row of the indicator a drive line names
     declares."""
     target = registry.get(indicator_type_key(item.name))
     return target.lv_type if target is not None else None
@@ -51,7 +51,7 @@ def indicator_drive_output(
     placed: bool,
 ) -> BoundaryOutput:
     """The indicator a drive line names, with the source it is driven from. Its
-    type and caption come from the ``front-panel :`` row it is claimed by."""
+    type and caption come from the ``front-panel:`` row it is claimed by."""
     source = (
         None
         if item.source == _LVNET_UNWIRED_KEYWORD

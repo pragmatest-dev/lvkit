@@ -1,5 +1,5 @@
 """The values of a case frame as the lvnet text states them (spec §8.2): the header
-``case 3 'Tool', default :`` lists the stored selector values and ranges, comma
+``case 3 'Tool', default:`` lists the stored selector values and ranges, comma
 separated, with the keyword ``default`` last on the Default case.
 
 ``case_entries`` states each value the way the file stores it: a number, a range
@@ -7,7 +7,7 @@ separated, with the keyword ``default`` last on the Default case.
 item's name (``3 'Tool'``), a string and a string range quoted (``"a".."c"``), a
 Boolean, and for an error cluster ``no-error`` / ``error`` and the listed codes.
 ``case_header`` and ``read_case_header`` write and read the line's text between
-``case `` and `` :``; an entry is kept as text, one for each value.
+``case `` and ``:``; an entry is kept as text, one for each value.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from collections.abc import Callable
 
 from ..models import CaseFrame, LVType, LVTypeKind, SelectorRange
 from ..string_literal import quote_name
-from .lvnet_grammar import _LVNET_DEFAULT_KEYWORD
+from .lvnet_grammar import _LVNET_BLOCK_OPEN, _LVNET_DEFAULT_KEYWORD
 from .lvnet_lex import split_top_level
 from .lvnet_scalar import lvnet_literal_token
 from .op_walk import error_code_ranges, is_string_selector
@@ -113,16 +113,17 @@ def case_value_text(entries: tuple[str, ...]) -> str:
 
 
 def case_header(entries: tuple[str, ...], is_default: bool) -> str:
-    """The text between ``case `` and `` :``: the entries, then ``default`` for the
+    """The text between ``case `` and ``:``: the entries, then ``default`` for the
     default frame."""
     listed = (*entries, _LVNET_DEFAULT_KEYWORD) if is_default else entries
     return ENTRY_SEPARATOR.join(listed)
 
 
 def case_line(header: str) -> str:
-    """A ``case`` frame's header line: ``case <header> :`` (``case :`` when
+    """A ``case`` frame's header line: ``case <header>:`` (``case:`` when
     ``header`` is empty)."""
-    return f"{CASE_FRAME_WORD} {header} :" if header else f"{CASE_FRAME_WORD} :"
+    head = f"{CASE_FRAME_WORD} {header}" if header else CASE_FRAME_WORD
+    return f"{head}{_LVNET_BLOCK_OPEN}"
 
 
 def read_case_header(header: str) -> tuple[tuple[str, ...], bool]:

@@ -51,11 +51,11 @@ _STRUCTURE_WORDS_PATTERN = STRUCTURE_WORDS_PATTERN
 # Two near-identical-looking fragments are DELIBERATELY kept separate,
 # never folded together:
 # - ``_LVNET_TYPE_SEP`` (`` : ``, fixed-width) vs. ``_LVNET_BLOCK_OPEN``
-#   (`` :``, no trailing space) -- a terminal's ``name : Type`` clause is a
-#   different grammar role from a construct header's trailing block-opener
-#   (``case <sel> :``, ``vi <name> :``, ``while-loop :``, ...), even though
+#   (``:``, attached to the last token) -- a terminal's ``name : Type`` clause
+#   is a different grammar role from a construct header's trailing block-opener
+#   (``case <sel>:``, ``vi <name>:``, ``while-loop#<uid>:``, ...), even though
 #   both happen to contain a colon.
-# - A COLUMN-ALIGNED line (the ``uses :`` entry's kind and qualified columns,
+# - A COLUMN-ALIGNED line (the ``uses:`` entry's kind and qualified columns,
 #   the padded output-drive line's own ``= ``) never routes through these
 #   fixed-width constants -- the leading space there comes from ``str.ljust``
 #   padding, not from the literal itself, so gluing those call sites to the
@@ -73,7 +73,7 @@ _LVNET_INDENT = "  "
 _LVNET_INDENT_WIDTH = len(_LVNET_INDENT)
 _LVNET_TYPE_SEP = " : "  # `name : Type` / `handle : component` (§3/§7)
 _LVNET_DRIVER_OP = " = "  # `= driver` / `name = def` (§4/§7/§8/§10)
-_LVNET_BLOCK_OPEN = " :"  # trailing block-opener (§2/§7/§8)
+_LVNET_BLOCK_OPEN = ":"  # block opener, attached to the line's last token (§2/§7/§8)
 _LVNET_ANNOTATION_SEP = " ; "  # fixed-width trailing-annotation sep (§6)
 _LVNET_TERMINAL_SEP = "::"  # `<handle>::<terminal>` / structure-scoped net (§9)
 _LVNET_TYPEDEF_NAV_PREFIX = "./"  # the `; ./path` nav clause's own prefix
@@ -119,7 +119,7 @@ _LVNET_UNWIRED = "?"
 # "<reason>")`` instead of a source when its wiring is not one LabVIEW allows.
 _LVNET_SEQUENCE_LOCAL_UNREADABLE = "sequence local unreadable"
 # The problem mark of a unit lvnet could not read, written ``(unreadable "<reason>")``:
-# a ``uses :`` ``assembly`` entry for a .NET assembly link record that could not be
+# a ``uses:`` ``assembly`` entry for a .NET assembly link record that could not be
 # read, a ``shared-variable`` header whose library link could not be read.
 _LVNET_UNREADABLE_MARK = "unreadable"
 _LVNET_DEFAULT_KEYWORD = "default"  # the §4.1 non-empty-value keyword
@@ -134,26 +134,28 @@ _LVNET_DEFAULT_CONSTRUCTOR_SUFFIX = "()"
 # A control whose terminal sits inside a structure is a ``terminal`` node there (§7).
 _LVNET_TERMINAL_NODE_KEYWORD = "terminal"
 _LVNET_REFERENCE_KEYWORD = "vi-server-reference"
-# The OPTIONAL bottom-appendix `types :` footnote section header (§10) and
-# the OPTIONAL `uses :` dependency-manifest header (§7a) -- each its own
+# The OPTIONAL bottom-appendix `types:` footnote section header (§10) and
+# the OPTIONAL `uses:` dependency-manifest header (§7a) -- each its own
 # full line (2-space indent), matched verbatim by lvnet_parse.py.
-_TYPES_HEADER_LINE = f"{_LVNET_INDENT}types :"
-_USES_HEADER_LINE = f"{_LVNET_INDENT}uses :"
+_TYPES_HEADER_LINE = f"{_LVNET_INDENT}types{_LVNET_BLOCK_OPEN}"
+_USES_HEADER_LINE = f"{_LVNET_INDENT}uses{_LVNET_BLOCK_OPEN}"
 _CONTROL_FILE_KEYWORD = "control-file"  # the `.ctl` module header keyword (§2.1)
 _TYPE_KEYWORD = "type"  # a control-file module's `type : <def>` line (§2.1)
 # Phase 2 (lvnet redesign): the LV-mirroring section layout -- a VI's own
-# connector pane (`front-panel :`, OPTIONAL -- omitted when the pane is
-# empty and the pattern is unknown) and its diagram body (`block-diagram :`,
+# connector pane (`front-panel:`, OPTIONAL -- omitted when the pane is
+# empty and the pattern is unknown) and its diagram body (`block-diagram:`,
 # ALWAYS present). Both are 2-space-indent section headers, exactly like
-# `uses :`/`types :` above -- their own content nests one level deeper (4
+# `uses:`/`types:` above -- their own content nests one level deeper (4
 # spaces), matched verbatim by lvnet_parse.py.
 # The word of a control or indicator reference, ``front-panel::'<label>'``, and of
 # the section that declares them (§9); the section's own ``pattern : <conId>`` line
 # keyword (§2's connector-pane identity).
 _LVNET_FRONT_PANEL_WORD = "front-panel"
 _LVNET_PATTERN_KEYWORD = "pattern"
-_FRONT_PANEL_HEADER_LINE = f"{_LVNET_INDENT}{_LVNET_FRONT_PANEL_WORD} :"
-_BLOCK_DIAGRAM_HEADER_LINE = f"{_LVNET_INDENT}block-diagram :"
+_FRONT_PANEL_HEADER_LINE = (
+    f"{_LVNET_INDENT}{_LVNET_FRONT_PANEL_WORD}{_LVNET_BLOCK_OPEN}"
+)
+_BLOCK_DIAGRAM_HEADER_LINE = f"{_LVNET_INDENT}block-diagram{_LVNET_BLOCK_OPEN}"
 
 # A front-panel control name that spells a RENDERED structure net
 # (``case_UID::outK``, ``loop_UID::i``, ...) or a Feedback Node net (``fbK``)
@@ -185,7 +187,7 @@ _LVNET_REFERENCE_VALUE = "value"
 # ``netlist_build._build_inplace_scope_gn`` / ``render_lvnet.
 # _render_lvnet_inplace_scope``), so it never reaches the generic instance
 # render/parse path. Keeping the keyword here would also make
-# ``lvnet_parse._NODE_KEYWORDS`` match the ``in-place-element#<uid> :`` scope
+# ``lvnet_parse._NODE_KEYWORDS`` match the ``in-place-element#<uid>:`` scope
 # header as a node line before the scope dispatch ever saw it.
 _LVNET_INSTANCE_KEYWORDS: dict[NetlistInstanceKind, str] = {
     NetlistInstanceKind.SUBVI: "subvi",

@@ -3,7 +3,7 @@
 One source per callee. A function in the catalog (a primitive or a vi.lib VI)
 records the default on its catalog terminal: a documented value (``default``) or a
 documented behaviour (``default_behavior``). A project VI records it on its own
-connector pane (the control's saved default, the value its ``uses :`` entry shows).
+connector pane (the control's saved default, the value its ``uses:`` entry shows).
 A value is shown only when it fits the terminal's actual type at the call; one that
 does not is reported and the input shows the bare ``default``, as does an input
 nothing records a default for.
@@ -163,7 +163,7 @@ def unwired_behavior(
 
 def pane_default(terminal: Terminal) -> ScalarValue:
     """The default a VI's own connector-pane terminal records, as a typed value (the
-    value its ``uses :`` entry shows and a call of it shows on an unwired input)."""
+    value its ``uses:`` entry shows and a call of it shows on an unwired input)."""
     return lvnet_typed_scalar(
         string_text_of_literal(terminal.default_value, terminal.lv_type),
         terminal.lv_type,

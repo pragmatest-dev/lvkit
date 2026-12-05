@@ -189,7 +189,7 @@ def control_uid(
     name: str, uid: str | None, registry: dict[str, HandleTarget]
 ) -> str | None:
     """The uid of the control a reference names: the one the reference writes (a
-    shared label), else the uid of the only ``front-panel :`` row with that label,
+    shared label), else the uid of the only ``front-panel:`` row with that label,
     when verbose text writes it there."""
     if uid is not None:
         return uid
@@ -503,6 +503,6 @@ def unwired_default(
 
 
 def indicator_type_key(name: str) -> str:
-    """The registry key of the type the ``front-panel :`` row of the indicator
+    """The registry key of the type the ``front-panel:`` row of the indicator
     labelled ``name`` declares; no handle starts with the NUL character."""
     return f"\x00indicator {name}"

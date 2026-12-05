@@ -231,7 +231,7 @@ def test_lvnet_writes_the_start_state_and_the_round_trip_keeps_it(
     views = project.views(NAME)
     rows = [
         line.strip()
-        for line in views.lvnet.split("  block-diagram :")[0].splitlines()
+        for line in views.lvnet.split("  block-diagram:")[0].splitlines()
         if line.strip().startswith(("in ", "out "))
     ]
     assert rows == [
@@ -252,7 +252,7 @@ def test_lvnet_writes_the_start_state_and_the_round_trip_keeps_it(
     ]
     assert [
         line.strip()
-        for line in views.terse.split("  block-diagram :")[0].splitlines()
+        for line in views.terse.split("  block-diagram:")[0].splitlines()
         if line.strip().startswith(("in ", "out "))
     ] == [
         "in 'shown'@0 : I32 required ; default ?",

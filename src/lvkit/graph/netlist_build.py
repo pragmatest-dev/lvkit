@@ -2534,7 +2534,7 @@ def _build_components_gn(
 def _dependency_interface(
     graph: InMemoryVIGraph, kind: DependencyKind, dep_key: str
 ) -> list[ConnectorPaneTerminal]:
-    """The §7a verbose-only inline interface for one ``uses :`` entry: a
+    """The §7a verbose-only inline interface for one ``uses:`` entry: a
     ``subVI`` dependency's OWN connector-pane terminals (inputs then outputs),
     read from the VI loaded under exactly ``dep_key``
     (``InMemoryVIGraph.pane_terminals``: no name resolution, so a stub never
@@ -2558,7 +2558,7 @@ def _dependency_interface(
 def _dependency_kind_for(
     qualified: str, source_hint: DependencyKind | None = None
 ) -> DependencyKind:
-    """The §7 ``uses :`` kind word for one dependency's fully-qualified
+    """The §7 ``uses:`` kind word for one dependency's fully-qualified
     identity. The file extension is authoritative WHEN PRESENT (``.vi`` /
     ``.vim`` / ``.vit`` / ``.ctl`` / ``.lvclass``); otherwise the kind comes from
     ``source_hint`` --
@@ -2582,7 +2582,7 @@ def _dependency_kind_for(
 def _build_dependency_manifest(
     graph: InMemoryVIGraph, vi_name: str
 ) -> list[NetlistDependency]:
-    """The lvnet §7a ``uses :`` manifest: every external file this VI directly
+    """The lvnet §7a ``uses:`` manifest: every external file this VI directly
     depends on (subVI calls, referenced classes, referenced typedefs) -- read
     ENTIRELY from the resolved dependency graph, never a re-parse. Direct deps
     come from ``graph.get_vi_dependencies`` (the path-keyed ``_dep_graph``
@@ -2697,7 +2697,7 @@ def _build_dependency_manifest(
 
 
 def _manifest_order(dep: NetlistDependency) -> tuple[object, ...]:
-    """The order of ``uses :`` entries: by identity, then (the copies of one
+    """The order of ``uses:`` entries: by identity, then (the copies of one
     ``.vim``) by pane and accepted frames, so equal text is never reordered."""
     return (
         dep.qualified,

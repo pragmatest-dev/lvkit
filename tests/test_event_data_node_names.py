@@ -115,7 +115,7 @@ def test_timeout_and_value_change_frames_name_their_fields() -> None:
     lvnet = render_lvnet(build_netlist_from_graph(graph, name))
     assert "out 'Type'@1 : TypeDef{'lveventtype.ctl'}" in lvnet
     assert "out 'NewVal'@6 : Boolean" in lvnet
-    assert "out @1 :" not in lvnet
+    assert "out @1:" not in lvnet
 
 
 @pytest.mark.needs_samples

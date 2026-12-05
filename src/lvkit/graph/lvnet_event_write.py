@@ -1,5 +1,5 @@
 """An Event Structure frame's header as the lvnet text states it (spec §8.2):
-``case <event>, <event> :``, each event ``<event source> '<event name>'`` with its
+``case <event>, <event>:``, each event ``<event source> '<event name>'`` with its
 settings, ``front-panel::'Abort' 'Value Change' (lock-front-panel=False)``.
 
 The source is the control (``front-panel::'<label>'``, with ``#<uid>`` when the label
@@ -146,7 +146,7 @@ def events_header(
     *,
     verbose: bool,
 ) -> str:
-    """The text between ``case `` and `` :`` of an event frame."""
+    """The text between ``case `` and ``:`` of an event frame."""
     return EVENT_SEPARATOR.join(
         event_text(e, structure, rows, control_text, verbose=verbose) for e in events
     )

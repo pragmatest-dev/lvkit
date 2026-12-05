@@ -47,11 +47,11 @@ def _labels(views) -> list[str]:
 
 
 def _headers(text: str) -> list[str]:
-    """The ``case <events> :`` line of each frame, without indent."""
+    """The ``case <events>:`` line of each frame, without indent."""
     return [
         line.strip()
         for line in text.splitlines()
-        if line.strip().startswith("case ") and line.strip().endswith(" :")
+        if line.strip().startswith("case ") and line.strip().endswith(":")
     ]
 
 
@@ -83,8 +83,8 @@ def test_registered_rows_name_their_frames_in_every_view(
         '{"name": "Stop", "event_type": 1000}]'
     ) in json.dumps(views.json)
     start, stop = _headers(views.lvnet)[1:]
-    assert start.endswith("::dynamic.'Start' 'User Event' :")
-    assert stop.endswith("::dynamic.'Stop' 'User Event' :")
+    assert start.endswith("::dynamic.'Start' 'User Event':")
+    assert stop.endswith("::dynamic.'Stop' 'User Event':")
     events = [f.events[0] for f in _node(views.graph, views.vi).frames[1:]]
     assert [(e.dyn_index, e.dynamic_name) for e in events] == [
         (1, "Start"),

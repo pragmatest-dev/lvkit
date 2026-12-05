@@ -30,7 +30,7 @@ def test_a_case_declares_its_output_and_input_tunnels(tmp_path: Path) -> None:
     views = load(tmp_path, cases.case_xml())
     lines = views.diagram.splitlines()
     assert lines[:4] == [
-        "    case-structure#600 :",
+        "    case-structure#600:",
         "      in selector : Boolean (constant=#703) = True",
         "      tunnel in0 : I32 (constant=#701) = 7",
         "      tunnel out0 : I32",
@@ -48,7 +48,7 @@ def test_a_case_declares_its_output_and_input_tunnels(tmp_path: Path) -> None:
 def test_a_loop_states_its_tunnel_types_on_their_own_lines(tmp_path: Path) -> None:
     views = load(tmp_path, cases.loop_xml("forLoop"))
     assert views.diagram.splitlines()[:2] == [
-        "    for-loop#400 :",
+        "    for-loop#400:",
         "      in N : I32 (constant=#701) = 5",
     ]
     _round_trips(views)

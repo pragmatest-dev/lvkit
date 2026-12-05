@@ -180,7 +180,7 @@ def test_a_project_vi_call_shows_the_default_its_uses_entry_shows(
     tmp_path: Path,
 ) -> None:
     """The called VI's connector pane is the one source: an unwired input of the
-    call shows the value of the callee's control, the same value its `uses :`
+    call shows the value of the callee's control, the same value its `uses:`
     entry shows; a callee control with no saved default shows the bare default."""
     from lvkit.graph.models import VINode
     from lvkit.models import FPTerminal, LVType, LVTypeKind, Terminal

@@ -460,9 +460,10 @@ function highlightLvnet(text) {
     const rest = esc(rest0)
       .replace(/(&quot;[^&]*?&quot;|"[^"]*")/g, '<span class="lv-str">$1</span>')
       .replace(/(@\d+)/g, '<span class="lv-idx">$1</span>');
-    const cls = _LVNET_HDR.has(first) ? 'lv-hdr'
-      : _LVNET_DIR.has(first) ? 'lv-dir'
-      : _LVNET_REF.has(first) ? 'lv-kw' : '';
+    const word = first.replace(/:$/, '');
+    const cls = _LVNET_HDR.has(word) ? 'lv-hdr'
+      : _LVNET_DIR.has(word) ? 'lv-dir'
+      : _LVNET_REF.has(word) ? 'lv-kw' : '';
     const f = cls ? `<span class="${cls}">${esc(first)}</span>` : esc(first);
     return ws + f + rest;
   }).join('\n');

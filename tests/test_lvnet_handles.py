@@ -1,5 +1,5 @@
 """A `subvi` or `function` node is `'<name>'#<uid>` where it is declared and wherever
-a wire reads it (spec §9); a node with Terminal lines ends its line in ` :`, and a
+a wire reads it (spec §9); a node with Terminal lines ends its line in `:`, and a
 `subvi` writes its identity after the handle only when it differs from the name
 (spec §7). Every other kind keeps its `<base>_<uid>` handle."""
 
@@ -124,9 +124,9 @@ def _chain(
 def test_a_function_is_its_name_and_uid_and_a_wire_names_the_same_handle() -> None:
     module = _chain("Array Size", NetlistInstanceKind.FUNCTION)
     expected = [
-        "    function 'Array Size'#10 :",
+        "    function 'Array Size'#10:",
         "      out 'v' : I32",
-        "    function 'Reader'#20 :",
+        "    function 'Reader'#20:",
         "      in 'a' : I32 = 'Array Size'#10::'v'",
     ]
     assert _body(module, verbose=True) == expected
@@ -140,9 +140,9 @@ def test_a_subvi_writes_its_identity_after_the_handle_only_when_it_differs() -> 
         NetlistInstanceKind.SUBVI,
         qualified_name="TestCase.lvclass:run.vi",
     )
-    assert _body(module)[0] == "    subvi 'run.vi'#10 : 'TestCase.lvclass:run.vi' :"
+    assert _body(module)[0] == "    subvi 'run.vi'#10 : 'TestCase.lvclass:run.vi':"
     plain = _chain("run.vi", NetlistInstanceKind.SUBVI)
-    assert _body(plain)[0] == "    subvi 'run.vi'#10 :"
+    assert _body(plain)[0] == "    subvi 'run.vi'#10:"
     _round_trip(module)
     _round_trip(plain)
 
@@ -165,7 +165,7 @@ def test_two_calls_of_one_name_have_two_handles() -> None:
     )
     module = _module(first, second, reader)
     assert _body(module)[4:] == [
-        "    function 'Reader'#20 :",
+        "    function 'Reader'#20:",
         "      in 'a' : I32 = 'Add'#10::'s'",
         "      in 'b' : I32 = 'Add'#11::'s'",
     ]
@@ -191,7 +191,7 @@ def test_a_name_holding_the_lines_own_separators_is_one_quoted_name(
         module = _chain(name, kind)
         body = _body(module)
         keyword = "function" if kind is NetlistInstanceKind.FUNCTION else "subvi"
-        assert body[0] == f"    {keyword} {handle} :"
+        assert body[0] == f"    {keyword} {handle}:"
         assert body[3] == f"      in 'a' : I32 = {handle}::'v'"
         _round_trip(module)
 
@@ -210,9 +210,9 @@ def test_a_function_reads_back_among_a_property_nodes() -> None:
         object_name="Bool",
     )
     assert _body(module) == [
-        "    property-node#10 (class-name='Bool') :",
+        "    property-node#10 (class-name='Bool'):",
         "      out 'v'@0 : I32",
-        "    function 'Reader'#20 :",
+        "    function 'Reader'#20:",
         "      in 'a' : I32 = property-node#10::'v'@0",
     ]
     text = _text(module)
@@ -235,7 +235,7 @@ def test_a_function_that_is_a_wire_source_for_a_property_node() -> None:
     )
     module = _module(producer, prop)
     assert _body(module)[2:] == [
-        "    property-node#20 :",
+        "    property-node#20:",
         "      in 'Value'@0 : I32 = 'Increment'#10::'x+1'",
     ]
     text = _text(module)
@@ -255,7 +255,7 @@ def test_a_function_that_is_a_wire_source_for_a_property_node() -> None:
     ],
 )
 def test_a_header_that_is_not_a_name_handle_is_refused(text: str) -> None:
-    document = f"vi 'T.vi' :\n  block-diagram :\n    {text} :\n      in 'x' : I32 = a\n"
+    document = f"vi 'T.vi':\n  block-diagram:\n    {text}:\n      in 'x' : I32 = a\n"
     with pytest.raises(LvnetParseError):
         parse_lvnet(document)
 

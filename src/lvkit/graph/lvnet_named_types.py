@@ -1,11 +1,11 @@
-"""Which types the ``types :`` section names, and how it is written (spec §10.2).
+"""Which types the ``types:`` section names, and how it is written (spec §10.2).
 
 A NAMED type is one that carries a typedef identity (``LVType.typedef_name``): it
 is written ``TypeDef{'<identity>'}`` wherever it stands and defined once in
-``types :``, as ``type '<identity>' : <definition>``. A class is identified by its
+``types:``, as ``type '<identity>' : <definition>``. A class is identified by its
 ``classname`` and has no entry. Verbose lists every named type reachable from any
 type the document writes, sorted by identity; terse lists the ones its own lines
-write (it leaves out the connector panes of ``uses :``).
+write (it leaves out the connector panes of ``uses:``).
 """
 
 from __future__ import annotations
@@ -163,7 +163,7 @@ def typedef_nav(typedef_path: str) -> str:
 
 
 def render_lvnet_named_types(named: dict[str, LVType], lines: list[str]) -> None:
-    """The ``types :`` section for ``named`` (identity -> type): one
+    """The ``types:`` section for ``named`` (identity -> type): one
     ``type '<identity>' : <definition>[ ; ./path]`` line per entry, in the given
     order. Appends nothing (no empty header) when ``named`` is empty. Shared by a
     VI's section and a ``.ctl`` document's, so an entry has one spelling."""

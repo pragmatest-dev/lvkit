@@ -4,7 +4,7 @@ The reverse of ``lvnet_type_write``: every field the writer writes is filled
 (kind, underlying type, reference kind, class, typedef identity and path, fields,
 items with their numbers, dimensions, element, server class, measure flavor,
 registration rows, Map value, event name, .NET type, unreadable reason). A named
-type is read once from its ``types :`` entry and shared by every use of it.
+type is read once from its ``types:`` entry and shared by every use of it.
 """
 
 from __future__ import annotations
@@ -184,7 +184,7 @@ def _split_pair(part: str) -> tuple[str, str] | None:
 class TypeTable:
     """The named types of one lvnet document, and the reader of its types.
 
-    ``entries`` maps a typedef identity to its ``types :`` definition text and
+    ``entries`` maps a typedef identity to its ``types:`` definition text and
     the path its entry records."""
 
     def __init__(
@@ -316,7 +316,7 @@ class TypeTable:
 
     def _written_named_type(self, label: str, definition: str) -> LVType:
         """A named type written with its own definition, which need not be the
-        one the ``types :`` entry of that name holds."""
+        one the ``types:`` entry of that name holds."""
         identity = read_name(label)[0]
         body = self.read(definition)
         if body is None:

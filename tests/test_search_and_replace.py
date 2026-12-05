@@ -345,7 +345,7 @@ def test_describe_and_lvnet_show_the_node_terminals(tmp_path: Path) -> None:
         "## Operations\nSearch and Replace String [prim 3914]"
     )
     assert render_lvnet(build_netlist_from_graph(graph, name)).endswith(
-        "    function 'Search and Replace String'#10 :\n"
+        "    function 'Search and Replace String'#10:\n"
         "      in 'input string' : ? unwired ; default ?\n"
         "      in 'replace all?' : ? unwired ; default ?\n"
         "      in 'ignore case?' : ? unwired ; default ?\n"

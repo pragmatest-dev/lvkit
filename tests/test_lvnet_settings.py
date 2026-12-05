@@ -377,7 +377,7 @@ def test_compound_arithmetic_mode_round_trips(mode: CompoundMode) -> None:
     function = _function("Compound Arithmetic", FunctionSettings(mode=mode))
     module = _module(["a"], [function])
     text, rebuilt = _round_trip(module)
-    assert f"function 'Compound Arithmetic'#12 (mode={mode.value}) :\n" in text
+    assert f"function 'Compound Arithmetic'#12 (mode={mode.value}):\n" in text
     instance = rebuilt.body[0]
     assert isinstance(instance, NetlistInstance)
     assert instance.settings == FunctionSettings(mode=mode)
@@ -387,7 +387,7 @@ def test_compound_arithmetic_mode_round_trips(mode: CompoundMode) -> None:
 def test_a_function_without_settings_has_no_group() -> None:
     module = _module(["a"], [_function("Not", None)])
     text, rebuilt = _round_trip(module)
-    assert "function 'Not'#12 :\n" in text
+    assert "function 'Not'#12:\n" in text
     instance = rebuilt.body[0]
     assert isinstance(instance, NetlistInstance) and instance.settings is None
 
@@ -395,7 +395,7 @@ def test_a_function_without_settings_has_no_group() -> None:
 def test_a_function_named_with_an_ordinary_group_stays_bare_and_round_trips() -> None:
     module = _module(["a"], [_function("Tick Count (ms)", None)])
     text, rebuilt = _round_trip(module)
-    assert "function 'Tick Count (ms)'#12 :\n" in text
+    assert "function 'Tick Count (ms)'#12:\n" in text
     _assert_graph_identity(module, rebuilt, "synthetic")
 
 
@@ -408,8 +408,8 @@ def test_a_function_named_with_a_settings_shaped_group_is_one_quoted_name() -> N
         ],
     )
     text, rebuilt = _round_trip(module)
-    assert "function 'Foo (a=b)'#12 :\n" in text
-    assert "function 'Bar (a=b)'#13 (mode=or) :\n" in text
+    assert "function 'Foo (a=b)'#12:\n" in text
+    assert "function 'Bar (a=b)'#13 (mode=or):\n" in text
     parsed = parse_lvnet(text)
     assert [getattr(item, "handle") for item in parsed.body] == [
         "'Foo (a=b)'#12",
@@ -460,7 +460,7 @@ def test_while_loop_stop_round_trips(stop: LoopCondition) -> None:
     loop = _loop("43", "while", WhileLoopSettings(stop), selector=_control_ref("s"))
     module = _module(["s"], [loop])
     text, rebuilt = _round_trip(module)
-    assert f"while-loop#43 (stop={stop.value}) :" in text
+    assert f"while-loop#43 (stop={stop.value}):" in text
     assert rebuilt.body[0].settings == WhileLoopSettings(stop)  # type: ignore[union-attr]
     _assert_graph_identity(module, rebuilt, "synthetic")
 
@@ -468,15 +468,15 @@ def test_while_loop_stop_round_trips(stop: LoopCondition) -> None:
 @pytest.mark.parametrize(
     ("settings", "header"),
     [
-        (ForLoopSettings(), "for-loop#7 :"),
-        (ForLoopSettings(parallel=True), "for-loop#7 (parallel=True) :"),
+        (ForLoopSettings(), "for-loop#7:"),
+        (ForLoopSettings(parallel=True), "for-loop#7 (parallel=True):"),
         (
             ForLoopSettings(parallel=True, parallel_instances=4),
-            "for-loop#7 (parallel=True, parallel-instances=4) :",
+            "for-loop#7 (parallel=True, parallel-instances=4):",
         ),
         (
             ForLoopSettings(parallel_instances=8),
-            "for-loop#7 (parallel-instances=8) :",
+            "for-loop#7 (parallel-instances=8):",
         ),
     ],
 )
@@ -499,7 +499,7 @@ def test_a_terse_for_loop_keeps_its_settings_and_its_handle() -> None:
         count=_control_ref("n"),
     )
     text = render_lvnet(_module(["n"], [loop]))
-    assert "for-loop#7 (parallel=True, parallel-instances=4) :" in text
+    assert "for-loop#7 (parallel=True, parallel-instances=4):" in text
 
 
 @pytest.mark.parametrize("insensitive", [False, True])
@@ -524,9 +524,9 @@ def test_case_insensitive_round_trips(insensitive: bool) -> None:
     module = _module(["sel"], [scope])
     text, rebuilt = _round_trip(module)
     header = (
-        "case-structure#5 (case-insensitive=True) :"
+        "case-structure#5 (case-insensitive=True):"
         if insensitive
-        else "case-structure#5 :"
+        else "case-structure#5:"
     )
     assert header in text
     assert rebuilt.body[0].settings == CaseSettings(insensitive)  # type: ignore[union-attr]
@@ -611,17 +611,17 @@ def _shared_variable(settings: SharedVariableSettings, unreadable: str | None = 
 @pytest.mark.parametrize(
     ("settings", "unreadable", "tail"),
     [
-        (SharedVariableSettings(), None, "shared-variable#9 : 'SV.lvlib'::'Value' :\n"),
+        (SharedVariableSettings(), None, "shared-variable#9 : 'SV.lvlib'::'Value':\n"),
         (
             SharedVariableSettings(path="\\\\host\\SV\\Value"),
             None,
             "shared-variable#9 : 'SV.lvlib'::'Value' "
-            '(path="\\\\\\\\host\\\\SV\\\\Value") :\n',
+            '(path="\\\\\\\\host\\\\SV\\\\Value"):\n',
         ),
         (
             SharedVariableSettings(),
             "bad record",
-            "shared-variable#9 : ?(reason=\"bad record\")::'Value' :\n",
+            "shared-variable#9 : ?(reason=\"bad record\")::'Value':\n",
         ),
     ],
 )

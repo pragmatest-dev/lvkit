@@ -243,7 +243,7 @@ def _identity_round_trip(module: NetlistModule) -> tuple[str, NetlistModule]:
 def test_a_while_loop_header_says_how_its_condition_reads(mode: LoopCondition) -> None:
     loop = _loop("43", "while", mode=mode, selector=_control_ref("stop"))
     text, rebuilt = _identity_round_trip(_module(["stop"], [loop]))
-    assert f"while-loop#43 (stop={mode.value}) :" in text
+    assert f"while-loop#43 (stop={mode.value}):" in text
     assert "while-loop#43::condition = front-panel::'stop'" in text
     scope = rebuilt.body[0]
     assert isinstance(scope, NetlistScope)
@@ -254,7 +254,7 @@ def test_a_while_loop_header_says_how_its_condition_reads(mode: LoopCondition) -
 def test_a_for_loop_without_a_conditional_terminal_has_no_setting() -> None:
     loop = _loop("7", "for", mode=None, count=_control_ref("n"))
     text, rebuilt = _identity_round_trip(_module(["n"], [loop]))
-    assert "for-loop#7 :" in text
+    assert "for-loop#7:" in text
     assert "in N : I32 = front-panel::'n'" in text
     assert "condition" not in text
     scope = rebuilt.body[0]
@@ -273,7 +273,7 @@ def test_a_for_loop_with_a_conditional_terminal_carries_the_setting() -> None:
         count=_control_ref("n"),
     )
     text, rebuilt = _identity_round_trip(_module(["n", "done"], [loop]))
-    assert "for-loop#8 (stop=if-true) :" in text
+    assert "for-loop#8 (stop=if-true):" in text
     scope = rebuilt.body[0]
     assert isinstance(scope, NetlistScope)
     assert scope.settings == ForLoopSettings(stop=LoopCondition.STOP_IF_TRUE)
@@ -296,17 +296,17 @@ def test_a_terse_loop_keeps_its_uid_in_its_handle() -> None:
     loop = _loop("43", "while", mode=LoopCondition.STOP_IF_TRUE)
     module = _module([], [loop])
     text = render_lvnet(module)
-    assert "while-loop#43 (stop=if-true) :" in text
+    assert "while-loop#43 (stop=if-true):" in text
     scope = reconstruct_module(parse_lvnet(text)).body[0]
     assert isinstance(scope, NetlistScope) and scope.uid == "43"
 
 
 def test_loop_header_errors_are_loud() -> None:
-    base = "vi 'V.vi' :\n  block-diagram :\n"
+    base = "vi 'V.vi':\n  block-diagram:\n"
     with pytest.raises(LvnetParseError):
-        parse_lvnet(base + "    while-loop :\n")
+        parse_lvnet(base + "    while-loop:\n")
     with pytest.raises(LvnetParseError):
-        parse_lvnet(base + "    while-loop#1 (sometimes) :\n")
+        parse_lvnet(base + "    while-loop#1 (sometimes):\n")
 
 
 def _shift(
@@ -365,8 +365,8 @@ def test_an_initialized_shift_register_keeps_its_source() -> None:
 
 def test_a_shift_register_line_without_a_source_is_a_parse_error() -> None:
     text = (
-        "vi 'V.vi' :\n  block-diagram :\n"
-        "    while-loop#1 (stop=if-true) :\n"
+        "vi 'V.vi':\n  block-diagram:\n"
+        "    while-loop#1 (stop=if-true):\n"
         "      in condition : Boolean\n"
         "      shift-register shift0 : I32 (depth=1)\n"
         "      while-loop#1::condition unwired\n"
@@ -522,7 +522,7 @@ def test_event_frames_drive_their_tunnels_and_the_dynamic_pair() -> None:
         ],
     )
     text, rebuilt = _identity_round_trip(module)
-    assert "case front-panel::'stop' 'Value Change' :" in text
+    assert "case front-panel::'stop' 'Value Change':" in text
     assert text.index("in timeout : I32 = front-panel::'t'") < text.index("case ")
     assert "in dynamic : Boolean = front-panel::'d'" in text
     assert "event-structure#70::out0 unwired" in text

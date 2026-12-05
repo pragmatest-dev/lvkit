@@ -8,13 +8,13 @@ carries each source's tag."""
 
 from __future__ import annotations
 
+from .lvnet_grammar import _LVNET_BLOCK_OPEN
 from .lvnet_lex import find_top_level
 from .lvnet_quoted import scan_quoted_literal, unescape_lvnet_string
 from .lvnet_scalar import quote_string
 from .lvnet_settings import settings_after_value, split_trailing_group
 
 _DRIVER_OP = " = "
-_BLOCK_OPEN = " :"
 _TAG = "\x00"
 _DESCRIPTION_KEYWORD = "description"
 _INDENT = "  "
@@ -79,7 +79,7 @@ def _source_text(line: str) -> str | None:
     """The source a line reads, without its trailing settings group; None when the
     line reads none."""
     at = find_top_level(line, _DRIVER_OP, quotes="'\"")
-    if at < 0 or line.endswith(_BLOCK_OPEN):
+    if at < 0 or line.endswith(_LVNET_BLOCK_OPEN):
         return None
     source = line[at + len(_DRIVER_OP) :]
     split = split_trailing_group(source)

@@ -30,9 +30,9 @@ _LABEL_START = (
 _LABEL_END = '### BSD License End ###")'
 
 _VERBOSE_HEAD = [
-    f"vi '{_NAME}' (language=0) :",
+    f"vi '{_NAME}' (language=0):",
     f"  {_DESCRIPTION}",
-    "  front-panel :",
+    "  front-panel:",
     "    pattern 4820",
     "    in 'Array'@2 : Array{Boolean} required (class=Array, element-class=Boolean, "
     "front-panel-uid=#12, block-diagram-uid=#66)",
@@ -40,18 +40,18 @@ _VERBOSE_HEAD = [
     "block-diagram-uid=#56)",
 ]
 _TERSE_HEAD = [
-    f"vi '{_NAME}' :",
+    f"vi '{_NAME}':",
     f"  {_DESCRIPTION}",
-    "  front-panel :",
+    "  front-panel:",
     "    in 'Array'@2 : Array{Boolean} required",
     "    out 'Empty Array?'@7 : Boolean",
 ]
 _VERBOSE_DIAGRAM = [
-    "  block-diagram :",
-    "    function 'Array Size'#73 (primitive-id=1809) :",
+    "  block-diagram:",
+    "    function 'Array Size'#73 (primitive-id=1809):",
     "      out 'size(s)' : I32",
     "      in 'array' : Array{Boolean} = front-panel::'Array'",
-    "    function 'Equal To 0?'#59 (primitive-id=1113) :",
+    "    function 'Equal To 0?'#59 (primitive-id=1113):",
     "      out 'x = 0?' : Boolean",
     "      in 'x' : I32 = 'Array Size'#73::'size(s)'",
     "    front-panel::'Empty Array?' = 'Equal To 0?'#59::'x = 0?'",

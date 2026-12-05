@@ -1,5 +1,5 @@
 """The ``vi`` line and the description line of a VI's lvnet text (spec §2, §11.2):
-``vi '<name>' [(language=<n>)] :`` and ``description "<text>"``, the first line
+``vi '<name>' [(language=<n>)]:`` and ``description "<text>"``, the first line
 inside it."""
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ _DESCRIPTION_PREFIX = f"{_LVNET_INDENT}{DESCRIPTION_WORD} "
 
 
 def vi_header_text(name: str, language: int | None, *, verbose: bool) -> str:
-    """``vi '<name>' (language=<n>) :``; the language is verbose only."""
+    """``vi '<name>' (language=<n>):``; the language is verbose only."""
     settings = lvnet_settings_group(VISettings(language)) if verbose else ""
     return f"{_VI_PREFIX}{quote_name(name)}{settings}{_LVNET_BLOCK_OPEN}"
 
@@ -35,7 +35,7 @@ def read_vi_header(line: str) -> tuple[str, int | None]:
     line has no ``language`` setting."""
     where = "line 1"
     if not line.startswith(_VI_PREFIX) or not line.endswith(_LVNET_BLOCK_OPEN):
-        raise LvnetParseError(f"{where}: expected a 'vi <name> :' header, got {line!r}")
+        raise LvnetParseError(f"{where}: expected a 'vi <name>:' header, got {line!r}")
     middle = line[len(_VI_PREFIX) : -len(_LVNET_BLOCK_OPEN)]
     head, settings = read_trailing_settings(VISettings, middle, where)
     if not head.startswith("'"):

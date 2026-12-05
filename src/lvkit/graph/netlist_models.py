@@ -498,7 +498,7 @@ class SubdiagramSettings:
 
 @dataclass(frozen=True)
 class TypeSpecializationSettings:
-    """The settings of a ``type-specialization`` line of a ``uses :`` entry (spec
+    """The settings of a ``type-specialization`` line of a ``uses:`` entry (spec
     §7a): the subdiagram LabVIEW accepted for the copy's types."""
 
     subdiagram: int
@@ -1134,7 +1134,7 @@ class NetlistConstant:
     # The type label with a named type by its name alone, which terse lvnet
     # writes in the type column (``None`` reads as ``type``).
     terse_type: str | None = None
-    # The structured type, whose named types the ``types :`` footnote lists.
+    # The structured type, whose named types the ``types:`` footnote lists.
     lv_type: LVType | None = None
     display_format: str | None = None
 
@@ -1313,7 +1313,7 @@ class ConnectorPane:
 
 
 class DependencyKind(StrEnum):
-    """The lvnet §7a `uses :` dependency-manifest kind -- DERIVED from a
+    """The lvnet §7a `uses:` dependency-manifest kind -- DERIVED from a
     dependency's qualified identity file extension (``.vi`` -> subVI,
     ``.ctl`` -> typedef, ``.lvclass`` -> class), never a separate guessed
     input; except ``global``, a Global VI that a global variable node refers
@@ -1333,14 +1333,14 @@ class DependencyKind(StrEnum):
 
     @property
     def lvnet_word(self) -> str:
-        """The word a ``uses :`` line writes: the keyword of the node kind that
+        """The word a ``uses:`` line writes: the keyword of the node kind that
         calls such a file for a subVI, NI's "Type Def." for a typedef, else the
         value."""
         return _LVNET_WORD_OF_KIND.get(self, self.value)
 
     @classmethod
     def from_lvnet_word(cls, word: str) -> DependencyKind:
-        """The kind a ``uses :`` line's word names."""
+        """The kind a ``uses:`` line's word names."""
         return next(kind for kind in cls if kind.lvnet_word == word)
 
     @classmethod
@@ -1392,7 +1392,7 @@ class TypeSpecialization:
 class NetlistDependency:
     """One external FILE this VI directly depends on -- a subVI call, a
     referenced class (``.lvclass``), or a referenced typedef (``.ctl``).
-    This is the lvnet §7a ``uses :`` dependency manifest (docs/_internal/
+    This is the lvnet §7a ``uses:`` dependency manifest (docs/_internal/
     design/netlist-language.md) -- the first "element" of the terse/verbose
     design, present in BOTH modes (a plain reference list; the dependency's
     own INTERFACE/type structure is a later, verbose-only element).
@@ -1412,7 +1412,7 @@ class NetlistDependency:
     (``InMemoryVIGraph.get_inputs``/``get_outputs`` -> ``interface_order.
     ordered_interface`` -> ``_pane_terminal``) -- never a second, re-parsed
     VI (see ``_dependency_interface``). Rendered ONLY in verbose mode,
-    indented under this entry's own ``uses :`` line (``render_lvnet_uses``).
+    indented under this entry's own ``uses:`` line (``render_lvnet_uses``).
     Empty for a ``class``/``typedef`` dependency (a connector pane is a VI-only
     concept) or an unresolved ``subVI`` dependency (not reachable in the loaded
     graph) -- NEVER fabricated, same rule as ``path`` above.
@@ -1481,7 +1481,7 @@ class NetlistModule:
     connector_pane: ConnectorPane = field(
         default_factory=lambda: ConnectorPane(pattern_id=None)
     )
-    # The lvnet §7a ``uses :`` dependency manifest -- see ``NetlistDependency``.
+    # The lvnet §7a ``uses:`` dependency manifest -- see ``NetlistDependency``.
     # Populated by ``build_netlist_from_graph`` (see
     # ``_build_dependency_manifest``); ``netlist_to_dict`` never reads it --
     # ``render_lvnet`` is its only consumer.

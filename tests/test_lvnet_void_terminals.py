@@ -66,9 +66,9 @@ def test_a_wired_void_keeps_its_line_and_an_unwired_one_does_not(
 ) -> None:
     views = _void_chain(tmp_path)
     assert views.diagram.splitlines()[:4] == [
-        "    function 'Increment'#10 (primitive-id=1057) :",
+        "    function 'Increment'#10 (primitive-id=1057):",
         "      out 'x+1' : Void",
-        "    function 'Increment'#20 (primitive-id=1057) :",
+        "    function 'Increment'#20 (primitive-id=1057):",
         "      in 'x'@1 : Void = 'Increment'#10::'x+1'",
     ]
     _round_trips(views)
@@ -79,10 +79,10 @@ def test_a_type_the_file_cannot_read_keeps_its_line_and_says_why(
 ) -> None:
     views = _void_chain(tmp_path)
     assert views.diagram.splitlines()[4:] == [
-        "    function 'Increment'#30 (primitive-id=1057) :",
+        "    function 'Increment'#30 (primitive-id=1057):",
         f"      out 'x+1' : {_UNREADABLE}",
         "      in 'x' : I32 unwired ; default ?",
-        "    function 'Increment'#40 (primitive-id=1057) :",
+        "    function 'Increment'#40 (primitive-id=1057):",
         f"      out 'x+1' : {_UNREADABLE}",
         f"      in 'x' : {_UNREADABLE} = 'Increment'#30::'x+1'",
     ]
@@ -113,9 +113,9 @@ def test_an_unreadable_reason_is_a_quoted_literal_whatever_it_says() -> None:
     taken for the line's own `` : ``, ``, `` or ``default``."""
     reason = 'cut off : here, default "q"'
     text = (
-        "vi 'V.vi' :\n  front-panel :\n"
+        "vi 'V.vi':\n  front-panel:\n"
         f'    in \'x\'@0 : ?(reason="{reason.replace(chr(34), chr(92) + chr(34))}")'
-        " ; default 0\n  block-diagram :\n"
+        " ; default 0\n  block-diagram:\n"
     )
     row = parse_lvnet(text).boundary[0]
     assert row.default == "0"

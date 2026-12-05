@@ -1,11 +1,11 @@
-"""lvnet text for a ``.ctl``: the ``control-file '<identity>' (status=<word>) :``
+"""lvnet text for a ``.ctl``: the ``control-file '<identity>' (status=<word>):``
 document of ``docs/_internal/design/netlist-language.md`` §2.1.
 
-Sections, each left out when empty: ``uses :`` (the manifest of §7a, written by
+Sections, each left out when empty: ``uses:`` (the manifest of §7a, written by
 ``render_lvnet_uses``), ``type : <definition>[ ; default <value>]`` (the control's
 type, §10.2, and its saved default, written when it differs from the type's own),
-and ``types :`` (every named type the definition reaches, §10.2). Verbose adds the
-``missing`` and ``found`` settings of a ``uses :`` entry. ``read_control_file``
+and ``types:`` (every named type the definition reaches, §10.2). Verbose adds the
+``missing`` and ``found`` settings of a ``uses:`` entry. ``read_control_file``
 (``lvnet_typedef_parse``) reads the text back.
 """
 
@@ -37,7 +37,7 @@ from .typedef import TypedefInfo, TypedefRef
 
 
 def _dependency(ref: TypedefRef) -> NetlistDependency:
-    """``ref`` as a ``uses :`` entry, with the path the typedef stores for it."""
+    """``ref`` as a ``uses:`` entry, with the path the typedef stores for it."""
     stored = ref.stored
     return NetlistDependency(
         DependencyKind.for_node_type(ref.node_type),
@@ -61,7 +61,7 @@ def _named_types(root: LVType) -> dict[str, LVType]:
 
 
 def control_file_header(info: TypedefInfo) -> str:
-    """``control-file '<identity>' (status=<word>) :``; the status is ``?`` when the
+    """``control-file '<identity>' (status=<word>):``; the status is ``?`` when the
     file's records name none."""
     word = UNKNOWN if info.status is None else status_word(info.status)
     return (

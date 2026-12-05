@@ -14,7 +14,7 @@ precise byte diff plus which construct/VI it came from, never patched over
 by fudging ``reconstruct_module``.
 
 All 7 corpus VIs below reconstruct BYTE-IDENTICALLY -- every handle, net,
-structural id, merge, terminal type, AND the ``types :`` footnote
+structural id, merge, terminal type, AND the ``types:`` footnote
 the path setting. (The earlier gap -- ``_parse_types_block`` dropping
 that suffix -- is closed: ``ParsedLvnet.types`` now maps a name to a
 ``ParsedTypeDef`` carrying both the structural def and its ``path``, and

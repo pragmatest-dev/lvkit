@@ -115,7 +115,7 @@ def test_json_and_lvnet_carry_the_action_and_the_round_trip_keeps_it(
     ]
     rows = [
         line.strip()
-        for line in views.lvnet.split("  block-diagram :")[0].splitlines()
+        for line in views.lvnet.split("  block-diagram:")[0].splitlines()
         if line.strip().startswith(("in ", "out "))
     ]
     assert rows == [

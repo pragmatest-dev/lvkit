@@ -130,13 +130,13 @@ from .structure_words import (
 
 _TYPE_ENTRY_WORD = "type"
 
-# The OPTIONAL ``uses :`` dependency-manifest header (§7a) --
-# immediately after the ``vi <name> :`` header, before the boundary block
+# The OPTIONAL ``uses:`` dependency-manifest header (§7a) --
+# immediately after the ``vi <name>:`` header, before the boundary block
 # (see ``parse_uses_block``). Rendered by ``render_lvnet_uses`` -- reuses
 # ``netlist._USES_HEADER_LINE`` directly, never a second hand-spelled copy.
 # The ``in ``/``out`` terminal-line shape, matched against already
 # indent-stripped CONTENT -- reused for every node's own terminal block AND
-# (Phase 2) the ``front-panel :`` section's boundary block, both of which
+# (Phase 2) the ``front-panel:`` section's boundary block, both of which
 # nest at whatever depth their own header sits at (4 spaces for the
 # boundary block, one level deeper than a node's own declaration for a
 # node's terminals).
@@ -169,7 +169,7 @@ _STRUCTURE_TERMINAL_RE = re.compile(
     r"(?P<id>[A-Za-z][A-Za-z0-9]*)(?P<colon> : |$)"
 )
 
-# The OPTIONAL bottom-appendix ``types :`` footnote section header (§10,
+# The OPTIONAL bottom-appendix ``types:`` footnote section header (§10,
 # verbose-only) -- immediately after the final boundary-output-drive block,
 # at the very end of the document (see ``parse_types_block``). Rendered by
 # ``render_lvnet._render_lvnet_types`` -- reuses ``lvnet_grammar._TYPES_HEADER_LINE``
@@ -499,7 +499,7 @@ ParsedBodyItem = (
 
 @dataclass(frozen=True)
 class ParsedTypeDef:
-    """One ``types :`` footnote entry (§10): the lossless structural
+    """One ``types:`` footnote entry (§10): the lossless structural
     ``def_text`` (``enum{...}``/``Cluster{...}``) and, when the entry carried
     a ``; ./path`` nav suffix, the ``path`` from it (the ``./`` prefix
     removed) -- kept so ``reconstruct_module`` can restore
@@ -511,15 +511,15 @@ class ParsedTypeDef:
 
 @dataclass(frozen=True)
 class ParsedLvnet:
-    """The result of parsing an lvnet text: header, the OPTIONAL ``uses :``
-    dependency manifest, the Phase 2 ``front-panel :`` section (pattern +
-    boundary block), the ``block-diagram :`` body + its trailing
+    """The result of parsing an lvnet text: header, the OPTIONAL ``uses:``
+    dependency manifest, the Phase 2 ``front-panel:`` section (pattern +
+    boundary block), the ``block-diagram:`` body + its trailing
     boundary-output-drive lines, and the OPTIONAL bottom-appendix
-    ``types :`` footnote section (§10, verbose-only).
+    ``types:`` footnote section (§10, verbose-only).
 
     ``pattern_id`` is ``ConnectorPane.pattern_id`` (the conId) -- ``None``
-    when the ``front-panel :`` section carried no ``pattern :`` line (an
-    unknown pattern, or no ``front-panel :`` section at all).
+    when the ``front-panel:`` section carried no ``pattern :`` line (an
+    unknown pattern, or no ``front-panel:`` section at all).
 
     ``types`` maps each NAMED type to its ``ParsedTypeDef`` (the structural
     ``def_text`` plus the optional ``; ./path``) -- ``reconstruct_module``
@@ -617,7 +617,7 @@ def _split_name_handle_header(
     rest: str, kw: str, line_no: int, content: str
 ) -> tuple[str, str | None]:
     """``(handle, identity)`` of a ``subvi`` / ``function`` header (the text after
-    its keyword, without settings or closing `` :``): ``'<name>'#<uid>`` and, for a
+    its keyword, without settings or closing ``:``): ``'<name>'#<uid>`` and, for a
     ``subvi`` or ``express-vi``, ``: '<identity>'`` when the identity differs from
     the name."""
     where = f"line {line_no}: {content!r}"
@@ -644,7 +644,7 @@ def _split_kind_handle_header(
     rest: str, kw: str, line_no: int, content: str
 ) -> tuple[str, str | None]:
     """``(handle, what)`` of a ``<kind>#<uid>`` header (the text after its keyword,
-    without settings or closing `` :``): the handle and the text after `` : ``."""
+    without settings or closing ``:``): the handle and the text after `` : ``."""
     where = f"line {line_no}: {content!r}"
     handle, sep, what = (kw + rest).partition(_LVNET_TYPE_SEP)
     if read_kind_handle(kw, handle) is None:
@@ -875,7 +875,7 @@ def _split_structure_header(
     content: str, line_no: int
 ) -> tuple[str, str, NodeSettings | None] | None:
     """``(word, uid, settings)`` of a structure's header line
-    ``<word>#<uid>[ (<settings>)] :``, or ``None`` when ``content`` is not one. A
+    ``<word>#<uid>[ (<settings>)]:``, or ``None`` when ``content`` is not one. A
     loop header's settings are required where a kind has a setting without a
     default (a While Loop's ``stop``)."""
     if not content.endswith(_LVNET_BLOCK_OPEN):
@@ -931,9 +931,9 @@ def _parse_frame_blocks(
     what: str,
     line_no: int,
 ) -> tuple[tuple[ParsedStructureTerminal, ...], list[tuple[str, ParsedFrame]]]:
-    """The opening terminal lines and the run of ``<word> <header> :`` blocks of a
+    """The opening terminal lines and the run of ``<word> <header>:`` blocks of a
     structure with frames (§8.2) at EXACTLY ``frame_indent`` spaces: each frame's
-    header text (between the word and `` :``) and its body, which ends with the
+    header text (between the word and ``:``) and its body, which ends with the
     ``net = source`` drive lines of what it passes out."""
     terminals, _ = _parse_structure_terminals(cursor, frame_indent)
     frames: list[tuple[str, ParsedFrame]] = []
@@ -947,7 +947,7 @@ def _parse_frame_blocks(
         header = _frame_line_header(frame_content, word)
         if header is None:
             raise LvnetParseError(
-                f"line {frame_line_no}: expected '{word} <header> :' inside {what} "
+                f"line {frame_line_no}: expected '{word} <header>:' inside {what} "
                 f"(§8.2), got {frame_line!r}"
             )
         items, drives = _parse_items(cursor, body_indent)
@@ -958,7 +958,7 @@ def _parse_frame_blocks(
 
 
 def _frame_line_header(content: str, word: str) -> str | None:
-    """The header text of a ``<word> <header> :`` line (``""`` for ``<word> :``);
+    """The header text of a ``<word> <header>:`` line (``""`` for ``<word>:``);
     ``None`` when ``content`` is not one."""
     if content == f"{word}{_LVNET_BLOCK_OPEN}":
         return ""
@@ -1007,7 +1007,7 @@ def _parse_case_scope(
 def _parse_event_scope(
     cursor: Cursor, indent: int, word: str, uid: str, line_no: int
 ) -> ParsedScope:
-    """``event-structure#<uid> :`` (§8): ``case <event>, <event> :`` blocks,
+    """``event-structure#<uid>:`` (§8): ``case <event>, <event>:`` blocks,
     matching ``_render_lvnet_event_scope`` exactly."""
     terminals, framed = _parse_frame_blocks(
         cursor,
@@ -1027,8 +1027,8 @@ def _parse_event_scope(
 def _parse_sequence_scope(
     cursor: Cursor, indent: int, word: str, uid: str, line_no: int
 ) -> ParsedScope:
-    """``flat-sequence#<uid> :`` / ``stacked-sequence#<uid> :`` (§8): its Terminal
-    lines, then ``frame <i> :`` per frame."""
+    """``flat-sequence#<uid>:`` / ``stacked-sequence#<uid>:`` (§8): its Terminal
+    lines, then ``frame <i>:`` per frame."""
     terminals, framed = _parse_frame_blocks(
         cursor,
         indent + _LVNET_INDENT_WIDTH,
@@ -1044,9 +1044,9 @@ def _parse_sequence_scope(
 def _parse_disable_scope(
     cursor: Cursor, indent: int, word: str, uid: str, line_no: int
 ) -> ParsedScope:
-    """``diagram-disable#<uid> :`` / ``conditional-disable#<uid> :`` /
-    ``type-specialization#<uid> :`` (§8): its Terminal lines, then ``subdiagram
-    <head> [(active=True)] :`` per subdiagram."""
+    """``diagram-disable#<uid>:`` / ``conditional-disable#<uid>:`` /
+    ``type-specialization#<uid>:`` (§8): its Terminal lines, then ``subdiagram
+    <head> [(active=True)]:`` per subdiagram."""
     terminals, framed = _parse_frame_blocks(
         cursor,
         indent + _LVNET_INDENT_WIDTH,
@@ -1066,7 +1066,7 @@ def _parse_disable_scope(
 
 
 def _parse_inplace_scope(cursor: Cursor, indent: int, uid: str) -> ParsedScope:
-    """``in-place-element#<uid> :`` (§8): its Terminal lines, then a single implicit
+    """``in-place-element#<uid>:`` (§8): its Terminal lines, then a single implicit
     body (like a loop, via ``body``, NOT ``frames``). Its bare ``<handle>::out<k> =
     <source>`` lines are the values the body drives onto its output ports
     (``ParsedScope.drives``)."""
@@ -1246,8 +1246,8 @@ def _parse_items(
 def _parse_block_diagram_block(
     cursor: Cursor,
 ) -> tuple[list[ParsedBodyItem], list[ParsedDrive]]:
-    """Parse the Phase 2 ``block-diagram :`` section (ALWAYS present,
-    unlike ``front-panel :``/``uses :``/``types :`` -- every VI has a
+    """Parse the Phase 2 ``block-diagram:`` section (ALWAYS present,
+    unlike ``front-panel:``/``uses:``/``types:`` -- every VI has a
     diagram, even an empty one): the VI's own body, one level deeper (4
     spaces) than the section header. The boundary-output-drive lines
     (§4's ``<out name> = <source-net>``) live at the END of this SAME
@@ -1261,7 +1261,7 @@ def _parse_block_diagram_block(
     line = cursor.peek()
     if line != _BLOCK_DIAGRAM_HEADER_LINE:
         raise LvnetParseError(
-            f"line {cursor.line_no}: expected the 'block-diagram :' "
+            f"line {cursor.line_no}: expected the 'block-diagram:' "
             f"section header, got {line!r}"
         )
     cursor.take()
@@ -1270,9 +1270,9 @@ def _parse_block_diagram_block(
 
 
 def parse_types_block(cursor: Cursor) -> dict[str, ParsedTypeDef]:
-    """Parse the OPTIONAL ``types :`` section (spec §10.2), at the very end of the
+    """Parse the OPTIONAL ``types:`` section (spec §10.2), at the very end of the
     document. Absent entirely (``{}``) when the next line isn't exactly the
-    ``types :`` header -- the section is left out when the VI has no named
+    ``types:`` header -- the section is left out when the VI has no named
     types, so its absence is never itself an error.
 
     Each entry is ``type '<identity>' : <definition>[ ; ./path]`` at 4-space
@@ -1301,7 +1301,7 @@ def parse_types_block(cursor: Cursor) -> dict[str, ParsedTypeDef]:
             def_text, rest = split_type_prefix(content[end + len(_LVNET_TYPE_SEP) :])
         except LvnetParseError as e:
             raise LvnetParseError(
-                f"line {line_no}: expected a 'types :' entry "
+                f"line {line_no}: expected a 'types:' entry "
                 f"\"type '<identity>' : <definition>\" (§10.2): {e}: {line!r}"
             ) from None
         path: str | None = None
@@ -1321,17 +1321,17 @@ def parse_types_block(cursor: Cursor) -> dict[str, ParsedTypeDef]:
 
 
 def parse_lvnet(text: str) -> ParsedLvnet:
-    """Parse an lvnet text's ``vi <name> :`` header, OPTIONAL ``uses :``
-    dependency manifest, OPTIONAL Phase 2 ``front-panel :`` section
-    (pattern + boundary block), the ``block-diagram :`` BODY (with its
+    """Parse an lvnet text's ``vi <name>:`` header, OPTIONAL ``uses:``
+    dependency manifest, OPTIONAL Phase 2 ``front-panel:`` section
+    (pattern + boundary block), the ``block-diagram:`` BODY (with its
     trailing boundary-output-drive lines), and OPTIONAL bottom-appendix
-    ``types :`` footnote section (§10). Raises ``LvnetParseError`` naming
+    ``types:`` footnote section (§10). Raises ``LvnetParseError`` naming
     the exact line on anything that doesn't fit the grammar this increment
     knows -- never silently skips.
     """
     lines = text.splitlines()
     if not lines:
-        raise LvnetParseError("empty lvnet text: no 'vi <name> :' header line")
+        raise LvnetParseError("empty lvnet text: no 'vi <name>:' header line")
 
     vi_name, language = read_vi_header(lines[0])
 

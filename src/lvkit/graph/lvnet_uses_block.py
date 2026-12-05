@@ -1,4 +1,4 @@
-"""The ``uses :`` section (spec §7a): the writer and the reader of the dependency
+"""The ``uses:`` section (spec §7a): the writer and the reader of the dependency
 manifest, entry by entry (``lvnet_uses_entry``).
 
 Verbose text writes, indented under each ``subvi`` entry, the callee's connector pane
@@ -36,7 +36,7 @@ _INTERFACE_INDENT = len(_LVNET_INDENT) * 3
 
 @dataclass(frozen=True)
 class ParsedDependency:
-    """One parsed ``uses :`` entry (§7a): its kind word, its fully qualified
+    """One parsed ``uses:`` entry (§7a): its kind word, its fully qualified
     identity, the stored path (``None`` when the line carried none), the file
     status settings and, in verbose text, the connector-pane lines of a ``subvi``
     entry and the Type Specialization Structures of a malleable VI's copy."""
@@ -67,7 +67,7 @@ def _interface_lines(interface: list[ConnectorPaneTerminal]) -> list[str]:
 def render_lvnet_uses(
     dependencies: list[NetlistDependency], lines: list[str], *, verbose: bool
 ) -> None:
-    """Append the ``uses :`` section for ``dependencies`` to ``lines``; nothing
+    """Append the ``uses:`` section for ``dependencies`` to ``lines``; nothing
     when there are none. Terse text writes one entry for the copies of a file that
     read alike (it shows no connector pane)."""
     if not verbose:
@@ -121,7 +121,7 @@ def _read_interface(
 
 
 def parse_uses_block(cursor: Cursor) -> tuple[ParsedDependency, ...]:
-    """Read the OPTIONAL ``uses :`` section at the cursor: ``()`` when the next
+    """Read the OPTIONAL ``uses:`` section at the cursor: ``()`` when the next
     line is not its header (a document with no dependencies leaves it out). Each
     entry is read by ``read_uses_entry``."""
     if cursor.peek() != _USES_HEADER_LINE:
@@ -153,6 +153,6 @@ def parse_uses_block(cursor: Cursor) -> tuple[ParsedDependency, ...]:
         )
     if not entries:
         raise LvnetParseError(
-            "'uses :' header present but the block has no dependency entries"
+            "'uses:' header present but the block has no dependency entries"
         )
     return tuple(entries)

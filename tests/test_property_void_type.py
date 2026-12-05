@@ -79,7 +79,7 @@ def test_a_void_terminal_takes_the_declared_type_in_every_view(
 ) -> None:
     views = _views(tmp_path, VOID, U32)
     assert views.diagram.splitlines()[:2] == [
-        "    property-node#60 (class-name='Task') :",
+        "    property-node#60 (class-name='Task'):",
         "      out 'NumChans'@0 : U32 (property-code=[8577])",
     ]
     assert "Void" not in views.lvnet
@@ -94,7 +94,7 @@ def test_a_void_terminal_takes_the_declared_type_in_every_view(
 def test_a_terminal_with_a_type_keeps_it(tmp_path: Path) -> None:
     views = _views(tmp_path, U32, U32)
     assert views.diagram.splitlines()[:2] == [
-        "    property-node#60 (class-name='Task') :",
+        "    property-node#60 (class-name='Task'):",
         "      out 'NumChans'@0 : U32 (property-code=[8577])",
     ]
     assert _generated(views) == _GENERATED
@@ -105,7 +105,7 @@ def test_an_enum_u8_terminal_keeps_its_enum_type_over_the_declared_u8(
 ) -> None:
     views = _views(tmp_path, ENUM_U8, U8)
     assert views.diagram.splitlines()[:2] == [
-        "    property-node#60 (class-name='Task') :",
+        "    property-node#60 (class-name='Task'):",
         "      out 'NumChans'@0 : Enum{U8, ?} (property-code=[8577])",
     ]
     out = next(i for i in views.json["body"] if i["uid"] == "60")["outputs"][0]

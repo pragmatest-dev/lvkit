@@ -1026,8 +1026,8 @@ class ErrorViews:
 
     @property
     def diagram(self) -> str:
-        """The ``block-diagram :`` section of the verbose lvnet."""
-        return self.lvnet.split("  block-diagram :\n", 1)[1].split("\n  types :", 1)[0]
+        """The ``block-diagram:`` section of the verbose lvnet."""
+        return self.lvnet.split("  block-diagram:\n", 1)[1].split("\n  types:", 1)[0]
 
 
 @dataclass

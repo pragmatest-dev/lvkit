@@ -60,7 +60,7 @@ def _read_header(line: str) -> tuple[str, str]:
     rest = line[end:]
     if not (rest.startswith(status_open) and rest.endswith(close)):
         raise LvnetParseError(
-            f"line 1: expected ' ({STATUS_KEY}=<word>) :' after the identity: {line!r}"
+            f"line 1: expected ' ({STATUS_KEY}=<word>):' after the identity: {line!r}"
         )
     return identity, rest[len(status_open) : -len(close)]
 

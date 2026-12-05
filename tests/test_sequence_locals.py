@@ -231,7 +231,7 @@ def test_lvnet_names_the_local_and_round_trips(tmp_path: Path) -> None:
     graph, vi_name = _load(tmp_path)
     module = build_netlist_from_graph(graph, vi_name)
     text = render_lvnet(module)
-    assert "      sequence-local local0 : ? (frame=0)\n      frame 0 :\n" in text
+    assert "      sequence-local local0 : ? (frame=0)\n      frame 0:\n" in text
     assert "stacked-sequence#100::local0 = " in text
     assert "in selector : ? = stacked-sequence#100::local0" in text
     assert text.index("stacked-sequence#100::local0 = ") < text.index("frame 1")

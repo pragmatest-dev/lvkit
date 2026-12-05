@@ -92,7 +92,7 @@ def test_unwired_pane_lvnet_has_no_pane_slot_rows(vi: Path) -> None:
     for verbose in (False, True):
         text = render_lvnet(module, display_name=vi.name, verbose=verbose)
         assert "@0" not in text
-        assert " @" not in text.split("block-diagram :")[0]
+        assert " @" not in text.split("block-diagram:")[0]
     payload = netlist_to_dict(module)
     assert all(t["index"] is None for t in payload["connector_pane"]["terminals"])
 
@@ -126,7 +126,7 @@ def test_unwired_pane_wired_indicators_get_drive_lines() -> None:
     graph, key = _load(_ZORDER_VI)
     module = build_netlist_from_graph(graph, key)
     text = render_lvnet(module, display_name=_ZORDER_VI.name)
-    block = text.split("block-diagram :")[1]
+    block = text.split("block-diagram:")[1]
     assert "front-panel::'String out' = front-panel::'String in'" in block
     assert "front-panel::'x+y' = 'Add'#" in block
     outputs = netlist_to_dict(module)["outputs"]
@@ -443,10 +443,10 @@ _AWKWARD_LABELS = [
     pytest.param("x = y?", id="equals"),
     pytest.param("Image : Type", id="colon"),
     pytest.param("tab\there", id="tab"),
-    # #239: two spaces in a row, a backslash before a quote, a trailing " :".
+    # #239: two spaces in a row, a backslash before a quote, a trailing ":".
     pytest.param("triggeredAt  Index (Total)", id="two-spaces"),
     pytest.param('expand paths relative to "<base>:\\" (FALSE)', id="backslash"),
-    pytest.param("Sort devices by :", id="trailing-colon"),
+    pytest.param("Sort devices by:", id="trailing-colon"),
     pytest.param(": leading colon", id="leading-colon"),
     pytest.param("a ; b", id="semicolon"),
 ]

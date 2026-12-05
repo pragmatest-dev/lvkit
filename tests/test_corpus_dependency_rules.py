@@ -1,7 +1,7 @@
 """Dependency rules checked on real corpus VIs, in every text view.
 
-1. Every class and typedef the VI's link table records is in its ``uses :``.
-2. Every subVI call names a ``uses :`` entry, and one name is one VI.
+1. Every class and typedef the VI's link table records is in its ``uses:``.
+2. Every subVI call names a ``uses:`` entry, and one name is one VI.
 3. No type reads ``None`` in describe or lvnet.
 
 The VIs: the ones each rule broke on before, plus a fixed sample of every
@@ -99,7 +99,7 @@ def test_dependency_rules(vi_path: Path) -> None:
         if node.interface_key == key:
             continue  # a VI that calls itself
         name = graph.call_qualified_name(node)
-        assert name in names, f"call {node.id} names {name}, not in uses :"
+        assert name in names, f"call {node.id} names {name}, not in uses:"
         by_name.setdefault(name, set()).add(node.interface_key)
     shared = {n: keys for n, keys in by_name.items() if len(keys) > 1}
     assert not shared, f"one name for several VIs: {shared}"

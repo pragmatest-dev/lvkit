@@ -75,7 +75,7 @@ def test_this_vi_names_the_vi_by_its_decoded_class(tmp_path: Path) -> None:
     views = _views(tmp_path, "This VI", THIS_VI_TYPE, read=True)
     assert views.diagram == (
         '    vi-server-reference#80 : this-vi (label="This VI", label-visible=True)\n'
-        "    function 'Increment'#810 (primitive-id=1057) :\n"
+        "    function 'Increment'#810 (primitive-id=1057):\n"
         "      out 'x+1' : I32\n"
         "      in 'x' : I32 = vi-server-reference#80::value"
     )
@@ -155,7 +155,7 @@ def test_describe_names_a_reference_by_what_it_references(tmp_path: Path) -> Non
 
 
 def test_the_line_needs_a_handle_and_a_target() -> None:
-    base = "vi 'Refs.vi' :\n  block-diagram :\n    "
+    base = "vi 'Refs.vi':\n  block-diagram:\n    "
     with pytest.raises(LvnetParseError, match="<target>"):
         parse_lvnet(base + "vi-server-reference#1")
 

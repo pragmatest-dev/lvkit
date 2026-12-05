@@ -1,5 +1,5 @@
 """The functions written from the instances saved in real callers: generated, then
-imported and run, and the ``uses :`` lines of verbose lvnet that name the frame
+imported and run, and the ``uses:`` lines of verbose lvnet that name the frame
 each copy runs. Real callers from the sample corpus."""
 
 from __future__ import annotations

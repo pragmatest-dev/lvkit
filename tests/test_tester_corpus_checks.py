@@ -67,11 +67,11 @@ def test_a_member_is_named_by_its_class_file_in_every_line() -> None:
     lvnet = render_lvnet(
         build_netlist_from_graph(graph, key), display_name=graph.vi_display_name(key)
     )
-    assert lvnet.startswith("vi 'Daqmx Module editor node.lvclass:Main Editor UI.vi' :")
+    assert lvnet.startswith("vi 'Daqmx Module editor node.lvclass:Main Editor UI.vi':")
     assert "subvi 'Daqmx Module editor node.lvclass:Add New Line.vi'" in lvnet
     assert (
         "subvi 'Define Columns.vi'#4311 : "
-        "'Daqmx Module editor node.lvclass:Define Columns.vi' :" in lvnet
+        "'Daqmx Module editor node.lvclass:Define Columns.vi':" in lvnet
     )
     assert "DAQmx Module editor node.lvclass" not in lvnet
 
@@ -199,7 +199,7 @@ def test_an_unloaded_class_is_named_by_its_file() -> None:
     folder = _SAMPLES / "DCAF-DAQModule/source/editor node"
     run = _describe_cli(folder / "Read configuration.vi", "--format", "lvnet")
     assert run.stdout.startswith(
-        "vi 'Daqmx Module editor node.lvclass:Read configuration.vi' :"
+        "vi 'Daqmx Module editor node.lvclass:Read configuration.vi':"
     )
     caller = _describe_cli(folder / "Main Editor UI.vi")
     assert "  Daqmx Module editor node.lvclass:Add New Line.vi: (" in caller.stdout

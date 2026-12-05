@@ -1,6 +1,6 @@
 """The ``vi`` line's ``language``, the VI's ``description``, a control's
 description, a pane an event names, a free label and a ``type-specialization``
-line of a ``uses :`` entry (spec §2, §7a, §11.2): each is written as the spec's
+line of a ``uses:`` entry (spec §2, §7a, §11.2): each is written as the spec's
 text says and reads back to the model it was written from."""
 
 from __future__ import annotations
@@ -44,17 +44,17 @@ def test_the_language_is_a_verbose_setting_and_the_description_a_line() -> None:
     terse, _ = _round_trip(module, verbose=False)
     verbose, rebuilt = _round_trip(module, verbose=True)
     assert terse.splitlines()[:2] == [
-        "vi 'T.vi' :",
+        "vi 'T.vi':",
         '  description "Returns TRUE.\\nSecond line."',
     ]
-    assert verbose.splitlines()[0] == "vi 'T.vi' (language=0) :"
+    assert verbose.splitlines()[0] == "vi 'T.vi' (language=0):"
     assert (rebuilt.language, rebuilt.description) == (0, "Returns TRUE.\nSecond line.")
     assert_lossless(module, rebuilt, "T.vi")
 
 
 def test_a_vi_with_neither_writes_a_bare_vi_line() -> None:
     text, rebuilt = _round_trip(_module([_pane("Out", "output", 0)]), verbose=True)
-    assert text.splitlines()[0] == "vi 'T.vi' :"
+    assert text.splitlines()[0] == "vi 'T.vi':"
     assert (rebuilt.language, rebuilt.description) == (None, None)
 
 

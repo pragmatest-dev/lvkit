@@ -51,7 +51,7 @@ derivation) and §10 (types) for the grammar this reverses, and
   is the uid of its header's handle (``ParsedScope.uid``).
 - **Types**: a real ``LVType`` is reconstructed for a terminal's type text
   ONLY when doing so is both possible (the text is a bare name resolvable
-  through the ``types :`` footnote, an array/refnum wrapper around one, or an
+  through the ``types:`` footnote, an array/refnum wrapper around one, or an
   anonymous ``Cluster{ f : <type> }`` / ``enum{m = 2}`` spelled inline) and
   SELF-CONSISTENT (``_lvnet_type_inline`` of the rebuilt type reproduces the
   exact text) -- see ``_maybe_attach_lvtype``. This
@@ -789,10 +789,10 @@ def _reconstruct_scope(
 
 
 def _sequence_frame_value(label: str, uid: str) -> str:
-    """A Sequence frame's value: the index its ``frame <i> :`` line gives."""
+    """A Sequence frame's value: the index its ``frame <i>:`` line gives."""
     if not (label.isascii() and label.isdigit()):
         raise LvnetReconstructError(
-            f"a sequence frame of #{uid} is 'frame <index> :', got 'frame {label}'"
+            f"a sequence frame of #{uid} is 'frame <index>:', got 'frame {label}'"
         )
     return label
 
@@ -883,8 +883,8 @@ def _pane_terminal(
     types: TypeTable,
     description: str = "",
 ) -> ConnectorPaneTerminal:
-    """The connector-pane terminal a front-panel line (a row of ``front-panel :``
-    or a ``uses :`` entry's connector-pane line) says."""
+    """The connector-pane terminal a front-panel line (a row of ``front-panel:``
+    or a ``uses:`` entry's connector-pane line) says."""
     lv_type = types.read(type_text)
     return ConnectorPaneTerminal(
         name=name,
@@ -921,7 +921,7 @@ def _reconstruct_dependency(
             index=t.index,
             requirement=t.requirement,
             default_text=t.default,
-            fields=pane_fields(t.settings, effective_uid(t, "a 'uses :' line")),
+            fields=pane_fields(t.settings, effective_uid(t, "a 'uses:' line")),
             types=types,
         )
         for t in d.interface
@@ -943,7 +943,7 @@ def _pane_terminal_of_row(
     t: ParsedBoundaryTerminal,
     types: TypeTable,
 ) -> ConnectorPaneTerminal:
-    """The connector-pane terminal one ``front-panel :`` row says."""
+    """The connector-pane terminal one ``front-panel:`` row says."""
     return _pane_terminal(
         name=t.name,
         type_text=t.type,

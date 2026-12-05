@@ -1,5 +1,5 @@
 """A typedef of a single value (a U32 control `IEColor.ctl`) is a named type like
-any other typedef: every view names it, and its `types :` entry defines it as
+any other typedef: every view names it, and its `types:` entry defines it as
 the scalar it wraps. Neighbouring cases keep their output."""
 
 from __future__ import annotations
@@ -109,14 +109,14 @@ def test_lvnet_names_the_typedef_and_the_footnote_defines_it() -> None:
     assert "Color in" in terse and ": TypeDef{'IEColor.ctl'}" in terse
     assert "    type 'IEColor.ctl' : U32 ; ./Controls/IEColor.ctl" in terse
     verbose = render_lvnet(module, display_name="Check Color.vi", verbose=True)
-    assert "types :" in verbose
+    assert "types:" in verbose
     entry = "    type 'IEColor.ctl' : U32 ; ./Controls/IEColor.ctl"
     assert entry in verbose.splitlines()
 
 
 def test_plain_u32_has_no_footnote() -> None:
     verbose = render_lvnet(_module(U32), display_name="Check Color.vi", verbose=True)
-    assert "types :" not in verbose
+    assert "types:" not in verbose
     assert ": U32" in verbose
 
 

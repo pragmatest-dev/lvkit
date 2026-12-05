@@ -1,5 +1,5 @@
 """A type as lvnet text (spec §10.2): each form is written exactly and read back to
-an equal ``LVType``; a ``types :`` section lists what the lines use."""
+an equal ``LVType``; a ``types:`` section lists what the lines use."""
 
 from __future__ import annotations
 
@@ -399,7 +399,7 @@ def test_a_typedef_only_a_constant_uses_is_listed_by_both_modes() -> None:
         ]
         text = render_lvnet(module, display_name="Synthetic.vi", verbose=verbose)
         assert (
-            "  types :\n    type 'SupportClass_Action.ctl' : "
+            "  types:\n    type 'SupportClass_Action.ctl' : "
             "Enum{U16, 'Default', 'Move Selection'}"
         ) in text
         assert "constant#7 : TypeDef{'SupportClass_Action.ctl'} = 3" in text
@@ -432,7 +432,7 @@ def test_a_void_terminal_and_an_untyped_one_keep_their_text() -> None:
     none_text = render_lvnet(
         _module(_prim("NumInt32"), None), display_name="Synthetic.vi", verbose=True
     )
-    assert "types :" not in none_text
+    assert "types:" not in none_text
 
 
 def test_every_measure_flavor_reads_back_to_itself() -> None:

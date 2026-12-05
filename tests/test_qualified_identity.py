@@ -72,7 +72,7 @@ def test_a_vis_qualified_name_is_its_libn_chain_and_file_name(tmp_path: Path) ->
     assert graph.vi_display_name(vi) == "Lib.lvlib:C.lvclass:T.vi"
     assert graph._dep_graph.nodes[vi]["qname"] == "Lib.lvlib:C.lvclass:T.vi"
     lvnet, _, _ = _views(graph, vi)
-    assert lvnet.startswith("vi 'Lib.lvlib:C.lvclass:T.vi' :")
+    assert lvnet.startswith("vi 'Lib.lvlib:C.lvclass:T.vi':")
 
 
 def test_a_vi_with_no_libn_is_its_file_name(tmp_path: Path) -> None:
@@ -98,7 +98,7 @@ def test_a_member_is_named_by_the_class_that_lists_it(tmp_path: Path) -> None:
     assert graph._dep_graph.nodes[cls]["qname"] == "Lib.lvlib:c.lvclass"
     assert graph.vi_display_name(vi) == "Lib.lvlib:c.lvclass:T.vi"
     lvnet, describe, _ = _views(graph, vi)
-    assert lvnet.startswith("vi 'Lib.lvlib:c.lvclass:T.vi' :")
+    assert lvnet.startswith("vi 'Lib.lvlib:c.lvclass:T.vi':")
 
 
 def test_the_own_class_record_is_named_by_the_libn_chain(tmp_path: Path) -> None:

@@ -1,9 +1,9 @@
 """The subdiagram lines of Sequence and Disable structures (spec §8.2).
 
-``frame <i> :`` is a Flat or Stacked Sequence frame. A Disable structure's
-subdiagram is ``subdiagram enabled :`` / ``subdiagram disabled :`` (Diagram
-Disable), ``subdiagram "<condition>" :`` / ``subdiagram default :`` (Conditional
-Disable) or ``subdiagram <i> :`` (Type Specialization); the one that runs of the
+``frame <i>:`` is a Flat or Stacked Sequence frame. A Disable structure's
+subdiagram is ``subdiagram enabled:`` / ``subdiagram disabled:`` (Diagram
+Disable), ``subdiagram "<condition>":`` / ``subdiagram default:`` (Conditional
+Disable) or ``subdiagram <i>:`` (Type Specialization); the one that runs of the
 last two kinds adds ``(active=True)``. One writer and one reader for the head and
 the frame fields it stands for.
 """
@@ -24,7 +24,7 @@ DISABLED_WORD = "disabled"
 
 
 def subdiagram_header(kind: DisableStructureKind, frame: NetlistFrame) -> str:
-    """The text of a Disable structure's subdiagram line before its `` :``:
+    """The text of a Disable structure's subdiagram line before its ``:``:
     ``subdiagram enabled``, ``subdiagram "A==1" (active=True)``,
     ``subdiagram 2``."""
     if kind is DisableStructureKind.DIAGRAM:
@@ -62,7 +62,7 @@ def disable_frame_fields(
         if head not in (ENABLED_WORD, DISABLED_WORD) or active_setting is not None:
             raise LvnetParseError(
                 f"{where}: a Diagram Disable subdiagram is 'subdiagram "
-                f"{ENABLED_WORD} :' or 'subdiagram {DISABLED_WORD} :', got "
+                f"{ENABLED_WORD}:' or 'subdiagram {DISABLED_WORD}:', got "
                 f"{head!r}"
             )
         return str(position), False, head == ENABLED_WORD
@@ -74,12 +74,12 @@ def disable_frame_fields(
             return unescape_lvnet_string(head), False, active
         raise LvnetParseError(
             f"{where}: a Conditional Disable subdiagram is 'subdiagram "
-            f"\"<condition>\" :' or 'subdiagram {_LVNET_DEFAULT_KEYWORD} :', got "
+            f"\"<condition>\":' or 'subdiagram {_LVNET_DEFAULT_KEYWORD}:', got "
             f"{head!r}"
         )
     if not (head.isascii() and head.isdigit()):
         raise LvnetParseError(
-            f"{where}: a Type Specialization subdiagram is 'subdiagram <index> :', "
+            f"{where}: a Type Specialization subdiagram is 'subdiagram <index>:', "
             f"got {head!r}"
         )
     return head, False, active

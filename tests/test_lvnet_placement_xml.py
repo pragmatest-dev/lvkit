@@ -37,9 +37,9 @@ def _round_trips(views: Views) -> None:
 
 _TWO_FRAMES = (
     "{header}"
-    "      {first} :\n"
+    "      {first}:\n"
     "        terminal#5010 : front-panel::'Gain'\n"
-    "      {second} :\n"
+    "      {second}:\n"
     "        front-panel::'Rate' (constant=#1040) = 3\n"
     "    front-panel::'Total' (constant=#709) = 9"
 )
@@ -50,21 +50,21 @@ _TWO_FRAMES = (
     [
         (
             "case",
-            "    case-structure#600 :\n      in selector : Boolean unwired\n",
+            "    case-structure#600:\n      in selector : Boolean unwired\n",
             "case False",
             "case True",
         ),
         (
             "event",
-            "    event-structure#4000 :\n",
+            "    event-structure#4000:\n",
             "case ? 'Timeout'",
             "case ? 'Value Change'",
         ),
-        ("flat", "    flat-sequence#1000 :\n", "frame 0", "frame 1"),
-        ("stacked", "    stacked-sequence#2000 :\n", "frame 0", "frame 1"),
+        ("flat", "    flat-sequence#1000:\n", "frame 0", "frame 1"),
+        ("stacked", "    stacked-sequence#2000:\n", "frame 0", "frame 1"),
         (
             "disable",
-            "    diagram-disable#3000 :\n",
+            "    diagram-disable#3000:\n",
             "subdiagram enabled",
             "subdiagram disabled",
         ),
@@ -84,11 +84,11 @@ def test_a_terminal_in_a_frame_is_a_line_of_that_frame(
     [
         (
             "whileLoop",
-            "while-loop#400 (stop=if-true) :\n      in condition : Boolean",
+            "while-loop#400 (stop=if-true):\n      in condition : Boolean",
             "      while-loop#400::condition unwired\n",
         ),
-        ("forLoop", "for-loop#400 :", ""),
-        ("inplace", "in-place-element#5000 :", ""),
+        ("forLoop", "for-loop#400:", ""),
+        ("inplace", "in-place-element#5000:", ""),
     ],
 )
 def test_a_terminal_in_a_single_body_is_a_line_of_that_body(
@@ -108,12 +108,12 @@ def test_a_terminal_in_a_loop_in_a_frame_is_a_line_of_the_loop(
 ) -> None:
     views = _views(tmp_path, cases.nested_xml())
     assert views.diagram == (
-        "    case-structure#600 :\n"
+        "    case-structure#600:\n"
         "      in selector : Boolean unwired\n"
-        "      case False :\n"
+        "      case False:\n"
         "        terminal#5010 : front-panel::'Gain'\n"
-        "      case True :\n"
-        "        while-loop#400 (stop=if-true) :\n"
+        "      case True:\n"
+        "        while-loop#400 (stop=if-true):\n"
         "          in condition : Boolean\n"
         "          front-panel::'Rate' (constant=#1040) = 3\n"
         "          while-loop#400::condition unwired\n"
@@ -157,10 +157,10 @@ def test_a_vi_with_no_placed_terminal_prints_what_it_always_did(
         cases.case_in_without_terminals(),
     )
     assert views.diagram == (
-        "    case-structure#600 :\n"
+        "    case-structure#600:\n"
         "      in selector : Boolean unwired\n"
-        "      case False :\n"
-        "      case True :\n"
+        "      case False:\n"
+        "      case True:\n"
         "    front-panel::'Total' (constant=#709) = 9"
     )
     assert "read" not in views.diagram
@@ -181,7 +181,7 @@ def _shared(tmp_path: Path, *, indicators: bool) -> Views:
 
 def test_two_indicators_with_one_label_keep_their_own_sources(tmp_path: Path) -> None:
     views = _shared(tmp_path, indicators=True)
-    assert views.lvnet.split("  front-panel :\n")[1].splitlines()[:3] == [
+    assert views.lvnet.split("  front-panel:\n")[1].splitlines()[:3] == [
         "    pattern 4800",
         "    out 'x'#5020@0 : I32 ? (class=Digital, front-panel-uid=#20, "
         "block-diagram-uid=#5020) ; default ?",
@@ -189,10 +189,10 @@ def test_two_indicators_with_one_label_keep_their_own_sources(tmp_path: Path) ->
         "block-diagram-uid=#5030) ; default ?",
     ]
     assert views.diagram == (
-        "    case-structure#600 :\n"
+        "    case-structure#600:\n"
         "      in selector : Boolean unwired\n"
-        "      case False :\n"
-        "      case True :\n"
+        "      case False:\n"
+        "      case True:\n"
         "        front-panel::'x'#5020 (constant=#1040) = 2\n"
         "    front-panel::'x'#5030 (constant=#709) = 1"
     )
@@ -216,10 +216,10 @@ def test_two_indicators_with_one_label_keep_their_own_sources(tmp_path: Path) ->
 def test_two_controls_with_one_label_say_which_is_read(tmp_path: Path) -> None:
     views = _shared(tmp_path, indicators=False)
     assert views.diagram == (
-        "    case-structure#600 :\n"
+        "    case-structure#600:\n"
         "      in selector : Boolean unwired\n"
-        "      case False :\n"
-        "      case True :\n"
+        "      case False:\n"
+        "      case True:\n"
         "        terminal#5020 : front-panel::'x'#5020"
     )
     _round_trips(views)
@@ -266,8 +266,8 @@ def test_a_name_that_ends_like_an_identity_is_quoted(tmp_path: Path) -> None:
 
 def test_a_read_of_no_control_is_an_error() -> None:
     text = (
-        "vi 'V.vi' :\n  block-diagram :\n"
-        "    for-loop#1 :\n      terminal#7 : front-panel::'Missing'\n"
+        "vi 'V.vi':\n  block-diagram:\n"
+        "    for-loop#1:\n      terminal#7 : front-panel::'Missing'\n"
     )
     with pytest.raises(LvnetReconstructError, match="names no control"):
         reconstruct_module(parse_lvnet(text))
@@ -276,17 +276,17 @@ def test_a_read_of_no_control_is_an_error() -> None:
 def test_read_on_the_vi_diagram_is_an_error() -> None:
     with pytest.raises(LvnetParseError, match="belongs inside a structure"):
         parse_lvnet(
-            "vi 'V.vi' :\n  block-diagram :\n    terminal#5010 : front-panel::'Gain'\n"
+            "vi 'V.vi':\n  block-diagram:\n    terminal#5010 : front-panel::'Gain'\n"
         )
 
 
-_PANE = "vi 'V.vi' :\n  front-panel :\n    in 'Gain' : I32\n    out 'Rate' : I32\n"
+_PANE = "vi 'V.vi':\n  front-panel:\n    in 'Gain' : I32\n    out 'Rate' : I32\n"
 
 
 def test_a_read_after_an_indicator_drive_is_an_error() -> None:
     text = (
         _PANE
-        + "  block-diagram :\n    for-loop#1 :\n      front-panel::'Rate' = 3\n"
+        + "  block-diagram:\n    for-loop#1:\n      front-panel::'Rate' = 3\n"
         + "      terminal#5010 : front-panel::'Gain'\n    front-panel::'Rate' = 1\n"
     )
     with pytest.raises(LvnetReconstructError, match="first and its indicator"):
@@ -296,7 +296,7 @@ def test_a_read_after_an_indicator_drive_is_an_error() -> None:
 def test_a_control_is_read_once_in_a_body() -> None:
     text = (
         _PANE
-        + "  block-diagram :\n    for-loop#1 :\n"
+        + "  block-diagram:\n    for-loop#1:\n"
         + "      terminal#5010 : front-panel::'Gain'\n"
         + "      terminal#5010 : front-panel::'Gain'\n    front-panel::'Rate' = 1\n"
     )

@@ -217,9 +217,9 @@ class Views:
 
     @property
     def diagram(self) -> str:
-        """The ``block-diagram :`` section of the verbose lvnet, without the
+        """The ``block-diagram:`` section of the verbose lvnet, without the
         header line."""
-        return self.lvnet.split("  block-diagram :\n", 1)[1].split("\n  types :", 1)[0]
+        return self.lvnet.split("  block-diagram:\n", 1)[1].split("\n  types:", 1)[0]
 
 
 def load(

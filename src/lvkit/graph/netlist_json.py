@@ -279,7 +279,7 @@ def _feedback_to_dict(fb: NetlistFeedback, names: NetNames) -> dict[str, Any]:
 
 def _lv_type_to_dict(lv_type: LVType) -> dict[str, Any]:
     """The FULL lossless structured type -- JSON's counterpart to lvnet's
-    verbose-only ``types :`` footnote body (``lvnet_type_lossless_def``),
+    verbose-only ``types:`` footnote body (``lvnet_type_lossless_def``),
     but shaped as a direct recursive mirror of the ``LVType`` dataclass
     itself (every field, unflattened) rather than lvnet's by-name-
     deduplicated appendix: JSON has none of lvnet's line-length/whitespace
@@ -372,8 +372,8 @@ def _pane_identity_to_dict(t: ConnectorPaneTerminal) -> dict[str, Any]:
 
 
 def _dependency_terminal_to_dict(t: ConnectorPaneTerminal) -> dict[str, Any]:
-    """One ``uses :`` dependency's own interface terminal -- the JSON
-    counterpart of its ``uses :`` connector-pane line (``interface_line_text``):
+    """One ``uses:`` dependency's own interface terminal -- the JSON
+    counterpart of its ``uses:`` connector-pane line (``interface_line_text``):
     name, type and direction. ``verbose``-only caller (``_dependency_to_dict``)."""
     d: dict[str, Any] = {"name": t.name, "type": t.type, "direction": t.direction}
     d.update(_pane_identity_to_dict(t))
@@ -383,7 +383,7 @@ def _dependency_terminal_to_dict(t: ConnectorPaneTerminal) -> dict[str, Any]:
 
 
 def _dependency_to_dict(dep: NetlistDependency) -> dict[str, Any]:
-    """One ``uses :`` manifest entry -- the JSON counterpart of
+    """One ``uses:`` manifest entry -- the JSON counterpart of
     ``render_lvnet_uses``'s rendered line (+ its verbose-only nested
     interface). ``verbose``-only caller (``netlist_to_dict``); ``interface``
     is omitted entirely (never an empty list) when this dependency has none
@@ -562,12 +562,12 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
       (+ unknown) -- non-verbose keeps the plain ``required: bool`` exactly
       as before;
     - a top-level ``dependencies`` array -- the JSON counterpart of lvnet's
-      ``uses :`` manifest (each entry's own ``interface`` when it's a
+      ``uses:`` manifest (each entry's own ``interface`` when it's a
       resolved ``subVI`` dependency), see ``_dependency_to_dict``;
     - each terminal's own structured ``lv_type`` (connector pane, boundary
       inputs/outputs, dependency interfaces, and every instance's wired
       input/output throughout ``body``) alongside the existing flattened
-      ``type`` string -- the JSON counterpart of lvnet's ``types :``
+      ``type`` string -- the JSON counterpart of lvnet's ``types:``
       footnote, see ``_lv_type_to_dict``.
 
     Non-verbose keeps every one of these OMITTED entirely, so default output
@@ -689,7 +689,7 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
     if verbose and module.language is not None:
         result["language"] = module.language
     if verbose:
-        # The lvnet §7a ``uses :`` dependency manifest -- populated by
+        # The lvnet §7a ``uses:`` dependency manifest -- populated by
         # ``build_netlist_from_graph`` (``NetlistModule.dependencies``
         # docstring); gated on ``verbose`` so non-verbose output stays
         # unaffected.

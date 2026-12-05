@@ -38,7 +38,7 @@ def test_a_match_regular_expression_xnode_is_named_by_its_library(
     project.add(vi)
     views = project.views(NAME)
     block = (
-        "    function 'Match Regular Expression'#112 :\n"
+        "    function 'Match Regular Expression'#112:\n"
         "      in 'input string' : String = front-panel::'text'\n"
         "      in 'regular expression' : String (constant=#114) = \"^\"\n"
         "      out 'whole match' : String\n"
@@ -46,11 +46,11 @@ def test_a_match_regular_expression_xnode_is_named_by_its_library(
     )
     assert views.diagram == block
     assert views.terse == (
-        "vi 'Regex.vi' :\n"
-        "  front-panel :\n"
+        "vi 'Regex.vi':\n"
+        "  front-panel:\n"
         "    in 'text'@0 : String required ; default ?\n"
         "    out 'whole'@1 : String ; default ?\n"
-        "  block-diagram :\n" + block.replace(" (constant=#114)", "")
+        "  block-diagram:\n" + block.replace(" (constant=#114)", "")
     )
     assert views.describe_body() == (
         "\n  regex(text: String) -> whole: String\n\n"

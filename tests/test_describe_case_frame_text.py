@@ -38,7 +38,7 @@ def test_string_default_frame_quotes_each_value_once(tmp_path: Path) -> None:
     _assert_describe_and_lvnet(
         views,
         describe=['Frame "TestCase", Default:', 'Frame "other":'],
-        lvnet=['case "TestCase", default :', 'case "other" :'],
+        lvnet=['case "TestCase", default:', 'case "other":'],
     )
 
 
@@ -52,7 +52,7 @@ def test_empty_string_default_frame_reads_empty_then_default(tmp_path: Path) -> 
     _assert_describe_and_lvnet(
         views,
         describe=['Frame "", Default:', 'Frame "x":'],
-        lvnet=['case "", default :', 'case "x" :'],
+        lvnet=['case "", default:', 'case "x":'],
     )
 
 
@@ -66,7 +66,7 @@ def test_multi_value_string_frame_reads_as_before(tmp_path: Path) -> None:
     _assert_describe_and_lvnet(
         views,
         describe=['Frame "<vi.lib>", "<vilib>":', 'Frame "x", Default:'],
-        lvnet=['case "<vi.lib>", "<vilib>" :', 'case "x", default :'],
+        lvnet=['case "<vi.lib>", "<vilib>":', 'case "x", default:'],
     )
 
 
@@ -80,7 +80,7 @@ def test_integer_frame_label_is_unchanged(tmp_path: Path) -> None:
     _assert_describe_and_lvnet(
         views,
         describe=['Frame "-1012":', 'Frame "1..3":'],
-        lvnet=['case -1012 :', 'case 1..3 :'],
+        lvnet=['case -1012:', 'case 1..3:'],
     )
 
 
@@ -94,5 +94,5 @@ def test_control_characters_in_string_values_are_escaped(tmp_path: Path) -> None
     _assert_describe_and_lvnet(
         views,
         describe=[r'Frame "\x00\x00", Default:', r'Frame "a\r\nb":'],
-        lvnet=[r'case "\x00\x00", default :', r'case "a\r\nb" :'],
+        lvnet=[r'case "\x00\x00", default:', r'case "a\r\nb":'],
     )

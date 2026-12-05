@@ -127,7 +127,7 @@ def _views_and_run(
 def test_the_views_show_the_ring_as_one_node(project: Project) -> None:  # noqa: F811
     views, _, _ = _views_and_run(project, _FORMAT_RING, "Mod")
     assert views.diagram == (
-        "    function 'Error Ring'#110 :\n"
+        "    function 'Error Ring'#110:\n"
         "      out 'error out' : Error\n"
         "      in 'parameter 0' : String = front-panel::'name 0'\n"
         "    front-panel::'error out' = 'Error Ring'#110::'error out'"
@@ -140,8 +140,8 @@ def test_the_views_show_the_ring_as_one_node(project: Project) -> None:  # noqa:
         "## Operations\nError Ring"
     )
     assert views.terse.endswith(
-        "  block-diagram :\n"
-        "    function 'Error Ring'#110 :\n"
+        "  block-diagram:\n"
+        "    function 'Error Ring'#110:\n"
         "      out 'error out' : Error\n"
         "      in 'parameter 0' : String = front-panel::'name 0'\n"
         "    front-panel::'error out' = 'Error Ring'#110::'error out'"

@@ -153,7 +153,7 @@ def front_panel_token(name: str, uid: str | None, index: int | None) -> str:
 
 def interface_line_text(pane: ConnectorPaneTerminal, uid: str | None = None) -> str:
     """``in|out '<label>'[#<uid>][@<k>] : <type> [<requirement>]``: a connector-pane
-    terminal's line without its settings or default, which is all a ``uses :``
+    terminal's line without its settings or default, which is all a ``uses:``
     entry's connector-pane line holds (§7a)."""
     direction = "in" if pane.direction == "input" else "out"
     text = (
@@ -184,7 +184,7 @@ def front_panel_line_text(
 
 
 def dependency_line_text(pane: ConnectorPaneTerminal) -> str:
-    """A ``uses :`` entry's connector-pane line (§7a): the front-panel terminal
+    """A ``uses:`` entry's connector-pane line (§7a): the front-panel terminal
     line of verbose text, without ``#<uid>`` (the uids are settings)."""
     return front_panel_line_text(pane, None, verbose=True)
 
@@ -282,12 +282,12 @@ def read_front_panel_line(content: str, where: str) -> FrontPanelLine:
 
 
 def read_interface_line(content: str, where: str) -> FrontPanelLine:
-    """The ``uses :`` entry connector-pane line ``content`` says: a front-panel
+    """The ``uses:`` entry connector-pane line ``content`` says: a front-panel
     terminal line with no ``#<uid>`` (§7a)."""
     line = read_front_panel_line(content, where)
     if line.uid is not None:
         raise LvnetParseError(
-            f"{where}: a 'uses :' connector-pane line names its uids by "
+            f"{where}: a 'uses:' connector-pane line names its uids by "
             f"settings, not '#<uid>': {content!r}"
         )
     return line

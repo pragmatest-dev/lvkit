@@ -256,7 +256,7 @@ def test_corpus_class_default_is_one_short_line_and_reads_back() -> None:
         verbose,
     )
     # The value is one short line; the type's own definition is in the footnote.
-    diagram, _, footnote = terse.partition("\n  types :")
+    diagram, _, footnote = terse.partition("\n  types:")
     assert max(len(line) for line in diagram.splitlines()) < 200
     assert "    type 'Item_Interface.ctl' : Cluster{" in footnote
     for is_verbose, text in ((True, verbose), (False, terse)):
@@ -277,7 +277,7 @@ def test_terse_defines_the_named_types_of_the_lines_it_writes(
     project.add(_vi(PAIR, DEFAULT_PAIR, label=label))
     views = project.views("Const.vi")
     entry = (
-        "\n  types :\n    type 'Pair.ctl' : "
+        "\n  types:\n    type 'Pair.ctl' : "
         "Cluster{'code' : I32, 'source' : String}"
     )
     assert entry in views.terse

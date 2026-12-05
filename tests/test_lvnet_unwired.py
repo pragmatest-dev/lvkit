@@ -15,9 +15,9 @@ from lvkit.terminal_default import DefaultBehavior
 _I32 = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumInt32")
 _STRING = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="String")
 
-_TEXT = """vi 'T.vi' :
-  block-diagram :
-    function 'Add'#1 :
+_TEXT = """vi 'T.vi':
+  block-diagram:
+    function 'Add'#1:
       in 'x' : I32 {clause}
       out 'sum' : I32
 """

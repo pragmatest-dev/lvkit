@@ -1,4 +1,4 @@
-"""One ``uses :`` entry line (spec §7a): ``<kind> '<identity>' [(<settings>)]``.
+"""One ``uses:`` entry line (spec §7a): ``<kind> '<identity>' [(<settings>)]``.
 
 The settings are ``path="<stored path>"``, then (verbose) ``missing=True`` and
 ``found="<path>"``, then ``status=strict-type-def`` for a strict type definition.
@@ -79,7 +79,7 @@ def read_uses_entry(content: str, where: str) -> UsesEntry:
     kind = _KIND_WORDS.get(word)
     if kind is None:
         raise LvnetParseError(
-            f"{where}: unrecognized 'uses :' kind {word!r} "
+            f"{where}: unrecognized 'uses:' kind {word!r} "
             f"(expected one of {sorted(_KIND_WORDS)}): {content!r}"
         )
     if rest.startswith(f"{UNKNOWN}("):
@@ -93,13 +93,13 @@ def read_uses_entry(content: str, where: str) -> UsesEntry:
             f"{where}: expected a quoted identity after {word!r}: {content!r}"
         )
     if not identity:
-        raise LvnetParseError(f"{where}: empty identity in 'uses :' entry: {content!r}")
+        raise LvnetParseError(f"{where}: empty identity in 'uses:' entry: {content!r}")
     given = dict(items or [])
     if len(given) != len(items or []):
         raise LvnetParseError(f"{where}: a setting is repeated: {content!r}")
     unknown = sorted(set(given) - set(_SETTING_NAMES))
     if unknown:
-        raise LvnetParseError(f"{where}: not a 'uses :' setting: {unknown}")
+        raise LvnetParseError(f"{where}: not a 'uses:' setting: {unknown}")
     path = given.get(PATH_KEY)
     found = given.get(FOUND_KEY)
     status = given.get(STATUS_KEY)

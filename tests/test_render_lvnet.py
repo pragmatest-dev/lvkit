@@ -44,15 +44,15 @@ _GOLDEN_VI = _JKI_SOURCE_ROOT / "Classes" / "TestLoader" / "loadTestsFromTestCas
 # then hand-annotated below with every place it diverges from §16's literal
 # markdown text -- see the module docstring and the implementation report).
 _GOLDEN_LVNET = """\
-vi 'loadTestsFromTestCase.vi' :
-  uses :
+vi 'loadTestsFromTestCase.vi':
+  uses:
     class 'TestCase.lvclass' (path="../TestCase/TestCase.lvclass")
     subvi 'TestCase.lvclass:TestCase_Init.vi' (path="../TestCase/TestCase_Init.vi")
     subvi 'TestCase.lvclass:listAllTestMethods.vi' (path="../TestCase/TestCase.lvclass")
     class 'TestLoader.lvclass' (path="./TestLoader.lvclass")
     class 'TestSuite.lvclass' (path="../TestSuite/TestSuite.lvclass")
     subvi 'TestSuite.lvclass:TestSuite_Init.vi' (path="../TestSuite/TestSuite_Init.vi")
-  front-panel :
+  front-panel:
     in 'TestLoader in'@11 : Class{'TestLoader.lvclass'} required
     in 'TestCase'@10 : Class{'TestCase.lvclass'} required
     in 'error in (no error)'@8 : Error
@@ -60,32 +60,32 @@ vi 'loadTestsFromTestCase.vi' :
     out 'TestSuite'@2 : Class{'TestSuite.lvclass'}
     out 'error out'@0 : Error
     free-label#440 (text="JKI VI Tester for LabVIEW\\nhttp://jkisoft.com/vi-tester\\nCopyright (C) 2007-2009, JKI <info@jkisoft.com>\\nALL RIGHTS RESERVED\\n")
-  block-diagram :
+  block-diagram:
     free-label#459 (text="JKI VI Tester for LabVIEW\\nhttp://jkisoft.com/vi-tester\\nCopyright (C) 2007-2009, JKI <info@jkisoft.com>\\nALL RIGHTS RESERVED\\n")
-    case-structure#139 :
+    case-structure#139:
       in selector : Error = front-panel::'error in (no error)'
       tunnel in0 : Class{'TestLoader.lvclass'} = front-panel::'TestLoader in'
       tunnel in1 : Class{'TestCase.lvclass'} = front-panel::'TestCase'
       tunnel out0 : Error
       tunnel out1 : Class{'TestLoader.lvclass'}
       tunnel out2 : Class{'TestSuite.lvclass'}
-      case no-error :
+      case no-error:
         free-label#117 (text="Create TestCase objects\\nfor each test")
         free-label#335 (text="get tests from TestCase")
         free-label#340 (text="create TestSuite object")
-        subvi 'listAllTestMethods.vi'#359 : 'TestCase.lvclass:listAllTestMethods.vi' :
+        subvi 'listAllTestMethods.vi'#359 : 'TestCase.lvclass:listAllTestMethods.vi':
           out 'error out' : Error
           out 'test methods'@2 : Array{String}
           out 'TestCase out' : Class{'TestCase.lvclass'}
           in 'error in (no error)'@8 : Error = case-structure#139::selector
           in 'TestCase in'@11 : Class{'TestCase.lvclass'} = case-structure#139::in1
-        for-loop#879 :
+        for-loop#879:
           in N : I32 unwired
           tunnel in0 : Class{'TestCase.lvclass'} = 'listAllTestMethods.vi'#359::'TestCase out'
           tunnel in1 : Array{String} (mode=indexing) = 'listAllTestMethods.vi'#359::'test methods'@2
           tunnel out0 : Array{Class{'TestCase.lvclass'}} (mode=indexing)
           shift-register shift0 : Error (depth=1) = 'listAllTestMethods.vi'#359::'error out'
-          subvi 'TestCase_Init.vi'#772 : 'TestCase.lvclass:TestCase_Init.vi' :
+          subvi 'TestCase_Init.vi'#772 : 'TestCase.lvclass:TestCase_Init.vi':
             out 'error out' : Error
             out 'TestCase out'@3 : Class{'TestCase.lvclass'}
             in 'GUID ("")'@7 : String unwired
@@ -94,7 +94,7 @@ vi 'loadTestsFromTestCase.vi' :
             in 'TestCase in' : Class{'TestCase.lvclass'} = for-loop#879::in0
           for-loop#879::shift0-next = 'TestCase_Init.vi'#772::'error out'
           for-loop#879::out0 = 'TestCase_Init.vi'#772::'TestCase out'@3
-        subvi 'TestSuite_Init.vi'#115 : 'TestSuite.lvclass:TestSuite_Init.vi' :
+        subvi 'TestSuite_Init.vi'#115 : 'TestSuite.lvclass:TestSuite_Init.vi':
           out 'error out' : Error
           out 'TestSuite out'@3 : Class{'TestSuite.lvclass'}
           in 'GUID ("")'@7 : String unwired
@@ -105,14 +105,14 @@ vi 'loadTestsFromTestCase.vi' :
         case-structure#139::out0 = 'TestSuite_Init.vi'#115::'error out'
         case-structure#139::out1 = case-structure#139::in0
         case-structure#139::out2 = 'TestSuite_Init.vi'#115::'TestSuite out'@3
-      case error :
+      case error:
         case-structure#139::out0 = case-structure#139::selector
         case-structure#139::out1 = case-structure#139::in0
         case-structure#139::out2 unwired
     front-panel::'TestLoader out' = case-structure#139::out1
     front-panel::'TestSuite' = case-structure#139::out2
     front-panel::'error out' = case-structure#139::out0
-  types :
+  types:
     type 'TestSuite.lvclass:suiteStatus--enum.ctl' : Enum{U16, 'suiteStart', 'suiteStop', 'suiteSkip'}
     type 'TestSuite.lvclass:suiteStatusChanged--Cluster.ctl' : Cluster{'TestSuite' : Class{'LabVIEW Object'}, 'suiteStatus' : TypeDef{'TestSuite.lvclass:suiteStatus--enum.ctl'}}\
 """
@@ -120,8 +120,8 @@ vi 'loadTestsFromTestCase.vi' :
 # graph, not guessed) -- captured by ACTUALLY running the renderer against the
 # real corpus VI (`.tmp/render_golden.py`), never hand-edited to "look nicer":
 #
-# 1. A `subvi` / `function` node declares `<keyword> '<name>'#<uid> [: '<identity>'] :`
-#    -- `subvi 'listAllTestMethods.vi'#359 : 'TestCase.lvclass:listAllTestMethods.vi' :`
+# 1. A `subvi` / `function` node declares `<keyword> '<name>'#<uid> [: '<identity>']:`
+#    -- `subvi 'listAllTestMethods.vi'#359 : 'TestCase.lvclass:listAllTestMethods.vi':`
 #    per the §9 handle rule (the node's own name and its own stable BD uid) and every
 #    net reference to that node uses the SAME handle with the `::` scope-resolution
 #    separator (§9) -- e.g. `'listAllTestMethods.vi'#359::'TestCase out'`,
@@ -186,9 +186,9 @@ vi 'loadTestsFromTestCase.vi' :
 #    double "default") is redundant on a terminal line specifically. A
 #    DRIVE-POSITION default (`case0::out2 = (default TestSuite.lvclass)`,
 #    below) is UNCHANGED -- it has no type column of its own to lean on.
-# 9. NEW vs §16's text (§16 predates the `uses :` manifest entirely): a
-#    `uses :` dependency-manifest block now renders right after the `vi ...
-#    :` header (provisional placement, own function -- see
+# 9. NEW vs §16's text (§16 predates the `uses:` manifest entirely): a
+#    `uses:` dependency-manifest block now renders right after the `vi ...
+#   :` header (provisional placement, own function -- see
 #    `render_lvnet_uses`/`_build_dependency_manifest`) -- one line per
 #    external file this VI directly depends on, sorted by qualified identity.
 #    This real VI has SIX: its three own SubVI calls (`listAllTestMethods.vi`/
@@ -209,13 +209,13 @@ vi 'loadTestsFromTestCase.vi' :
 # consistent with §9's one uniform rule).
 #
 # 10. Phase 2 (this pass): the LV-mirroring section layout. The header-less
-#     boundary block is now a `front-panel :` section (own 2-space-indent
-#     header, like `uses :`/`types :`) whose first line is `pattern :
+#     boundary block is now a `front-panel:` section (own 2-space-indent
+#     header, like `uses:`/`types:`) whose first line is `pattern:
 #     <conId>` (`ConnectorPane.pattern_id`, OMITTED when unknown) and whose
 #     terminal rows each gain a trailing `@<index>` pane-slot column
 #     (`ConnectorPaneTerminal.index`) -- shown in BOTH terse and verbose,
 #     unlike the `<requirement>`/`default <value>` clause next to it, which
-#     stays verbose-only. The body is now wrapped in a `block-diagram :`
+#     stays verbose-only. The body is now wrapped in a `block-diagram:`
 #     section, one level deeper (4 spaces); the boundary-output-drive lines
 #     moved INSIDE it, at the end, rendered with the plain `net = source`
 #     shape (no more dedicated column alignment for just those three
@@ -263,7 +263,7 @@ def test_golden_load_tests_from_test_case_matches_verified_render() -> None:
 # `interface_order.requirement_rank`'s docstring). A connector-pane terminal
 # whose wiring rule could not be read (rule=0/INVALID) renders NO keyword at
 # all, same as terse (§5: never claim a resolved state that was never authored).
-# The `uses :` manifest's OWN reference-list lines are IDENTICAL in both
+# The `uses:` manifest's OWN reference-list lines are IDENTICAL in both
 # modes (a plain reference list present in both terse and verbose, per the
 # design doc) -- unchanged from `_GOLDEN_LVNET`. NEW this pass (§7a's later,
 # verbose-only element): each `subVI` entry's OWN connector-pane interface
@@ -275,8 +275,8 @@ def test_golden_load_tests_from_test_case_matches_verified_render() -> None:
 # (`TestCase.lvclass`/`TestLoader.lvclass`/`TestSuite.lvclass` -- a
 # connector pane is a VI-only concept) get none.
 _GOLDEN_LVNET_VERBOSE_BOUNDARY = """\
-vi 'loadTestsFromTestCase.vi' (language=0) :
-  uses :
+vi 'loadTestsFromTestCase.vi' (language=0):
+  uses:
     class 'TestCase.lvclass' (path="../TestCase/TestCase.lvclass")
     subvi 'TestCase.lvclass:TestCase_Init.vi' (path="../TestCase/TestCase_Init.vi")
       in 'TestCase in'@11 : Class{'TestCase.lvclass'} (stored-class='udClassDDO', front-panel-uid=#58, block-diagram-uid=#60)
@@ -301,7 +301,7 @@ vi 'loadTestsFromTestCase.vi' (language=0) :
       in 'error in (no error)'@8 : Error (class=Cluster, front-panel-uid=#138, block-diagram-uid=#140)
       out 'TestSuite out'@3 : Class{'TestSuite.lvclass'} (stored-class='udClassDDO', front-panel-uid=#79, block-diagram-uid=#81)
       out 'error out'@0 : Error (class=Cluster, front-panel-uid=#201, block-diagram-uid=#203)
-  front-panel :
+  front-panel:
     pattern 4815
     in 'TestLoader in'@11 : Class{'TestLoader.lvclass'} required (stored-class='udClassDDO', front-panel-uid=#215, block-diagram-uid=#218)
     in 'TestCase'@10 : Class{'TestCase.lvclass'} required (stored-class='udClassDDO', front-panel-uid=#207, block-diagram-uid=#212)
@@ -329,10 +329,10 @@ def test_golden_verbose_boundary_shows_recommended_and_omits_unknown() -> None:
     graph, vi_name = loaded
     module = build_netlist_from_graph(graph, vi_name)
     text = render_lvnet(module, display_name="loadTestsFromTestCase.vi", verbose=True)
-    # Everything up to (not including) the "block-diagram :" section --
+    # Everything up to (not including) the "block-diagram:" section --
     # Phase 2 dropped the blank-line separators, so slice on the next
     # section header, not a blank-line split.
-    boundary_block = text[: text.index("  block-diagram :")].rstrip("\n")
+    boundary_block = text[: text.index("  block-diagram:")].rstrip("\n")
     assert boundary_block == _GOLDEN_LVNET_VERBOSE_BOUNDARY
 
     # terse (default / verbose=False) is completely unaffected.
@@ -416,7 +416,7 @@ _FULLY_DESIGNED_KEYWORDS = (
 _SCRIPT_KEYWORDS = ("formula-node", "expression-node", "property-node", "invoke-node")
 # local-variable is fully designed too (§7), but its shape is
 # neither of the two above: a single line, no component, no terminal block --
-# `local-variable <handle> : read` (a source) or `local-variable <handle> :
+# `local-variable <handle> : read` (a source) or `local-variable <handle>:
 # write = <source>` (a sink). Counted/validated in its own branch below.
 _LOCAL_VARIABLE_KEYWORD = "local-variable"
 
@@ -427,8 +427,8 @@ def _assert_no_invented_open_syntax(text: str) -> dict[str, int]:
     (0 for one not exercised by this particular VI) so callers can assert
     coverage where they expect it.
 
-    - ``local-variable`` is fully designed: ``local-variable#<uid> :
-      front-panel::'<control>' :`` and its one terminal line, never a TODO.
+    - ``local-variable`` is fully designed: ``local-variable#<uid>:
+      front-panel::'<control>':`` and its one terminal line, never a TODO.
     - ``property-node``/``invoke-node`` are now fully designed: their header
       carries `` : <more-specific-type>`` (the object class [+ method]) and is
       never immediately followed by a TODO.
@@ -516,12 +516,12 @@ def test_property_and_invoke_nodes_render_handle_and_component_no_todo() -> None
     # `Bool`) and a Tree-control method call (`ObjectClass.Method`).
     assert (
         "property-node#16295 (class-name='Bool', control=front-panel::'Abort', "
-        'label="Abort") :'
+        'label="Abort"):'
     ) in text
     assert (
         "invoke-node#17125 (class-name='Tree (strict)', "
         "method='Point To Row Column', control=front-panel::'Test Hierarchy Tree', "
-        'label="Test Hierarchy Tree") :'
+        'label="Test Hierarchy Tree"):'
     ) in text
 
 
@@ -608,14 +608,14 @@ def test_local_variable_reads_and_writes_render_and_unalias_consumers() -> None:
 
     stripped_lines = [ln.strip() for ln in text.splitlines()]
     for expected in (
-        "local-variable#1974 : front-panel::'Running' :",
-        "local-variable#1728 : front-panel::'Running' :",
-        "local-variable#2013 : front-panel::'Running' :",
-        "local-variable#2003 : front-panel::'Running' :",
-        "local-variable#1480 : front-panel::'Running' :",
-        "local-variable#1109 : front-panel::'Gen Params' :",
-        "local-variable#1402 : front-panel::'Running' :",
-        "local-variable#1066 : front-panel::'Gen Params' :",
+        "local-variable#1974 : front-panel::'Running':",
+        "local-variable#1728 : front-panel::'Running':",
+        "local-variable#2013 : front-panel::'Running':",
+        "local-variable#2003 : front-panel::'Running':",
+        "local-variable#1480 : front-panel::'Running':",
+        "local-variable#1109 : front-panel::'Gen Params':",
+        "local-variable#1402 : front-panel::'Running':",
+        "local-variable#1066 : front-panel::'Gen Params':",
     ):
         assert expected in stripped_lines, f"missing {expected!r}"
 
@@ -638,7 +638,7 @@ def test_anonymous_cluster_spells_field_types_inline_and_recovers_named() -> Non
     """An ANONYMOUS cluster renders its field TYPES inline in the capital
     lossless grammar (``Cluster{ f : <type> }``), never a names-only
     ``cluster{f, ...}`` -- so a named type reachable ONLY through one of its
-    fields is text-recoverable and lands in the ``types :`` footnote.
+    fields is text-recoverable and lands in the ``types:`` footnote.
     ``WaveGen.vi``'s Event Data cluster is exactly this case: an anonymous
     cluster whose ``Type`` field is the named enum ``lveventtype``. (The
     graph-identity round-trip that proves this is lossless lives in
@@ -664,12 +664,12 @@ def test_anonymous_cluster_spells_field_types_inline_and_recovers_named() -> Non
         "the anonymous Event Data cluster should spell its `Type` field's "
         f"named enum inline:\n{text}"
     )
-    # ...and that named enum is recovered into the `types :` footnote (it is
+    # ...and that named enum is recovered into the `types:` footnote (it is
     # reachable ONLY through the anonymous cluster's field), so it round-trips.
     assert any(
         ln.strip().startswith("type 'lveventtype.ctl' : Enum{")
         for ln in text.splitlines()
-    ), f"`lveventtype` should appear as a `types :` footnote entry:\n{text}"
+    ), f"`lveventtype` should appear as a `types:` footnote entry:\n{text}"
 
 
 def test_formula_node_synthetic_block_invariant() -> None:
@@ -677,15 +677,15 @@ def test_formula_node_synthetic_block_invariant() -> None:
     formula/expression handling (never a claim about a real render): a text setting
     passes, a target after the handle and a trailing TODO are rejected."""
     good = (
-        "vi 'Fake.vi' :\n"
+        "vi 'Fake.vi':\n"
         "\n"
-        '  formula-node#1 (text="y = x;") :\n'
+        '  formula-node#1 (text="y = x;"):\n'
         "    in   x : DBL = x\n"
         "    out  y : DBL\n"
-        '  expression-node#2 (text="2*x") :\n'
+        '  expression-node#2 (text="2*x"):\n'
         "    in   x : DBL = x\n"
         "    out  y : DBL\n"
-        "  expression-node#3 :\n"
+        "  expression-node#3:\n"
         "    in   x : DBL = x\n"
         "    out  y : DBL\n"
         "\n"
@@ -701,8 +701,8 @@ def test_formula_node_synthetic_block_invariant() -> None:
     with pytest.raises(AssertionError):
         _assert_no_invented_open_syntax(
             good.replace(
-                '  formula-node#1 (text="y = x;") :\n',
-                '  formula-node#1 (text="y = x;") :\n    # TODO(lvnet): x\n',
+                '  formula-node#1 (text="y = x;"):\n',
+                '  formula-node#1 (text="y = x;"):\n    # TODO(lvnet): x\n',
             )
         )
 

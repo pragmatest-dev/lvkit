@@ -1,4 +1,4 @@
-"""A control or indicator of the VI's own front panel is one line in `front-panel :`
+"""A control or indicator of the VI's own front panel is one line in `front-panel:`
 and `front-panel::'<label>'` wherever a wire reads or drives it (spec §3, §5, §9).
 
 Each case is a tiny module built by hand, rendered terse and verbose (the same text:
@@ -188,14 +188,14 @@ def _views(module: NetlistModule) -> tuple[str, str]:
 
 
 def _front_panel_lines(text: str) -> list[str]:
-    head = text.split("  block-diagram :")[0]
+    head = text.split("  block-diagram:")[0]
     return [
         x.strip() for x in head.splitlines() if x.strip().startswith(("in ", "out "))
     ]
 
 
 def _diagram(text: str) -> str:
-    return text.split("  block-diagram :\n")[1]
+    return text.split("  block-diagram:\n")[1]
 
 
 # ---------------------------------------------------------------------------
@@ -214,12 +214,12 @@ def test_a_control_is_read_and_an_indicator_driven_by_their_labels() -> None:
     terse, verbose = _views(module)
     assert terse == verbose
     assert terse == (
-        "vi 'T.vi' :\n"
-        "  front-panel :\n"
+        "vi 'T.vi':\n"
+        "  front-panel:\n"
         "    in 'Array'@2 : I32 required\n"
         "    out 'Empty Array?'@7 : I32\n"
-        "  block-diagram :\n"
-        "    function 'Increment'#73 :\n"
+        "  block-diagram:\n"
+        "    function 'Increment'#73:\n"
         "      out 'x+1' : I32\n"
         "      in 'x' : I32 = front-panel::'Array'\n"
         "    front-panel::'Empty Array?' = 'Increment'#73::'x+1'"

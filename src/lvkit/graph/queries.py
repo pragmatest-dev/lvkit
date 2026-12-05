@@ -197,7 +197,7 @@ class QueryMixin:
         the VI it calls (``VINode.named_key``: the ``.vim`` when the call runs its
         saved instance, else the instance a polymorphic call runs, else the
         callee; a loaded file's own name, a stub's recorded one), so a call and
-        the ``uses :`` entry of its callee spell one identity one way; the
+        the ``uses:`` entry of its callee spell one identity one way; the
         caller's record when the call has no callee in the graph (a saved
         instance of a VI that is not found)."""
         key = node.named_key

@@ -1,4 +1,4 @@
-"""The ``front-panel :`` section (spec §2): the writer and the reader of its lines.
+"""The ``front-panel:`` section (spec §2): the writer and the reader of its lines.
 
 Its lines are, in this order, ``pattern <n>`` (verbose, the connector pane's
 pattern), one Terminal line per control and indicator of the panel (§3; verbose adds
@@ -73,7 +73,7 @@ class ParsedBoundaryTerminal:
 
 @dataclass(frozen=True)
 class ParsedFrontPanelSection:
-    """What a ``front-panel :`` section says."""
+    """What a ``front-panel:`` section says."""
 
     pattern_id: int | None = None
     boundary: tuple[ParsedBoundaryTerminal, ...] = ()
@@ -96,7 +96,7 @@ def _free_label_text(label: FrontPanelFreeLabel) -> str:
 def front_panel_section_lines(
     module: NetlistModule, shared: frozenset[str], *, verbose: bool
 ) -> list[str]:
-    """The ``front-panel :`` section of ``module`` with its header, or no lines
+    """The ``front-panel:`` section of ``module`` with its header, or no lines
     when it has nothing to write. ``shared`` holds the labels more than one control
     has: only those lines carry ``#<uid>``."""
     indent = " " * _CONTENT_INDENT
@@ -163,7 +163,7 @@ def _read_free_label(content: str, where: str) -> FrontPanelFreeLabel:
 
 
 def parse_front_panel_block(cursor: Cursor) -> ParsedFrontPanelSection:
-    """Read the OPTIONAL ``front-panel :`` section at the cursor: an empty section
+    """Read the OPTIONAL ``front-panel:`` section at the cursor: an empty section
     when the next line is not its header (a document with nothing to show leaves it
     out)."""
     if cursor.peek() != _FRONT_PANEL_HEADER_LINE:

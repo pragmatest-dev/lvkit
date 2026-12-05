@@ -3,7 +3,7 @@
 Covers the empty string, several strings per frame, a frame that matches values
 AND is the default, enum default frames, heap values surviving a positionally
 paired dataspace table, open integer ranges, the generated ``match`` patterns,
-and the lvnet frame header form (``frame "Error", default :``).
+and the lvnet frame header form (``frame "Error", default:``).
 """
 
 from __future__ import annotations

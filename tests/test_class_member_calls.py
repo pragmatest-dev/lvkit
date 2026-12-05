@@ -132,7 +132,7 @@ def _uses(tree: _Tree, name: str) -> list[str]:
     graph, key = _load(tree, name)
     text = render_lvnet(build_netlist_from_graph(graph, key), display_name="X")
     lines = text.splitlines()
-    block = lines[lines.index("  uses :") + 1 :]
+    block = lines[lines.index("  uses:") + 1 :]
     return [
         ln.strip()
         for ln in block[: next(i for i, ln in enumerate(block) if ln[:4] != "    ")]

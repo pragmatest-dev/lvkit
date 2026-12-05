@@ -32,13 +32,13 @@ def _sources(tmp_path: Path) -> Views:
 def test_each_event_source_has_its_own_word(tmp_path: Path) -> None:
     views = _sources(tmp_path)
     assert views.diagram == (
-        "    event-structure#4000 :\n"
-        "      case this-application 'Timeout' (lock-front-panel=False) :\n"
-        "      case front-panel::'stop' 'Value Change' :\n"
-        "      case this-vi ?0x8000000A ('regFlags'=0x80000001) :\n"
-        "      case event-structure#4000::dynamic@0 'User Event' :\n"
-        "      case pane#999 'Value Change' :\n"
-        "      case ? 'Value Change' :"
+        "    event-structure#4000:\n"
+        "      case this-application 'Timeout' (lock-front-panel=False):\n"
+        "      case front-panel::'stop' 'Value Change':\n"
+        "      case this-vi ?0x8000000A ('regFlags'=0x80000001):\n"
+        "      case event-structure#4000::dynamic@0 'User Event':\n"
+        "      case pane#999 'Value Change':\n"
+        "      case ? 'Value Change':"
     )
     _round_trips(views)
 
@@ -47,7 +47,7 @@ def test_terse_leaves_out_the_regflags_bits_it_does_not_decode(
     tmp_path: Path,
 ) -> None:
     views = _sources(tmp_path)
-    assert "      case this-vi ?0x8000000A :\n" in views.terse
+    assert "      case this-vi ?0x8000000A:\n" in views.terse
     assert "regFlags" not in views.terse
 
 
@@ -87,9 +87,9 @@ def test_json_carries_each_event_as_data(tmp_path: Path) -> None:
 def test_a_frame_that_handles_no_event_is_a_bare_case(tmp_path: Path) -> None:
     views = load(tmp_path, cases.event_without_events_xml())
     assert views.diagram == (
-        "    event-structure#4000 :\n"
-        "      case this-application 'Timeout' :\n"
-        "      case :"
+        "    event-structure#4000:\n"
+        "      case this-application 'Timeout':\n"
+        "      case:"
     )
     assert "events" not in views.json["body"][0]["frames"][1]
     _round_trips(views)
@@ -107,6 +107,6 @@ def test_the_case_selector_is_read_back(tmp_path: Path) -> None:
     ]
     assert selectors
     assert all(selector is not None for selector in selectors)
-    assert views.diagram.splitlines()[4] == "      case False :"
+    assert views.diagram.splitlines()[4] == "      case False:"
     _round_trips(views)
     assert module is not None

@@ -1,4 +1,4 @@
-"""A ``uses :`` entry writes the path the VI stores for the dependency, as
+"""A ``uses:`` entry writes the path the VI stores for the dependency, as
 LabVIEW stores it (``stored_path``): terse and verbose, with ``missing=True`` and
 ``found="<path>"`` in verbose only; every form reads back from the text."""
 
@@ -147,8 +147,8 @@ def test_every_entry_reads_back_to_the_built_model(tmp_path: Path) -> None:
     lines = _text(deps, verbose=True)
     body = "\n".join(f"    {ln}" for ln in lines)
     parsed = parse_lvnet(
-        f"vi 'X' :\n  uses :\n{body}\n  front-panel :\n    pattern 4815\n"
-        "  block-diagram :\n"
+        f"vi 'X':\n  uses:\n{body}\n  front-panel:\n    pattern 4815\n"
+        "  block-diagram:\n"
     )
     rebuilt = [_reconstruct_dependency(d, TypeTable()) for d in parsed.uses]
     assert rebuilt == deps
@@ -165,7 +165,7 @@ def test_a_file_name_holding_parentheses_keeps_its_path(tmp_path: Path) -> None:
     for verbose in (False, True):
         body = "\n".join(f"    {ln}" for ln in _text(deps, verbose=verbose))
         parsed = parse_lvnet(
-            f"vi 'X' :\n  uses :\n{body}\n  front-panel :\n    pattern 4815\n"
-            "  block-diagram :\n"
+            f"vi 'X':\n  uses:\n{body}\n  front-panel:\n    pattern 4815\n"
+            "  block-diagram:\n"
         )
         assert [_reconstruct_dependency(d, TypeTable()) for d in parsed.uses] == deps

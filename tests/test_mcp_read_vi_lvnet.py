@@ -63,7 +63,7 @@ def test_read_vi_format_lvnet_verbose() -> None:
     )
     expected = _expected(verbose=True)
     assert result == {"lvnet": expected, "status": "Complete", "problems": []}
-    assert "types :" in expected
+    assert "types:" in expected
 
 
 def test_read_vi_default_format_unchanged() -> None:

@@ -937,7 +937,7 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         wiring_rule=carried(
             "ConnectorPaneTerminal.wiring_requirement",
             f"{_BUILD}:342",
-            "a pane terminal; a call shows its callee's pane under `uses :`",
+            "a pane terminal; a call shows its callee's pane under `uses:`",
         ),
         default_value=carried(
             "ConnectorPaneTerminal.default",

@@ -216,7 +216,7 @@ class _LvnetHandles:
     # Whether this is verbose text: a constant then shows its settings and its own
     # line.
     show_ids: bool = False
-    # The definition the ``types :`` section of verbose text holds under each
+    # The definition the ``types:`` section of verbose text holds under each
     # named type's identity.
     named_definitions: dict[str, str] = field(default_factory=dict)
     # For every node written with Terminal lines, by uid: the indices of its
@@ -466,7 +466,7 @@ def _render_lvnet_instance(
     reference to this instance resolves to (§9). A handle that is ``<kind>#<uid>``
     already begins with the keyword. ``<what>`` is computed per kind by
     ``_lvnet_component``; the settings are the label, the caption and the kind's own
-    (``node_header_settings``). The closing `` :`` is written when the node has
+    (``node_header_settings``). The closing ``:`` is written when the node has
     Terminal lines.
     """
     header_kw = _LVNET_INSTANCE_KEYWORDS[instance.kind]
@@ -583,7 +583,7 @@ def _render_lvnet_constant(
 
 
 def _scope_header(scope: NetlistScope, indent: str, handles: _LvnetHandles) -> str:
-    """``<word>#<uid>[ (<settings>)] :`` -- a structure's header is its handle,
+    """``<word>#<uid>[ (<settings>)]:`` -- a structure's header is its handle,
     ``case-structure#487``, ``while-loop#11697`` (§8)."""
     handle = structure_handle_text(scope.uid, handles.names)
     return f"{indent}{handle}{lvnet_settings_group(scope.settings)}{_LVNET_BLOCK_OPEN}"
@@ -609,7 +609,7 @@ def _render_lvnet_loop_scope(
     *,
     verbose: bool,
 ) -> None:
-    """``for-loop#<uid> :`` / ``while-loop#<uid> (stop=if-true) :`` (§8) -- a single
+    """``for-loop#<uid>:`` / ``while-loop#<uid> (stop=if-true):`` (§8) -- a single
     implicit body. The block opens with the loop's Terminal lines (``in N``,
     ``in condition``, ``out i``, its tunnels and shift registers). The wires that
     leave the body follow it: the conditional terminal
@@ -673,16 +673,16 @@ def _render_lvnet_case_scope(
     *,
     verbose: bool,
 ) -> None:
-    """``case-structure#<uid> :`` (§8): its Terminal lines (``in selector``, its
-    tunnels), then ``case <values> :`` per case, each followed (at the SAME indent
+    """``case-structure#<uid>:`` (§8): its Terminal lines (``in selector``, its
+    tunnels), then ``case <values>:`` per case, each followed (at the SAME indent
     as its own body items) by that frame's contribution to every case-output
     tunnel, REDISTRIBUTED from the ``GammaMerge``/``GammaCase`` model built once per
     scope into per-frame ``<handle>::outK = <source>`` lines.
 
     A case frame's header is the comma list of its selector values as the file
-    stores them (``case 0, 43 :``, ``case 3 'Tool' :``, ``case no-error, 43 :``);
+    stores them (``case 0, 43:``, ``case 3 'Tool':``, ``case no-error, 43:``);
     ``is_default`` is the bare ``default`` keyword, the list's last entry, and the
-    sole entry when the frame matches no value of its own (``case default :``)."""
+    sole entry when the frame matches no value of its own (``case default:``)."""
     lines.append(_scope_header(scope, indent, handles))
     _render_terminal_lines(scope, indent + _LVNET_INDENT, lines, handles)
     body_indent = indent + _LVNET_INDENT * 2
@@ -702,8 +702,8 @@ def _render_lvnet_sequence_scope(
     *,
     verbose: bool,
 ) -> None:
-    """``flat-sequence#<uid> :`` / ``stacked-sequence#<uid> :`` (§8): its Terminal
-    lines (tunnels, sequence locals), then ``frame <i> :`` per frame. The word comes
+    """``flat-sequence#<uid>:`` / ``stacked-sequence#<uid>:`` (§8): its Terminal
+    lines (tunnels, sequence locals), then ``frame <i>:`` per frame. The word comes
     from ``scope.sequence_is_flat``, the flat-or-stacked fact of the file's own
     node class."""
     lines.append(_scope_header(scope, indent, handles))
@@ -726,9 +726,9 @@ def _render_lvnet_disabled_scope(
     *,
     verbose: bool,
 ) -> None:
-    """``diagram-disable#<uid> :`` / ``conditional-disable#<uid> :`` /
-    ``type-specialization#<uid> :`` (§8), the word from ``scope.disable_kind``: its
-    Terminal lines, then ``subdiagram <head> :`` per subdiagram
+    """``diagram-disable#<uid>:`` / ``conditional-disable#<uid>:`` /
+    ``type-specialization#<uid>:`` (§8), the word from ``scope.disable_kind``: its
+    Terminal lines, then ``subdiagram <head>:`` per subdiagram
     (``lvnet_subdiagram``)."""
     lines.append(_scope_header(scope, indent, handles))
     body_indent = indent + _LVNET_INDENT
@@ -751,7 +751,7 @@ def _render_lvnet_event_scope(
     *,
     verbose: bool,
 ) -> None:
-    """``event-structure#<uid> :`` (§8), ``case <event>, <event> :`` per frame
+    """``event-structure#<uid>:`` (§8), ``case <event>, <event>:`` per frame
     (``lvnet_event_write``). Each frame ends with the values it drives onto the
     structure's output tunnels (``event-structure#<uid>::out<K> = ...``) and, when
     it wires the inside right terminal of the dynamic pair,
@@ -785,7 +785,7 @@ def _render_lvnet_inplace_scope(
     *,
     verbose: bool,
 ) -> None:
-    """``in-place-element#<uid> :`` (§8): a single implicit body (like a loop). The
+    """``in-place-element#<uid>:`` (§8): a single implicit body (like a loop). The
     block opens with the structure's ``tunnel out<k>`` terminals (the ports its
     result leaves by), then the body, whose border nodes are ``border-node``
     nodes (§7), then the value the body drives onto each port."""
@@ -923,27 +923,27 @@ def render_lvnet(
     ``verbose`` (default ``False``, lvnet §11) is the terse/lossless switch:
     terse (default) renders the §16 golden, plus Phase 2's own unconditional
     additions (the
-    ``front-panel :``/``block-diagram :`` section layout and each boundary
+    ``front-panel:``/``block-diagram:`` section layout and each boundary
     row's ``@<index>`` pane-slot column -- both structural identity, shown
     in BOTH modes). Verbose additionally shows each BOUNDARY (connector-
     pane) terminal's §5 requirement keyword and its own §3 ``; default
     <value>`` clause when the pane records one (see
     ``front_panel_line_text``) -- wiring_rule at call sites is not
     rendered (§5) -- plus each
-    ``subVI`` ``uses :`` entry's own inline connector-pane interface (see
+    ``subVI`` ``uses:`` entry's own inline connector-pane interface (see
     ``render_lvnet_uses``/``interface_line_text``): enough
     to rehydrate that dependency's MINIMAL-load connector pane from the
-    text alone; plus a bottom-appendix ``types :`` section (§10,
+    text alone; plus a bottom-appendix ``types:`` section (§10,
     ``_render_lvnet_types``) giving every NAMED type's own FULL lossless
     structure (enum ordinals, cluster field types) -- the piece that makes
     verbose actually type-REHYDRATABLE, not just by-name-referenceable.
 
     Phase 2 (this pass) restructures the document into the LV-mirroring
-    section layout: ``uses :`` -> ``front-panel :`` (the connector pane:
+    section layout: ``uses:`` -> ``front-panel:`` (the connector pane:
     ``pattern :`` + boundary terminals, see ``_render_lvnet_front_panel``)
-    -> ``block-diagram :`` (the body, with the boundary-output-drive lines
+    -> ``block-diagram:`` (the body, with the boundary-output-drive lines
     nested at ITS end) ->
-    ``types :``. The gate is the round-trip + reconstruct-idempotence +
+    ``types:``. The gate is the round-trip + reconstruct-idempotence +
     the golden.
     """
     handles = replace(_assign_lvnet_handles(module), show_ids=verbose)
@@ -961,7 +961,7 @@ def render_lvnet(
     _render_lvnet_items(module.body, body_indent, lines, handles, verbose=verbose)
 
     # The boundary-output-drive lines live at the END of the
-    # ``block-diagram :`` body, at the SAME indent as its own top-level
+    # ``block-diagram:`` body, at the SAME indent as its own top-level
     # items -- the VI's own diagram is, in this respect, just like a case
     # frame: it may declare what it drives onto its own (boundary) outputs
     # alongside its nodes. Plain ``net = source`` (``_LVNET_DRIVER_OP``,
@@ -982,7 +982,7 @@ def render_lvnet(
 
 def _departs_from_types_section(lv_type: LVType, handles: _LvnetHandles) -> bool:
     """Whether some named type in ``lv_type`` differs from the definition the
-    ``types :`` section holds under its name, so that reading the name would give
+    ``types:`` section holds under its name, so that reading the name would give
     another type."""
     return any(
         definition_text(named) != handles.named_definitions.get(identity)

@@ -3,7 +3,7 @@
 
 ``type_text`` is a type in a type position (a terminal, a field, an element): a
 type with an identity is named, never re-inlined. ``definition_text`` is a
-``types :`` definition: the structure of a type, one level, its identity left
+``types:`` definition: the structure of a type, one level, its identity left
 off. The tables of words are shared with ``lvnet_type_read``.
 """
 
@@ -131,7 +131,7 @@ def definition_text(
     lv_type: LVType, expand: bool = False, values: ValueWriter | None = None
 ) -> str:
     """The structure of ``lv_type``, without its own typedef identity (what a
-    ``types :`` entry holds); nested types are written by ``type_text``."""
+    ``types:`` entry holds); nested types are written by ``type_text``."""
     if lv_type.unreadable is not None:
         return f"{UNKNOWN}(reason={quote_string(lv_type.unreadable)})"
     kind = lv_type.kind

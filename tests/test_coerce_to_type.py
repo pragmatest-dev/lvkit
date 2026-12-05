@@ -50,7 +50,7 @@ def test_describe_and_lvnet_name_the_function(tmp_path: Path) -> None:
         tmp_path, 2402, [(0, False), (1, False), (2, True)]
     )
     assert text.endswith("## Operations\nCoerce To Type [prim 2402]")
-    assert "function 'Coerce To Type'#10 :" in lvnet
+    assert "function 'Coerce To Type'#10:" in lvnet
 
 
 def test_the_same_type_is_the_value_itself() -> None:
