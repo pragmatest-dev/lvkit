@@ -435,6 +435,15 @@ def _loop(uid: str, kind: str, settings, outputs=None, count=None, selector=None
                 source=count,
             )
         )
+    if getattr(settings, "parallel", False):
+        terminals.append(
+            ScopeTerminal(
+                net=StructureTerminal(uid, BorderKind.PARALLEL_INSTANCES, None),
+                direction="in",
+                declared=TunnelType("I32", _I32),
+                source=_control_ref("n"),
+            )
+        )
     if kind == "while" or selector is not None:
         terminals.append(
             ScopeTerminal(

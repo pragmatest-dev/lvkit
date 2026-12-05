@@ -489,6 +489,10 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         stop_condition_terminal=carried(
             "NetlistScope.condition", f"{_BUILD}:2179-2181"
         ),
+        iteration_terminal=carried(
+            "ScopeTerminal.net",
+            "graph/netlist_loop_terminals.py:79",
+        ),
         stop_condition_inverted=carried(
             "WhileLoopSettings.stop", f"{_BUILD}:2121-2132"
         ),

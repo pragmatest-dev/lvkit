@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from ..models import Terminal, Tunnel, TunnelTerminal
-from ..parser.constants import TUNNEL_CLASS_LMAX
+from ..parser.constants import TUNNEL_CLASS_LMAX, TUNNEL_CLASS_PARALLEL
 from .border_kind import BorderKind
 from .core import uid_of
 from .models import LoopNode
@@ -24,7 +24,7 @@ from .netlist_structure_io import StructureWires, tunnel_type_of
 from .structure_terminal_types import fixed_terminal_type
 
 # The kinds ``LoopNode.hidden_border_terminals`` names its border terminals by.
-_HIDDEN_KIND = {"N": "N", "condition": "cond", "i": "i"}
+_HIDDEN_KIND = {"N": "N", "P": "P", "condition": "cond", "i": "i"}
 
 
 def _declared(terminal: str, *faces: Terminal | None) -> TunnelType:
@@ -39,7 +39,8 @@ def _declared(terminal: str, *faces: Terminal | None) -> TunnelType:
 def build_loop_head_terminals(
     wires: StructureWires, node: LoopNode, *, conditional: bool
 ) -> list[ScopeTerminal]:
-    """``N`` (a For Loop's count, with the wire into it), ``condition`` (when the loop
+    """``N`` (a For Loop's count, with the wire into it), ``P`` (a parallel For
+    Loop's parallel instances, likewise), ``condition`` (when the loop
     has a conditional terminal) and ``i``; each hidden when Visible Items hides it."""
     uid = uid_of(node.id)
     hidden = node.hidden_border_terminals
@@ -64,6 +65,26 @@ def build_loop_head_terminals(
                 source=wires.wire_or_default(count.id, None, count),
             )
         )
+    parallel = next(
+        (
+            t
+            for t in node.terminals
+            if isinstance(t, TunnelTerminal)
+            and t.tunnel_type == TUNNEL_CLASS_PARALLEL
+            and t.boundary == "outer"
+        ),
+        None,
+    )
+    if parallel is not None:
+        terminals.append(
+            ScopeTerminal(
+                net=StructureTerminal(uid, BorderKind.PARALLEL_INSTANCES, None),
+                direction="in",
+                declared=_declared("P", parallel),
+                hidden=_HIDDEN_KIND["P"] in hidden,
+                source=wires.wire_or_default(parallel.id, None, parallel),
+            )
+        )
     if conditional:
         face = next(
             (t for t in node.terminals if t.id == node.stop_condition_terminal), None
@@ -77,14 +98,9 @@ def build_loop_head_terminals(
             )
         )
     iteration = next(
-        (
-            t
-            for t in node.terminals
-            if t.direction == "output" and not isinstance(t, TunnelTerminal)
-        ),
-        None,
+        (t for t in node.terminals if t.id == node.iteration_terminal), None
     )
-    if iteration is not None:
+    if node.iteration_terminal is not None:
         terminals.append(
             ScopeTerminal(
                 net=StructureTerminal(uid, BorderKind.ITERATION, None),

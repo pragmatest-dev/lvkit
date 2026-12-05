@@ -80,6 +80,7 @@ from ..parser.constants import (
     NODE_CLASS_PROP_NODE,
 )
 from ..parser.node_types import get_display_name
+from .border_kind import BorderKind
 from .interface_order import WiringRequirement
 from .lvnet_drives import terminal_type
 from .lvnet_event_write import registration_rows_of
@@ -698,6 +699,17 @@ def _reconstruct_scope(
             raise LvnetReconstructError(
                 f"a {item.kind} with a conditional terminal needs exactly one "
                 f"'{item.kind}#{item.uid}::condition' line, and one without has none"
+            )
+        declares_p = any(
+            t.net.kind is BorderKind.PARALLEL_INSTANCES for t in terminals
+        )
+        says_parallel = (
+            isinstance(item.settings, ForLoopSettings) and item.settings.parallel
+        )
+        if declares_p != says_parallel:
+            raise LvnetReconstructError(
+                f"{item.kind}#{item.uid}: 'parallel=True' and 'in P' go together; "
+                f"this loop has {'only in P' if declares_p else 'only parallel=True'}"
             )
         return NetlistScope(
             uid=item.uid,

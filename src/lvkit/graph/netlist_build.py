@@ -51,6 +51,7 @@ from ..parser.constants import (
     TUNNEL_CLASS_CASE_SEL,
     TUNNEL_CLASS_EVENT_DYNAMIC,
     TUNNEL_CLASS_EVENT_TIMEOUT,
+    TUNNEL_CLASS_PARALLEL,
 )
 from ..parser.extfunc_prototype import ExtFuncCall, ExtFuncThread
 from ..parser.node_types import get_display_name
@@ -812,6 +813,7 @@ class StructureBorder(Enum):
     CASE_SELECTOR = "case selector"
     EVENT_TIMEOUT = "Event Structure timeout terminal"
     INPUT_TUNNEL = "structure input tunnel"
+    PARALLEL_INSTANCES = "For Loop parallel instances terminal"
 
 
 @dataclass(frozen=True)
@@ -856,6 +858,8 @@ def _input_face_border_gn(
         return StructureBorder.CASE_SELECTOR
     if term.tunnel_type == TUNNEL_CLASS_EVENT_TIMEOUT:
         return StructureBorder.EVENT_TIMEOUT
+    if term.tunnel_type == TUNNEL_CLASS_PARALLEL:
+        return StructureBorder.PARALLEL_INSTANCES
     if term.tunnel_type in NON_PLAIN_INPUT_TUNNELS:
         return None
     return StructureBorder.INPUT_TUNNEL
@@ -918,6 +922,8 @@ def _border_terminal_gn(
             return StructureTerminal(uid, BorderKind.SELECTOR, None)
         case StructureBorder.EVENT_TIMEOUT:
             return StructureTerminal(uid, BorderKind.EVENT_TIMEOUT, None)
+        case StructureBorder.PARALLEL_INSTANCES:
+            return StructureTerminal(uid, BorderKind.PARALLEL_INSTANCES, None)
         case StructureBorder.SHIFT_REGISTER:
             return _shift_register_terminal_gn(owner, term)
         case StructureBorder.ITERATION_TERMINAL:

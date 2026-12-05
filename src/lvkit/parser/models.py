@@ -244,6 +244,7 @@ class ParsedLoopStructure:
     inner_diagram_uid: str | None = None
     inner_node_uids: list[str] = field(default_factory=list)
     stop_condition_terminal_uid: str | None = None  # While loop stop (lTst)
+    iteration_terminal_uid: str | None = None  # The iteration terminal i (lCnt)
     # While loop conditional-terminal polarity. True = Continue-if-True
     # (loop keeps running while the condition is True; stops when False).
     # False (default) = Stop-if-True (loop stops when the condition is

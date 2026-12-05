@@ -31,6 +31,7 @@ class BorderKind(Enum):
     ITERATION = "iteration terminal"
     SELECTOR = "case selector terminal"
     COUNT = "For Loop count terminal"
+    PARALLEL_INSTANCES = "For Loop parallel instances terminal"
     CONDITION = "loop conditional terminal"
     FRAME_OUTPUT = "frame output tunnel"
     EVENT_DYNAMIC = "Event Structure dynamic terminal"
@@ -51,6 +52,7 @@ _TERMINAL_STEM: dict[BorderKind, tuple[str, bool]] = {
     BorderKind.ITERATION: ("i", False),
     BorderKind.SELECTOR: ("selector", False),
     BorderKind.COUNT: ("N", False),
+    BorderKind.PARALLEL_INSTANCES: ("P", False),
     BorderKind.CONDITION: ("condition", False),
     BorderKind.EVENT_DYNAMIC: ("dynamic", False),
     BorderKind.EVENT_TIMEOUT: ("timeout", False),

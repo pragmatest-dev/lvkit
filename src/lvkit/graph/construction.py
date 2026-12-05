@@ -1783,6 +1783,7 @@ class ConstructionMixin:
         {
             "lSR",
             "lMax",
+            "parForWorkers",
             "lpTun",
             TUNNEL_CLASS_CASE_SEL,
             "seqTun",

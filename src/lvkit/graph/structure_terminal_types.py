@@ -4,8 +4,8 @@ A constant wired to one of these terminals states no type of its own unless it
 differs from the one the terminal has. The writer (``lvnet_drives``) and the
 reader (``lvnet_reconstruct_scopes``) both take the type from here.
 
-``in N : I32``, ``in condition : Boolean``, ``out i : I32`` and ``in timeout : I32``
-are the Structure Terminal lines of
+``in N : I32``, ``in P : I32``, ``in condition : Boolean``, ``out i : I32`` and
+``in timeout : I32`` are the Structure Terminal lines of
 ``docs/_internal/design/netlist-language.md`` §8; the Event Structure's timeout is
 the millisecond count of NI's Event Structure page
 (docs-be.ni.com/api/bundle/labview-api-ref/page/structures/event-structure.html).
@@ -20,6 +20,7 @@ _BOOLEAN = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="Boolean")
 
 _FIXED_TERMINAL_TYPES: dict[str, LVType] = {
     "N": _I32,
+    "P": _I32,
     "i": _I32,
     "condition": _BOOLEAN,
     "timeout": _I32,

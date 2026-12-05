@@ -337,6 +337,12 @@ def extract_loops(root: ET.Element) -> list[ParsedLoopStructure]:
                     safe_int(dco_flags_elem)
                 )
 
+            iteration_uid: str | None = None
+            iteration_dco = border_dco(loop_elem, "lCnt")
+            if iteration_dco is not None:
+                iteration_uids = _term_list_uids(iteration_dco)
+                iteration_uid = iteration_uids[0] if iteration_uids else None
+
             # For-loop parallelism ("Configure Parallelism..."): a direct
             # child <ParForWorkers uid=.../> of the forLoop element itself
             # (never present on a while loop). <ParForIndexDistribution> is
@@ -356,6 +362,7 @@ def extract_loops(root: ET.Element) -> list[ParsedLoopStructure]:
                     inner_node_uids=inner_node_uids,
                     stop_condition_terminal_uid=stop_condition_uid,
                     stop_condition_inverted=stop_condition_inverted,
+                    iteration_terminal_uid=iteration_uid,
                     parallel=parallel,
                     parallel_static_workers=parallel_static_workers,
                     hidden_border_terminals=_hidden_border_terminals(loop_elem),

@@ -73,6 +73,7 @@ class LoopBuildHandler(StructureBuildHandler):
         loop_struct = ctx.loop_by_uid.get(node.uid)
         stop_cond: str | None = None
         stop_cond_inverted = False
+        iteration: str | None = None
         parallel = False
         parallel_static_workers: int | None = None
         hidden_border_terminals: frozenset[str] = frozenset()
@@ -83,6 +84,8 @@ class LoopBuildHandler(StructureBuildHandler):
             parser_tunnels = loop_struct.tunnels
             if loop_struct.stop_condition_terminal_uid:
                 stop_cond = ctx.qid(loop_struct.stop_condition_terminal_uid)
+            if loop_struct.iteration_terminal_uid:
+                iteration = ctx.qid(loop_struct.iteration_terminal_uid)
             stop_cond_inverted = loop_struct.stop_condition_inverted
             parallel = loop_struct.parallel
             parallel_static_workers = loop_struct.parallel_static_workers
@@ -104,6 +107,7 @@ class LoopBuildHandler(StructureBuildHandler):
             terminals=structure_terminals,
             loop_type=node.node_type,
             stop_condition_terminal=stop_cond,
+            iteration_terminal=iteration,
             stop_condition_inverted=stop_cond_inverted,
             parallel=parallel,
             parallel_static_workers=parallel_static_workers,

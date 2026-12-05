@@ -355,6 +355,8 @@ class LoopNode(StructureNode):
 
     loop_type: str | None = None  # "whileLoop" or "forLoop"
     stop_condition_terminal: str | None = None
+    # The iteration terminal ``i``, whether or not anything reads it.
+    iteration_terminal: str | None = None
     # While loop conditional-terminal polarity. True = Continue-if-True,
     # False = Stop-if-True (default). See ParsedLoopStructure for the
     # data evidence backing this polarity mapping.

@@ -81,6 +81,7 @@ vi 'loadTestsFromTestCase.vi':
           in 'TestCase in' : Class{'TestCase.lvclass'} = case-structure#139::in1
         for-loop#879:
           in N : I32 unwired
+          out i : I32
           tunnel in0 : Class{'TestCase.lvclass'} = 'listAllTestMethods.vi'#359::'TestCase out'
           tunnel in1 : Array{String} with (mode=indexing) = 'listAllTestMethods.vi'#359::'test methods'
           tunnel out0 : Array{Class{'TestCase.lvclass'}} with (mode=indexing)
