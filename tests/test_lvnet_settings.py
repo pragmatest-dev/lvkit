@@ -55,6 +55,7 @@ from lvkit.graph.netlist_models import (
     NodeLabelSettings,
     NodeSettings,
     NodeTerminal,
+    ObjectNodeSettings,
     PropertyNodeSettings,
     ScopeTerminal,
     SharedVariableSettings,
@@ -172,13 +173,13 @@ _SETTING_CASES: list[tuple[str, NodeSettings, str]] = [
         "property-node",
         PropertyNodeSettings(
             stored_class=NameText("Bool"),
-            control=HandleText("front-panel::'Abort'"),
+            object=HandleText("front-panel::'Abort'"),
             label="Abort",
             label_visible=True,
             caption="Stop",
             object_method_id="0045",
         ),
-        " with (stored-class='Bool', control=front-panel::'Abort', label=\"Abort\", "
+        " with (object=front-panel::'Abort', stored-class='Bool', label=\"Abort\", "
         'label-visible=True, caption="Stop", object-method-id="0045")',
     ),
     (
@@ -191,14 +192,15 @@ _SETTING_CASES: list[tuple[str, NodeSettings, str]] = [
             method_code=7,
             object_method_id="0046",
         ),
-        " with (stored-class='Tree (strict)', method='Point To Row Column', "
+        " with (method='Point To Row Column', stored-class='Tree (strict)', "
         'label="Tree", label-visible=False, method-code=7, object-method-id="0046")',
     ),
     ("formula-node", FormulaSettings(text="c = a + b;"), ' with (text="c = a + b;")'),
     ("expression-node", FormulaSettings(text="a+b"), ' with (text="a+b")'),
-    ("local-variable", NodeLabelSettings(), ""),
-    ("global-variable", NodeLabelSettings(), ""),
-    ("vi-server-reference", NodeLabelSettings(), ""),
+    ("local-variable", ObjectNodeSettings(), ""),
+    ("global-variable", ObjectNodeSettings(), ""),
+    ("vi-server-reference", ObjectNodeSettings(), ""),
+    ("terminal", ObjectNodeSettings(), ""),
     (
         "border-node",
         BorderNodeSettings(side=InPlaceBorderSide.READ, pair=UidText("4855")),
@@ -611,17 +613,21 @@ def _shared_variable(settings: SharedVariableSettings, unreadable: str | None = 
 @pytest.mark.parametrize(
     ("settings", "unreadable", "tail"),
     [
-        (SharedVariableSettings(), None, "shared-variable#9 : 'SV.lvlib'::'Value':\n"),
+        (
+            SharedVariableSettings(),
+            None,
+            "shared-variable#9 with (object='SV.lvlib'::'Value'):\n",
+        ),
         (
             SharedVariableSettings(path="\\\\host\\SV\\Value"),
             None,
-            "shared-variable#9 : 'SV.lvlib'::'Value' "
-            'with (path="\\\\\\\\host\\\\SV\\\\Value"):\n',
+            "shared-variable#9 with (object='SV.lvlib'::'Value', "
+            'path="\\\\\\\\host\\\\SV\\\\Value"):\n',
         ),
         (
             SharedVariableSettings(),
             "bad record",
-            "shared-variable#9 : ?(reason=\"bad record\")::'Value':\n",
+            "shared-variable#9 with (object=?(reason=\"bad record\")::'Value'):\n",
         ),
     ],
 )
@@ -667,7 +673,7 @@ def test_json_carries_every_setting_by_its_lvnet_name() -> None:
     assert [item["settings"] for item in body] == [
         {"primitive-id": None, "mode": "xor", **_NO_LABEL},
         {"primitive-id": None, "mode": None, **_NO_LABEL},
-        {"path": "p", **_NO_LABEL},
+        {"object": "'SV.lvlib'::'Value'", "path": "p", **_NO_LABEL},
         {"delay": 2, "initializer-on": None, **_NO_LABEL},
         {"stop": None, "parallel": True, "parallel-instances": 4},
     ]

@@ -89,6 +89,7 @@ from .lvnet_grammar import (
     _LVNET_INSTANCE_KEYWORDS,
     _LVNET_SETTINGS_ONLY_KINDS,
     _LVNET_UNWIRED_KEYWORD,
+    _LVNET_VARIABLE_KINDS,
 )
 from .lvnet_handles import (
     control_reference_text,
@@ -420,10 +421,13 @@ def _reconstruct_instance(
     lines = _written_lines(item)
     # A variable's one value terminal is an input when the node writes it.
     writes = any(t.direction == "in" and w.index == 0 for t, w in lines)
-    if kind_enum in _LVNET_SETTINGS_ONLY_KINDS:
-        control = getattr(item.settings, "control", None)
-        if control is not None:
-            reference = read_control_target(str(control), where)
+    if kind_enum in _LVNET_SETTINGS_ONLY_KINDS - _LVNET_VARIABLE_KINDS:
+        target_object = getattr(item.settings, "object", None)
+        if target_object is not None and kind_enum in (
+            NetlistInstanceKind.PROPERTY_NODE,
+            NetlistInstanceKind.INVOKE_NODE,
+        ):
+            reference = read_control_target(str(target_object), where)
     elif kind_enum in (
         NetlistInstanceKind.FUNCTION,
         NetlistInstanceKind.BORDER_NODE,
@@ -434,7 +438,7 @@ def _reconstruct_instance(
         qualified_name = target.name if component is None else component
     elif component is None:
         raise LvnetReconstructError(
-            f"node {item.handle!r} has no ' : <component>' (§7)"
+            f"node {item.handle!r} names what it is attached to: with (object=…) (§7)"
         )
     elif kind_enum is NetlistInstanceKind.SHARED_VARIABLE:
         shared = read_shared_target(component, where)
@@ -535,7 +539,14 @@ def _reconstruct_instance(
 
     if kind_enum is NetlistInstanceKind.VI_SERVER_REFERENCE:
         assert target.value_terminal is not None
-        outputs.append(NetlistOutput(net=target.value_terminal, type="?", lv_type=None))
+        reference_type = item.reference_type or "?"
+        outputs.append(
+            NetlistOutput(
+                net=target.value_terminal,
+                type=reference_type,
+                lv_type=types.read(reference_type),
+            )
+        )
     assert item.settings is not None
     object_name: str | None = None
     if isinstance(item.settings, PropertyNodeSettings | InvokeNodeSettings):

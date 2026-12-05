@@ -339,28 +339,37 @@ class FunctionSettings(NodeLabelSettings):
 
 
 @dataclass(frozen=True)
-class PropertyNodeSettings(NodeLabelSettings):
+class ObjectNodeSettings(NodeLabelSettings):
+    """A node attached to an object (spec §7): ``object`` is the text of what it is
+    attached to, as the kind writes it: ``front-panel::'<label>'[#<uid>]``,
+    ``this-vi``, ``this-application``, ``'<VI identity>'`` or ``?`` (a Property or
+    Invoke Node linked to a control, a Local Variable, a VI Server reference, a
+    control's terminal); ``'<global VI>'::front-panel::'<label>'`` (a Global
+    Variable); ``'<library>'::'<variable>'`` (a Shared Variable). ``None`` for an
+    unbound Property or Invoke Node."""
+
+    object: HandleText | None = None
+
+
+@dataclass(frozen=True)
+class PropertyNodeSettings(ObjectNodeSettings):
     """A Property Node: ``stored_class`` is the class name the node stores, quoted
     whole, written (verbose text only) when it differs from the class word of the
-    node's reference type; ``control`` the front-panel control the node is bound to
-    (a ``front-panel::'<label>'`` reference, ``?`` when the file's binding names none
-    lvkit finds; ``None`` for an unbound node); ``object_method_id`` the object-model
-    id the node stores (verbose text only)."""
+    node's reference type; ``object_method_id`` the object-model id the node stores
+    (verbose text only)."""
 
     stored_class: NameText | None = None
-    control: HandleText | None = None
     object_method_id: str | None = None
 
 
 @dataclass(frozen=True)
-class InvokeNodeSettings(NodeLabelSettings):
-    """An Invoke Node: ``stored_class``, ``control`` and ``object_method_id`` as on a
-    Property Node, ``method`` the method name the node stores, quoted whole, and
-    ``method_code`` its code (verbose text only)."""
+class InvokeNodeSettings(ObjectNodeSettings):
+    """An Invoke Node: ``method`` the method name the node stores, quoted whole;
+    ``stored_class``, ``method_code`` its code and ``object_method_id`` as on a
+    Property Node (verbose text only)."""
 
-    stored_class: NameText | None = None
     method: NameText | None = None
-    control: HandleText | None = None
+    stored_class: NameText | None = None
     method_code: int | None = None
     object_method_id: str | None = None
 
@@ -506,7 +515,7 @@ class TypeSpecializationSettings:
 
 
 @dataclass(frozen=True)
-class SharedVariableSettings(NodeLabelSettings):
+class SharedVariableSettings(ObjectNodeSettings):
     """Shared Variable node: ``path`` is NI's "Path" of a network-published
     variable (Shared Variable Node Properties), unset for a single-process one."""
 

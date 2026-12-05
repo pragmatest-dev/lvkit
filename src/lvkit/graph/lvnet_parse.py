@@ -112,6 +112,7 @@ from .netlist_models import (
     NetlistInstanceKind,
     NodeLabelSettings,
     NodeSettings,
+    ObjectNodeSettings,
     StructureTerminalSettings,
     TerminalSettings,
     WhileLoopSettings,
@@ -148,6 +149,21 @@ _NAME_HANDLE_KEYWORDS = frozenset(
 )
 _KIND_HANDLE_KEYWORDS = frozenset(
     word for kind, word in _LVNET_INSTANCE_KEYWORDS.items() if has_kind_handle(kind)
+)
+_VI_SERVER_REFERENCE_KEYWORD = _LVNET_INSTANCE_KEYWORDS[
+    NetlistInstanceKind.VI_SERVER_REFERENCE
+]
+# The keywords of the nodes whose ``object`` setting names what they are attached to
+# and which the reader keys the node by (the Property and Invoke Nodes read theirs
+# from the settings).
+_OBJECT_KEYWORDS = frozenset(
+    _LVNET_INSTANCE_KEYWORDS[kind]
+    for kind in (
+        NetlistInstanceKind.LOCAL_VARIABLE,
+        NetlistInstanceKind.GLOBAL_VARIABLE,
+        NetlistInstanceKind.SHARED_VARIABLE,
+        NetlistInstanceKind.VI_SERVER_REFERENCE,
+    )
 )
 _CALL_KEYWORDS = frozenset(
     _LVNET_INSTANCE_KEYWORDS[kind]
@@ -292,7 +308,8 @@ class ParsedNode:
     plus its terminal block. A ``subvi`` / ``function`` handle is
     ``'<name>'#<uid>`` and its ``component`` is the identity a ``subvi`` writes when
     it differs from the name, unquoted; a variable's, VI Server reference's and
-    formula's handle is ``<kind>#<uid>`` and its ``component`` the target it names
+    formula's handle is ``<kind>#<uid>``; a variable's and a VI Server reference's
+    ``component`` is the ``object`` setting, the target it names
     (``lvnet_node_target``), as written.
     """
 
@@ -303,6 +320,8 @@ class ParsedNode:
     # the header text before them.
     settings: NodeLabelSettings | None = None
     terminals: tuple[ParsedTerminalLine, ...] = ()
+    # A VI Server reference's reference type: the text after its `` : ``.
+    reference_type: str | None = None
 
 
 @dataclass(frozen=True)
@@ -646,7 +665,7 @@ def _split_kind_handle_header(
     if read_kind_handle(kw, handle) is None:
         raise LvnetParseError(f"{where}: a {kw} handle is {kw}#<uid> (§7/§9)")
     if not sep and kw not in _LVNET_SETTINGS_ONLY_KEYWORDS:
-        raise LvnetParseError(f"{where}: a {kw} names its target: {handle} : <target>")
+        raise LvnetParseError(f"{where}: a {kw} has its type: {handle} : <type>")
     return handle, what if sep else None
 
 
@@ -681,6 +700,17 @@ def _parse_node(
                 f"token (§7/§9): {content!r}"
             )
     assert isinstance(settings, NodeLabelSettings)
+    reference_type: str | None = None
+    if kw in _OBJECT_KEYWORDS:
+        assert isinstance(settings, ObjectNodeSettings)
+        if settings.object is None:
+            raise LvnetParseError(
+                f"line {line_no}: a {kw} names what it is attached to: "
+                f"with (object=…): {content!r}"
+            )
+        if kw == _VI_SERVER_REFERENCE_KEYWORD:
+            reference_type = component
+        component = str(settings.object)
     terminals = _parse_terminal_block(cursor, indent + _LVNET_INDENT_WIDTH)
     return ParsedNode(
         kind=kw,
@@ -688,6 +718,7 @@ def _parse_node(
         component=component,
         settings=settings,
         terminals=tuple(terminals),
+        reference_type=reference_type,
     )
 
 
@@ -1133,16 +1164,18 @@ def _control_sink(text: str, line_no: int) -> ControlReference | None:
 
 
 def _parse_terminal_node(content: str, line_no: int) -> ParsedControlRead:
-    """``terminal#<uid> : front-panel::'<label>'[#<uid>]`` (§7): a control whose
-    terminal sits inside this structure."""
-    handle, sep, what = content.partition(_LVNET_TYPE_SEP)
-    terminal_uid = read_kind_handle(_LVNET_TERMINAL_NODE_KEYWORD, handle)
-    control = _control_sink(what, line_no) if sep else None
+    """``terminal#<uid> with (object=front-panel::'<label>'[#<uid>])`` (§7): a
+    control whose terminal sits inside this structure."""
+    where = f"line {line_no}: {content!r}"
+    head, settings = read_header_settings(_LVNET_TERMINAL_NODE_KEYWORD, content, where)
+    terminal_uid = read_kind_handle(_LVNET_TERMINAL_NODE_KEYWORD, head)
+    what = None if not isinstance(settings, ObjectNodeSettings) else settings.object
+    control = None if what is None else _control_sink(str(what), line_no)
     if terminal_uid is None or control is None:
         raise LvnetParseError(
             f"line {line_no}: a terminal node is "
-            f"'{_LVNET_TERMINAL_NODE_KEYWORD}#<uid> : front-panel::'<label>'': "
-            f"{content!r}"
+            f"'{_LVNET_TERMINAL_NODE_KEYWORD}#<uid> with "
+            f"(object=front-panel::'<label>')': {content!r}"
         )
     return ParsedControlRead(
         name=control.name, uid=control.uid, terminal_uid=terminal_uid

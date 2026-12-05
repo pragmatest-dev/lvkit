@@ -719,9 +719,9 @@ Error Cluster From Error Code.vi""",
     out 'error out'#109@3 : Error with (class=Digital, terminal=#110)
     out 'saved'#112 : Error with (class=Digital, terminal=#113)
   block-diagram:
-    local-variable#115 : front-panel::'saved':
+    local-variable#115 with (object=front-panel::'saved'):
       in 'saved' : Error = front-panel::'error in'
-    local-variable#118 : front-panel::'saved':
+    local-variable#118 with (object=front-panel::'saved'):
       out 'saved' : Error
     subvi 'Step A.vi'#129:
       in 'x' : I32 = front-panel::'x'
@@ -740,9 +740,9 @@ Error Cluster From Error Code.vi""",
     out 'error out'@3 : Error
     out 'saved' : Error
   block-diagram:
-    local-variable#115 : front-panel::'saved':
+    local-variable#115 with (object=front-panel::'saved'):
       in 'saved' : Error = front-panel::'error in'
-    local-variable#118 : front-panel::'saved':
+    local-variable#118 with (object=front-panel::'saved'):
       out 'saved' : Error
     subvi 'Step A.vi'#129:
       in 'x' : I32 = front-panel::'x'
@@ -775,7 +775,7 @@ Error Cluster From Error Code.vi""",
 
 ## Operations
 Step A.vi(x, error in) -> r, error out""",
-        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"saved"}],"kind":"instance","name":"saved","occurrence":1,"qualified_name":"saved","uid":"115"},{"kind":"instance","name":"saved","occurrence":2,"outputs":[{"bare":"saved","node":"saved","occurrence":2,"terminal":"saved"}],"qualified_name":"saved","uid":"118"},{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"saved","node":"saved","occurrence":2,"terminal":"saved"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"129"}]',
+        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"saved"}],"kind":"instance","name":"saved","occurrence":1,"qualified_name":"saved","settings":{"object":"front-panel::\'saved\'"},"uid":"115"},{"kind":"instance","name":"saved","occurrence":2,"outputs":[{"bare":"saved","node":"saved","occurrence":2,"terminal":"saved"}],"qualified_name":"saved","settings":{"object":"front-panel::\'saved\'"},"uid":"118"},{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"saved","node":"saved","occurrence":2,"terminal":"saved"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"129"}]',
     },
     "error_loop_tunnel": {
         "lvnet": r"""vi 'Err.vi':

@@ -27,6 +27,7 @@ from .netlist_models import (
     NetlistInstanceKind,
     NodeLabelSettings,
     NodeSettings,
+    ObjectNodeSettings,
     PropertyNodeSettings,
     ReferenceTargetKind,
     SharedVariableSettings,
@@ -100,9 +101,10 @@ LVNET_SETTINGS_BY_KEYWORD: dict[str, type[NodeSettings]] = {
     "formula-node": FormulaSettings,
     "expression-node": FormulaSettings,
     "free-label": FormulaSettings,
-    "local-variable": NodeLabelSettings,
-    "global-variable": NodeLabelSettings,
-    "vi-server-reference": NodeLabelSettings,
+    "local-variable": ObjectNodeSettings,
+    "global-variable": ObjectNodeSettings,
+    "vi-server-reference": ObjectNodeSettings,
+    "terminal": ObjectNodeSettings,
     "while-loop": WhileLoopSettings,
     "for-loop": ForLoopSettings,
     "case-structure": CaseSettings,
@@ -168,8 +170,8 @@ _LVNET_STRUCTURE_NET_TEXT_RE = re.compile(
 )
 
 # ``VI_SERVER_REFERENCE``: a Control Reference constant, one line
-# ``vi-server-reference#<uid> : <target>`` with no terminal block, read as
-# ``vi-server-reference#<uid>::value``. The target is ``this-vi`` /
+# ``vi-server-reference#<uid> : <type> with (object=<target>)`` with no terminal
+# block, read as ``vi-server-reference#<uid>::value``. The target is ``this-vi`` /
 # ``this-application`` (the class its type records), ``?`` (neither is decoded) or
 # the control it references, ``front-panel::'<label>'[#<uid>]``.
 _LVNET_REFERENCE_TARGET_WORDS: dict[ReferenceTargetKind, str] = {
@@ -225,9 +227,17 @@ _LVNET_SCRIPT_KEYWORDS = frozenset(
     _LVNET_INSTANCE_KEYWORDS[kind] for kind in _LVNET_SCRIPT_KINDS
 )
 # The instance kinds whose header has no `` : <what>`` part: a formula's text, a
-# Call Library Function Node's library, a Property or Invoke Node's class and method
-# are settings, and an Event Data or Event Filter Node has none.
-_LVNET_SETTINGS_ONLY_KINDS = _LVNET_SCRIPT_KINDS | {
+# Call Library Function Node's library, the object a node is attached to and a
+# Property or Invoke Node's class and method are settings, and an Event Data or
+# Event Filter Node has none.
+_LVNET_VARIABLE_KINDS = frozenset(
+    {
+        NetlistInstanceKind.LOCAL_VARIABLE,
+        NetlistInstanceKind.GLOBAL_VARIABLE,
+        NetlistInstanceKind.SHARED_VARIABLE,
+    }
+)
+_LVNET_SETTINGS_ONLY_KINDS = _LVNET_SCRIPT_KINDS | _LVNET_VARIABLE_KINDS | {
     NetlistInstanceKind.CALL_LIBRARY,
     NetlistInstanceKind.FREE_LABEL,
     NetlistInstanceKind.PROPERTY_NODE,

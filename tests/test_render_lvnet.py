@@ -427,8 +427,8 @@ def _assert_no_invented_open_syntax(text: str) -> dict[str, int]:
     (0 for one not exercised by this particular VI) so callers can assert
     coverage where they expect it.
 
-    - ``local-variable`` is fully designed: ``local-variable#<uid>:
-      front-panel::'<control>':`` and its one terminal line, never a TODO.
+    - ``local-variable`` is fully designed: ``local-variable#<uid> with
+      (object=front-panel::'<control>'):`` and its one terminal line, never a TODO.
     - ``property-node``/``invoke-node`` are now fully designed: their header
       carries `` : <more-specific-type>`` (the object class [+ method]) and is
       never immediately followed by a TODO.
@@ -453,8 +453,8 @@ def _assert_no_invented_open_syntax(text: str) -> dict[str, int]:
 
         if stripped.startswith(_LOCAL_VARIABLE_KEYWORD + "#"):
             counts[_LOCAL_VARIABLE_KEYWORD] += 1
-            assert " : front-panel::" in stripped, (
-                f"local-variable declaration missing its ' : <target>': {stripped!r}"
+            assert " with (object=front-panel::" in stripped, (
+                f"local-variable declaration missing its object=: {stripped!r}"
             )
             if i + 1 < len(lines):
                 next_line = lines[i + 1].strip()
@@ -515,12 +515,12 @@ def test_property_and_invoke_nodes_render_handle_and_component_no_todo() -> None
     # `.tmp/render_open_kinds.py`): a Boolean property (`ObjectClass` =
     # `Bool`) and a Tree-control method call (`ObjectClass.Method`).
     assert (
-        "property-node#16295 with (control=front-panel::'Abort', "
+        "property-node#16295 with (object=front-panel::'Abort', "
         'label="Abort"):'
     ) in text
     assert (
         "invoke-node#17125 with ("
-        "method='Point To Row Column', control=front-panel::'Test Hierarchy Tree', "
+        "object=front-panel::'Test Hierarchy Tree', method='Point To Row Column', "
         'label="Test Hierarchy Tree"):'
     ) in text
 
@@ -608,14 +608,14 @@ def test_local_variable_reads_and_writes_render_and_unalias_consumers() -> None:
 
     stripped_lines = [ln.strip() for ln in text.splitlines()]
     for expected in (
-        "local-variable#1974 : front-panel::'Running':",
-        "local-variable#1728 : front-panel::'Running':",
-        "local-variable#2013 : front-panel::'Running':",
-        "local-variable#2003 : front-panel::'Running':",
-        "local-variable#1480 : front-panel::'Running':",
-        "local-variable#1109 : front-panel::'Gen Params':",
-        "local-variable#1402 : front-panel::'Running':",
-        "local-variable#1066 : front-panel::'Gen Params':",
+        "local-variable#1974 with (object=front-panel::'Running'):",
+        "local-variable#1728 with (object=front-panel::'Running'):",
+        "local-variable#2013 with (object=front-panel::'Running'):",
+        "local-variable#2003 with (object=front-panel::'Running'):",
+        "local-variable#1480 with (object=front-panel::'Running'):",
+        "local-variable#1109 with (object=front-panel::'Gen Params'):",
+        "local-variable#1402 with (object=front-panel::'Running'):",
+        "local-variable#1066 with (object=front-panel::'Gen Params'):",
     ):
         assert expected in stripped_lines, f"missing {expected!r}"
 

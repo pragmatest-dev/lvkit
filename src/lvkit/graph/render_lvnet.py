@@ -65,11 +65,6 @@ from .lvnet_named_types import (
     render_lvnet_named_types,
 )
 from .lvnet_node_settings import node_header_settings
-from .lvnet_node_target import (
-    control_target_text,
-    global_target_text,
-    shared_target_text,
-)
 from .lvnet_settings import (
     label_settings_as_written,
     lvnet_settings_group,
@@ -114,6 +109,7 @@ from .netlist_models import (
     NetlistTerminalBinding,
     NetRef,
     NodeTerminal,
+    ObjectNodeSettings,
     StructureTerminal,
     TerminalSettings,
     TypeText,
@@ -435,10 +431,9 @@ def _lvnet_component(
     """The ``<what>`` half of a declaration line (§7) -- the faithful identity
     spelled ONLY at the declaration, never repeated on a net reference. Per §7's
     table: a subVI's fully-qualified ``qualified_name`` when it differs from the
-    handle's name; the control a variable or VI Server reference taps; the Global VI
-    and control of a global variable; the library and variable of a Shared Variable.
-    A ``function``, a Formula or Expression Node (whose text is a setting) and a
-    Property or Invoke Node (whose class and method are settings) have none.
+    handle's name; a VI Server reference's reference type. Every other kind has none:
+    what a node is attached to, a formula's text and a Property or Invoke Node's
+    class and method are settings.
     """
     if instance.kind in _LVNET_SETTINGS_ONLY_KINDS or instance.kind in (
         NetlistInstanceKind.FUNCTION,
@@ -450,19 +445,9 @@ def _lvnet_component(
         if not identity or identity == instance.name:
             return None
         return quote_name(identity)
-    if instance.kind in (
-        NetlistInstanceKind.LOCAL_VARIABLE,
-        NetlistInstanceKind.VI_SERVER_REFERENCE,
-    ):
-        assert instance.reference is not None
-        return control_target_text(instance.reference, handles.control_text)
-    if instance.kind == NetlistInstanceKind.GLOBAL_VARIABLE:
-        assert instance.global_vi is not None
-        return global_target_text(instance.global_vi, instance.name)
-    if instance.kind == NetlistInstanceKind.SHARED_VARIABLE:
-        return shared_target_text(
-            instance.library, instance.library_unreadable, instance.name
-        )
+    if instance.kind == NetlistInstanceKind.VI_SERVER_REFERENCE:
+        (output,) = instance.outputs
+        return type_text(output.lv_type)
     raise AssertionError(f"{instance.kind} has no header component")
 
 
@@ -917,7 +902,10 @@ def _render_lvnet_items(
                     _LVNET_TERMINAL_NODE_KEYWORD, item.terminal_uid
                 )
                 control = _control_reference(item.name, item.terminal_uid, handles)
-                lines.append(f"{indent}{handle} : {control}")
+                lines.append(
+                    f"{indent}{handle}"
+                    f"{lvnet_settings_group(ObjectNodeSettings(object=HandleText(control)))}"
+                )
 
 
 def render_lvnet(

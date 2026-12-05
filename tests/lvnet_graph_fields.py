@@ -454,7 +454,7 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         bound_control_uid=known_loss(
             "graph/models.py:277-285",
             "the control an implicit Property / Invoke node is tied to; no "
-            "netlist read (spec §7 writes `control=front-panel::'<label>'`)",
+            "netlist read (spec §7 writes `object=front-panel::'<label>'`)",
         ),
         bound_control_dco_uid=known_loss(
             "graph/models.py:286-287", "same as bound_control_uid"

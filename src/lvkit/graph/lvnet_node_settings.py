@@ -18,7 +18,9 @@ from .lvnet_grammar import _LVNET_INSTANCE_KEYWORDS, LVNET_SETTINGS_BY_KEYWORD
 from .lvnet_node_target import (
     ControlText,
     control_target_text,
+    global_target_text,
     label_only_control_text,
+    shared_target_text,
 )
 from .lvnet_settings import label_settings_as_written
 from .netlist_models import (
@@ -34,6 +36,7 @@ from .netlist_models import (
     NetlistInstanceKind,
     NetlistTerminalBinding,
     NodeLabelSettings,
+    ObjectNodeSettings,
     PropertyNodeSettings,
     SharedVariableSettings,
     SubviSettings,
@@ -60,7 +63,8 @@ def _name_text(name: str | None) -> NameText | None:
 def _control_text(
     instance: NetlistInstance, control_text: ControlText
 ) -> HandleText | None:
-    """The ``control=`` of a Property or Invoke Node: the control it is bound to."""
+    """The ``object=`` of a node attached to a control or a VI Server class: what it
+    is attached to."""
     if instance.reference is None:
         return None
     return HandleText(control_target_text(instance.reference, control_text))
@@ -139,11 +143,19 @@ def node_header_settings(
             common["mode"] = kind_settings.mode
     elif cls is PropertyNodeSettings or cls is InvokeNodeSettings:
         common["stored_class"] = stored_class_as_written(instance, verbose=verbose)
-        common["control"] = _control_text(instance, control_text)
+        common["object"] = _control_text(instance, control_text)
         common["object_method_id"] = instance.object_method_id if verbose else None
         if cls is InvokeNodeSettings:
             common["method"] = _name_text(instance.method_name)
             common["method_code"] = instance.method_code if verbose else None
+    elif cls is ObjectNodeSettings:
+        if instance.kind is NetlistInstanceKind.GLOBAL_VARIABLE:
+            assert instance.global_vi is not None
+            common["object"] = HandleText(
+                global_target_text(instance.global_vi, instance.name)
+            )
+        else:
+            common["object"] = _control_text(instance, control_text)
     elif cls is BorderNodeSettings:
         if isinstance(kind_settings, BorderNodeSettings):
             common["side"] = kind_settings.side
@@ -166,6 +178,11 @@ def node_header_settings(
         kind_settings, SharedVariableSettings
     ):
         common["path"] = kind_settings.path
+        common["object"] = HandleText(
+            shared_target_text(
+                instance.library, instance.library_unreadable, instance.name
+            )
+        )
     return label_settings_as_written(cls(**common), verbose=verbose)
 
 

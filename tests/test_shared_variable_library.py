@@ -185,7 +185,7 @@ def test_lvnet_names_the_library_and_lists_it_under_uses() -> None:
     text = render_lvnet(build_netlist_from_graph(graph, vi), verbose=True)
     assert "    library 'SV Sample.lvlib' with (missing=True)\n" in text
     for uid in ("1033", "1112", "977"):
-        assert f"shared-variable#{uid} : 'SV Sample.lvlib'::'Value'" in text
+        assert f"shared-variable#{uid} with (object='SV Sample.lvlib'::'Value'" in text
     assert "out 'timestamp' : TimeStamp" in text
 
 
@@ -321,8 +321,8 @@ def test_network_fixture_lvnet_json_and_index_carry_the_path() -> None:
     text = render_lvnet(module, display_name="SV Sample.vi", verbose=True)
     escaped = NETWORK_PATH.replace("\\", "\\\\")
     expected = (
-        "shared-variable#1033 : 'SV Sample.lvlib'::'Value' "
-        f'with (path="{escaped}", label='
+        "shared-variable#1033 with (object='SV Sample.lvlib'::'Value', "
+        f'path="{escaped}", label='
     )
     assert expected in text
     body = netlist_to_dict(module)["body"]
@@ -407,7 +407,7 @@ def test_an_unreadable_record_reads_back_strictly_from_lvnet(
     module = build_netlist_from_graph(graph, vi)
     text = render_lvnet(module, display_name="SV Sample.vi", verbose=True)
     assert (
-        "shared-variable#1033 : ?(reason="
+        "shared-variable#1033 with (object=?(reason="
         '"HpVL record at offset 12: unknown layout flag 0x07")::\'Value\''
     ) in text
     _assert_strict_round_trip(text, module)
@@ -476,7 +476,7 @@ def test_an_hpvr_record_reads_back_strictly_and_runs(
     graph, vi = _load(SV_NETWORK_SAMPLE)
     module = build_netlist_from_graph(graph, vi)
     text = render_lvnet(module, display_name="SV Sample.vi", verbose=True)
-    assert "with (path=" in text
+    assert ", path=" in text
     _assert_strict_round_trip(text, module)
 
     for sv_sample, shared in _generated_package(tmp_path, monkeypatch, graph, vi):
