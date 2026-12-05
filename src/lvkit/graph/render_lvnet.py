@@ -213,6 +213,9 @@ class _LvnetHandles:
     # The labels more than one front-panel terminal has, in either direction: the
     # ones whose rows and references carry ``#<uid>`` (spec §9).
     shared_names: frozenset[str] = frozenset()
+    # The front-panel uid of every control and indicator, by its block diagram
+    # terminal's uid: the ``#<uid>`` of a reference to a control (spec §9).
+    front_panel_uids: dict[str, str] = field(default_factory=dict)
     # Whether this is verbose text: a constant then shows its settings and its own
     # line.
     show_ids: bool = False
@@ -223,6 +226,11 @@ class _LvnetHandles:
     # output terminals whose token carries ``@k``. A node not in it has no
     # Terminal lines, and a reference to it names the terminal by its name.
     output_indices: dict[str, frozenset[int]] = field(default_factory=dict)
+
+    def control_text(self, name: str, uid: str | None) -> str:
+        """``front-panel::'<label>'`` for the control whose block diagram terminal
+        is ``uid``, with its front-panel ``#<uid>`` when the label is shared."""
+        return _control_reference(name, uid, self)
 
 
 def _instance_handle(instance: NetlistInstance) -> str:
@@ -317,6 +325,11 @@ def _assign_lvnet_handles(module: NetlistModule) -> _LvnetHandles:
             for identity, named in collect_named_types(module, verbose=True).items()
         },
         shared_names=_shared_labels(module),
+        front_panel_uids={
+            t.terminal_uid: t.front_panel_uid
+            for t in module.connector_pane.terminals
+            if t.terminal_uid is not None and t.front_panel_uid is not None
+        },
     )
 
 
@@ -327,8 +340,11 @@ def _shared_labels(module: NetlistModule) -> frozenset[str]:
 
 
 def _control_reference(name: str, uid: str | None, handles: _LvnetHandles) -> str:
-    """``front-panel::'<label>'``, with ``#<uid>`` when the label is shared."""
-    return control_reference_text(name, uid if name in handles.shared_names else None)
+    """``front-panel::'<label>'``, with the control's front-panel ``#<uid>`` when
+    the label is shared; ``uid`` is the control's block diagram terminal."""
+    if name not in handles.shared_names or uid is None:
+        return control_reference_text(name, None)
+    return control_reference_text(name, handles.front_panel_uids.get(uid, uid))
 
 
 def lvnet_source_text(handles: _LvnetHandles) -> SourceText:
@@ -414,7 +430,7 @@ def _source_text(
 
 
 def _lvnet_component(
-    instance: NetlistInstance, shared_names: frozenset[str]
+    instance: NetlistInstance, handles: _LvnetHandles
 ) -> str | None:
     """The ``<what>`` half of a declaration line (§7) -- the faithful identity
     spelled ONLY at the declaration, never repeated on a net reference. Per §7's
@@ -439,7 +455,7 @@ def _lvnet_component(
         NetlistInstanceKind.VI_SERVER_REFERENCE,
     ):
         assert instance.reference is not None
-        return control_target_text(instance.reference, shared_names)
+        return control_target_text(instance.reference, handles.control_text)
     if instance.kind == NetlistInstanceKind.GLOBAL_VARIABLE:
         assert instance.global_vi is not None
         return global_target_text(instance.global_vi, instance.name)
@@ -471,7 +487,7 @@ def _render_lvnet_instance(
     """
     header_kw = _LVNET_INSTANCE_KEYWORDS[instance.kind]
     handle = handles.by_uid[instance.uid]
-    component = _lvnet_component(instance, handles.shared_names)
+    component = _lvnet_component(instance, handles)
     header = (
         f"{indent}{handle}"
         if has_kind_handle(instance.kind)
@@ -481,7 +497,7 @@ def _render_lvnet_instance(
         header += f"{_LVNET_TYPE_SEP}{component}"
     header += lvnet_settings_group(
         node_header_settings(
-            instance, verbose=verbose, shared_names=handles.shared_names
+            instance, verbose=verbose, control_text=handles.control_text
         )
     )
     if instance.kind in _SINGLE_LINE_KINDS:
@@ -762,8 +778,7 @@ def _render_lvnet_event_scope(
     structure = structure_handle_text(scope.uid, handles.names)
     rows = registration_rows_of(scope.terminals)
 
-    def control_text(name: str, uid: str | None) -> str:
-        return _control_reference(name, uid, handles)
+    control_text = handles.control_text
 
     for pos, frame in enumerate(scope.frames):
         header = events_header(

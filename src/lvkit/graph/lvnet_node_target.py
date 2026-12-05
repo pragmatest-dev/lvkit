@@ -9,6 +9,7 @@ A control is ``front-panel::'<label>'[#<uid>]`` (``lvnet_handles``).
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from ..string_literal import quote_name
@@ -22,15 +23,22 @@ from .lvnet_quoted import LvnetParseError, scan_quoted_literal, unescape_lvnet_s
 from .lvnet_value_write import undecoded_text
 from .netlist_models import ControlRef, ReferenceTarget, ReferenceTargetKind
 
+ControlText = Callable[[str, str | None], str]
+
+
+def label_only_control_text(name: str, uid: str | None) -> str:
+    """``front-panel::'<label>'`` with no ``#<uid>``."""
+    return control_reference_text(name, None)
+
+
 _UNKNOWN = "?"
 _REASON_OPEN = f"{_UNKNOWN}(reason="
 
 
-def control_target_text(
-    target: ReferenceTarget, shared_names: frozenset[str]
-) -> str:
+def control_target_text(target: ReferenceTarget, control_text: ControlText) -> str:
     """``this-vi``, ``this-application``, ``?`` or ``front-panel::'<label>'``, with
-    ``#<uid>`` after the label when another control or indicator has it too."""
+    ``#<uid>`` after the label when another control or indicator has it too
+    (``control_text`` spells the control)."""
     word = _LVNET_REFERENCE_TARGET_WORDS.get(target.kind)
     if word is not None:
         return word
@@ -39,8 +47,7 @@ def control_target_text(
         return quote_name(target.vi)
     control = target.control
     assert control is not None
-    uid = control.terminal_uid if control.name in shared_names else None
-    return control_reference_text(control.name, uid)
+    return control_text(control.name, control.terminal_uid)
 
 
 def read_control_target(text: str, where: str) -> ReferenceTarget:

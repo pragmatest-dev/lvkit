@@ -84,6 +84,7 @@ def _pane(
         enable_state=enable_state,
         mechanical_action=mechanical_action,
         terminal_uid=uid,
+        front_panel_uid=None if uid is None else f"9{uid}",
     )
 
 
@@ -249,18 +250,18 @@ def test_a_shared_label_names_its_terminal_in_both_modes() -> None:
     )
     terse, verbose = _views(module)
     assert _front_panel_lines(terse) == [
-        "in 'Rate'#5020@1 : I32",
-        "out 'Rate'#5030@2 : I32",
+        "in 'Rate'#95020@1 : I32",
+        "out 'Rate'#95030@2 : I32",
         "in 'Other'@3 : I32",
     ]
     assert _front_panel_lines(verbose) == [
-        "in 'Rate'#5020@1 : I32 with (block-diagram-uid=#5020)",
-        "out 'Rate'#5030@2 : I32 with (block-diagram-uid=#5030)",
-        "in 'Other'@3 : I32 with (block-diagram-uid=#5040)",
+        "in 'Rate'#95020@1 : I32 with (terminal=#5020)",
+        "out 'Rate'#95030@2 : I32 with (terminal=#5030)",
+        "in 'Other'#95040@3 : I32 with (terminal=#5040)",
     ]
-    assert "in 'x' : I32 = front-panel::'Rate'#5020" in terse
+    assert "in 'x' : I32 = front-panel::'Rate'#95020" in terse
     assert _diagram(terse).splitlines()[-1] == (
-        "    front-panel::'Rate'#5030 = 'Increment'#73::'x+1'"
+        "    front-panel::'Rate'#95030 = 'Increment'#73::'x+1'"
     )
 
 
@@ -272,7 +273,7 @@ def test_a_reference_to_a_shared_label_without_its_uid_is_an_error() -> None:
         ],
         source=ControlRef("Rate", "5020"),
     )
-    text = render_lvnet(module, display_name="T.vi").replace("#5020", "")
+    text = render_lvnet(module, display_name="T.vi").replace("#95020", "")
     with pytest.raises(LvnetReconstructError, match="without a #<uid>"):
         reconstruct_module(parse_lvnet(text))
 
@@ -493,7 +494,7 @@ def test_a_start_state_the_file_does_not_record_is_a_question_mark(
     )
     line = read_front_panel_line(f"in 'Go'@0 : Boolean {text}", "x")
     assert front_panel_settings(pane, verbose=True) == line.settings
-    fields = pane_fields(line.settings, None)
+    fields = pane_fields(line.settings, None, None)
     assert (
         fields.starts_hidden,
         fields.enable_state,

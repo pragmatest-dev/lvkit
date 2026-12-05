@@ -118,9 +118,9 @@ def test_a_source_on_an_interface_line_is_refused() -> None:
         _read([_ENTRY, "      in 'x'@0 : I32 = y"])
 
 
-def test_a_setting_on_an_interface_line_reads_back() -> None:
-    parsed = _read([_ENTRY, "      in 'x'@0 : I32 with (visible=False)"])
-    assert parsed.interface[0].starts_hidden is True
+def test_an_interface_line_has_no_settings() -> None:
+    with pytest.raises(LvnetParseError, match="no uid and no settings"):
+        _read([_ENTRY, "      in 'x'@0 : I32 with (visible=False)"])
 
 
 def test_a_default_is_written_when_it_is_not_the_types_own_and_reads_back() -> None:

@@ -119,8 +119,8 @@ def _shown_type(views: Views, text: str, described: str | None = None) -> None:
     assert f"  result: {described or text}" in views.describe.splitlines()
     assert f"    out 'result'@0 : {text} ? ; default ?" in views.terse.splitlines()
     assert (
-        f"    out 'result'@0 : {text} ? with (class=String, front-panel-uid=#30, "
-        "block-diagram-uid=#5030) ; default ?"
+        f"    out 'result'#30@0 : {text} ? with (class=String, "
+        "terminal=#5030) ; default ?"
     ) in views.lvnet.splitlines()
     assert views.json["outputs"][0]["type"] == (described or text)
 

@@ -376,7 +376,6 @@ def _dependency_terminal_to_dict(t: ConnectorPaneTerminal) -> dict[str, Any]:
     counterpart of its ``uses:`` connector-pane line (``interface_line_text``):
     name, type and direction. ``verbose``-only caller (``_dependency_to_dict``)."""
     d: dict[str, Any] = {"name": t.name, "type": t.type, "direction": t.direction}
-    d.update(_pane_identity_to_dict(t))
     if t.lv_type is not None:
         d["lv_type"] = _lv_type_to_dict(t.lv_type)
     return d

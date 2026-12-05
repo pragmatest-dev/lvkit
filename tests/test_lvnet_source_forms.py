@@ -44,8 +44,8 @@ def test_an_unnamed_control_is_read_under_the_name_of_its_row(tmp_path: Path) ->
     )
     views = load(tmp_path, xml)
     row = (
-        "    in 'input' : I32 with (visible=?, disabled=?, front-panel-uid=#99, "
-        "block-diagram-uid=#5010) ; default ?\n"
+        "    in 'input'#99 : I32 with (visible=?, disabled=?, "
+        "terminal=#5010) ; default ?\n"
     )
     assert row in views.lvnet
     assert "      in 'x' : I32 = front-panel::'input'" in views.lvnet
@@ -81,10 +81,10 @@ def test_a_wire_from_a_control_with_a_shared_label_names_its_terminal(
     assert views.diagram == (
         "    function 'Increment'#10 with (primitive-id=1057):\n"
         "      out 'x+1' : I32\n"
-        "      in 'x' : I32 = front-panel::'x'#5020\n"
+        "      in 'x' : I32 = front-panel::'x'#20\n"
         "    function 'Increment'#20 with (primitive-id=1057):\n"
         "      out 'x+1' : I32\n"
-        "      in 'x' : I32 = front-panel::'x'#5030"
+        "      in 'x' : I32 = front-panel::'x'#30"
     )
     _round_trips(views)
     rebuilt = reconstruct_module(parse_lvnet(views.lvnet))
@@ -96,11 +96,11 @@ def test_terse_text_says_which_control_a_wire_reads(tmp_path: Path) -> None:
     views = _two_controls_with_one_label(tmp_path)
     rebuilt = reconstruct_module(parse_lvnet(views.terse))
     reads = [i.inputs[0].net.terminal_uid for i in rebuilt.body]  # type: ignore[union-attr]
-    assert reads == ["5020", "5030"]
+    assert reads == ["20", "30"]
 
 
 def test_a_shared_label_read_without_its_terminal_is_an_error(tmp_path: Path) -> None:
     views = _two_controls_with_one_label(tmp_path)
-    text = views.lvnet.replace("front-panel::'x'#5020", "front-panel::'x'")
+    text = views.lvnet.replace("front-panel::'x'#20", "front-panel::'x'")
     with pytest.raises(LvnetReconstructError, match="without a #<uid>"):
         reconstruct_module(parse_lvnet(text))

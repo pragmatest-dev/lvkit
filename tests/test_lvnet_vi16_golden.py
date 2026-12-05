@@ -34,10 +34,10 @@ _VERBOSE_HEAD = [
     f"  {_DESCRIPTION}",
     "  front-panel:",
     "    pattern 4820",
-    "    in 'Array'@2 : Array{Boolean} required with (class=Array, element-class=Boolean, "  # noqa: E501
-    "front-panel-uid=#12, block-diagram-uid=#66)",
-    "    out 'Empty Array?'@7 : Boolean with (class=Boolean, front-panel-uid=#8, "
-    "block-diagram-uid=#56)",
+    "    in 'Array'#12@2 : Array{Boolean} required with (class=Array, element-class=Boolean, "  # noqa: E501
+    "terminal=#66)",
+    "    out 'Empty Array?'#8@7 : Boolean with (class=Boolean, "
+    "terminal=#56)",
 ]
 _TERSE_HEAD = [
     f"vi '{_NAME}':",

@@ -575,8 +575,9 @@ class FrontPanelSettings:
     (``class_``, or ``stored_class`` when lvkit's table has none for the stored
     front-panel class) and its array element's, the ``caption`` and whether it is
     shown, whether the control starts ``visible``, its starting ``disabled`` value, a
-    Boolean's ``mechanical_action`` and the control's two uids; ``None`` is a value
-    the file does not record, written ``?`` where a setting has a default of its own."""
+    Boolean's ``mechanical_action`` and the control's block diagram ``terminal`` uid;
+    ``None`` is a value the file does not record, written ``?`` where a setting has
+    a default of its own."""
 
     class_: TypeText | None = None
     element_class: TypeText | None = None
@@ -587,8 +588,7 @@ class FrontPanelSettings:
     visible: bool | None = True
     disabled: DisabledState | None = DisabledState.ENABLED
     mechanical_action: MechanicalAction | None = MechanicalAction.SWITCH_WHEN_PRESSED
-    front_panel_uid: UidText | None = None
-    block_diagram_uid: UidText | None = None
+    terminal: UidText | None = None
 
 
 @dataclass(frozen=True)

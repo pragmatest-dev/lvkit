@@ -2,9 +2,10 @@
 <type> [<requirement>] [with (<settings>)] [; default <value>]``.
 
 ``@<k>`` is the connector-pane slot and is written exactly when the control is on
-the pane; ``#<uid>`` (the terminal's block-diagram uid) only when another control
-or indicator has the label (verbose text also writes it as the setting
-``block-diagram-uid``). ``<requirement>`` is ``required``, ``optional`` or ``?``
+the pane; ``#<uid>`` is the control's front-panel uid, written in verbose text on
+every line and in terse text only when another control or indicator has the label
+(verbose text also writes the control's block-diagram terminal as the setting
+``terminal=#<uid>``). ``<requirement>`` is ``required``, ``optional`` or ``?``
 (recommended, LabVIEW's default, is not written), and only on a control on the
 connector pane. The settings are
 ``FrontPanelSettings``. The writer and the reader are here side by side so the words
@@ -89,7 +90,7 @@ def front_panel_settings(
     pane: ConnectorPaneTerminal, *, verbose: bool
 ) -> FrontPanelSettings:
     """The settings a pane terminal's line writes in one mode: verbose adds the
-    stored classes and the two uids and writes every class; terse writes a class
+    stored classes and the terminal uid and writes every class; terse writes a class
     only when it is not the usual class of its type (§3)."""
     caption = pane.caption
     return FrontPanelSettings(
@@ -116,8 +117,7 @@ def front_panel_settings(
             if pane.mechanical_action is None
             else _MECHANICAL_ACTIONS[pane.mechanical_action]
         ),
-        front_panel_uid=_uid(pane.front_panel_uid, verbose=verbose),
-        block_diagram_uid=_uid(pane.terminal_uid, verbose=verbose),
+        terminal=_uid(pane.terminal_uid, verbose=verbose),
     )
 
 
@@ -184,9 +184,14 @@ def front_panel_line_text(
 
 
 def dependency_line_text(pane: ConnectorPaneTerminal) -> str:
-    """A ``uses:`` entry's connector-pane line (§7a): the front-panel terminal
-    line of verbose text, without ``#<uid>`` (the uids are settings)."""
-    return front_panel_line_text(pane, None, verbose=True)
+    """A ``uses:`` entry's connector-pane line (§7a): what a caller sees of the
+    callee's pane, which is the terminal's name, slot, type, requirement and
+    default; the control's own settings and uids belong to the callee's file."""
+    text = interface_line_text(pane)
+    default = pane_default_clause(pane)
+    if default is not None:
+        text += f"{_DEFAULT_CLAUSE}{default}"
+    return text
 
 
 @dataclass(frozen=True)
@@ -283,12 +288,12 @@ def read_front_panel_line(content: str, where: str) -> FrontPanelLine:
 
 def read_interface_line(content: str, where: str) -> FrontPanelLine:
     """The ``uses:`` entry connector-pane line ``content`` says: a front-panel
-    terminal line with no ``#<uid>`` (§7a)."""
+    terminal line with no ``#<uid>`` and no settings (§7a)."""
     line = read_front_panel_line(content, where)
-    if line.uid is not None:
+    if line.uid is not None or line.settings != FrontPanelSettings():
         raise LvnetParseError(
-            f"{where}: a 'uses:' connector-pane line names its uids by "
-            f"settings, not '#<uid>': {content!r}"
+            f"{where}: a 'uses:' connector-pane line has no uid and no "
+            f"settings: {content!r}"
         )
     return line
 
@@ -315,22 +320,14 @@ def _plain(value: str | None) -> str | None:
     return None if value is None else str(value)
 
 
-def effective_uid(line: FrontPanelLine, where: str) -> str | None:
-    """The block diagram uid a line names: its ``#<uid>`` or its
-    ``block-diagram-uid`` setting; when it has both they agree."""
-    uid = line.settings.block_diagram_uid
-    if line.uid is not None and uid is not None and line.uid != uid:
-        raise LvnetParseError(
-            f"{where}: '#{line.uid}' and block-diagram-uid=#{uid} name "
-            f"different terminals"
-        )
-    return line.uid if line.uid is not None else _plain(uid)
-
-
-def pane_fields(settings: FrontPanelSettings, uid: str | None) -> PaneFields:
+def pane_fields(
+    settings: FrontPanelSettings,
+    front_panel_uid: str | None,
+    terminal_uid: str | None,
+) -> PaneFields:
     """The fields of a ``ConnectorPaneTerminal`` a line's settings say, in the form
-    the model holds them; ``uid`` is the line's block diagram uid
-    (``effective_uid``)."""
+    the model holds them; ``front_panel_uid`` is the line's ``#<uid>`` and
+    ``terminal_uid`` the block diagram uid it identifies the control by."""
     return PaneFields(
         caption=settings.caption,
         caption_visible=(
@@ -349,6 +346,6 @@ def pane_fields(settings: FrontPanelSettings, uid: str | None) -> PaneFields:
         stored_class=_plain(settings.stored_class),
         element_control_class=_plain(settings.element_class),
         element_stored_class=_plain(settings.element_stored_class),
-        front_panel_uid=_plain(settings.front_panel_uid),
-        terminal_uid=uid,
+        front_panel_uid=front_panel_uid,
+        terminal_uid=terminal_uid,
     )

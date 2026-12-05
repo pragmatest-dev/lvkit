@@ -183,18 +183,18 @@ def test_two_indicators_with_one_label_keep_their_own_sources(tmp_path: Path) ->
     views = _shared(tmp_path, indicators=True)
     assert views.lvnet.split("  front-panel:\n")[1].splitlines()[:3] == [
         "    pattern 4800",
-        "    out 'x'#5020@0 : I32 ? with (class=Digital, front-panel-uid=#20, "
-        "block-diagram-uid=#5020) ; default ?",
-        "    out 'x'#5030@1 : I32 ? with (class=Digital, front-panel-uid=#30, "
-        "block-diagram-uid=#5030) ; default ?",
+        "    out 'x'#20@0 : I32 ? with (class=Digital, "
+        "terminal=#5020) ; default ?",
+        "    out 'x'#30@1 : I32 ? with (class=Digital, "
+        "terminal=#5030) ; default ?",
     ]
     assert views.diagram == (
         "    case-structure#600:\n"
         "      in selector : Boolean unwired\n"
         "      case False:\n"
         "      case True:\n"
-        "        front-panel::'x'#5020 with (constant=#1040) = 2\n"
-        "    front-panel::'x'#5030 with (constant=#709) = 1"
+        "        front-panel::'x'#20 with (constant=#1040) = 2\n"
+        "    front-panel::'x'#30 with (constant=#709) = 1"
     )
     module = build_netlist_from_graph(views.graph, views.vi)
     rebuilt = reconstruct_module(parse_lvnet(views.lvnet))
@@ -220,7 +220,7 @@ def test_two_controls_with_one_label_say_which_is_read(tmp_path: Path) -> None:
         "      in selector : Boolean unwired\n"
         "      case False:\n"
         "      case True:\n"
-        "        terminal#5020 : front-panel::'x'#5020"
+        "        terminal#5020 : front-panel::'x'#20"
     )
     _round_trips(views)
     assert [(i["name"], i.get("scope")) for i in views.json["inputs"]] == [
@@ -234,11 +234,11 @@ def test_terse_text_says_which_of_two_same_label_terminals(
     tmp_path: Path, indicators: bool
 ) -> None:
     views = _shared(tmp_path, indicators=indicators)
-    assert "'x'#5020" in views.terse
-    assert "'x'#5030" in views.terse
+    assert "'x'#20" in views.terse
+    assert "'x'#30" in views.terse
     rebuilt = reconstruct_module(parse_lvnet(views.terse))
     boundary = rebuilt.outputs if indicators else rebuilt.inputs
-    assert [b.terminal_uid for b in boundary] == ["5020", "5030"]
+    assert [b.terminal_uid for b in boundary] == ["20", "30"]
 
 
 def test_an_unshared_label_has_its_identity_only_in_verbose_text(
@@ -247,11 +247,11 @@ def test_an_unshared_label_has_its_identity_only_in_verbose_text(
     views = _views(tmp_path, cases.placement_xml("case"))
     assert "#50" not in views.terse.replace("terminal#5010", "")
     assert (
-        "out 'Rate'@0 : I32 ? "
-        "with (class=Digital, front-panel-uid=#20, block-diagram-uid=#5020) ; default ?"
+        "out 'Rate'#20@0 : I32 ? "
+        "with (class=Digital, terminal=#5020) ; default ?"
     ) in views.lvnet
-    assert "in 'Gain' : I32 with (class=Digital, front-panel-uid=" in views.lvnet
-    assert "block-diagram-uid=#5010) ; default ?" in views.lvnet
+    assert "in 'Gain'#10 : I32 with (class=Digital, terminal=#5010" in views.lvnet
+    assert "terminal=#5010) ; default ?" in views.lvnet
 
 
 def test_a_name_that_ends_like_an_identity_is_quoted(tmp_path: Path) -> None:

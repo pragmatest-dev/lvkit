@@ -66,8 +66,8 @@ def test_a_control_with_no_default_takes_it_from_the_default_data(
     assert {**from_fill.json, "vi": ""} == {**from_default_data.json, "vi": ""}
     assert from_fill.json["connector_pane"]["terminals"][0]["default"] == "[]"
     assert (
-        "    in 'indices'@0 : Array{I32} ? with (class=Array, front-panel-uid=#30, "
-        "block-diagram-uid=#5030)"
+        "    in 'indices'#30@0 : Array{I32} ? with (class=Array, "
+        "terminal=#5030)"
     ) in from_fill.lvnet.splitlines()
     assert "    in 'indices'@0 : Array{I32} ?" in from_fill.terse.splitlines()
 

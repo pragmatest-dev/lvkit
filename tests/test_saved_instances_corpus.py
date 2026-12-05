@@ -247,9 +247,9 @@ def test_express_vi_instances_load_with_their_own_pane() -> None:
     )
     assert lines[entry + 1 : entry + 3] == [
         "      in 'Array'@2 : Array{DBL} with (class=Array, element-class=Digital, "
-        "front-panel-uid=#54, block-diagram-uid=#79)",
+        "terminal=#79)",
         "      out 'Dynamic Data Type'@4 : DynamicData with (element-class=Cluster, "
-        "stored-class='stdGraph', front-panel-uid=#30, block-diagram-uid=#77) "
+        "stored-class='stdGraph', terminal=#77) "
         "; default ?",
     ]
     assert "Instance:" not in text

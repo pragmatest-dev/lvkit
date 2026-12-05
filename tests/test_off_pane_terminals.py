@@ -154,8 +154,9 @@ def test_slot_zero_keeps_its_wiring_rule() -> None:
     assert by_name["error out"].wiring_rule == ParsedWiringRule.RECOMMENDED
     module = build_netlist_from_graph(graph, key)
     text = render_lvnet(module, display_name=vi.name, verbose=True)
-    assert "out 'error out'@0 : Error with (class=Cluster, " in text
-    assert "block-diagram-uid=#136)" in text
+    assert "out 'error out'#" in text
+    assert "@0 : Error with (class=Cluster, " in text
+    assert "terminal=#136)" in text
 
 
 @pytest.mark.xfail(
@@ -386,6 +387,7 @@ def _duplicate_indicator_module(wired: tuple[bool, bool]) -> NetlistModule:
                     default=None,
                     lv_type=string,
                     terminal_uid=f"90{n}",
+                    front_panel_uid=f"80{n}",
                 )
                 for n, _ in enumerate(wired)
             ],
@@ -399,7 +401,7 @@ def test_duplicate_off_pane_labels_keep_their_drive_lines_distinct(
 ) -> None:
     module = _duplicate_indicator_module(wired)
     text = render_lvnet(module, display_name="Dup.vi", verbose=True)
-    assert text.count("front-panel::'Result'#90") == 2
+    assert text.count("front-panel::'Result'#80") == 2
     rebuilt = reconstruct_module(parse_lvnet(text))
     assert render_lvnet(rebuilt, display_name="Dup.vi", verbose=True) == text
     assert [o.source is not None for o in rebuilt.off_pane_outputs] == list(wired)
@@ -468,6 +470,7 @@ def _label_module(label: str, *, on_pane: bool) -> NetlistModule:
             default=None,
             lv_type=string,
             terminal_uid="81" if direction == "input" else "82",
+            front_panel_uid="71" if direction == "input" else "72",
         )
 
     source = ControlRef(name=label, terminal_uid="81")

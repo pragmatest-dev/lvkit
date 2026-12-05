@@ -15,7 +15,11 @@ from typing import Any
 
 from ..models import LVType
 from .lvnet_grammar import _LVNET_INSTANCE_KEYWORDS, LVNET_SETTINGS_BY_KEYWORD
-from .lvnet_node_target import control_target_text
+from .lvnet_node_target import (
+    ControlText,
+    control_target_text,
+    label_only_control_text,
+)
 from .lvnet_settings import label_settings_as_written
 from .netlist_models import (
     BorderNodeSettings,
@@ -54,12 +58,12 @@ def _name_text(name: str | None) -> NameText | None:
 
 
 def _control_text(
-    instance: NetlistInstance, shared_names: frozenset[str]
+    instance: NetlistInstance, control_text: ControlText
 ) -> HandleText | None:
     """The ``control=`` of a Property or Invoke Node: the control it is bound to."""
     if instance.reference is None:
         return None
-    return HandleText(control_target_text(instance.reference, shared_names))
+    return HandleText(control_target_text(instance.reference, control_text))
 
 
 # The input of a Property or Invoke Node that takes the reference (``reference``).
@@ -109,7 +113,7 @@ def node_header_settings(
     instance: NetlistInstance,
     *,
     verbose: bool,
-    shared_names: frozenset[str] = frozenset(),
+    control_text: ControlText = label_only_control_text,
 ) -> NodeLabelSettings:
     """The settings ``instance`` writes: its label and caption, and its kind's own
     (a subVI's polymorphic VI, a function's primitive id and Compound Arithmetic
@@ -135,7 +139,7 @@ def node_header_settings(
             common["mode"] = kind_settings.mode
     elif cls is PropertyNodeSettings or cls is InvokeNodeSettings:
         common["stored_class"] = stored_class_as_written(instance, verbose=verbose)
-        common["control"] = _control_text(instance, shared_names)
+        common["control"] = _control_text(instance, control_text)
         common["object_method_id"] = instance.object_method_id if verbose else None
         if cls is InvokeNodeSettings:
             common["method"] = _name_text(instance.method_name)

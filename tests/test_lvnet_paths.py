@@ -100,8 +100,8 @@ def test_a_path_control_default_is_written_by_its_type(
         # The empty path (what LabVIEW holds when it stores no value for a path)
         # is the type's empty value: no default is written. Not a Path is not.
         row = (
-            "    in 'p'@0 : Path ? "
-            "with (class=Path, front-panel-uid=#20, block-diagram-uid=#5020)\n"
+            "    in 'p'#20@0 : Path ? "
+            "with (class=Path, terminal=#5020)\n"
         )
         assert row in views.lvnet, name
     else:

@@ -107,7 +107,7 @@ def test_a_type_specialization_line_is_written_under_its_entry_and_read_back() -
     assert terse[1:] == ["    subvi 'Sub.vim' with (path=\"./Sub.vim\")"]
 
 
-def test_a_uses_line_carries_the_settings_of_a_front_panel_line() -> None:
+def test_a_uses_line_has_only_what_a_caller_sees_of_the_callee_pane() -> None:
     pane: ConnectorPaneTerminal = replace(
         _pane("x", "input", 0),
         caption="X",
@@ -124,16 +124,11 @@ def test_a_uses_line_carries_the_settings_of_a_front_panel_line() -> None:
     )
     lines: list[str] = []
     render_lvnet_uses([dep], lines, verbose=True)
-    assert lines[2] == (
-        "      in 'x'@0 : I32 "
-        'with (class=Digital, caption="X", '
-        "front-panel-uid=#12, block-diagram-uid=#14)"
-    )
+    assert lines[2] == "      in 'x'@0 : I32"
     (rebuilt,) = _read(lines[1:]).interface
     assert (
         rebuilt.caption,
-        rebuilt.caption_visible,
         rebuilt.control_class,
         rebuilt.front_panel_uid,
         rebuilt.terminal_uid,
-    ) == ("X", True, "Digital", "12", "14")
+    ) == (None, None, None, None)

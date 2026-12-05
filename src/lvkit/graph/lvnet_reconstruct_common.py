@@ -188,13 +188,15 @@ def control_reference(
 def control_uid(
     name: str, uid: str | None, registry: dict[str, HandleTarget]
 ) -> str | None:
-    """The uid of the control a reference names: the one the reference writes (a
-    shared label), else the uid of the only ``front-panel:`` row with that label,
-    when verbose text writes it there."""
-    if uid is not None:
-        return uid
-    target = registry.get(control_reference_text(name, None))
-    return (target.uid or None) if target is not None else None
+    """The block diagram uid of the control a reference names: the ``terminal``
+    of the ``front-panel:`` row the reference's label (and front-panel uid, when it
+    writes one) names, when verbose text writes it there. Terse text writes no
+    ``terminal``: a reference that names its control by ``#<uid>`` then keeps that
+    uid, which the writer reads back as the front-panel uid."""
+    target = registry.get(control_reference_text(name, uid))
+    if target is None:
+        return None
+    return target.uid or uid
 
 
 def node_terminal(node_uid: str, token: str) -> NodeTerminal:
@@ -449,16 +451,16 @@ def check_shared_references(
     sources = [s for item in parsed.body for s in _item_sources(item)]
     sources.extend(d.source for d in parsed.output_drives)
     for text in sources:
-        ref = source_reference(text, registry)
-        if (
-            isinstance(ref, ControlRef)
-            and ref.terminal_uid is None
-            and ref.name in shared
-        ):
+        if not isinstance(source_reference(text, registry), ControlRef):
+            continue
+        found = read_control_reference(text)
+        assert found is not None
+        name = found[0].name
+        if found[0].uid is None and name in shared:
             raise LvnetReconstructError(
-                f"{ref.name!r} labels several controls and indicators and a wire "
+                f"{name!r} labels several controls and indicators and a wire "
                 f"reads it without a #<uid>: write "
-                f"{control_reference_text(ref.name, '<uid>')}"
+                f"{control_reference_text(name, '<uid>')}"
             )
 
 

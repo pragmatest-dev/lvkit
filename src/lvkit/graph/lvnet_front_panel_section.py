@@ -14,7 +14,6 @@ from dataclasses import dataclass, replace
 from .interface_order import WiringRequirement
 from .lvnet_cursor import Cursor, indent_len
 from .lvnet_front_panel_line import (
-    effective_uid,
     front_panel_line_text,
     read_front_panel_line,
 )
@@ -55,7 +54,8 @@ _DESCRIPTION_PREFIX = f"{DESCRIPTION_WORD} "
 @dataclass(frozen=True)
 class ParsedBoundaryTerminal:
     """One parsed ``in ``/``out`` front-panel line (§3, §5): the label, the
-    terminal's block diagram uid (its ``#<uid>`` or ``block-diagram-uid``), the
+    terminal's front-panel uid (its ``#<uid>``) and block diagram uid (its
+    ``terminal`` setting), the
     ``@<k>`` connector-pane slot (``None`` for a control that is not on the pane,
     which is how ``reconstruct_module`` tells an on-pane row from an off-pane one),
     the type, the requirement, the settings, the text after ``; default`` and the
@@ -69,6 +69,7 @@ class ParsedBoundaryTerminal:
     settings: FrontPanelSettings
     index: int | None = None
     uid: str | None = None
+    terminal_uid: str | None = None
     description: str = ""
 
 
@@ -99,7 +100,8 @@ def front_panel_section_lines(
 ) -> list[str]:
     """The ``front-panel:`` section of ``module`` with its header, or no lines
     when it has nothing to write. ``shared`` holds the labels more than one control
-    has: only those lines carry ``#<uid>``."""
+    has: terse text writes ``#<uid>`` on those lines only, verbose text on every
+    line."""
     indent = " " * _CONTENT_INDENT
     nested = " " * _NESTED_INDENT
     pane = module.connector_pane
@@ -107,7 +109,7 @@ def front_panel_section_lines(
     if verbose and pane.pattern_id is not None:
         lines.append(f"{indent}{_PATTERN_PREFIX}{pane.pattern_id}")
     for terminal in pane.terminals:
-        uid = terminal.terminal_uid if terminal.name in shared else None
+        uid = terminal.front_panel_uid if verbose or terminal.name in shared else None
         lines.append(f"{indent}{front_panel_line_text(terminal, uid, verbose=verbose)}")
         if verbose and terminal.description:
             lines.append(
@@ -128,6 +130,10 @@ def _description_text(content: str, where: str) -> str:
     return unescape_lvnet_string(text)
 
 
+def _text_or_none(value: str | None) -> str | None:
+    return None if value is None else str(value)
+
+
 def _read_terminal(content: str, line_no: int) -> ParsedBoundaryTerminal:
     where = f"line {line_no}"
     row = read_front_panel_line(content, where)
@@ -141,7 +147,8 @@ def _read_terminal(content: str, line_no: int) -> ParsedBoundaryTerminal:
         default=row.default,
         settings=row.settings,
         index=row.index,
-        uid=effective_uid(row, where),
+        uid=row.uid,
+        terminal_uid=_text_or_none(row.settings.terminal),
     )
 
 

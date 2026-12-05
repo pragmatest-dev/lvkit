@@ -2550,9 +2550,25 @@ def _dependency_interface(
         return []
     inputs = graph.pane_terminals(dep_key, TerminalDirection.INPUT)
     outputs = graph.pane_terminals(dep_key, TerminalDirection.OUTPUT)
-    return [_pane_terminal(t, "input") for t in inputs] + [
-        _pane_terminal(t, "output") for t in outputs
+    return [_interface_terminal(_pane_terminal(t, "input")) for t in inputs] + [
+        _interface_terminal(_pane_terminal(t, "output")) for t in outputs
     ]
+
+
+def _interface_terminal(pane: ConnectorPaneTerminal) -> ConnectorPaneTerminal:
+    """What a caller sees of a callee's connector-pane terminal (spec §7a): its
+    name, slot, type, requirement and default; the control's caption, class,
+    starting state, uids and description are the callee's own and stay in its
+    file."""
+    return ConnectorPaneTerminal(
+        name=pane.name,
+        type=pane.type,
+        direction=pane.direction,
+        index=pane.index,
+        wiring_requirement=pane.wiring_requirement,
+        default=pane.default,
+        lv_type=pane.lv_type,
+    )
 
 
 def _dependency_kind_for(

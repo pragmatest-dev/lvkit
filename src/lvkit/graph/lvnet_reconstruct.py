@@ -83,7 +83,7 @@ from ..parser.node_types import get_display_name
 from .interface_order import WiringRequirement
 from .lvnet_drives import terminal_type
 from .lvnet_event_write import registration_rows_of
-from .lvnet_front_panel_line import PaneFields, effective_uid, pane_fields
+from .lvnet_front_panel_line import PaneFields, pane_fields
 from .lvnet_front_panel_section import ParsedBoundaryTerminal
 from .lvnet_grammar import (
     _LVNET_INSTANCE_KEYWORDS,
@@ -446,9 +446,9 @@ def _reconstruct_instance(
         NetlistInstanceKind.VI_SERVER_REFERENCE,
     ):
         reference = read_control_target(component, where)
-        if (
+        if reference.control is not None and (
             kind_enum is NetlistInstanceKind.VI_SERVER_REFERENCE
-            and reference.control is not None
+            or reference.control.terminal_uid is not None
         ):
             reference = replace(
                 reference,
@@ -931,7 +931,7 @@ def _reconstruct_dependency(
             index=t.index,
             requirement=t.requirement,
             default_text=t.default,
-            fields=pane_fields(t.settings, effective_uid(t, "a 'uses:' line")),
+            fields=pane_fields(t.settings, None, None),
             types=types,
         )
         for t in d.interface
@@ -961,10 +961,25 @@ def _pane_terminal_of_row(
         index=t.index,
         requirement=t.requirement,
         default_text=t.default,
-        fields=pane_fields(t.settings, t.uid),
+        fields=pane_fields(t.settings, t.uid, t.terminal_uid),
         types=types,
         description=t.description,
     )
+
+
+def _identified(
+    rows: tuple[ParsedBoundaryTerminal, ...] | list[ParsedBoundaryTerminal],
+) -> list[ParsedBoundaryTerminal]:
+    """The rows with a block diagram uid for every control that shares its label:
+    terse text writes no ``terminal`` setting, and a row that shares its label is
+    told apart by its front-panel ``#<uid>``, which then stands for it."""
+    counts = Counter(r.name for r in rows)
+    return [
+        replace(r, terminal_uid=r.uid)
+        if r.terminal_uid is None and r.uid is not None and counts[r.name] > 1
+        else r
+        for r in rows
+    ]
 
 
 def reconstruct_module(parsed: ParsedLvnet) -> NetlistModule:
@@ -984,11 +999,12 @@ def reconstruct_module(parsed: ParsedLvnet) -> NetlistModule:
     )
     _index_handles(parsed.body, registry, types)
 
-    label_counts = Counter(t.name for t in parsed.boundary)
-    for terminal in parsed.boundary:
+    boundary = _identified(parsed.boundary)
+    label_counts = Counter(t.name for t in boundary)
+    for terminal in boundary:
         target = HandleTarget(
             name=terminal.name,
-            uid=terminal.uid or "",
+            uid=terminal.terminal_uid or "",
             is_constant=False,
             is_boundary=True,
         )
@@ -1003,7 +1019,7 @@ def reconstruct_module(parsed: ParsedLvnet) -> NetlistModule:
                 indicator_type_key(terminal.name),
                 HandleTarget(
                     name=terminal.name,
-                    uid=terminal.uid or "",
+                    uid=terminal.terminal_uid or "",
                     is_constant=False,
                     lv_type=types.read(terminal.type),
                 ),
@@ -1016,7 +1032,7 @@ def reconstruct_module(parsed: ParsedLvnet) -> NetlistModule:
     # A boundary line with NO ``@<index>`` is an OFF-PANE front-panel
     # control/indicator: a ``connector_pane.terminals`` entry only (an off-pane
     # indicator something drives also has an indicator drive line).
-    panes = [(t, _pane_terminal_of_row(t, types)) for t in parsed.boundary]
+    panes = [(t, _pane_terminal_of_row(t, types)) for t in boundary]
 
     def rows_of(
         direction: str, *, on_pane: bool

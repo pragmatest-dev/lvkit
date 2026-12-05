@@ -173,7 +173,7 @@ def test_two_controls_with_one_label_say_which_is_referenced(tmp_path: Path) -> 
     )
     views = load(tmp_path, xml, _TYPES)
     assert views.diagram == (
-        "    vi-server-reference#80 : front-panel::'Tree'#5020 "
+        "    vi-server-reference#80 : front-panel::'Tree'#20 "
         'with (label="Ref", label-visible=True)'
     )
     assert views.json["body"][0]["control_uid"] == "5020"

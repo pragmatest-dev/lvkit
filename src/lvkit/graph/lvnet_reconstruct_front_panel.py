@@ -112,7 +112,7 @@ def claim_indicator_drives(
             (
                 i
                 for i, d in enumerate(unclaimed)
-                if d.name == row.name and d.terminal_uid == row.uid
+                if d.name == row.name and d.terminal_uid == row.terminal_uid
             ),
             None,
         )
@@ -135,7 +135,7 @@ def check_control_reads(
         matching = [
             r
             for r in rows
-            if r.name == read.name and r.uid in (None, read.terminal_uid)
+            if r.name == read.name and r.terminal_uid in (None, read.terminal_uid)
         ]
         if not matching:
             raise LvnetReconstructError(

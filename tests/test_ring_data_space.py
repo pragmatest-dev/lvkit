@@ -168,8 +168,8 @@ def test_a_front_panel_ring_control_reads_its_values_from_the_slot(
     )
     views = load(tmp_path, xml, dataspace=ring_item_slots({"0E": [2, 3, 4]}))
     assert (
-        "    in 'mode'@0 : Ring{I32, 'Rising'=2, 'Falling'=3, 'Either'=4}"
-        " ? with (class=Ring, front-panel-uid=#20, block-diagram-uid=#5020)"
+        "    in 'mode'#20@0 : Ring{I32, 'Rising'=2, 'Falling'=3, 'Either'=4}"
+        " ? with (class=Ring, terminal=#5020)"
         " ; default 3 'Falling'\n"
     ) in views.lvnet
 
@@ -204,8 +204,8 @@ def test_a_front_panel_ring_lists_its_items_in_item_order(tmp_path: Path) -> Non
     )
     views = load(tmp_path, xml, dataspace=ring_item_slots({"0E": [3, 1, 2]}))
     assert (
-        "    in 'mode'@0 : Ring{I32, 'A'=3, 'B'=1, 'C'=2} ? "
-        "with (class=Ring, front-panel-uid=#20, block-diagram-uid=#5020)"
+        "    in 'mode'#20@0 : Ring{I32, 'A'=3, 'B'=1, 'C'=2} ? "
+        "with (class=Ring, terminal=#5020)"
         " ; default 1 'B'\n"
     ) in views.lvnet
 

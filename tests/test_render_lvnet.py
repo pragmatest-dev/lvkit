@@ -279,37 +279,37 @@ vi 'loadTestsFromTestCase.vi' with (language=0):
   uses:
     class 'TestCase.lvclass' with (path="../TestCase/TestCase.lvclass")
     subvi 'TestCase.lvclass:TestCase_Init.vi' with (path="../TestCase/TestCase_Init.vi")
-      in 'TestCase in'@11 : Class{'TestCase.lvclass'} with (stored-class='udClassDDO', front-panel-uid=#58, block-diagram-uid=#60)
-      in 'methodName ("runTest")'@10 : String with (class=String, front-panel-uid=#274, block-diagram-uid=#276) ; default "runTest"
-      in 'GUID ("")'@7 : String with (class=String, front-panel-uid=#279, block-diagram-uid=#281)
-      in 'error in (no error)'@8 : Error with (class=Cluster, front-panel-uid=#138, block-diagram-uid=#140)
-      out 'TestCase out'@3 : Class{'TestCase.lvclass'} with (stored-class='udClassDDO', front-panel-uid=#79, block-diagram-uid=#81)
-      out 'error out'@0 : Error with (class=Cluster, front-panel-uid=#201, block-diagram-uid=#203)
+      in 'TestCase in'@11 : Class{'TestCase.lvclass'}
+      in 'methodName ("runTest")'@10 : String ; default "runTest"
+      in 'GUID ("")'@7 : String
+      in 'error in (no error)'@8 : Error
+      out 'TestCase out'@3 : Class{'TestCase.lvclass'}
+      out 'error out'@0 : Error
     subvi 'TestCase.lvclass:listAllTestMethods.vi' with (path="../TestCase/TestCase.lvclass")
-      in 'TestCase in'@11 : Class{'TestCase.lvclass'} required with (stored-class='udClassDDO', front-panel-uid=#215, block-diagram-uid=#218)
-      in 'error in (no error)'@8 : Error with (class=Cluster, front-panel-uid=#51, block-diagram-uid=#133)
-      out 'TestCase out'@3 : Class{'TestCase.lvclass'} with (stored-class='udClassDDO', front-panel-uid=#259, block-diagram-uid=#262)
-      out 'test methods'@2 : Array{String} with (class=Array, element-class=String, front-panel-uid=#351, block-diagram-uid=#353)
-      out 'error out'@0 : Error with (class=Cluster, front-panel-uid=#93, block-diagram-uid=#136)
+      in 'TestCase in'@11 : Class{'TestCase.lvclass'} required
+      in 'error in (no error)'@8 : Error
+      out 'TestCase out'@3 : Class{'TestCase.lvclass'}
+      out 'test methods'@2 : Array{String}
+      out 'error out'@0 : Error
     class 'TestLoader.lvclass' with (path="./TestLoader.lvclass")
     class 'TestSuite.lvclass' with (path="../TestSuite/TestSuite.lvclass")
     subvi 'TestSuite.lvclass:TestSuite_Init.vi' with (path="../TestSuite/TestSuite_Init.vi")
-      in 'TestSuite in'@11 : Class{'TestSuite.lvclass'} with (stored-class='udClassDDO', front-panel-uid=#58, block-diagram-uid=#60)
-      in 'tests (none)'@10 : Array{Class{'LabVIEW Object'}} with (class=Array, element-stored-class='udClassDDO', front-panel-uid=#646, block-diagram-uid=#648)
-      in 'GUID ("")'@7 : String with (class=String, front-panel-uid=#576, block-diagram-uid=#578)
-      in 'testSuiteStatusChanged EventRef'@9 : UserEventRefnum{'suiteStatusChanged' : TypeDef{'TestSuite.lvclass:suiteStatusChanged--Cluster.ctl'}} optional with (stored-class='stdRefNum', front-panel-uid=#386, block-diagram-uid=#388)
-      in 'error in (no error)'@8 : Error with (class=Cluster, front-panel-uid=#138, block-diagram-uid=#140)
-      out 'TestSuite out'@3 : Class{'TestSuite.lvclass'} with (stored-class='udClassDDO', front-panel-uid=#79, block-diagram-uid=#81)
-      out 'error out'@0 : Error with (class=Cluster, front-panel-uid=#201, block-diagram-uid=#203)
+      in 'TestSuite in'@11 : Class{'TestSuite.lvclass'}
+      in 'tests (none)'@10 : Array{Class{'LabVIEW Object'}}
+      in 'GUID ("")'@7 : String
+      in 'testSuiteStatusChanged EventRef'@9 : UserEventRefnum{'suiteStatusChanged' : TypeDef{'TestSuite.lvclass:suiteStatusChanged--Cluster.ctl'}} optional
+      in 'error in (no error)'@8 : Error
+      out 'TestSuite out'@3 : Class{'TestSuite.lvclass'}
+      out 'error out'@0 : Error
   front-panel:
     pattern 4815
-    in 'TestLoader in'@11 : Class{'TestLoader.lvclass'} required with (stored-class='udClassDDO', front-panel-uid=#215, block-diagram-uid=#218)
-    in 'TestCase'@10 : Class{'TestCase.lvclass'} required with (stored-class='udClassDDO', front-panel-uid=#207, block-diagram-uid=#212)
-    in 'error in (no error)'@8 : Error with (class=Cluster, front-panel-uid=#51, block-diagram-uid=#133)
+    in 'TestLoader in'#215@11 : Class{'TestLoader.lvclass'} required with (stored-class='udClassDDO', terminal=#218)
+    in 'TestCase'#207@10 : Class{'TestCase.lvclass'} required with (stored-class='udClassDDO', terminal=#212)
+    in 'error in (no error)'#51@8 : Error with (class=Cluster, terminal=#133)
       description "The <B>error in</B> cluster can accept error information wired from VIs previously called.  Use this information to decide if any functionality should be bypassed in the event of errors from other VIs.\\n\\nThe pop-up option <B>Explain Error</B> (or Explain Warning) gives more information about the error displayed. "
-    out 'TestLoader out'@3 : Class{'TestLoader.lvclass'} with (stored-class='udClassDDO', front-panel-uid=#259, block-diagram-uid=#262)
-    out 'TestSuite'@2 : Class{'TestSuite.lvclass'} with (stored-class='udClassDDO', front-panel-uid=#480, block-diagram-uid=#482)
-    out 'error out'@0 : Error with (class=Cluster, front-panel-uid=#93, block-diagram-uid=#136)
+    out 'TestLoader out'#259@3 : Class{'TestLoader.lvclass'} with (stored-class='udClassDDO', terminal=#262)
+    out 'TestSuite'#480@2 : Class{'TestSuite.lvclass'} with (stored-class='udClassDDO', terminal=#482)
+    out 'error out'#93@0 : Error with (class=Cluster, terminal=#136)
       description "The <B>error out</B> cluster passes error or warning information out of a VI to be used by other VIs.\\n\\nThe pop-up option <B>Explain Error</B> (or Explain Warning) gives more information about the error displayed."
     free-label#440 with (text="JKI VI Tester for LabVIEW\\nhttp://jkisoft.com/vi-tester\\nCopyright (C) 2007-2009, JKI <info@jkisoft.com>\\nALL RIGHTS RESERVED\\n")"""
 
