@@ -103,7 +103,9 @@ def test_a_constant_shows_its_unit_label_and_keeps_its_own_label(
         'constant#106 : DBL{unit="m"} with (label="Start", label-visible=True, '
         'unit-label="mm") = 0.001'
     ) in views.lvnet
-    assert 'constant#106 : DBL{unit="m"} with (label="Start") = 0.001' in views.terse
+    assert (
+        'constant#106 : DBL{unit="m"} with (label="Start", unit-label="mm") = 0.001'
+    ) in views.terse
     _round_trips(views.terse, False)
     _round_trips(views.lvnet, True)
 
@@ -118,7 +120,9 @@ def test_a_unit_label_is_never_the_label_of_the_constant(
     project.add(vi)
     views = project.views("Unit.vi")
     assert "constant#" not in views.terse
-    assert "front-panel::'out' = 0.001" in views.terse
+    assert (
+        "front-panel::'out' with (constant-unit-label=\"mm\") = 0.001" in views.terse
+    )
     assert (
         "front-panel::'out' with (constant=#100, constant-unit-label=\"mm\") = 0.001"
         in views.lvnet

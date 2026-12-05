@@ -108,9 +108,13 @@ def front_panel_settings(
         ),
         caption=caption,
         caption_visible=pane.caption_visible if caption is not None else True,
-        unit_label=pane.unit_label,
+        unit_label=(
+            pane.unit_label if verbose or pane.unit_label_visible else None
+        ),
         unit_label_visible=(
-            pane.unit_label_visible if pane.unit_label is not None else True
+            pane.unit_label_visible
+            if verbose and pane.unit_label is not None
+            else True
         ),
         visible=None if pane.starts_hidden is None else not pane.starts_hidden,
         disabled=(

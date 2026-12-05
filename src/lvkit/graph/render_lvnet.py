@@ -613,7 +613,10 @@ def _render_lvnet_constant(
             ),
         )
     else:
-        settings = ConstantSettings(label=shown_label)
+        settings = ConstantSettings(
+            label=shown_label,
+            unit_label=const.unit_label if const.unit_label_visible else None,
+        )
     default_label = default_type_label(const.value, const.lv_type)
     if not handles.show_ids and default_label is not None:
         value = f"{default_label}{_LVNET_DEFAULT_CONSTRUCTOR_SUFFIX}"
@@ -1036,14 +1039,21 @@ def _departs_from_types_section(lv_type: LVType, handles: _LvnetHandles) -> bool
 def _constant_group(
     net: NetRef, site_type: LVType | None, handles: _LvnetHandles
 ) -> str:
-    """The settings group of an inline constant in verbose text: its display format,
-    and its own type when that is not the type of the position that reads it (every
-    position that declares none) or when a name in it would read as another type;
-    empty for any other source and in terse text."""
-    if not handles.show_ids or not isinstance(net, ConstantRef):
+    """The settings group of an inline constant: in verbose text its display format,
+    its unit label and its own type when that is not the type of the position that
+    reads it (every position that declares none) or when a name in it would read as
+    another type; in terse text only a shown unit label; empty for any other
+    source."""
+    if not isinstance(net, ConstantRef):
         return ""
     if net.constant_uid is not None and net.constant_uid in handles.by_uid:
         return ""
+    if not handles.show_ids:
+        if not (net.unit_label is not None and net.unit_label_visible):
+            return ""
+        return lvnet_settings_group(
+            TerminalSettings(constant_unit_label=net.unit_label)
+        )
     own: TypeText | None = None
     if net.lv_type is not None:
         departs = _departs_from_types_section(net.lv_type, handles)
