@@ -222,7 +222,13 @@ _FORMS: list[tuple[str, LVType]] = [
             LVTypeKind.PRIMITIVE, unreadable="its type descriptor could not be read"
         ),
     ),
-    ("'AlignmntMarker'", _prim("AlignmntMarker")),
+    ("AlignmentMarker", _prim("AlignmntMarker")),
+    ("Pointer", _prim("Ptr")),
+    ("PointerTo", _prim("PtrTo")),
+    ("ArrayDataPointer", _prim("ArrayDataPtr")),
+    ("ArrayInterface", _prim("ArrayInterfc")),
+    ("InterfaceToData", _prim("InterfcToData")),
+    ("VoidBlock", _prim("VoidBlock")),
 ]
 
 

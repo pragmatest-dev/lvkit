@@ -41,9 +41,26 @@ SUB_STRING_WORD = "SubString"
 SUB_ARRAY_NAME = "SubArray"
 SUB_ARRAY_WORD = "SubArray"
 
+# A stored type kind NI does not name -> its type word: the kind's own name spelled
+# out.
+STORED_KIND_WORDS: dict[str, str] = {
+    "AlignmntMarker": "AlignmentMarker",
+    "Block": "Block",
+    "TypeBlock": "TypeBlock",
+    "VoidBlock": "VoidBlock",
+    "AlignedBlock": "AlignedBlock",
+    "RepeatedBlock": "RepeatedBlock",
+    "Ptr": "Pointer",
+    "PtrTo": "PointerTo",
+    "ExtData": "ExtData",
+    "ArrayDataPtr": "ArrayDataPointer",
+    "ArrayInterfc": "ArrayInterface",
+    "InterfcToData": "InterfaceToData",
+}
 # Underlying type -> its type word (``I32``, ``DBL``, ``Boolean``, ``String``...).
 SCALAR_WORDS: dict[str, str] = {
     **SCALAR_TYPE_DESCRIPTOR,
+    **STORED_KIND_WORDS,
     **{name: "Boolean" for name in BOOLEAN_TYPE_NAMES},
     "Picture": "Picture",
     "Void": "Void",
