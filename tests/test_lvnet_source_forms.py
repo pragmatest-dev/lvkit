@@ -88,15 +88,24 @@ def test_a_wire_from_a_control_with_a_shared_label_names_its_terminal(
     )
     _round_trips(views)
     rebuilt = reconstruct_module(parse_lvnet(views.lvnet))
-    reads = [i.inputs[0].net.terminal_uid for i in rebuilt.body]  # type: ignore[union-attr]
-    assert reads == ["5020", "5030"]
+    nets = [i.inputs[0].net for i in rebuilt.body]  # type: ignore[union-attr]
+    assert [(n.terminal_uid, n.front_panel_uid) for n in nets] == [  # type: ignore[union-attr]
+        ("5020", "20"),
+        ("5030", "30"),
+    ]
+    module = build_netlist_from_graph(views.graph, views.vi)
+    original = [i.inputs[0].net for i in module.body]  # type: ignore[union-attr]
+    assert nets == original
 
 
 def test_terse_text_says_which_control_a_wire_reads(tmp_path: Path) -> None:
     views = _two_controls_with_one_label(tmp_path)
     rebuilt = reconstruct_module(parse_lvnet(views.terse))
-    reads = [i.inputs[0].net.terminal_uid for i in rebuilt.body]  # type: ignore[union-attr]
-    assert reads == ["20", "30"]
+    nets = [i.inputs[0].net for i in rebuilt.body]  # type: ignore[union-attr]
+    assert [(n.terminal_uid, n.front_panel_uid) for n in nets] == [  # type: ignore[union-attr]
+        (None, "20"),
+        (None, "30"),
+    ]
 
 
 def test_a_shared_label_read_without_its_terminal_is_an_error(tmp_path: Path) -> None:

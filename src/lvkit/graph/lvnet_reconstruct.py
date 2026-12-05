@@ -128,7 +128,7 @@ from .lvnet_reconstruct_common import (
     HandleTarget,
     LvnetReconstructError,
     check_shared_references,
-    control_uid,
+    control_terminal_uid,
     parse_pane_default,
     parse_source_token,
     read_declared_value,
@@ -443,15 +443,15 @@ def _reconstruct_instance(
         reference = read_control_target(component, where)
         if reference.control is not None and (
             kind_enum is NetlistInstanceKind.VI_SERVER_REFERENCE
-            or reference.control.terminal_uid is not None
+            or reference.control.front_panel_uid is not None
         ):
             reference = replace(
                 reference,
                 control=replace(
                     reference.control,
-                    terminal_uid=control_uid(
+                    terminal_uid=control_terminal_uid(
                         reference.control.name,
-                        reference.control.terminal_uid,
+                        reference.control.front_panel_uid,
                         registry,
                     ),
                 ),
@@ -981,21 +981,6 @@ def _pane_terminal_of_row(
     )
 
 
-def _identified(
-    rows: tuple[ParsedBoundaryTerminal, ...] | list[ParsedBoundaryTerminal],
-) -> list[ParsedBoundaryTerminal]:
-    """The rows with a block diagram uid for every control that shares its label:
-    terse text writes no ``terminal`` setting, and a row that shares its label is
-    told apart by its front-panel ``#<uid>``, which then stands for it."""
-    counts = Counter(r.name for r in rows)
-    return [
-        replace(r, terminal_uid=r.uid)
-        if r.terminal_uid is None and r.uid is not None and counts[r.name] > 1
-        else r
-        for r in rows
-    ]
-
-
 def reconstruct_module(parsed: ParsedLvnet) -> NetlistModule:
     """Build a ``NetlistModule`` from ``parse_lvnet``'s output such that
     ``render_lvnet(reconstruct_module(parsed), verbose=True)`` reproduces
@@ -1013,7 +998,7 @@ def reconstruct_module(parsed: ParsedLvnet) -> NetlistModule:
     )
     _index_handles(parsed.body, registry, types)
 
-    boundary = _identified(parsed.boundary)
+    boundary = parsed.boundary
     label_counts = Counter(t.name for t in boundary)
     for terminal in boundary:
         target = HandleTarget(
@@ -1021,10 +1006,13 @@ def reconstruct_module(parsed: ParsedLvnet) -> NetlistModule:
             uid=terminal.terminal_uid or "",
             is_constant=False,
             is_boundary=True,
+            front_panel_uid=terminal.uid,
         )
         registry.setdefault(
             control_reference_text(terminal.name, None),
-            target if label_counts[terminal.name] == 1 else replace(target, uid=""),
+            target
+            if label_counts[terminal.name] == 1
+            else replace(target, uid="", front_panel_uid=None),
         )
         if terminal.uid is not None:
             registry[control_reference_text(terminal.name, terminal.uid)] = target

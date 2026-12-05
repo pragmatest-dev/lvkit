@@ -85,12 +85,14 @@ class FeedbackRef:
 
 @dataclass(frozen=True)
 class ControlRef:
-    """A wire whose source is a front-panel control: ``name`` is its label and
-    ``terminal_uid`` its terminal on the block diagram, which tells two controls
-    with one label apart (written ``#<uid>`` after the label then)."""
+    """A wire whose source is a front-panel control: ``name`` is its label,
+    ``terminal_uid`` its terminal on the block diagram and ``front_panel_uid`` its
+    object on the front panel. Two controls with one label are told apart by
+    ``front_panel_uid``, written ``#<uid>`` after the label."""
 
     name: str
     terminal_uid: str | None
+    front_panel_uid: str | None = None
     description: str = field(default="", compare=False)
 
 
@@ -1229,9 +1231,11 @@ class BoundaryOutput:
     # True when the drive line is a ``NetlistIndicatorDrive`` inside the
     # structure that holds the terminal, not a line at the end of the diagram.
     placed: bool = False
-    # The indicator's terminal on the block diagram (its ``fPTerm`` uid): the
-    # identity two indicators with one label are told apart by.
+    # The indicator's terminal on the block diagram (its ``fPTerm`` uid).
     terminal_uid: str | None = None
+    # The indicator's object on the front panel: what two indicators with one
+    # label are told apart by.
+    front_panel_uid: str | None = None
 
 
 @dataclass(frozen=True)

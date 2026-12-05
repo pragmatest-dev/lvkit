@@ -47,7 +47,7 @@ def control_target_text(target: ReferenceTarget, control_text: ControlText) -> s
         return quote_name(target.vi)
     control = target.control
     assert control is not None
-    return control_text(control.name, control.terminal_uid)
+    return control_text(control.name, control.front_panel_uid)
 
 
 def read_control_target(text: str, where: str) -> ReferenceTarget:
@@ -75,7 +75,9 @@ def read_control_target(text: str, where: str) -> ReferenceTarget:
     reference = found[0]
     return ReferenceTarget(
         ReferenceTargetKind.CONTROL,
-        ControlRef(name=reference.name, terminal_uid=reference.uid),
+        ControlRef(
+            name=reference.name, terminal_uid=None, front_panel_uid=reference.uid
+        ),
     )
 
 

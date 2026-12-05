@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, TypeGuard
 
+from ..models import FPTerminal, Terminal
 from ..parser.constants import NODE_CLASS_CTL_REF_CONST
 from ..refnum_kinds import ServerClass
 from .core import uid_of
@@ -32,8 +33,20 @@ def is_reference_constant(node: AnyGraphNode) -> TypeGuard[LocalVariableNode]:
     )
 
 
+def shared_front_panel_uid(
+    terminal: Terminal | None, label: str, shared_labels: frozenset[str]
+) -> str | None:
+    """The front-panel uid of ``terminal`` when its ``label`` is in ``shared_labels``
+    (another control or indicator has it): the uid that tells them apart."""
+    if isinstance(terminal, FPTerminal) and label in shared_labels:
+        return terminal.fp_dco_uid
+    return None
+
+
 def reference_target(
-    graph: InMemoryVIGraph, node: LocalVariableNode
+    graph: InMemoryVIGraph,
+    node: LocalVariableNode,
+    shared_labels: frozenset[str] = frozenset(),
 ) -> ReferenceTarget:
     """What the reference constant ``node`` references."""
     if node.control_terminal_id is not None:
@@ -41,7 +54,13 @@ def reference_target(
         if control is not None and control.name:
             return ReferenceTarget(
                 ReferenceTargetKind.CONTROL,
-                ControlRef(name=control.name, terminal_uid=uid_of(control.id)),
+                ControlRef(
+                    name=control.name,
+                    terminal_uid=uid_of(control.id),
+                    front_panel_uid=shared_front_panel_uid(
+                        control, control.name, shared_labels
+                    ),
+                ),
             )
         return ReferenceTarget(ReferenceTargetKind.UNKNOWN)
     server_class = next(
@@ -55,7 +74,7 @@ def reference_target(
 
 
 def variable_target(
-    node: LocalVariableNode, shared_labels: frozenset[str]
+    graph: InMemoryVIGraph, node: LocalVariableNode, shared_labels: frozenset[str]
 ) -> ReferenceTarget:
     """The control a Local Variable reads or writes: the front-panel control its
     index resolved to, else unknown. Its terminal uid is kept only when its label is
@@ -68,9 +87,20 @@ def variable_target(
         if node.control_terminal_id is not None and node.control_name in shared_labels
         else None
     )
+    control = (
+        graph.get_terminal(node.control_terminal_id)
+        if node.control_terminal_id is not None
+        else None
+    )
     return ReferenceTarget(
         ReferenceTargetKind.CONTROL,
-        ControlRef(name=node.control_name, terminal_uid=uid),
+        ControlRef(
+            name=node.control_name,
+            terminal_uid=uid,
+            front_panel_uid=shared_front_panel_uid(
+                control, node.control_name, shared_labels
+            ),
+        ),
     )
 
 

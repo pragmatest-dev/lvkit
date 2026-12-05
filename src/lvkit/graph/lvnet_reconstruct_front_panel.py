@@ -19,7 +19,8 @@ from .lvnet_parse import ParsedBoundaryTerminal, ParsedIndicatorDrive
 from .lvnet_reconstruct_common import (
     HandleTarget,
     LvnetReconstructError,
-    control_uid,
+    control_front_panel_uid,
+    control_terminal_uid,
     indicator_type_key,
     parse_source_token,
     require_netref,
@@ -64,7 +65,8 @@ def indicator_drive_output(
         type_descriptor="",
         source=source,
         placed=placed,
-        terminal_uid=control_uid(item.name, item.uid, registry),
+        terminal_uid=control_terminal_uid(item.name, item.uid, registry),
+        front_panel_uid=control_front_panel_uid(item.name, item.uid, registry),
     )
 
 
@@ -112,7 +114,7 @@ def claim_indicator_drives(
             (
                 i
                 for i, d in enumerate(unclaimed)
-                if d.name == row.name and d.terminal_uid == row.terminal_uid
+                if d.name == row.name and d.front_panel_uid == row.uid
             ),
             None,
         )

@@ -196,6 +196,7 @@ from .queries import ClassContext, collect_class_context
 from .reference_target import (
     is_reference_constant,
     reference_target,
+    shared_front_panel_uid,
     variable_target,
 )
 from .saved_copy_dependencies import copy_type_specializations, saved_copy_calls
@@ -299,6 +300,12 @@ def _fp_terminal_uid(t: Terminal) -> str | None:
     return uid_of(t.id) if isinstance(t, FPTerminal) else None
 
 
+def _fp_front_panel_uid(t: Terminal) -> str | None:
+    """A front-panel terminal's object uid on the front panel; a terminal that is
+    not a front-panel control has none."""
+    return t.fp_dco_uid if isinstance(t, FPTerminal) else None
+
+
 def _fp_caption(t: Terminal) -> tuple[str | None, bool]:
     """A front-panel terminal's ``(caption, caption_visible)``; a terminal that is
     not a front-panel control has none."""
@@ -370,7 +377,7 @@ def _pane_terminal(
         stored_class=stored_class,
         element_control_class=element_class,
         element_stored_class=element_stored,
-        front_panel_uid=t.fp_dco_uid if isinstance(t, FPTerminal) else None,
+        front_panel_uid=_fp_front_panel_uid(t),
         description=t.description if own and isinstance(t, FPTerminal) else "",
     )
 
@@ -444,6 +451,9 @@ class _GraphBuildCtx:
     # The frame terminals of the sequence locals the text shows only as unreadable:
     # a wire into one of them is not a wire the text draws.
     unreadable_local_terminals: frozenset[str] = frozenset()
+    # The labels more than one control or indicator has: their references carry the
+    # control's front-panel uid.
+    shared_labels: frozenset[str] = frozenset()
 
 
 def _unreadable_local_terminals_gn(flat: list[AnyGraphNode]) -> frozenset[str]:
@@ -1032,9 +1042,13 @@ def _resolve_net_gn(
 
     if traced.boundary is not None:
         # An unnamed control reads under the name its front-panel row gives it.
+        name = traced.boundary.name or str(traced.boundary.direction)
         return ControlRef(
-            name=traced.boundary.name or str(traced.boundary.direction),
+            name=name,
             terminal_uid=uid_of(traced.boundary.id),
+            front_panel_uid=shared_front_panel_uid(
+                traced.boundary, name, build_ctx.shared_labels
+            ),
         )
 
     const = build_ctx.const_by_id.get(src.node_id)
@@ -1472,15 +1486,8 @@ def _border_aware_input_ref_gn(
     return None if port is None else _input_ref_gn(graph, ctx, vi_name, build_ctx, port)
 
 
-def _reference_gn(
-    graph: InMemoryVIGraph, ctx: VIContext, node: AnyGraphNode
-) -> ReferenceTarget | None:
-    """What a Control Reference constant references, or the control a Local Variable
-    reads or writes; ``None`` for every other node. A Local Variable names its control
-    by label, and by terminal uid only when another control or indicator has the label
-    (the same rule the text writes it by)."""
-    if is_reference_constant(node):
-        return reference_target(graph, node)
+def _shared_control_labels(ctx: VIContext) -> frozenset[str]:
+    """The labels more than one control or indicator of the VI has."""
     labels = Counter(
         t.name or direction
         for direction, terminals in (
@@ -1489,7 +1496,19 @@ def _reference_gn(
         )
         for t in terminals
     )
-    shared = frozenset(name for name, n in labels.items() if n > 1)
+    return frozenset(name for name, n in labels.items() if n > 1)
+
+
+def _reference_gn(
+    graph: InMemoryVIGraph, ctx: VIContext, node: AnyGraphNode
+) -> ReferenceTarget | None:
+    """What a Control Reference constant references, or the control a Local Variable
+    reads or writes; ``None`` for every other node. A Local Variable names its control
+    by label, and by terminal uid only when another control or indicator has the label
+    (the same rule the text writes it by)."""
+    shared = _shared_control_labels(ctx)
+    if is_reference_constant(node):
+        return reference_target(graph, node, shared)
     if isinstance(node, GraphPrimitiveNode) and node.bound_control_uid:
         bound = graph.bound_terminal(node)
         if bound is None or not bound.name:
@@ -1499,10 +1518,11 @@ def _reference_gn(
             ControlRef(
                 name=bound.name,
                 terminal_uid=uid_of(bound.id) if bound.name in shared else None,
+                front_panel_uid=shared_front_panel_uid(bound, bound.name, shared),
             ),
         )
     if isinstance(node, LocalVariableNode):
-        return variable_target(node, shared_labels=shared)
+        return variable_target(graph, node, shared_labels=shared)
     return None
 
 
@@ -2740,6 +2760,7 @@ def _boundary_output(
         caption=_fp_caption(t)[0],
         caption_visible=_fp_caption(t)[1],
         terminal_uid=_fp_terminal_uid(t),
+        front_panel_uid=_fp_front_panel_uid(t),
     )
 
 
@@ -2760,6 +2781,7 @@ def build_netlist_from_graph(graph: InMemoryVIGraph, vi_name: str) -> NetlistMod
         const_by_id={c.id: c for c in ctx.constants},
         placements=FrontPanelPlacements(),
         unreadable_local_terminals=_unreadable_local_terminals_gn(flat),
+        shared_labels=_shared_control_labels(ctx),
     )
 
     # A control or indicator is on the connector pane when the file records its slot

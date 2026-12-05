@@ -225,10 +225,19 @@ class _LvnetHandles:
     # Terminal lines, and a reference to it names the terminal by its name.
     output_indices: dict[str, frozenset[int]] = field(default_factory=dict)
 
-    def control_text(self, name: str, uid: str | None) -> str:
-        """``front-panel::'<label>'`` for the control whose block diagram terminal
-        is ``uid``, with its front-panel ``#<uid>`` when the label is shared."""
-        return _control_reference(name, uid, self)
+    def control_text(self, name: str, front_panel_uid: str | None) -> str:
+        """``front-panel::'<label>'``, with the control's front-panel ``#<uid>``
+        when the label is shared."""
+        return _control_reference(name, front_panel_uid, self)
+
+    def terminal_control_text(self, name: str, terminal_uid: str | None) -> str:
+        """The same for the control whose block diagram terminal is
+        ``terminal_uid``."""
+        return _control_reference(
+            name,
+            None if terminal_uid is None else self.front_panel_uids.get(terminal_uid),
+            self,
+        )
 
 
 def _instance_handle(instance: NetlistInstance) -> str:
@@ -357,12 +366,14 @@ def _shared_labels(module: NetlistModule) -> frozenset[str]:
     return frozenset(name for name, n in counts.items() if n > 1)
 
 
-def _control_reference(name: str, uid: str | None, handles: _LvnetHandles) -> str:
+def _control_reference(
+    name: str, front_panel_uid: str | None, handles: _LvnetHandles
+) -> str:
     """``front-panel::'<label>'``, with the control's front-panel ``#<uid>`` when
-    the label is shared; ``uid`` is the control's block diagram terminal."""
-    if name not in handles.shared_names or uid is None:
+    the label is shared."""
+    if name not in handles.shared_names or front_panel_uid is None:
         return control_reference_text(name, None)
-    return control_reference_text(name, handles.front_panel_uids.get(uid, uid))
+    return control_reference_text(name, front_panel_uid)
 
 
 def lvnet_source_text(handles: _LvnetHandles) -> SourceText:
@@ -430,7 +441,7 @@ def _source_text(
             terminal = quote_name(source.terminal)
             return f"{source.node_name}{_LVNET_TERMINAL_SEP}{terminal}"
         case ControlRef():
-            return _control_reference(source.name, source.terminal_uid, handles)
+            return _control_reference(source.name, source.front_panel_uid, handles)
         case StructureTerminal():
             return structure_terminal_text(source, handles.names, _LVNET_TERMINAL_SEP)
         case FeedbackRef():
@@ -788,7 +799,7 @@ def _render_lvnet_event_scope(
     structure = structure_handle_text(scope.uid, handles.names)
     rows = registration_rows_of(scope.terminals)
 
-    control_text = handles.control_text
+    control_text = handles.terminal_control_text
 
     for pos, frame in enumerate(scope.frames):
         header = events_header(
@@ -896,7 +907,7 @@ def _lvnet_indicator_drive_line(
         else _LVNET_UNWIRED_KEYWORD
     )
     return drive_line(
-        f"{indent}{_control_reference(output.name, output.terminal_uid, handles)}",
+        f"{indent}{_control_reference(output.name, output.front_panel_uid, handles)}",
         source,
     )
 
@@ -926,7 +937,7 @@ def _render_lvnet_items(
                 handle = kind_handle_text(
                     _LVNET_TERMINAL_NODE_KEYWORD, item.terminal_uid
                 )
-                control = _control_reference(item.name, item.terminal_uid, handles)
+                control = handles.terminal_control_text(item.name, item.terminal_uid)
                 lines.append(
                     f"{indent}{handle}"
                     f"{lvnet_settings_group(ObjectNodeSettings(object=HandleText(control)))}"

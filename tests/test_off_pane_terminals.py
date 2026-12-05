@@ -373,6 +373,7 @@ def _duplicate_indicator_module(wired: tuple[bool, bool]) -> NetlistModule:
                 source=source if is_wired else None,
                 lv_type=string,
                 terminal_uid=f"90{n}",
+                front_panel_uid=f"80{n}",
             )
             for n, is_wired in enumerate(wired)
         ],
@@ -474,13 +475,14 @@ def _label_module(label: str, *, on_pane: bool) -> NetlistModule:
             front_panel_uid="71" if direction == "input" else "72",
         )
 
-    source = ControlRef(name=label, terminal_uid="81")
+    source = ControlRef(name=label, terminal_uid="81", front_panel_uid="71")
     indicator = BoundaryOutput(
         name=label,
         type_descriptor="String",
         source=source,
         lv_type=string,
         terminal_uid="82",
+        front_panel_uid="72",
     )
     return NetlistModule(
         vi_name="Names.vi",

@@ -91,6 +91,8 @@ class HandleTarget:
     is_constant: bool
     # A front-panel control's quoted name (see ``reconstruct_module``).
     is_boundary: bool = False
+    # A front-panel row's object uid on the front panel (``#<uid>`` after its label).
+    front_panel_uid: str | None = None
     # A Feedback Node: its handle is ``feedback-node#<uid>`` and ``uid`` is the
     # uid its references name.
     is_feedback: bool = False
@@ -181,22 +183,31 @@ def control_reference(
         raise LvnetReconstructError(f"{text!r} names no control of the front panel")
     return ControlRef(
         name=reference.name,
-        terminal_uid=control_uid(reference.name, reference.uid, registry),
+        terminal_uid=control_terminal_uid(reference.name, reference.uid, registry),
+        front_panel_uid=reference.uid,
     )
 
 
-def control_uid(
-    name: str, uid: str | None, registry: dict[str, HandleTarget]
+def control_front_panel_uid(
+    name: str, front_panel_uid: str | None, registry: dict[str, HandleTarget]
 ) -> str | None:
-    """The block diagram uid of the control a reference names: the ``terminal``
-    of the ``front-panel:`` row the reference's label (and front-panel uid, when it
-    writes one) names, when verbose text writes it there. Terse text writes no
-    ``terminal``: a reference that names its control by ``#<uid>`` then keeps that
-    uid, which the writer reads back as the front-panel uid."""
-    target = registry.get(control_reference_text(name, uid))
+    """The front-panel uid of the ``front-panel:`` row with that label (and
+    front-panel uid, when the reference writes one), when verbose text writes it."""
+    target = registry.get(control_reference_text(name, front_panel_uid))
+    return None if target is None else target.front_panel_uid
+
+
+def control_terminal_uid(
+    name: str, front_panel_uid: str | None, registry: dict[str, HandleTarget]
+) -> str | None:
+    """The block diagram uid of the control a reference names: the ``terminal`` of
+    the ``front-panel:`` row with that label (and front-panel uid, when the
+    reference writes one), when verbose text writes it there; terse text writes
+    none."""
+    target = registry.get(control_reference_text(name, front_panel_uid))
     if target is None:
         return None
-    return target.uid or uid
+    return target.uid or None
 
 
 def node_terminal(node_uid: str, token: str) -> NodeTerminal:

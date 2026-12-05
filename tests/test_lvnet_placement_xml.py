@@ -237,8 +237,14 @@ def test_terse_text_says_which_of_two_same_label_terminals(
     assert "'x'#20" in views.terse
     assert "'x'#30" in views.terse
     rebuilt = reconstruct_module(parse_lvnet(views.terse))
-    boundary = rebuilt.outputs if indicators else rebuilt.inputs
-    assert [b.terminal_uid for b in boundary] == ["20", "30"]
+    direction = "output" if indicators else "input"
+    pane = [t for t in rebuilt.connector_pane.terminals if t.direction == direction]
+    assert [(t.terminal_uid, t.front_panel_uid) for t in pane] == [
+        (None, "20"),
+        (None, "30"),
+    ]
+    if indicators:
+        assert [o.front_panel_uid for o in rebuilt.outputs] == ["20", "30"]
 
 
 def test_an_unshared_label_has_its_identity_only_in_verbose_text(

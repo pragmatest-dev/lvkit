@@ -149,6 +149,7 @@ def _module(
             caption=p.caption,
             caption_visible=p.caption_visible,
             terminal_uid=p.terminal_uid,
+            front_panel_uid=p.front_panel_uid,
         )
         for p in panes
         if p.direction == "output" and p.index is not None
@@ -162,6 +163,7 @@ def _module(
             caption=p.caption,
             caption_visible=p.caption_visible,
             terminal_uid=p.terminal_uid,
+            front_panel_uid=p.front_panel_uid,
         )
         for p in panes
         if p.direction == "output" and p.index is None
@@ -254,7 +256,7 @@ def test_a_shared_label_names_its_terminal_in_both_modes() -> None:
             _pane("Rate", "output", 2, uid="5030"),
             _pane("Other", "input", 3, uid="5040"),
         ],
-        source=ControlRef("Rate", "5020"),
+        source=ControlRef("Rate", "5020", "95020"),
     )
     terse, verbose = _views(module)
     assert _front_panel_lines(terse) == [
@@ -279,7 +281,7 @@ def test_a_reference_to_a_shared_label_without_its_uid_is_an_error() -> None:
             _pane("Rate", "input", 1, uid="5020"),
             _pane("Rate", "output", 2, uid="5030"),
         ],
-        source=ControlRef("Rate", "5020"),
+        source=ControlRef("Rate", "5020", "95020"),
     )
     text = render_lvnet(module, display_name="T.vi").replace("#95020", "")
     with pytest.raises(LvnetReconstructError, match="without a #<uid>"):
