@@ -10,8 +10,10 @@ holds. ``lvnet_settings`` writes and reads the group itself.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
+from ..models import LVType
 from .lvnet_grammar import _LVNET_INSTANCE_KEYWORDS, LVNET_SETTINGS_BY_KEYWORD
 from .lvnet_node_target import control_target_text
 from .lvnet_settings import label_settings_as_written
@@ -26,6 +28,7 @@ from .netlist_models import (
     NameText,
     NetlistInstance,
     NetlistInstanceKind,
+    NetlistTerminalBinding,
     NodeLabelSettings,
     PropertyNodeSettings,
     SharedVariableSettings,
@@ -59,6 +62,49 @@ def _control_text(
     return HandleText(control_target_text(instance.reference, shared_names))
 
 
+# The input of a Property or Invoke Node that takes the reference (``reference``).
+_REFERENCE_INDEX = 0
+
+
+def reference_class_word(lv_type: LVType | None) -> str | None:
+    """The class word of a Property or Invoke Node's reference type: the one
+    ``type_text`` writes inside ``VIServerRefnum{...}``; ``None`` when the type
+    names no class."""
+    return None if lv_type is None else lv_type.server_class
+
+
+def reference_input_type(inputs: Sequence[NetlistTerminalBinding]) -> LVType | None:
+    """The type of the reference input among the ``inputs`` of a Property or Invoke
+    Node."""
+    for binding in inputs:
+        if binding.index == _REFERENCE_INDEX:
+            return binding.lv_type
+    return None
+
+
+def stored_class_as_written(
+    instance: NetlistInstance, *, verbose: bool
+) -> NameText | None:
+    """The ``stored-class=`` of a Property or Invoke Node: the class name the node
+    stores, in verbose text and only where it differs from the class word of its
+    reference type (a node whose reference type names no class always states it)."""
+    word = reference_class_word(reference_input_type(instance.inputs))
+    if not verbose or instance.object_name == word:
+        return None
+    return _name_text(instance.object_name)
+
+
+def stored_class_read(
+    settings: PropertyNodeSettings | InvokeNodeSettings,
+    reference_type: LVType | None,
+) -> str | None:
+    """The class name a Property or Invoke Node stores: the ``stored-class=`` it
+    writes, else the class word of its reference type."""
+    if settings.stored_class is not None:
+        return str(settings.stored_class)
+    return reference_class_word(reference_type)
+
+
 def node_header_settings(
     instance: NetlistInstance,
     *,
@@ -88,7 +134,7 @@ def node_header_settings(
         if isinstance(kind_settings, FunctionSettings):
             common["mode"] = kind_settings.mode
     elif cls is PropertyNodeSettings or cls is InvokeNodeSettings:
-        common["class_name"] = _name_text(instance.object_name)
+        common["stored_class"] = stored_class_as_written(instance, verbose=verbose)
         common["control"] = _control_text(instance, shared_names)
         common["object_method_id"] = instance.object_method_id if verbose else None
         if cls is InvokeNodeSettings:
@@ -140,9 +186,6 @@ def instance_fields(settings: NodeLabelSettings) -> dict[str, Any]:
         if settings.mode is not None:
             fields["settings"] = FunctionSettings(mode=settings.mode)
     elif isinstance(settings, PropertyNodeSettings | InvokeNodeSettings):
-        fields["object_name"] = (
-            None if settings.class_name is None else str(settings.class_name)
-        )
         fields["object_method_id"] = settings.object_method_id
         if isinstance(settings, InvokeNodeSettings):
             fields["method_name"] = (

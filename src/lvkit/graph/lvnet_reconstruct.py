@@ -98,7 +98,11 @@ from .lvnet_handles import (
     read_structure_handle,
     require_name_handle,
 )
-from .lvnet_node_settings import instance_fields
+from .lvnet_node_settings import (
+    instance_fields,
+    reference_input_type,
+    stored_class_read,
+)
 from .lvnet_node_target import (
     read_control_target,
     read_global_target,
@@ -184,11 +188,13 @@ from .netlist import (
 from .netlist_models import (
     ForLoopSettings,
     FrameOutputDrive,
+    InvokeNodeSettings,
     NetlistControlRead,
     NetlistIndicatorDrive,
     NetlistPropertyAccess,
     NetRef,
     NodeTerminal,
+    PropertyNodeSettings,
     ReferenceTarget,
     WhileLoopSettings,
 )
@@ -531,6 +537,9 @@ def _reconstruct_instance(
         assert target.value_terminal is not None
         outputs.append(NetlistOutput(net=target.value_terminal, type="?", lv_type=None))
     assert item.settings is not None
+    object_name: str | None = None
+    if isinstance(item.settings, PropertyNodeSettings | InvokeNodeSettings):
+        object_name = stored_class_read(item.settings, reference_input_type(inputs))
     return NetlistInstance(
         uid=target.uid,
         name=target.name,
@@ -538,6 +547,7 @@ def _reconstruct_instance(
         inputs=inputs,
         outputs=outputs,
         kind=kind_enum,
+        object_name=object_name,
         qualified_name=qualified_name,
         properties=properties,
         global_vi=global_vi,

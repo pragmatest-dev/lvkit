@@ -340,24 +340,25 @@ class FunctionSettings(NodeLabelSettings):
 
 @dataclass(frozen=True)
 class PropertyNodeSettings(NodeLabelSettings):
-    """A Property Node: ``class_name`` is the class name the node stores, quoted
-    whole; ``control`` the front-panel control the node is bound to (a
-    ``front-panel::'<label>'`` reference, ``?`` when the file's binding names none
+    """A Property Node: ``stored_class`` is the class name the node stores, quoted
+    whole, written (verbose text only) when it differs from the class word of the
+    node's reference type; ``control`` the front-panel control the node is bound to
+    (a ``front-panel::'<label>'`` reference, ``?`` when the file's binding names none
     lvkit finds; ``None`` for an unbound node); ``object_method_id`` the object-model
     id the node stores (verbose text only)."""
 
-    class_name: NameText | None = None
+    stored_class: NameText | None = None
     control: HandleText | None = None
     object_method_id: str | None = None
 
 
 @dataclass(frozen=True)
 class InvokeNodeSettings(NodeLabelSettings):
-    """An Invoke Node: ``class_name``, ``control`` and ``object_method_id`` as on a
+    """An Invoke Node: ``stored_class``, ``control`` and ``object_method_id`` as on a
     Property Node, ``method`` the method name the node stores, quoted whole, and
     ``method_code`` its code (verbose text only)."""
 
-    class_name: NameText | None = None
+    stored_class: NameText | None = None
     method: NameText | None = None
     control: HandleText | None = None
     method_code: int | None = None

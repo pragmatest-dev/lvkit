@@ -210,7 +210,7 @@ def test_a_function_reads_back_among_a_property_nodes() -> None:
         object_name="Bool",
     )
     assert _body(module) == [
-        "    property-node#10 with (class-name='Bool'):",
+        "    property-node#10 with (stored-class='Bool'):",
         "      out 'v'@0 : I32",
         "    function 'Reader'#20:",
         "      in 'a' : I32 = property-node#10::'v'@0",

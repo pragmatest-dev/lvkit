@@ -515,11 +515,11 @@ def test_property_and_invoke_nodes_render_handle_and_component_no_todo() -> None
     # `.tmp/render_open_kinds.py`): a Boolean property (`ObjectClass` =
     # `Bool`) and a Tree-control method call (`ObjectClass.Method`).
     assert (
-        "property-node#16295 with (class-name='Bool', control=front-panel::'Abort', "
+        "property-node#16295 with (control=front-panel::'Abort', "
         'label="Abort"):'
     ) in text
     assert (
-        "invoke-node#17125 with (class-name='Tree (strict)', "
+        "invoke-node#17125 with ("
         "method='Point To Row Column', control=front-panel::'Test Hierarchy Tree', "
         'label="Test Hierarchy Tree"):'
     ) in text

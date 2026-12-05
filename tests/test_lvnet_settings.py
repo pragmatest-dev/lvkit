@@ -171,27 +171,27 @@ _SETTING_CASES: list[tuple[str, NodeSettings, str]] = [
     (
         "property-node",
         PropertyNodeSettings(
-            class_name=NameText("Bool"),
+            stored_class=NameText("Bool"),
             control=HandleText("front-panel::'Abort'"),
             label="Abort",
             label_visible=True,
             caption="Stop",
             object_method_id="0045",
         ),
-        " with (class-name='Bool', control=front-panel::'Abort', label=\"Abort\", "
+        " with (stored-class='Bool', control=front-panel::'Abort', label=\"Abort\", "
         'label-visible=True, caption="Stop", object-method-id="0045")',
     ),
     (
         "invoke-node",
         InvokeNodeSettings(
-            class_name=NameText("Tree (strict)"),
+            stored_class=NameText("Tree (strict)"),
             method=NameText("Point To Row Column"),
             label="Tree",
             label_visible=False,
             method_code=7,
             object_method_id="0046",
         ),
-        " with (class-name='Tree (strict)', method='Point To Row Column', "
+        " with (stored-class='Tree (strict)', method='Point To Row Column', "
         'label="Tree", label-visible=False, method-code=7, object-method-id="0046")',
     ),
     ("formula-node", FormulaSettings(text="c = a + b;"), ' with (text="c = a + b;")'),
