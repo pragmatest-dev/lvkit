@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
+from ..function_options import all_option_settings, function_options, option_field
 from ..models import LVType
 from .lvnet_grammar import _LVNET_INSTANCE_KEYWORDS, LVNET_SETTINGS_BY_KEYWORD
 from .lvnet_node_target import (
@@ -22,6 +23,7 @@ from .lvnet_node_target import (
     label_only_control_text,
     shared_target_text,
 )
+from .lvnet_quoted import LvnetParseError
 from .lvnet_settings import label_settings_as_written
 from .netlist_models import (
     BorderNodeSettings,
@@ -139,6 +141,14 @@ def node_header_settings(
             common["configuration"] = kind_settings.configuration
     elif cls is FunctionSettings:
         common["primitive_id"] = instance.primitive_id if verbose else None
+        defaults = {
+            o.setting: o.default for o in function_options(instance.primitive_id)
+        }
+        for word, value in instance.options.items():
+            # An instance read from terse text has no primitive id and holds the
+            # options the text stated, each one different from its default.
+            if defaults.get(word) != value:
+                common[option_field(word)] = value
         if isinstance(kind_settings, FunctionSettings):
             common["mode"] = kind_settings.mode
             common["unit_label"] = kind_settings.unit_label
@@ -186,6 +196,28 @@ def node_header_settings(
     return label_settings_as_written(cls(**common), verbose=verbose)
 
 
+def _stated_options(settings: FunctionSettings) -> dict[str, bool]:
+    """A function's options as its line states them: each option the function has
+    (known by its primitive id) at its stated value or its default. A line with no
+    primitive id (terse text) holds the stated ones only. An option the function
+    does not have is an error."""
+    stated = {
+        word: getattr(settings, option_field(word))
+        for word in all_option_settings()
+        if getattr(settings, option_field(word)) is not None
+    }
+    if settings.primitive_id is None:
+        return stated
+    has = {o.setting: o.default for o in function_options(settings.primitive_id)}
+    for word in stated:
+        if word not in has:
+            raise LvnetParseError(
+                f"function with primitive-id={settings.primitive_id} has no "
+                f"option {word!r}; it has: {', '.join(has) or 'none'}"
+            )
+    return {word: stated.get(word, default) for word, default in has.items()}
+
+
 def instance_fields(settings: NodeLabelSettings) -> dict[str, Any]:
     """The ``NetlistInstance`` fields a read settings dataclass holds: the label (a
     label whose shown flag is not stated is shown, as terse text writes only shown
@@ -204,6 +236,7 @@ def instance_fields(settings: NodeLabelSettings) -> dict[str, Any]:
         fields["settings"] = ExpressViSettings(configuration=settings.configuration)
     elif isinstance(settings, FunctionSettings):
         fields["primitive_id"] = settings.primitive_id
+        fields["options"] = _stated_options(settings)
         if settings.mode is not None or settings.unit_label is not None:
             fields["settings"] = FunctionSettings(
                 mode=settings.mode, unit_label=settings.unit_label

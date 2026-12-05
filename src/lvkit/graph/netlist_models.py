@@ -344,11 +344,19 @@ class FunctionSettings(NodeLabelSettings):
     only) and ``mode`` the operation a Compound Arithmetic node combines its
     inputs with (``CompoundMode.UNREAD`` when the file's mode is not one lvkit
     reads, ``None`` for any other function); ``unit_label`` is the unit a Convert
-    Unit node converts to, as drawn on it (``None`` for any other function)."""
+    Unit node converts to, as drawn on it (``None`` for any other function). Each
+    option word is a right-click option the function stores in its own object
+    flags (``data/function_options.json``), written when it differs from the value
+    of a newly placed node and ``None`` otherwise."""
 
     primitive_id: int | None = None
     mode: CompoundMode | None = None
     unit_label: str | None = None
+    regular_expression: bool | None = None
+    convert_eol: bool | None = None
+    read_lines: bool | None = None
+    include_lower_limit: bool | None = None
+    include_upper_limit: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -807,6 +815,10 @@ class NetlistInstance:
     # A function's primitive id as the file stores it; ``None`` for every other
     # instance kind (``FunctionSettings.primitive_id``).
     primitive_id: int | None = None
+    # A function's right-click options by setting word, each as its object flags
+    # state it (``data/function_options.json``); empty for a function without any
+    # and for every other instance kind.
+    options: dict[str, bool] = field(default_factory=dict)
     # A subVI call's polymorphic VI, by its qualified name, when the call runs one
     # of its variants; ``None`` for every other call (``SubviSettings.polymorphic``).
     polymorphic: str | None = None

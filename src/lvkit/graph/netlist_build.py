@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING
 
 from lvkit.vi_files import is_vi_file
 
+from ..function_options import decode_options
 from ..models import (
     CaseFrame,
     DisableStructureKind,
@@ -1472,6 +1473,12 @@ def _build_instance_gn(
             if kind == NetlistInstanceKind.FUNCTION
             and isinstance(node, GraphPrimitiveNode)
             else None
+        ),
+        options=(
+            decode_options(node.prim_id, node.obj_flags)
+            if kind == NetlistInstanceKind.FUNCTION
+            and isinstance(node, GraphPrimitiveNode)
+            else {}
         ),
         polymorphic=(
             graph.polymorphic_qualified_name(node) if isinstance(node, VINode) else None

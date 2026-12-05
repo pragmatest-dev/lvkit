@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import pytest
 
-from lvkit.codegen.nodes.ops.search_and_replace import REGULAR_EXPRESSION_MODE
 from tests.error_diagrams import (
     BOOL,
     ERR,
@@ -26,6 +25,8 @@ from tests.error_diagrams import (
 
 NAME = "Replace.vi"
 SEARCH_AND_REPLACE = 3914
+# The node's own ``objFlags`` bit (``data/function_options.json``).
+REGULAR_EXPRESSION_MODE = 0x2000000
 
 
 def _replace(

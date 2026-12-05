@@ -603,6 +603,15 @@ def test_shift_register_initialized_round_trips(initialized: bool) -> None:
 
 
 _NO_LABEL = {"label": None, "label-visible": None, "caption": None}
+_NO_OPTIONS = {
+    "primitive-id": None,
+    "unit-label": None,
+    "regular-expression": None,
+    "convert-eol": None,
+    "read-lines": None,
+    "include-lower-limit": None,
+    "include-upper-limit": None,
+}
 
 
 def _shared_variable(settings: SharedVariableSettings, unreadable: str | None = None):
@@ -682,8 +691,8 @@ def test_json_carries_every_setting_by_its_lvnet_name() -> None:
     )
     body = netlist_to_dict(module)["body"]
     assert [item["settings"] for item in body] == [
-        {"primitive-id": None, "mode": "xor", "unit-label": None, **_NO_LABEL},
-        {"primitive-id": None, "mode": None, "unit-label": None, **_NO_LABEL},
+        {**_NO_OPTIONS, "mode": "xor", **_NO_LABEL},
+        {**_NO_OPTIONS, "mode": None, **_NO_LABEL},
         {"object": "'SV.lvlib'::'Value'", "path": "p", **_NO_LABEL},
         {"delay": 2, "initializer-on": None, **_NO_LABEL},
         {"stop": None, "parallel": True, "parallel-instances": 4},
@@ -691,9 +700,8 @@ def test_json_carries_every_setting_by_its_lvnet_name() -> None:
     assert settings_to_json(None) == {}
     assert settings_to_json(CaseSettings()) == {"case-insensitive": False}
     assert settings_to_json(FunctionSettings(mode=CompoundMode.UNREAD)) == {
-        "primitive-id": None,
+        **_NO_OPTIONS,
         "mode": "?",
-        "unit-label": None,
         **_NO_LABEL,
     }
 
