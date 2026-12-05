@@ -11,6 +11,7 @@ Each test builds a tiny diagram and reads it through every view.
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 import pytest
 
@@ -27,13 +28,18 @@ from lvkit.graph.netlist_models import FunctionSettings, NetlistInstance
 from tests.error_diagrams import (
     ERR,
     PATH,
+    REQUIRED,
     STR,
     ErrorViews,
+    Package,
     Project,
     Vi,
     project,  # noqa: F401  (the fixture)
 )
+from tests.test_in_range_and_coerce import _run as in_range
 from tests.test_lvnet_identity import _assert_graph_identity
+from tests.test_search_and_replace_errors import _replace
+from tests.test_write_to_text_file import _write as write_package
 
 BIT_2 = 0x2000000
 BIT_4 = 0x4000000
@@ -184,3 +190,110 @@ def test_the_table_decodes_flags_for_code_generation() -> None:
     assert decode_options(8080, 0x280) == {"convert-eol": False}
     assert decode_options(1042, 0xFFFFFFFF) == {}
     assert all(o.doc_url.startswith("https://") for o in function_options(8070))
+
+
+def test_json_carries_each_option_the_function_has_defaults_included(
+    project: Project,  # noqa: F811
+) -> None:
+    def settings(views: ErrorViews) -> dict:
+        return next(n for n in views.json["body"] if n.get("kind") == "instance")[
+            "settings"
+        ]
+
+    assert settings(_search(project, 0))["regular-expression"] is False
+    assert settings(_write(project, BIT_2))["convert-eol"] is True
+    off = settings(_write(project, 0))
+    assert off["convert-eol"] is False
+    assert "read-lines" not in off
+    read = settings(_read(project, BIT_2 | BIT_4))
+    assert (read["convert-eol"], read["read-lines"]) == (True, True)
+
+
+def test_generated_code_follows_regular_expression(
+    project: Project,  # noqa: F811
+) -> None:
+    on = _replace(project, regex=True).function("a.c", ".")
+    assert (on.result, on.error_out) == ("X.c", None)
+
+
+def test_generated_code_without_regular_expression_is_plain(
+    project: Project,  # noqa: F811
+) -> None:
+    off = _replace(project, regex=False).function("a.c", ".")
+    assert (off.result, off.error_out) == ("aXc", None)
+
+
+def test_generated_code_with_convert_eol_off_writes_the_string_as_it_is(
+    project: Project,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    package = write_package(project, flags=0x280)
+    target = tmp_path / "out.txt"
+    package.function(target, "a\nb")
+    assert target.read_bytes() == b"a\nb"
+
+
+def _read_package(project: Project, flags: int) -> Package:  # noqa: F811
+    vi = Vi("Read Text.vi")
+    target = vi.control("target", PATH, REQUIRED)
+    text_type = vi.add_type(_LINES) if flags & BIT_4 else STR
+    text = vi.indicator("text", text_type)
+    out = vi.error_out()
+    node = vi.primitive(
+        8070,
+        [
+            ("error out", 0, ERR, True),
+            ("text", 2, text_type, True),
+            ("error in", 8, ERR, False),
+            ("file", 11, PATH, False),
+        ],
+        obj_flags=flags,
+    )
+    vi.wire(target, node["file"])
+    vi.wire(node["text"], text)
+    vi.wire(node["error out"], out)
+    project.add(vi)
+    return project.generate("Read Text.vi")
+
+
+_LINES = (
+    '<TypeDesc Type="Array" Format="inline">'
+    '<Dimension Flags="0x00FF" FixedSize="0xFFFFFF" />'
+    f'<TypeDesc TypeID="{STR}" /></TypeDesc>'
+)
+
+
+def test_generated_code_with_read_lines_returns_a_list_of_lines(
+    project: Project,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "in.txt"
+    source.write_bytes(b"one\r\ntwo\nthree")
+    result = _read_package(project, BIT_2 | BIT_4).function(source)
+    assert (result.text, result.error_out) == (["one", "two", "three"], None)
+
+
+def test_generated_code_without_read_lines_returns_the_text(
+    project: Project,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "in.txt"
+    source.write_bytes(b"one\r\ntwo")
+    result = _read_package(project, BIT_2).function(source)
+    assert result.text == "one\ntwo"
+
+
+def test_generated_code_with_convert_eol_off_reads_the_text_as_it_is(
+    project: Project,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "in.txt"
+    source.write_bytes(b"one\r\ntwo")
+    result = _read_package(project, 0).function(source)
+    assert result.text == "one\r\ntwo"
+
+
+def test_generated_in_range_includes_the_upper_limit_when_the_option_is_on() -> None:
+    assert in_range(48.0, 57.0, 57.0, flags=0x300000).in_range is True
+    assert in_range(48.0, 57.0, 57.0, flags=0x200000).in_range is False
+    assert in_range(48.0, 48.0, 57.0, flags=0x100000).in_range is False

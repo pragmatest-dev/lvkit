@@ -691,8 +691,8 @@ def test_json_carries_every_setting_by_its_lvnet_name() -> None:
     )
     body = netlist_to_dict(module)["body"]
     assert [item["settings"] for item in body] == [
-        {**_NO_OPTIONS, "mode": "xor", **_NO_LABEL},
-        {**_NO_OPTIONS, "mode": None, **_NO_LABEL},
+        {"primitive-id": None, "mode": "xor", "unit-label": None, **_NO_LABEL},
+        {"primitive-id": None, "mode": None, "unit-label": None, **_NO_LABEL},
         {"object": "'SV.lvlib'::'Value'", "path": "p", **_NO_LABEL},
         {"delay": 2, "initializer-on": None, **_NO_LABEL},
         {"stop": None, "parallel": True, "parallel-instances": 4},

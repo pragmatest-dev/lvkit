@@ -172,11 +172,6 @@ def test_instance_and_scope_are_kind_tagged_and_nested():
         "primitive-id": None,
         "mode": None,
         "unit-label": None,
-        "regular-expression": None,
-        "convert-eol": None,
-        "read-lines": None,
-        "include-lower-limit": None,
-        "include-upper-limit": None,
         "label": None,
         "label-visible": None,
         "caption": None,
@@ -457,11 +452,6 @@ def test_instance_carries_cpdarith_operation():
         "primitive-id": None,
         "mode": "and",
         "unit-label": None,
-        "regular-expression": None,
-        "convert-eol": None,
-        "read-lines": None,
-        "include-lower-limit": None,
-        "include-upper-limit": None,
         "label": None, "label-visible": None, "caption": None,
     }
     # The operator annotation must not perturb the net identity fields.

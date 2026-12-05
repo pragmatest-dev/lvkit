@@ -24,7 +24,7 @@ from .lvnet_node_target import (
     shared_target_text,
 )
 from .lvnet_quoted import LvnetParseError
-from .lvnet_settings import label_settings_as_written
+from .lvnet_settings import label_settings_as_written, settings_to_json
 from .netlist_models import (
     BorderNodeSettings,
     CallLibrarySettings,
@@ -261,3 +261,14 @@ def instance_fields(settings: NodeLabelSettings) -> dict[str, Any]:
     elif isinstance(settings, SharedVariableSettings):
         fields["settings"] = SharedVariableSettings(path=settings.path)
     return fields
+
+
+def instance_settings_to_json(instance: NetlistInstance) -> dict[str, Any]:
+    """Every setting of ``instance`` by its lvnet name, as verbose text writes
+    them, defaults included. A function's option has its value (its default when
+    text leaves it out); a function without the option has no key for it."""
+    settings = settings_to_json(node_header_settings(instance, verbose=True))
+    for word in all_option_settings():
+        settings.pop(word, None)
+    settings.update(instance.options)
+    return settings

@@ -14,7 +14,7 @@ from typing import Any
 
 from ..models import LVType, TunnelMode, keeps_default_bytes
 from .lvnet_grammar import _LVNET_SCRIPT_KINDS
-from .lvnet_node_settings import node_header_settings
+from .lvnet_node_settings import instance_settings_to_json
 from .lvnet_settings import settings_to_json
 from .lvnet_value_write import value_text
 from .models import (
@@ -463,7 +463,7 @@ def _item_to_dict(
             "qualified_name": item.qualified_name,
             "occurrence": item.occurrence,
             # Every setting of the node's header, as verbose lvnet writes them.
-            "settings": settings_to_json(node_header_settings(item, verbose=True)),
+            "settings": instance_settings_to_json(item),
             # Property Node / Invoke Node only (see NetlistInstance
             # docstring) -- ``None``/``[]`` for every other instance kind.
             "object": item.object_name,

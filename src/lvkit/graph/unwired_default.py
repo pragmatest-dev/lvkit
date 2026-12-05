@@ -323,3 +323,18 @@ def _is_scalar_type(lv_type: LVType | None) -> bool:
         LVTypeKind.ENUM,
         LVTypeKind.RING,
     )
+
+
+def catalog_terminal_label(
+    primitives: PrimitiveResolver,
+    vilib: VILibResolver,
+    node: AnyGraphNode,
+    terminal: Terminal,
+) -> str | None:
+    """The label the catalog gives ``terminal`` of ``node`` (NI's label), or None
+    when the catalog has no such terminal."""
+    catalog = _catalog_terminals(primitives, vilib, node)
+    if catalog is None:
+        return None
+    entry, _, _ = _catalog_terminal(catalog, node, terminal)
+    return getattr(entry, "name", None) if entry is not None else None
