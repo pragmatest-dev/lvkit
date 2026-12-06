@@ -19,6 +19,7 @@ from lvkit.graph.lvnet_type_read import TypeTable
 from lvkit.graph.lvnet_uses_block import render_lvnet_uses
 from lvkit.graph.netlist_build import _build_dependency_manifest
 from lvkit.graph.netlist_models import NetlistDependency
+from lvkit.run_report import Problem, ProblemKind, ProblemStage
 from lvkit.stored_path import from_stored, to_stored
 
 _FORMS = [
@@ -166,7 +167,11 @@ def test_dependency_provenance_identifies_same_named_files_and_archive_member(
     )
     _absent(graph, caller, "Missing.vi", ["", "Missing.vi"])
     elsewhere = tmp_path / "search" / "Fallback.vi"
-    _loaded(graph, caller, elsewhere, ["", "Fallback.vi"], 1)
+    key = _loaded(graph, caller, elsewhere, ["", "Fallback.vi"], 1)
+    graph.record_problem(
+        key,
+        Problem("Fallback.vi", ProblemStage.LOAD, ProblemKind.VALUE_NOT_READ, "test"),
+    )
 
     report = dependency_provenance(graph, caller)
     files = {f["recorded_path"]: f for f in report["files"]}
@@ -182,6 +187,8 @@ def test_dependency_provenance_identifies_same_named_files_and_archive_member(
     fallback = files["./Fallback.vi"]
     assert fallback["found_elsewhere"] == "./search/Fallback.vi"
     assert fallback["resolved_path"] == elsewhere.as_posix()
+    assert fallback["status"] == "resolved"
+    assert fallback["sha256"] == hashlib.sha256(b"").hexdigest()
 
 
 def test_every_entry_reads_back_to_the_built_model(tmp_path: Path) -> None:

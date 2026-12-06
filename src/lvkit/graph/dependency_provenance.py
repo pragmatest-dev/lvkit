@@ -3,16 +3,25 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from typing import TYPE_CHECKING
+from enum import StrEnum
+from typing import TYPE_CHECKING, TypedDict
 
 from lvkit.cache_paths import sha256_file
 from lvkit.llb_origin import vi_file_path
+from lvkit.run_report import Problem, ProblemKind, ProblemStage
 
 from .dependency_path import dependency_path
 from .llb_members import vi_bytes_file
 
 if TYPE_CHECKING:
     from .core import InMemoryVIGraph
+
+
+class DependencyStatus(StrEnum):
+    RESOLVED = "resolved"
+    MISSING = "missing"
+    UNRESOLVED = "unresolved"
+    UNREADABLE = "unreadable"
 
 
 @dataclass(frozen=True)
@@ -22,41 +31,67 @@ class DependencyProvenance:
     dependency: str
     sha256: str | None
     found_elsewhere: str | None
-    status: str
+    status: DependencyStatus
     reason: str | None = None
 
 
-def dependency_provenance(graph: InMemoryVIGraph, vi: str) -> dict[str, object]:
+class DependencyReport(TypedDict):
+    walked: bool
+    files: list[dict[str, str | None]]
+
+
+def dependency_provenance(graph: InMemoryVIGraph, vi: str) -> DependencyReport:
     """Direct dependency files for this VI, using the existing resolution graph.
 
     The logical path of an LLB member is its archive plus member name. Its
     digest is the member's bytes. No result depends on the extraction path.
     """
     entries = []
-    for key in sorted(graph.get_vi_dependencies(vi)):
+    for key in graph.get_vi_dependencies(vi):
         saved = dependency_path(graph, key, vi)
         path = graph._dependency_file_path(key)
         # Labels have the same qualification and path rules as the other views.
         label = graph.key_label(key)
-        problem = next((p for p in graph.problems([key]) if not p.is_note), None)
-        if problem:
-            status, reason = "unreadable", problem.reason
-        elif saved.missing:
-            status, reason = "missing", "recorded dependency was not found"
+        if saved.missing:
+            load_error = next(
+                (
+                    p
+                    for p in graph.problems([key])
+                    if p.kind in (ProblemKind.UNREADABLE, ProblemKind.LVKIT_ERROR)
+                    and p.stage in (ProblemStage.EXTRACT, ProblemStage.LOAD)
+                ),
+                None,
+            )
+            if load_error:
+                status, reason = DependencyStatus.UNREADABLE, load_error.reason
+            else:
+                status, reason = DependencyStatus.MISSING, "dependency was not found"
         elif path is None:
-            status, reason = "unresolved", "no source file was recorded"
+            status, reason = DependencyStatus.UNRESOLVED, "no source file was recorded"
         else:
-            status, reason = "resolved", None
+            status, reason = DependencyStatus.RESOLVED, None
 
         digest, resolved = None, None
-        if status == "resolved" and path is not None:
+        if status is DependencyStatus.RESOLVED and path is not None:
             try:
-                digest = sha256_file(vi_bytes_file(path))
                 resolved = vi_file_path(path).as_posix()
-            except FileNotFoundError:
-                status, reason = "unresolved", "resolved file is unavailable"
+                digest = sha256_file(vi_bytes_file(path))
             except OSError as exc:
-                status, reason = "unreadable", exc.strerror
+                status = (
+                    DependencyStatus.UNRESOLVED
+                    if isinstance(exc, FileNotFoundError)
+                    else DependencyStatus.UNREADABLE
+                )
+                reason = "dependency could not be hashed"
+                if exc.strerror:
+                    reason += f" ({exc.strerror})"
+                graph.record_problem(
+                    key,
+                    Problem(
+                        label, ProblemStage.DESCRIBE, ProblemKind.UNREADABLE, reason
+                    ),
+                    node_type=graph.node_type(key),
+                )
 
         entries.append(
             asdict(
@@ -65,4 +100,5 @@ def dependency_provenance(graph: InMemoryVIGraph, vi: str) -> dict[str, object]:
                 )
             )
         )
+    entries.sort(key=lambda e: (e["recorded_path"] or "", e["dependency"] or ""))
     return {"walked": graph.dependencies_walked(vi), "files": entries}

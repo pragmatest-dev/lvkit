@@ -94,12 +94,55 @@ def test_dependency_provenance_marks_a_walk_skipped_in_none_mode(
     flags = ["--format", "json", "--load-mode", "none", "--no-auto-vilib"]
     assert _lvkit(monkeypatch, "describe", str(_VI), *flags) == 0
     before = json.loads(capsys.readouterr().out)
-    assert _lvkit(
-        monkeypatch, "describe", str(_VI), *flags, "--dependency-provenance"
-    ) == 0
+    assert (
+        _lvkit(monkeypatch, "describe", str(_VI), *flags, "--dependency-provenance")
+        == 0
+    )
     after = json.loads(capsys.readouterr().out)
     assert after.pop("dependency_provenance") == {"walked": False, "files": []}
     assert after == before
+
+
+def test_dependency_provenance_reports_fallback_for_native_subvi(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fixture = Path(__file__).parent / "corpus" / "migration" / "dependency-provenance"
+    caller = tmp_path / "property_write_read_harness.vi"
+    shutil.copyfile(fixture / caller.name, caller)
+    search = tmp_path / "fallback"
+    search.mkdir()
+    callee = search / "property_write_read.vi"
+    shutil.copyfile(fixture / callee.name, callee)
+    flags = [
+        "describe",
+        str(caller),
+        "--format",
+        "json",
+        "--dependency-provenance",
+        "--no-auto-vilib",
+        "--search-path",
+        str(search),
+    ]
+    assert _lvkit(monkeypatch, *flags) == 0
+    (result,) = json.loads(capsys.readouterr().out)["dependency_provenance"]["files"]
+    assert result["recorded_path"] == "./property_write_read.vi"
+    assert result["resolved_path"] == callee.resolve().as_posix()
+    assert result["found_elsewhere"] == "./fallback/property_write_read.vi"
+    assert result["sha256"] == (
+        "896b63fabfac6d64c982eb9b93e03a59c8cffdb8c145e1f578665893023821e3"
+    )
+
+    def unreadable(path: Path) -> str:
+        raise PermissionError(13, "access denied", path)
+
+    monkeypatch.setattr("lvkit.graph.dependency_provenance.sha256_file", unreadable)
+    assert _lvkit(monkeypatch, *flags) == 3
+    captured = capsys.readouterr()
+    (result,) = json.loads(captured.out)["dependency_provenance"]["files"]
+    assert result["status"] == "unreadable"
+    assert result["resolved_path"] == callee.resolve().as_posix()
+    assert result["sha256"] is None
+    assert "dependency could not be hashed" in captured.err
 
 
 def test_callers_names_the_flag_the_command_lacks_when_no_folder_is_found(
