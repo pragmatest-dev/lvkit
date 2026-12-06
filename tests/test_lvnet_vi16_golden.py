@@ -16,6 +16,8 @@ from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from lvkit.load_mode import LoadMode
 from tests.lvnet_lossless import assert_lossless
 
+pytestmark = pytest.mark.usefixtures("pinned_text_encoding")
+
 _VI = Path(
     ".lvkit/cache/samples/OpenG/extracted/File Group 0/user.lib/_OpenG.lib/array/"
     "array.llb/Empty 1D Array (Boolean)__ogtk.vi"
@@ -31,7 +33,7 @@ _LABEL_START = (
 _LABEL_END = '### BSD License End ###")'
 
 _VERBOSE_HEAD = [
-    f"vi '{_NAME}' with (language=0):",
+    f"vi '{_NAME}' with (language=0, text-encoding=\"cp1252\"):",
     f"  {_DESCRIPTION}",
     "  front-panel:",
     "    pattern 4820",

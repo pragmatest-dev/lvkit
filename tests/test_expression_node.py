@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import struct
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -33,6 +34,8 @@ from tests.native_vi import (
     result_values,
     scalar,
 )
+
+pytestmark = pytest.mark.usefixtures("pinned_text_encoding")
 
 _TERMS = (
     '<termList elements="2">'
@@ -210,7 +213,9 @@ def _body_lines(text: str) -> str:
 
 def _assert_round_trips(module, text: str, verbose: bool) -> None:
     rebuilt = reconstruct_module(parse_lvnet(text))
-    assert_lossless(module, rebuilt, "expression node")
+    # Terse text does not carry the verbose-only text encoding.
+    expected = module if verbose else replace(module, text_encoding=None)
+    assert_lossless(expected, rebuilt, "expression node")
     assert render_lvnet(rebuilt, verbose=verbose) == text
 
 

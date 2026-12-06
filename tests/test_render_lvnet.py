@@ -36,6 +36,8 @@ from lvkit.graph.render_lvnet import (
 )
 from lvkit.load_mode import LoadMode
 
+pytestmark = pytest.mark.usefixtures("pinned_text_encoding")
+
 _JKI_SOURCE_ROOT = Path(".lvkit/cache/samples/JKI-VI-Tester/source")
 _GOLDEN_VI = _JKI_SOURCE_ROOT / "Classes" / "TestLoader" / "loadTestsFromTestCase.vi"
 
@@ -276,7 +278,7 @@ def test_golden_load_tests_from_test_case_matches_verified_render() -> None:
 # (`TestCase.lvclass`/`TestLoader.lvclass`/`TestSuite.lvclass` -- a
 # connector pane is a VI-only concept) get none.
 _GOLDEN_LVNET_VERBOSE_BOUNDARY = """\
-vi 'loadTestsFromTestCase.vi' with (language=0):
+vi 'loadTestsFromTestCase.vi' with (language=0, text-encoding="cp1252"):
   uses:
     class 'TestCase.lvclass' with (path="../TestCase/TestCase.lvclass")
     subvi 'TestCase.lvclass:TestCase_Init.vi' with (path="../TestCase/TestCase_Init.vi")

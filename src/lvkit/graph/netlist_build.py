@@ -57,6 +57,7 @@ from ..parser.constants import (
 from ..parser.extfunc_prototype import ExtFuncCall, ExtFuncThread
 from ..parser.node_types import get_display_name
 from ..stored_path import to_stored
+from ..text_encoding import labview_text_encoding
 from .border_kind import BorderKind
 from .border_nodes import (
     UNMAPPED_BORDER_NODE_NAME,
@@ -2900,6 +2901,7 @@ def build_netlist_from_graph(graph: InMemoryVIGraph, vi_name: str) -> NetlistMod
         connector_pane=connector_pane,
         dependencies=dependencies,
         language=ctx.language,
+        text_encoding=labview_text_encoding(ctx.language),
         description=ctx.description,
         panes=named_panes(body, ctx.panes),
         front_panel_labels=list(ctx.front_panel_labels),

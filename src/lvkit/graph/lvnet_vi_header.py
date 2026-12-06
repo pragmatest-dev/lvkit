@@ -19,9 +19,14 @@ _VI_PREFIX = f"{VI_WORD} "
 _DESCRIPTION_PREFIX = f"{_LVNET_INDENT}{DESCRIPTION_WORD} "
 
 
-def vi_header_text(name: str, language: int | None, *, verbose: bool) -> str:
-    """``vi '<name>' with (language=<n>):``; the language is verbose only."""
-    settings = lvnet_settings_group(VISettings(language)) if verbose else ""
+def vi_header_text(
+    name: str, language: int | None, text_encoding: str | None, *, verbose: bool
+) -> str:
+    """``vi '<name>' with (language=<n>, text-encoding="<encoding>"):``; both
+    settings are verbose only."""
+    settings = (
+        lvnet_settings_group(VISettings(language, text_encoding)) if verbose else ""
+    )
     return f"{_VI_PREFIX}{quote_name(name)}{settings}{_LVNET_BLOCK_OPEN}"
 
 
@@ -30,9 +35,9 @@ def description_line_text(description: str) -> str:
     return f"{_DESCRIPTION_PREFIX}{lvnet_literal_token(description)}"
 
 
-def read_vi_header(line: str) -> tuple[str, int | None]:
-    """``(name, language)`` of a ``vi`` line; ``language`` is ``None`` when the
-    line has no ``language`` setting."""
+def read_vi_header(line: str) -> tuple[str, int | None, str | None]:
+    """``(name, language, text_encoding)`` of a ``vi`` line; each setting is
+    ``None`` when the line does not have it."""
     where = "line 1"
     if not line.startswith(_VI_PREFIX) or not line.endswith(_LVNET_BLOCK_OPEN):
         raise LvnetParseError(f"{where}: expected a 'vi <name>:' header, got {line!r}")
@@ -43,7 +48,9 @@ def read_vi_header(line: str) -> tuple[str, int | None]:
     name, end = read_name(head)
     if end != len(head):
         raise LvnetParseError(f"{where}: text after the VI's name: {line!r}")
-    return name, settings.language if settings is not None else None
+    if settings is None:
+        return name, None, None
+    return name, settings.language, settings.text_encoding
 
 
 def read_description(cursor: Cursor) -> str | None:

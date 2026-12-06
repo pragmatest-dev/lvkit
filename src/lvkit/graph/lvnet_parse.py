@@ -528,6 +528,7 @@ class ParsedLvnet:
 
     vi_name: str
     language: int | None = None
+    text_encoding: str | None = None
     description: str | None = None
     uses: tuple[ParsedDependency, ...] = field(default_factory=tuple)
     pattern_id: int | None = None
@@ -1331,7 +1332,7 @@ def parse_lvnet(text: str) -> ParsedLvnet:
     if not lines:
         raise LvnetParseError("empty lvnet text: no 'vi <name>:' header line")
 
-    vi_name, language = read_vi_header(lines[0])
+    vi_name, language, text_encoding = read_vi_header(lines[0])
 
     body_lines, wire_descriptions = split_wire_descriptions(lines)
     cursor = Cursor(body_lines, pos=1)
@@ -1354,6 +1355,7 @@ def parse_lvnet(text: str) -> ParsedLvnet:
     return ParsedLvnet(
         vi_name=vi_name,
         language=language,
+        text_encoding=text_encoding,
         description=description,
         uses=uses,
         pattern_id=panel.pattern_id,

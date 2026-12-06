@@ -994,7 +994,11 @@ def render_lvnet(
     """
     handles = _assign_lvnet_handles(module, verbose=verbose)
     header_name = display_name if display_name is not None else module.vi_name
-    lines: list[str] = [vi_header_text(header_name, module.language, verbose=verbose)]
+    lines: list[str] = [
+        vi_header_text(
+            header_name, module.language, module.text_encoding, verbose=verbose
+        )
+    ]
     if module.description is not None:
         lines.append(description_line_text(module.description))
     render_lvnet_uses(module.dependencies, lines, verbose=verbose)
