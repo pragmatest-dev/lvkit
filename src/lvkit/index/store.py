@@ -724,6 +724,20 @@ def save(project_root: Path, vis: Iterable[VIFacts]) -> None:
         conn.close()
 
 
+def facts_in_memory(vis: Iterable[VIFacts]) -> sqlite3.Connection:
+    """Build a transient index for explicit VI facts. The caller closes it."""
+    conn = sqlite3.connect(":memory:")
+    try:
+        conn.executescript(_SCHEMA)
+        for facts in vis:
+            _write_vi(conn, facts)
+        conn.commit()
+        return conn
+    except BaseException:
+        conn.close()
+        raise
+
+
 def _write_vi(conn: sqlite3.Connection, f: VIFacts) -> None:
     """Replace every row belonging to ``f.path`` with ``f``'s."""
     _delete_vi(conn, f.path)

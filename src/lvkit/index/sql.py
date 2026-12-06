@@ -35,10 +35,13 @@ from __future__ import annotations
 import re
 import sqlite3
 import time
+from collections.abc import Iterable
+from contextlib import closing
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import store
+from .model import VIFacts
 
 # The SQLite authorizer actions a read-only query may perform.
 _ALLOWED_ACTIONS = frozenset(
@@ -555,13 +558,7 @@ def run_query(
     Raises :class:`QueryError` if the project has no index yet, the statement
     is not a single SELECT/CTE, or the query exceeds ``timeout_s``.
     """
-    kw = _first_keyword(sql)
-    if kw not in ("SELECT", "WITH"):
-        raise QueryError(
-            "only read-only SELECT/WITH queries are allowed "
-            f"(statement started with {kw or '<empty>'!r})"
-        )
-
+    _require_select(sql)
     db_file = store.db_path(project_root)
     if not db_file.exists():
         raise QueryError(
@@ -570,40 +567,58 @@ def run_query(
 
     # mode=ro (NOT immutable): immutable would ignore the -wal file and miss
     # rows a writer left in the WAL that aren't checkpointed yet.
-    conn = sqlite3.connect(f"file:{db_file}?mode=ro", uri=True)
+    with closing(sqlite3.connect(f"file:{db_file}?mode=ro", uri=True)) as conn:
+        return _select(conn, sql, row_cap, timeout_s)
+
+
+def query_facts(
+    facts: Iterable[VIFacts], sql: str, *, row_cap: int = DEFAULT_ROW_CAP
+) -> QueryResult:
+    """Run the same read-only query on transient facts without a project cache."""
+    _require_select(sql)
+    with closing(store.facts_in_memory(facts)) as conn:
+        return _select(conn, sql, row_cap, DEFAULT_TIMEOUT_S)
+
+
+def _require_select(sql: str) -> None:
+    kw = _first_keyword(sql)
+    if kw not in ("SELECT", "WITH"):
+        raise QueryError(
+            "only read-only SELECT/WITH queries are allowed "
+            f"(statement started with {kw or '<empty>'!r})"
+        )
+
+
+def _select(
+    conn: sqlite3.Connection, sql: str, row_cap: int, timeout_s: float
+) -> QueryResult:
+    _install_views(conn)
+    deadline = time.monotonic() + timeout_s
+
+    def _progress() -> int:
+        return 1 if time.monotonic() > deadline else 0
+
+    conn.set_progress_handler(_progress, 2000)
+    conn.set_authorizer(_authorizer)
+
     try:
-        _install_views(conn)
+        cur = conn.execute(sql)
+        fetched = cur.fetchmany(row_cap + 1)
+    except sqlite3.OperationalError as e:
+        # progress-handler abort surfaces as "interrupted"
+        if "interrupt" in str(e).lower():
+            raise QueryError(f"query exceeded the {timeout_s:g}s time limit") from e
+        raise QueryError(str(e)) from e
+    except sqlite3.Warning as e:
+        # sqlite3.Warning is not a subclass of sqlite3.Error.
+        raise QueryError(f"one statement per query only ({e})") from e
+    except sqlite3.Error as e:
+        raise QueryError(str(e)) from e
 
-        deadline = time.monotonic() + timeout_s
-
-        def _progress() -> int:
-            return 1 if time.monotonic() > deadline else 0
-
-        conn.set_progress_handler(_progress, 2000)
-        conn.set_authorizer(_authorizer)
-
-        try:
-            cur = conn.execute(sql)
-            fetched = cur.fetchmany(row_cap + 1)
-        except sqlite3.OperationalError as e:
-            # progress-handler abort surfaces as "interrupted"
-            if "interrupt" in str(e).lower():
-                raise QueryError(f"query exceeded the {timeout_s:g}s time limit") from e
-            raise QueryError(str(e)) from e
-        except sqlite3.Warning as e:
-            # stacked statements ("SELECT 1; DROP TABLE vis") — sqlite3.Warning
-            # is NOT a subclass of sqlite3.Error, so it needs its own clause.
-            raise QueryError(f"one statement per query only ({e})") from e
-        except sqlite3.Error as e:
-            # includes "not authorized" from the authorizer (defence in depth)
-            raise QueryError(str(e)) from e
-
-        columns = [d[0] for d in cur.description] if cur.description else []
-        truncated = len(fetched) > row_cap
-        rows = [list(r) for r in fetched[:row_cap]]
-        return QueryResult(columns=columns, rows=rows, truncated=truncated)
-    finally:
-        conn.close()
+    columns = [d[0] for d in cur.description] if cur.description else []
+    truncated = len(fetched) > row_cap
+    rows = [list(r) for r in fetched[:row_cap]]
+    return QueryResult(columns=columns, rows=rows, truncated=truncated)
 
 
 # --- Canned aggregates (hot paths — design §3b, §7.2) -----------------------
