@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import TypeVar
 
-from ..models import ClusterField, LVType
+from ..models import LVType
 from .lvnet_drives import is_dead_slot
 from .lvnet_named_types import named_identity
 from .netlist_models import (
@@ -200,8 +200,7 @@ FIELD_RULES: dict[_Key, FieldRule] = {
         "a node's #n count is computed from the module's nodes (``netref_text``)",
         [(NetlistInstance, "occurrence")],
     ),
-    # --- known loss, phase B: structure nets, values ---
-    # --- known loss, phase D: text form and reader ---
+    # --- known loss ---
     **_rules(
         _KL,
         "§3",
@@ -214,43 +213,9 @@ FIELD_RULES: dict[_Key, FieldRule] = {
     **_rules(
         _KL,
         "§10.2",
-        "a type reads back different from the one written",
-        [
-            (LVType, "kind"),
-            (LVType, "classname"),
-            (LVType, "typedef_name"),
-            (LVType, "ref_type"),
-            (LVType, "fields"),
-            (LVType, "values"),
-            (LVType, "dimensions"),
-            (LVType, "dimension_sizes"),
-            (LVType, "element_default"),
-            (LVType, "fixed_point"),
-            (LVType, "element_type"),
-            (LVType, "server_class"),
-            (LVType, "class_id"),
-            (LVType, "event_rows"),
-            (LVType, "value_type"),
-            (ClusterField, "name"),
-            (NetlistOutput, "lv_type"),
-            (NetlistTerminalBinding, "lv_type"),
-        ],
-        phase="D",
-    ),
-    **_rules(
-        _KL,
-        "§10.2",
         "the .NET type of a type that is neither a .NET reference nor an array is "
         "not in the text",
         [(LVType, "dotnet_type")],
-        phase="D",
-    ),
-    **_rules(
-        _KL,
-        "§9",
-        "a name reads back as its handle's text, except a subvi's and a function's, "
-        "whose handle is the name",
-        [(NetlistInstance, "name")],
         phase="D",
     ),
 }

@@ -283,10 +283,12 @@ def _item_list_text(
         rep = ENUM_REPRESENTATION.get(underlying) or quote_name(underlying)
     else:
         rep = SCALAR_WORDS.get(underlying) or quote_name(underlying)
-    if not lv_type.values:
+    if lv_type.values is None:
         if underlying is None:
             return _braced(word, UNKNOWN)
         return _braced(word, rep, UNKNOWN)
+    if not lv_type.values:
+        return _braced(word, rep)
     items = list(lv_type.values.items())
     ordinal = [ev.value for _, ev in items] == list(range(len(items)))
     parts = [rep]

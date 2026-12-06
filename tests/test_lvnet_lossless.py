@@ -97,8 +97,7 @@ def test_compare_models_a_type_against_none_is_a_type_mismatch() -> None:
         "lv_type",
         "type",
     )
-    assert mismatch.rule is not None
-    assert mismatch.rule.kind is FieldKind.KNOWN_LOSS
+    assert mismatch.rule is None  # a lost type is never explained by a rule
 
 
 def test_compare_models_a_different_list_length_is_a_length_mismatch() -> None:
