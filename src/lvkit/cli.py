@@ -556,6 +556,11 @@ def main() -> int:
         ),
     )
     add_fail_fast_arg(gen_parser)
+    gen_parser.add_argument(
+        "--source-map",
+        action="store_true",
+        help="Write a .py.map.json file next to each ordinary VI's Python module.",
+    )
     _add_project_root_arg(gen_parser)
     _add_load_mode_arg(gen_parser)
     _add_library_root_args(gen_parser)
@@ -2171,6 +2176,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
             search_path=search_path,
             run=run,
             panel=args.panel,
+            source_map=getattr(args, "source_map", False),
         )
         warn_python_311_fstrings(extended_length(Path(args.output)))
         return finish(run, result["stopped"])

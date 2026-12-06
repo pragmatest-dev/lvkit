@@ -15,6 +15,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from lvkit.cache_paths import sha256_file
 from lvkit.codegen import build_module
 from lvkit.codegen.ast_optimizer import (
     merge_variants_imports,
@@ -78,6 +79,7 @@ from lvkit.codegen.scan_module import (
     SCAN_MODULE_SOURCE,
     scan_import,
 )
+from lvkit.codegen.source_map import SourceSpan, write_source_map
 from lvkit.codegen.type_constants import share_type_constants
 from lvkit.codegen.type_module import build_type_module
 from lvkit.codegen.user_events_module import (
@@ -924,6 +926,7 @@ def generate_python(
     search_path: SearchEntries = None,
     run: RunProblems | None = None,
     panel: bool = False,
+    source_map: bool = False,
 ) -> dict:
     """Generate Python from VI files.
 
@@ -940,6 +943,7 @@ def generate_python(
             it; with ``fail_fast`` on, the run ends at the first problem.
         panel: also write each VI's NiceGUI front panel next to its module
             (``lvkit.panel``); a control it has no widget for is a gap.
+        source_map: Write a .py.map.json sidecar for each ordinary VI module.
 
     Returns:
         Summary dict with keys: vilib, ast, error, failed counts,
@@ -1465,6 +1469,11 @@ def generate_python(
                     )
                     data_files: dict[str, bytes] = {}
                     hooks: list[PanelHooks] = []
+                    spans: list[SourceSpan] | None = (
+                        []
+                        if source_map and not vi_context.properties.is_global_vi
+                        else None
+                    )
                     code = build_module(
                         vi_context,
                         vi_name,
@@ -1473,11 +1482,20 @@ def generate_python(
                         data_files=data_files,
                         gaps=vi_gaps,
                         hooks_out=hooks,
+                        source_map=spans,
                     )
 
                     # Validate syntax
                     ast.parse(code)
                     _write_module_files(output_path, code, data_files, module_copies)
+                    if spans is not None:
+                        source = graph.get_vi_source_path(vi_name)
+                        digest = (
+                            sha256_file(source) if source and source.is_file() else None
+                        )
+                        write_source_map(
+                            output_path, graph.key_label(vi_name), digest, spans
+                        )
                     if panel and not vi_context.properties.is_global_vi:
                         write_panel(
                             graph,

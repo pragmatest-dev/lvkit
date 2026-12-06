@@ -119,6 +119,7 @@ class CodeGenContext:
 
     graph: InMemoryVIGraph | None = field(default=None, repr=False)
     vi_name: str | None = None
+    map_statements: bool = False
     # Fully qualified name of the VI being generated (library + class +
     # name). Used in resolution diagnostics so an LLM can find the source.
     qualified_vi_name: str | None = None

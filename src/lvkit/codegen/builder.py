@@ -58,6 +58,7 @@ from .panel_hooks import (
 )
 from .panel_names import panel_names
 from .references import REFERENCE_KINDS, generated_nodes
+from .source_map import SourceSpan, StatementOrigin, mark, mark_origin, source_spans
 from .type_constants import share_type_constants
 from .type_default import control_default
 from .variant_values import wrap_if_coerced
@@ -76,6 +77,7 @@ def build_module(
     shared: ModuleParts | None = None,
     hooks_out: list[PanelHooks] | None = None,
     share_types: bool = True,
+    source_map: list[SourceSpan] | None = None,
 ) -> str:
     """Build complete Python module from VI context.
 
@@ -99,6 +101,7 @@ def build_module(
         share_types: Whether each ``LVType`` the module writes more than once is
             defined once (``type_constants``); a caller that joins several modules
             does it on the joined module instead.
+        source_map: When supplied, receives the spans of emitted node statements.
 
     Returns:
         Python source code as string
@@ -126,6 +129,7 @@ def build_module(
         gaps=gaps,
     )
     ctx.function_name = to_function_name(vi_context.name)
+    ctx.map_statements = source_map is not None
     ctx.qualified_vi_name = vi_context.qualified_name
     if shared is not None:
         shared.share_with(ctx)
@@ -156,7 +160,10 @@ def build_module(
 
     # Fix locations and unparse
     ast.fix_missing_locations(module)
-    return ast.unparse(module)
+    source = ast.unparse(module)
+    if source_map is not None:
+        source_map.extend(source_spans(module, source))
+    return source
 
 
 def function_body(
@@ -270,14 +277,21 @@ def generate_body(
     statements: list[ast.stmt] = []
     if frame is not None:
         statements.extend(reads_in_frame(ctx, frame))
-        statements.extend(ctx.local_indicators.writes_in_frame(frame, ctx))
+        writes = ctx.local_indicators.writes_in_frame(frame, ctx)
+        if ctx.map_statements:
+            structure, key = frame
+            mark_origin(writes, StatementOrigin.from_graph(structure, structure, key))
+        statements.extend(writes)
     for tier in topological_sort_tiered(operations, ctx):
         for node in tier:
             fragment = generate_node(node, ctx)
             statements.extend(fragment.statements)
             ctx.merge(fragment.bindings)
             ctx.imports.update(fragment.imports)
-            statements.extend(ctx.local_indicators.assignments_after(node, ctx))
+            writes = ctx.local_indicators.assignments_after(node, ctx)
+            if ctx.map_statements:
+                mark(writes, node)
+            statements.extend(writes)
     return share_guards(statements)
 
 

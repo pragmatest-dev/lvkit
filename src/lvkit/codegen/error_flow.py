@@ -34,6 +34,7 @@ from lvkit.parser.constants import NODE_CLASS_CALL_BY_REF
 
 from .ast_utils import build_assign, parse_expr, to_var_name
 from .fragment import CodeFragment
+from .source_map import mark
 from .type_default import type_default
 
 if TYPE_CHECKING:
@@ -301,6 +302,9 @@ def _skipped_on_error(
         return fragment
     # A skipped node passes the incoming error on.
     defaults = output_defaults(node, ctx, fragment.bindings, assigned, error)
+    if ctx.map_statements:
+        mark(body, node)
+        mark(defaults, node)
     test = ast.If(
         test=parse_expr(no_error_occurred(error)),
         body=body,

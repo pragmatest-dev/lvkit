@@ -39,6 +39,15 @@ lvkit generate "Convert File Extension (String).vi" \
 
 This writes the generated Python to `outputs/convert_file_extension_string/`.
 
+Add `--source-map` to write a `.py.map.json` beside each ordinary VI module.
+The sidecar records the VI and Python SHA-256 digests and one-based Python
+line spans with the originating LabVIEW node UID, enclosing structure UID,
+and frame key. It reports statements emitted for diagram nodes, including
+guarded assignments and indicator writes at frame entry. Inlined expressions,
+generated helper statements,
+classes, Global VIs, and modules that combine saved or polymorphic instances
+are outside this mapping.
+
 ## Output layout
 
 `generate` creates one subfolder per input, directly under `-o`: the package,
