@@ -29,7 +29,8 @@ from ..refnum_kinds import (
 )
 from ..refnum_tag import TAG_TYPE_NAME
 from ..string_literal import quote_name, quote_string
-from .lvnet_pane_type import FUNCTION_NAME, pane_text
+from .lvnet_pane_type import FUNCTION_NAME, PANE_WORD, pane_text
+from .lvnet_repeated_types import plain_types, written_type
 from .lvnet_tag_text import TYPE_NAME_KEY, io_name_text, record_parts
 from .lvnet_unknown import (
     CLASS_ID_KEY,
@@ -155,7 +156,64 @@ def type_text(
             f"{quote_name(lv_type.typedef_name)} : {definition_text(lv_type, True)}"
         )
         return _braced(TYPEDEF_WORD, written)
-    return definition_text(lv_type, expand, values)
+    return written_type(
+        naming_word(lv_type), lambda: definition_text(lv_type, expand, values)
+    )
+
+
+def structure_text(lv_type: LVType) -> str:
+    """``definition_text`` of ``lv_type`` with every type in it written in full, for
+    comparing two structures."""
+    with plain_types():
+        return definition_text(lv_type)
+
+
+def naming_word(lv_type: LVType) -> str | None:
+    """The type word of a type whose braces carry a list: the types spec §10.2
+    defines once in ``types:`` when a VI's text writes one twice. None for every
+    other type (a wrapper of one type, a typedef, a class, an error cluster, a
+    scalar)."""
+    if lv_type.unreadable is not None or lv_type.typedef_name:
+        return None
+    kind = lv_type.kind
+    if kind in (LVTypeKind.ENUM, LVTypeKind.RING):
+        if not lv_type.values:
+            return None
+        return ENUM_WORD if kind == LVTypeKind.ENUM else RING_WORD
+    if kind in (LVTypeKind.CLUSTER, LVTypeKind.TYPEDEF_REF):
+        if _is_error_cluster(lv_type) or not lv_type.fields:
+            return None
+        return CLUSTER_WORD
+    if kind != LVTypeKind.PRIMITIVE:
+        return None
+    underlying = lv_type.underlying_type
+    if underlying == FUNCTION_NAME:
+        return PANE_WORD if lv_type.pane else None
+    if underlying == "Map":
+        return MAP_WORD
+    if underlying == "Refnum":
+        return _refnum_naming_word(lv_type)
+    return None
+
+
+def _refnum_naming_word(lv_type: LVType) -> str | None:
+    """The word of a reference whose braces hold a list of parts beyond its class:
+    a strict VI Server reference, a user event with its data, a registration with
+    its rows."""
+    if lv_type.ref_type == "UDClassInst" or lv_type.classname:
+        return None
+    kind = refnum_kind_for(lv_type.ref_type)
+    if kind is None:
+        return None
+    if kind.parts == RefnumParts.CLASS:
+        has_parts = lv_type.element_type is not None
+    elif kind.parts == RefnumParts.EVENT_NAME:
+        has_parts = lv_type.element_type is not None or bool(lv_type.user_event_name)
+    elif kind.parts == RefnumParts.EVENT_ROWS:
+        has_parts = bool(lv_type.event_rows)
+    else:
+        return None
+    return kind.type_word if has_parts else None
 
 
 def definition_text(

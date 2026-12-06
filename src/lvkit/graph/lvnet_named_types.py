@@ -19,6 +19,7 @@ from .lvnet_grammar import (
     _LVNET_TYPE_SEP,
     _TYPES_HEADER_LINE,
 )
+from .lvnet_repeated_types import Naming
 from .lvnet_type_write import definition_text
 from .netlist_models import (
     NetlistConstant,
@@ -131,18 +132,27 @@ def collect_named_types(module: NetlistModule, *, verbose: bool) -> dict[str, LV
     return dict(sorted(seen.items()))
 
 
-def render_lvnet_named_types(named: dict[str, LVType], lines: list[str]) -> None:
+def render_lvnet_named_types(
+    named: dict[str, LVType],
+    lines: list[str],
+    repeats: Naming | None = None,
+) -> None:
     """The ``types:`` section for ``named`` (identity -> type): one
     ``type '<identity>' : <definition>`` line per entry, in the given
-    order. Appends nothing (no empty header) when ``named`` is empty. Shared by a
-    VI's section and a ``.ctl`` document's, so an entry has one spelling."""
-    if not named:
+    order, then one for each generated name ``repeats`` wrote (spec §10.2: an
+    unnamed type written twice), sorted by type word and number. Appends nothing
+    (no empty header) when there is no entry. Shared by a VI's section and a
+    ``.ctl`` document's, so an entry has one spelling."""
+    entries = [(identity, definition_text(t)) for identity, t in named.items()]
+    if repeats is not None:
+        entries.extend(repeats.entries())
+    if not entries:
         return
     lines.append(_TYPES_HEADER_LINE)
-    for identity, lv_type in named.items():
+    for name, definition in entries:
         lines.append(
-            f"{_ENTRY_INDENT}{_TYPE_ENTRY_WORD} {quote_name(identity)}"
-            f"{_LVNET_TYPE_SEP}{definition_text(lv_type)}"
+            f"{_ENTRY_INDENT}{_TYPE_ENTRY_WORD} {quote_name(name)}"
+            f"{_LVNET_TYPE_SEP}{definition}"
         )
 
 

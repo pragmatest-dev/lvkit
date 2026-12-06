@@ -25,6 +25,7 @@ from lvkit.conversion_gap import ConversionGap
 from lvkit.graph.models import PrimitiveNode
 from lvkit.models import ClusterField, LVType, LVTypeKind, Terminal
 from tests.helpers import exec_generated
+from tests.lvnet_names import inline_named_types
 from tests.structure_diagrams import (
     BOOL,
     I32,
@@ -446,7 +447,7 @@ def test_the_border_nodes_are_nets_of_the_structure_in_the_views(
     views = load(
         tmp_path, (tmp_path / "T_BDHb.xml").read_text(encoding="utf-8"), MAP_TYPES
     )
-    assert views.diagram == (
+    assert inline_named_types(views.diagram, views.lvnet) == (
         "    in-place-element#100:\n"
         "      tunnel out0 : Map{key : String, value : I32}\n"
         "      tunnel out1 : String\n"

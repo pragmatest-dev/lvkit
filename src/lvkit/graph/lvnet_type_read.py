@@ -296,6 +296,9 @@ class TypeTable:
     def _read(self, text: str) -> LVType | None:
         if text.startswith("'"):
             name, _ = read_name(text)
+            definition = self._entries.get(name)
+            if definition is not None:
+                return self.read(definition)
             return _primitive(name)
         if text.startswith(UNKNOWN):
             return self._read_unknown(text)

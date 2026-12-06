@@ -19,6 +19,7 @@ import pytest
 from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
+from tests.lvnet_names import inline_named_types
 from tests.structure_diagrams import (
     TYPES,
     Views,
@@ -261,11 +262,12 @@ def test_a_reference_type_is_written_read_back_and_shown_in_every_view(
 ) -> None:
     case = _CASES[name]
     views = _views(tmp_path, case)
-    assert f"      out 'x+1'@0 : {case.text}" in views.lvnet.splitlines()
-    assert f"      out 'x+1' : {case.text}" in views.terse.splitlines()
+    lvnet = inline_named_types(views.lvnet)
+    assert f"      out 'x+1'@0 : {case.text}" in lvnet.splitlines()
+    terse = inline_named_types(views.terse)
+    assert f"      out 'x+1' : {case.text}" in terse.splitlines()
     assert any(
-        line.startswith(f"      in 'x'@1 : {case.text}")
-        for line in views.lvnet.splitlines()
+        line.startswith(f"      in 'x'@1 : {case.text}") for line in lvnet.splitlines()
     )
     if case.constant:
         assert f"(unnamed): {case.described} = " in views.describe

@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from lvkit.models import PaneSlot
+from tests.lvnet_names import inline_named_types
 from tests.structure_diagrams import STR, TYPES
 from tests.test_lvnet_driver_refnums import (
     Case,
@@ -112,8 +113,10 @@ def test_a_strict_vi_reference_writes_its_pane_and_reads_it_back(
 ) -> None:
     case = _CASES[name]
     views = _views(tmp_path, case)
-    assert f"      out 'x+1'@0 : {case.text}" in views.lvnet.splitlines()
-    assert f"      out 'x+1' : {case.text}" in views.terse.splitlines()
+    lvnet = inline_named_types(views.lvnet)
+    assert f"      out 'x+1'@0 : {case.text}" in lvnet.splitlines()
+    terse = inline_named_types(views.terse)
+    assert f"      out 'x+1' : {case.text}" in terse.splitlines()
     _round_trips(views)
 
 
@@ -166,5 +169,6 @@ def test_a_non_strict_vi_reference_and_a_strict_control_reference_are_unchanged(
         folder = tmp_path / str(number)
         folder.mkdir()
         views = _views(folder, case)
-        assert f"      out 'x+1'@0 : {case.text}" in views.lvnet.splitlines()
+        lvnet = inline_named_types(views.lvnet)
+        assert f"      out 'x+1'@0 : {case.text}" in lvnet.splitlines()
         _round_trips(views)

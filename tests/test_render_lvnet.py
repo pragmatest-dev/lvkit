@@ -35,6 +35,7 @@ from lvkit.graph.render_lvnet import (
     render_lvnet,
 )
 from lvkit.load_mode import LoadMode
+from tests.lvnet_names import inline_named_types
 
 pytestmark = pytest.mark.usefixtures("pinned_text_encoding")
 
@@ -249,7 +250,9 @@ def test_golden_load_tests_from_test_case_matches_verified_render() -> None:
         pytest.skip("JKI-VI-Tester sample corpus not present")
     graph, vi_name = loaded
     module = build_netlist_from_graph(graph, vi_name)
-    text = render_lvnet(module, display_name="loadTestsFromTestCase.vi")
+    text = inline_named_types(
+        render_lvnet(module, display_name="loadTestsFromTestCase.vi")
+    )
     assert text == _GOLDEN_LVNET
 
 
@@ -331,7 +334,9 @@ def test_golden_verbose_boundary_shows_recommended_and_omits_unknown() -> None:
         pytest.skip("JKI-VI-Tester sample corpus not present")
     graph, vi_name = loaded
     module = build_netlist_from_graph(graph, vi_name)
-    text = render_lvnet(module, display_name="loadTestsFromTestCase.vi", verbose=True)
+    text = inline_named_types(
+        render_lvnet(module, display_name="loadTestsFromTestCase.vi", verbose=True)
+    )
     # Everything up to (not including) the "block-diagram:" section --
     # Phase 2 dropped the blank-line separators, so slice on the next
     # section header, not a blank-line split.
@@ -340,7 +345,7 @@ def test_golden_verbose_boundary_shows_recommended_and_omits_unknown() -> None:
 
     # terse (default / verbose=False) is completely unaffected.
     terse = render_lvnet(module, display_name="loadTestsFromTestCase.vi")
-    assert terse == _GOLDEN_LVNET
+    assert inline_named_types(terse) == _GOLDEN_LVNET
 
 
 def test_requirement_word_required_optional_unknown_and_recommended() -> None:

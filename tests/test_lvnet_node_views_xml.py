@@ -23,6 +23,7 @@ from tests.error_diagrams import (
 )
 from tests.event_diagrams import event_loop_vi
 from tests.lvnet_lossless import assert_lossless
+from tests.lvnet_names import inline_named_types
 from tests.structure_diagrams import (
     I32 as STRUCTURE_I32,
 )
@@ -78,7 +79,7 @@ def test_an_event_filter_node_is_its_own_kind_with_its_cluster_hidden(
 ) -> None:
     project.add(event_loop_vi())
     views = project.views("Events.vi")
-    assert views.diagram.splitlines()[19:26] == [
+    assert inline_named_types(views.diagram, views.lvnet).splitlines()[19:26] == [
         "        case this-vi 'Panel Close?':",
         "          event-data-node#150:",
         f"            in @0 : {_FILTER_CLUSTER} unwired ; default ?",

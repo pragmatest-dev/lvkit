@@ -33,6 +33,7 @@ from tests.event_diagrams import (
     value_change_frame,
 )
 from tests.live_io_recorder import Recorder
+from tests.lvnet_names import inline_named_types
 from tests.user_event_diagrams import (
     BOOL,
     ListenFrame,
@@ -619,7 +620,7 @@ def test_the_views_of_a_user_event_vi_are_what_they_were_before_code_generation(
     project.add(lifecycle_vi())
     views = project.views("Stopper.vi")
     assert views.describe_body() == _DESCRIBE
-    assert views.terse == _TERSE
+    assert inline_named_types(views.terse) == _TERSE
     assert '"event_rows": [{"name": "Stop", "event_type": 1000}]' in json.dumps(
         views.json
     )

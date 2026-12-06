@@ -65,6 +65,7 @@ from .lvnet_named_types import (
     render_lvnet_named_types,
 )
 from .lvnet_node_settings import node_header_settings
+from .lvnet_repeated_types import Naming, naming, record_repeats
 from .lvnet_settings import (
     label_settings_as_written,
     lvnet_settings_group,
@@ -81,7 +82,7 @@ from .lvnet_terminal_line import (
     terminal_names,
     terminal_token,
 )
-from .lvnet_type_write import definition_text, type_text
+from .lvnet_type_write import structure_text, type_text
 from .lvnet_uses_block import render_lvnet_uses
 from .lvnet_value_write import value_text
 from .lvnet_vi_header import description_line_text, vi_header_text
@@ -345,7 +346,7 @@ def _assign_lvnet_handles(module: NetlistModule, *, verbose: bool) -> _LvnetHand
         output_indices=_collect_output_indices(module.body, verbose=verbose),
         show_ids=verbose,
         named_definitions={
-            identity: definition_text(named)
+            identity: structure_text(named)
             for identity, named in collect_named_types(module, verbose=True).items()
         },
         shared_names=_shared_labels(module),
@@ -957,6 +958,26 @@ def render_lvnet(
     display_name: str | None = None,
     verbose: bool = False,
 ) -> str:
+    """Render a ``NetlistModule`` to lvnet text. A type its verbose text writes
+    twice or more is named once (spec §10.2, ``lvnet_repeated_types``); the names
+    come from the verbose rendering, so terse text uses the same ones.
+    See ``_render_lvnet_document`` for the document."""
+    repeats = record_repeats(
+        lambda: _render_lvnet_document(module, display_name, verbose=True, repeats=None)
+    )
+    with naming(repeats) as names:
+        return _render_lvnet_document(
+            module, display_name, verbose=verbose, repeats=names
+        )
+
+
+def _render_lvnet_document(
+    module: NetlistModule,
+    display_name: str | None,
+    *,
+    verbose: bool,
+    repeats: Naming | None,
+) -> str:
     """Render a ``NetlistModule`` to the lvnet text surface -- see
     ``docs/_internal/design/netlist-language.md`` §2-§10 (CLOSED grammar
     only).
@@ -1023,7 +1044,9 @@ def render_lvnet(
         if not o.placed:
             lines.append(_lvnet_indicator_drive_line(o, body_indent, handles))
 
-    render_lvnet_named_types(collect_named_types(module, verbose=verbose), lines)
+    render_lvnet_named_types(
+        collect_named_types(module, verbose=verbose), lines, repeats
+    )
 
     return "\n".join(
         settings_before_operator(line) for line in expand_wire_descriptions(lines)
@@ -1035,7 +1058,7 @@ def _departs_from_types_section(lv_type: LVType, handles: _LvnetHandles) -> bool
     ``types:`` section holds under its name, so that reading the name would give
     another type."""
     return any(
-        definition_text(named) != handles.named_definitions.get(identity)
+        structure_text(named) != handles.named_definitions.get(identity)
         for identity, named in iter_named_subtypes(lv_type)
     )
 
@@ -1064,7 +1087,7 @@ def _constant_group(
         if (
             departs
             or site_type is None
-            or definition_text(net.lv_type) != definition_text(site_type)
+            or structure_text(net.lv_type) != structure_text(site_type)
         ):
             own = TypeText(type_text(net.lv_type, expand=departs))
     return lvnet_settings_group(
