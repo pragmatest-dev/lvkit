@@ -557,7 +557,10 @@ def _terminal_is_informative(t: Terminal) -> bool:
     (unwired, unnamed pane slots, e.g. a big DAQmx SubVI's spare terminals);
     any labeled or typed terminal is kept. A ``Void`` terminal is a dead pane
     slot with no data — LabVIEW draws neither a wire stub nor a label for it, so
-    it is never shown even if it carries a leftover name."""
+    it is never shown even if it carries a leftover name. A hidden terminal (Visible
+    Items turned off) is not drawn on the node, so it is not listed either."""
+    if t.hidden:
+        return False
     if t.lv_type is not None and lv_type_label(t.lv_type) == "Void":
         return False
     if _terminal_display_name(t):
@@ -581,7 +584,7 @@ def _terminal_help_lines(node: AnyGraphNode) -> list[str]:
         # A nested Bundle/Unbundle-By-Name field shows its FULL dotted path here
         # (the tooltip never truncates), while the glyph row + connector panel
         # keep the terse leaf ``display_name``.
-        label = t.field_path or _terminal_label(t)
+        label = ".".join(t.field_path) or _terminal_label(t)
         return f"  {label}: {ty}"
 
     ins = sorted((t for t in terms if t.direction == "input"), key=lambda t: t.index)

@@ -74,17 +74,21 @@ def _round_trips(views: Views) -> None:
 def test_this_vi_names_the_vi_by_its_decoded_class(tmp_path: Path) -> None:
     views = _views(tmp_path, "This VI", THIS_VI_TYPE, read=True)
     assert views.diagram == (
-        "    vi-server-reference This_VI_80 : This VI\n"
-        "    function Increment_810 : Increment\n"
-        "      in   x   : I32 = This_VI_80::This VI\n"
-        "      out  x+1 : I32"
+        "    vi-server-reference#80 : VIServerRefnum{VI} with (object=this-vi, "
+        'label="This VI", label-visible=True)\n'
+        "    function 'Increment'#810 with (primitive-id=1057):\n"
+        "      out 'x+1'@0 : I32\n"
+        "      in 'x'@1 : I32 = vi-server-reference#80::value"
     )
     _round_trips(views)
 
 
 def test_this_application_is_told_from_this_vi_by_its_type(tmp_path: Path) -> None:
     views = _views(tmp_path, "AppRef", APPLICATION_TYPE)
-    assert views.diagram == "    vi-server-reference AppRef_80 : This Application"
+    assert views.diagram == (
+        "    vi-server-reference#80 : VIServerRefnum{Application} "
+        'with (object=this-application, label="AppRef", label-visible=True)'
+    )
     _round_trips(views)
 
 
@@ -93,25 +97,38 @@ def test_a_label_is_not_the_target(tmp_path: Path) -> None:
     This VI; one labelled "This VI" whose type names no class is not."""
     (tmp_path / "a").mkdir()
     named = _views(tmp_path / "a", "Current VI Reference", THIS_VI_TYPE)
-    assert named.diagram == "    vi-server-reference Current_VI_Reference_80 : This VI"
+    assert named.diagram == (
+        "    vi-server-reference#80 : VIServerRefnum{VI} "
+        'with (object=this-vi, label="Current VI Reference", label-visible=True)'
+    )
     (tmp_path / "b").mkdir()
     plain = _views(tmp_path / "b", "This VI", CONTROL_TYPE)
-    assert plain.diagram == "    vi-server-reference This_VI_80 : ?"
+    assert plain.diagram == (
+        "    vi-server-reference#80 : VIServerRefnum{ComboBox} "
+        'with (object=?, label="This VI", label-visible=True)'
+    )
     _round_trips(plain)
 
 
 def test_a_control_reference_names_the_control_not_its_label(tmp_path: Path) -> None:
     views = _views(tmp_path, "channel list", CONTROL_TYPE, control="Table")
-    assert views.diagram == "    vi-server-reference channel_list_80 : Table"
+    assert views.diagram == (
+        "    vi-server-reference#80 : VIServerRefnum{ComboBox} "
+        "with (object=front-panel::'Table', "
+        'label="channel list", label-visible=True)'
+    )
     _round_trips(views)
 
 
 def test_a_control_named_like_a_built_in_target_is_quoted(tmp_path: Path) -> None:
     views = _views(tmp_path, "Ref", CONTROL_TYPE, control="This VI")
-    assert views.diagram == '    vi-server-reference Ref_80 : "This VI"'
+    assert views.diagram == (
+        "    vi-server-reference#80 : VIServerRefnum{ComboBox} "
+        "with (object=front-panel::'This VI', label=\"Ref\", label-visible=True)"
+    )
     _round_trips(views)
     instance = reconstruct_module(parse_lvnet(views.lvnet)).body[0]
-    assert instance.reference.control == "This VI"  # type: ignore[union-attr]
+    assert instance.reference.control.name == "This VI"  # type: ignore[union-attr]
 
 
 def test_json_tags_the_instance_with_its_target(tmp_path: Path) -> None:
@@ -141,9 +158,11 @@ def test_describe_names_a_reference_by_what_it_references(tmp_path: Path) -> Non
 
 
 def test_the_line_needs_a_handle_and_a_target() -> None:
-    base = "vi Refs.vi :\n  block-diagram :\n    "
-    with pytest.raises(LvnetParseError, match="<handle> : <target>"):
-        parse_lvnet(base + "vi-server-reference This_VI_1")
+    base = "vi 'Refs.vi':\n  block-diagram:\n    "
+    with pytest.raises(LvnetParseError, match="<type>"):
+        parse_lvnet(base + "vi-server-reference#1")
+    with pytest.raises(LvnetParseError, match="object="):
+        parse_lvnet(base + "vi-server-reference#1 : VIServerRefnum{VI}")
 
 
 def test_two_controls_with_one_label_say_which_is_referenced(tmp_path: Path) -> None:
@@ -158,8 +177,11 @@ def test_two_controls_with_one_label_say_which_is_referenced(tmp_path: Path) -> 
         [],
     )
     views = load(tmp_path, xml, _TYPES)
-    assert views.diagram == "    vi-server-reference Ref_80 : Tree (id 5020)"
+    assert views.diagram == (
+        "    vi-server-reference#80 : VIServerRefnum{ComboBox} "
+        "with (object=front-panel::'Tree'#20, label=\"Ref\", label-visible=True)"
+    )
     assert views.json["body"][0]["control_uid"] == "5020"
     _round_trips(views)
     instance = reconstruct_module(parse_lvnet(views.lvnet)).body[0]
-    assert instance.reference.control_uid == "5020"  # type: ignore[union-attr]
+    assert instance.reference.control.terminal_uid == "5020"  # type: ignore[union-attr]

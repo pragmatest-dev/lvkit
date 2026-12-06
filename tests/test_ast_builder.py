@@ -23,6 +23,7 @@ from lvkit.models import (
     LVTypeKind,
     Terminal,
     Tunnel,
+    TunnelMode,
 )
 from tests.corpus_graphs import OPENG_USERLIB
 from tests.helpers import build_graph, error_cluster_type, tunnel_terminals
@@ -397,6 +398,12 @@ def test_build_module_with_while_loop():
                 to_parent_kind="loop",
             ),
             Wire.from_terminals(
+                from_terminal_id="tun:inner1",
+                to_terminal_id="tun:inner2",
+                from_parent_kind="loop",
+                to_parent_kind="loop",
+            ),
+            Wire.from_terminals(
                 from_terminal_id="tun:outer2",
                 to_terminal_id="out:1",
                 from_parent_kind="loop",
@@ -418,7 +425,8 @@ def test_build_module_with_while_loop():
                     inner_terminal_uid="tun:inner1",
                 ),
                 Tunnel(
-                    tunnel_type="lMax",
+                    tunnel_type="lpTun",
+                    mode=TunnelMode.LAST_VALUE,
                     outer_terminal_uid="tun:outer2",
                     inner_terminal_uid="tun:inner2",
                 ),
@@ -1319,16 +1327,16 @@ class TestLVTypeLvLabel:
     members, a cluster's fields, or a refnum's kind down to a bare Python
     annotation."""
 
-    def test_enum_with_typedef_shows_members_in_ordinal_order(self):
+    def test_enum_with_typedef_shows_members_in_item_order(self):
         from lvkit.models import EnumValue, LVType
 
         enum = LVType(
             kind=LVTypeKind.ENUM,
             typedef_name="lib:MethodEnum.ctl",
             values={
-                "tearDown": EnumValue(value=2),
                 "setUp": EnumValue(value=0),
                 "testMethod": EnumValue(value=1),
+                "tearDown": EnumValue(value=2),
             },
         )
         assert enum.type_descriptor() == "MethodEnum{setUp, testMethod, tearDown}"
@@ -1340,7 +1348,7 @@ class TestLVTypeLvLabel:
             kind=LVTypeKind.RING,
             values={"b": EnumValue(value=1), "a": EnumValue(value=0)},
         )
-        assert ring.type_descriptor() == "ring{a, b}"
+        assert ring.type_descriptor() == "ring{b = 1, a = 0}"
 
     def test_enum_with_no_values_is_empty_braces(self):
         from lvkit.models import LVType

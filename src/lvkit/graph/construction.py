@@ -58,6 +58,7 @@ from ..parser.node_types import (
     PrimitiveNode as ParserPrimitiveNode,
 )
 from ..parser.vi import _decode_element, variant_is_empty
+from ..refnum_tag import RefnumTag, RefnumTagNode
 from ..run_report import Problem, ProblemKind, ProblemStage
 from ..text_encoding import decode_labview_text
 from ..type_defaults import get_default_for_type
@@ -70,6 +71,7 @@ from .builders import (
     GraphBuildContext,
 )
 from .builders.operations import callee_keys
+from .control_default import default_for
 from .core import _graph_node_to_op_kind, _node_order_key
 from .held_values import mark_held_outputs
 from .models import (
@@ -125,14 +127,18 @@ def _string_display_value(raw_bytes: bytes) -> str | None:
 
 
 def _ring_type(
-    lv_type: LVType | None, labels: list[str], values: list[int]
+    lv_type: LVType | None,
+    labels: list[str],
+    values: list[int],
+    disabled: list[int] | None = None,
 ) -> LVType | None:
     """A ring control's or constant's type, with its items.
 
     The VI's type map records a ring as its bare integer (``NumUInt16``,
     ``NumInt32``, ...): unlike an enum's, a ring's items are not part of its
     type, only of its heap ddo (``labels`` from the ``multiLabel``, ``values``
-    from ``ringSparseValues``, empty when they are the ordinals). This returns
+    from ``ringSparseValues``, empty when they are the ordinals; ``disabled``
+    from ``ringDisabledIndicies``). This returns
     a RING of that same representation carrying the items, so every view can
     name them -- or, for an array of rings, the array with its element made a
     ring. Anything that isn't an integer (an enum, which already carries its
@@ -141,7 +147,7 @@ def _ring_type(
     if lv_type is None or not labels:
         return lv_type
     if lv_type.kind == LVTypeKind.ARRAY and lv_type.element_type is not None:
-        element = _ring_type(lv_type.element_type, labels, values)
+        element = _ring_type(lv_type.element_type, labels, values, disabled)
         if element is lv_type.element_type:
             return lv_type
         return dataclasses.replace(lv_type, element_type=element)
@@ -152,8 +158,38 @@ def _ring_type(
     return dataclasses.replace(
         lv_type,
         kind=LVTypeKind.RING,
-        values=enum_values_from_labels(labels, values),
+        values=enum_values_from_labels(labels, values, disabled),
     )
+
+
+def _with_refnum_tag(lv_type: LVType | None, tag: RefnumTag | None) -> LVType | None:
+    """``lv_type`` carrying the tag part of its reference control; for an array,
+    its element carries it. Unchanged when there is no tag."""
+    return _with_refnum_tags(lv_type, RefnumTagNode(tag=tag) if tag else None)
+
+
+def _with_refnum_tags(
+    lv_type: LVType | None, node: RefnumTagNode | None
+) -> LVType | None:
+    """``lv_type`` carrying the tags ``node`` holds: a reference's own, an array's
+    element's, a cluster's per field (only when the counts agree, else the
+    cluster is left as it is rather than paired wrongly)."""
+    if lv_type is None or node is None:
+        return lv_type
+    if lv_type.kind == LVTypeKind.ARRAY and lv_type.element_type is not None:
+        element = _with_refnum_tags(lv_type.element_type, node)
+        return dataclasses.replace(lv_type, element_type=element)
+    if node.tag is not None:
+        return dataclasses.replace(lv_type, refnum_tag=node.tag)
+    if lv_type.kind == LVTypeKind.CLUSTER and lv_type.fields:
+        if len(lv_type.fields) != len(node.fields):
+            return lv_type
+        fields = [
+            dataclasses.replace(f, type=_with_refnum_tags(f.type, sub))
+            for f, sub in zip(lv_type.fields, node.fields)
+        ]
+        return dataclasses.replace(lv_type, fields=fields)
+    return lv_type
 
 
 def _control_ring_type(lv_type: LVType | None, ctrl: Any) -> LVType | None:
@@ -185,24 +221,10 @@ def _control_ring_type(lv_type: LVType | None, ctrl: Any) -> LVType | None:
         if all(new.type is old.type for new, old in zip(fields, lv_type.fields)):
             return lv_type
         return dataclasses.replace(lv_type, fields=fields)
-    return _ring_type(lv_type, ctrl.enum_values, ctrl.ring_values)
-
-
-def _default_for(
-    ctrl: ParsedFPControl | None, lv_type: LVType | None
-) -> tuple[str | None, object]:
-    """A control's default value and, for a cluster or array, its decoded parts
-    (``Terminal.default_structured``). A default holding a class instance is read
-    again with the class's private-data fields, which are known only once the class
-    is loaded (``lv_type`` carries them); every other default is as the parse read
-    it."""
-    if ctrl is None:
-        return None, None
-    if ctrl.default_raw is not None and lv_type is not None:
-        value, _, structured = _decode_element(ctrl.default_raw, lv_type)
-        if value is not None:
-            return value, structured
-    return ctrl.default_value, None
+    return _with_refnum_tag(
+        _ring_type(lv_type, ctrl.enum_values, ctrl.ring_values, ctrl.ring_disabled),
+        ctrl.refnum_tag,
+    )
 
 
 class DecodedConstant(NamedTuple):
@@ -534,14 +556,16 @@ class ConstructionMixin:
             for ctrl in fp.controls:
                 fp_by_uid[ctrl.uid] = ctrl
 
-        # Build inner ddo_uid → fPDCO uid mapping for ctlRefConst resolution.
-        # ctlRefConst.ddo_uid points to the inner ddo element inside an fPDCO;
-        # we need to map that back to the fPDCO uid to find the FP terminal.
-        ddo_to_fpdco: dict[str, str] = (
-            {ctrl.ddo_uid: ctrl.uid for ctrl in fp.controls if ctrl.ddo_uid}
-            if fp
-            else {}
-        )
+        # Build inner ddo_uid → fPDCO uid mapping for ctlRefConst resolution and
+        # for the front-panel object an event names. ctlRefConst.ddo_uid points
+        # to the inner ddo element inside an fPDCO; we need to map that back to
+        # the fPDCO uid to find the FP terminal. An event names a typedef
+        # control by the control it wraps.
+        ddo_to_fpdco: dict[str, str] = {}
+        for ctrl in fp.controls if fp else []:
+            for ddo_uid in (ctrl.ddo_uid, *ctrl.wrapped_ddo_uids):
+                if ddo_uid:
+                    ddo_to_fpdco[ddo_uid] = ctrl.uid
 
         # Build connector pane lookup: fp_dco_uid -> slot index
         conpane_slots: dict[str, int] = {}
@@ -589,7 +613,7 @@ class ConstructionMixin:
                     vi_key, ctrl.unwritable, f"the control {ctrl.name or fp_term.uid!r}"
                 )
             q_term_uid = self._qid(vi_key, fp_term.uid)
-            default_value, default_structured = _default_for(ctrl, lv_type)
+            default_value, default_structured = default_for(ctrl, lv_type)
             terminal = FPTerminal(
                 id=q_term_uid,
                 index=slot_index,
@@ -601,9 +625,15 @@ class ConstructionMixin:
                 is_public=is_public,
                 caption=ctrl.caption if ctrl else None,
                 caption_visible=ctrl.caption_visible if ctrl else False,
+                unit_label=ctrl.unit_label if ctrl else None,
+                unit_label_visible=ctrl.unit_label_visible if ctrl else False,
                 starts_hidden=ctrl.starts_hidden if ctrl else None,
                 enable_state=ctrl.starting_enable_state if ctrl else None,
                 mechanical_action=ctrl.mechanical_action if ctrl else None,
+                default_matches_typedef=(
+                    ctrl.default_matches_typedef if ctrl else None
+                ),
+                key_bindings=ctrl.key_bindings if ctrl else (),
                 element_control_type=ctrl.element_control_type if ctrl else None,
                 element_mechanical_action=(
                     ctrl.element_mechanical_action if ctrl else None
@@ -619,6 +649,7 @@ class ConstructionMixin:
                 unwritable=ctrl.unwritable if ctrl else None,
                 enum_values=ctrl.enum_values if ctrl else [],
                 undecoded_strings=ctrl.undecoded_strings if ctrl else 0,
+                description=ctrl.description if ctrl else "",
                 starting_properties=ctrl.starting_properties if ctrl else {},
             )
             vi_terminals.append(terminal)
@@ -693,7 +724,10 @@ class ConstructionMixin:
             term_info = bd.terminal_info.get(const.uid)
             if term_info and term_info.parsed_type:
                 lv_type = self._enrich_type(term_info.parsed_type, vi_key)
-            lv_type = _ring_type(lv_type, const.ring_labels, const.ring_values)
+            lv_type = _ring_type(
+                lv_type, const.ring_labels, const.ring_values, const.ring_disabled
+            )
+            lv_type = _with_refnum_tags(lv_type, const.refnum_tags)
             lv_type = self.with_class_levels(lv_type)
 
             decoded = decode_constant(const, lv_type=lv_type)
@@ -721,8 +755,15 @@ class ConstructionMixin:
                 empty_variant=decoded.empty_variant,
                 structured_value=decoded.structured,
                 label=const.label,
+                label_text=const.label_text,
+                label_visible=const.label_visible,
                 display_format=const.display_format,
+                unit_label=const.unit_label,
+                unit_label_visible=const.unit_label_visible,
                 collapsed=const.collapsed,
+                default_matches_typedef=const.default_matches_typedef,
+                value_class=const.value_class,
+                value_class_version=const.value_class_version,
                 terminals=[const_terminal],
             )
             g.add_node(q_const_uid, node=const_node)
@@ -924,6 +965,7 @@ class ConstructionMixin:
                     inverted=t_info.inverted,
                     indexing_disabled=t_info.indexing_disabled,
                     dco_uid=t_info.dco_uid,
+                    hidden=t_info.hidden,
                 )
                 node_terminals.append(terminal)
 
@@ -1051,23 +1093,19 @@ class ConstructionMixin:
             # Outputs a node's input still holds (a field, an array element).
             mark_held_outputs(graph_node, primitive_terminals)
             if isinstance(node, SelectNode):
-                if graph_node.node_type == "decomposeClusterNode":
-                    # The IPES cluster border node — Bundle/Unbundle BY NAME,
-                    # direction read off the FIELD terminals just enriched
-                    # above (same rule render.nodes.mux_display_name uses).
-                    # Fixed here, at the one place every consumer (render
-                    # header, describe, netlist) reads ``graph_node.name``
-                    # from, so "decompose" jargon never leaks to any of them.
+                if graph_node.node_type in ("decomposeClusterNode", "nMux"):
+                    # The In Place Element cluster border node and the
+                    # Bundle/Unbundle By Name node — both by name, direction
+                    # read off the FIELD terminals just enriched above (same
+                    # rule render.nodes.mux_display_name uses). Fixed here, at
+                    # the one place every consumer (render header, describe,
+                    # netlist) reads ``graph_node.name`` from.
                     renamed = bundle_unbundle_name(
                         graph_node.terminals,
                         by_name=True,
                     )
                     if renamed is not None:
                         graph_node.name = renamed
-                if node.poser_uid:
-                    g.add_node(q_node_uid, node=graph_node, poser_uid=node.poser_uid)
-                    vi_node_uids.add(q_node_uid)
-                    continue
 
             # Feedback Node (hiddenFBNode master / slaveFBInputNode write side):
             # stash the master<->slave link + z^-N delay as node attributes so
@@ -1094,7 +1132,10 @@ class ConstructionMixin:
                 vi_node_uids.add(q_node_uid)
                 continue
 
-            g.add_node(q_node_uid, node=graph_node)
+            if node.poser_uid:
+                g.add_node(q_node_uid, node=graph_node, poser_uid=node.poser_uid)
+            else:
+                g.add_node(q_node_uid, node=graph_node)
             vi_node_uids.add(q_node_uid)
 
         # === 4. Set parent/frame on inner operation nodes ===
@@ -1314,6 +1355,7 @@ class ConstructionMixin:
                 source=src_end,
                 dest=dst_end,
                 vi=vi_key,
+                description=wire.description,
             )
 
         # === 7. Connect SubVI call terminals to callee FP terminals ===
@@ -1379,7 +1421,7 @@ class ConstructionMixin:
             lv_type = control_type_to_lvtype(ctrl.control_type)
         lv_type = _control_ring_type(lv_type, ctrl)
         lv_type = self.with_class_levels(lv_type)
-        default_value, default_structured = _default_for(ctrl, lv_type)
+        default_value, default_structured = default_for(ctrl, lv_type)
         return FPTerminal(
             id=self._qid(vi_key, f"fp{ctrl.uid}"),
             index=None,
@@ -1390,9 +1432,13 @@ class ConstructionMixin:
             is_public=False,
             caption=ctrl.caption,
             caption_visible=ctrl.caption_visible,
+            unit_label=ctrl.unit_label,
+            unit_label_visible=ctrl.unit_label_visible,
             starts_hidden=ctrl.starts_hidden,
             enable_state=ctrl.starting_enable_state,
             mechanical_action=ctrl.mechanical_action,
+            default_matches_typedef=ctrl.default_matches_typedef,
+            key_bindings=ctrl.key_bindings,
             element_control_type=ctrl.element_control_type,
             element_mechanical_action=ctrl.element_mechanical_action,
             fp_dco_uid=ctrl.uid,
@@ -1404,6 +1450,7 @@ class ConstructionMixin:
             unwritable=ctrl.unwritable,
             enum_values=ctrl.enum_values,
             undecoded_strings=ctrl.undecoded_strings,
+            description=ctrl.description,
             starting_properties=ctrl.starting_properties,
         )
 
@@ -1742,6 +1789,7 @@ class ConstructionMixin:
         {
             "lSR",
             "lMax",
+            "parForWorkers",
             "lpTun",
             TUNNEL_CLASS_CASE_SEL,
             "seqTun",
@@ -1987,6 +2035,7 @@ class ConstructionMixin:
                         direction=TerminalDirection.of(ti.is_output),
                         name=ti.name,
                         lv_type=lv_type,
+                        hidden=ti.hidden,
                     )
                 )
 

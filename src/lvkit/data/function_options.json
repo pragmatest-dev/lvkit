@@ -1,0 +1,55 @@
+{
+  "_comment": "Right-click options a function stores as bits of its own objFlags, by primResID: the bit, the lvnet setting word (NI's menu word in kebab case), NI's menu word, the value of a newly placed node, and NI's page that names the option.",
+  "options": {
+    "1127": [
+      {
+        "bit": 2097152,
+        "setting": "include-lower-limit",
+        "ni_name": "Include lower limit",
+        "default": true,
+        "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/in-range-and-coerce.html"
+      },
+      {
+        "bit": 1048576,
+        "setting": "include-upper-limit",
+        "ni_name": "Include upper limit",
+        "default": false,
+        "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/in-range-and-coerce.html"
+      }
+    ],
+    "3914": [
+      {
+        "bit": 33554432,
+        "setting": "regular-expression",
+        "ni_name": "Regular Expression",
+        "default": false,
+        "doc_url": "https://docs-be.ni.com/api/bundle/labview-api-ref/page/functions/search-and-replace-string.html"
+      }
+    ],
+    "8070": [
+      {
+        "bit": 33554432,
+        "setting": "convert-eol",
+        "ni_name": "Convert EOL",
+        "default": true,
+        "doc_url": "https://docs-be.ni.com/api/bundle/labview-api-ref/page/functions/read-from-text-file.html"
+      },
+      {
+        "bit": 67108864,
+        "setting": "read-lines",
+        "ni_name": "Read Lines",
+        "default": false,
+        "doc_url": "https://docs-be.ni.com/api/bundle/labview-api-ref/page/functions/read-from-text-file.html"
+      }
+    ],
+    "8080": [
+      {
+        "bit": 33554432,
+        "setting": "convert-eol",
+        "ni_name": "Convert EOL",
+        "default": true,
+        "doc_url": "https://docs-be.ni.com/api/bundle/labview-api-ref/page/functions/write-to-text-file.html"
+      }
+    ]
+  }
+}

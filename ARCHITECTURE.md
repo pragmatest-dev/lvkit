@@ -131,9 +131,9 @@ A VI is a Python function, so a VI reference is that function and the VI it hold
 
 | View | Entry point | Where |
 |------|-------------|-------|
-| Diagram (SVG/HTML) | `build_scene(graph, vi_name)` → SVG | `render/scene.py:1816`; body `render/__init__.py` |
-| lvnet (text) | `build_netlist_from_graph(graph, vi_name)` → `render_lvnet(module)` | `cli.py:1244-1246`; `graph/render_lvnet.py:1993` |
-| describe (text) | `describe_vi(graph, vi_name)` | `cli.py:1259` |
+| Diagram (SVG/HTML) | `build_scene(graph, vi_name)` → SVG | `render/scene.py:1850`; body `render/__init__.py` |
+| lvnet (text) | `build_netlist_from_graph(graph, vi_name)` → `render_lvnet(module)` | `cli.py:1410-1412`; `graph/render_lvnet.py:2309` |
+| describe (text) | `describe_vi(graph, vi_name)` | `cli.py:1414` |
 | codegen (Python) | `build_module(vi_context, vi_name)` | `codegen/builder.py` |
 
 **Trap I fell into:** `render_vi_body` only handles `fmt` `svg`/`html`
@@ -731,145 +731,36 @@ symbol, LV footprint from public reference *for measurements only*, never
 copying NI pixels). See [[feedback_verify_render_against_reference]],
 [[feedback_never_fake_lookups]].
 
-### "The VI netlist IR must be a TRUE netlist (schematic of concurrent nets), not a sequential SSA IR — the core design intent behind --format netlist"
-<!-- was memory: project_netlist_is_a_schematic -->
+### lvnet: the netlist text of a VI
 
-The `describe --format netlist` IR exists because **LabVIEW dataflow IS a schematic**: nodes are parts, wires are nets, and all data flows **simultaneously, like electrical signals** — there is no statement order. That is the whole reason a netlist was chosen as the representation. The maintainer wants a REAL netlist, not "netlist-inspired SSA."
+**The grammar is `docs/_internal/design/netlist-language.md`**; its receipts are in
+`docs/_internal/design/lvnet-evidence/`, and the reason for each rule follows the rule.
+The renderer and parser do not write it yet: they write an earlier form (handles such as
+`Launch_VI_Tester_189` and `loop_11697`, a trailing `; inverted`), and spec §18 lists the
+work. What follows is where lvnet sits in the architecture.
 
-The current emitter drifted into a **gated-SSA IR wearing a netlist costume** (γ/σ merges rendered as `select`/`shift`/`collect`, `dest := source` assignments, scope-local abbreviated net names). The maintainer's verdict: "THE IR IS THE WORST … I SAID NETLIST INSPIRED AND YOU MADE SHIT SANDWICH INSPIRED." This is a hard design constraint, not a preference.
-
-**LOSSLESS IR — THE HARDEST LAW.** The netlist IR must express the ENTIRETY of the program; a human or agent must be able to understand the whole VI from this text ALONE, with zero data loss. NEVER arbitrarily drop "uninteresting" information — every instance (full qualified component path), every terminal (inputs AND outputs, wired or not), every type, every constant/default value, every wire, every frame + selector value, shift-register seed/recur, must be present. No summarizing, no abbreviating, no collapsing that loses a fact. (This is DISTINCT from the Properties-section terse/verbose curation, which applies only to VI *settings* like Window flags — the DATAFLOW/structure/wiring is always complete.) The repeated failure here was rendering *summaries* and calling them the IR.
-
-**DON'T INVENT SYNTAX — APE ESTABLISHED NETLIST/HARDWARE-IR LANGUAGES.** Web-searched prior art (Aug 2026). Chosen base: **FIRRTL** (chipsalliance firrtl-spec) — the only netlist-family IR that is human-readable AND has all of: typed ports (`input x : T`/`output`), `inst U of Module`, `<=` connect, `when/else` conditionals (= LabVIEW case frames), `reg` (= shift registers/feedback), typed signals, constants. Extend ONLY for LabVIEW's DYNAMIC loops (`for`/`while` — no hardware netlist has them; they unroll). Rejected: SPICE/BLIF (no types/no control flow), EDIF (LISP-y, machine-only, unreadable), gate-level Verilog (no control flow), Yosys RTLIL (has control via process/switch but verbose + tool-facing). Note FIRRTL's `<=` is `sink <= source` (reads right-to-left) — standard convention, keep unless the maintainer says flip. Criteria the maintainer set: "read most simply for humans but still pack the semantics and structure for agents."
-
-A true-netlist rendering must satisfy (each fixes a defect the maintainer surfaced on `loadTestsFromTestCase.vi`):
-1. **One name per net, spelled identically at driver and every reader** — follow a wire by grepping its name, land once. No `_short_net` abbreviation, no `out0` meaning a loop net in one place and a case net in another, no quoted-in-header/unquoted-in-arm.
-2. **Every node — structures included — presents its outputs the same way.** A subVI reads `ins ▷ Node ▷ outs`; a case/loop is also a node and lists its output nets on its own header, NOT hoisted into separate `select`/merge lines below the frames.
-3. **Each frame declares what it drives onto the structure's output nets, inside the frame** — don't force the reader to reconstruct a frame's contribution from a bottom-of-block `select`.
-4. **Read in flow order, source → dest** (a schematic runs left-to-right), never `dest = source`.
-5. **No fake machinery**: a tunnel/merge whose source is identical in every frame is a plain wire, not a degenerate `select`.
-6. **Concurrent, not sequential**: present it as connectivity (a set of parts + nets), not `:=` assignment statements.
-
-**CONVERGED DESIGN (2026-08-25, after a long iteration).** The netlist is a GENERATED (never hand-written) lossless IR, FIRRTL's *structure* but 100% LabVIEW *vocabulary*, with types INLINE at each node (no separate "component"/`extmodule` interface block — that was a rejected FIRRTL import; every subVI node shows its own terminals+types+wires+defaults, exactly as it appears on the diagram). Agreed keyword table: `vi` (the described VI) · `subVI <qualified>` (a call; kinds also `function <LV name>` / `property-node` / `invoke-node` / `feedback-node` / `constant` / `local-variable` / `formula-node` / `comment`) · `case` + `frame "<value>"` · `for-loop` / `while-loop` · `flat-sequence` / `stacked-sequence` · `event-structure` · `diagram-disable` / `conditional-disable` / `type-specialization` · `in-place-element` · `shift-register` (init/each) · `tunnel : <auto-indexing|last-value|concatenating|pass-through[ + conditional]>` · `control`/`indicator` (= the VI's `in`/`out` boundary) · `wire` (a net, followed by name). Data types render as faithful LVType `: T` (`DBL`,`String`,`Error`,`[String]`,`Cluster{…}`,`Enum{…}`,`MyClass.lvclass`,`refnum{…}`). Working prototype: `.tmp/ir_to_lvnet.py` transforms `describe --format json` → this text (proves lossless-by-generation on `loadTestsFromTestCase.vi`), with sample renders `.tmp/before.lvnet`/`.tmp/after.lvnet`. **BINDING OPERATOR — DECIDED (final, 2026-08-26, supersedes `:=` and `<=`): `=` means "connected to a DRIVER" — a net OR a constant (a *literal* is a constant, an *identifier* like `loop0.shift0` is a net, per the Verilog convention); `default <value>` with NO `=` means UNWIRED (the terminal falls back to its default; for a type with no literal default → `default (default T)`). Direction is `sink = source` (terminal/boundary-output on the LEFT, R→L dataflow).** The Greek `γ/μ/η` AND the `select`/`shift`/`collect` rename are BOTH DEAD in the human surface — case output = per-frame `caseN.outK = source` line INSIDE each frame; shift register = a `shift-register <net> :` block (`init =` / `each =`); loop output tunnel = `tunnel <net> : <mode> = source`, or for a Conditional one a `tunnel <net> : <mode>+conditional :` block (`value =` / `condition =`, the wire on its condition terminal). (select/shift/collect survive only as INTERNAL JSON `kind` tags in `ir_to_lvnet.py`, never in the text.) `.tmp/*.lvnet` + `ir_to_lvnet.py` are stale on the operator ONLY (they still show `<=`; final is `=`) — everything else in them is the landed form. STILL OPEN: whether to collapse a degenerate all-frames-identical tunnel to a plain wire; the exact per-construct TERSE reduction (categories known, not field-by-field); verify not-yet-modeled LV constructs (Timed Loop, Call By Reference, MathScript — proposed keywords `timed-loop`/… unverified in the model; Global and Shared Variable are modeled, netlist-language.md §7). It is an IR in the CLASS of a hardware IR (FIRRTL is to VHDL as LLVM IR is to C) — the synthesizable subset could in principle flow to hardware (cf. LabVIEW FPGA), which is CONFIRMATION the model faithfully captures the dataflow (shift-register→register, case→mux, primitive→logic, cluster→bus), not a project goal.
-
-**LOSSLESS AUDIT (2026-08-25, 3 parallel agents vs the graph model).** Hard findings: (1) **No format has a lossless verbose today** — `describe --format json` IGNORES `-v` entirely (byte-identical, `cli.py:1232-1245`); `--format netlist -v` only prepends a `## Components` table, body unchanged; text `-v` shows all property flags but drops wiring & much else. (2) **TWO stacked lossy boundaries:** (A) **`GraphNode → Operation`** (`operations.py::_build_operation` / `core.py`) drops fields STRUCTURALLY so no downstream form can recover them — disable-structure KIND (Diagram/Conditional/TypeSpec all flatten to `disabled`), `displayed_frame`/`active_frame`/`case_insensitive`, `hidden_border_terminals`, Event `filter_node_uids` (Filter vs Data node), `poly_variant_name`, local-variable fields (`is_write`/`control_terminal_id`), `primResID`/`prim_index` as data, In-Place decompose/recompose ops; (B) each RENDERER then ignores surviving fields — **text conveys NO wiring** (`ctx.data_flow` never read; local variables excluded from `_OPERATION_KINDS` in `core.py:85-97` so they're invisible; Property/Invoke print as bare `"Property Node"`), **netlist ASCII drops** VI properties/health/class-context/free-labels/node-labels (all JSON-only or unread). (3) Convergent COLLAPSES in all three: `wiring_rule` tri-state→bool, structured `LVType`→one opaque string, internal (non-connector-pane) FP controls absent. **CONCLUSION: the emitter MUST read the `GraphNode` model + VIContext facets (labels/properties/class/FP-terminals) directly — NOT `Operation`, NOT `describe --format json`. Boundary (A): **DECIDED (maintainer) — emit straight from the full `GraphNode` model + VIContext facets; START FULL and throw away per-format during the conversion; NEVER start from the lossy `Operation` intermediate ("no reason to start lossy"). Do not retrofit `Operation`.** The gate is a round-trip `reparse(emit_verbose) == graph`. (This netlist/json/text-viewer work is DEFERRED to a future version; see below.)**
-
-**SCOPE CORRECTION (maintainer, same day): the LOSSLESS forms are NETLIST + JSON only. `--format text` is the HUMAN description/overview — deliberately curated, NOT a lossless target; an agent must NOT use text for full understanding (it should use netlist/json). So text's audit "losses" (no wiring, no locals, bare property nodes) are BY DESIGN, not bugs. Focus losslessness on netlist + JSON.** Both netlist AND json have TWO modes: **verbose = LOSSLESS** (everything, round-trippable) and **non-verbose (terse) = STRUCTURALLY UNDERSTANDABLE** (the nodes/wiring/control-flow/types/values skeleton is fully clear; only verbose-only detail — full VI properties, node labels/descriptions, raw values, exhaustive type internals, wiring-rule nuance, hidden-terminal reveal — is dropped for volume). Terse is a documented reduction of the proven-lossless verbose, never its own ad-hoc thing. Also: **LOCAL VARIABLES ARE TERMINALS** (read/write endpoints on a front-panel control/indicator's net — a tap on that signal), NOT standalone nodes. Model a control/indicator as a named net; its FP terminal + every local/global read (source) and write (sink) are endpoints on it; multiple writes = multiple drivers of one signal (LabVIEW's sequential/race semantics — surface it). Full reconciled table: to be written to `docs/_internal/design/netlist-loss-audit.md`.
-
-**DEFERRED-WORK DECISION (node-type baseline provenance):** incorporate the PUBLIC LIST OF NODES posted in the GitHub issue as a node-type baseline — into the text-format updates OR a separate format. Use **the issue as PROVENANCE** and mark every such entry **UNVERIFIED**, because the maintainer cannot personally verify this new baseline (clean-room: provenance must trace to the public source; unverifiable-by-maintainer → labeled unverified, never asserted as confirmed).
-
-**This structure ALSO inspires the DIFF TREE** (`[[project_vi_diff_philosophy]]`): the netlist model is the backbone the VI diff is built on, so the redesign is not just a text renderer — the representation must carry **stable node/net identity** (nodes by uid, nets by a stable schematic name) and a **tree shape that diffs cleanly** (added / removed / rewired parts and nets each map to one tree node). A concurrent parts+nets model with stable names diffs far better than sequential SSA assignments whose text position shifts. Design the netlist and the diff tree together, not separately.
-
-Related: [[feedback_never_describe_vi_as_python]] (the live layer is faithful LVType, codegen is the lossy one) and the netlist is a LIVE/faithful artifact, so it must describe the VI's real dataflow. Properties section also needs terse-vs-verbose curation (terse = genuinely unusual settings like `inline`-true / non-default reentrancy; verbose-only = `inlinable`, `allow_debugging`, `priority`, the whole Window group). VHDL comparison the maintainer drew: lexically scoped, one name → one declaration, you never "find a name at any level and assume."
-
-### "lvnet (netlist text IR) design DIRECTION decided 2026-08-27 — transient regenerated view, losslessness=graph-rehydration, verbose folds in inline interfaces/types, format renamed to lvnet. Section LAYOUT still OPEN."
-<!-- was memory: project_lvnet_design_direction -->
-
-Design direction for the **lvnet** text IR, from the 2026-08-27 design session
-(builds on [[project_netlist_is_a_schematic]]). These are firm CLARIFICATIONS;
-the full **section layout** (how `uses`/`types` are arranged) is deliberately
-**NOT decided yet** — do not bake it into `netlist-language.md` until confirmed.
-
-**Firm decisions / reframings:**
-- **lvnet is a TRANSIENT, regenerated view — NOT persisted source.** We emit it
-  fresh from the current graph each time; we don't store it and diff stored
-  copies. So "stale inlined-interface copy" drift is a non-issue.
-- **"Lossless" means "can REHYDRATE THE GRAPH"** (enough to drive subsequent
-  commands + confidence our representation is accurate) — NOT "reproduce the
-  XML/binary." The round-trip gate `reparse(emit) == model` already tests
-  exactly this. Stop overloading "lossless" to mean byte-replace-the-binary.
-- **`LoadMode.MINIMAL` is a FLOOR, not a coupling.** The format must capture at
-  least what MINIMAL resolves (target VI logic + direct deps' connector-pane
-  interfaces + referenced typedef structure = the minimum to describe+render).
-  But the format defines its OWN completeness contract; do NOT couple the output
-  shape to LoadMode.
-- **Readability is a CO-EQUAL objective** (humans read lvnet too, not just
-  agents). The inline interface/type DETAIL is what **verbose** adds — it is NOT
-  a separate "header-mode" knob. So: **terse** = main VI prominent + compact
-  `uses` references (get to the VI fast); **verbose** = fold in interface
-  definitions + type structures. ONE axis (verbose), not verbose×header-mode.
-- **Bulky type defs (e.g. a ~300-member built-in enum like `lveventtype`) go in
-  COMMENT FOOTNOTES**, surfacing the USED members inline (from the structure)
-  and the full set only on request. People don't author lvnet, so they don't
-  need every possible member — just the ones used.
-- **`uses :` = the dependency manifest (edges/relationships)** — part of
-  losslessness (rehydration needs the edges). File-backed types (typedef `.ctl`,
-  class `.lvclass`) MIGHT fold their structure under their `uses` entry
-  (C-header model); file-less named types (built-ins) + anonymous types can't —
-  **this folding vs a separate `types :` section is OPEN.**
-- **Format renamed `netlist` -> `lvnet`** (we have an extension now). Apply when
-  `render_lvnet` is wired into `describe`/MCP/the extension (the Phase-C CLI
-  wiring), keeping `netlist` as a DEPRECATED ALIAS so the git-textconv setup
-  (commit 83324fc) and user scripts don't break. (Playful future: "frog".)
-
-**DECIDED terse/verbose split (2026-08-27):**
-- **Terse** = the VI's own logic + call sites (their wiring) + a plain `uses :`
-  reference list (names/paths). Does NOT rehydrate dependencies. ≈ today's terse
-  output + a `uses :` manifest. Keeps the main VI prominent.
-- **Verbose** = terse + enough inlined about each dependency to **rehydrate the
-  MINIMAL graph** — "the same helpful information we use for RENDERING": each
-  dep's interface (connector pane) + type structures. So verbose is not abstractly
-  "lossless" — it is **render-rehydratable**: parse(verbose) -> reconstruct a
-  MINIMAL-equivalent graph -> it renders. That is the concrete round-trip bar
-  (graduate the round-trip from signature-equality to actual model reconstruction
-  that re-renders). Matches what `LoadMode.MINIMAL` already loads + what the
-  web-staging closure staged.
-
-**Still OPEN (not deciding yet):** section order/layout (`uses`/`types`
-placement, folded-vs-separate), `=`-alignment, exact footnote syntax.
-
-The critique that drove this is captured too: we had drifted toward a "portable
-module format with header modes" (scope creep); the de-scoped shape is ONE
-`verbose` axis over a transient, graph-rehydratable lvnet.
-
-**lvnet is a GENERATOR, not a view (2026-08-29, maintainer's framing):** "this may
-as well be in the generators section :-p — python being another option and maybe
-frog. We're essentially encoding the logic." lvnet is a **generator target**, a
-peer of Python codegen (and a future "frog"), NOT a describe/diff view layer. Its
-losslessness gate — graph-identity round-trip (`reconstruct(parse(emit)) == graph`
-BY IDENTITY, node/structure uids + pane pattern/@index + net producers, not textual
-signature) — is the "does this generator faithfully encode the VI's logic?"
-contract. Every generator answers the same question in its own language; lvnet's
-answer is checkable because it round-trips back to the graph. This reframes where it
-lives architecturally (a generator alongside codegen), not just what it prints.
-
-**Anonymous-cluster field TYPES — CLOSED 2026-08-29 via option (a).** The
-maintainer chose (a): harden the inline parser to be brace-aware and reuse the
-capital lossless-def grammar inline. Implemented + proven by the graph-identity
-gate: an anonymous cluster now renders `Cluster{ f : <type> }` inline (anon enum
-`Enum{ m = 0 }`), one renderer `_lvnet_type_inline` whose leaf/structural split
-mirrors `_lv_type_comparison_shape`; the inline line parser finds its own
-`=`/`default`/`@index` only at brace DEPTH 0 (`_top_level_word_index` /
-`_find_top_level_sep`); `iter_named_subtypes` descends every non-error cluster's
-fields (error clusters stay the opaque `Error` token); the reconstruct self-check
-(`_maybe_attach_lvtype`) mirrors `_lvnet_type_inline`, not `type_descriptor`.
-Two subtle mirror-bugs the gate caught + fixed: (1) `refnum{` detection must be
-guarded so a `Cluster{ … refnum{…} … }` isn't misparsed as a refnum (a brace
-before ` refnum{` ⇒ it's nested); (2) an AMBIGUOUS named type (§10 flat-footnote
-caveat) must compare as `("leaf", name)`, never descended — the render shows its
-name, the parsed side leafs it. Named/error/refnum/array top-level labels are
-byte-unchanged (§16 golden still byte-identical). Original fork writeup, for
-context:
-
-Verified gap: an anonymous cluster's inline terminal label renders field NAMES only
-(`type_descriptor(expand_named=False)` → lowercase `cluster{f1, f2}`), so field
-types (and any named type reachable ONLY through an anonymous-cluster field) are not
-text-recoverable. The over-collection fix (committed 86c9b8f) made this HONEST —
-`iter_named_subtypes` no longer collects those unrecoverable types into the `types:`
-footnote — but it's still a losslessness gap. Closing it is NOT the one-liner it
-looked like: the footnote lossless-def grammar (`Enum{ m0 = 0 }` / `Cluster{ a :
-DBL }`) uses bare ` = ` / ` : ` tokens, and the INLINE terminal-line parser
-(`_split_node_terminal_tail`) is whitespace-tokenized + treats any bare `=` as the
-driver operator — NOT brace-aware. So expanding anonymous composites inline via the
-existing capital grammar would misparse (`in x : Enum{ m0 = 0 }` → type=`Enum{ m0`,
-driver=`0 }`). Two encoding options, both real grammar decisions for the maintainer:
-(a) HARDEN the inline line parser to be brace-aware (ignore `=`/`default`/`@index`
-inside `{}`/`[]`), then reuse the capital lossless-def grammar inline — consistent,
-fully structural, but changes the inline-type contract the whole identity gate rests
-on; (b) give each anonymous cluster a synthetic footnote handle — but §10 reserves
-the footnote for NAMED types and anonymous types have no stable cross-occurrence
-name, so this invents new grammar. Pure-scalar anonymous clusters happen to survive
-as opaque strings today but gain nothing structural. DO NOT pick silently.
+- **What it is.** LabVIEW dataflow is a schematic: nodes are parts, wires are nets, and
+  everything runs concurrently. lvnet writes it as a netlist (prior art FIRRTL, in
+  LabVIEW's words): every node with its own typed terminals, every wire as
+  `sink = source`, on the terminal's own line or on a Wire line (spec §4), each
+  subdiagram wiring what it drives onto the structure's output terminals inside that
+  subdiagram (spec §8.2). A node is named by its handle, `'<name>'#<uid>` or
+  `<kind>#<uid>` (spec §9), spelled the same at the node and at every reader.
+- **A projection of the graph.** `build_netlist_from_graph` (`graph/netlist_build.py:2728`)
+  reads the graph into a `NetlistModule`; `render_lvnet` (`graph/render_lvnet.py:2309`)
+  writes the text and `netlist_to_dict` (`graph/netlist_json.py:507`) the JSON form.
+  `parse_lvnet` (`graph/lvnet_parse.py:2405`) and `reconstruct_module`
+  (`graph/lvnet_reconstruct.py:1272`) read the text back. lvnet is regenerated from the
+  graph every time and never stored.
+- **Lossless forms: lvnet and JSON.** `describe --format text` is for people and leaves
+  out wiring by design. lvnet and JSON each have two modes over one syntax: verbose
+  carries everything the graph holds (except the list in spec §11.3), and terse is the
+  complete dataflow program with verbose-only lines and settings left out (spec §11).
+- **Lossless means the graph rebuilds.** The check is model → verbose → parse → rebuilt
+  model, compared field by field, for lvnet and for JSON, plus graph → model and parser
+  coverage of the XML (spec §18). Comparing text to text does not count.
+- **The diff tree uses the same model** (spec §13): stable node uids and handles are
+  what let a VI diff show added, removed and rewired nodes.
 
 ### "PARKED refactor — the \"correct\" module decomposition (organize by artifact-producer; lift engines out of graph/; split god-modules by responsibility). Design direction, not yet executed."
 <!-- was memory: project_module_decomposition -->

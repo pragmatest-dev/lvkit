@@ -67,8 +67,8 @@ class TypedefPageMixin:
         )
 
     def _render_typedef_values(self, root: LVType) -> str:
-        """An enum / ring's items, in value order."""
-        items = sorted((root.values or {}).items(), key=lambda kv: kv[1].value)
+        """An enum / ring's items, in item order."""
+        items = list((root.values or {}).items())
         rows = "".join(
             f"<tr><td>{item.value}</td><td>{escape(name)}</td></tr>"
             for name, item in items

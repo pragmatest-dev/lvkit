@@ -9,6 +9,8 @@ The VI's types are a flat list (``TypeID(n)`` is position ``n``).
 
 from __future__ import annotations
 
+import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -34,7 +36,7 @@ _VALUE_HEX = {BOOL: {"True": "01", "False": "00"}, I32: None}
 RingSpec = tuple[int, list[str], "list[int] | None"]
 
 
-def main_xml(types: list[str] = TYPES) -> str:
+def main_xml(types: list[str] = TYPES, dataspace: str = "") -> str:
     names = [t.split('Type="')[1].split('"')[0] for t in types]
     top = "\n".join(
         f'<TypeDesc Index="{i}" FlatTypeID="{i}" />'
@@ -44,7 +46,7 @@ def main_xml(types: list[str] = TYPES) -> str:
     return (
         "<?xml version='1.0' encoding='utf-8'?>\n<RSRC>\n"
         f"<VCTP><TopLevel>{top}</TopLevel><Section>{''.join(types)}</Section></VCTP>\n"
-        "</RSRC>\n"
+        f"{dataspace}</RSRC>\n"
     )
 
 
@@ -216,13 +218,15 @@ class Views:
 
     @property
     def diagram(self) -> str:
-        """The ``block-diagram :`` section of the verbose lvnet, without the
+        """The ``block-diagram:`` section of the verbose lvnet, without the
         header line."""
-        return self.lvnet.split("  block-diagram :\n", 1)[1].split("\n  types :", 1)[0]
+        return self.lvnet.split("  block-diagram:\n", 1)[1]
 
 
-def load(tmp_path: Path, xml: str, types: list[str] = TYPES) -> Views:
-    (tmp_path / "T.xml").write_text(main_xml(types), encoding="utf-8")
+def load(
+    tmp_path: Path, xml: str, types: list[str] = TYPES, dataspace: str = ""
+) -> Views:
+    (tmp_path / "T.xml").write_text(main_xml(types, dataspace), encoding="utf-8")
     bd = tmp_path / "T_BDHb.xml"
     bd.write_text(xml, encoding="utf-8")
     graph = InMemoryVIGraph()
@@ -269,9 +273,42 @@ def frame_diagram(uid: int, srn_uid: int, terms: list[str]) -> str:
     return diag(uid, nodes=[srn(srn_uid, terms)])
 
 
+def _with_iteration(uid: int, inner: str) -> tuple[str, str]:
+    """The loop's iteration terminal ``i``: its ``lCnt`` border element and its
+    inner face, a terminal of the body's first ``sRN`` (one is added when the body
+    has none)."""
+    dco_uid, face_uid = uid + 90001, uid + 90002
+    element = (
+        f'<loopIndexDCO class="lCnt" uid="{dco_uid}"><termList elements="1">'
+        f'<SL__arrayElement uid="{face_uid}" /></termList></loopIndexDCO>'
+    )
+    inner_face = face(face_uid, dco_uid)
+    found = re.search(
+        r'(class="sRN" uid="\d+"><termList elements=")(\d+)(">)', inner
+    )
+    if found is None:
+        listed = re.search(r'<nodeList elements="(\d+)">', inner)
+        assert listed is not None
+        node = srn(uid + 90003, [inner_face])
+        count = int(listed[1]) + 1
+        inner = inner.replace(
+            listed[0], f'<nodeList elements="{count}">{node}', 1
+        )
+        return element, inner
+    inner = inner.replace(
+        found[0],
+        f"{found[1]}{int(found[2]) + 1}{found[3]}{inner_face}",
+        1,
+    )
+    return element, inner
+
+
 def loop(kind: str, uid: int, border: list[str], inner: str, extra: str = "") -> str:
     """A ``forLoop`` / ``whileLoop`` with its border terminals, one body diagram and
-    ``extra`` direct children (a ``loopTestDCO``)."""
+    ``extra`` direct children (a ``loopTestDCO``); the iteration terminal ``i`` is
+    always there."""
+    element, inner = _with_iteration(uid, inner)
+    extra += element
     return (
         f'<SL__arrayElement class="{kind}" uid="{uid}">'
         f'<termList elements="{len(border)}">{"".join(border)}</termList>'
@@ -378,14 +415,27 @@ def event_structure(
     frames: list[str],
     types: list[int],
     sources: list[int] | None = None,
+    kinds: list[int | None] | None = None,
+    reg_flags: list[int] | None = None,
+    dyn_indexes: list[int] | None = None,
 ) -> str:
     """An Event Structure; ``types`` is each frame's event type code and
     ``sources`` the ``ddo`` uid of the control each frame's event is on (0, or
-    omitted, for none)."""
+    omitted, for none). ``kinds`` are the stored ``source`` of each event,
+    ``reg_flags`` its ``regFlags`` and ``dyn_indexes`` its ``dynIndex``; each is
+    left out of the spec when omitted."""
+
+    def optional(tag: str, values: Sequence[int | None] | None, i: int) -> str:
+        if values is None or values[i] is None:
+            return ""
+        return f"<{tag}>{values[i]}</{tag}>"
+
     specs = "".join(
         '<SL__arrayElement class="EventSpec">'
         f"<diagramIdx>{i}</diagramIdx>"
         f"<ddoUID>{(sources or [0] * len(types))[i]}</ddoUID><type>{code}</type>"
+        f"{optional('source', kinds, i)}{optional('regFlags', reg_flags, i)}"
+        f"{optional('dynIndex', dyn_indexes, i)}"
         "</SL__arrayElement>"
         for i, code in enumerate(types)
     )
@@ -497,11 +547,37 @@ VOID_TYPES = [
 VOID, STUB = 3, 4
 
 
+def ring_item_slots(slots: dict[str, list[int]]) -> str:
+    """The default data space that keeps ring item tables: for each ``ringTdOffset``
+    (hex text) the slot's Cluster of two arrays, one U32 per item (always 0) and the
+    item values (empty for a ring numbered 0, 1, 2, ...). Pass it to ``load``."""
+    shift = 2
+    fills = ""
+    for offset, values in slots.items():
+        zeros = "<U32>0</U32>" * max(len(values), 1)
+        items = "".join(f"<I32>{v}</I32>" for v in values)
+        fills += (
+            f'<DataFill TypeID="{int(offset, 16) + shift}"><Cluster>'
+            f"<Array><dim>{max(len(values), 1)}</dim>{zeros}</Array>"
+            f"<Array><dim>{len(values)}</dim>{items}</Array>"
+            "</Cluster></DataFill>"
+        )
+    return (
+        f'<TM80><Section Index="0" IndexShift="{shift}"></Section></TM80>'
+        f"<DFDS><Section>{fills}</Section></DFDS>"
+    )
+
+
 def ring_constant(
-    term_uid: int, value: int, items: list[str], sparse: list[int] | None = None
+    term_uid: int,
+    value: int,
+    items: list[str],
+    sparse: list[int] | None = None,
+    td_offset: str | None = None,
 ) -> str:
     """A Ring constant (terminal ``term_uid``) with ``items``; ``sparse`` are the
-    items' own values (a ring numbered 0, 1, 2, ... stores none)."""
+    items' own values (a ring numbered 0, 1, 2, ... stores none) and ``td_offset``
+    names the data-space slot of its item table (see ``ring_item_slots``)."""
     buf = "".join(f'"{item}"' for item in items)
     values = ""
     if sparse:
@@ -509,6 +585,8 @@ def ring_constant(
             f"<SL__arrayElement>{_signed_hex(v)}</SL__arrayElement>" for v in sparse
         )
         values = f"<ringSparseValues>{elements}</ringSparseValues>"
+    if td_offset is not None:
+        values += f"<ringTdOffset>{td_offset}</ringTdOffset>"
     return term(
         term_uid,
         f'<dco class="bDConstDCO" uid="{term_uid + 1}"><typeDesc>TypeID({I32})'

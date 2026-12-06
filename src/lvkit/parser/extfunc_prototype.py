@@ -77,8 +77,9 @@ class ExtFuncCall:
     ``calling_convention`` is ``stdcall`` or ``c``. ``library`` is None when the
     node records no library (its path comes from the ``path in`` terminal); else
     it is the name as typed in the node's setup, wildcards (``vendorlib.*``)
-    included. ``library_path_tokens`` and ``library_path_kind`` are the path
-    LabVIEW recorded for it (see ``extfunc_links``).
+    included. ``library_path_tokens``, ``library_path_type`` and
+    ``library_path_kind`` are the path LabVIEW recorded for it (see
+    ``extfunc_links``).
     ``row_terminal_ids`` is each row's (input, output) terminal id, the return
     value first; the return value has no input terminal (None)."""
 
@@ -92,9 +93,25 @@ class ExtFuncCall:
     params: tuple[ExtFuncParam, ...] = field(default=())
     library_path_tokens: tuple[str, ...] = ()
     library_path_kind: LibraryPathKind = LibraryPathKind.BY_NAME
+    # The path record's type (0 absolute, 1 relative to the VI); None when the
+    # record stores none.
+    library_path_type: int | None = None
     # Set when ``function`` is 31 characters (LabVIEW cuts a node's name to 31) and
     # no link record gave the whole name: why, naming what it matches.
     cut_name: str | None = None
+    # The names of the functions the node's Callbacks tab sets, run when the
+    # top-level VI is reserved, unreserved and aborted (NI, "Configuring the
+    # Call Library Function Node"); "" for none. Every node of the sample corpus
+    # has all three empty.
+    reserve_callback: str = ""
+    unreserve_callback: str = ""
+    abort_callback: str = ""
+    # The ``Tag0000`` flag of each ``paramInfo`` row, in file order (the rows are
+    # the node's ``extFuncArg`` rows, return value first). Set on 145 of 5855
+    # rows in the sample corpus, never on a return-value row. NI's "Configuring
+    # the Call Library Function Node" page lists no per-parameter option that
+    # matches it, so the flag is kept as stored.
+    row_stored_flag_0: tuple[bool, ...] = ()
 
 
 NUMERIC_C_TYPES = {

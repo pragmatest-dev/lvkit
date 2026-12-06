@@ -148,7 +148,7 @@ class TestFormatDiffConcise:
         gb, nb = _load(vi_diff_pair.head)
         result = format_diff(ga, gb, na, nb)
         assert "+ " in result
-        assert "case (Bundle/Unbundle By Name#2" in result
+        assert "case (Unbundle By Name#2" in result
         assert '"True":' in result
         assert "addSkipped.vi" in result.split('"True":', 1)[1]
         # nested one level deeper than the structure's own header line
@@ -156,7 +156,7 @@ class TestFormatDiffConcise:
         struct_i = next(
             i
             for i, ln in enumerate(lines)
-            if ln.startswith("+ ") and "case (Bundle/Unbundle By Name#2" in ln
+            if ln.startswith("+ ") and "case (Unbundle By Name#2" in ln
         )
         frame_i = next(
             i for i, ln in enumerate(lines[struct_i:], struct_i) if '"True":' in ln
@@ -180,19 +180,19 @@ class TestFormatDiffConcise:
         assert by_uid["1065"].container_uid == "753"
         result = format_diff(ga, gb, na, nb)
         assert "+ " in result
-        assert "Bundle/Unbundle By Name#2" in result
+        assert "Unbundle By Name#2" in result
         lines = result.splitlines()
         node_i = next(
             i
             for i, ln in enumerate(lines)
-            if ln.startswith("+ ") and "Bundle/Unbundle By Name#2" in ln
+            if ln.startswith("+ ") and "Unbundle By Name#2" in ln
         )
         assert node_i > 0
         # its line is indented under SOME quoted frame header above it
         assert any('":' in lines[j] for j in range(node_i))
         # 753's own case header is SPACE-gutter context, not a +/-/~ change
         struct_i = next(
-            i for i, ln in enumerate(lines) if "case (Bundle/Unbundle By Name#1" in ln
+            i for i, ln in enumerate(lines) if "case (Unbundle By Name#1" in ln
         )
         assert lines[struct_i].startswith("  ")  # space gutter, not +/-/~
 
@@ -204,13 +204,13 @@ class TestFormatDiffConcise:
         gb, nb = _load(vi_diff_pair.head)
         result = format_diff(ga, gb, na, nb)
         assert "+ " in result
-        assert "case (Bundle/Unbundle By Name#2" in result
+        assert "case (Unbundle By Name#2" in result
         assert "addSkipped.vi#2" in result
         lines = result.splitlines()
         struct_line = next(
             ln
             for ln in lines
-            if ln.startswith("+ ") and "case (Bundle/Unbundle By Name#2" in ln
+            if ln.startswith("+ ") and "case (Unbundle By Name#2" in ln
         )
         node_line = next(ln for ln in lines if "addSkipped.vi#2" in ln)
         assert struct_line.startswith("+ ")
@@ -1310,8 +1310,8 @@ class TestNodeTerminalSetChanges:
         by_label = {c.label: c for c in node_mods}
         # The Unbundle-By-Name (nMux) that dropped a field is a node 'modified'
         # with a "-<terminal>" delta — previously invisible except via wires.
-        assert "Bundle/Unbundle By Name" in by_label
-        assert (by_label["Bundle/Unbundle By Name"].detail or "").startswith("-")
+        assert "Unbundle By Name" in by_label
+        assert (by_label["Unbundle By Name"].detail or "").startswith("-")
         # An Invoke node that lost params is flagged too.
         assert "Invoke Node" in by_label
         # Every node-modified carries real bounds (drawable highlight) and is a

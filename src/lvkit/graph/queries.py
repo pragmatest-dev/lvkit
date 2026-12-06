@@ -26,7 +26,10 @@ from ..models import (
     Terminal,
     TerminalDirection,
 )
+from ..parser.constants import NODE_CLASS_POLY_SUBVI
+from ..parser.fp_free_objects import free_labels, panes
 from ..parser.models import ParsedDependencyRef, ParsedFrontPanel
+from ..stored_path import to_stored
 from ..type_names import ROOT_CLASS
 from .core import _OPERATION_KINDS, _graph_node_to_op_kind, _node_order_key
 from .errors import AmbiguousVIReferenceError
@@ -37,12 +40,15 @@ from .models import (
     ClassHierarchyInfo,
     Constant,
     ConstantNode,
+    FrontPanelFreeLabel,
+    FrontPanelPane,
     GlobalVariableNode,
     Label,
     LabelNode,
     MethodAccessInfo,
     PolyInfo,
     SharedVariableNode,
+    StaticVIReferenceNode,
     StructureNode,
     StubTerminalInfo,
     StubVIInfo,
@@ -159,6 +165,33 @@ class QueryMixin:
         the file loaded, through its link records; None when none gives it."""
         return resolve_type(file_key, lv_type, self.type_records_of)
 
+    def stored_path(self, key: str, caller: str) -> str | None:
+        """The path VI ``caller`` stores for its dependency ``key``, the way
+        LabVIEW stores it (``to_stored``): the one string a ``uses:`` entry and a
+        typedef's ``LVType.typedef_path`` both carry. None when neither the
+        caller nor any other file records a path for it."""
+        ref = self.recorded_ref(key, caller)
+        if ref is not None:
+            return to_stored(ref.path_tokens, ref.path_type)
+        installed = self.recorded_path(key)
+        return to_stored(installed.split("/"), None) if installed else None
+
+    def tie_type(self, file_key: str, lv_type: LVType) -> None:
+        """Tie the class or typedef ``lv_type`` to its file as the VI or control
+        at ``file_key`` records it: its ``file_key`` (``recorded_type_key``),
+        whether that file is a strict type definition, and, for a typedef, the
+        path ``file_key`` stores for it (``stored_path``), the one string the
+        ``uses:`` entry of that typedef writes. A type no record gives a file
+        keeps none of the three."""
+        lv_type.file_key = self.recorded_type_key(file_key, lv_type)
+        lv_type.strict_typedef = self.is_strict_typedef(lv_type)
+        is_typedef = bool(lv_type.typedef_name) and not lv_type.classname
+        lv_type.typedef_path = (
+            self.stored_path(lv_type.file_key, file_key)
+            if is_typedef and lv_type.file_key is not None
+            else None
+        )
+
     def recorded_name_key(self, file_key: str, name: str) -> str | None:
         """The dependency key of the file the qualified name ``name`` (a project
         library's) denotes in the VI at ``file_key`` (``resolve_name``)."""
@@ -193,7 +226,7 @@ class QueryMixin:
         the VI it calls (``VINode.named_key``: the ``.vim`` when the call runs its
         saved instance, else the instance a polymorphic call runs, else the
         callee; a loaded file's own name, a stub's recorded one), so a call and
-        the ``uses :`` entry of its callee spell one identity one way; the
+        the ``uses:`` entry of its callee spell one identity one way; the
         caller's record when the call has no callee in the graph (a saved
         instance of a VI that is not found)."""
         key = node.named_key
@@ -202,6 +235,19 @@ class QueryMixin:
             if qname:
                 return str(qname)
         return node.qualified_name
+
+    def polymorphic_qualified_name(self, node: VINode) -> str | None:
+        """The qualified name of the polymorphic VI a call was placed from (the
+        call runs one of its variants, ``call_qualified_name``); None for any other
+        call, and for a polymorphic call whose caller records no polymorphic VI."""
+        if node.node_type != NODE_CLASS_POLY_SUBVI:
+            return None
+        key = node.callee_key
+        if key is not None and key in self._dep_graph:
+            qname = self._dep_graph.nodes[key].get("qname")
+            if qname:
+                return str(qname)
+        return None
 
     def catalog_path(self, node: VINode) -> str | None:
         """The path the vi.lib catalog looks a call up by (see
@@ -1088,10 +1134,17 @@ class QueryMixin:
                     display_format=gnode.display_format,
                     raw_value=gnode.raw_value,
                     referenced_vi_key=gnode.referenced_vi_key,
+                    static_vi_reference=isinstance(gnode, StaticVIReferenceNode),
                     unwritable=gnode.unwritable,
                     empty_variant=gnode.empty_variant,
                     structured_value=gnode.structured_value,
                     label=gnode.label,
+                    label_text=gnode.label_text,
+                    unit_label=gnode.unit_label,
+                    unit_label_visible=gnode.unit_label_visible,
+                    default_matches_typedef=gnode.default_matches_typedef,
+                    value_class=gnode.value_class,
+                    value_class_version=gnode.value_class_version,
                     parent=gnode.parent,
                     frame=gnode.frame,
                 )
@@ -1264,6 +1317,7 @@ class QueryMixin:
                         name=to_node.name if to_node else None,
                         parent_kind=to_kind or None,
                     ),
+                    description=edata.get("description", ""),
                 )
 
                 if is_internal:
@@ -1490,6 +1544,11 @@ class QueryMixin:
         is_vinode = isinstance(vi_gnode, VINode)
         pattern_id = vi_gnode.connector_pattern_id if is_vinode else None
         description = vi_gnode.description if is_vinode else None
+        layout = (
+            vi_gnode.front_panel.layout
+            if is_vinode and vi_gnode.front_panel is not None
+            else None
+        )
 
         return VIContext(
             # Display name (bare filename), not the vi_key path; vi_key is the
@@ -1511,6 +1570,12 @@ class QueryMixin:
             health=self._vi_health.get(vi_name, VIHealth()),
             connector_pattern_id=pattern_id,
             description=description,
+            language=vi_meta.language,
+            panes=[FrontPanelPane(p.uid, p.label) for p in panes(layout)],
+            front_panel_labels=[
+                FrontPanelFreeLabel(label.uid, label.text)
+                for label in free_labels(layout)
+            ],
         )
 
     def get_subvi_calls(self, vi_name: str) -> list[SubVICall]:

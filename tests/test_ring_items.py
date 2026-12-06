@@ -20,7 +20,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from lvkit.graph.construction import _control_ring_type, _ring_type, decode_constant
-from lvkit.graph.render_lvnet import lvnet_type_lossless_def
+from lvkit.graph.lvnet_type_write import definition_text
 from lvkit.models import ClusterField, EnumValue, LVType, LVTypeKind
 from lvkit.parser.fp_heap_type import ring_sparse_values
 from lvkit.parser.models import ParsedBlockDiagram
@@ -138,9 +138,11 @@ def test_typedef_wrapped_ring_constant_is_unwrapped() -> None:
         "<root><nodeList>"
         '<SL__arrayElement class="term" uid="50">'
         '<dco class="bDConstDCO" uid="51"><typeDesc>TypeID(1)</typeDesc>'
-        '<ddo class="typeDef" uid="52">'
-        + _ring_ddo("53", '(2)"Off""On"')
-        + "</ddo><ConstValue>0001</ConstValue>"
+        '<ddo class="typeDef" uid="52"><partsList>'
+        + _ring_ddo("53", '(2)"Off""On"').replace(
+            ">", "><typeDesc>TypeID(1)</typeDesc>", 1
+        )
+        + "</partsList></ddo><ConstValue>0001</ConstValue>"
         "</dco></SL__arrayElement>"
         "</nodeList></root>"
     )
@@ -224,6 +226,8 @@ def _ctrl(**kw: object) -> SimpleNamespace:
     return SimpleNamespace(
         enum_values=kw.get("enum_values", []),
         ring_values=kw.get("ring_values", []),
+        ring_disabled=kw.get("ring_disabled", []),
+        refnum_tag=kw.get("refnum_tag"),
         children=kw.get("children", []),
     )
 
@@ -279,8 +283,8 @@ def test_lvnet_names_ring_items_with_their_values() -> None:
     )
     assert ring is not None
     assert (
-        lvnet_type_lossless_def(ring)
-        == "ring{Filter = 0, No filter = 1024, Wait for new data = 8192}"
+        definition_text(ring)
+        == "Ring{U16, 'Filter'=0, 'No filter'=1024, 'Wait for new data'=8192}"
     )
 
 

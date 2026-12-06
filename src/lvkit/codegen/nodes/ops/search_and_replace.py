@@ -11,7 +11,8 @@ replace-string.html``).
   ``replace string`` is inserted as it is. A plain call that wants neither the
   count, the offset past the replacement, ignore case nor an offset is
   ``str.replace``.
-* Regular Expression mode (the node's ``objFlags`` bit ``0x2000000``): ``search
+* Regular Expression mode (the node's ``regular-expression`` option,
+  ``data/function_options.json``): ``search
   string`` is a PCRE pattern (``codegen/pcre_regex.py``) and ``replace string`` may
   hold ``$n`` / ``${n}`` submatch references and ``\\$``. A constant is translated
   when the code is generated; one computed at run time by a function written into
@@ -35,6 +36,7 @@ import ast
 import re
 
 from lvkit.conversion_gap import ConversionGap
+from lvkit.function_options import option_is_on
 from lvkit.graph.models import PrimitiveNode
 
 from ...ast_utils import build_assign, parse_expr
@@ -51,10 +53,6 @@ from ._regex_node import (
     search_start,
     string_variable,
 )
-
-# The node's own ``objFlags`` bit that is set when the node is in Regular
-# Expression mode (docs/_internal/design/labview-binary-format.md).
-REGULAR_EXPRESSION_MODE = 0x2000000
 
 _REGEX_TRANSLATOR = "_pcre_regex"
 _TEMPLATE_TRANSLATOR = "_pcre_template"
@@ -169,7 +167,7 @@ def search_and_replace(node: PrimitiveNode, ctx: CodeGenContext) -> CodeFragment
     wired = [index for index in _OUTPUTS if is_wired_output(ctx, node, index)]
     if not wired:
         return CodeFragment.empty()
-    regex_mode = bool(node.obj_flags & REGULAR_EXPRESSION_MODE)
+    regex_mode = option_is_on(node.prim_id, node.obj_flags, "regular-expression")
     replace_all = _flag(ctx, node, 1)
     ignore_case = _flag(ctx, node, 2)
     multiline = _flag(ctx, node, 3) if regex_mode else False

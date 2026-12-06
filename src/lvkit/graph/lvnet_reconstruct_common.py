@@ -6,31 +6,61 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from ..models import LVType, ScalarValue
-from ..path_value import is_path_text
+from ..models import LVType, ScalarValue, StructuredValue, keeps_default_bytes
+from ..terminal_default import DefaultBehavior
+from .border_kind import parse_terminal_word
 from .lvnet_grammar import (
-    _LVNET_DEFAULT_PAREN_PREFIX,
-    _LVNET_NUMBER_ITEM_RE,
+    _LVNET_REFERENCE_VALUE,
+    _LVNET_SEQUENCE_LOCAL_UNREADABLE,
     _LVNET_STRUCTURE_NET_TEXT_RE,
     _LVNET_TERMINAL_SEP,
-    split_id_suffix,
+    _LVNET_UNWIRED_BEHAVIOR_PREFIX,
+    _LVNET_UNWIRED_KEYWORD,
+    _LVNET_UNWIRED_NOTE_PREFIX,
 )
+from .lvnet_handles import (
+    constant_handle_text,
+    control_reference_text,
+    read_constant_reference,
+    read_control_reference,
+    read_feedback_reference,
+    split_reference,
+)
+from .lvnet_lex import scan_name, unescape_name
 from .lvnet_parse import (
+    DRIVE_NET_RE,
     ParsedBodyItem,
     ParsedFeedback,
-    ParsedGlobalVariable,
     ParsedIndicatorDrive,
-    ParsedLocalVariable,
     ParsedLvnet,
     ParsedNode,
     ParsedScope,
-    _unquote_name_token,
 )
-from .lvnet_quoted import scan_quoted_literal, unescape_lvnet_string
-from .lvnet_scalar import DisplayText, is_display_text_type
-from .netlist_models import DefaultValue, NetRef
+from .lvnet_quoted import LvnetParseError, scan_quoted_literal, unescape_lvnet_string
+from .lvnet_settings import read_trailing_settings
+from .lvnet_terminal_line_read import read_terminal_token
+from .lvnet_type_read import TypeTable
+from .lvnet_type_write import UNKNOWN
+from .lvnet_value_read import is_scalar_value_text, read_scalar, read_value
+from .lvnet_value_write import opens_value_constructor
+from .netlist_models import (
+    ConstantRef,
+    ControlRef,
+    DefaultContent,
+    DefaultValue,
+    FeedbackRef,
+    NetRef,
+    NodeTerminal,
+    StructureTerminal,
+    TerminalSettings,
+    UnknownDefault,
+    UnresolvedRef,
+)
+from .netlist_value import pane_type_default
+from .netref_text import terminal_key
+from .type_default_value import default_structured_value
 
 
 class LvnetReconstructError(ValueError):
@@ -52,7 +82,7 @@ class HandleTarget:
     the handle's own ``_<uid>`` suffix (``_handle_base_and_suffix``), not
     minted. ``uid`` serves both as the reconstructed instance/constant's own
     ``NetlistInstance.uid``/``NetlistConstant.uid`` and, for a later node-
-    terminal reference, as ``NetRef.producer_uid`` -- the SAME identity
+    terminal reference, as ``NodeTerminal.node_uid`` -- the SAME identity
     ``_assign_lvnet_handles``/``_render_lvnet_source`` resolve through
     ``handles.by_uid`` on the way back out."""
 
@@ -61,94 +91,211 @@ class HandleTarget:
     is_constant: bool
     # A front-panel control's quoted name (see ``reconstruct_module``).
     is_boundary: bool = False
+    # A front-panel row's object uid on the front panel (``#<uid>`` after its label).
+    front_panel_uid: str | None = None
+    # A Feedback Node: its handle is ``feedback-node#<uid>`` and ``uid`` is the
+    # uid its references name.
+    is_feedback: bool = False
+    # A constant line's value, type, display format and label, which every
+    # reference to its handle holds.
+    constant_value: StructuredValue = None
+    lv_type: LVType | None = None
+    display_format: str | None = None
+    label: str | None = None
+    label_visible: bool = False
+    unit_label: str | None = None
+    unit_label_visible: bool = False
+    # The document's type reader, held by the entry named ``TYPES_KEY``.
+    types: TypeTable | None = None
+    # The document's wire descriptions by source text, held by the entry named
+    # ``DESCRIPTIONS_KEY``.
+    descriptions: dict[str, str] | None = None
+    # A node written with Terminal lines: its output terminals, which a reference
+    # names by their token.
+    outputs: tuple[NodeTerminal, ...] | None = None
+    # A node's input terminals, which a reference names when the graph reads one
+    # (a wire whose source is a variable's write terminal); an output of the same
+    # token is found first.
+    input_terminals: tuple[NodeTerminal, ...] = ()
+    # A VI Server reference: its one output, which a reference names ``value``.
+    value_terminal: NodeTerminal | None = None
 
 
-def parse_lvnet_literal(token: str) -> ScalarValue:
-    """The reverse of ``render_lvnet.lvnet_literal_token``: a rendered literal
-    VALUE token (a boundary control's own ``default <value>`` text) back to
-    a raw ``ScalarValue``. Raises on anything that isn't one of the four
-    shapes ``lvnet_literal_token`` ever emits (quoted string / ``True`` /
-    ``False`` / a bare number) -- never guesses."""
-    token = token.strip()
-    if is_path_text(token):
-        return token
-    number_item = _LVNET_NUMBER_ITEM_RE.match(token)
-    if number_item:
-        token = number_item.group(1)
-    if token.startswith('"'):
-        end = scan_quoted_literal(token, 0)
-        if end != len(token):
-            raise LvnetReconstructError(
-                f"trailing text after quoted literal: {token!r}"
-            )
-        return unescape_lvnet_string(token)
-    if token == "True":
-        return True
-    if token == "False":
-        return False
+# The registry key of the entry that holds the document's type reader; no handle
+# starts with the NUL character.
+TYPES_KEY = "\x00types"
+# The registry key of the entry that holds the document's wire descriptions.
+DESCRIPTIONS_KEY = "\x00descriptions"
+
+
+def structure_terminal(text: str) -> StructureTerminal:
+    """The reference a structure net's text names (``case_7::out0``,
+    ``loop_3::shift0``): the reverse of ``structure_terminal_text``. A Feedback
+    Node's ``fb<k>`` is named by its handle, not read here."""
+    m = DRIVE_NET_RE.match(text)
+    parsed = parse_terminal_word(m["terminal"], m["word"]) if m is not None else None
+    if m is None or parsed is None:
+        raise LvnetReconstructError(
+            f"{text!r} is not a structure's net: expected <structure>_<uid>"
+            f"{_LVNET_TERMINAL_SEP}<out<K> | shift<K> | i | local<K> | "
+            f"in<K> | timeout | dynamic>"
+        )
+    kind, ordinal, back = parsed
+    return StructureTerminal(m["uid"], kind, ordinal, back=back)
+
+
+def parse_pane_default(
+    token: str | None, lv_type: LVType | None
+) -> ScalarValue | StructuredValue:
+    """A boundary control's ``default <value>`` text back to its value, as
+    ``ConnectorPaneTerminal.default`` holds it. No clause is the type's own default,
+    ``?`` is a default the file does not record (None); any other text is a value of
+    the type (``read_value`` for a type that keeps its default as decoded parts, else
+    ``read_scalar``), or an error."""
+    if token is None:
+        return pane_type_default(lv_type)
+    if token.strip() == UNKNOWN:
+        return None
     try:
-        return int(token)
-    except ValueError:
-        pass
+        if keeps_default_bytes(lv_type):
+            return read_value(token, lv_type)
+        return read_scalar(token, lv_type)
+    except (LvnetParseError, ValueError) as error:
+        raise LvnetReconstructError(str(error)) from error
+
+
+def control_reference(
+    text: str, registry: dict[str, HandleTarget]
+) -> ControlRef | None:
+    """The control ``text`` names when it is ``front-panel::'<label>'[#<uid>]``,
+    else ``None``; a control the front panel does not declare is an error."""
     try:
-        return float(token)
-    except ValueError:
-        pass
-    raise LvnetReconstructError(f"cannot parse lvnet literal token: {token!r}")
-
-
-def parse_lvnet_value(token: str, lv_type: LVType | None) -> ScalarValue:
-    """A boundary control's ``default <value>`` text back to its value: a
-    ``parse_lvnet_literal``, else -- only for a type whose values are written as
-    display text (``is_display_text_type``) or a type the text does not resolve --
-    the display text of an array, cluster or other non-scalar value (``[]``,
-    ``{'a': 1}``, ``None``) as written. Any other unreadable text is an error, never
-    a guess."""
-    try:
-        return parse_lvnet_literal(token)
-    except LvnetReconstructError:
-        if token.strip().startswith('"') or not (
-            lv_type is None or is_display_text_type(lv_type)
-        ):
-            raise
-        return DisplayText(token.strip())
-
-
-def is_numeric_literal(text: str) -> bool:
-    """A number, alone or followed by the enum or ring item it names (`2 (verify)`)."""
-    if _LVNET_NUMBER_ITEM_RE.match(text):
-        return True
-    try:
-        float(text)
-        return True
-    except ValueError:
-        return False
-
-
-def _control_ref(control: HandleTarget, uid: str | None) -> NetRef:
-    return NetRef(
-        node=None,
-        terminal=control.name,
-        occurrence=None,
-        bare=control.name,
-        boundary=True,
-        boundary_uid=uid,
+        found = read_control_reference(text)
+    except LvnetParseError as error:
+        raise LvnetReconstructError(str(error)) from error
+    if found is None:
+        return None
+    reference, end = found
+    if end != len(text):
+        raise LvnetReconstructError(
+            f"unexpected text after the control {text[:end]!r}: {text[end:]!r}"
+        )
+    target = registry.get(control_reference_text(reference.name, reference.uid))
+    if target is None or not target.is_boundary:
+        raise LvnetReconstructError(f"{text!r} names no control of the front panel")
+    return ControlRef(
+        name=reference.name,
+        terminal_uid=control_terminal_uid(reference.name, reference.uid, registry),
+        front_panel_uid=reference.uid,
     )
 
 
-def parse_source_token(
-    text: str, registry: dict[str, HandleTarget]
-) -> NetRef | DefaultValue:
-    """The reverse of ``netlist._render_lvnet_source``: a rendered
-    ``= <driver>``/merge-source VALUE token back to a ``NetRef`` (a net
-    reference: node-terminal, boundary control, structural net, or an inlined
-    literal) or a ``DefaultValue`` (the drive-position ``(default <Type>)``
-    form -- an unwired case-output tunnel/shift-register/feedback init).
+def control_front_panel_uid(
+    name: str, front_panel_uid: str | None, registry: dict[str, HandleTarget]
+) -> str | None:
+    """The front-panel uid of the ``front-panel:`` row with that label (and
+    front-panel uid, when the reference writes one), when verbose text writes it."""
+    target = registry.get(control_reference_text(name, front_panel_uid))
+    return None if target is None else target.front_panel_uid
 
-    A plain literal token (quoted string / ``True``/``False``/number) is
-    reconstructed as a ``NetRef`` with ``node=None`` and ``lvnet_value`` set
-    to the SAME text. A drive-position ``(default <Type>)`` is always an
-    unwired default, never a wired constant.
+
+def control_terminal_uid(
+    name: str, front_panel_uid: str | None, registry: dict[str, HandleTarget]
+) -> str | None:
+    """The block diagram uid of the control a reference names: the ``terminal`` of
+    the ``front-panel:`` row with that label (and front-panel uid, when the
+    reference writes one), when verbose text writes it there; terse text writes
+    none."""
+    target = registry.get(control_reference_text(name, front_panel_uid))
+    if target is None:
+        return None
+    return target.uid or None
+
+
+def node_terminal(node_uid: str, token: str) -> NodeTerminal:
+    """The reference to the terminal the text names ``token``: an unnamed
+    terminal is written as its index, so a token of ASCII digits is that index."""
+    if token.isascii() and token.isdigit():
+        return NodeTerminal(node_uid=node_uid, name=None, index=int(token))
+    return NodeTerminal(node_uid=node_uid, name=token)
+
+
+def output_terminal(target: HandleTarget, text: str) -> NodeTerminal:
+    """The output terminal of the node ``target`` that the token ``text`` names
+    (``'x'``, ``@2``, ``'x'@2``, ``'a'.'b'@4``): the one its Terminal line
+    declares, found by its index, else by its name."""
+    assert target.outputs is not None
+    try:
+        token, end = read_terminal_token(text)
+    except LvnetParseError as error:
+        raise LvnetReconstructError(
+            f"{error}: a reference to a terminal of {target.name!r}"
+        ) from error
+    if end != len(text):
+        raise LvnetReconstructError(
+            f"unexpected text after the terminal {text[:end]!r}: {text[end:]!r}"
+        )
+    for declared in (*target.outputs, *target.input_terminals):
+        if token.index is not None:
+            matches = declared.index == token.index
+        else:
+            matches = declared.name == token.name and declared.path == token.path
+        if matches:
+            return declared
+    raise LvnetReconstructError(
+        f"{target.name!r} has no output terminal {text!r} among its Terminal lines"
+    )
+
+
+@dataclass(frozen=True)
+class LiteralToken:
+    """A source token that writes a value (§10.3), not yet read: its type comes from
+    where it stands (``parse_source_token``)."""
+
+    text: str
+
+
+def _constant_ref(
+    token: LiteralToken,
+    lv_type: LVType | None,
+    stated: TerminalSettings | None,
+) -> ConstantRef:
+    """The constant a literal token writes, read as a value of ``lv_type`` (read by
+    its form alone when the type is not known), with what its settings state."""
+    value = read_declared_value(token.text, lv_type)
+    return ConstantRef(
+        constant_uid=str(stated.constant) if stated and stated.constant else None,
+        value=value,
+        lv_type=lv_type,
+        display_format=stated.constant_format if stated is not None else None,
+        label=stated.constant_label if stated is not None else None,
+        unit_label=stated.constant_unit_label if stated is not None else None,
+        unit_label_visible=(
+            stated is not None
+            and stated.constant_unit_label is not None
+            and stated.constant_unit_label_visible
+        ),
+    )
+
+
+def _is_literal_text(text: str) -> bool:
+    return (
+        text.startswith('"')
+        or is_scalar_value_text(text)
+        or opens_value_constructor(text)
+        or text.startswith(UNKNOWN)
+    )
+
+
+def source_reference(
+    text: str, registry: dict[str, HandleTarget]
+) -> NetRef | DefaultValue | LiteralToken:
+    """The reverse of ``netlist._render_lvnet_source`` for the part that needs no
+    type: a rendered ``= <driver>``/merge-source VALUE token back to a ``NetRef``
+    (node-terminal, boundary control, structural net), a ``DefaultValue`` (the
+    drive-position ``unwired`` mark) or the ``LiteralToken`` of an inlined value.
+    A drive-position ``unwired`` is always an unwired default, never a wired
+    constant.
     """
     # Only LEADING whitespace is stripped; a TRAILING space is preserved
     # because it can be part of a real net/terminal NAME (a LabVIEW control
@@ -156,93 +303,120 @@ def parse_source_token(
     # re-emits the stored ``terminal`` verbatim, so stripping it here would
     # lose it on round-trip. The value is extracted raw (no alignment padding
     # trails a driver), so there is no spurious trailing whitespace to shed.
-    text = text.lstrip()
-    if text.startswith(_LVNET_DEFAULT_PAREN_PREFIX) and text.endswith(")"):
-        return DefaultValue(
-            literal="?", type_descriptor=text[len(_LVNET_DEFAULT_PAREN_PREFIX) : -1]
-        )
-    named, uid = split_id_suffix(text)
-    if uid is not None:
-        # A control named by its terminal (its label is shared).
-        control = registry.get(text)
-        if control is None or not control.is_boundary:
-            raise LvnetReconstructError(f"{named!r} names no control (id {uid})")
-        return _control_ref(control, uid)
+    text = read_trailing_settings(TerminalSettings, text.lstrip(), "a source")[0]
+    if text.startswith(f"({_LVNET_SEQUENCE_LOCAL_UNREADABLE} "):
+        return LiteralToken(text)
+    if text == _LVNET_UNWIRED_KEYWORD:
+        return DefaultValue(value=UnknownDefault.UNKNOWN, type_descriptor="?")
+    control = control_reference(text, registry)
+    if control is not None:
+        return control
     if text.startswith('"'):
         end = scan_quoted_literal(text, 0)
         if end != len(text):
             raise LvnetReconstructError(
                 f"trailing text after quoted literal in source: {text!r}"
             )
-        control = registry.get(text)
-        if control is not None and control.is_boundary:
-            return _control_ref(control, None)
-        return NetRef(
-            node=None, terminal="", occurrence=None, bare=text, lvnet_value=text
+        return LiteralToken(text)
+    if _is_literal_text(text):
+        return LiteralToken(text)
+    constant_uid = read_constant_reference(text)
+    if constant_uid is not None:
+        target = registry.get(constant_handle_text(constant_uid))
+        if target is None or not target.is_constant:
+            raise LvnetReconstructError(f"{text!r} names no constant line")
+        return ConstantRef(
+            constant_uid=constant_uid,
+            value=target.constant_value,
+            lv_type=target.lv_type,
+            display_format=target.display_format,
+            label=target.label,
+            unit_label=target.unit_label,
+            unit_label_visible=target.unit_label_visible,
         )
-    if text in ("True", "False") or is_numeric_literal(text) or is_path_text(text):
-        return NetRef(
-            node=None, terminal="", occurrence=None, bare=text, lvnet_value=text
-        )
-    if _LVNET_TERMINAL_SEP in text:
-        handle_part, _, terminal = text.partition(_LVNET_TERMINAL_SEP)
-        if terminal.startswith('"'):
-            terminal = _unquote_name_token(terminal)
+    reference = split_reference(text)
+    if reference is not None:
+        handle_part, terminal = reference
+        terminal_text = terminal
+        if terminal.startswith("'") and scan_name(terminal, 0) == len(terminal):
+            terminal = unescape_name(terminal)
         target = registry.get(handle_part)
+        if target is not None and target.is_feedback:
+            if read_feedback_reference(text) is None:
+                raise LvnetReconstructError(
+                    f"{text!r}: a Feedback Node's wire reads feedback-node#<uid>::value"
+                )
+            return FeedbackRef(target.uid)
         if target is not None and not target.is_constant:
-            # ``producer_uid`` is the recovered identity:
-            # ``_render_lvnet_source`` resolves it straight through
-            # ``handles.by_uid`` on the way back out (as it does a labeled
-            # constant's ``constant_uid``); ``occurrence`` takes no part in it.
-            return NetRef(
-                node=target.name,
-                terminal=terminal,
-                occurrence=None,
-                bare=text,
-                producer_uid=target.uid,
-            )
+            # ``node_uid`` is the recovered identity: ``_render_lvnet_source``
+            # resolves it straight through ``handles.by_uid`` on the way back
+            # out (as it does a labeled constant's ``constant_uid``).
+            if target.value_terminal is not None:
+                if terminal_text != _LVNET_REFERENCE_VALUE:
+                    raise LvnetReconstructError(
+                        f"{text!r}: a VI Server reference's wire reads "
+                        f"<handle>{_LVNET_TERMINAL_SEP}{_LVNET_REFERENCE_VALUE}"
+                    )
+                return target.value_terminal
+            if target.outputs is not None:
+                return output_terminal(target, terminal_text)
+            return node_terminal(target.uid, terminal)
         if _LVNET_STRUCTURE_NET_TEXT_RE.match(text):
             # A structure-scoped net (`case_UID::outK`, `loop_UID::shiftK`, ...).
-            return NetRef(node=None, terminal="", occurrence=None, bare=text)
+            return structure_terminal(text)
         # A producer the diagram does not name (a wire from a node that is not
         # there): the model keeps it as `<node>.<terminal>`.
-        return NetRef(
-            node=handle_part,
-            terminal=terminal,
-            occurrence=None,
-            bare=f"{handle_part}.{terminal}",
-        )
-    target = registry.get(text)
-    if target is not None and target.is_constant:
-        return NetRef(
-            node=None, terminal="", occurrence=None, bare=text, constant_uid=target.uid
-        )
-    if target is not None and target.is_boundary:
-        return _control_ref(target, None)
-    # A bare structural net (`fbK`) renders via the "node is None" fallback.
-    return NetRef(node=None, terminal="", occurrence=None, bare=text)
+        return UnresolvedRef(node_name=handle_part, terminal=terminal)
+    raise LvnetReconstructError(f"{text!r} is not a value, a net or a handle")
+
+
+def parse_source_token(
+    text: str,
+    registry: dict[str, HandleTarget],
+    lv_type: LVType | None = None,
+) -> NetRef | DefaultValue:
+    """``source_reference`` with an inlined value read as a value of ``lv_type``, the
+    type the source's position declares (None where the text declares none)."""
+    head, stated = read_trailing_settings(TerminalSettings, text, "a source")
+    if stated is not None:
+        text = head
+        if stated.constant_type is not None:
+            holder = registry.get(TYPES_KEY)
+            if holder is None or holder.types is None:
+                raise LvnetReconstructError(f"no type reader for the source {text!r}")
+            lv_type = holder.types.read(stated.constant_type)
+    ref = source_reference(text, registry)
+    if isinstance(ref, LiteralToken):
+        return _described(_constant_ref(ref, lv_type, stated), text, registry)
+    if isinstance(ref, DefaultValue):
+        return unwired_default(_LVNET_UNWIRED_KEYWORD, lv_type)
+    return _described(ref, text, registry)
+
+
+def _described(ref: NetRef, text: str, registry: dict[str, HandleTarget]) -> NetRef:
+    """``ref`` with the description the document gives the wire that reads
+    ``text``."""
+    holder = registry.get(DESCRIPTIONS_KEY)
+    description = (
+        holder.descriptions.get(text) if holder and holder.descriptions else None
+    )
+    return replace(ref, description=description) if description else ref
 
 
 def require_netref(source: NetRef | DefaultValue) -> NetRef:
     """``source`` as a net reference, for a position that can only hold a wire or a
     constant (an input terminal's ``=``, a loop count, a shift register's ``init``).
-    A ``(default <Type>)`` there is a constant holding that named type's default
-    value, the way terse lvnet writes it; it reads back as that constant."""
+    An unwired tunnel there is an error."""
     if isinstance(source, DefaultValue):
-        text = f"{_LVNET_DEFAULT_PAREN_PREFIX}{source.type_descriptor})"
-        return NetRef(
-            node=None,
-            terminal="",
-            occurrence=None,
-            bare=text,
-            lvnet_value=text,
-            default_type=source.type_descriptor,
+        raise LvnetReconstructError(
+            f"an unwired {source.type_descriptor!r} stands where only a wire or a "
+            f"constant can"
         )
     return source
 
 
 # ============================================================
-# Types (the reverse of lvnet_type_lossless_def / lvnet_type_ref)
+# Source references
 # ============================================================
 
 
@@ -250,23 +424,13 @@ def _item_sources(item: ParsedBodyItem) -> Iterator[str]:
     """Every source text a parsed body item writes, nested bodies included."""
     if isinstance(item, ParsedNode):
         yield from (t.driver for t in item.terminals if t.driver is not None)
-    elif isinstance(item, ParsedLocalVariable | ParsedGlobalVariable):
-        if item.source is not None:
-            yield item.source
     elif isinstance(item, ParsedFeedback):
-        yield from (x for x in (item.init, item.each) if x is not None)
+        yield from (x for x in (item.init, item.next) if x is not None)
     elif isinstance(item, ParsedIndicatorDrive):
         yield item.source
     elif isinstance(item, ParsedScope):
-        if item.selector is not None:
-            yield item.selector
-        for sr in item.shift_registers:
-            yield from (x for x in (sr.init, sr.each) if x is not None)
-        for tunnel in item.tunnels:
-            yield tunnel.source
-            if tunnel.condition is not None:
-                yield tunnel.condition
-        yield from (d.source for d in (*item.drives, *item.inputs))
+        yield from (t.driver for t in item.terminals if t.driver is not None)
+        yield from (d.source for d in (*item.drives, *item.init_back))
         for frame in item.frames:
             yield from (d.source for d in frame.drives)
             for inner in frame.body:
@@ -277,40 +441,86 @@ def _item_sources(item: ParsedBodyItem) -> Iterator[str]:
 
 def referenced_terminals(
     parsed: ParsedLvnet, registry: dict[str, HandleTarget]
-) -> set[tuple[str, str]]:
-    """The ``(producer uid, terminal)`` of every node output the document names
-    as a source: the outputs a wire leaves."""
+) -> set[tuple[str, int | str]]:
+    """The ``terminal_key`` of every node output the document names as a source:
+    the outputs a wire leaves."""
     sources = [s for item in parsed.body for s in _item_sources(item)]
     sources.extend(d.source for d in parsed.output_drives)
-    found: set[tuple[str, str]] = set()
+    found: set[tuple[str, int | str]] = set()
     for text in sources:
-        ref = parse_source_token(text, registry)
-        if isinstance(ref, NetRef) and ref.producer_uid is not None:
-            found.add((ref.producer_uid, ref.terminal))
+        ref = source_reference(text, registry)
+        if isinstance(ref, NodeTerminal):
+            found.add(terminal_key(ref))
     return found
 
 
 def check_shared_references(
     parsed: ParsedLvnet, registry: dict[str, HandleTarget]
 ) -> None:
-    """A label that several controls share is named by terminal wherever a wire
-    reads it; terse text names none, so it cannot be read back."""
-    counts = Counter(r.name for r in parsed.boundary if r.direction == "in")
+    """A label that several controls and indicators share is named with its ``#<uid>``
+    wherever a wire reads it (spec §9); a reference without one is ambiguous."""
+    counts = Counter(r.name for r in parsed.boundary)
     shared = {n for n, k in counts.items() if k > 1}
     if not shared:
         return
     sources = [s for item in parsed.body for s in _item_sources(item)]
     sources.extend(d.source for d in parsed.output_drives)
     for text in sources:
-        ref = parse_source_token(text, registry)
-        if (
-            isinstance(ref, NetRef)
-            and ref.boundary
-            and ref.boundary_uid is None
-            and ref.terminal in shared
-        ):
+        if not isinstance(source_reference(text, registry), ControlRef):
+            continue
+        found = read_control_reference(text)
+        assert found is not None
+        name = found[0].name
+        if found[0].uid is None and name in shared:
             raise LvnetReconstructError(
-                f"{ref.terminal!r} labels several controls and a wire reads it: "
-                f"terse text cannot say which; use verbose text, which gives "
-                f"each its terminal id"
+                f"{name!r} labels several controls and indicators and a wire "
+                f"reads it without a #<uid>: write "
+                f"{control_reference_text(name, '<uid>')}"
             )
+
+
+def read_declared_value(text: str, lv_type: LVType | None) -> StructuredValue:
+    """The value ``text`` writes, of the type its position declares."""
+    try:
+        return read_value(text, lv_type)
+    except ValueError as error:
+        raise LvnetReconstructError(str(error)) from error
+
+
+def unwired_default(
+    text: str, lv_type: LVType | None, type_descriptor: str | None = None
+) -> DefaultValue:
+    """What an unwired terminal of ``lv_type`` holds, from its text: ``unwired``
+    alone is the type's default (none known for a type whose default is not read),
+    ``unwired ; default <value>`` that value or ``?``, ``unwired ; default-behavior
+    "<text>"`` a documented behaviour."""
+    descriptor = type_descriptor
+    if descriptor is None:
+        descriptor = lv_type.type_descriptor() if lv_type is not None else "?"
+    content: DefaultContent
+    if text == _LVNET_UNWIRED_KEYWORD:
+        found = default_structured_value(lv_type)
+        content = UnknownDefault.UNKNOWN if found is None else found
+    elif text.startswith(_LVNET_UNWIRED_BEHAVIOR_PREFIX):
+        quoted = text[len(_LVNET_UNWIRED_BEHAVIOR_PREFIX) :]
+        if scan_quoted_literal(quoted, 0) != len(quoted):
+            raise LvnetReconstructError(
+                f"a default-behavior is a quoted string: {text!r}"
+            )
+        try:
+            content = DefaultBehavior(unescape_lvnet_string(quoted))
+        except ValueError as error:
+            raise LvnetReconstructError(str(error)) from error
+    else:
+        shown = text[len(_LVNET_UNWIRED_NOTE_PREFIX) :]
+        if shown.strip() == UNKNOWN:
+            content = UnknownDefault.UNKNOWN
+        else:
+            content = read_declared_value(shown, lv_type)
+    return DefaultValue(value=content, type_descriptor=descriptor, lv_type=lv_type)
+
+
+def indicator_type_key(name: str) -> str:
+    """The registry key of the type the ``front-panel:`` row of the indicator
+    labelled ``name`` declares; no handle starts with the NUL character."""
+    return f"\x00indicator {name}"

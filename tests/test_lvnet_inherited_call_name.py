@@ -1,4 +1,4 @@
-"""An inherited-method call is declared in lvnet's ``uses :`` list by the
+"""An inherited-method call is declared in lvnet's ``uses:`` list by the
 callee's own qualified name (its owning library chain), the same name describe
 prints, with a direct call beside it unchanged."""
 

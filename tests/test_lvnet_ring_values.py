@@ -14,8 +14,9 @@ from pathlib import Path
 from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.lvnet_reconstruct_common import parse_source_token
+from lvkit.graph.lvnet_value_write import value_text
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
-from lvkit.graph.render_lvnet import lvnet_control_name_token
+from lvkit.graph.netlist_models import ConstantRef
 from tests.structure_diagrams import (
     Views,
     fp_terminal,
@@ -48,7 +49,12 @@ def _round_trips(views: Views) -> None:
 
 def test_a_ring_with_its_own_values_names_the_selected_item(tmp_path: Path) -> None:
     views = _views(tmp_path, ring_constant(701, 2, _ITEMS, [2, 3, 4]))
-    assert views.diagram.splitlines()[1] == "      in   x   : I32 = 2 (verify)"
+    assert views.diagram.splitlines()[2] == (
+        "      in 'x'@1 : I32 "
+        'with (constant=#701, constant-type='
+        'Ring{I32, \'verify\'=2, \'commit\'=3, \'reserve\'=4}) '
+        "= 2 'verify'"
+    )
     assert (
         "ring{verify = 2, commit = 3, reserve = 4} = 2 (verify)" in views.describe
     )
@@ -59,34 +65,41 @@ def test_a_ring_numbered_from_zero_lists_names_and_still_names_the_item(
     tmp_path: Path,
 ) -> None:
     views = _views(tmp_path, ring_constant(701, 1, ["a", "b", "c"]))
-    assert views.diagram.splitlines()[1] == "      in   x   : I32 = 1 (b)"
+    assert views.diagram.splitlines()[2] == (
+        "      in 'x'@1 : I32 "
+        'with (constant=#701, constant-type=Ring{I32, \'a\'=0, \'b\'=1, \'c\'=2}) '
+        "= 1 'b'"
+    )
     assert "ring{a, b, c} = 1 (b)" in views.describe
     _round_trips(views)
 
 
 def test_a_value_that_is_no_item_has_no_name(tmp_path: Path) -> None:
     views = _views(tmp_path, ring_constant(701, 9, _ITEMS, [2, 3, 4]))
-    assert views.diagram.splitlines()[1] == "      in   x   : I32 = 9"
+    assert views.diagram.splitlines()[2] == (
+        "      in 'x'@1 : I32 "
+        'with (constant=#701, constant-type='
+        'Ring{I32, \'verify\'=2, \'commit\'=3, \'reserve\'=4}) '
+        "= 9"
+    )
     assert "= 9\n" in views.describe
     _round_trips(views)
 
 
 def test_an_item_that_needs_quotes_is_quoted(tmp_path: Path) -> None:
     views = _views(tmp_path, ring_constant(701, 7, ["a, b", "c = d"], [7, 8]))
-    assert views.diagram.splitlines()[1] == '      in   x   : I32 = 7 ("a, b")'
+    assert views.diagram.splitlines()[2] == (
+        "      in 'x'@1 : I32 "
+        'with (constant=#701, constant-type=Ring{I32, \'a, b\'=7, \'c = d\'=8}) '
+        "= 7 'a, b'"
+    )
     _round_trips(views)
 
 
 def test_a_source_of_number_and_item_reads_as_a_literal() -> None:
-    ref = parse_source_token("2 (verify)", {})
-    assert not isinstance(ref, type(None))
-    assert getattr(ref, "lvnet_value", None) == "2 (verify)"
-    assert getattr(ref, "boundary", True) is False
-
-
-def test_a_control_named_like_a_number_and_item_is_quoted() -> None:
-    assert lvnet_control_name_token("2 (verify)") == '"2 (verify)"'
-    assert lvnet_control_name_token("verify") == "verify"
+    ref = parse_source_token("2 'verify'", {})
+    assert isinstance(ref, ConstantRef)
+    assert value_text(ref.value, ref.lv_type) == "2 'verify'"
 
 
 def _ring_control(
@@ -108,8 +121,9 @@ def _ring_control(
 def test_a_ring_control_default_names_its_item(tmp_path: Path) -> None:
     views = _ring_control(tmp_path, 3)
     assert (
-        "    in   mode : ring{verify = 2, commit = 3, reserve = 4}"
-        " default 3 (commit) @0\n"
+        "    in 'mode'#20@0 : Ring{I32, 'verify'=2, 'commit'=3, 'reserve'=4}"
+        " ? with (class=Ring, terminal=#5020)"
+        " ; default 3 'commit'\n"
     ) in views.lvnet
     assert "= 3 (commit)" in views.describe
     _round_trips(views)
@@ -117,7 +131,7 @@ def test_a_ring_control_default_names_its_item(tmp_path: Path) -> None:
 
 def test_a_ring_control_default_that_is_no_item_has_no_name(tmp_path: Path) -> None:
     views = _ring_control(tmp_path, 9)
-    assert " default 9 @0\n" in views.lvnet
+    assert ") ; default 9\n" in views.lvnet
     assert "= 9 (" not in views.describe and "= \"9\"" not in views.describe
     _round_trips(views)
 
@@ -127,7 +141,9 @@ def test_ring_items_with_decimal_commas_read_back(tmp_path: Path) -> None:
     items are separated by ``, `` and the default keeps its item's name."""
     views = _ring_control(tmp_path, 3, ["0,625", "1,25", "2,5"])
     assert (
-        "    in   mode : ring{0,625 = 2, 1,25 = 3, 2,5 = 4} default 3 (1,25) @0\n"
+        "    in 'mode'#20@0 : Ring{I32, '0,625'=2, '1,25'=3, '2,5'=4}"
+        " ? with (class=Ring, terminal=#5020)"
+        " ; default 3 '1,25'\n"
     ) in views.lvnet
     _round_trips(views)
 
@@ -135,7 +151,7 @@ def test_ring_items_with_decimal_commas_read_back(tmp_path: Path) -> None:
 def test_a_ring_item_with_two_spaces_keeps_them(tmp_path: Path) -> None:
     """#239: ``1  kS/s`` (two spaces) is quoted and reads back with both."""
     views = _ring_control(tmp_path, 3, ["2 kS/s", "1  kS/s", "500 S/s"])
-    assert 'ring{2 kS/s = 2, "1  kS/s" = 3, 500 S/s = 4} default 3 ("1  kS/s")' in (
-        views.lvnet
-    )
+    expected = "Ring{I32, '2 kS/s'=2, '1  kS/s'=3, '500 S/s'=4} ? with (class=Ring"
+    assert expected in views.lvnet
+    assert ") ; default 3 '1  kS/s'" in views.lvnet
     _round_trips(views)

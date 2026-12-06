@@ -405,7 +405,8 @@ def test_a_typedef_control_sits_at_the_typedef_plus_its_own_bounds(
     typedef = (
         '<SL__arrayElement class="fPDCO" uid="68">'
         '<ddo class="typeDef" uid="69"><bounds>(96, 48, 117, 180)</bounds>'
-        '<ddo class="stdRing" uid="70"><bounds>(0, 36, 21, 132)</bounds></ddo>'
+        '<partsList><ddo class="stdRing" uid="70"><typeDesc>TypeID(1)</typeDesc>'
+        "<bounds>(0, 36, 21, 132)</bounds></ddo></partsList>"
         "</ddo></SL__arrayElement>"
     )
     (control,) = _plain(tmp_path, typedef).controls

@@ -65,15 +65,22 @@ def _put(found: dict[str, Any], member: str, element: ET.Element | None) -> None
         found[member] = float(struct.unpack(">d", bytes.fromhex(text))[0])
 
 
+def control_description(ddo: ET.Element) -> str:
+    """A control's description: the first string of its ``description`` (the second
+    is the tip strip); "" when the control has none."""
+    strings = ddo.findall("description/strings/SL__arrayElement")
+    return string_text(strings[0].text) if strings else ""
+
+
 def tip_strip(ddo: ET.Element) -> str:
     """A control's tip strip: the second string of its ``description`` (the first is
     the description); "" when the description holds one string or the control has
     none."""
     strings = ddo.findall("description/strings/SL__arrayElement")
-    return _string(strings[1].text) if len(strings) > 1 else ""
+    return string_text(strings[1].text) if len(strings) > 1 else ""
 
 
-def _string(text: str | None) -> str:
+def string_text(text: str | None) -> str:
     raw = (text or "").strip()
     return "" if raw == _EMPTY_STRING_TEXT else strip_surrounding_quotes(raw)
 
@@ -89,7 +96,7 @@ def _rows(ddo: ET.Element) -> list[list[str]] | None:
         )
     ]
     items = [
-        _string(item.text)
+        string_text(item.text)
         for item in ddo.findall(
             "baseListboxItemStrings/multiDimArrayElems/SL__arrayElement"
         )
@@ -113,7 +120,7 @@ def _tree(found: dict[str, Any], ddo: ET.Element) -> None:
     if nodes and len(nodes) == len(rows):
         found["tree_items"] = [
             [
-                _string(node.findtext("tag")),
+                string_text(node.findtext("tag")),
                 int_or_none(node.findtext("indentLevel")) or 0,
                 row,
             ]
@@ -128,7 +135,7 @@ def _tree(found: dict[str, Any], ddo: ET.Element) -> None:
     if widths:
         found["tree_cell_widths"] = widths
     headers = [
-        _string(item.text) for item in ddo.findall("columnHeaders/SL__arrayElement")
+        string_text(item.text) for item in ddo.findall("columnHeaders/SL__arrayElement")
     ]
     if headers:
         found["tree_column_headers"] = headers

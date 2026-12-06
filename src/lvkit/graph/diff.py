@@ -70,6 +70,7 @@ from .netlist import (
     instance_line,
     scope_header,
 )
+from .netref_text import net_names
 from .op_walk import (
     _const_value_str,
     _terminal_display_name,
@@ -2909,6 +2910,8 @@ def _netlist_diff(
     inst_a, scope_a = index_module(mod_a)
     amb_b = ambiguous_bares(mod_b)
     amb_a = ambiguous_bares(mod_a)
+    names_b = net_names(mod_b)
+    names_a = net_names(mod_a)
 
     source_order: dict[str, int] = {
         uid: i for i, uid in enumerate(_walk_netlist_order(mod_b.body))
@@ -2956,12 +2959,12 @@ def _netlist_diff(
         netlist instances; this also sidesteps the unicode ``→`` a
         constant's ``detail`` carries, since the fallback never uses it)."""
         if c.change == "removed":
-            inst, amb = inst_a.get(c.uid), amb_a
+            inst, amb, names = inst_a.get(c.uid), amb_a, names_a
         else:
-            inst, amb = inst_b.get(c.uid), amb_b
+            inst, amb, names = inst_b.get(c.uid), amb_b, names_b
         if inst is None:
             return c.label
-        line = instance_line(inst, amb)
+        line = instance_line(inst, amb, names)
         before = inst_a.get(c.uid)
         if c.change == "modified" and before is not None:
             changed = settings_change_text(before, inst)
@@ -2977,13 +2980,13 @@ def _netlist_diff(
         (should-never-happen) case neither side's netlist has this uid."""
         scope = scope_b.get(uid)
         if scope is not None:
-            line = scope_header(scope, amb_b)
+            line = scope_header(scope, amb_b, names_b)
             before = scope_a.get(uid)
             changed = settings_change_text(before, scope) if before else ""
             return f"{line} ({changed})" if changed else line
         scope = scope_a.get(uid)
         if scope is not None:
-            return scope_header(scope, amb_a)
+            return scope_header(scope, amb_a, names_a)
         struct_c = next((c for c in elems if c.uid == uid), None)
         return struct_c.label if struct_c is not None else uid
 

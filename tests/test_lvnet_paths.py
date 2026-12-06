@@ -18,7 +18,6 @@ from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.models import Constant
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
-from lvkit.graph.typed_default import DEFAULT_PATH_TEXT
 from lvkit.models import LVType, LVTypeKind
 from lvkit.path_value import format_path, python_path
 from tests.helpers import exec_generated, exec_module
@@ -77,7 +76,8 @@ def test_a_path_constant_is_written_by_its_type(
     tmp_path: Path, name: str, saved: bytes, text: str
 ) -> None:
     views = _constant_views(tmp_path, saved)
-    assert views.diagram.splitlines()[1] == f"      in   x   : Path = {text}", name
+    expected = f"      in 'x'@1 : Path with (constant=#701) = {text}"
+    assert views.diagram.splitlines()[2] == expected, name
     assert f"(unnamed): Path = {text}" in views.describe
     _round_trips(views)
 
@@ -96,18 +96,23 @@ def test_a_path_control_default_is_written_by_its_type(
         [wire(901, 5020, 13)],
     )
     views = load(tmp_path, xml, _TYPES)
-    if text == DEFAULT_PATH_TEXT:
-        # A default equal to the data type's default is not written.
-        assert "in   p : Path @0\n" in views.lvnet, name
+    if text == 'Path("/")':
+        # The empty path (what LabVIEW holds when it stores no value for a path)
+        # is the type's empty value: no default is written. Not a Path is not.
+        row = (
+            "    in 'p'#20@0 : Path ? "
+            "with (class=Path, terminal=#5020)\n"
+        )
+        assert row in views.lvnet, name
     else:
-        assert f"in   p : Path default {text} @0\n" in views.lvnet, name
+        assert f") ; default {text}\n" in views.lvnet, name
     _round_trips(views)
 
 
 def test_a_path_of_an_unknown_type_is_unreadable(tmp_path: Path) -> None:
     views = _constant_views(tmp_path, path_bytes(3, [b"x"]))
-    line = views.diagram.splitlines()[1]
-    assert line.startswith("      in   x   : Path = ")
+    line = views.diagram.splitlines()[2]
+    assert line.startswith("      in 'x'@1 : Path with (constant=#701) = ")
     assert "unknown type 3" in line
 
 

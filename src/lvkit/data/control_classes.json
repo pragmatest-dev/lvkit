@@ -1,6 +1,17 @@
 {
   "class_id_doc_url": "https://docs-be.ni.com/api/bundle/labview-api-ref/page/properties-and-methods/vi-server/generic/classid.html",
   "class_hierarchy_doc_url": "https://docs-be.ni.com/api/bundle/labview-api-ref/page/properties-and-methods/vi-server/class-hierarchy.html",
+  "usual_classes": [
+    "Digital",
+    "Boolean",
+    "String",
+    "Path",
+    "Cluster",
+    "Array",
+    "Enum",
+    "Ring",
+    "Picture"
+  ],
   "class_ids": {
     "Generic": 3,
     "Decoration": 4,
@@ -100,6 +111,16 @@
       "evidence": "NI's hierarchy lists Array under Control."
     },
     {
+      "fp_class": "Class0186",
+      "class": "Map",
+      "evidence": "NI's hierarchy lists Map under Control (gobject/control/map.html: Map Key, Map Value, Number of Visible Key Value Pairs). pylabview has no name for the saved class (Class0186). Every control saved with it has a Map type: 26 of 26 across the 26 distinct front-panel files that hold it, and none of the 7 Set-typed controls use it."
+    },
+    {
+      "fp_class": "Class0185",
+      "class": "Set",
+      "evidence": "NI's hierarchy lists Set under Control (gobject/control/set.html: Set Element, Number of Visible Elements). pylabview has no name for the saved class (Class0185). Every control saved with it has a Set type: 7 of 7 across the 26 distinct front-panel files that hold either class, and none of the 26 Map-typed controls use it."
+    },
+    {
       "fp_class": "stdComboBox",
       "class": "ComboBox",
       "evidence": "NI's hierarchy lists ComboBox under String."
@@ -136,6 +157,16 @@
     }
   ],
   "display_names": [
+    {
+      "fp_class": "Class0186",
+      "name": "Map",
+      "evidence": "See the Class0186 row of front_panel_classes: NI's hierarchy lists Map under Control, and every control saved with this class has a Map type (26 of 26)."
+    },
+    {
+      "fp_class": "Class0185",
+      "name": "Set",
+      "evidence": "See the Class0185 row of front_panel_classes: NI's hierarchy lists Set under Control, and every control saved with this class has a Set type (7 of 7)."
+    },
     {
       "fp_class": "stdSlide",
       "name": "Slide",

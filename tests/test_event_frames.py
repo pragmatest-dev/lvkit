@@ -62,9 +62,14 @@ def test_the_views_show_the_same_frame_labels(project: Project) -> None:  # noqa
         "[2] Panel Close?",
     ):
         assert f"Frame {label}:" in views.describe
-        assert f"frame {json.dumps(label)} :" in views.lvnet
-        assert f"frame {json.dumps(label)} :" in views.terse
         assert json.dumps(label)[1:-1] in json.dumps(views.json)
+    for text in (views.lvnet, views.terse):
+        assert "case this-application 'Timeout':" in text
+        assert (
+            "case front-panel::'Gain' 'Value Change', "
+            "front-panel::'Offset' 'Value Change':"
+        ) in text
+        assert "case this-vi 'Panel Close?':" in text
 
 
 @pytest.mark.needs_samples

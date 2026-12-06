@@ -6,21 +6,16 @@ The strongest losslessness gate (Element 4): for a real corpus VI, with
     render_lvnet(reconstruct_module(parse_lvnet(T)), verbose=True) == T
 
 i.e. the verbose text alone is enough to rebuild a RENDER-EQUIVALENT
-``NetlistModule`` -- byte-identical re-render, not just a matching
-``netlist_signature`` projection (the existing, weaker round-trip gate in
-``test_lvnet_roundtrip.py``, kept unchanged and still green alongside this).
+``NetlistModule`` -- byte-identical re-render, alongside the field-by-field
+comparison of ``test_lvnet_roundtrip.py``.
 
 A failure here is the informative signal this element exists to produce: a
 precise byte diff plus which construct/VI it came from, never patched over
 by fudging ``reconstruct_module``.
 
 All 7 corpus VIs below reconstruct BYTE-IDENTICALLY -- every handle, net,
-structural id, merge, terminal type, AND the ``types :`` footnote
-``; ./path`` nav suffix. (The earlier gap -- ``_parse_types_block`` dropping
-that suffix -- is closed: ``ParsedLvnet.types`` now maps a name to a
-``ParsedTypeDef`` carrying both the structural def and its ``path``, and
-``reconstruct_module`` restores ``LVType.typedef_path`` from it so
-``_render_lvnet_types`` re-renders the exact suffix.)
+structural id, merge, terminal type, AND the ``types:`` section; a typedef's
+path is read back from its ``uses:`` entry.
 """
 
 from __future__ import annotations

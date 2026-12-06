@@ -1,0 +1,177 @@
+"""Which types the ``types:`` section names, and how it is written (spec §10.2).
+
+A NAMED type is one that carries a typedef identity (``LVType.typedef_name``): it
+is written ``TypeDef{'<identity>'}`` wherever it stands and defined once in
+``types:``, as ``type '<identity>' : <definition>``. A class is identified by its
+``classname`` and has no entry. Verbose lists every named type reachable from any
+type the document writes, sorted by identity; terse lists the ones its own lines
+write (it leaves out the connector panes of ``uses:``).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+
+from ..models import LVType, LVTypeKind, _is_error_cluster
+from ..string_literal import quote_name
+from .lvnet_grammar import (
+    _LVNET_INDENT,
+    _LVNET_TYPE_SEP,
+    _TYPES_HEADER_LINE,
+)
+from .lvnet_repeated_types import Naming
+from .lvnet_type_write import definition_text
+from .netlist_models import (
+    NetlistConstant,
+    NetlistInstance,
+    NetlistItem,
+    NetlistModule,
+    NetlistScope,
+)
+
+_TYPE_ENTRY_WORD = "type"
+_ENTRY_INDENT = _LVNET_INDENT * 2
+
+
+def named_identity(lv_type: LVType) -> str | None:
+    """The typedef identity of ``lv_type``, None for a type that has none."""
+    return lv_type.typedef_name or None
+
+
+def _member_types(lv_type: LVType) -> Iterator[LVType]:
+    """The types ``lv_type``'s text writes inside itself."""
+    if lv_type.unreadable is not None or lv_type.dotnet_type is not None:
+        return
+    if lv_type.kind in (LVTypeKind.CLUSTER, LVTypeKind.TYPEDEF_REF):
+        if not _is_error_cluster(lv_type):
+            for f in lv_type.fields or ():
+                if f.type is not None:
+                    yield f.type
+        return
+    if lv_type.element_type is not None:
+        yield lv_type.element_type
+    for slot in lv_type.pane or ():
+        yield slot.type
+    if lv_type.value_type is not None:
+        yield lv_type.value_type
+    for row in lv_type.event_rows or ():
+        if row.type is not None:
+            yield row.type
+
+
+def iter_named_subtypes(
+    lv_type: LVType,
+    _visited: set[int] | None = None,
+    *,
+    claimed: dict[str, LVType] | None = None,
+) -> Iterator[tuple[str, LVType]]:
+    """Every NAMED type reachable from ``lv_type`` -- itself (if named) plus
+    every named type nested inside it, whether or not ``lv_type`` is named. An
+    error cluster is opaque (``Error``) and a .NET type is one name, so nothing
+    is descended into there. ``_visited`` (by ``id()``) guards a self-referential
+    ``LVType`` graph. ``claimed`` (identity -> the occurrence the caller keeps)
+    makes the walk follow only what the entries spell: a named type another
+    occurrence already holds is neither yielded nor descended into."""
+    if _visited is None:
+        _visited = set()
+    if id(lv_type) in _visited:
+        return
+    _visited.add(id(lv_type))
+    identity = named_identity(lv_type)
+    if identity is not None:
+        if claimed is not None and claimed.get(identity, lv_type) is not lv_type:
+            return
+        yield identity, lv_type
+    for member in _member_types(lv_type):
+        yield from iter_named_subtypes(member, _visited, claimed=claimed)
+
+
+def _body_types(items: list[NetlistItem]) -> Iterator[LVType]:
+    """Every type a body item's lines write: an instance's terminals, a constant,
+    and what a structure's header, registers and tunnels declare."""
+    for item in items:
+        if isinstance(item, NetlistInstance):
+            for b in item.inputs:
+                if b.lv_type is not None:
+                    yield b.lv_type
+            for o in item.outputs:
+                if o.lv_type is not None:
+                    yield o.lv_type
+        elif isinstance(item, NetlistConstant):
+            if item.lv_type is not None:
+                yield item.lv_type
+        elif isinstance(item, NetlistScope):
+            for frame in item.frames:
+                yield from _body_types(frame.body)
+            for terminal in item.terminals:
+                if terminal.declared.lv_type is not None:
+                    yield terminal.declared.lv_type
+
+
+def module_types(module: NetlistModule, *, verbose: bool) -> Iterator[LVType]:
+    """Every type the document of ``module`` writes: the connector pane and the
+    body, and (verbose) the connector pane of each dependency."""
+    for t in module.connector_pane.terminals:
+        if t.lv_type is not None:
+            yield t.lv_type
+    if verbose:
+        for dep in module.dependencies:
+            for t in dep.interface:
+                if t.lv_type is not None:
+                    yield t.lv_type
+    yield from _body_types(module.body)
+
+
+def collect_named_types(module: NetlistModule, *, verbose: bool) -> dict[str, LVType]:
+    """Every named type the document of ``module`` needs an entry for, by
+    identity (the first occurrence wins), sorted."""
+    seen: dict[str, LVType] = {}
+    for lv_type in module_types(module, verbose=verbose):
+        for identity, named in iter_named_subtypes(lv_type, claimed=seen):
+            seen.setdefault(identity, named)
+    return dict(sorted(seen.items()))
+
+
+def render_lvnet_named_types(
+    named: dict[str, LVType],
+    lines: list[str],
+    repeats: Naming | None = None,
+) -> None:
+    """The ``types:`` section for ``named`` (identity -> type): one
+    ``type '<identity>' : <definition>`` line per entry, in the given
+    order, then one for each generated name ``repeats`` wrote (spec §10.2: an
+    unnamed type written twice), sorted by type word and number. Appends nothing
+    (no empty header) when there is no entry. Shared by a VI's section and a
+    ``.ctl`` document's, so an entry has one spelling."""
+    entries = [(identity, definition_text(t)) for identity, t in named.items()]
+    if repeats is not None:
+        entries.extend(repeats.entries())
+    if not entries:
+        return
+    lines.append(_TYPES_HEADER_LINE)
+    for name, definition in entries:
+        lines.append(
+            f"{_ENTRY_INDENT}{_TYPE_ENTRY_WORD} {quote_name(name)}"
+            f"{_LVNET_TYPE_SEP}{definition}"
+        )
+
+
+def lvnet_ambiguous_named_types(module: NetlistModule) -> frozenset[str]:
+    """Every identity that resolves to MORE THAN ONE DISTINCT structure somewhere
+    in the verbose document of ``module`` -- the same nominal typedef (a User
+    Event's Variant-typed data field) carrying a different concrete structure at
+    different places, observed on a real corpus VI (``WaveGen.vi``'s
+    ``Event Data.ctl``).
+
+    The section holds one entry per identity, so for one of these that entry
+    cannot be faithful to every occurrence. ``compare_models`` takes this set and
+    compares such a name by name alone (spec §10.2, "A known lossy corner")."""
+    seen_defs: dict[str, str] = {}
+    ambiguous: set[str] = set()
+    for lv_type in module_types(module, verbose=True):
+        for identity, named in iter_named_subtypes(lv_type):
+            definition = definition_text(named)
+            prior = seen_defs.setdefault(identity, definition)
+            if prior != definition:
+                ambiguous.add(identity)
+    return frozenset(ambiguous)

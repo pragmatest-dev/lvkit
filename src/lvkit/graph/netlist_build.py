@@ -22,29 +22,24 @@ import would be a fragile, import-order-dependent circular import).
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from lvkit.lv_type_codes import (
-    COMPLEX_TYPE_NAMES,
-    INTEGER_TYPE_NAMES,
-    REAL_FLOAT_TYPE_NAMES,
-    is_boolean_type_name,
-    is_string_type_name,
-)
 from lvkit.vi_files import is_vi_file
 
+from ..function_options import decode_options
 from ..models import (
-    MAP_ACCESS_NODE_TYPE,
     CaseFrame,
+    DisableStructureKind,
     EventFrame,
     FPTerminal,
     LVType,
-    LVTypeKind,
+    ScalarValue,
     SequenceFrame,
+    StructuredValue,
     Terminal,
     TerminalDirection,
     Tunnel,
@@ -52,18 +47,35 @@ from ..models import (
     _is_error_cluster,
 )
 from ..parser.constants import (
+    FREE_LABEL_CLASS,
+    NODE_CLASS_CTL_REF_CONST,
+    NODE_CLASS_EVENT_DATA_NODE,
     NODE_CLASS_EXPRESSION,
+    TUNNEL_CLASS_CASE_SEL,
     TUNNEL_CLASS_EVENT_DYNAMIC,
-    TUNNEL_CLASS_LMAX,
+    TUNNEL_CLASS_EVENT_TIMEOUT,
+    TUNNEL_CLASS_PARALLEL,
 )
-from ..parser.data_fill import holds_type_default
+from ..parser.extfunc_prototype import ExtFuncCall, ExtFuncThread
 from ..parser.node_types import get_display_name
-from .core import _OPERATION_KINDS, _graph_node_to_op_kind, _node_order_key, uid_of
-from .dependency_path import dependency_path
-from .interface_order import ordered_interface, requirement_state
-from .lvnet_scalar import (
-    string_text_of_literal,
+from ..stored_path import to_stored
+from ..text_encoding import labview_text_encoding
+from .border_kind import BorderKind
+from .border_nodes import (
+    UNMAPPED_BORDER_NODE_NAME,
+    border_node_name,
+    border_output_leaves,
+    border_side,
+    border_terminal_of_port,
+    is_border_node,
+    structure_port_of,
 )
+from .core import _OPERATION_KINDS, _graph_node_to_op_kind, uid_of
+from .dependency_path import dependency_path
+from .interface_order import requirement_state
+from .lvnet_binding import needs_constant_line
+from .lvnet_case_values import case_entries, case_value_text
+from .lvnet_express_configuration import configuration_text
 from .models import (
     AnyGraphNode,
     CaseStructureNode,
@@ -74,11 +86,14 @@ from .models import (
     FormulaNode,
     GlobalVariableNode,
     InPlaceNode,
+    LabelNode,
     LocalVariableNode,
     LoopNode,
     SequenceLocalLink,
     SequenceNode,
     SharedVariableNode,
+    StaticVIReferenceNode,
+    TypedefStatus,
     VIContext,
     VINode,
     WireEnd,
@@ -86,28 +101,46 @@ from .models import (
 from .models import (
     PrimitiveNode as GraphPrimitiveNode,
 )
+from .netlist_border_terminals import (
+    build_in_place_output_drives,
+    build_in_place_terminals,
+    build_sequence_local_terminals,
+)
+from .netlist_events import netlist_event
 from .netlist_fp_placement import (
     FrontPanelPlacements,
     PlacedTerminals,
     PlacementKey,
 )
+from .netlist_loop_terminals import (
+    build_loop_head_terminals,
+    build_shift_register_terminals,
+)
 from .netlist_models import (
+    BorderNodeSettings,
     BoundaryOutput,
+    CallingConvention,
+    CallLibrarySettings,
+    CallThread,
     CaseSettings,
     CompoundMode,
     ConnectorPane,
     ConnectorPaneTerminal,
+    ConstantRef,
+    ControlRef,
     DefaultValue,
     DependencyKind,
     EtaMerge,
+    ExpressViSettings,
+    FeedbackRef,
     FeedbackSettings,
     ForLoopSettings,
     FunctionSettings,
     GammaCase,
     GammaMerge,
-    InPlaceBorderDrive,
     LoopCondition,
     MuMerge,
+    NameText,
     NetlistBoundaryInput,
     NetlistComponent,
     NetlistConstant,
@@ -124,131 +157,97 @@ from .netlist_models import (
     NetlistPropertyAccess,
     NetlistScope,
     NetlistTerminalBinding,
-    NetlistTunnelInfo,
     NetRef,
+    NodeTerminal,
+    ReferenceTarget,
+    ReferenceTargetKind,
     ScopeOutput,
     SequenceLocalDrive,
     SequenceLocalUnreadable,
     SharedVariableSettings,
+    StructureTerminal,
+    UidText,
+    UnknownDefault,
+    UnresolvedRef,
     WhileLoopSettings,
 )
+from .netlist_panes import named_panes
 from .netlist_structure_io import (
-    FRAME_ONLY_NET_PREFIX,
+    FRAME_ONLY_STRUCTURES,
+    NON_PLAIN_INPUT_TUNNELS,
     StructureWires,
     build_event_outputs,
+    build_event_terminals,
     build_frame_output_drives,
     build_gamma_outputs,
-    build_structure_inputs,
+    build_selector_terminal,
+    build_tunnel_terminals,
     frame_output_tunnel_outers,
+    inner_faces,
+    input_tunnel_outers,
+    output_tunnel_outers,
+)
+from .netlist_value import (
+    constant_model_value,
+    pane_saved_default,
+    pane_type_default,
 )
 from .node_kinds import NodeType
 from .op_walk import (
     ComponentPort,
-    _const_value_str,
     _selector_label,
     _subvi_ports,
     _terminal_display_name,
     correlate_property_terminals,
     is_void_slot,
-    selector_frame_values,
 )
 from .operations import frame_key
 from .queries import ClassContext, collect_class_context
-from .reference_target import is_reference_constant, reference_target
-from .render_lvnet import (
-    _lvnet_const_value_str,
-    lvnet_literal_token,
-    lvnet_named_stem,
+from .reference_target import (
+    is_reference_constant,
+    reference_target,
+    shared_front_panel_uid,
+    variable_target,
 )
 from .saved_copy_dependencies import copy_type_specializations, saved_copy_calls
-from .shift_registers import pair_by_position
-from .unwired_default import instance_default, pane_default
+from .shift_registers import group_by_depth
+from .type_default_value import default_structured_value
+from .unwired_default import instance_default
+from .vi_reference import is_static_vi_reference
 
 if TYPE_CHECKING:
     from .core import InMemoryVIGraph
 
 
-def _default_type_label(const: Constant | ConstantNode) -> str | None:
-    """The type label of a constant of a NAMED cluster type that holds that
-    type's default value, else ``None``: terse lvnet writes ``(default <label>)``
-    for it instead of every field's value."""
-    lv_type = const.lv_type
-    if (
-        lv_type is None
-        or lv_type.kind != LVTypeKind.CLUSTER
-        or lvnet_named_stem(lv_type) is None
-        or const.raw_value is None
-        or not holds_type_default(bytes.fromhex(const.raw_value), lv_type)
-    ):
-        return None
-    return lv_type.type_descriptor(expand_named=False)
-
-
-def _default_literal(lv_type: LVType | None) -> str:
-    """The faithful LabVIEW VALUE text an unwired case-output tunnel carries
-    under "use default if unwired" -- LabVIEW's own runtime substitution,
-    never a Python literal (``type_defaults.py``'s forms are codegen-only;
-    per the clean-room LAW, a live/faithful surface like the netlist must
-    never describe a VI as Python outside the code generator). Only the
-    shapes actually observed feeding a case output tunnel are covered here;
-    anything else renders the honest ``"?"`` rather than guess.
-    """
-    if lv_type is None:
-        return "?"
-    if lv_type.kind == LVTypeKind.PRIMITIVE:
-        underlying = lv_type.underlying_type or ""
-        if underlying in INTEGER_TYPE_NAMES:
-            return "0"
-        if underlying in REAL_FLOAT_TYPE_NAMES:
-            return "0.0"
-        if underlying in COMPLEX_TYPE_NAMES:
-            return "0+0i"
-        if is_boolean_type_name(underlying):
-            return "False"
-        if is_string_type_name(underlying):
-            return '""'
-        return "?"
-    if lv_type.kind in (LVTypeKind.ENUM, LVTypeKind.RING):
-        if lv_type.values:
-            return next(
-                (name for name, ev in lv_type.values.items() if ev.value == 0),
-                "0",
-            )
-        return "0"
-    if lv_type.kind == LVTypeKind.ARRAY:
-        return "[]"
-    return "?"
-
-
 def _type_default(lv_type: LVType | None) -> DefaultValue:
+    """What an unwired case-output tunnel holds under "use default if unwired": its
+    type's default, or no known value for a type whose default is not read."""
     label = lv_type.type_descriptor() if lv_type is not None else "?"
-    return DefaultValue(literal=_default_literal(lv_type), type_descriptor=label)
+    default = default_structured_value(lv_type)
+    return DefaultValue(
+        value=UnknownDefault.UNKNOWN if default is None else default,
+        type_descriptor=label,
+        lv_type=lv_type,
+    )
 
 
-def _term_ref(
-    node_name: str,
-    occurrence: int | None,
-    term: Terminal,
-) -> NetRef:
-    """Build a NetRef for a terminal OWNED by (produced at) ``node_name``.
-
-    Naming rule: a terminal with a resolved display name uses that name as
-    ``bare`` -- preferring ``display_name`` (the resolved-def terminal name;
-    for an nMux/decompose LIST terminal this is the real LabVIEW field name,
-    stamped once graph-wide by ``op_walk.stamp_nmux_lane_names`` at load time
-    -- see ``construction.py``) over the codegen ``name``, over a meaningless
-    numeric index. An unnamed terminal's ``bare`` is the only place a
-    number-terminal shows (``Node[#n].idx``), fully qualified up front since a
-    bare index alone would be meaningless.
-    """
+def _term_ref(node_uid: str, term: Terminal) -> NodeTerminal:
+    """The reference to a terminal OWNED by (produced at) the node ``node_uid``:
+    the terminal's name when it has a resolved one -- preferring ``display_name``
+    (the resolved-def terminal name; for an nMux/decompose LIST terminal this is
+    the real LabVIEW field name, stamped once graph-wide by
+    ``op_walk.stamp_nmux_lane_names`` at load time -- see ``construction.py``)
+    over the codegen ``name`` -- else ``None``, with ``index`` the terminal's
+    index on the node. ``path`` and ``element`` say it is a Bundle / Unbundle By
+    Name element and under which cluster levels."""
     label = _terminal_display_name(term)
-    terminal = label or str(term.index)
-    if label:
-        bare = label
-    else:
-        tag = f"#{occurrence}" if occurrence else ""
-        bare = f"{node_name}{tag}.{term.index}"
-    return NetRef(node=node_name, terminal=terminal, occurrence=occurrence, bare=bare)
+    return NodeTerminal(
+        node_uid=node_uid,
+        name=label or None,
+        index=term.index,
+        path=term.field_path,
+        element=term.nmux_role == "list",
+    )
 
 
 def _component_terminal_name(term: Terminal) -> str:
@@ -311,6 +310,12 @@ def _fp_terminal_uid(t: Terminal) -> str | None:
     return uid_of(t.id) if isinstance(t, FPTerminal) else None
 
 
+def _fp_front_panel_uid(t: Terminal) -> str | None:
+    """A front-panel terminal's object uid on the front panel; a terminal that is
+    not a front-panel control has none."""
+    return t.fp_dco_uid if isinstance(t, FPTerminal) else None
+
+
 def _fp_caption(t: Terminal) -> tuple[str | None, bool]:
     """A front-panel terminal's ``(caption, caption_visible)``; a terminal that is
     not a front-panel control has none."""
@@ -319,16 +324,57 @@ def _fp_caption(t: Terminal) -> tuple[str | None, bool]:
     return None, False
 
 
+def _pane_mechanical_action(t: Terminal) -> int | None:
+    """A Boolean's Mechanical Action as the file records it (None when it records
+    none); 0 for a control that is not a Boolean, which has no such property."""
+    recorded = t.mechanical_action if isinstance(t, FPTerminal) else None
+    if recorded is not None:
+        return recorded
+    is_boolean = t.lv_type is not None and t.lv_type.underlying_type == "Boolean"
+    return None if is_boolean else 0
+
+
+def _control_classes(
+    t: Terminal,
+) -> tuple[str | None, str | None, str | None, str | None]:
+    """A front-panel terminal's ``(control_class, stored_class,
+    element_control_class, element_stored_class)``: each VI Server class
+    ``control_classes.json`` names for the stored front-panel class, else that
+    stored class itself (``ConnectorPaneTerminal``); a terminal that is not a
+    front-panel control has none."""
+    if not isinstance(t, FPTerminal):
+        return None, None, None, None
+    own = t.vi_server_class
+    element = t.element_vi_server_class
+    return (
+        own,
+        t.control_type if own is None else None,
+        element,
+        t.element_control_type if element is None else None,
+    )
+
+
+def _pane_default(t: Terminal) -> ScalarValue | StructuredValue:
+    """A pane control's default as ``ConnectorPaneTerminal.default`` holds it. A
+    control whose saved bytes are its data type's default (decided once, by the
+    bytes, in the parser) holds that type's default, however its value decodes."""
+    held = pane_type_default(t.lv_type) if t.default_is_type_default else None
+    return held if held is not None else pane_saved_default(t)
+
+
 def _pane_terminal(
-    t: Terminal, direction: str, *, off_pane: bool = False
+    t: Terminal, direction: str, *, off_pane: bool = False, own: bool = False
 ) -> ConnectorPaneTerminal:
     """One interface terminal -> its ``ConnectorPaneTerminal`` contract record.
 
     ``off_pane`` forces ``index=None`` for a front-panel control/indicator that
-    is not on the connector pane (``is_public=False``); lvnet §2's off-pane row
-    renders with no ``@`` at all (``render_lvnet._lvnet_pane_index_suffix``).
+    is not on the connector pane (``is_public=False``); lvnet §3's off-pane row
+    renders with no ``@`` at all (``front_panel_token``). ``own`` is set for a
+    control of the VI itself, which alone keeps its Description text (a
+    dependency's pane is its caller's reading of another VI's controls).
     """
     caption, caption_visible = _fp_caption(t)
+    control_class, stored_class, element_class, element_stored = _control_classes(t)
     return ConnectorPaneTerminal(
         name=t.name or direction,
         # FAITHFUL label (family-word fallback when unresolved) -- same as
@@ -337,17 +383,22 @@ def _pane_terminal(
         direction=direction,
         index=None if off_pane else t.index,
         wiring_requirement=requirement_state(t, direction),
-        default=None if t.default_is_type_default else pane_default(t),
-        default_is_type_default=t.default_is_type_default,
+        default=_pane_default(t),
         lv_type=t.lv_type,
         caption=caption,
         caption_visible=caption_visible,
-        starts_hidden=isinstance(t, FPTerminal) and bool(t.starts_hidden),
-        enable_state=(t.enable_state or 0) if isinstance(t, FPTerminal) else 0,
-        mechanical_action=(
-            (t.mechanical_action or 0) if isinstance(t, FPTerminal) else 0
-        ),
+        unit_label=t.unit_label if isinstance(t, FPTerminal) else None,
+        unit_label_visible=t.unit_label_visible if isinstance(t, FPTerminal) else False,
+        starts_hidden=t.starts_hidden if isinstance(t, FPTerminal) else None,
+        enable_state=t.enable_state if isinstance(t, FPTerminal) else None,
+        mechanical_action=_pane_mechanical_action(t),
         terminal_uid=_fp_terminal_uid(t),
+        control_class=control_class,
+        stored_class=stored_class,
+        element_control_class=element_class,
+        element_stored_class=element_stored,
+        front_panel_uid=_fp_front_panel_uid(t),
+        description=t.description if own and isinstance(t, FPTerminal) else "",
     )
 
 
@@ -408,24 +459,32 @@ class _GraphBuildCtx:
     No ``case_id_by_uid``/``loop_id_by_uid`` here -- a case/loop's own stable
     BD uid (``uid_of(node.id)``, the SAME id ``NetlistScope.uid`` already
     carries) names its merge nets directly (see
-    ``_tunnel_net_name_gn``/``_mu_net_name_gn``), so no separate per-structure
+    ``StructureTerminal``), so no separate per-structure
     sequential counter is needed.
-
-    ``constant_occurrence_by_uid`` is Phase A's own id space (lvnet
-    ``NetlistConstant`` only): the ``#n`` disambiguator for a LABELED
-    constant whose ``label`` repeats within the VI -- keyed by the
-    constant's own FULL qualified id (matching ``const_by_id``'s key, NOT
-    the trailing uid the other maps use), built once over ``ctx.constants``
-    via ``_assign_constant_occurrences`` (see there).
     """
 
     occurrence_by_uid: dict[str, int]
     const_by_id: dict[str, Constant]
-    feedback_id_by_uid: dict[str, int]
-    constant_occurrence_by_uid: dict[str, int]
     # The front-panel terminals that sit inside a structure; filled once the
     # boundary terminals are built (see ``FrontPanelPlacements``).
     placements: FrontPanelPlacements
+    # The frame terminals of the sequence locals the text shows only as unreadable:
+    # a wire into one of them is not a wire the text draws.
+    unreadable_local_terminals: frozenset[str] = frozenset()
+    # The labels more than one control or indicator has: their references carry the
+    # control's front-panel uid.
+    shared_labels: frozenset[str] = frozenset()
+
+
+def _unreadable_local_terminals_gn(flat: list[AnyGraphNode]) -> frozenset[str]:
+    return frozenset(
+        terminal
+        for node in flat
+        if isinstance(node, SequenceNode)
+        for link in node.sequence_locals
+        if link.unreadable is not None
+        for terminal in link.frame_terminals
+    )
 
 
 def _display_name_gn(node: AnyGraphNode) -> str:
@@ -441,7 +500,10 @@ def _display_name_gn(node: AnyGraphNode) -> str:
     (verified empirically -- swapping in ``display_name`` here changes
     ``test_render_lvnet.py``'s golden SubVI lines from
     ``listAllTestMethods_359`` to ``TestCase.lvclass:listAllTestMethods_359``).
+    A border node is named by NI's name for its pair.
     """
+    if isinstance(node, GraphPrimitiveNode) and (name := border_node_name(node)):
+        return name
     node_word = get_display_name(node.node_type) if node.node_type else None
     return node.name or node_word or "Node"
 
@@ -497,23 +559,14 @@ def _tunnels_from_terminals_gn(terminals: list[Terminal]) -> list[Tunnel]:
     return tunnels
 
 
-def _case_output_tunnel_outers_gn(node: AnyGraphNode) -> list[Terminal]:
-    """Every OUTER-boundary output tunnel terminal on a case structure --
-    one per case output (gamma) merge."""
-    return [
-        t
-        for t in node.terminals
-        if isinstance(t, TunnelTerminal)
-        and t.boundary == "outer"
-        and t.direction == "output"
-    ]
-
-
-def _is_gamma_output_tunnel_gn(node: AnyGraphNode, term: Terminal) -> bool:
-    """True when ``term`` is a case output tunnel genuinely fed by MORE THAN
-    ONE frame (a real gamma merge, not a single-source hop-through) -- finds
-    the ">1 paired inner" shape directly off ``node.terminals`` (inner
-    tunnel terminals whose ``paired_id`` names this outer)."""
+def _is_gamma_output_tunnel_gn(
+    node: AnyGraphNode, term: Terminal, *, every_tunnel: bool = False
+) -> bool:
+    """True when ``term`` is a case output tunnel. Without ``every_tunnel`` only
+    one fed by MORE THAN ONE frame counts (a real gamma merge, not a
+    single-source hop-through) -- found directly off ``node.terminals`` (inner
+    tunnel terminals whose ``paired_id`` names this outer); with it, every case
+    output tunnel."""
     if not isinstance(node, CaseStructureNode) or not isinstance(term, TunnelTerminal):
         return False
     if term.boundary != "outer" or term.direction != "output":
@@ -525,20 +578,7 @@ def _is_gamma_output_tunnel_gn(node: AnyGraphNode, term: Terminal) -> bool:
         and t.boundary == "inner"
         and t.paired_id == term.id
     }
-    return len(inners) > 1
-
-
-def _loop_output_tunnel_outers_gn(node: AnyGraphNode) -> list[Terminal]:
-    """Every OUTER-boundary output loop tunnel terminal on a loop -- one per
-    loop output (eta) merge."""
-    return [
-        t
-        for t in node.terminals
-        if isinstance(t, TunnelTerminal)
-        and t.tunnel_type == "lpTun"
-        and t.boundary == "outer"
-        and t.direction == "output"
-    ]
+    return every_tunnel or len(inners) > 1
 
 
 def _is_eta_output_tunnel_gn(node: AnyGraphNode, term: Terminal) -> bool:
@@ -564,16 +604,15 @@ def _is_mu_shift_register_read_gn(node: AnyGraphNode, term: Terminal) -> bool:
     return term.tunnel_type == "rSR" and term.boundary == "outer"
 
 
-def _loop_shift_register_pairs_gn(
+def _loop_shift_register_groups_gn(
     node: AnyGraphNode,
-) -> list[tuple[Tunnel, Tunnel | None]]:
-    """Every shift register on a loop, paired left (``lSR``) terminal with
-    its matching right (``rSR``) terminal by position (``None`` when a
-    left has no matching right)."""
+) -> list[tuple[list[Tunnel], Tunnel | None]]:
+    """Every shift register on a loop: its left (``lSR``) elements, as many as
+    its depth, with its right (``rSR``) terminal (``None`` when it has none)."""
     tunnels = _tunnels_from_terminals_gn(node.terminals)
     lsrs = [t for t in tunnels if t.tunnel_type == "lSR"]
     rsrs = [t for t in tunnels if t.tunnel_type == "rSR"]
-    return pair_by_position(lsrs, rsrs)
+    return group_by_depth(lsrs, rsrs, lambda t: t.sr_stack_depth or 1)
 
 
 def _paired_tunnel_id_gn(term: Terminal) -> str | None:
@@ -591,40 +630,42 @@ def _paired_tunnel_id_gn(term: Terminal) -> str | None:
     return term.paired_id
 
 
-def _tunnel_net_name_gn(
+def _tunnel_terminal_gn(
     node: AnyGraphNode,
     term: Terminal,
-    outers_fn: Callable[[AnyGraphNode], list[Terminal]],
-    prefix: str,
-) -> str:
-    """A tunnel merge's net name (``<prefix>_<uid>.out<k>``) -- the
-    structure's own stable BD uid (``uid_of``, the SAME id
-    ``NetlistScope.uid`` already uses) names the net directly."""
-    uid = uid_of(node.id)
+    outers_fn: Callable[[AnyGraphNode], Sequence[Terminal]],
+    kind: BorderKind,
+) -> StructureTerminal:
+    """A structure's tunnel as a net: the structure's own stable BD uid
+    (``uid_of``, the SAME id ``NetlistScope.uid`` already uses) and the tunnel's
+    position among ``outers_fn(node)``."""
     outers = outers_fn(node)
     k = next(i for i, t in enumerate(outers) if t.id == term.id)
-    return f"{prefix}_{uid}.out{k}"
+    return StructureTerminal(uid_of(node.id), kind, k)
 
 
-def _gamma_net_name_gn(node: AnyGraphNode, term: Terminal) -> str:
-    return _tunnel_net_name_gn(node, term, _case_output_tunnel_outers_gn, "case")
+def _input_tunnel_terminal_gn(node: AnyGraphNode, term: Terminal) -> StructureTerminal:
+    """The inner face of an input tunnel as a net: ``<structure>::in<K>``."""
+    paired = _paired_tunnel_id_gn(term)
+    outers = input_tunnel_outers(node)
+    k = next(i for i, t in enumerate(outers) if t.id == paired)
+    return StructureTerminal(uid_of(node.id), BorderKind.STRUCTURE_INPUT, k)
 
 
-def _eta_net_name_gn(node: AnyGraphNode, term: Terminal) -> str:
-    return _tunnel_net_name_gn(node, term, _loop_output_tunnel_outers_gn, "loop")
-
-
-def _mu_net_name_gn(node: AnyGraphNode, term: Terminal) -> str:
-    """Phase 3: ``loop_<uid>.shift<k>`` -- see ``_tunnel_net_name_gn``."""
-    loop_uid = uid_of(node.id)
-    pairs = _loop_shift_register_pairs_gn(node)
-    k = next(
-        i
-        for i, (lsr, rsr) in enumerate(pairs)
-        if lsr.inner_terminal_uid == term.id
-        or (rsr is not None and rsr.outer_terminal_uid == term.id)
-    )
-    return f"loop_{loop_uid}.shift{k}"
+def _shift_register_terminal_gn(
+    node: AnyGraphNode, term: Terminal
+) -> StructureTerminal:
+    """A shift register's value as a net: ``shift<K>`` (``shift<K>-back<J>`` for an
+    earlier element of a stacked one) read inside the loop, ``shift<K>-out`` for its
+    right terminal read after it."""
+    uid = uid_of(node.id)
+    for k, (lefts, rsr) in enumerate(_loop_shift_register_groups_gn(node)):
+        for j, lsr in enumerate(lefts):
+            if lsr.inner_terminal_uid == term.id:
+                return StructureTerminal(uid, BorderKind.SHIFT_REGISTER, k, back=j)
+        if rsr is not None and rsr.outer_terminal_uid == term.id:
+            return StructureTerminal(uid, BorderKind.SHIFT_OUT, k)
+    raise ValueError(f"terminal {term.id!r} is not a shift register terminal")
 
 
 def _is_loop_iteration_terminal_gn(node: AnyGraphNode, term: Terminal) -> bool:
@@ -638,22 +679,12 @@ def _is_loop_iteration_terminal_gn(node: AnyGraphNode, term: Terminal) -> bool:
     )
 
 
-def _loop_iteration_net_name_gn(node: AnyGraphNode) -> str:
-    """``loop_<uid>.i`` -- a loop's iteration count, read inside its body."""
-    return f"loop_{uid_of(node.id)}.i"
-
-
 # Frame-only structures (sequence/disabled/event, ``_FRAME_STRUCTURE_TYPES``
 # minus ``CaseStructureNode``) never carry their own ``GammaMerge``/
 # ``EtaMerge`` model (``NetlistScope.outputs`` stays empty for these kinds --
 # see its own docstring) -- but a consumer downstream of one of their output
-# tunnels still needs a net name that recovers the STRUCTURE's identity, the
-# same way ``case_<uid>.out<k>``/``loop_<uid>.out<k>`` do. The prefix is the
-# structure's own ``NetlistScope.kind`` string verbatim (``sequence``/
-# ``disabled``/``event``) -- unlike loop, which generalizes its two kinds
-# (``for``/``while``) to one net-vocabulary word (``loop``), each of these
-# three kinds already IS its own net-vocabulary word, so no such mapping is
-# needed beyond the node-type -> kind-string lookup below.
+# tunnels still needs a net that recovers the STRUCTURE's identity, the same
+# way a case's or a loop's output tunnel does (``BorderKind.FRAME_OUTPUT``).
 def _is_event_dynamic_gn(node: AnyGraphNode, term: Terminal) -> bool:
     """True for a terminal that reads the Event Structure's dynamic-event value:
     the inside left terminal (read in a frame) or the outside right terminal. Both
@@ -677,10 +708,9 @@ def _is_frame_output_tunnel_gn(node: AnyGraphNode, term: Terminal) -> bool:
     qualifies), a frame-only structure's output tunnel is claimed
     UNCONDITIONALLY here -- the same "this net's identity belongs to the
     STRUCTURE, not to whichever frame happens to drive it" rule case/loop
-    already apply uniformly to their own output tunnels (§ ``_tunnel_net_
-    name_gn``), extended to the frame-only kinds that never got a merge
-    model to carry it."""
-    if type(node) not in FRAME_ONLY_NET_PREFIX:
+    already apply uniformly to their own output tunnels (``_tunnel_terminal_gn``),
+    extended to the frame-only kinds that never got a merge model to carry it."""
+    if not isinstance(node, FRAME_ONLY_STRUCTURES):
         return False
     return (
         isinstance(term, TunnelTerminal)
@@ -688,14 +718,6 @@ def _is_frame_output_tunnel_gn(node: AnyGraphNode, term: Terminal) -> bool:
         and term.direction == "output"
         and term.tunnel_type != TUNNEL_CLASS_EVENT_DYNAMIC
     )
-
-
-def _frame_net_name_gn(node: AnyGraphNode, term: Terminal) -> str:
-    """``<prefix>_<uid>.out<k>`` for a frame-only structure's output tunnel
-    -- see ``_tunnel_net_name_gn``; ``prefix`` is ``FRAME_ONLY_NET_PREFIX``'s
-    lookup for ``node``'s own type."""
-    prefix = FRAME_ONLY_NET_PREFIX[type(node)]
-    return _tunnel_net_name_gn(node, term, frame_output_tunnel_outers, prefix)
 
 
 def sequence_local_read_gn(
@@ -710,16 +732,6 @@ def sequence_local_read_gn(
         if terminal_id in link.read_terminals:
             return k, link
     return None
-
-
-def _sequence_local_net_name_gn(node: AnyGraphNode, terminal_id: str) -> str | None:
-    """``sequence_<uid>.local<K>`` when ``terminal_id`` reads a sequence local
-    (see :func:`sequence_local_read_gn`), else ``None``. The net's identity
-    belongs to the structure, not to the frame that writes the value."""
-    hit = sequence_local_read_gn(node, terminal_id)
-    if hit is None:
-        return None
-    return f"sequence_{uid_of(node.id)}.local{hit[0]}"
 
 
 def _inplace_output_outers_gn(node: AnyGraphNode) -> list[Terminal]:
@@ -745,82 +757,11 @@ def _inplace_output_outers_gn(node: AnyGraphNode) -> list[Terminal]:
 def _is_inplace_output_gn(node: AnyGraphNode, term: Terminal) -> bool:
     """True for an external OUTPUT port on an In Place Element Structure --
     the IPES analogue of ``_is_frame_output_tunnel_gn`` (the value's identity
-    belongs to the STRUCTURE, named ``inplace_<uid>.out<k>``, not to whatever
+    belongs to the STRUCTURE (``BorderKind.IN_PLACE_OUTPUT``), not to whatever
     border element drives it)."""
     if not isinstance(node, InPlaceNode):
         return False
     return any(o.id == term.id for o in _inplace_output_outers_gn(node))
-
-
-def _inplace_net_name_gn(node: AnyGraphNode, term: Terminal) -> str:
-    """``inplace_<uid>.out<k>`` for an IPES external output port -- see
-    ``_tunnel_net_name_gn`` (the SAME ``<prefix>_<uid>.out<k>`` shape
-    case/loop/sequence use)."""
-    return _tunnel_net_name_gn(node, term, _inplace_output_outers_gn, "inplace")
-
-
-def _ipes_border_nodes_gn(
-    graph: InMemoryVIGraph, node: InPlaceNode
-) -> list[AnyGraphNode]:
-    """The border nodes of an In Place Element structure (an Unbundle/Bundle
-    Elements pair, or an Array Index/Replace pair), ordered by border pair
-    (the pairing id shared by the two halves) and then by node uid."""
-    borders = [
-        child
-        for uid in node.children
-        if (child := graph.get_graph_node(uid)) is not None
-        and _is_ipes_border_node_gn(graph, child)
-    ]
-    return sorted(
-        borders,
-        key=lambda n: (
-            _node_order_key(graph.get_poser_uid(n.id) or ""),
-            _node_order_key(n.id),
-        ),
-    )
-
-
-def _ipes_border_terminals_gn(
-    graph: InMemoryVIGraph, node: InPlaceNode, direction: str
-) -> list[Terminal]:
-    """Every terminal of an In Place Element structure's border nodes in
-    ``direction`` -- ``"output"`` for the values the border nodes supply to
-    the body, ``"input"`` for the values the body feeds back into them --
-    ordered by border pair, then node, then terminal index. The position in
-    this list is the ``k`` of the ``inplace_<uid>.get<k>`` /
-    ``inplace_<uid>.put<k>`` net names, so a name depends only on the
-    structure's border layout, never on which terminals are wired."""
-    terminals: list[Terminal] = []
-    for border in _ipes_border_nodes_gn(graph, node):
-        terminals.extend(
-            sorted(
-                (t for t in border.terminals if t.direction == direction),
-                key=lambda t: t.index,
-            )
-        )
-    return terminals
-
-
-def _inplace_border_read_net_gn(
-    graph: InMemoryVIGraph, node_id: str, terminal_id: str
-) -> str | None:
-    """``inplace_<uid>.get<k>`` when ``terminal_id`` is an output of a border
-    node (an Unbundle Elements element, an Array Index element), else
-    ``None`` -- the structure-scoped net a reader inside the body resolves to
-    (same ``<prefix>_<uid>.<name>`` shape as ``_inplace_net_name_gn``)."""
-    border = graph.get_graph_node(node_id)
-    if border is None or border.parent is None:
-        return None
-    if not _is_ipes_border_node_gn(graph, border):
-        return None
-    ipes = graph.get_graph_node(border.parent)
-    if not isinstance(ipes, InPlaceNode):
-        return None
-    outputs = _ipes_border_terminals_gn(graph, ipes, "output")
-    k = next((i for i, t in enumerate(outputs) if t.id == terminal_id), None)
-    if k is None:
-        return None
-    return f"inplace_{uid_of(ipes.id)}.get{k}"
 
 
 def _is_feedback_output_read_gn(
@@ -833,33 +774,6 @@ def _is_feedback_output_read_gn(
         return False
     info = graph.get_feedback_info(node.id)
     return info is not None and info[0]
-
-
-def _is_ipes_border_node_gn(graph: InMemoryVIGraph, node: AnyGraphNode) -> bool:
-    """True when ``node`` is an In-Place-Element-Structure DECOMPOSE or
-    RECOMPOSE border node (``graph.get_poser_uid`` set, and its own
-    terminals carry list fields in only ONE direction; a poser_uid'd node
-    with list terminals in BOTH directions, or none, is "regular", i.e.
-    NOT a border node here).
-
-    These border nodes sit on the structure's boundary, not its body, so a
-    wire sourced there falls all the way through ``_resolve_source_gn`` to the
-    raw ``uid.index`` structural fallback. Checked directly off the node's
-    own terminals (no sibling/IPES context needed -- the classification is
-    per-node)."""
-    if not isinstance(node, GraphPrimitiveNode):
-        return False
-    if not graph.get_poser_uid(node.id):
-        return False
-    if node.node_type == MAP_ACCESS_NODE_TYPE:
-        return True
-    has_list_out = any(
-        t.nmux_role == "list" and t.direction == "output" for t in node.terminals
-    )
-    has_list_in = any(
-        t.nmux_role == "list" and t.direction == "input" for t in node.terminals
-    )
-    return (has_list_out and not has_list_in) or (has_list_in and not has_list_out)
 
 
 # The graph-native netlist builder's OWN "real node" gate -- ``_OPERATION_
@@ -888,10 +802,7 @@ def _owning_node_gn(
     ``local_variable``; excludes constants/labels), explicitly excluding the
     VI's OWN definition node (``node_id == vi_name``: that node's own
     terminals are the VI's boundary controls -- ``ctx.inputs`` is the
-    separate boundary-control check the caller falls through to), and
-    excluding an IPES decompose/recompose border node (see
-    ``_is_ipes_border_node_gn``; its outputs resolve through
-    ``_inplace_border_read_net_gn``).
+    separate boundary-control check the caller falls through to).
     """
     if node_id == vi_name:
         return None
@@ -899,8 +810,6 @@ def _owning_node_gn(
     if node is None:
         return None
     if _graph_node_to_op_kind(node) not in _GRAPH_NETLIST_NODE_KINDS:
-        return None
-    if _is_ipes_border_node_gn(graph, node):
         return None
     return node
 
@@ -918,6 +827,10 @@ class StructureBorder(Enum):
     IN_PLACE_OUTPUT = "In Place Element output"
     FEEDBACK_NODE = "Feedback Node"
     EVENT_DYNAMIC = "Event Structure dynamic terminal"
+    CASE_SELECTOR = "case selector"
+    EVENT_TIMEOUT = "Event Structure timeout terminal"
+    INPUT_TUNNEL = "structure input tunnel"
+    PARALLEL_INSTANCES = "For Loop parallel instances terminal"
 
 
 @dataclass(frozen=True)
@@ -926,24 +839,65 @@ class TracedSource:
     structure tunnels. ``wire_end`` is the last wire end reached. At most one
     of the following says what it is: ``border`` (``owner`` is the structure
     or Feedback Node supplying the value, ``term`` its terminal), ``owner`` /
-    ``term`` alone (a node's own terminal), ``element_net`` (an In Place
-    Element border node), ``boundary`` (a VI front-panel input). With none of
+    ``term`` alone (a node's own terminal), ``boundary`` (a VI front-panel input).
+    With none of
     them set the source is a constant, or a node the graph does not model."""
 
     wire_end: WireEnd
     owner: AnyGraphNode | None = None
     term: Terminal | None = None
     border: StructureBorder | None = None
-    element_net: str | None = None
     boundary: Terminal | None = None
 
 
+_INNER_INPUT_STRUCTURES = (
+    CaseStructureNode,
+    LoopNode,
+    SequenceNode,
+    DisableStructureNode,
+    EventStructureNode,
+)
+
+
+def _input_face_border_gn(
+    owner: AnyGraphNode, term: Terminal
+) -> StructureBorder | None:
+    """Which border the inner face of one of a structure's input terminals is (the
+    value the structure hands to its subdiagram): the case selector, the Event
+    Structure's timeout, or an input tunnel. ``None`` for any other terminal."""
+    if not isinstance(owner, _INNER_INPUT_STRUCTURES):
+        return None
+    if not isinstance(term, TunnelTerminal):
+        return None
+    if term.boundary != "inner" or term.direction != "output":
+        return None
+    if term.tunnel_type == TUNNEL_CLASS_CASE_SEL:
+        return StructureBorder.CASE_SELECTOR
+    if term.tunnel_type == TUNNEL_CLASS_EVENT_TIMEOUT:
+        return StructureBorder.EVENT_TIMEOUT
+    if term.tunnel_type == TUNNEL_CLASS_PARALLEL:
+        return StructureBorder.PARALLEL_INSTANCES
+    if term.tunnel_type in NON_PLAIN_INPUT_TUNNELS:
+        return None
+    return StructureBorder.INPUT_TUNNEL
+
+
 def _border_of_gn(
-    graph: InMemoryVIGraph, owner: AnyGraphNode, term: Terminal
+    graph: InMemoryVIGraph,
+    owner: AnyGraphNode,
+    term: Terminal,
+    *,
+    stop_at_tunnels: bool = False,
 ) -> StructureBorder | None:
     """Which structure-border value ``term`` is, or ``None`` when it is an
-    ordinary node terminal."""
-    if _is_gamma_output_tunnel_gn(owner, term):
+    ordinary node terminal. With ``stop_at_tunnels`` every case output tunnel and
+    the inner face of every input tunnel is a border; without it a tunnel fed from
+    a single place is looked through to what feeds it."""
+    if stop_at_tunnels:
+        face = _input_face_border_gn(owner, term)
+        if face is not None:
+            return face
+    if _is_gamma_output_tunnel_gn(owner, term, every_tunnel=stop_at_tunnels):
         return StructureBorder.CASE_OUTPUT_TUNNEL
     if _is_eta_output_tunnel_gn(owner, term):
         return StructureBorder.LOOP_OUTPUT_TUNNEL
@@ -964,34 +918,53 @@ def _border_of_gn(
     return None
 
 
-def _border_net_name_gn(
-    border: StructureBorder,
-    owner: AnyGraphNode,
-    term: Terminal,
-    build_ctx: _GraphBuildCtx,
-) -> str:
-    """The net name of a structure-border value."""
+def _border_terminal_gn(
+    border: StructureBorder, owner: AnyGraphNode, term: Terminal
+) -> StructureTerminal | FeedbackRef:
+    """The reference to a structure-border value (a Feedback Node is named by its own
+    uid)."""
+    uid = uid_of(owner.id)
     match border:
         case StructureBorder.CASE_OUTPUT_TUNNEL:
-            return _gamma_net_name_gn(owner, term)
+            return _tunnel_terminal_gn(
+                owner, term, output_tunnel_outers, BorderKind.CASE_OUTPUT
+            )
         case StructureBorder.LOOP_OUTPUT_TUNNEL:
-            return _eta_net_name_gn(owner, term)
+            return _tunnel_terminal_gn(
+                owner, term, output_tunnel_outers, BorderKind.LOOP_OUTPUT
+            )
+        case StructureBorder.INPUT_TUNNEL:
+            return _input_tunnel_terminal_gn(owner, term)
+        case StructureBorder.CASE_SELECTOR:
+            return StructureTerminal(uid, BorderKind.SELECTOR, None)
+        case StructureBorder.EVENT_TIMEOUT:
+            return StructureTerminal(uid, BorderKind.EVENT_TIMEOUT, None)
+        case StructureBorder.PARALLEL_INSTANCES:
+            return StructureTerminal(uid, BorderKind.PARALLEL_INSTANCES, None)
         case StructureBorder.SHIFT_REGISTER:
-            return _mu_net_name_gn(owner, term)
+            return _shift_register_terminal_gn(owner, term)
         case StructureBorder.ITERATION_TERMINAL:
-            return _loop_iteration_net_name_gn(owner)
+            return StructureTerminal(uid, BorderKind.ITERATION, None)
         case StructureBorder.FRAME_OUTPUT_TUNNEL:
-            return _frame_net_name_gn(owner, term)
+            return _tunnel_terminal_gn(
+                owner, term, frame_output_tunnel_outers, BorderKind.FRAME_OUTPUT
+            )
         case StructureBorder.EVENT_DYNAMIC:
-            return f"event_{uid_of(owner.id)}.dynamic"
+            return StructureTerminal(uid, BorderKind.EVENT_DYNAMIC, None)
         case StructureBorder.SEQUENCE_LOCAL:
-            local_net = _sequence_local_net_name_gn(owner, term.id)
-            assert local_net is not None
-            return local_net
+            hit = sequence_local_read_gn(owner, term.id)
+            assert hit is not None
+            return StructureTerminal(uid, BorderKind.SEQUENCE_LOCAL, hit[0])
         case StructureBorder.IN_PLACE_OUTPUT:
-            return _inplace_net_name_gn(owner, term)
+            return _tunnel_terminal_gn(
+                owner, term, _inplace_output_outers_gn, BorderKind.IN_PLACE_OUTPUT
+            )
         case StructureBorder.FEEDBACK_NODE:
-            return f"fb{build_ctx.feedback_id_by_uid[uid_of(owner.id)]}"
+            return FeedbackRef(uid)
+
+
+def _is_local_variable_write(node: AnyGraphNode | None) -> bool:
+    return isinstance(node, LocalVariableNode) and node.is_write
 
 
 def trace_source_gn(
@@ -999,9 +972,12 @@ def trace_source_gn(
     ctx: VIContext,
     vi_name: str,
     terminal_id: str,
+    *,
+    stop_at_tunnels: bool = False,
 ) -> TracedSource | None:
     """Follow the wire feeding a terminal back to its real source, hopping
-    through single-source structure tunnels. Resolves a wire's producing node
+    through single-source structure tunnels (a structure's border is the source
+    instead when ``stop_at_tunnels``). Resolves a wire's producing node
     via ``_owning_node_gn`` (``graph.get_graph_node``-backed) -- no
     precomputed node-tree index needed. ``None`` when nothing is wired."""
     seen: set[str] = set()
@@ -1011,7 +987,13 @@ def trace_source_gn(
             return None
         seen.add(tid)
 
-        sources = graph.incoming_edges(tid)
+        # A Local Variable write of a control is a write to the control, shown by its
+        # own node; it is not the wire that reaches the control's own terminal.
+        sources = [
+            s
+            for s in graph.incoming_edges(tid)
+            if not _is_local_variable_write(graph.get_graph_node(s.node_id))
+        ]
         if not sources:
             return None
         src: WireEnd = sources[0]
@@ -1030,18 +1012,18 @@ def trace_source_gn(
             else None
         )
         if owner is not None and term is not None:
-            border = _border_of_gn(graph, owner, term)
+            border = _border_of_gn(graph, owner, term, stop_at_tunnels=stop_at_tunnels)
             if border is not None:
                 return TracedSource(src, owner=owner, term=term, border=border)
+            if isinstance(owner, InPlaceNode):
+                face = border_terminal_of_port(graph, owner, term)
+                if face is not None:
+                    return TracedSource(src, owner=face[0], term=face[1])
             paired = _paired_tunnel_id_gn(term)
             if paired is not None and paired not in seen:
                 tid = paired
                 continue
             return TracedSource(src, owner=owner, term=term)
-
-        element_net = _inplace_border_read_net_gn(graph, src.node_id, src.terminal_id)
-        if element_net is not None:
-            return TracedSource(src, element_net=element_net)
 
         for t in (*ctx.inputs, *ctx.off_pane_inputs):
             if t.id == src.terminal_id:
@@ -1057,80 +1039,68 @@ def _resolve_source_gn(
     terminal_id: str,
     build_ctx: _GraphBuildCtx,
 ) -> NetRef | None:
-    """Resolve the net feeding a terminal (see :func:`trace_source_gn`)."""
-    traced = trace_source_gn(graph, ctx, vi_name, terminal_id)
+    """Resolve the net feeding a terminal (see :func:`trace_source_gn`), carrying
+    the description typed into the wire that reaches the terminal."""
+    ref = _resolve_net_gn(graph, ctx, vi_name, terminal_id, build_ctx)
+    description = graph.wire_description(terminal_id)
+    if ref is None or not description:
+        return ref
+    return replace(ref, description=description)
+
+
+def _resolve_net_gn(
+    graph: InMemoryVIGraph,
+    ctx: VIContext,
+    vi_name: str,
+    terminal_id: str,
+    build_ctx: _GraphBuildCtx,
+) -> NetRef | None:
+    traced = trace_source_gn(graph, ctx, vi_name, terminal_id, stop_at_tunnels=True)
     if traced is None:
         return None
     src = traced.wire_end
 
     if traced.owner is not None and traced.term is not None:
         if traced.border is not None:
-            name = _border_net_name_gn(
-                traced.border, traced.owner, traced.term, build_ctx
-            )
-            return NetRef(node=None, terminal=name, occurrence=None, bare=name)
-        node_name = _display_name_gn(traced.owner)
-        occurrence = build_ctx.occurrence_by_uid.get(uid_of(traced.owner.id))
-        # Tag this reference with its producer's own uid
-        # (``NetRef.producer_uid``) so ``render_lvnet`` can resolve it
-        # straight to the producer's ``<base>_<uid>`` handle via
-        # ``_LvnetHandles.by_uid`` -- the SAME mechanism a labeled
-        # constant already uses via ``constant_uid``. ``occurrence`` is the
-        # producer's occurrence number; ``netlist_to_dict`` never reads
-        # ``producer_uid``.
-        return replace(
-            _term_ref(node_name, occurrence, traced.term),
-            producer_uid=uid_of(traced.owner.id),
-        )
-
-    if traced.element_net is not None:
-        net = traced.element_net
-        return NetRef(node=None, terminal=net, occurrence=None, bare=net)
+            return _border_terminal_gn(traced.border, traced.owner, traced.term)
+        return _term_ref(uid_of(traced.owner.id), traced.term)
 
     if traced.boundary is not None:
         # An unnamed control reads under the name its front-panel row gives it.
-        bare = traced.boundary.name or traced.boundary.direction
-        return NetRef(
-            node=None,
-            terminal=bare,
-            occurrence=None,
-            bare=bare,
-            boundary=True,
-            boundary_uid=uid_of(traced.boundary.id),
+        name = traced.boundary.name or str(traced.boundary.direction)
+        return ControlRef(
+            name=name,
+            terminal_uid=uid_of(traced.boundary.id),
+            front_panel_uid=shared_front_panel_uid(
+                traced.boundary, name, build_ctx.shared_labels
+            ),
         )
 
     const = build_ctx.const_by_id.get(src.node_id)
+    if const is not None and is_static_vi_reference(const):
+        return NodeTerminal(
+            node_uid=uid_of(const.id), name=_STATIC_VI_REFERENCE_NAME, index=0
+        )
     if const is not None:
-        # ``bare``/``node``/``terminal`` hold the inlined literal VALUE,
-        # which is what ``netlist_to_dict`` shows. ``constant_uid`` tags the
-        # PRODUCER (the SAME trailing uid ``NetlistConstant.uid`` uses, not the full
-        # qualified id -- see ``_build_constant_gn``) for
-        # ``render_lvnet`` alone, which looks it up directly against its
-        # own handle map (see ``_LvnetHandles.by_uid``/
-        # ``_assign_lvnet_handles``) to decide whether to show the
-        # inlined literal or the LABELED constant's own ``<handle>``
-        # net name -- lvnet §7. ``lvnet_value`` is the SAME value,
-        # escaped for lvnet's own grammar (``NetRef.lvnet_value``'s
-        # docstring) -- ``render_lvnet`` prefers it; ``netlist_to_dict``
-        # never reads it, so ``bare`` stays untouched.
-        value_str = _const_value_str(const)
-        return NetRef(
-            node=None,
-            terminal=value_str,
-            occurrence=None,
-            bare=value_str,
+        # ``constant_uid`` is the constant's own trailing uid (the SAME one
+        # ``NetlistConstant.uid`` uses, not the full qualified id -- see
+        # ``_build_constant_gn``): ``render_lvnet`` looks it up against its own
+        # handle map (``_LvnetHandles.by_uid``) to decide whether to show the
+        # inlined literal or the LABELED constant's handle -- lvnet §10.1.
+        # ``value`` is the constant's decoded value, written in every view.
+        return ConstantRef(
             constant_uid=uid_of(const.id),
-            lvnet_value=_lvnet_const_value_str(const),
-            default_type=_default_type_label(const),
+            value=constant_model_value(const),
+            lv_type=const.lv_type,
+            display_format=const.display_format,
+            label=const.label_text,
+            unit_label=const.unit_label,
+            unit_label_visible=const.unit_label_visible,
         )
 
-    node_name = src.name or uid_of(src.node_id)
-    terminal = str(src.index) if src.index is not None else uid_of(src.terminal_id)
-    return NetRef(
-        node=node_name,
-        terminal=terminal,
-        occurrence=None,
-        bare=f"{node_name}.{terminal}",
+    return UnresolvedRef(
+        node_name=src.name or uid_of(src.node_id),
+        terminal=(str(src.index) if src.index is not None else uid_of(src.terminal_id)),
     )
 
 
@@ -1192,8 +1162,6 @@ def _build_property_accesses_gn(
     vi_name: str,
     build_ctx: _GraphBuildCtx,
     node: GraphPrimitiveNode,
-    name: str,
-    occurrence: int | None,
 ) -> list[NetlistPropertyAccess]:
     """Every accessed property on a Property Node, built straight off
     ``node.properties``/``node.property_value_terminal_ids``, so
@@ -1204,22 +1172,41 @@ def _build_property_accesses_gn(
         node.terminals,
         node.property_value_terminal_ids,
     )
+    row_ids = set(node.property_value_terminal_ids)
+    reference = next(
+        (
+            t
+            for t in sorted(node.terminals, key=lambda t: t.index)
+            if t.direction == "input" and t.id not in row_ids
+        ),
+        None,
+    )
+    reference_type = reference.type_descriptor() if reference is not None else None
     for prop, term in correlated:
         if term is None:
             continue
         prop_name = (prop.name or "").strip()
         if not prop_name:
             continue
+        class_type = prop.segments[0].class_type if prop.segments else None
+        if class_type is not None and class_type.type_descriptor() == reference_type:
+            class_type = None
+        net: NetRef | None
         if term.direction == "output":
-            net = _term_ref(name, occurrence, term)
-            accesses.append(
-                NetlistPropertyAccess(name=prop_name, direction="read", net=net)
-            )
+            net = _term_ref(uid_of(node.id), term)
         else:
             net = _input_ref_gn(graph, ctx, vi_name, build_ctx, term)
-            accesses.append(
-                NetlistPropertyAccess(name=prop_name, direction="write", net=net)
+        accesses.append(
+            NetlistPropertyAccess(
+                name=prop_name,
+                direction="read" if term.direction == "output" else "write",
+                net=net,
+                index=term.index,
+                segments=tuple(seg.name for seg in prop.segments),
+                codes=tuple(seg.code for seg in prop.segments),
+                class_type=class_type,
             )
+        )
     return accesses
 
 
@@ -1239,45 +1226,6 @@ def _is_real_terminal(t: Terminal) -> bool:
     return not is_void_slot(t.lv_type)
 
 
-def _ordered_real_terminals_gn(
-    graph: InMemoryVIGraph, vi_name: str, node: AnyGraphNode
-) -> list[Terminal]:
-    """``graph.enriched_terminals``'s terminals, Void-filtered (see
-    ``_is_real_terminal``) and reordered into the LabVIEW connector-pane's
-    canonical reading order (``graph.interface_order.ordered_interface``) --
-    inputs first, then outputs, each in its own canonical order.
-
-    Required for a SubVI CALL: ``enriched_terminals`` carries the CALLEE's
-    real parameter NAMES but stays in the CALL NODE's own raw physical
-    pane-slot order, and a call node never carries its own
-    ``connector_pattern_id`` (verified empirically -- always ``None``), so
-    the CALLEE's own top-level VI definition's pattern must be fetched and
-    applied instead. For every other node kind (primitive, constant, ...
-    -- no connector-pane pattern), the existing terminal order already is
-    the reading order and is returned unchanged.
-
-    This is a PRESENTATION-only helper -- ``render_lvnet`` uses it to sort
-    by ``NetlistTerminalBinding``/``NetlistOutput.pane_rank``; the STORED
-    ``NetlistInstance.inputs``/``.outputs`` order (built from
-    ``enriched_terminals`` directly, unreordered) never changes.
-    """
-    real = [t for t in graph.enriched_terminals(node, vi_name) if _is_real_terminal(t)]
-    if not (isinstance(node, VINode) and node.id != node.vi_path and node.name):
-        return real
-    # The CALLEE is the VI the caller recorded for this call (``callee_key``),
-    # never found by name: the bare filename ("run.vi") collides across every
-    # same-named override in a dynamic-dispatch class hierarchy
-    # (``node.vi_path`` is the CALLER's key, not the callee's).
-    callee_key = graph.loaded_callee_key(node)
-    callee = graph.get_graph_node(callee_key) if callee_key is not None else None
-    pattern_id = callee.connector_pattern_id if isinstance(callee, VINode) else None
-    ins = [t for t in real if t.direction == "input"]
-    outs = [t for t in real if t.direction == "output"]
-    return ordered_interface(ins, "input", pattern_id) + ordered_interface(
-        outs, "output", pattern_id
-    )
-
-
 _NETLIST_INSTANCE_KIND_BY_NODE_TYPE: dict[type, NetlistInstanceKind] = {
     InPlaceNode: NetlistInstanceKind.IN_PLACE_ELEMENT,
     FormulaNode: NetlistInstanceKind.FORMULA_NODE,
@@ -1287,26 +1235,77 @@ _NETLIST_INSTANCE_KIND_BY_NODE_TYPE: dict[type, NetlistInstanceKind] = {
 }
 
 
+def _call_library_settings(call: ExtFuncCall) -> CallLibrarySettings:
+    """A Call Library Function Node's library path as the file stores it, the name
+    typed in its setup, its calling convention and thread."""
+    return CallLibrarySettings(
+        convention=CallingConvention(call.calling_convention),
+        library=(
+            to_stored(call.library_path_tokens, call.library_path_type)
+            if call.library_path_tokens
+            else None
+        ),
+        library_name=call.library,
+        thread=None if call.thread is None else _CALL_THREADS[call.thread],
+    )
+
+
+_CALL_THREADS = {
+    ExtFuncThread.UI_THREAD: CallThread.UI,
+    ExtFuncThread.ANY_THREAD: CallThread.ANY,
+}
+
+
 def _instance_settings_gn(
-    node: AnyGraphNode, *, is_property: bool, is_invoke: bool
-) -> FunctionSettings | SharedVariableSettings | None:
+    graph: InMemoryVIGraph, node: AnyGraphNode, *, is_property: bool, is_invoke: bool
+) -> (
+    FunctionSettings
+    | SharedVariableSettings
+    | BorderNodeSettings
+    | CallLibrarySettings
+    | ExpressViSettings
+    | None
+):
     """The settings of a Compound Arithmetic node (its mode, ``None`` when the
-    file's mode is not one lvkit reads) or a Shared Variable node (its network
-    path); ``None`` for every other node."""
+    file's mode is not one lvkit reads), a Convert Unit node (its unit), a Shared
+    Variable node (its network path), a border node (its half and pair), a Call
+    Library Function Node or an Express VI call (its configuration); ``None`` for
+    every other node."""
+    if isinstance(node, VINode) and node.express_vi is not None:
+        return ExpressViSettings(configuration=configuration_text(node.express_vi))
+    if isinstance(node, GraphPrimitiveNode) and is_border_node(graph, node):
+        pair = graph.get_poser_uid(node.id)
+        return BorderNodeSettings(
+            side=border_side(node, graph.get_graph_node(node.parent or "")),
+            pair=None if pair is None else UidText(pair),
+            stored_class=(
+                None
+                if border_node_name(node) is not None
+                else NameText(node.node_type or "")
+            ),
+        )
+    if isinstance(node, GraphPrimitiveNode) and node.ext_func is not None:
+        return _call_library_settings(node.ext_func)
     if isinstance(node, SharedVariableNode):
         return SharedVariableSettings(
             path=node.library.network_path if node.library is not None else None
         )
     if isinstance(node, GraphPrimitiveNode) and not is_property and not is_invoke:
+        if node.unit is not None:
+            return FunctionSettings(unit_label=node.unit)
         if node.operation is None:
             return None
         modes = {mode.value: mode for mode in CompoundMode}
-        return FunctionSettings(mode=modes.get(node.operation))
+        return FunctionSettings(mode=modes.get(node.operation, CompoundMode.UNREAD))
     return None
 
 
 def _instance_kind_gn(
-    node: AnyGraphNode, *, is_property: bool, is_invoke: bool
+    graph: InMemoryVIGraph,
+    node: AnyGraphNode,
+    *,
+    is_property: bool,
+    is_invoke: bool,
 ) -> NetlistInstanceKind:
     """The §7 node-kind keyword for ``node`` (see ``NetlistInstanceKind``) --
     off the ``GraphNode`` SUBCLASS (and the property/invoke discriminators
@@ -1314,6 +1313,8 @@ def _instance_kind_gn(
     ``node.method_name``), never off ``qualified_name`` (set even for a
     plain primitive)."""
     if isinstance(node, VINode):
+        if node.express_vi is not None:
+            return NetlistInstanceKind.EXPRESS_VI
         return NetlistInstanceKind.SUBVI
     if is_reference_constant(node):
         return NetlistInstanceKind.VI_SERVER_REFERENCE
@@ -1321,6 +1322,17 @@ def _instance_kind_gn(
         return NetlistInstanceKind.PROPERTY_NODE
     if is_invoke:
         return NetlistInstanceKind.INVOKE_NODE
+    if is_border_node(graph, node):
+        return NetlistInstanceKind.BORDER_NODE
+    if isinstance(node, GraphPrimitiveNode) and node.ext_func is not None:
+        return NetlistInstanceKind.CALL_LIBRARY
+    if node.node_type == NODE_CLASS_EVENT_DATA_NODE:
+        structure = graph.get_graph_node(node.parent or "")
+        if isinstance(structure, EventStructureNode) and (
+            node.id in structure.filter_node_uids
+        ):
+            return NetlistInstanceKind.EVENT_FILTER_NODE
+        return NetlistInstanceKind.EVENT_DATA_NODE
     if isinstance(node, FormulaNode) and node.node_type == NODE_CLASS_EXPRESSION:
         return NetlistInstanceKind.EXPRESSION_NODE
     for node_type, kind in _NETLIST_INSTANCE_KIND_BY_NODE_TYPE.items():
@@ -1344,9 +1356,8 @@ def _build_instance_gn(
 
     Phase A: keeps EVERY terminal -- wired or not -- per lvnet §3/§4 (an
     unwired input carries its type's faithful ``default`` instead of a
-    driver; see ``NetlistTerminalBinding``). Deliberately does NOT drop a dead
-    ``Void`` pane slot HERE (unlike ``_ordered_real_terminals_gn``, a
-    presentation-only helper) -- ``netlist_to_dict`` filters back down to
+    driver; see ``NetlistTerminalBinding``), in index order. Deliberately does
+    NOT drop a dead ``Void`` pane slot HERE -- ``netlist_to_dict`` filters back down to
     wired-only input bindings at its own read site (see the module's
     Phase A docstring note there); ``render_lvnet`` is the one consumer
     that drops a Void binding (by its own ``type`` field, at render
@@ -1354,31 +1365,51 @@ def _build_instance_gn(
     """
     uid = uid_of(node.id)
     name = _display_name_gn(node)
+    if (
+        isinstance(node, GraphPrimitiveNode)
+        and is_border_node(graph, node)
+        and border_node_name(node) is None
+    ):
+        name = UNMAPPED_BORDER_NODE_NAME
+    elif isinstance(node, GraphPrimitiveNode) and node.ext_func is not None:
+        name = node.ext_func.function
     occurrence = build_ctx.occurrence_by_uid.get(uid)
-    terminals = graph.enriched_terminals(node, vi_name)
-    pane_rank_by_id = {
-        t.id: i for i, t in enumerate(_ordered_real_terminals_gn(graph, vi_name, node))
-    }
+    terminals = sorted(graph.enriched_terminals(node, vi_name), key=lambda t: t.index)
     inputs = [
         NetlistTerminalBinding(
-            terminal=_component_terminal_name(t),
+            name=_terminal_display_name(t) or None,
             type=t.type_descriptor() or "?",
-            net=(net := _input_ref_gn(graph, ctx, vi_name, build_ctx, t)),
-            default=None if net is not None else instance_default(graph, node, t, name),
+            net=(
+                net := _border_aware_input_ref_gn(
+                    graph, ctx, vi_name, build_ctx, node, t
+                )
+            ),
+            default=(
+                None
+                if net is not None or t.hidden
+                else instance_default(graph, node, t, name)
+            ),
             inverted=t.inverted,
-            pane_rank=pane_rank_by_id.get(t.id, t.index),
             lv_type=t.lv_type,
+            index=t.index,
+            path=t.field_path,
+            element=t.nmux_role == "list",
+            hidden=t.hidden,
         )
         for t in terminals
         if t.direction == "input"
     ]
     outputs = [
         NetlistOutput(
-            net=_term_ref(name, occurrence, t),
+            net=_term_ref(uid, t),
             type=t.type_descriptor() or "?",
-            pane_rank=pane_rank_by_id.get(t.id, t.index),
             lv_type=t.lv_type,
-            read=bool(graph.outgoing_edges(t.id)),
+            read=any(
+                e.terminal_id not in build_ctx.unreadable_local_terminals
+                for e in graph.outgoing_edges(t.id)
+            )
+            or border_output_leaves(graph, node, t),
+            hidden=t.hidden,
         )
         for t in terminals
         if t.direction == "output"
@@ -1389,26 +1420,33 @@ def _build_instance_gn(
         and not is_property
         and bool(node.method_name)
     )
-    settings = _instance_settings_gn(node, is_property=is_property, is_invoke=is_invoke)
+    settings = _instance_settings_gn(
+        graph, node, is_property=is_property, is_invoke=is_invoke
+    )
     object_name: str | None = None
     method_name: str | None = None
     properties: list[NetlistPropertyAccess] = []
+    object_method_id: str | None = None
+    method_code: int | None = None
     if is_property:
         assert isinstance(node, GraphPrimitiveNode)
         object_name = (node.object_name or "").strip() or None
-        properties = _build_property_accesses_gn(
-            graph, ctx, vi_name, build_ctx, node, name, occurrence
-        )
+        object_method_id = node.object_method_id or None
+        properties = _build_property_accesses_gn(graph, ctx, vi_name, build_ctx, node)
     elif is_invoke:
         assert isinstance(node, GraphPrimitiveNode)
         object_name = (node.object_name or "").strip() or None
+        object_method_id = node.object_method_id or None
         method_name = (node.method_name or "").strip() or None
+        method_code = node.method_code
+    kind = _instance_kind_gn(graph, node, is_property=is_property, is_invoke=is_invoke)
+    # Only a subVI call has an identity of its own (the callee's qualified name);
+    # every other kind is known by its name.
     qualified_name = (
-        graph.call_qualified_name(node)
+        (graph.call_qualified_name(node) or node.name)
         if isinstance(node, VINode)
-        else getattr(node, "qualified_name", None)
-    ) or node.name
-    kind = _instance_kind_gn(node, is_property=is_property, is_invoke=is_invoke)
+        else name
+    )
     return NetlistInstance(
         uid=uid,
         name=name,
@@ -1418,6 +1456,8 @@ def _build_instance_gn(
         kind=kind,
         settings=settings,
         object_name=object_name,
+        object_method_id=object_method_id,
+        method_code=method_code,
         method_name=method_name,
         qualified_name=qualified_name,
         properties=properties,
@@ -1439,11 +1479,84 @@ def _build_instance_gn(
         library_unreadable=(
             node.library_unreadable if isinstance(node, SharedVariableNode) else None
         ),
-        reference=(
-            reference_target(graph, node) if is_reference_constant(node) else None
-        ),
+        reference=_reference_gn(graph, ctx, node),
         script=node.script if isinstance(node, FormulaNode) else None,
+        label=node.label,
+        label_visible=node.label is not None and node.label_visible,
+        caption=node.caption,
+        primitive_id=(
+            node.prim_id
+            if kind == NetlistInstanceKind.FUNCTION
+            and isinstance(node, GraphPrimitiveNode)
+            else None
+        ),
+        options=(
+            decode_options(node.prim_id, node.obj_flags)
+            if kind == NetlistInstanceKind.FUNCTION
+            and isinstance(node, GraphPrimitiveNode)
+            else {}
+        ),
+        polymorphic=(
+            graph.polymorphic_qualified_name(node) if isinstance(node, VINode) else None
+        ),
     )
+
+
+def _border_aware_input_ref_gn(
+    graph: InMemoryVIGraph,
+    ctx: VIContext,
+    vi_name: str,
+    build_ctx: _GraphBuildCtx,
+    node: AnyGraphNode,
+    terminal: Terminal,
+) -> NetRef | None:
+    """The net driving an input terminal. A border node's input with no wire of its
+    own is fed by what feeds the structure's port that carries the same data."""
+    net = _input_ref_gn(graph, ctx, vi_name, build_ctx, terminal)
+    if net is not None or not is_border_node(graph, node):
+        return net
+    port = structure_port_of(graph.get_graph_node(node.parent or ""), terminal)
+    return None if port is None else _input_ref_gn(graph, ctx, vi_name, build_ctx, port)
+
+
+def _shared_control_labels(ctx: VIContext) -> frozenset[str]:
+    """The labels more than one control or indicator of the VI has."""
+    labels = Counter(
+        t.name or direction
+        for direction, terminals in (
+            ("input", (*ctx.inputs, *ctx.off_pane_inputs)),
+            ("output", (*ctx.outputs, *ctx.off_pane_outputs)),
+        )
+        for t in terminals
+    )
+    return frozenset(name for name, n in labels.items() if n > 1)
+
+
+def _reference_gn(
+    graph: InMemoryVIGraph, ctx: VIContext, node: AnyGraphNode
+) -> ReferenceTarget | None:
+    """What a Control Reference constant references, or the control a Local Variable
+    reads or writes; ``None`` for every other node. A Local Variable names its control
+    by label, and by terminal uid only when another control or indicator has the label
+    (the same rule the text writes it by)."""
+    shared = _shared_control_labels(ctx)
+    if is_reference_constant(node):
+        return reference_target(graph, node, shared)
+    if isinstance(node, GraphPrimitiveNode) and node.bound_control_uid:
+        bound = graph.bound_terminal(node)
+        if bound is None or not bound.name:
+            return ReferenceTarget(ReferenceTargetKind.UNKNOWN)
+        return ReferenceTarget(
+            ReferenceTargetKind.CONTROL,
+            ControlRef(
+                name=bound.name,
+                terminal_uid=uid_of(bound.id) if bound.name in shared else None,
+                front_panel_uid=shared_front_panel_uid(bound, bound.name, shared),
+            ),
+        )
+    if isinstance(node, LocalVariableNode):
+        return variable_target(graph, node, shared_labels=shared)
+    return None
 
 
 def _build_feedback_gn(
@@ -1459,7 +1572,6 @@ def _build_feedback_gn(
     fb = graph.get_feedback_info(node.id)
     assert fb is not None
     _, partner_uid, delay = fb
-    k = build_ctx.feedback_id_by_uid[uid_of(node.id)]
 
     init_term = next((t for t in node.terminals if t.direction == "input"), None)
     out_term = next((t for t in node.terminals if t.direction == "output"), None)
@@ -1467,6 +1579,9 @@ def _build_feedback_gn(
     # face, not to the node.
     border = graph.get_feedback_init_tunnel(node.id)
     init_id = border[0] if border is not None else None
+    initializer_on = (
+        uid_of(graph.terminal_node_id(border[0])) if border is not None else None
+    )
     if init_term is not None:
         init_id = init_term.id
     init = _resolve_or_default_gn(
@@ -1482,12 +1597,16 @@ def _build_feedback_gn(
 
     return NetlistFeedback(
         uid=uid_of(node.id),
-        net=f"fb{k}",
         init=init,
         recur=recur,
         settings=FeedbackSettings(
-            delay=delay, initialized=not isinstance(init, DefaultValue)
+            delay=delay,
+            label=node.label,
+            label_visible=node.label_visible if node.label is not None else None,
+            caption=node.caption,
         ),
+        lv_type=out_term.lv_type if out_term is not None else None,
+        initializer_on=initializer_on,
     )
 
 
@@ -1537,8 +1656,8 @@ def _frame_child_uids_gn(
     """RAW child uids of ``node`` belonging to ONE frame (matching each
     child's own ``.frame`` attribute against :func:`frame_key`),
     unsorted/unfiltered-by-kind. Split out of ``_frame_nodes_gn`` so
-    ``_build_items_gn``'s labeled-constant extraction
-    (``_labeled_constant_items_gn``) can find a constant child the SAME way
+    ``_build_items_gn``'s constant-line extraction
+    (``_constant_line_items_gn``) can find a constant child the SAME way
     an instance child is found, without ``_resolve_op_nodes_gn``'s
     ``_OPERATION_KINDS`` gate dropping it first."""
     key = frame_key(frame, position)
@@ -1567,20 +1686,6 @@ def _frame_nodes_gn(
     return _resolve_op_nodes_gn(graph, sorted_uids)
 
 
-def _ipes_regular_nodes_gn(
-    graph: InMemoryVIGraph, vi_name: str, node: AnyGraphNode
-) -> list[AnyGraphNode]:
-    """The "regular" (non decompose/recompose) children of an In-Place-
-    Element Structure (``_walk_flat_gn``/``_build_items_gn`` only ever
-    recurse into THIS subset; decompose/recompose nodes are dropped from the
-    flat walk/body entirely -- see the module's Phase 1 docstring). Filters via
-    ``_is_ipes_border_node_gn`` -- the SAME per-node classification
-    ``_owning_node_gn`` uses to exclude a border node's terminals from
-    wire-source resolution."""
-    all_nodes = _body_nodes_gn(graph, vi_name, node)
-    return [n for n in all_nodes if not _is_ipes_border_node_gn(graph, n)]
-
-
 def _walk_flat_nodes_gn(
     graph: InMemoryVIGraph, vi_name: str, nodes: list[AnyGraphNode]
 ) -> list[AnyGraphNode]:
@@ -1601,7 +1706,7 @@ def _walk_flat_nodes_gn(
         elif isinstance(node, InPlaceNode):
             flat.extend(
                 _walk_flat_nodes_gn(
-                    graph, vi_name, _ipes_regular_nodes_gn(graph, vi_name, node)
+                    graph, vi_name, _body_nodes_gn(graph, vi_name, node)
                 )
             )
         elif node.children:
@@ -1647,105 +1752,127 @@ def _assign_occurrences_gn(
     return occurrence_by_uid
 
 
-def _assign_sequential_ids_gn(
-    flat: list[AnyGraphNode],
-    predicate: Callable[[AnyGraphNode], bool],
-) -> dict[str, int]:
-    """A 0-based sequential id per node matching ``predicate``, in flat
-    source order."""
-    ids: dict[str, int] = {}
-    next_id = 0
-    for node in flat:
-        if predicate(node):
-            ids[uid_of(node.id)] = next_id
-            next_id += 1
-    return ids
-
-
-def _assign_constant_occurrences(constants: list[Constant]) -> dict[str, int]:
-    """Phase A's ``#n`` disambiguator for a LABELED constant (lvnet
-    ``NetlistConstant`` -- see §9's "a node/constant whose display name
-    repeats is disambiguated with #N"), scoped to labeled constants only and
-    counted PER LABEL -- the same "``#n`` only when it repeats" convention
-    ``_assign_occurrences_gn`` applies to instances, applied here to
-    ``Constant.label`` instead of an instance's display name. An unlabeled
-    constant never participates (it is never promoted to its own
-    ``NetlistConstant`` body item -- see ``_labeled_constant_items_gn`` --
-    so it needs no occurrence tag).
-
-    ``constants`` is ``ctx.constants`` -- already ``_node_order_key``-sorted
-    (see ``queries.get_constants``) -- so this is deterministic. Keyed by
-    each constant's own FULL qualified id (matching ``_GraphBuildCtx.
-    const_by_id``'s key), not the trailing uid.
-    """
-    labeled = [c for c in constants if (c.label or "").strip()]
-    labels = [(c.label or "").strip() for c in labeled]
-    counts = Counter(labels)
-
-    occurrence_by_id: dict[str, int] = {}
-    running: dict[str, int] = {}
-    for c, label in zip(labeled, labels, strict=True):
-        if counts[label] > 1:
-            running[label] = running.get(label, 0) + 1
-            occurrence_by_id[c.id] = running[label]
-    return occurrence_by_id
-
-
-def _build_constant_gn(
-    node: ConstantNode, build_ctx: _GraphBuildCtx
-) -> NetlistConstant:
-    """One LABELED constant, promoted to its own lvnet §7 ``constant`` body
-    item -- see ``_labeled_constant_items_gn``. Reuses ``build_ctx.
-    const_by_id``/``op_walk._const_value_str`` -- the SAME faithful VALUE
-    text ``_resolve_source_gn``'s inline-literal branch already renders --
-    rather than reformatting ``node.value`` fresh."""
-    label = (node.label or "").strip()
-    const = build_ctx.const_by_id.get(node.id)
+def _build_constant_gn(node: ConstantNode) -> NetlistConstant:
+    """A constant with its own line (lvnet §10.1), see
+    ``_constant_line_items_gn``. Its ``value`` is the same decoded value
+    ``_resolve_source_gn``'s inline-literal branch holds."""
     type_desc = node.lv_type.type_descriptor() if node.lv_type else "?"
-    value = _const_value_str(const) if const is not None else str(node.value)
-    lvnet_value = (
-        _lvnet_const_value_str(const)
-        if const is not None
-        else lvnet_literal_token(string_text_of_literal(node.value, node.lv_type))
-    )
-    occurrence = build_ctx.constant_occurrence_by_uid.get(node.id)
     return NetlistConstant(
         uid=uid_of(node.id),
-        name=label,
-        occurrence=occurrence,
+        label=node.label_text,
+        label_visible=node.label_visible,
         type=type_desc,
-        value=value,
-        lvnet_value=lvnet_value,
-        default_type=_default_type_label(node),
+        value=constant_model_value(node),
         terse_type=(
             node.lv_type.type_descriptor(expand_named=False) if node.lv_type else None
         ),
+        lv_type=node.lv_type,
+        display_format=node.display_format,
+        unit_label=node.unit_label,
+        unit_label_visible=node.unit_label_visible,
     )
 
 
-def _labeled_constant_items_gn(
+def _constant_line_items_gn(
     graph: InMemoryVIGraph,
     child_uids: list[str] | tuple[str, ...],
-    build_ctx: _GraphBuildCtx,
 ) -> list[NetlistConstant]:
-    """Every LABELED ``ConstantNode`` directly among ``child_uids`` (lvnet
-    §7: "a shared/named constant becomes a constant node referenced by
-    net"), in their given (``GraphNode.children``, already
-    ``_node_order_key`` order) document order -- placed FIRST in the owning
-    scope's body (the golden shows ``constant GUID#1`` ahead of the frame's
-    instances; a constant has no dataflow dependency of its own, so a
-    stable "declared first" position is natural and deterministic -- see
-    ``_build_items_gn``). An UNLABELED ("one-off") constant is never
-    promoted here -- it stays inlined as a literal at its point of use (see
-    ``_resolve_source_gn``); this is the ONLY place that data-driven split
-    is decided (never a string-matched/hardcoded list).
-    """
+    """Every ``ConstantNode`` directly among ``child_uids`` that has a line of its
+    own (``needs_constant_line``: a shown label, or more than one wire), in their
+    given (``GraphNode.children``, already ``_node_order_key``) order -- placed
+    FIRST in the owning scope's body: a constant has no dataflow dependency of its
+    own, so a stable "declared first" position is natural and deterministic (see
+    ``_build_items_gn``). Any other constant stays inline where it is used (see
+    ``_resolve_source_gn``)."""
     result: list[NetlistConstant] = []
     for uid in child_uids:
         child = graph.get_graph_node(uid)
-        if isinstance(child, ConstantNode) and (child.label or "").strip():
-            result.append(_build_constant_gn(child, build_ctx))
+        if (
+            isinstance(child, ConstantNode)
+            and not is_static_vi_reference(child)
+            and needs_constant_line(
+                child.label_text,
+                child.label_visible,
+                len(graph.outgoing_edges(child.id)),
+            )
+        ):
+            result.append(_build_constant_gn(child))
     return result
+
+
+# A Static VI Reference is a ``vi-server-reference`` node, named like the
+# Control Reference constant it shares the kind with.
+_STATIC_VI_REFERENCE_NAME = get_display_name(NODE_CLASS_CTL_REF_CONST)
+
+
+def _reference_type_text(ref: StaticVIReferenceNode) -> str:
+    """The type a Static VI Reference's output stores, as the node line writes it."""
+    return ref.lv_type.type_descriptor() if ref.lv_type else "?"
+
+
+def _static_vi_reference_items_gn(
+    graph: InMemoryVIGraph,
+    child_uids: list[str] | tuple[str, ...],
+) -> list[NetlistInstance]:
+    """A ``vi-server-reference`` node for every Static VI Reference directly among
+    ``child_uids`` (spec §7): one output, the reference."""
+    nodes: list[NetlistInstance] = []
+    for uid in child_uids:
+        child = graph.get_graph_node(uid)
+        if isinstance(child, StaticVIReferenceNode):
+            node_uid = uid_of(child.id)
+            nodes.append(
+                NetlistInstance(
+                    uid=node_uid,
+                    name=_STATIC_VI_REFERENCE_NAME,
+                    occurrence=None,
+                    inputs=[],
+                    outputs=[
+                        NetlistOutput(
+                            net=NodeTerminal(
+                                node_uid=node_uid,
+                                name=_STATIC_VI_REFERENCE_NAME,
+                                index=0,
+                            ),
+                            type=_reference_type_text(child),
+                            lv_type=child.lv_type,
+                            read=True,
+                        )
+                    ],
+                    kind=NetlistInstanceKind.VI_SERVER_REFERENCE,
+                    qualified_name=_STATIC_VI_REFERENCE_NAME,
+                    reference=ReferenceTarget(
+                        ReferenceTargetKind.STATIC_VI, vi=str(child.value)
+                    ),
+                )
+            )
+    return nodes
+
+
+def _free_label_items_gn(
+    graph: InMemoryVIGraph,
+    child_uids: list[str] | tuple[str, ...],
+) -> list[NetlistInstance]:
+    """A ``free-label`` node for every free label directly among ``child_uids``, in
+    their given order (spec §7): non-executing text, no terminals."""
+    labels: list[NetlistInstance] = []
+    for uid in child_uids:
+        child = graph.get_graph_node(uid)
+        if isinstance(child, LabelNode):
+            name = get_display_name(FREE_LABEL_CLASS)
+            labels.append(
+                NetlistInstance(
+                    uid=uid_of(child.id),
+                    name=name,
+                    occurrence=None,
+                    inputs=[],
+                    outputs=[],
+                    kind=NetlistInstanceKind.FREE_LABEL,
+                    qualified_name=name,
+                    script=child.text,
+                )
+            )
+    return labels
 
 
 def _build_case_outputs_gn(
@@ -1761,7 +1888,7 @@ def _build_case_outputs_gn(
     """Build one ``GammaMerge`` per case output tunnel, with one
     ``GammaCase`` per frame (the source that tunnel resolves to when that
     frame runs)."""
-    outers = _case_output_tunnel_outers_gn(node)
+    outers = output_tunnel_outers(node)
     gammas: list[GammaMerge] = []
     for k, outer in enumerate(outers):
         cases: list[GammaCase] = []
@@ -1789,10 +1916,15 @@ def _build_case_outputs_gn(
                 inner,
                 outer,
             )
-            label = "default" if nl_frame.is_default else nl_frame.label
-            cases.append(GammaCase(frame_key=label, source=source, position=i))
+            cases.append(
+                GammaCase(frame_key=nl_frame.output_key, source=source, position=i)
+            )
         gammas.append(
-            GammaMerge(net=f"case_{case_uid}.out{k}", selector=selector, cases=cases)
+            GammaMerge(
+                net=StructureTerminal(case_uid, BorderKind.CASE_OUTPUT, k),
+                selector=selector,
+                cases=cases,
+            )
         )
     return gammas
 
@@ -1828,12 +1960,13 @@ def _build_case_scope_gn(
     selector = _selector_ref_gn(graph, ctx, vi_name, build_ctx, node.selector_terminal)
     passthrough = _has_output_tunnel_gn(node)
     lv_type, is_error = case_selector_type_gn(node)
+    entries = [case_entries(frame, lv_type, is_error) for frame in node.frames]
     frames = [
         NetlistFrame(
             label=_selector_label(frame, lv_type, is_error),
-            value=str(frame.selector_value),
+            value=case_value_text(entries[i]),
             is_default=frame.is_default,
-            values=selector_frame_values(frame, lv_type, is_error),
+            values=entries[i],
             body=_build_items_gn(
                 graph,
                 ctx,
@@ -1853,14 +1986,17 @@ def _build_case_scope_gn(
             graph, ctx, vi_name, node, build_ctx, case_uid, selector, frames
         ),
     ]
+    wires = _wires_gn(graph, ctx, vi_name, build_ctx)
     return NetlistScope(
         uid=uid_of(node.id),
         kind="case",
-        selector=selector,
         frames=frames,
         outputs=outputs,
         settings=CaseSettings(case_insensitive=node.case_insensitive),
-        inputs=build_structure_inputs(_wires_gn(graph, ctx, vi_name, build_ctx), node),
+        terminals=[
+            *build_selector_terminal(wires, node),
+            *build_tunnel_terminals(wires, node),
+        ],
     )
 
 
@@ -1892,13 +2028,17 @@ def _build_disabled_scope_gn(
     build_ctx: _GraphBuildCtx,
 ) -> NetlistScope:
     """Build the ``NetlistScope`` for a Diagram/Conditional/Type-
-    Specialization Disable structure: one frame per disable branch."""
+    Specialization Disable structure: one frame per disable branch. A Conditional
+    Disable frame is its condition (the default frame has none); the others are
+    their index."""
     passthrough = _has_output_tunnel_gn(node)
+    conditional = node.kind is DisableStructureKind.CONDITIONAL
     frames = [
         NetlistFrame(
             label=str(frame.selector_value),
-            value=str(frame.selector_value),
-            is_default=frame.is_default,
+            value=(frame.condition or "") if conditional else str(i),
+            is_default=conditional and frame.condition is None,
+            active=frame.is_default,
             body=_build_items_gn(
                 graph,
                 ctx,
@@ -1916,10 +2056,9 @@ def _build_disabled_scope_gn(
     return NetlistScope(
         uid=uid_of(node.id),
         kind="disabled",
-        selector=None,
         frames=frames,
         disable_kind=node.kind,
-        inputs=build_structure_inputs(wires, node),
+        terminals=build_tunnel_terminals(wires, node),
         outputs=build_gamma_outputs(wires, node, frames),
     )
 
@@ -1934,11 +2073,13 @@ def _build_event_scope_gn(
     """Build the ``NetlistScope`` for an Event structure: one frame per
     event case."""
     passthrough = _has_output_tunnel_gn(node)
+    controls = (*ctx.inputs, *ctx.off_pane_inputs, *ctx.outputs, *ctx.off_pane_outputs)
     frames = [
         NetlistFrame(
             label=frame.event_label,
-            value=frame.event_label,
+            value=str(frame.index),
             is_default=False,
+            events=[netlist_event(e, controls, uid_of) for e in frame.events],
             body=_build_items_gn(
                 graph,
                 ctx,
@@ -1956,9 +2097,11 @@ def _build_event_scope_gn(
     return NetlistScope(
         uid=uid_of(node.id),
         kind="event",
-        selector=None,
         frames=frames,
-        inputs=build_structure_inputs(wires, node),
+        terminals=[
+            *build_event_terminals(wires, node),
+            *build_tunnel_terminals(wires, node),
+        ],
         outputs=build_event_outputs(wires, node, frames),
     )
 
@@ -1991,12 +2134,12 @@ def _build_sequence_scope_gn(
         for i, frame in enumerate(node.frames)
     ]
     seq_uid = uid_of(node.id)
-    drives: list[ScopeOutput] = []
+    drives: list[SequenceLocalDrive | SequenceLocalUnreadable] = []
     for k, link in enumerate(node.sequence_locals):
         if link.unreadable is not None and link.unreadable_frame is not None:
             drives.append(
                 SequenceLocalUnreadable(
-                    net=f"sequence_{seq_uid}.local{k}",
+                    net=StructureTerminal(seq_uid, BorderKind.SEQUENCE_LOCAL, k),
                     frame=frames[link.unreadable_frame].value,
                     reason=link.unreadable,
                     position=link.unreadable_frame,
@@ -2009,7 +2152,7 @@ def _build_sequence_scope_gn(
         if value is not None:
             drives.append(
                 SequenceLocalDrive(
-                    net=f"sequence_{seq_uid}.local{k}",
+                    net=StructureTerminal(seq_uid, BorderKind.SEQUENCE_LOCAL, k),
                     frame=frames[link.write_frame].value,
                     value=value,
                     position=link.write_frame,
@@ -2019,11 +2162,15 @@ def _build_sequence_scope_gn(
     return NetlistScope(
         uid=seq_uid,
         kind="sequence",
-        selector=None,
         frames=frames,
         outputs=[*drives, *build_frame_output_drives(wires, node, frames)],
         sequence_is_flat=node.is_flat,
-        inputs=build_structure_inputs(wires, node),
+        terminals=[
+            *build_tunnel_terminals(wires, node),
+            *build_sequence_local_terminals(
+                node, graph.get_terminal, {d.net: d.position for d in drives}
+            ),
+        ],
     )
 
 
@@ -2034,29 +2181,22 @@ def _build_loop_shift_registers_gn(
     node: LoopNode,
     build_ctx: _GraphBuildCtx,
     loop_uid: str,
-    term_by_id: dict[str, Terminal],
 ) -> list[MuMerge]:
-    """Build one ``MuMerge`` per shift register on a loop, pairing each
-    left/right terminal into its ``init``/``recur`` sources."""
+    """Build one ``MuMerge`` per shift register on a loop: the source wired into
+    its right terminal."""
     merges: list[MuMerge] = []
-    for k, (lsr, rsr) in enumerate(_loop_shift_register_pairs_gn(node)):
-        outer_t = term_by_id.get(lsr.outer_terminal_uid)
-        inner_t = term_by_id.get(lsr.inner_terminal_uid)
-        init = _resolve_or_default_gn(
-            graph,
-            ctx,
-            vi_name,
-            build_ctx,
-            lsr.outer_terminal_uid if lsr.sr_initialized else None,
-            outer_t,
-            inner_t,
-        )
+    for k, (_lefts, rsr) in enumerate(_loop_shift_register_groups_gn(node)):
         recur = (
             _resolve_source_gn(graph, ctx, vi_name, rsr.inner_terminal_uid, build_ctx)
             if rsr is not None
             else None
         )
-        merges.append(MuMerge(net=f"loop_{loop_uid}.shift{k}", init=init, recur=recur))
+        merges.append(
+            MuMerge(
+                net=StructureTerminal(loop_uid, BorderKind.SHIFT_REGISTER, k),
+                recur=recur,
+            )
+        )
     return merges
 
 
@@ -2074,7 +2214,7 @@ def _build_loop_outputs_gn(
     tunnel_by_outer = {
         t.outer_terminal_uid: t for t in tunnels if t.tunnel_type == "lpTun"
     }
-    outers = _loop_output_tunnel_outers_gn(node)
+    outers = output_tunnel_outers(node)
     merges: list[EtaMerge] = []
     for k, outer in enumerate(outers):
         tunnel = tunnel_by_outer[outer.id]
@@ -2084,9 +2224,7 @@ def _build_loop_outputs_gn(
         )
         merges.append(
             EtaMerge(
-                net=f"loop_{loop_uid}.out{k}",
-                mode=tunnel.mode,
-                conditional=tunnel.conditional,
+                net=StructureTerminal(loop_uid, BorderKind.LOOP_OUTPUT, k),
                 value=value,
                 condition=_selector_ref_gn(
                     graph, ctx, vi_name, build_ctx, tunnel.condition_terminal_uid
@@ -2121,34 +2259,6 @@ def _loop_settings_gn(node: LoopNode) -> ForLoopSettings | WhileLoopSettings:
     )
 
 
-def _loop_count_ref_gn(
-    graph: InMemoryVIGraph,
-    ctx: VIContext,
-    vi_name: str,
-    node: LoopNode,
-    build_ctx: _GraphBuildCtx,
-) -> NetRef | None:
-    """The wire into a For Loop's count terminal (N), or ``None`` when nothing is
-    wired to it."""
-    count_outer = next(
-        (
-            t
-            for t in node.terminals
-            if isinstance(t, TunnelTerminal)
-            and t.tunnel_type == TUNNEL_CLASS_LMAX
-            and t.boundary == "outer"
-        ),
-        None,
-    )
-    return _selector_ref_gn(
-        graph,
-        ctx,
-        vi_name,
-        build_ctx,
-        count_outer.id if count_outer is not None else None,
-    )
-
-
 def _build_loop_scope_gn(
     graph: InMemoryVIGraph,
     ctx: VIContext,
@@ -2160,8 +2270,11 @@ def _build_loop_scope_gn(
     body frame, plus its shift-register (mu) and output-tunnel (eta)
     merges."""
     kind = "while" if node.loop_type == "whileLoop" else "for"
-    selector = _selector_ref_gn(
-        graph, ctx, vi_name, build_ctx, node.stop_condition_terminal
+    settings = _loop_settings_gn(node)
+    condition = (
+        _selector_ref_gn(graph, ctx, vi_name, build_ctx, node.stop_condition_terminal)
+        if settings.stop is not None
+        else None
     )
     body = _build_items_gn(
         graph,
@@ -2179,78 +2292,37 @@ def _build_loop_scope_gn(
         body=body,
         passthrough=_has_output_tunnel_gn(node),
     )
-    tunnels = _tunnels_from_terminals_gn(node.terminals)
-    term_by_id = {t.id: t for t in node.terminals}
-    tunnel_info = [
-        NetlistTunnelInfo(
-            tunnel_type=t.tunnel_type,
-            direction=term_by_id[t.outer_terminal_uid].direction,
-            mode=t.mode,
-            conditional=t.conditional,
-            sr_initialized=t.sr_initialized,
-            sr_stack_depth=t.sr_stack_depth,
-        )
-        for t in tunnels
-    ]
     loop_uid = uid_of(node.id)
+    wires = _wires_gn(graph, ctx, vi_name, build_ctx)
     outputs: list[ScopeOutput] = [
-        *_build_loop_shift_registers_gn(
-            graph, ctx, vi_name, node, build_ctx, loop_uid, term_by_id
-        ),
+        *_build_loop_shift_registers_gn(graph, ctx, vi_name, node, build_ctx, loop_uid),
         *_build_loop_outputs_gn(
-            graph, ctx, vi_name, node, build_ctx, loop_uid, term_by_id
+            graph,
+            ctx,
+            vi_name,
+            node,
+            build_ctx,
+            loop_uid,
+            {t.id: t for t in node.terminals},
         ),
     ]
     return NetlistScope(
-        uid=uid_of(node.id),
+        uid=loop_uid,
         kind=kind,
-        selector=selector,
         frames=[frame],
-        inputs=build_structure_inputs(_wires_gn(graph, ctx, vi_name, build_ctx), node),
-        settings=_loop_settings_gn(node),
-        count=_loop_count_ref_gn(graph, ctx, vi_name, node, build_ctx),
-        tunnels=tunnel_info,
+        settings=settings,
+        terminals=[
+            *build_loop_head_terminals(
+                wires, node, conditional=settings.stop is not None
+            ),
+            *build_tunnel_terminals(wires, node),
+            *build_shift_register_terminals(
+                wires, node, _loop_shift_register_groups_gn(node)
+            ),
+        ],
+        condition=condition,
         outputs=outputs,
     )
-
-
-def _build_inplace_border_drives_gn(
-    graph: InMemoryVIGraph,
-    ctx: VIContext,
-    vi_name: str,
-    node: InPlaceNode,
-    build_ctx: _GraphBuildCtx,
-) -> list[InPlaceBorderDrive]:
-    """One ``InPlaceBorderDrive`` per WIRED input terminal of the structure's
-    border nodes (``inplace_<uid>.put<k>``, ``k`` numbered over every border
-    input in ``_ipes_border_terminals_gn`` order, wired or not, so a name
-    stays stable whichever inputs are wired). A border input with no wire of
-    its own that names the same DCO as one of the structure's input ports (the
-    In Element port carrying the outer cluster/array in, the array index
-    port) is driven by what feeds that port."""
-    uid = uid_of(node.id)
-    drives: list[InPlaceBorderDrive] = []
-    for k, term in enumerate(_ipes_border_terminals_gn(graph, node, "input")):
-        value = _resolve_source_gn(graph, ctx, vi_name, term.id, build_ctx)
-        if value is None and term.dco_uid is not None:
-            value = next(
-                (
-                    resolved
-                    for port in node.terminals
-                    if port.direction == "input"
-                    and port.dco_uid == term.dco_uid
-                    and (
-                        resolved := _resolve_source_gn(
-                            graph, ctx, vi_name, port.id, build_ctx
-                        )
-                    )
-                    is not None
-                ),
-                None,
-            )
-        if value is not None:
-            drives.append(InPlaceBorderDrive(net=f"inplace_{uid}.put{k}", value=value))
-    return drives
 
 
 def _build_inplace_scope_gn(
@@ -2261,19 +2333,15 @@ def _build_inplace_scope_gn(
     build_ctx: _GraphBuildCtx,
 ) -> NetlistScope:
     """An In Place Element Structure -- a scope with a single implicit body
-    (like a loop, NOT a per-frame family), whose body is the structure's
-    "regular" (non decompose/recompose border) children. Its border ports
-    (the ``decomposeRecomposeTunnel`` and the In-Place-In/Out-Element ports)
-    are NOT emitted as their own items here: a downstream reader of one of the
-    IPES's OUTPUT ports resolves straight to the structure-scoped
-    ``inplace_<uid>.out<k>`` net (``_is_inplace_output_gn`` in
+    (like a loop, NOT a per-frame family), whose body is its children, the
+    border nodes (Unbundle/Bundle Elements, Array Index/Replace, ...) included
+    as ``border-node`` instances. Its output ports (the
+    ``decomposeRecomposeTunnel`` and the In-Place-In/Out-Element ports) are NOT
+    emitted as their own items here: a downstream reader of one of the IPES's
+    OUTPUT ports resolves straight to the structure-scoped
+    ``in-place-element#<uid>::out<k>`` net (``_is_inplace_output_gn`` in
     ``_resolve_source_gn``), the same "the net's identity belongs to the
     STRUCTURE" rule the frame-only families apply to their own output tunnels.
-    The border nodes (Unbundle/Bundle Elements, Array Index/Replace) are named
-    the same way: a reader inside the body of a value a border node supplies
-    is ``inplace_<uid>.get<k>``, and each value the body wires into a border
-    node's input is one ``InPlaceBorderDrive`` in ``outputs`` (rendered as a
-    drive line at the end of the body, like a case frame's output drives).
     Faithful + round-trippable, NOT execution-worthy: an IPES has no headless
     Python analogue (it is transparent -- mutable references), so this projects
     its structure/containment without inventing decompose/recompose semantics
@@ -2282,7 +2350,7 @@ def _build_inplace_scope_gn(
         graph,
         ctx,
         vi_name,
-        _ipes_regular_nodes_gn(graph, vi_name, node),
+        _body_nodes_gn(graph, vi_name, node),
         build_ctx,
         owner_children=node.children,
         placement=(node.id, None),
@@ -2294,13 +2362,22 @@ def _build_inplace_scope_gn(
         body=body,
         passthrough=_has_output_tunnel_gn(node),
     )
-    drives = _build_inplace_border_drives_gn(graph, ctx, vi_name, node, build_ctx)
+    wires = _wires_gn(graph, ctx, vi_name, build_ctx)
+    outers = _inplace_output_outers_gn(node)
+
+    def inner_source(outer: Terminal) -> NetRef | None:
+        inner = inner_faces(node, outer)
+        if inner:
+            return wires.wire(inner[0].id)
+        face = border_terminal_of_port(graph, node, outer)
+        return None if face is None else _term_ref(uid_of(face[0].id), face[1])
+
     return NetlistScope(
         uid=uid_of(node.id),
         kind="inplace",
-        selector=None,
         frames=[frame],
-        outputs=[*drives],
+        terminals=build_in_place_terminals(uid_of(node.id), outers),
+        outputs=[*build_in_place_output_drives(uid_of(node.id), outers, inner_source)],
     )
 
 
@@ -2313,19 +2390,17 @@ def _build_items_gn(
     owner_children: list[str] | tuple[str, ...] = (),
     placement: PlacementKey | None = None,
 ) -> list[NetlistItem]:
-    """Build the body items (instances, scopes, feedback nodes, promoted
-    labeled constants) for one container -- a VI's top level or a
-    structure's frame.
+    """Build the body items (instances, scopes, feedback nodes, constants with a
+    line of their own) for one container -- a VI's top level or a structure's
+    frame.
 
     ``owner_children`` is this SAME scope's raw (unfiltered-by-kind) child
     uid list -- ``nodes`` has already been filtered to
     ``_GRAPH_NETLIST_NODE_KINDS`` (see ``_resolve_op_nodes_gn``), which drops
-    a ``ConstantNode`` entirely,
-    so a Phase A labeled constant (lvnet §7) can only be found from the RAW
-    list. Every labeled constant among ``owner_children`` is placed FIRST
-    (see ``_labeled_constant_items_gn``); callers with no meaningful raw
-    child list (there are none left after Phase A -- every caller now passes
-    one) default to ``()``, meaning "no constants to promote here".
+    a ``ConstantNode`` entirely, so a constant with a line of its own (lvnet
+    §10.1) can only be found from the RAW list. Every one among
+    ``owner_children`` is placed FIRST (see ``_constant_line_items_gn``); it
+    defaults to ``()``, meaning "no constants here".
 
     ``placement`` names the structure body being built: the controls read in
     it come first and the drive lines of the indicators it holds come last. The
@@ -2337,7 +2412,9 @@ def _build_items_gn(
     )
     items: list[NetlistItem] = [
         *placed.reads,
-        *_labeled_constant_items_gn(graph, owner_children, build_ctx),
+        *_constant_line_items_gn(graph, owner_children),
+        *_free_label_items_gn(graph, owner_children),
+        *_static_vi_reference_items_gn(graph, owner_children),
     ]
     for node in nodes:
         if isinstance(node, CaseStructureNode):
@@ -2517,7 +2594,7 @@ def _build_components_gn(
 def _dependency_interface(
     graph: InMemoryVIGraph, kind: DependencyKind, dep_key: str
 ) -> list[ConnectorPaneTerminal]:
-    """The §7a verbose-only inline interface for one ``uses :`` entry: a
+    """The §7a verbose-only inline interface for one ``uses:`` entry: a
     ``subVI`` dependency's OWN connector-pane terminals (inputs then outputs),
     read from the VI loaded under exactly ``dep_key``
     (``InMemoryVIGraph.pane_terminals``: no name resolution, so a stub never
@@ -2533,15 +2610,31 @@ def _dependency_interface(
         return []
     inputs = graph.pane_terminals(dep_key, TerminalDirection.INPUT)
     outputs = graph.pane_terminals(dep_key, TerminalDirection.OUTPUT)
-    return [_pane_terminal(t, "input") for t in inputs] + [
-        _pane_terminal(t, "output") for t in outputs
+    return [_interface_terminal(_pane_terminal(t, "input")) for t in inputs] + [
+        _interface_terminal(_pane_terminal(t, "output")) for t in outputs
     ]
+
+
+def _interface_terminal(pane: ConnectorPaneTerminal) -> ConnectorPaneTerminal:
+    """What a caller sees of a callee's connector-pane terminal (spec §7a): its
+    name, slot, type, requirement and default; the control's caption, class,
+    starting state, uids and description are the callee's own and stay in its
+    file."""
+    return ConnectorPaneTerminal(
+        name=pane.name,
+        type=pane.type,
+        direction=pane.direction,
+        index=pane.index,
+        wiring_requirement=pane.wiring_requirement,
+        default=pane.default,
+        lv_type=pane.lv_type,
+    )
 
 
 def _dependency_kind_for(
     qualified: str, source_hint: DependencyKind | None = None
 ) -> DependencyKind:
-    """The §7 ``uses :`` kind word for one dependency's fully-qualified
+    """The §7 ``uses:`` kind word for one dependency's fully-qualified
     identity. The file extension is authoritative WHEN PRESENT (``.vi`` /
     ``.vim`` / ``.vit`` / ``.ctl`` / ``.lvclass``); otherwise the kind comes from
     ``source_hint`` --
@@ -2565,7 +2658,7 @@ def _dependency_kind_for(
 def _build_dependency_manifest(
     graph: InMemoryVIGraph, vi_name: str
 ) -> list[NetlistDependency]:
-    """The lvnet §7 ``uses :`` manifest: every external file this VI directly
+    """The lvnet §7a ``uses:`` manifest: every external file this VI directly
     depends on (subVI calls, referenced classes, referenced typedefs) -- read
     ENTIRELY from the resolved dependency graph, never a re-parse. Direct deps
     come from ``graph.get_vi_dependencies`` (the path-keyed ``_dep_graph``
@@ -2667,6 +2760,7 @@ def _build_dependency_manifest(
                 path=stored.stored,
                 missing=stored.missing,
                 found=stored.found,
+                strict=graph.typedef_status(key) is TypedefStatus.STRICT_TYPEDEF,
                 interface=_dependency_interface(graph, kind, pane),
                 type_specializations=copy_type_specializations(graph, pane)
                 if pane != key
@@ -2679,7 +2773,7 @@ def _build_dependency_manifest(
 
 
 def _manifest_order(dep: NetlistDependency) -> tuple[object, ...]:
-    """The order of ``uses :`` entries: by identity, then (the copies of one
+    """The order of ``uses:`` entries: by identity, then (the copies of one
     ``.vim``) by pane and accepted frames, so equal text is never reordered."""
     return (
         dep.qualified,
@@ -2706,6 +2800,7 @@ def _boundary_output(
         caption=_fp_caption(t)[0],
         caption_visible=_fp_caption(t)[1],
         terminal_uid=_fp_terminal_uid(t),
+        front_panel_uid=_fp_front_panel_uid(t),
     )
 
 
@@ -2724,18 +2819,23 @@ def build_netlist_from_graph(graph: InMemoryVIGraph, vi_name: str) -> NetlistMod
     build_ctx = _GraphBuildCtx(
         occurrence_by_uid=_assign_occurrences_gn(graph, flat),
         const_by_id={c.id: c for c in ctx.constants},
-        feedback_id_by_uid=_assign_sequential_ids_gn(
-            flat,
-            lambda n: (
-                isinstance(n, GraphPrimitiveNode)
-                and (fb := graph.get_feedback_info(n.id)) is not None
-                and fb[0]
-            ),
-        ),
-        constant_occurrence_by_uid=_assign_constant_occurrences(ctx.constants),
         placements=FrontPanelPlacements(),
+        unreadable_local_terminals=_unreadable_local_terminals_gn(flat),
+        shared_labels=_shared_control_labels(ctx),
     )
 
+    # A control or indicator is on the connector pane when the file records its slot
+    # (the text's ``@<k>``); one with no recorded slot is off the pane.
+    on_pane_inputs = [t for t in ctx.inputs if t.index is not None]
+    on_pane_outputs = [t for t in ctx.outputs if t.index is not None]
+    off_pane_input_terminals = [
+        *(t for t in ctx.inputs if t.index is None),
+        *ctx.off_pane_inputs,
+    ]
+    off_pane_output_terminals = [
+        *(t for t in ctx.outputs if t.index is None),
+        *ctx.off_pane_outputs,
+    ]
     inputs = [
         NetlistBoundaryInput(
             name=t.name or "input",
@@ -2745,17 +2845,19 @@ def build_netlist_from_graph(graph: InMemoryVIGraph, vi_name: str) -> NetlistMod
             caption_visible=_fp_caption(t)[1],
             terminal_uid=_fp_terminal_uid(t),
         )
-        for t in ctx.inputs
+        for t in on_pane_inputs
     ]
-    outputs = [_boundary_output(graph, ctx, vi_name, t, build_ctx) for t in ctx.outputs]
+    outputs = [
+        _boundary_output(graph, ctx, vi_name, t, build_ctx) for t in on_pane_outputs
+    ]
     # An off-pane indicator gets a drive line when something drives it, or
     # when its label is shared with another off-pane indicator (then every
     # holder of the label is listed, in row order, so a drive line maps to
     # exactly one row).
-    label_counts = Counter(t.name or "output" for t in ctx.off_pane_outputs)
+    label_counts = Counter(t.name or "output" for t in off_pane_output_terminals)
     off_pane_pairs = [
         (t, out)
-        for t in ctx.off_pane_outputs
+        for t in off_pane_output_terminals
         if (out := _boundary_output(graph, ctx, vi_name, t, build_ctx)).source
         is not None
         or label_counts[out.name] > 1
@@ -2766,22 +2868,29 @@ def build_netlist_from_graph(graph: InMemoryVIGraph, vi_name: str) -> NetlistMod
     # of that structure's body, not of the diagram (see ``FrontPanelPlacements``).
     for t in (*ctx.inputs, *ctx.off_pane_inputs):
         build_ctx.placements.add_control(t)
-    for t, out in (*zip(ctx.outputs, outputs, strict=True), *off_pane_pairs):
+    for t, out in (*zip(on_pane_outputs, outputs, strict=True), *off_pane_pairs):
         build_ctx.placements.add_indicator(t, out)
 
     # On-pane terminals first (unchanged order/identity -- `@<index>` rows),
-    # THEN every off-pane front-panel control/indicator (`is_public=False`,
-    # no connector-pane slot -- `VIContext.off_pane_inputs`/`off_pane_outputs`),
-    # inputs before outputs in both groups. `boundary_signature`/`reconstruct_module`
-    # (lvnet_parse.py/lvnet_reconstruct.py) both key "is this on-pane?" off
+    # THEN every off-pane front-panel control/indicator (no recorded connector-pane
+    # slot: `is_public=False`, `VIContext.off_pane_inputs`/`off_pane_outputs`, or a
+    # control the file records no slot for),
+    # inputs before outputs in both groups. `reconstruct_module`
+    # (lvnet_reconstruct.py) keys "is this on-pane?" off
     # `ConnectorPaneTerminal.index is None`, so ordering here only affects
     # display, never round-trip identity.
     connector_pane = ConnectorPane(
         pattern_id=ctx.connector_pattern_id,
-        terminals=[_pane_terminal(t, "input") for t in ctx.inputs]
-        + [_pane_terminal(t, "output") for t in ctx.outputs]
-        + [_pane_terminal(t, "input", off_pane=True) for t in ctx.off_pane_inputs]
-        + [_pane_terminal(t, "output", off_pane=True) for t in ctx.off_pane_outputs],
+        terminals=[_pane_terminal(t, "input", own=True) for t in on_pane_inputs]
+        + [_pane_terminal(t, "output", own=True) for t in on_pane_outputs]
+        + [
+            _pane_terminal(t, "input", off_pane=True, own=True)
+            for t in off_pane_input_terminals
+        ]
+        + [
+            _pane_terminal(t, "output", off_pane=True, own=True)
+            for t in off_pane_output_terminals
+        ],
     )
 
     vi_def_node = graph.get_graph_node(vi_name)
@@ -2811,6 +2920,11 @@ def build_netlist_from_graph(graph: InMemoryVIGraph, vi_name: str) -> NetlistMod
         class_context=_build_class_context(graph, vi_name),
         connector_pane=connector_pane,
         dependencies=dependencies,
+        language=ctx.language,
+        text_encoding=labview_text_encoding(ctx.language),
+        description=ctx.description,
+        panes=named_panes(body, ctx.panes),
+        front_panel_labels=list(ctx.front_panel_labels),
     )
 
 

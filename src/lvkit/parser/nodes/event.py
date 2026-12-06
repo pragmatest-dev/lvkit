@@ -54,9 +54,11 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from lvkit.event_source import REG_FLAG_LOCK_PANEL, REG_FLAGS_MASK
 from lvkit.models import EventFrame, FrameEvent, Tunnel
 
 from ..constants import TUNNEL_CLASS_EVENT_DYNAMIC, TUNNEL_CLASS_EVENT_TIMEOUT
+from ..fp_heap_type import typedef_instance_of
 from ..models import ParsedEventStructure
 from ..utils import clean_labview_string, extract_label, heap_color
 from ..xml_trees import parsed_xml
@@ -107,6 +109,29 @@ CONFIRMED_EVENT_TYPES: dict[int, str] = {
     # 0x80000003 (a filter event) -- configurable-af-example "Test Launcher AF
     # Configurable.vi": "[2] Panel Close?" (and 20 more corpus VIs)
     -2147483645: "Panel Close?",
+    # The codes below are named by the public LabVIEW Wiki class pages
+    # (Control/Pane/VI/Application/TreeControl class, "Events" tables), which
+    # list each code in decimal; a filter code is stored here as signed 32-bit.
+    # https://www.labviewwiki.org/wiki/Control_class
+    1073741833: "Mouse Move",
+    1073741836: "Key Up",
+    1073741838: "Mouse Leave",
+    1073741839: "Mouse Enter",
+    1073741876: "Shortcut Menu Selection (User)",
+    1073741878: "Shortcut Menu Selection (App)",
+    -2147483641: "Mouse Down?",
+    -2147483638: "Key Down?",
+    -2147483637: "Key Repeat?",
+    -2147483597: "Shortcut Menu Activation?",
+    # https://www.labviewwiki.org/wiki/VI_class
+    1073741849: "Panel Close",
+    1073741851: "Menu Selection (App)",
+    # https://www.labviewwiki.org/wiki/TreeControl_class
+    1073741846: "Double Click",
+    1073741854: "Item Open",
+    1073741855: "Item Close",
+    1073741880: "Edit Cell",
+    -2147483593: "Edit Cell?",
 }
 
 
@@ -255,6 +280,14 @@ def _frame_extra_node_uids(
     return extra
 
 
+def _signed_int(text: str | None) -> int | None:
+    """A stored whole number (``regFlags`` is a signed 32-bit number, so a set
+    top bit reads negative); None when the tag is absent or not a number."""
+    if text is None or not text.strip().lstrip("-").isdigit():
+        return None
+    return int(text)
+
+
 def _extract_event_specs(
     elem: ET.Element, fp_root: ET.Element | None
 ) -> dict[int, list[FrameEvent]]:
@@ -279,7 +312,17 @@ def _extract_event_specs(
         type_text = spec_elem.findtext("type")
         dyn_text = spec_elem.findtext("dynIndex")
         dyn_index = int(dyn_text) if dyn_text and dyn_text.isdigit() else 0
+        reg_flags = _signed_int(spec_elem.findtext("regFlags"))
         event = FrameEvent(
+            source_code=_signed_int(spec_elem.findtext("source")),
+            lock_panel=(
+                None if reg_flags is None else bool(reg_flags & REG_FLAG_LOCK_PANEL)
+            ),
+            reg_flags_other=(
+                0
+                if reg_flags is None
+                else (reg_flags & REG_FLAGS_MASK) & ~REG_FLAG_LOCK_PANEL
+            ),
             dyn_index=dyn_index or None,
             source_ddo_uid=ddo_uid if ddo_uid and ddo_uid != "0" else None,
             type_code=(
@@ -298,17 +341,21 @@ def _resolve_control_caption(
     ddo_uid: str,
 ) -> str | None:
     """The source control's caption, read from the FRONT-PANEL heap's own
-    ``ddo`` element (keyed by ``EventSpec.ddoUID``) — the same
-    ``extract_label``-on-a-``ddo`` lookup ``vi.py``'s ``_parse_ddo`` already
-    uses for front-panel control names. None if the FP heap is unavailable,
-    the uid isn't found, or the ddo carries no label text (clean-room:
-    degrade rather than guess)."""
+    control element (keyed by ``EventSpec.ddoUID``) — the same
+    ``extract_label``-on-a-control lookup ``vi.py``'s ``_parse_ddo`` already
+    uses for front-panel control names. A control that is a type definition
+    instance is recorded as a ``typeDef`` wrapper around the type definition's own
+    control, and the event names that inner control; the instance's label is the
+    wrapper's (``typedef_instance_of``). None if the FP heap is unavailable, the
+    uid isn't found, or the control carries no label text (clean-room: degrade
+    rather than guess)."""
     if fp_root is None:
         return None
-    ddo = fp_root.find(f".//ddo[@uid='{ddo_uid}']")
-    if ddo is None:
+    control = fp_root.find(f".//*[@uid='{ddo_uid}'][@class]")
+    if control is None:
         return None
-    return extract_label(ddo)
+    typedef = typedef_instance_of(fp_root, control)
+    return extract_label(control if typedef is None else typedef)
 
 
 def frame_label(idx: int, parts: list[str]) -> str:

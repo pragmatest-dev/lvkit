@@ -9,8 +9,9 @@ import pytest
 from lvkit.codegen.nodes.ops._numeric import is_float, is_real
 from lvkit.formula.emit import VarSpec, transpile
 from lvkit.graph.lvnet_scalar import lvnet_typed_scalar
-from lvkit.graph.netlist_build import _default_literal
-from lvkit.graph.unwired_default import default_fits
+from lvkit.graph.lvnet_value_write import value_text
+from lvkit.graph.type_default_value import default_structured_value
+from lvkit.graph.typed_default import default_fits
 from lvkit.lv_type_codes import COMPLEX_TYPE_NAMES, REAL_FLOAT_TYPE_NAMES
 from lvkit.models import LVType, LVTypeKind
 from lvkit.render.style import type_family
@@ -98,12 +99,14 @@ def test_a_documented_float_fits_a_unit_float_terminal() -> None:
     assert default_fits(0.5, _prim("UnitFloat64")) is True
 
 
+def _default_text(lv_type: LVType) -> str:
+    return value_text(default_structured_value(lv_type), lv_type)
+
+
 def test_an_unwired_unit_float_tunnel_shows_float_and_complex_zero() -> None:
-    assert _default_literal(_prim("UnitFloat64")) == _default_literal(
-        _prim("NumFloat64")
-    )
-    assert _default_literal(_prim("UnitFloat64")) == "0.0"
-    assert _default_literal(_prim("UnitComplex128")) == "0+0i"
+    assert _default_text(_prim("UnitFloat64")) == _default_text(_prim("NumFloat64"))
+    assert _default_text(_prim("UnitFloat64")) == "0.0"
+    assert _default_text(_prim("UnitComplex128")) == "CDB(x=0.0, y=0.0)"
 
 
 def test_a_unit_float_is_float_and_real_to_the_numeric_ops() -> None:

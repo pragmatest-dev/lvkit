@@ -37,6 +37,7 @@ class _Table:
     class_ids: dict[str, int]
     rows: tuple[_Row, ...]
     display_names: dict[str, str]
+    usual_classes: frozenset[str]
 
 
 @functools.cache
@@ -52,7 +53,15 @@ def _table() -> _Table:
         display_names={
             row["fp_class"]: row["name"] for row in raw["display_names"]
         },
+        usual_classes=frozenset(raw["usual_classes"]),
     )
+
+
+def is_usual_class(class_name: str) -> bool:
+    """Whether ``class_name`` is the class a control of its type usually is (a
+    Digital number, a Boolean, a String, a Path, a Cluster, an Array, an Enum, a
+    Ring, a Picture): terse lvnet leaves it out of a front-panel line."""
+    return class_name in _table().usual_classes
 
 
 def display_name(control_type: str | None) -> str | None:

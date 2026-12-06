@@ -17,6 +17,7 @@ from lvkit.graph.models import (
     GlobalVIRef,
     GraphNode,
     PrimitiveNode,
+    StaticVIReferenceNode,
     VIContext,
     VINode,
     VIProperties,
@@ -230,7 +231,7 @@ def exec_state_reader(target_key: str) -> Recipe:
     the Property Node's error out wired to the VI's ``error out``."""
 
     def build(vi: str) -> tuple[VIContext, list[GraphNode]]:
-        reference = ConstantNode(
+        reference = StaticVIReferenceNode(
             id=f"{vi}:ref",
             vi_path=vi,
             name="Target.vi",
@@ -300,7 +301,7 @@ def test_a_reference_to_a_global_vi_is_its_module_for_ctrl_val(tmp_path: Path) -
     project, key = two_controls_project(tmp_path)
 
     def build(vi: str) -> tuple[VIContext, list[GraphNode]]:
-        reference = ConstantNode(
+        reference = StaticVIReferenceNode(
             id=f"{vi}:ref",
             vi_path=vi,
             name="Data.vi",

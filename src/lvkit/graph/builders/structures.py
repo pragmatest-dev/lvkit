@@ -73,6 +73,7 @@ class LoopBuildHandler(StructureBuildHandler):
         loop_struct = ctx.loop_by_uid.get(node.uid)
         stop_cond: str | None = None
         stop_cond_inverted = False
+        iteration: str | None = None
         parallel = False
         parallel_static_workers: int | None = None
         hidden_border_terminals: frozenset[str] = frozenset()
@@ -83,6 +84,8 @@ class LoopBuildHandler(StructureBuildHandler):
             parser_tunnels = loop_struct.tunnels
             if loop_struct.stop_condition_terminal_uid:
                 stop_cond = ctx.qid(loop_struct.stop_condition_terminal_uid)
+            if loop_struct.iteration_terminal_uid:
+                iteration = ctx.qid(loop_struct.iteration_terminal_uid)
             stop_cond_inverted = loop_struct.stop_condition_inverted
             parallel = loop_struct.parallel
             parallel_static_workers = loop_struct.parallel_static_workers
@@ -98,11 +101,13 @@ class LoopBuildHandler(StructureBuildHandler):
             vi_path=ctx.vi_name,
             name=node_name,
             label=node.label,
+            label_visible=node.label_visible,
             caption=node.caption,
             node_type=node.node_type,
             terminals=structure_terminals,
             loop_type=node.node_type,
             stop_condition_terminal=stop_cond,
+            iteration_terminal=iteration,
             stop_condition_inverted=stop_cond_inverted,
             parallel=parallel,
             parallel_static_workers=parallel_static_workers,
@@ -166,6 +171,7 @@ class CaseBuildHandler(StructureBuildHandler):
             vi_path=ctx.vi_name,
             name=node_name,
             label=node.label,
+            label_visible=node.label_visible,
             caption=node.caption,
             node_type=node.node_type,
             terminals=structure_terminals,
@@ -234,6 +240,7 @@ class EventBuildHandler(StructureBuildHandler):
             vi_path=ctx.vi_name,
             name=node_name,
             label=node.label,
+            label_visible=node.label_visible,
             caption=node.caption,
             node_type=node.node_type,
             terminals=structure_terminals,
@@ -293,6 +300,7 @@ def _join_sequence_locals(
                     f"{early}; a read must come in a later frame"
                 )
         link = SequenceLocalLink(
+            frame_terminals=[ctx.qid(uid) for uid in local.frame_terminal_uids],
             write_terminal=(
                 ctx.term_lookup[writes[0][1]].terminal_id
                 if len(writes) == 1 and not off_boundary
@@ -340,6 +348,7 @@ class SequenceBuildHandler(StructureBuildHandler):
             vi_path=ctx.vi_name,
             name=node_name,
             label=node.label,
+            label_visible=node.label_visible,
             caption=node.caption,
             node_type=node.node_type,
             terminals=structure_terminals,
@@ -403,6 +412,7 @@ class InPlaceBuildHandler(StructureBuildHandler):
             vi_path=ctx.vi_name,
             name=node_name,
             label=node.label,
+            label_visible=node.label_visible,
             caption=node.caption,
             node_type=node.node_type,
             terminals=structure_terminals,
@@ -425,6 +435,7 @@ class DisableBuildHandler(StructureBuildHandler):
         disable_struct = ctx.disable_by_uid.get(node.uid)
         disable_frames: list[CaseFrame] = []
         active_frame: int | None = None
+        default_frame: int | None = None
         displayed_frame: int | None = None
         kind = DisableStructureKind.DIAGRAM
 
@@ -433,6 +444,7 @@ class DisableBuildHandler(StructureBuildHandler):
             parser_tunnels = disable_struct.tunnels
             disable_frames = list(disable_struct.frames)
             active_frame = disable_struct.active_frame
+            default_frame = disable_struct.default_frame
             displayed_frame = disable_struct.displayed_frame
             kind = disable_struct.kind
 
@@ -447,11 +459,13 @@ class DisableBuildHandler(StructureBuildHandler):
             vi_path=ctx.vi_name,
             name=node_name,
             label=node.label,
+            label_visible=node.label_visible,
             caption=node.caption,
             node_type=node.node_type,
             terminals=structure_terminals,
             frames=disable_frames,
             active_frame=active_frame,
+            default_frame=default_frame,
             displayed_frame=displayed_frame,
             kind=kind,
             bg_color=_first_frame_bg_color(disable_frames),

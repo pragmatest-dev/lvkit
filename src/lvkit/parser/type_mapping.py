@@ -12,6 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from ..lv_type_codes import is_unit_number_name
 from ..models import (
     ClusterField,
     EnumValue,
@@ -19,21 +20,24 @@ from ..models import (
     LVType,
     LVTypeKind,
     PaneSlot,
-    ServerClass,
 )
+from ..refnum_kinds import names_stored_class
+from ..refnum_tag import TAG_TYPE_NAME, tag_code_from_stored
+from ..vi_server_classes import class_number, class_of
 from .constants import CORRUPT_STUB_FORMAT
-from .flags import CONPANE_FLAG_DYNAMIC_DISPATCH, CONPANE_FLAG_OUTPUT
+from .fixed_point import FIXED_POINT_TYPE_NAME, fixed_point_type
+from .flags import (
+    CONPANE_FLAG_DYNAMIC_DISPATCH,
+    CONPANE_FLAG_OUTPUT,
+    get_wiring_rule,
+    pattern_id_of,
+)
 from .heap_types import HeapTypes, decode_heap_types, heap_sidecar_path
-from .naming import build_qualified_name, build_relative_path
+from .naming import build_qualified_name
+from .pane_thrall import thrall_sources
+from .td_pool import dimension_size
 from .utils import clean_labview_string
 from .xml_trees import parsed_xml
-
-# The VI Server class a generic reference's ``CtlFlags`` names
-# (docs/_internal/design/labview-binary-format.md).
-_SERVER_CLASSES = {
-    "0x0001": ServerClass.APPLICATION,
-    "0x0002": ServerClass.VI,
-}
 
 
 class TypeMap(dict[int, LVType]):
@@ -42,7 +46,8 @@ class TypeMap(dict[int, LVType]):
     VI that has a VCTP). ``labels`` maps a TypeID to the label its type
     descriptor carries (``path in``, ``error out``), for the TypeIDs that have
     one. ``flat_ids`` maps a TypeID to its FlatTypeID (the position of its type
-    descriptor in the VCTP)."""
+    descriptor in the VCTP). ``containers`` maps the TypeID of a VoidBlock (a
+    descriptor that holds one child) to the type of its child."""
 
     pool_failure: str | None = None
 
@@ -50,6 +55,7 @@ class TypeMap(dict[int, LVType]):
         super().__init__(*args, **kwargs)
         self.labels: dict[int, str] = {}
         self.flat_ids: dict[int, int] = {}
+        self.containers: dict[int, LVType] = {}
 
 
 def parse_type_map_rich(xml_path: Path | str) -> TypeMap:
@@ -130,8 +136,6 @@ def parse_type_map_rich(xml_path: Path | str) -> TypeMap:
                 # The FlatTypeID is the position in the section
                 flat_to_typedef[i] = (underlying_type, typedef_names)
 
-        vicc_paths = _typedef_ctl_paths(root)
-
         # Now update type_map: heap -> consolidated -> flat -> full type info
         for heap_id, cons_id in heap_to_consolidated.items():
             flat_id = consolidated_to_flat.get(cons_id)
@@ -139,6 +143,9 @@ def parse_type_map_rich(xml_path: Path | str) -> TypeMap:
                 continue
 
             type_map.flat_ids[heap_id] = flat_id
+            child = _container_child(flat_descs.get(flat_id), vctp_types)
+            if child is not None:
+                type_map.containers[heap_id] = child
             label = _field_label(flat_descs.get(flat_id), "")
             if label:
                 type_map.labels[heap_id] = label
@@ -152,12 +159,12 @@ def parse_type_map_rich(xml_path: Path | str) -> TypeMap:
             if flat_id in vctp_types:
                 lv_type = vctp_types[flat_id]
                 if typedef_names:
-                    _apply_typedef_identity(lv_type, typedef_names, vicc_paths)
+                    _apply_typedef_identity(lv_type, typedef_names)
                 if label:
                     lv_type = dataclasses.replace(lv_type, descriptor_label=label)
                 type_map[heap_id] = lv_type
             elif typedef_names and heap_id in type_map:
-                _apply_typedef_identity(type_map[heap_id], typedef_names, vicc_paths)
+                _apply_typedef_identity(type_map[heap_id], typedef_names)
 
     except ET.ParseError:
         pass  # Fall back to comment-based parsing only
@@ -173,28 +180,16 @@ def parse_type_map_rich(xml_path: Path | str) -> TypeMap:
     return type_map
 
 
-def _typedef_ctl_paths(root: ET.Element) -> dict[str, list[str]]:
-    """Map each ``.ctl`` filename to its path tokens, from the VI's VICC link
-    records (matched by filename, not type id; ``<vilib>``-style markers dropped).
-    """
-    vicc_paths: dict[str, list[str]] = {}
-    for vicc in root.findall(".//LIvi//VICC"):
-        path_ref = vicc.find("LinkSavePathRef")
-        if path_ref is None:
-            continue
-
-        path_parts = [s.text for s in path_ref.findall("String") if s.text]
-        if not path_parts:
-            continue
-
-        filename = path_parts[-1]
-        if not filename.endswith(".ctl"):
-            continue
-
-        clean_parts = [p for p in path_parts if not p.startswith("<")]
-        if clean_parts:
-            vicc_paths[filename] = clean_parts
-    return vicc_paths
+def _container_child(
+    desc: ET.Element | None, vctp_types: dict[int, LVType]
+) -> LVType | None:
+    """The type a VoidBlock descriptor holds (its one child descriptor), ``None``
+    for any other descriptor."""
+    if desc is None or desc.get("Type") != "VoidBlock":
+        return None
+    child = desc.find("TypeDesc")
+    flat_id = child.get("TypeID") if child is not None else None
+    return vctp_types.get(int(flat_id)) if flat_id and flat_id.isdigit() else None
 
 
 def _typedef_names(type_desc: ET.Element) -> list[str]:
@@ -217,38 +212,22 @@ def typedef_qualified_name(type_desc: ET.Element) -> str | None:
     return build_qualified_name(names[:-1], names[-1]) if names else None
 
 
-def _apply_typedef_identity(
-    lv_type: LVType,
-    typedef_names: list[str],
-    vicc_paths: dict[str, list[str]],
-) -> None:
+def _apply_typedef_identity(lv_type: LVType, typedef_names: list[str]) -> None:
     """Stamp a typedef's qualified name -- the names the type records, its
-    owners then its ``.ctl`` file -- (and relative path, when its link record
-    gives one) onto ``lv_type``."""
+    owners then its ``.ctl`` file -- onto ``lv_type``."""
     ctl_filename = typedef_names[-1]
     lv_type.typedef_file = ctl_filename
     lv_type.typedef_name = build_qualified_name(typedef_names[:-1], ctl_filename)
-    if ctl_filename in vicc_paths:
-        lv_type.typedef_path = build_relative_path(vicc_paths[ctl_filename])
 
 
 def _parse_pre_lv9_heap_types(xml_path: Path | str) -> HeapTypes:
     """The heap ``TypeID`` map of a pre-LV9 VI, decoded from its ``DTHP`` sidecar
-    (see ``heap_types``); empty when the VI has none. A typedef whose ``.ctl`` has
-    a link record gains the same path an LV9+ typedef gets; its qualified name is
-    the one its type records (``td_pool``)."""
+    (see ``heap_types``); empty when the VI has none. A typedef's qualified name
+    is the one its type records (``td_pool``)."""
     sidecar = heap_sidecar_path(xml_path)
     if not sidecar.exists():
         return HeapTypes()
-    heap = decode_heap_types(sidecar.read_bytes())
-    try:
-        vicc_paths = _typedef_ctl_paths(parsed_xml(xml_path))
-    except ET.ParseError:
-        return heap
-    for lv_type in heap.types.values():
-        if lv_type.typedef_file is not None and lv_type.typedef_file in vicc_paths:
-            lv_type.typedef_path = build_relative_path(vicc_paths[lv_type.typedef_file])
-    return heap
+    return decode_heap_types(sidecar.read_bytes())
 
 
 def flat_type_descs(root: ET.Element) -> dict[int, ET.Element]:
@@ -386,7 +365,8 @@ def parse_vctp_types(xml_path: Path | str) -> dict[int, LVType]:
             # otherwise the element type is dropped and it renders/typechecks as
             # unknown instead of an array.
             element_type = None
-            dims = len(td.findall("Dimension"))
+            dimension_elements = td.findall("Dimension")
+            dims = len(dimension_elements)
             for nested in td.findall("TypeDesc"):
                 nested_type_id = nested.get("TypeID")
                 if nested_type_id:
@@ -397,7 +377,18 @@ def parse_vctp_types(xml_path: Path | str) -> dict[int, LVType]:
                 kind=LVTypeKind.ARRAY,
                 underlying_type=type_name,
                 element_type=element_type,
-                dimensions=dims if dims > 0 else 1,
+                dimensions=dims or None,
+                dimension_sizes=(
+                    tuple(
+                        dimension_size(
+                            int(dim.get("Flags", "0"), 16),
+                            int(dim.get("FixedSize", "0"), 16),
+                        )
+                        for dim in dimension_elements
+                    )
+                    if dims
+                    else None
+                ),
             )
 
         elif type_name == "TypeDef":
@@ -482,20 +473,42 @@ def parse_vctp_types(xml_path: Path | str) -> dict[int, LVType]:
                                 _field_label(flat_types.get(int(tid)), "") or None
                             )
 
+            # Only a kind whose lvnet row writes the stored class and library
+            # keeps them; for any other kind the stored Ident is the kind's own
+            # constant (an IMAQ session's is always ``IMAQ``).
+            ref_ident = ref_type_name = None
+            if names_stored_class(ref_type):
+                ref_ident = td.get("Ident") or None
+                ref_type_name = td.get("TypeName") or None
             lv_type = LVType(
                 kind=LVTypeKind.PRIMITIVE,
                 underlying_type="Refnum",
                 ref_type=ref_type,
                 server_class=(
-                    _SERVER_CLASSES.get(td.get("CtlFlags", ""))
-                    if ref_type == "LVObjCtl"
+                    class_of(td.get("CtlFlags")) if ref_type == "LVObjCtl" else None
+                ),
+                class_id=(
+                    class_number(td.get("CtlFlags"))
+                    if ref_type == "LVObjCtl" and class_of(td.get("CtlFlags")) is None
                     else None
                 ),
                 classname=classname,
                 class_file=class_file,
                 element_type=element_type,
                 user_event_name=user_event_name,
+                ref_ident=ref_ident,
+                ref_type_name=ref_type_name,
                 event_rows=event_rows,
+            )
+
+        elif type_name == TAG_TYPE_NAME:
+            # An I/O name type: the stored kind of name, and for a user-defined
+            # one the name the tag carries.
+            lv_type = LVType(
+                kind=LVTypeKind.PRIMITIVE,
+                underlying_type=type_name,
+                tag_code=tag_code_from_stored(td.get("TagType")),
+                tag_ident=(td.findtext("Ident") or "").strip() or None,
             )
 
         elif type_name in _COLLECTION_TYPE_NAMES:
@@ -529,12 +542,20 @@ def parse_vctp_types(xml_path: Path | str) -> dict[int, LVType]:
                         slot_type,
                         label or None,
                         bool(flags & CONPANE_FLAG_DYNAMIC_DISPATCH),
+                        thrall_sources(child),
+                        int(get_wiring_rule(flags)),
                     )
                 )
+            stored_pattern = td.get("Pattern")
             lv_type = LVType(
                 kind=LVTypeKind.PRIMITIVE,
                 underlying_type="Function",
                 pane=tuple(slots),
+                pane_pattern=(
+                    None
+                    if stored_pattern is None
+                    else pattern_id_of(int(stored_pattern, 16))
+                ),
             )
 
         elif type_name == "MeasureData":
@@ -547,11 +568,20 @@ def parse_vctp_types(xml_path: Path | str) -> dict[int, LVType]:
                 measure_flavor=td.get("Flavor"),
             )
 
+        elif type_name == FIXED_POINT_TYPE_NAME and _has_fixed_point_attributes(td):
+            lv_type = fixed_point_type(
+                encoding=int(td.get("DataEncoding", "")),
+                word_bits=int(td.get("Field1E", "")),
+                integer_bits_stored=int(td.get("Field20", "")),
+                minimum_sign=_whole_number(td.find("Range"), "Prop1"),
+            )
+
         else:
             # Primitive type
             lv_type = LVType(
                 kind=_get_kind(type_name),
                 underlying_type=type_name,
+                unit=_physical_unit(td) if is_unit_number_name(type_name) else None,
             )
 
         if td.get("Format") == CORRUPT_STUB_FORMAT:
@@ -585,6 +615,29 @@ def parse_vctp_types(xml_path: Path | str) -> dict[int, LVType]:
         resolve_type(fid)
 
     return resolved
+
+
+def _physical_unit(td: ET.Element) -> tuple[tuple[int, int], ...]:
+    """The (base unit id, power) pairs of a number with units, in stored order."""
+    return tuple(
+        (int(unit.get("Val1", "0")), int(unit.get("Val2", "0")))
+        for unit in td.findall("PhysUnit")
+    )
+
+
+def _whole_number(element: ET.Element | None, attribute: str) -> int | None:
+    """The whole number ``element`` has as ``attribute``, else None."""
+    text = element.get(attribute, "") if element is not None else ""
+    return int(text) if text.lstrip("-").isdecimal() else None
+
+
+def _has_fixed_point_attributes(td: ET.Element) -> bool:
+    """Whether a fixed-point descriptor states its encoding, word length and
+    integer word length."""
+    return all(
+        _whole_number(td, name) is not None
+        for name in ("DataEncoding", "Field1E", "Field20")
+    )
 
 
 def _get_kind(type_name: str) -> LVTypeKind:

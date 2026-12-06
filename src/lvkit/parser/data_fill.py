@@ -50,10 +50,9 @@ _EXTENDED_BIAS = 16383
 _EXTENDED_MAX_EXPONENT = 16383
 _EXTENDED_MIN_EXPONENT = -16382
 
-# The first LabVIEW version whose VIs keep their types in one shared pool (VCTP).
-# An older VI keeps them inline, and a front-panel control's ``tdOffset`` there
-# names its range or options cluster, not its value.
-_POOLED_TYPES_SINCE = (8, 6)
+# The first LabVIEW version whose front panel leaves out a control's default when it
+# is the type's.
+_UNSAVED_DEFAULT_SINCE = (8, 6)
 
 _SCALAR_FORMATS: dict[str, str] = {
     "I8": ">b",
@@ -104,16 +103,21 @@ class DefaultDataSpace:
 
     ``index_shift`` is None for a VI whose ``TM80`` section is not decoded (or
     absent); no object of such a VI can be looked up.
-    ``unsaved_is_type_default`` is False for a VI saved before LabVIEW 8.6 and for
-    a VI with no data space (its version is not known): a front-panel control
-    with neither a ``tdOffset`` nor a ``DefaultData`` is then not known to hold
-    its type's default.
     """
 
     index_shift: int | None = None
-    unsaved_is_type_default: bool = True
     fills: dict[int, ET.Element] = field(default_factory=dict)
     default_value_types: frozenset[int] = frozenset()
+    # True for a VI saved by LabVIEW 8.6 or later (or one whose data space records no
+    # version): a front-panel control with neither
+    # a ``DefaultData`` nor a ``tdOffset`` holds its type's default (a VI from
+    # LabVIEW 10.0 on stores a ``DefaultData`` only for a default that differs:
+    # 0 of 522 stored defaults in 300 VIs hold the type's; where a 9.0 VI has both a
+    # ``DefaultData`` and a ``DataFill``, the controls without a ``DefaultData``
+    # hold the type's default in 410 of 410). False for an older VI and for a VI
+    # with no data space at all (its version is not known): such a control is not
+    # known to hold it.
+    unsaved_is_type_default: bool = False
     encoding: str = "cp1252"
 
     def type_id_of(self, td_offset: str | None) -> int | None:
@@ -127,23 +131,29 @@ class DefaultDataSpace:
         except ValueError:
             return None
 
-    def fill_value(self, td_offset: str | None) -> ObjectValue:
-        """The value of the ``DataFill`` the object's ``tdOffset`` names: its
-        bytes, or None with the reason when there is no ``DataFill`` or it holds
-        a tag that is not read. No value and no reason when the object names no
-        type."""
-        type_id = self.type_id_of(td_offset)
-        if type_id is None:
-            return ObjectValue(None, None)
-        fill = self.fills.get(type_id)
-        if fill is None:
-            return ObjectValue(
-                None, f"no value in its default data for data-space type {type_id}"
-            )
-        flat = flatten_data_fill(fill, self.encoding)
-        if flat.data is None:
-            return ObjectValue(None, f"the default-data tag {flat.unsupported_tag}")
-        return ObjectValue(flat.data.hex(), None)
+    def ring_item_values(self, ring_td_offset: str | None) -> list[int]:
+        """A ring's item values, from the slot its ``ringTdOffset`` (hex text)
+        names: a Cluster of two arrays, the first one U32 per item (always 0 in
+        the saved data, so it carries no value) and the second the item values,
+        empty for a ring numbered 0, 1, 2, ... ``[]`` when the ring names no
+        slot, the slot holds no such Cluster, or a value is not an integer."""
+        type_id = self.type_id_of(ring_td_offset)
+        fill = self.fills.get(type_id) if type_id is not None else None
+        cluster = fill.find("Cluster") if fill is not None else None
+        arrays = cluster.findall("Array") if cluster is not None else []
+        if len(arrays) != 2:
+            return []
+        values: list[int] = []
+        for element in arrays[1]:
+            if element.tag == "dim":
+                continue
+            if _SCALAR_FORMATS.get(element.tag, "f")[-1] not in "bhiqBHIQ":
+                return []
+            try:
+                values.append(int((element.text or "").strip()))
+            except ValueError:
+                return []
+        return values
 
     def constant_value(
         self,
@@ -155,12 +165,49 @@ class DefaultDataSpace:
         type_id = self.type_id_of(td_offset)
         if type_id is None:
             return ObjectValue(None, None)
-        if type_id in self.fills or type_id not in self.default_value_types:
-            return self.fill_value(td_offset)
-        default = type_default_bytes(lv_type)
-        if default is None:
-            return ObjectValue(None, f"the default of a {_type_label(lv_type)}")
-        return ObjectValue(default.hex(), None)
+        return self._value_at(type_id, lv_type)
+
+    def control_value(
+        self,
+        td_offset: str | None,
+        lv_type: LVType | None,
+    ) -> ObjectValue:
+        """The default of a front-panel control that carries no ``DefaultData``:
+        the value its ``tdOffset`` names, read as a constant's is; with no
+        ``tdOffset``, in a VI that holds an unsaved default as its type's
+        (``unsaved_is_type_default``), the empty value of ``lv_type``. A type that
+        holds a refnum or a class instance has no value to default to (a
+        reference is never saved). No value and no reason otherwise."""
+        if td_offset is not None:
+            return self.constant_value(td_offset, lv_type)
+        if not self.unsaved_is_type_default or contains_reference(lv_type):
+            return ObjectValue(None, None)
+        return _empty_value(lv_type)
+
+    def _value_at(self, type_id: int, lv_type: LVType | None) -> ObjectValue:
+        """The value stored at data-space ``type_id``: its ``DataFill``; with none, the
+        default of ``lv_type`` when the type is marked as holding its default;
+        else the reason it has no value."""
+        fill = self.fills.get(type_id)
+        if fill is None and type_id not in self.default_value_types:
+            return ObjectValue(
+                None, f"no value in its default data for data-space type {type_id}"
+            )
+        if fill is not None:
+            flat = flatten_data_fill(fill, self.encoding)
+            if flat.data is None:
+                return ObjectValue(None, f"the default-data tag {flat.unsupported_tag}")
+            return ObjectValue(flat.data.hex(), None)
+        return _empty_value(lv_type)
+
+
+def _empty_value(lv_type: LVType | None) -> ObjectValue:
+    """The empty value of ``lv_type`` as an object's value, or the reason it has
+    none (a class value, a tag refnum)."""
+    default = type_default_bytes(lv_type)
+    if default is None:
+        return ObjectValue(None, f"the default of a {_type_label(lv_type)}")
+    return ObjectValue(default.hex(), None)
 
 
 def iter_data_fills(root: ET.Element) -> list[tuple[int, ET.Element]]:
@@ -193,28 +240,35 @@ def read_index_shift(root: ET.Element) -> int | None:
         return None
 
 
-def _types_pooled(root: ET.Element) -> bool:
+def _unsaved_default_is_type_default(root: ET.Element) -> bool:
     """Whether the VI was saved by LabVIEW 8.6 or later (its ``vers`` version);
     True when the VI records none."""
     saved = saved_version(root)
-    return saved is None or saved >= _POOLED_TYPES_SINCE
+    return saved is None or saved >= _UNSAVED_DEFAULT_SINCE
+
+
+def _default_tmis(root: ET.Element) -> frozenset[int]:
+    """Every type of every ``TM80`` section that holds its default (no ``DataFill``)."""
+    tmis: set[int] = set()
+    for section in root.findall("TM80/Section"):
+        try:
+            shift = int(section.get("IndexShift", ""))
+        except ValueError:
+            continue
+        for position, client in enumerate(section.findall("Client")):
+            if client.get(_DEFAULT_VALUE_FLAG) == "1":
+                tmis.add(position + shift)
+    return frozenset(tmis)
 
 
 def read_default_data_space(root: ET.Element) -> DefaultDataSpace:
     """The default data space of the dataspace XML ``root``."""
     shift = read_index_shift(root)
-    default_types: set[int] = set()
-    if shift is not None:
-        section = root.find("TM80/Section")
-        clients = section.findall("Client") if section is not None else []
-        for position, client in enumerate(clients):
-            if client.get(_DEFAULT_VALUE_FLAG) == "1":
-                default_types.add(position + shift)
     return DefaultDataSpace(
         index_shift=shift,
-        unsaved_is_type_default=_types_pooled(root),
         fills={type_id: fill for type_id, fill in iter_data_fills(root)},
-        default_value_types=frozenset(default_types),
+        default_value_types=_default_tmis(root),
+        unsaved_is_type_default=_unsaved_default_is_type_default(root),
         encoding=xml_text_encoding(root),
     )
 
@@ -254,7 +308,7 @@ def _flatten(el: ET.Element, encoding: str) -> bytes:
     if tag == "Boolean":
         return b"\x01" if text not in ("", "0") else b"\x00"
     if tag == "String":
-        raw = _string_bytes(el.text or "", encoding)
+        raw = string_bytes(el.text or "", encoding)
         return struct.pack(">I", len(raw)) + raw
     if tag == "EB":
         return _pack_enum(el, ">B")
@@ -337,14 +391,14 @@ def _path_bytes(el: ET.Element, encoding: str) -> bytes:
         path_type = int(el.get("TpVal", ""))
         body = struct.pack(">HH", path_type, len(el.findall("String")))
         for component in el.findall("String"):
-            raw = _string_bytes(component.text or "", encoding)
+            raw = string_bytes(component.text or "", encoding)
             body += struct.pack(">B", len(raw)) + raw
     except (ValueError, struct.error):
         raise _UnsupportedTag("Path") from None
     return b"PTH0" + struct.pack(">I", len(body)) + body
 
 
-def _string_bytes(text: str, encoding: str) -> bytes:
+def string_bytes(text: str, encoding: str) -> bytes:
     """A DataFill string as bytes: a character reference is the byte it names,
     any other character is encoded with the VI's text encoding."""
     out = bytearray()
@@ -359,38 +413,6 @@ def _string_bytes(text: str, encoding: str) -> bytes:
     except (UnicodeEncodeError, ValueError):
         raise _UnsupportedTag("String") from None
     return bytes(out)
-
-
-def unsaved_control_default(
-    space: DefaultDataSpace | None,
-    td_offset: str | None,
-    lv_type: LVType | None,
-) -> bytes | None:
-    """The bytes of a front-panel control's default when its heap object holds no
-    ``DefaultData``, or None when they are not known.
-
-    A VI saved by LabVIEW 10.0 or later writes ``DefaultData`` only for a control
-    whose default is not its type's (0 of 157 stored defaults in the 10.0+ sample
-    equal it; where a 9.0 VI has both a ``DefaultData`` and a ``DataFill`` the
-    controls without a ``DefaultData`` hold the type's default in 410 of 410, the
-    empty path included). So a control with no ``tdOffset`` and no ``DefaultData``
-    holds the default of its type; a type that holds a refnum or a class anywhere
-    has no value to default to. One with a ``tdOffset`` reads its default data
-    (``DefaultDataSpace.fill_value``), in every version: an 8.2 / 8.5 control's
-    ``DataFill`` there holds its value as an 8.6+ one does (784 of 784 checked
-    controls; 36 of 36 against a later save of the same VI). A control whose
-    default data has no entry is not read (67 of 477 in the 9.0 sample), nor one
-    of a VI saved before 8.6 with no ``tdOffset`` (none in the 875 controls of the
-    8.x sample)."""
-    if td_offset is None:
-        if space is not None and not space.unsaved_is_type_default:
-            return None
-        # A reference has no value to default to: it is never saved.
-        return None if contains_reference(lv_type) else type_default_bytes(lv_type)
-    if space is None:
-        return None
-    stored = space.fill_value(td_offset)
-    return None if stored.value_hex is None else bytes.fromhex(stored.value_hex)
 
 
 def holds_type_default(data: bytes | None, lv_type: LVType | None) -> bool:
@@ -427,6 +449,11 @@ def type_default_bytes(lv_type: LVType | None) -> bytes | None:
         # Refnum: handle 0. Of the refnum constants (no class, no tag) the
         # corpus pairs with a TMFBit11 type, 24 of 24 hold handle 0.
         return b"\x00\x00\x00\x00"
+    if lv_type.is_timestamp:
+        # The default timestamp is 1904-01-01 00:00:00 UTC: an i64 whole-second
+        # count and a u64 fraction of a second, both 0 (NI, "How LabVIEW Stores
+        # Data in Memory").
+        return b"\x00" * 16
     if name == "Path":
         # An empty path: PTH0, a 4-byte body of path type 0 and 0 components.
         # Of the Path constants with a TMFBit11 type, 34 of 34 hold exactly these

@@ -10,9 +10,9 @@ from __future__ import annotations
 from pathlib import Path
 
 from lvkit.graph.models import (
-    ConstantNode,
     GraphNode,
     PrimitiveNode,
+    StaticVIReferenceNode,
     VIContext,
     VIProperties,
     WindowProps,
@@ -87,7 +87,7 @@ def other_title(target_key: str, rows: str) -> Recipe:
     (a Static VI Reference), written from its input ``t`` and read to ``out``."""
 
     def build(vi: str) -> tuple[VIContext, list[GraphNode]]:
-        reference = ConstantNode(
+        reference = StaticVIReferenceNode(
             id=f"{vi}:ref",
             vi_path=vi,
             name="Target.vi",

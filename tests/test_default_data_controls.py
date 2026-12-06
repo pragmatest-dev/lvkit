@@ -76,12 +76,13 @@ def test_a_control_with_no_default_takes_it_from_the_default_data(
     assert from_fill.terse == from_default_data.terse
     assert from_fill.lvnet == from_default_data.lvnet
     assert {**from_fill.json, "vi": ""} == {**from_default_data.json, "vi": ""}
-    # JSON: a default equal to the type's is null, with the field true
-    terminal = from_fill.json["connector_pane"]["terminals"][0]
-    assert (terminal["default"], terminal["default_is_type_default"]) == (None, True)
+    # JSON holds the type's default as a typed value
+    assert from_fill.json["connector_pane"]["terminals"][0]["default"] == "[]"
     # a default equal to the type's is not written
-    assert "    in   indices : [I32] @0" in from_fill.lvnet.splitlines()
-    assert "    in   indices : [I32] @0" in from_fill.terse.splitlines()
+    assert (
+        "    in 'indices'#30@0 : Array{I32} ? with (class=Array, terminal=#5030)"
+    ) in from_fill.lvnet.splitlines()
+    assert "    in 'indices'@0 : Array{I32} ?" in from_fill.terse.splitlines()
 
 
 def test_a_control_whose_slot_holds_its_default_keeps_no_default(
@@ -91,7 +92,7 @@ def test_a_control_whose_slot_holds_its_default_keeps_no_default(
         tmp_path / "none", "<tdOffset>0</tdOffset>", [("array default", None)]
     )
     assert "  indices: [I32] = " not in views.describe
-    assert views.json["connector_pane"]["terminals"][0]["default"] is None
+    assert views.json["connector_pane"]["terminals"][0]["default"] == "[]"
     assert "default" not in views.terse
 
 
@@ -106,11 +107,7 @@ def test_a_control_of_a_vi_saved_before_8_6_reads_its_default_data(
     saved_8_6 = _control_vi(tmp_path / "v86", offset, slots, version=(8, 6))
     saved_9_0 = _control_vi(tmp_path / "v90", offset, slots, version=(9, 0))
     for views in (saved_8_5, saved_8_6):
-        terminal = views.json["connector_pane"]["terminals"][0]
-        assert (terminal["default"], terminal["default_is_type_default"]) == (
-            None,
-            True,
-        )
+        assert views.json["connector_pane"]["terminals"][0]["default"] == "[]"
     # describe writes no default equal to the type's
     assert "  indices: [I32]" in saved_8_5.describe.splitlines()
     assert saved_8_5.describe == saved_8_6.describe == saved_9_0.describe
@@ -132,9 +129,10 @@ def test_an_indicator_with_no_heap_default_holds_its_types_default(
     assert bare.describe == saved.describe
     assert bare.lvnet == saved.lvnet
     assert {**bare.json, "vi": ""} == {**saved.json, "vi": ""}
-    terminal = bare.json["connector_pane"]["terminals"][0]
-    assert (terminal["default"], terminal["default_is_type_default"]) == (None, True)
-    assert "    in   indices : [I32] @0" in bare.lvnet.splitlines()
+    assert bare.json["connector_pane"]["terminals"][0]["default"] == "[]"
+    assert (
+        "    in 'indices'#30@0 : Array{I32} ? with (class=Array, terminal=#5030)"
+    ) in bare.lvnet.splitlines()
 
 
 def _flag_vi(
@@ -171,11 +169,10 @@ def test_a_boolean_with_no_saved_default_reads_false_in_every_view(
 ) -> None:
     bare = _flag_vi(tmp_path / "bare", "", (10, 0))
     assert "  flag: TF" in bare.describe.splitlines()
-    terminal = bare.json["connector_pane"]["terminals"][0]
-    assert (terminal["default"], terminal["default_is_type_default"]) == (None, True)
+    assert bare.json["connector_pane"]["terminals"][0]["default"] is False
     # lvnet writes no default equal to the data type's default
-    assert "    in   flag : TF @0" in bare.lvnet.splitlines()
-    assert "    in   flag : TF @0" in bare.terse.splitlines()
+    assert "default" not in bare.lvnet
+    assert "default" not in bare.terse
     saved_false = _flag_vi(
         tmp_path / "false", f'<DefaultData>"{_data(bytes(1))}"</DefaultData>', (10, 0)
     )
@@ -212,11 +209,7 @@ def test_a_boolean_of_a_vi_saved_before_8_6_reads_its_wrapped_value(
         (8, 2),
         [("bool", "<SpecialDSTMCluster><Boolean>1</Boolean></SpecialDSTMCluster>")],
     )
-    terminal = old.json["connector_pane"]["terminals"][0]
-    assert (terminal["default"], terminal["default_is_type_default"]) == (
-        True,
-        False,
-    )
+    assert old.json["connector_pane"]["terminals"][0]["default"] is True
     assert "  flag: TF = True" in old.describe.splitlines()
 
 
@@ -226,11 +219,7 @@ def test_a_control_of_a_vi_saved_before_8_6_with_no_td_offset_stays_unknown(
     """With neither a ``tdOffset`` nor a ``DefaultData`` an 8.x control's default
     is not known (no 8.x example holds its type's then)."""
     old = _flag_vi(tmp_path / "old", "", (8, 5))
-    terminal = old.json["connector_pane"]["terminals"][0]
-    assert (terminal["default"], terminal["default_is_type_default"]) == (
-        None,
-        False,
-    )
+    assert old.json["connector_pane"]["terminals"][0]["default"] is None
     assert "  flag: TF = " not in old.describe
 
 
@@ -262,15 +251,14 @@ def test_a_cluster_of_refnums_with_no_saved_default_has_none_in_every_view(
     tmp_path: Path,
 ) -> None:
     """A reference is never saved, so a cluster holding two has no literal value:
-    describe and lvnet write no default and JSON is null with the field false."""
+    describe and lvnet write no default and JSON holds the cluster of Not a Refnum."""
     views = _typed_vi(tmp_path / "refs", REFNUM_CLUSTER, "stdClust", (10, 0))
     assert not any(
         " = " in line for line in views.describe.splitlines() if "value" in line
     )
     assert "default" not in views.lvnet
     assert "default" not in views.terse
-    terminal = views.json["connector_pane"]["terminals"][0]
-    assert (terminal["default"], terminal["default_is_type_default"]) == (None, False)
+    assert views.json["connector_pane"]["terminals"][0]["default"] == "Cluster()"
 
 
 def test_an_enum_at_its_first_item_with_no_saved_default_holds_the_type_default(
@@ -280,15 +268,14 @@ def test_an_enum_at_its_first_item_with_no_saved_default_holds_the_type_default(
     assert "default" not in views.lvnet
     assert "default" not in views.terse
     assert "  value: enum{first, second}" in views.describe.splitlines()
-    terminal = views.json["connector_pane"]["terminals"][0]
-    assert (terminal["default"], terminal["default_is_type_default"]) == (None, True)
+    assert views.json["connector_pane"]["terminals"][0]["default"] == 0
 
 
 def test_a_vi_with_no_data_space_does_not_claim_the_type_default(
     tmp_path: Path,
 ) -> None:
     """With no main XML the VI's version is not known, so a control with no saved
-    default holds an unknown default: JSON is null with the field false."""
+    default holds an unknown default: JSON is null."""
     tmp_path.mkdir(exist_ok=True)
     fp = _front_panel(
         _indicator(30, "flag", BOOL, "stdBool", "", indicator=False), {0: 30}
@@ -312,7 +299,7 @@ def test_a_vi_with_no_data_space_does_not_claim_the_type_default(
     graph.load_vi(tmp_path / "T_BDHb.xml")
     module = build_netlist_from_graph(graph, graph.list_vis()[0])
     terminal = netlist_to_dict(module, verbose=True)["connector_pane"]["terminals"][0]
-    assert (terminal["default"], terminal["default_is_type_default"]) == (None, False)
+    assert terminal["default"] is None
 
 
 def test_the_diff_writes_an_unreadable_default_as_a_question_mark(
@@ -386,5 +373,5 @@ def test_a_pane_default_reads_as_its_value_in_describe(
     views = _load(tmp_path / "v", xml, None, fp, (10, 0))
     assert line in views.describe.splitlines()
     terminal = views.json["connector_pane"]["terminals"][0]
-    assert (terminal["default"], terminal["default_is_type_default"]) == (value, False)
+    assert terminal["default"] == value
     assert lvnet in views.lvnet

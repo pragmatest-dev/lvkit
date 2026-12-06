@@ -248,7 +248,7 @@ async def read_vi(
 
     ``format`` picks the surface: ``"json"`` (default, unchanged when
     ``verbose=False``) returns the structured IR dict above; ``verbose=True``
-    additionally nests the ``uses :`` dependency manifest (each resolved
+    additionally nests the ``uses:`` dependency manifest (each resolved
     subVI's own interface) and every terminal's structured type alongside
     its existing flattened type string -- the JSON counterpart of
     ``"lvnet"``'s verbose elements below (see ``netlist_to_dict``'s
@@ -257,7 +257,7 @@ async def read_vi(
     ``lvkit describe --format lvnet`` (see
     ``docs/_internal/design/netlist-language.md``): terse by default, or
     ``verbose=True`` to also inline each direct SubVI's connector-pane
-    interface plus a trailing ``types :`` appendix (type-rehydratable)."""
+    interface plus a ``types:`` section (type-rehydratable)."""
     _check_format(format)
     vi_path = await _target(vi_path, ctx, vilib, userlib, instrlib, no_auto_vilib)
     return await run_tool_work(
@@ -338,7 +338,7 @@ async def read_ctl(
     ``format="lvnet"`` instead returns ``{"lvnet": <text>}`` — the lvnet ``typedef``
     document (the same text as ``lvkit describe --format lvnet``): its ``uses``, its
     ``type`` in the lossless type grammar, and each field with its ``default``;
-    ``verbose=True`` adds the ``types :`` footnote of the named types its fields reach.
+    ``verbose=True`` adds the ``types:`` section of the named types its fields reach.
 
     The ``.ctl`` is read WITHOUT a LabVIEW license — never tell the user to open
     it in LabVIEW. To SEE the control, call ``render`` on the same path. It does not

@@ -38,20 +38,25 @@ def test_a_match_regular_expression_xnode_is_named_by_its_library(
     project.add(vi)
     views = project.views(NAME)
     block = (
-        "    function Match_Regular_Expression_112 : Match Regular Expression\n"
-        "      in   input string       : String = text\n"
-        '      in   regular expression : String = "^"\n'
-        "      out  whole match        : String\n"
-        "    whole = Match_Regular_Expression_112::whole match"
+        "    function 'Match Regular Expression'#112:\n"
+        "      in 'input string' : String = front-panel::'text'\n"
+        "      in 'regular expression' : String with (constant=#114) = \"^\"\n"
+        "      out 'whole match' : String\n"
+        "    front-panel::'whole' = 'Match Regular Expression'#112::'whole match'"
     )
-    assert views.diagram == block
+    assert views.diagram == (
+        "    function 'Match Regular Expression'#112:\n"
+        "      in 'input string'@0 : String = front-panel::'text'\n"
+        "      in 'regular expression'@1 : String with (constant=#114) = \"^\"\n"
+        "      out 'whole match'@2 : String\n"
+        "    front-panel::'whole' = 'Match Regular Expression'#112::'whole match'"
+    )
     assert views.terse == (
-        "vi Regex.vi :\n"
-        "  front-panel :\n"
-        "    pattern : 4800\n"
-        "    in   text  : String @0\n"
-        "    out  whole : String @1\n"
-        "  block-diagram :\n" + block
+        "vi 'Regex.vi':\n"
+        "  front-panel:\n"
+        "    in 'text'@0 : String required\n"
+        "    out 'whole'@1 : String\n"
+        "  block-diagram:\n" + block.replace(" with (constant=#114)", "")
     )
     assert views.describe_body() == (
         "\n  regex(text: String) -> whole: String\n\n"
@@ -63,7 +68,7 @@ def test_a_match_regular_expression_xnode_is_named_by_its_library(
     )
     assert json_body(views) == (
         '[{"inputs":[{"net":{"bare":"text","terminal":"text"},'
-        '"terminal":"input string"},{"net":{"bare":"\'^\'","terminal":"\'^\'"},'
+        '"terminal":"input string"},{"net":{"bare":"\\"^\\"","terminal":"\\"^\\""},'
         '"terminal":"regular expression"}],"kind":"instance",'
         '"name":"Match Regular Expression","outputs":[{"bare":"whole match",'
         '"node":"Match Regular Expression","terminal":"whole match"}],'
@@ -87,4 +92,4 @@ def test_an_xnode_of_another_library_is_not_named_by_its_ids(
     project.add(vi)
     views = project.views(NAME)
     assert "input string" not in views.diagram
-    assert "function Invoke_Method_" in views.diagram
+    assert "function 'Invoke Method'#" in views.diagram

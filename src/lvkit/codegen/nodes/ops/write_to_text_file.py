@@ -21,8 +21,8 @@ lines to a file."
   if you right-click the function and remove the checkmark next to the Convert EOL
   shortcut menu item": an array element is followed by ``os.linesep``; a string
   has its line feeds written as ``os.linesep`` when Convert EOL is on and as they
-  are when it is off. The option is the node's own ``objFlags`` bit 0x2000000
-  (``docs/_internal/design/labview-binary-format.md``, "Write to Text File").
+  are when it is off. The option is the node's own ``convert-eol`` option
+  (``data/function_options.json``).
 * ``cancelled`` is FALSE (no dialog is shown).
 
 A file is a Python file object; one opened for bytes is written the text's
@@ -38,6 +38,7 @@ from __future__ import annotations
 import ast
 
 from lvkit.conversion_gap import ConversionGap
+from lvkit.function_options import option_is_on
 from lvkit.graph.models import PrimitiveNode
 from lvkit.models import LVTypeKind
 
@@ -49,9 +50,6 @@ from ._flat_node import terminal
 from ._path_checks import absolute_path_check
 from ._regex_node import input_expression, is_wired_output, string_variable
 
-# The node's own ``objFlags`` bit that is set when Convert EOL is on.
-CONVERT_EOL = 0x2000000
-
 
 def _text_data(node: PrimitiveNode, text: str) -> str:
     """The characters written for ``text``: an array's elements each followed by
@@ -61,7 +59,7 @@ def _text_data(node: PrimitiveNode, text: str) -> str:
     lv_type = term.lv_type if term is not None else None
     if lv_type is not None and lv_type.kind == LVTypeKind.ARRAY:
         return f"''.join(line + os.linesep for line in {text})"
-    if node.obj_flags & CONVERT_EOL:
+    if option_is_on(node.prim_id, node.obj_flags, "convert-eol"):
         return f"{text}.replace('\\n', os.linesep)"
     return text
 

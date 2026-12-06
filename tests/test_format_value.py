@@ -59,7 +59,7 @@ def test_describe_and_lvnet_name_the_function(tmp_path: Path) -> None:
         tmp_path, 1512, [(0, True), (1, False), (2, False), (3, False)]
     )
     assert text.endswith("## Operations\nFormat Value [prim 1512]")
-    assert "function Format_Value_10 : Format Value" in lvnet
+    assert "function 'Format Value'#10:" in lvnet
 
 
 def test_a_run_time_format_string_appends_the_formatted_number() -> None:

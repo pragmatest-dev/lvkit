@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from lvkit.graph.lvnet_parse import ParsedLvnet, netlist_signature, parse_lvnet
+from lvkit.graph.lvnet_parse import ParsedLvnet, parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import render_lvnet
 from lvkit.models import FPTerminal
@@ -21,6 +21,7 @@ from tests.error_diagrams import (
     project,  # noqa: F401
 )
 from tests.live_io_recorder import Recorder
+from tests.lvnet_lossless import assert_lossless
 from tests.panel_diagrams import value_property
 
 NAME = "Prop.vi"
@@ -226,30 +227,53 @@ def test_lvnet_writes_the_start_state_and_the_round_trip_keeps_it(
 ) -> None:
     project.add(_states_vi())
     views = project.views(NAME)
-    rows = {
-        line.split(" : ")[0].split()[1]: line.split(" : ", 1)[1]
-        for line in views.lvnet.split("  block-diagram :")[0].splitlines()
-        if line.strip().startswith(("in ", "out ")) and " : " in line
-    }
-    assert rows == {
-        "shown": "I32 required @0",
-        "hidden": "I32 required starts-hidden @1",
-        "open": "I32 required starts-disabled @2",
-        "greyed": "I32 required starts-grayed-out @3",
-        "both": "I32 required starts-hidden starts-grayed-out @4",
-        "out": "I32 recommended @5",
-    }
-    assert "starts-" not in views.terse
+    rows = [
+        line.strip()
+        for line in views.lvnet.split("  block-diagram:")[0].splitlines()
+        if line.strip().startswith(("in ", "out "))
+    ]
+    assert rows == [
+        "in 'shown'#100@0 : I32 required with (class=Digital, "
+        "terminal=#101)",
+        "in 'hidden'#103@1 : I32 required with (class=Digital, visible=False, "
+        "terminal=#104)",
+        "in 'open'#106@2 : I32 required with (class=Digital, disabled=disabled, "
+        "terminal=#107)",
+        "in 'greyed'#109@3 : I32 required with (class=Digital, "
+        "disabled=disabled-and-grayed-out, "
+        "terminal=#110)",
+        "in 'both'#112@4 : I32 required with (class=Digital, visible=False, "
+        "disabled=disabled-and-grayed-out, "
+        "terminal=#113)",
+        "out 'out'#115@5 : I32 with (class=Digital, "
+        "terminal=#116)",
+    ]
+    assert [
+        line.strip()
+        for line in views.terse.split("  block-diagram:")[0].splitlines()
+        if line.strip().startswith(("in ", "out "))
+    ] == [
+        "in 'shown'@0 : I32 required",
+        "in 'hidden'@1 : I32 required with (visible=False)",
+        "in 'open'@2 : I32 required with (disabled=disabled)",
+        "in 'greyed'@3 : I32 required with (disabled=disabled-and-grayed-out)",  # noqa: E501
+        "in 'both'@4 : I32 required "
+        "with (visible=False, disabled=disabled-and-grayed-out)",
+        "out 'out'@5 : I32",
+    ]
     parsed = parse_lvnet(views.lvnet)
     assert isinstance(parsed, ParsedLvnet)
-    assert {t.name: (t.starts_hidden, t.enable_state) for t in parsed.boundary} == {
-        "shown": (False, 0),
-        "hidden": (True, 0),
-        "open": (False, 1),
-        "greyed": (False, 2),
-        "both": (True, 2),
-        "out": (False, 0),
+    assert {
+        t.name: (not t.settings.visible, t.settings.disabled.value)
+        for t in parsed.boundary
+    } == {
+        "shown": (False, "enabled"),
+        "hidden": (True, "enabled"),
+        "open": (False, "disabled"),
+        "greyed": (False, "disabled-and-grayed-out"),
+        "both": (True, "disabled-and-grayed-out"),
+        "out": (False, "enabled"),
     }
     rebuilt = reconstruct_module(parsed)
     assert render_lvnet(rebuilt, display_name=NAME, verbose=True) == views.lvnet
-    assert netlist_signature(rebuilt) == netlist_signature(parsed)
+    assert_lossless(views.module, rebuilt, NAME)

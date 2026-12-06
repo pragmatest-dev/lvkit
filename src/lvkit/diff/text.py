@@ -4,7 +4,7 @@ terminal diff and the front-panel diff."""
 
 from __future__ import annotations
 
-from ..graph.render_lvnet import lvnet_literal_token
+from ..graph.lvnet_scalar import lvnet_literal_token
 from ..parser.models import ParsedFPControl
 
 _ARROW = "→"

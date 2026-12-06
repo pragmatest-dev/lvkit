@@ -48,7 +48,7 @@ def test_resolver_terminals() -> None:
 def test_describe_and_lvnet_name_the_function(tmp_path: Path) -> None:
     text, lvnet = describe_and_lvnet(tmp_path, 1168, [(0, True), (1, False)])
     assert text.endswith("## Operations\nArray To Cluster [prim 1168]")
-    assert "function Array_To_Cluster_10 : Array To Cluster" in lvnet
+    assert "function 'Array To Cluster'#10:" in lvnet
 
 
 def test_array_of_the_cluster_size() -> None:

@@ -9,18 +9,20 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeVar
 
 from ..dotnet_types import DotNetAssembly, DotNetType
+from ..key_binding import KeyBinding
 from ..library_folders import is_symbolic_root
 from ..models import (
     ClusterField,
     DisableStructureKind,
     EventFrame,
     EventRegRow,
+    FixedPointFormat,
     LVType,
     PaneSlot,
-    ServerClass,
     Tunnel,
     UnwritableValue,
 )
+from ..refnum_tag import RefnumTag, RefnumTagNode
 from .layout import ClusterGeom
 from .link_table import (
     DotNetAssemblyRecordFailure,
@@ -85,11 +87,11 @@ class ParsedType:
 
     kind: str  # "primitive", "cluster", "array", "typedef_ref"
     type_name: str  # "Path", "Cluster", "NumInt32"
-    typedef_path: str | None = None
     typedef_name: str | None = None  # Qualified: "sysdir.llb:Type.ctl"
     typedef_file: str | None = None  # The typedef's own file: "Type.ctl"
     ref_type: str | None = None  # "UDClassInst", "Queue", etc.
-    server_class: ServerClass | None = None  # a generic reference's VI Server class
+    server_class: str | None = None  # a generic reference's VI Server class name
+    class_id: int | None = None  # its stored class number when no class names it
     classname: str | None = None  # "Lib.lvlib:TestCase.lvclass"
     class_file: str | None = None  # The class's own file: "TestCase.lvclass"
     fields: list[ClusterField] | None = None  # Recursive cluster fields
@@ -97,12 +99,22 @@ class ParsedType:
     element_type: ParsedType | None = None  # Array element type (recursive)
     value_type: ParsedType | None = None  # Map value type (recursive)
     dimensions: int | None = None  # Array dimension count
+    # Array size per dimension (None: variable)
+    dimension_sizes: tuple[int | None, ...] | None = None
+    fixed_point: FixedPointFormat | None = None  # FixedPoint: its format
+    # A number with units: its (base unit id, power) pairs
+    unit: tuple[tuple[int, int], ...] | None = None
     measure_flavor: str | None = None  # MeasureData flavor (waveform/digital data)
     user_event_name: str | None = None  # User Event refnum: its data type label
+    ref_ident: str | None = None  # A reference's stored class: "Task", "Instr"
+    ref_type_name: str | None = None  # The library that owns it: "NIDAQ"
+    tag_code: int | None = None  # An I/O name type: its stored tagType
+    tag_ident: str | None = None  # A user-defined I/O name type's own Ident
     event_rows: tuple[EventRegRow, ...] | None = None  # Event Registration rows
     dotnet_type: DotNetType | None = None  # .NET node terminal: its .NET type
     unreadable: str | None = None  # Why the type's descriptor could not be read
     pane: tuple[PaneSlot, ...] | None = None  # A Function type: its connector pane
+    pane_pattern: int | None = None  # A Function type: its pane pattern id
     descriptor_label: str | None = None  # The label its type descriptor records
     type_id: int | None = None  # The type's position in its VI's type table
 
@@ -118,7 +130,13 @@ class ParsedNode:
     node_type: str  # XML class: "iUse", "prim", "cpdArith", "aBuild", etc.
     name: str | None = None
     label: str | None = None  # LabVIEW label (partID 16), see extract_label
+    # Whether that label is shown (``extract_label_shown``); True when there is no
+    # label, which has nothing to hide.
+    label_visible: bool = True
     caption: str | None = None  # LabVIEW caption (partID 82), see extract_caption
+    # The pair object an In Place Element border node is stored with (the
+    # ``<poser uid>`` of its two halves); None for any other node.
+    poser_uid: str | None = None
 
 
 @dataclass
@@ -130,7 +148,12 @@ class ParsedConstant:
     # The value as hex; None when the block diagram holds none (the VI keeps it in
     # its default data, which is not decoded).
     value: str | None
+    # The label LabVIEW shows with the constant: its text when it is shown, else None.
     label: str | None = None
+    # The label's text whether or not it is shown, and whether it is shown (the
+    # constant has no label part: no text, not shown).
+    label_text: str | None = None
+    label_visible: bool = False
     caption: str | None = None  # LabVIEW caption (partID 82), see extract_caption
     # Why ``value`` is None although the VI's default data was looked in: the part
     # of it that is not read (a tag, a type). None when it was not looked in.
@@ -142,6 +165,10 @@ class ParsedConstant:
     # default decimal display). Interpreted at render time — the parser
     # does not decide what it means.
     display_format: str | None = None
+    # The unit label of a number with units (``mm``): its text whether or not it is
+    # shown, and whether it is shown (no unit label part: no text, not shown).
+    unit_label: str | None = None
+    unit_label_visible: bool = False
     # True when a cluster/array constant is drawn COLLAPSED ("View As Icon") —
     # its DDO ``objFlags`` bit 0x10000000. A collapsed constant shows a compact
     # icon, NOT its members/elements (LabVIEW cannot shrink a value's natural
@@ -154,6 +181,20 @@ class ParsedConstant:
     # for every other constant.
     ring_labels: list[str] = field(default_factory=list)
     ring_values: list[int] = field(default_factory=list)
+    # The ring's disabled item numbers (``ringDisabledIndicies``); empty for none.
+    ring_disabled: list[int] = field(default_factory=list)
+    # The flag on the constant's ``typeDef`` ddo (for an array, its element's)
+    # that its default value matches the type definition's: True, False, or None
+    # when the file stores none (also for any other constant).
+    default_matches_typedef: bool | None = None
+    # The tag parts of a reference constant, an array of them or a cluster with
+    # reference fields (``stdTag``); None when it holds none.
+    refnum_tags: RefnumTagNode | None = None
+    # A class constant's class (``Lib.lvlib:Class.lvclass``, from its default
+    # data's ``LibName``) and the ``LibVersion`` text stored beside it; None for
+    # any other constant.
+    value_class: str | None = None
+    value_class_version: str | None = None
 
 
 @dataclass
@@ -163,6 +204,9 @@ class ParsedWire:
     uid: str
     from_term: str
     to_term: str
+    # The text typed into the wire's Description box ("" for none). A signal with
+    # several destinations is several wires, each carrying the signal's text.
+    description: str = ""
 
 
 @dataclass
@@ -196,6 +240,9 @@ class ParsedTerminalInfo:
     # Why the .NET type a .NET node's terminal passes could not be read, when the
     # VI records a name that does not decode.
     dotnet_type_unreadable: str | None = None
+    # The terminal is hidden (Visible Items): bit 0x800000 of its ``<term>``
+    # ``objFlags`` (``parser/flags.py``).
+    hidden: bool = False
 
 
 class ParsedWiringRule(IntEnum):
@@ -235,6 +282,7 @@ class ParsedLoopStructure:
     inner_diagram_uid: str | None = None
     inner_node_uids: list[str] = field(default_factory=list)
     stop_condition_terminal_uid: str | None = None  # While loop stop (lTst)
+    iteration_terminal_uid: str | None = None  # The iteration terminal i (lCnt)
     # While loop conditional-terminal polarity. True = Continue-if-True
     # (loop keeps running while the condition is True; stops when False).
     # False (default) = Stop-if-True (loop stops when the condition is
@@ -380,6 +428,10 @@ class ParsedDisableStructure:
     # dropped); None only when the value was present but unparseable/out of
     # range. Drives the frame LABELS.
     active_frame: int | None = None
+    # Index into ``frames`` of the default subdiagram (heap ``defaultDiag``, hex;
+    # absent means 0, ``FF`` means none, which reads None). In a Conditional
+    # Disable it is the frame with no condition.
+    default_frame: int | None = None
     # Frame LabVIEW last displayed (heap ``dIdx``, range-checked) -- the saved
     # visible frame, which for a Conditional Disable can differ from the
     # enabled one. None for an out-of-range legacy ``dIdx``. See issue #30.
@@ -775,10 +827,17 @@ class ParsedFPControl:
     # label is hidden. Defaults suit a hand-built control (label shown).
     label_visible: bool = True
     caption_visible: bool = False
+    # The unit a number with units is shown with (``mm``; part 65, see
+    # ``utils.extract_unit_label``) and whether it is shown.
+    unit_label: str | None = None
+    unit_label_visible: bool = False
     enum_values: list[str] = field(default_factory=list)
     # A Combo Box saved with this many drop-down strings whose form is not decoded
     # (0: none, or not a Combo Box); ``enum_values`` is then empty.
     undecoded_strings: int = 0
+    # The text typed into the control's Description box ("" for none): the first
+    # string of the ddo's ``description`` (``parser/fp_starting_properties.py``).
+    description: str = ""
     # The starting value of each settable property the control's ddo records and the
     # conversion decodes, by member name (``parser/fp_starting_properties.py``).
     starting_properties: dict[str, Any] = field(default_factory=dict)
@@ -787,7 +846,24 @@ class ParsedFPControl:
     # its ring ELEMENT's. Empty for a ring numbered 0, 1, 2, ... and for every
     # non-ring control.
     ring_values: list[int] = field(default_factory=list)
+    # The ring's disabled item numbers (``ringDisabledIndicies``, 0-based
+    # positions in ``enum_values``); empty for none and for every non-ring
+    # control.
+    ring_disabled: list[int] = field(default_factory=list)
+    # The ``typeDef`` ddo's ``kSLHDefaultValueMatchesCtlVI``: whether the
+    # instance default value matches the type definition's: True, False, or None
+    # when the file stores none (also for any other control).
+    default_matches_typedef: bool | None = None
+    # The tag part of a reference control (``stdTag``; for an array, of its
+    # element); None for any other control.
+    refnum_tag: RefnumTag | None = None
+    # The keys bound to this control, in file order (the panel's
+    # ``keyMappingList``); empty for none.
+    key_bindings: tuple[KeyBinding, ...] = ()
     ddo_uid: str | None = None  # UID of the inner ddo element (for ctlRefConst lookup)
+    # The uids of the controls a ``typeDef`` ddo wraps, outermost first: an event
+    # names a typedef control by the wrapped control's uid. Empty for any other.
+    wrapped_ddo_uids: tuple[str, ...] = ()
     children: list[ParsedFPControl] = field(default_factory=list)  # For clusters
     # Constituent parts with control-local geometry (array index display /
     # element cell / frame). Empty for simple scalar controls.
@@ -995,6 +1071,11 @@ class ParsedFPPane:
     # The pane's own colour (``#RRGGBB``): the ``fgColor`` of its ``partID`` 28
     # background cosm; None when it records none or a system colour.
     background: str | None = None
+    # The pane's own front-panel object uid, and the text of its label (the
+    # ``label`` part with ``partID`` 16, the name a pane shows); None when it has
+    # none.
+    uid: str = ""
+    label: str | None = None
 
 
 @dataclass

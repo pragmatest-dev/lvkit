@@ -12,8 +12,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from lvkit.stored_path import to_stored
-
 if TYPE_CHECKING:
     from lvkit.graph.core import InMemoryVIGraph
 
@@ -35,14 +33,9 @@ def dependency_path(graph: InMemoryVIGraph, key: str, caller: str) -> Dependency
     caller recorded no path for (a class member reached through its class) is
     written by the installation path its callers recorded, if any."""
     ref = graph.recorded_ref(key, caller)
-    if ref is not None:
-        stored: str | None = to_stored(ref.path_tokens, ref.path_type)
-    else:
-        installed = graph.recorded_path(key)
-        stored = to_stored(installed.split("/"), None) if installed else None
     missing = graph.is_stub(key)
     found = None if missing or ref is None else _found(graph, key, caller)
-    return DependencyPath(stored, missing, found)
+    return DependencyPath(graph.stored_path(key, caller), missing, found)
 
 
 def _found(graph: InMemoryVIGraph, key: str, caller: str) -> str | None:

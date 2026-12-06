@@ -12,29 +12,25 @@ from __future__ import annotations
 from dataclasses import asdict as _dataclass_asdict
 from typing import Any
 
-from ..models import LVType, TunnelMode
-from ..parser.constants import (
-    TUNNEL_CLASS_INIT_FEEDBACK,
-    TUNNEL_CLASS_LEFT_SR,
-    TUNNEL_CLASS_LMAX,
-    TUNNEL_CLASS_LOOP_TUNNEL,
-    TUNNEL_CLASS_RIGHT_SR,
-)
+from ..models import LVType, TunnelMode, keeps_default_bytes
 from .lvnet_grammar import _LVNET_SCRIPT_KINDS
+from .lvnet_node_settings import instance_settings_to_json
 from .lvnet_settings import settings_to_json
+from .lvnet_value_write import value_text
 from .models import (
     vi_health_to_dict,
     vi_properties_to_dict,
 )
+from .netlist_events import NetlistEvent
 from .netlist_fp_placement import placed_scopes
 from .netlist_models import (
     ConnectorPaneTerminal,
     DefaultValue,
     EtaMerge,
+    FeedbackRef,
     FrameOutputDrive,
     GammaCase,
     GammaMerge,
-    InPlaceBorderDrive,
     MuMerge,
     NetlistComponent,
     NetlistConstant,
@@ -53,52 +49,85 @@ from .netlist_models import (
     NetRef,
     ReferenceTargetKind,
     ScopeOutput,
+    ScopeTerminal,
     SequenceLocalDrive,
     SequenceLocalUnreadable,
-    StructureInput,
+)
+from .netlist_value import default_value_text
+from .netref_text import (
+    NetNames,
+    binding_terminal_name,
+    feedback_ref_text,
+    net_names,
+    ref_bare,
+    ref_node,
+    ref_occurrence,
+    ref_terminal,
+    structure_terminal_text,
 )
 from .typedef import TypedefField, TypedefInfo, TypedefRef
 
 
-def _netref_to_dict(ref: NetRef) -> dict[str, Any]:
+def _netref_to_dict(ref: NetRef, names: NetNames) -> dict[str, Any]:
     return {
-        "node": ref.node,
-        "terminal": ref.terminal,
-        "occurrence": ref.occurrence,
-        "bare": ref.bare,
+        "node": ref_node(ref, names.names_by_uid),
+        "terminal": ref_terminal(ref, names),
+        "occurrence": ref_occurrence(ref, names.occurrence_by_uid),
+        "bare": ref_bare(ref, names),
     }
 
 
-def _frame_to_dict(frame: NetlistFrame, *, verbose: bool = False) -> dict[str, Any]:
+def _event_to_dict(event: NetlistEvent) -> dict[str, Any]:
+    source = {"kind": type(event.source).__name__, **_dataclass_asdict(event.source)}
     return {
+        "source": source,
+        "type_code": event.type_code,
+        "lock_front_panel": event.lock_front_panel,
+        "reg_flags_other": event.reg_flags_other,
+    }
+
+
+def _frame_to_dict(
+    frame: NetlistFrame, names: NetNames, *, verbose: bool = False
+) -> dict[str, Any]:
+    shown: dict[str, Any] = {
         "label": frame.label,
         "value": frame.value,
         "is_default": frame.is_default,
+        "active": frame.active,
         "passthrough": frame.passthrough,
         # ``_item_to_dict`` returns ``None`` for a Phase A ``NetlistConstant``
-        # -- invisible to this OLD JSON shape, exactly as it was before
-        # Phase A (see ``_item_to_dict``'s docstring) -- filtered here so
+        # -- not part of the JSON shape (see ``_item_to_dict``'s
+        # docstring) -- filtered here so
         # the JSON output never shows one.
         "body": [
             d
             for i in frame.body
-            if (d := _item_to_dict(i, verbose=verbose)) is not None
+            if (d := _item_to_dict(i, names, verbose=verbose)) is not None
         ],
     }
+    if frame.events:
+        shown["events"] = [_event_to_dict(e) for e in frame.events]
+    return shown
 
 
-def _merge_source_to_dict(source: NetRef | DefaultValue) -> dict[str, Any]:
+def _merge_source_to_dict(
+    source: NetRef | DefaultValue, names: NetNames
+) -> dict[str, Any]:
     if isinstance(source, DefaultValue):
         return {
             "kind": "default",
             "type": source.type_descriptor,
-            "literal": source.literal,
+            "literal": default_value_text(source),
         }
-    return _netref_to_dict(source)
+    return _netref_to_dict(source, names)
 
 
-def _gamma_case_to_dict(case: GammaCase) -> dict[str, Any]:
-    return {"frame": case.frame_key, "source": _merge_source_to_dict(case.source)}
+def _gamma_case_to_dict(case: GammaCase, names: NetNames) -> dict[str, Any]:
+    return {
+        "frame": case.frame_key,
+        "source": _merge_source_to_dict(case.source, names),
+    }
 
 
 def _mode_to_json(mode: TunnelMode | None) -> str | None:
@@ -107,103 +136,106 @@ def _mode_to_json(mode: TunnelMode | None) -> str | None:
     return mode.value.lower() if mode is not None else None
 
 
-# A loop border terminal's heap class -> what LabVIEW calls it.
-_LOOP_BORDER_KIND: dict[str, str] = {
-    TUNNEL_CLASS_LOOP_TUNNEL: "tunnel",
-    TUNNEL_CLASS_LEFT_SR: "shift_register",
-    TUNNEL_CLASS_RIGHT_SR: "shift_register",
-    TUNNEL_CLASS_LMAX: "count_terminal",
-    TUNNEL_CLASS_INIT_FEEDBACK: "feedback_node_initializer",
-}
-
-
-def _gamma_to_dict(gamma: GammaMerge) -> dict[str, Any]:
+def _gamma_to_dict(gamma: GammaMerge, names: NetNames) -> dict[str, Any]:
     return {
-        "net": gamma.net,
+        "net": structure_terminal_text(gamma.net, names),
         "kind": "tunnel",
-        "selector": _netref_to_dict(gamma.selector) if gamma.selector else None,
-        "cases": [_gamma_case_to_dict(c) for c in gamma.cases],
-    }
-
-
-def _mu_to_dict(mu: MuMerge) -> dict[str, Any]:
-    return {
-        "net": mu.net,
-        "kind": "shift_register",
-        "settings": settings_to_json(mu.settings),
-        "initial_value": _merge_source_to_dict(mu.init),
-        "next_value": _netref_to_dict(mu.recur) if mu.recur is not None else None,
-    }
-
-
-def _eta_to_dict(eta: EtaMerge) -> dict[str, Any]:
-    return {
-        "net": eta.net,
-        "kind": "tunnel",
-        "mode": _mode_to_json(eta.mode),
-        "conditional": eta.conditional,
-        "condition": (
-            _netref_to_dict(eta.condition) if eta.condition is not None else None
+        "selector": (
+            _netref_to_dict(gamma.selector, names) if gamma.selector else None
         ),
-        "value": _merge_source_to_dict(eta.value),
+        "cases": [_gamma_case_to_dict(c, names) for c in gamma.cases],
     }
 
 
-def _border_drive_to_dict(drive: InPlaceBorderDrive) -> dict[str, Any]:
+def _mu_to_dict(mu: MuMerge, names: NetNames) -> dict[str, Any]:
     return {
-        "net": drive.net,
-        "kind": "border_input",
-        "value": _netref_to_dict(drive.value),
+        "net": structure_terminal_text(mu.net, names),
+        "kind": "shift_register",
+        "next_value": (
+            _netref_to_dict(mu.recur, names) if mu.recur is not None else None
+        ),
     }
 
 
-def _sequence_local_drive_to_dict(drive: SequenceLocalDrive) -> dict[str, Any]:
+def _eta_to_dict(eta: EtaMerge, names: NetNames) -> dict[str, Any]:
     return {
-        "net": drive.net,
+        "net": structure_terminal_text(eta.net, names),
+        "kind": "tunnel",
+        "condition": (
+            _netref_to_dict(eta.condition, names) if eta.condition is not None else None
+        ),
+        "value": _merge_source_to_dict(eta.value, names),
+    }
+
+
+def _sequence_local_drive_to_dict(
+    drive: SequenceLocalDrive, names: NetNames
+) -> dict[str, Any]:
+    return {
+        "net": structure_terminal_text(drive.net, names),
         "kind": "sequence_local",
         "frame": drive.frame,
-        "value": _netref_to_dict(drive.value),
+        "value": _netref_to_dict(drive.value, names),
     }
 
 
 def _sequence_local_unreadable_to_dict(
-    unreadable: SequenceLocalUnreadable,
+    unreadable: SequenceLocalUnreadable, names: NetNames
 ) -> dict[str, Any]:
     return {
-        "net": unreadable.net,
+        "net": structure_terminal_text(unreadable.net, names),
         "kind": "sequence_local",
         "frame": unreadable.frame,
         "unreadable": unreadable.reason,
     }
 
 
-def _frame_output_drive_to_dict(drive: FrameOutputDrive) -> dict[str, Any]:
+def _frame_output_drive_to_dict(
+    drive: FrameOutputDrive, names: NetNames
+) -> dict[str, Any]:
     return {
-        "net": drive.net,
+        "net": structure_terminal_text(drive.net, names),
         "kind": "frame_output",
         "frame": drive.frame,
-        "value": _netref_to_dict(drive.value),
+        "value": _netref_to_dict(drive.value, names),
     }
 
 
-def _structure_input_to_dict(item: StructureInput) -> dict[str, Any]:
-    return {"net": item.net, "value": _netref_to_dict(item.value)}
+def _terminal_to_dict(terminal: ScopeTerminal, names: NetNames) -> dict[str, Any]:
+    """A Terminal line of a structure: its net, direction, declared type, hidden
+    flag, the wire into it (the type default when unwired; absent for an output) and
+    a loop tunnel's mode, a shift register's depth and extra initializers and the
+    frame that wires a sequence local."""
+    return {
+        "net": structure_terminal_text(terminal.net, names),
+        "direction": terminal.direction,
+        "type": terminal.declared.label,
+        "hidden": terminal.hidden,
+        "source": (
+            _merge_source_to_dict(terminal.source, names)
+            if terminal.source is not None
+            else None
+        ),
+        "mode": _mode_to_json(terminal.mode),
+        "conditional": terminal.conditional,
+        "depth": terminal.depth,
+        "frame": terminal.frame,
+        "initial_values_back": [_merge_source_to_dict(b, names) for b in terminal.back],
+    }
 
 
-def _merge_to_dict(merge: ScopeOutput) -> dict[str, Any]:
+def _merge_to_dict(merge: ScopeOutput, names: NetNames) -> dict[str, Any]:
     if isinstance(merge, GammaMerge):
-        return _gamma_to_dict(merge)
+        return _gamma_to_dict(merge, names)
     if isinstance(merge, MuMerge):
-        return _mu_to_dict(merge)
-    if isinstance(merge, InPlaceBorderDrive):
-        return _border_drive_to_dict(merge)
+        return _mu_to_dict(merge, names)
     if isinstance(merge, SequenceLocalDrive):
-        return _sequence_local_drive_to_dict(merge)
+        return _sequence_local_drive_to_dict(merge, names)
     if isinstance(merge, SequenceLocalUnreadable):
-        return _sequence_local_unreadable_to_dict(merge)
+        return _sequence_local_unreadable_to_dict(merge, names)
     if isinstance(merge, FrameOutputDrive):
-        return _frame_output_drive_to_dict(merge)
-    return _eta_to_dict(merge)
+        return _frame_output_drive_to_dict(merge, names)
+    return _eta_to_dict(merge, names)
 
 
 def _component_to_dict(comp: NetlistComponent) -> dict[str, Any]:
@@ -214,40 +246,44 @@ def _component_to_dict(comp: NetlistComponent) -> dict[str, Any]:
     }
 
 
-def _property_access_to_dict(access: NetlistPropertyAccess) -> dict[str, Any]:
+def _property_access_to_dict(
+    access: NetlistPropertyAccess, names: NetNames
+) -> dict[str, Any]:
     return {
         "name": access.name,
         "direction": access.direction,
-        "net": _netref_to_dict(access.net) if access.net is not None else None,
+        "net": (_netref_to_dict(access.net, names) if access.net is not None else None),
     }
 
 
-def _feedback_to_dict(fb: NetlistFeedback) -> dict[str, Any]:
+def _feedback_to_dict(fb: NetlistFeedback, names: NetNames) -> dict[str, Any]:
     """A standalone Feedback Node body item -- the JSON counterpart of
-    ``render_lvnet``'s ``feedback-node <handle> (delay=<N>) :`` text
-    (see ``_render_lvnet_feedback``). ``net``
-    leads (matching ``_gamma_to_dict``/``_mu_to_dict``/``_eta_to_dict``'s key
-    order -- a Feedback Node IS a standalone mu merge, see ``NetlistFeedback``'s
-    docstring), then the ``kind`` discriminator (here always ``"feedback"``,
+    ``render_lvnet``'s ``feedback-node#<uid>`` lines (see
+    ``_render_lvnet_feedback``). ``net`` leads (matching ``_gamma_to_dict`` /
+    ``_mu_to_dict`` / ``_eta_to_dict``'s key order): the text of a wire from the
+    node, then the ``kind`` discriminator (here always ``"feedback"``,
     distinguishing this from the ``instance``/``scope`` body-item kinds
     ``_item_to_dict`` also tags)."""
     return {
-        "net": fb.net,
+        "net": feedback_ref_text(FeedbackRef(fb.uid)),
         "kind": "feedback",
         "uid": fb.uid,
         "settings": settings_to_json(fb.settings),
-        "initial_value": _merge_source_to_dict(fb.init),
-        "next_value": _netref_to_dict(fb.recur) if fb.recur is not None else None,
+        "initializer_on": fb.initializer_on,
+        "initial_value": _merge_source_to_dict(fb.init, names),
+        "next_value": (
+            _netref_to_dict(fb.recur, names) if fb.recur is not None else None
+        ),
     }
 
 
 def _lv_type_to_dict(lv_type: LVType) -> dict[str, Any]:
     """The FULL lossless structured type -- JSON's counterpart to lvnet's
-    verbose-only ``types :`` footnote body (``lvnet_type_lossless_def``),
+    verbose-only ``types:`` section body (``lvnet_type_lossless_def``),
     but shaped as a direct recursive mirror of the ``LVType`` dataclass
     itself (every field, unflattened) rather than lvnet's by-name-
-    deduplicated appendix: JSON has none of lvnet's line-length/whitespace
-    pressure forcing a footnote indirection, so each terminal's own
+    deduplicated ``types:`` section: JSON has none of lvnet's line-length/whitespace
+    pressure forcing a by-name indirection, so each terminal's own
     ``lv_type`` just nests its own full structure inline (repeated verbatim
     at every occurrence of the same named type -- still lossless, since a
     JSON reader pays no textual-length cost for the repetition, unlike
@@ -277,9 +313,7 @@ def _lv_type_to_dict(lv_type: LVType) -> dict[str, Any]:
         "values": (
             {
                 name: {"value": ev.value, "description": ev.description}
-                for name, ev in sorted(
-                    lv_type.values.items(), key=lambda kv: kv[1].value
-                )
+                for name, ev in lv_type.values.items()
             }
             if lv_type.values is not None
             else None
@@ -316,19 +350,42 @@ def _lv_type_to_dict(lv_type: LVType) -> dict[str, Any]:
     if lv_type.dotnet_type is not None:
         # Only a .NET node's terminal has one: the assembly-qualified name.
         result["dotnet_type"] = lv_type.dotnet_type.qualified
+    # Only a driver reference stores a class and a library; only an I/O name type
+    # stores a kind (the number the file stores) and, for a user-defined one, its
+    # own name.
+    for key, stored in (
+        ("ref_ident", lv_type.ref_ident),
+        ("ref_type_name", lv_type.ref_type_name),
+        ("tag_code", lv_type.tag_code),
+        ("tag_ident", lv_type.tag_ident),
+    ):
+        if stored is not None:
+            result[key] = stored
     if lv_type.unreadable is not None:
         # Only a type whose descriptor could not be read has one: why.
         result["unreadable"] = lv_type.unreadable
     return result
 
 
+def _pane_identity_to_dict(t: ConnectorPaneTerminal) -> dict[str, Any]:
+    """A front-panel terminal's class, stored class and uids, each only when the
+    file records it (the JSON counterpart of the verbose settings of its
+    front-panel line)."""
+    fields = {
+        "class": t.control_class,
+        "element_class": t.element_control_class,
+        "stored_class": t.stored_class,
+        "element_stored_class": t.element_stored_class,
+        "front_panel_uid": t.front_panel_uid,
+        "block_diagram_uid": t.terminal_uid,
+    }
+    return {key: value for key, value in fields.items() if value is not None}
+
+
 def _dependency_terminal_to_dict(t: ConnectorPaneTerminal) -> dict[str, Any]:
-    """One ``uses :`` dependency's own interface terminal -- the JSON
-    counterpart of ``_render_lvnet_dependency_interface``'s rendered line,
-    which shows only name/type/direction (no pane index, wiring-rule, or
-    default -- those are the OWNING VI's own connector-pane concerns, not
-    reproduced for a dependency's borrowed interface). ``verbose``-only
-    caller (``_dependency_to_dict``)."""
+    """One ``uses:`` dependency's own interface terminal -- the JSON
+    counterpart of its ``uses:`` connector-pane line (``interface_line_text``):
+    name, type and direction. ``verbose``-only caller (``_dependency_to_dict``)."""
     d: dict[str, Any] = {"name": t.name, "type": t.type, "direction": t.direction}
     if t.lv_type is not None:
         d["lv_type"] = _lv_type_to_dict(t.lv_type)
@@ -336,7 +393,7 @@ def _dependency_terminal_to_dict(t: ConnectorPaneTerminal) -> dict[str, Any]:
 
 
 def _dependency_to_dict(dep: NetlistDependency) -> dict[str, Any]:
-    """One ``uses :`` manifest entry -- the JSON counterpart of
+    """One ``uses:`` manifest entry -- the JSON counterpart of
     ``render_lvnet_uses``'s rendered line (+ its verbose-only nested
     interface). ``verbose``-only caller (``netlist_to_dict``); ``interface``
     is omitted entirely (never an empty list) when this dependency has none
@@ -363,11 +420,11 @@ def _dependency_to_dict(dep: NetlistDependency) -> dict[str, Any]:
 
 
 def _instance_input_to_dict(
-    b: NetlistTerminalBinding, *, verbose: bool
+    b: NetlistTerminalBinding, names: NetNames, *, verbose: bool
 ) -> dict[str, Any]:
     d: dict[str, Any] = {
-        "terminal": b.terminal,
-        "net": _netref_to_dict(b.net),  # type: ignore[arg-type]
+        "terminal": binding_terminal_name(b),
+        "net": _netref_to_dict(b.net, names),  # type: ignore[arg-type]
         "inverted": b.inverted,
     }
     if verbose and b.lv_type is not None:
@@ -375,19 +432,23 @@ def _instance_input_to_dict(
     return d
 
 
-def _instance_output_to_dict(o: NetlistOutput, *, verbose: bool) -> dict[str, Any]:
-    d = _netref_to_dict(o.net)
+def _instance_output_to_dict(
+    o: NetlistOutput, names: NetNames, *, verbose: bool
+) -> dict[str, Any]:
+    d = _netref_to_dict(o.net, names)
     if verbose and o.lv_type is not None:
         d["lv_type"] = _lv_type_to_dict(o.lv_type)
     return d
 
 
-def _item_to_dict(item: NetlistItem, *, verbose: bool = False) -> dict[str, Any] | None:
+def _item_to_dict(
+    item: NetlistItem, names: NetNames, *, verbose: bool = False
+) -> dict[str, Any] | None:
     """One body item, tagged with a ``kind`` discriminator so the
     ``instance``/``scope``/``feedback`` union survives JSON (``asdict`` would
-    erase it). Returns ``None`` for a Phase A ``NetlistConstant`` -- this OLD
-    JSON shape never surfaced a constant before Phase A either (only
-    ``render_lvnet`` does); callers filter the ``None`` out (see
+    erase it). Returns ``None`` for a Phase A ``NetlistConstant`` -- the JSON
+    shape does not surface a constant (only ``render_lvnet`` does); callers
+    filter the ``None`` out (see
     ``_frame_to_dict``/``netlist_to_dict``) so the JSON output never shows
     one.
 
@@ -401,8 +462,8 @@ def _item_to_dict(item: NetlistItem, *, verbose: bool = False) -> dict[str, Any]
         return None
     if isinstance(item, NetlistInstance):
         # Phase A: ``item.inputs`` now carries EVERY real terminal, wired or
-        # not (see ``NetlistTerminalBinding``) -- this OLD JSON shape only ever
-        # showed wired ones, so filter back down to only the wired bindings.
+        # not (see ``NetlistTerminalBinding``) -- the JSON shape shows only
+        # wired ones, so filter down to the wired bindings.
         wired_inputs = [b for b in item.inputs if b.net is not None]
         instance: dict[str, Any] = {
             "kind": "instance",
@@ -412,18 +473,20 @@ def _item_to_dict(item: NetlistItem, *, verbose: bool = False) -> dict[str, Any]
             # lookup key); a dynamic-dispatch call reports its declaring parent.
             "qualified_name": item.qualified_name,
             "occurrence": item.occurrence,
-            "settings": settings_to_json(item.settings),
+            # Every setting of the node's header, as verbose lvnet writes them.
+            "settings": instance_settings_to_json(item),
             # Property Node / Invoke Node only (see NetlistInstance
             # docstring) -- ``None``/``[]`` for every other instance kind.
             "object": item.object_name,
             # Invoke Node only -- the method it calls. ``None`` otherwise.
             "method": item.method_name,
-            "properties": [_property_access_to_dict(p) for p in item.properties],
+            "properties": [_property_access_to_dict(p, names) for p in item.properties],
             "inputs": [
-                _instance_input_to_dict(b, verbose=verbose) for b in wired_inputs
+                _instance_input_to_dict(b, names, verbose=verbose) for b in wired_inputs
             ],
             "outputs": [
-                _instance_output_to_dict(o, verbose=verbose) for o in item.outputs
+                _instance_output_to_dict(o, names, verbose=verbose)
+                for o in item.outputs
             ],
         }
         if item.kind in _LVNET_SCRIPT_KINDS:
@@ -448,8 +511,9 @@ def _item_to_dict(item: NetlistItem, *, verbose: bool = False) -> dict[str, Any]
                 if item.reference.kind is ReferenceTargetKind.UNKNOWN
                 else item.reference.kind.value
             )
-            instance["control"] = item.reference.control
-            instance["control_uid"] = item.reference.control_uid
+            control = item.reference.control
+            instance["control"] = control.name if control else None
+            instance["control_uid"] = control.terminal_uid if control else None
         elif item.kind == NetlistInstanceKind.SHARED_VARIABLE:
             instance["kind"] = "shared_variable"
             instance["library"] = item.library
@@ -458,38 +522,26 @@ def _item_to_dict(item: NetlistItem, *, verbose: bool = False) -> dict[str, Any]
             instance["library_unreadable"] = item.library_unreadable
         return instance
     if isinstance(item, NetlistFeedback):
-        return _feedback_to_dict(item)
+        return _feedback_to_dict(item, names)
     d: dict[str, Any] = {
         "kind": "scope",
         "uid": item.uid,
         "scope_kind": item.kind,
         "settings": settings_to_json(item.settings),
-        "selector": _netref_to_dict(item.selector) if item.selector else None,
-        "frames": [_frame_to_dict(f, verbose=verbose) for f in item.frames],
+        "terminals": [_terminal_to_dict(t, names) for t in item.terminals],
+        "frames": [_frame_to_dict(f, names, verbose=verbose) for f in item.frames],
         # Always present (empty for sequence/disabled/event scopes) -- see
         # NetlistScope.outputs docstring: a case scope's GammaMerge, or a
-        # loop scope's MuMerge/EtaMerge, or an In Place Element scope's
-        # InPlaceBorderDrive, tagged-union by "kind".
-        "outputs": [_merge_to_dict(m) for m in item.outputs],
+        # loop scope's MuMerge/EtaMerge, tagged-union by "kind".
+        "outputs": [_merge_to_dict(m, names) for m in item.outputs],
     }
     # Loop-only facts (see NetlistScope docstring) -- omitted for non-loop
     # scope kinds rather than always-present-but-empty, to keep the JSON
     # shape for case/sequence/disabled/event scopes unchanged.
-    if item.inputs:
-        d["inputs"] = [_structure_input_to_dict(i) for i in item.inputs]
     if item.kind in ("for", "while"):
-        d["count"] = _netref_to_dict(item.count) if item.count else None
-        d["tunnels"] = [
-            {
-                "kind": _LOOP_BORDER_KIND[t.tunnel_type],
-                "direction": t.direction,
-                "mode": _mode_to_json(t.mode),
-                "conditional": t.conditional,
-                "sr_initialized": t.sr_initialized,
-                "sr_stack_depth": t.sr_stack_depth,
-            }
-            for t in item.tunnels
-        ]
+        d["condition"] = (
+            _netref_to_dict(item.condition, names) if item.condition else None
+        )
     return d
 
 
@@ -520,19 +572,20 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
       (+ unknown) -- non-verbose keeps the plain ``required: bool`` exactly
       as before;
     - a top-level ``dependencies`` array -- the JSON counterpart of lvnet's
-      ``uses :`` manifest (each entry's own ``interface`` when it's a
+      ``uses:`` manifest (each entry's own ``interface`` when it's a
       resolved ``subVI`` dependency), see ``_dependency_to_dict``;
     - each terminal's own structured ``lv_type`` (connector pane, boundary
       inputs/outputs, dependency interfaces, and every instance's wired
       input/output throughout ``body``) alongside the existing flattened
-      ``type`` string -- the JSON counterpart of lvnet's ``types :``
-      footnote, see ``_lv_type_to_dict``.
+      ``type`` string -- the JSON counterpart of lvnet's ``types:``
+      section, see ``_lv_type_to_dict``.
 
     Non-verbose keeps every one of these OMITTED entirely, so default output
     (and the netlist-from-graph parity test, which compares non-verbose
     output) is byte/JSON-identical to pre-verbose output.
     """
     placed = placed_scopes(module)
+    names = net_names(module)
     result: dict[str, Any] = {
         "vi": module.vi_name,
         # Authored connector pane (pattern + canonically-ordered terminals), a
@@ -546,10 +599,19 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
                     "direction": p.direction,
                     "index": p.index,
                     "required": p.is_required,
-                    "default": p.default,
-                    "default_is_type_default": p.default_is_type_default,
+                    "default": (
+                        value_text(p.default, p.lv_type)
+                        if p.default is not None
+                        and (
+                            keeps_default_bytes(p.lv_type)
+                            or not isinstance(p.default, str | int | float)
+                        )
+                        else p.default
+                    ),
                     "caption": p.caption,
                     "caption_visible": p.caption_visible,
+                    "unit_label": p.unit_label,
+                    "unit_label_visible": p.unit_label_visible,
                     "starts_hidden": p.starts_hidden,
                     "enable_state": p.enable_state,
                     "mechanical_action": p.mechanical_action,
@@ -559,6 +621,12 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
                         )
                     ),
                     **({"wiring_rule": p.wiring_requirement.value} if verbose else {}),
+                    **(_pane_identity_to_dict(p) if verbose else {}),
+                    **(
+                        {"description": p.description}
+                        if verbose and p.description
+                        else {}
+                    ),
                     **(
                         {"lv_type": _lv_type_to_dict(p.lv_type)}
                         if verbose and p.lv_type is not None
@@ -587,7 +655,7 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
             {
                 "name": o.name,
                 "type": o.type_descriptor,
-                "source": _netref_to_dict(o.source) if o.source else None,
+                "source": _netref_to_dict(o.source, names) if o.source else None,
                 "caption": o.caption,
                 "caption_visible": o.caption_visible,
                 **_scope_entry(placed.drives_by_output.get(id(o))),
@@ -605,7 +673,7 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
         "body": [
             item_d
             for i in module.body
-            if (item_d := _item_to_dict(i, verbose=verbose)) is not None
+            if (item_d := _item_to_dict(i, names, verbose=verbose)) is not None
         ],
         "properties": vi_properties_to_dict(module.properties),
         "health": vi_health_to_dict(module.health),
@@ -615,6 +683,15 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
             else None
         ),
     }
+    if module.description is not None:
+        result["description"] = module.description
+    if module.panes:
+        result["panes"] = [{"uid": p.uid, "label": p.label} for p in module.panes]
+    if module.front_panel_labels:
+        result["front_panel_labels"] = [
+            {"uid": label.uid, "text": label.text}
+            for label in module.front_panel_labels
+        ]
     if module.tags:
         result["tags"] = [
             {
@@ -625,8 +702,10 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
             }
             for tag in module.tags
         ]
+    if verbose and module.language is not None:
+        result["language"] = module.language
     if verbose:
-        # The lvnet §7 ``uses :`` dependency manifest -- populated by
+        # The lvnet §7a ``uses:`` dependency manifest -- populated by
         # ``build_netlist_from_graph`` (``NetlistModule.dependencies``
         # docstring); gated on ``verbose`` so non-verbose output stays
         # unaffected.

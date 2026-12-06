@@ -17,12 +17,11 @@ from lvkit.codegen.builder import build_module
 from lvkit.graph import load_vi_by_path
 from lvkit.graph.core import InMemoryVIGraph
 from lvkit.graph.describe import describe_vi
-from lvkit.graph.lvnet_parse import netlist_signature, parse_lvnet
+from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import LvnetReconstructError, reconstruct_module
 from lvkit.graph.models import VIContext
 from lvkit.graph.netlist import (
     NetlistModule,
-    NetRef,
     build_netlist_from_graph,
     render_lvnet,
 )
@@ -31,6 +30,8 @@ from lvkit.graph.netlist_models import (
     BoundaryOutput,
     ConnectorPane,
     ConnectorPaneTerminal,
+    ConstantRef,
+    ControlRef,
     NetlistBoundaryInput,
     WiringRequirement,
 )
@@ -39,6 +40,7 @@ from lvkit.models import ClusterField, FPTerminal, LVType, LVTypeKind
 from lvkit.parser.models import ParsedWiringRule
 from lvkit.pipeline import create_import_resolver
 from tests.helpers import GENERATED_PACKAGE, exec_module, install_generated_package
+from tests.lvnet_lossless import assert_lossless
 from tests.samples import SAMPLES_ROOT
 from tests.test_lvnet_identity import _assert_graph_identity
 
@@ -90,8 +92,9 @@ def test_unwired_pane_lvnet_has_no_pane_slot_rows(vi: Path) -> None:
     assert all(t.index is None for t in module.connector_pane.terminals)
     for verbose in (False, True):
         text = render_lvnet(module, display_name=vi.name, verbose=verbose)
-        assert "@0" not in text
-        assert " @" not in text.split("block-diagram :")[0]
+        front_panel = text.split("block-diagram:")[0]
+        assert "@0" not in front_panel
+        assert " @" not in front_panel
     payload = netlist_to_dict(module)
     assert all(t["index"] is None for t in payload["connector_pane"]["terminals"])
 
@@ -125,9 +128,9 @@ def test_unwired_pane_wired_indicators_get_drive_lines() -> None:
     graph, key = _load(_ZORDER_VI)
     module = build_netlist_from_graph(graph, key)
     text = render_lvnet(module, display_name=_ZORDER_VI.name)
-    block = text.split("block-diagram :")[1]
-    assert "String out = String in" in block
-    assert "x+y = Add_" in block
+    block = text.split("block-diagram:")[1]
+    assert "front-panel::'String out' = front-panel::'String in'" in block
+    assert "front-panel::'x+y' = 'Add'#" in block
     outputs = netlist_to_dict(module)["outputs"]
     assert {o["name"] for o in outputs} == {"String out", "x+y"}
     assert all(o["source"] is not None for o in outputs)
@@ -153,7 +156,9 @@ def test_slot_zero_keeps_its_wiring_rule() -> None:
     assert by_name["error out"].wiring_rule == ParsedWiringRule.RECOMMENDED
     module = build_netlist_from_graph(graph, key)
     text = render_lvnet(module, display_name=vi.name, verbose=True)
-    assert "recommended @0" in text
+    assert "out 'error out'#" in text
+    assert "@0 : Error with (class=Cluster, " in text
+    assert "terminal=#136)" in text
 
 
 @pytest.mark.xfail(
@@ -187,7 +192,7 @@ def test_partly_wired_vi_names_off_pane_net_by_its_label() -> None:
     module = build_netlist_from_graph(graph, key)
     text = render_lvnet(module, display_name=vi.name)
     assert "::/" not in text
-    assert "= Data to Write" in text
+    assert "= front-panel::'Data to Write'" in text
 
 
 @pytest.mark.needs_samples
@@ -199,7 +204,7 @@ def test_partly_wired_vi_drives_its_off_pane_indicator() -> None:
     module = build_netlist_from_graph(graph, key)
     assert [o.name for o in module.off_pane_outputs] == ["Deleted Line"]
     text = render_lvnet(module, display_name=vi.name, verbose=True)
-    assert "Deleted Line = Get_Line_Name_" in text
+    assert "front-panel::'Deleted Line' = 'Get Line Name" in text
     payload = json.loads(json.dumps(netlist_to_dict(module)))
     assert "Deleted Line" in [o["name"] for o in payload["outputs"]]
     rebuilt = reconstruct_module(parse_lvnet(text))
@@ -357,7 +362,7 @@ def test_colliding_control_names_get_distinct_parameters_and_fields() -> None:
 def _duplicate_indicator_module(wired: tuple[bool, bool]) -> NetlistModule:
     """Two off-pane indicators sharing the label `Result`, optionally driven."""
     string = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="String")
-    source = NetRef(node=None, terminal="seed", occurrence=None, bare="seed")
+    source = ConstantRef(constant_uid=None, value="'seed'", lv_type=string)
     return NetlistModule(
         vi_name="Dup.vi",
         inputs=[],
@@ -368,8 +373,10 @@ def _duplicate_indicator_module(wired: tuple[bool, bool]) -> NetlistModule:
                 type_descriptor="String",
                 source=source if is_wired else None,
                 lv_type=string,
+                terminal_uid=f"90{n}",
+                front_panel_uid=f"80{n}",
             )
-            for is_wired in wired
+            for n, is_wired in enumerate(wired)
         ],
         connector_pane=ConnectorPane(
             pattern_id=None,
@@ -382,8 +389,10 @@ def _duplicate_indicator_module(wired: tuple[bool, bool]) -> NetlistModule:
                     wiring_requirement=WiringRequirement.UNKNOWN,
                     default=None,
                     lv_type=string,
+                    terminal_uid=f"90{n}",
+                    front_panel_uid=f"80{n}",
                 )
-                for _ in wired
+                for n, _ in enumerate(wired)
             ],
         ),
     )
@@ -395,7 +404,7 @@ def test_duplicate_off_pane_labels_keep_their_drive_lines_distinct(
 ) -> None:
     module = _duplicate_indicator_module(wired)
     text = render_lvnet(module, display_name="Dup.vi", verbose=True)
-    assert text.count("Result = ") == 2
+    assert text.count("front-panel::'Result'#80") == 2
     rebuilt = reconstruct_module(parse_lvnet(text))
     assert render_lvnet(rebuilt, display_name="Dup.vi", verbose=True) == text
     assert [o.source is not None for o in rebuilt.off_pane_outputs] == list(wired)
@@ -408,7 +417,10 @@ def test_reconstruct_rejects_a_drive_line_that_cannot_be_matched_to_one_row() ->
         verbose=True,
     )
     lines = text.splitlines()
-    lines.remove(next(line for line in lines if line.strip().startswith("Result =")))
+    drive = next(
+        line for line in lines if line.strip().startswith("front-panel::'Result'")
+    )
+    lines.remove(drive)
     with pytest.raises(LvnetReconstructError, match="cannot be matched"):
         reconstruct_module(parse_lvnet("\n".join(lines)))
 
@@ -436,10 +448,10 @@ _AWKWARD_LABELS = [
     pytest.param("x = y?", id="equals"),
     pytest.param("Image : Type", id="colon"),
     pytest.param("tab\there", id="tab"),
-    # #239: two spaces in a row, a backslash before a quote, a trailing " :".
+    # #239: two spaces in a row, a backslash before a quote, a trailing ":".
     pytest.param("triggeredAt  Index (Total)", id="two-spaces"),
     pytest.param('expand paths relative to "<base>:\\" (FALSE)', id="backslash"),
-    pytest.param("Sort devices by :", id="trailing-colon"),
+    pytest.param("Sort devices by:", id="trailing-colon"),
     pytest.param(": leading colon", id="leading-colon"),
     pytest.param("a ; b", id="semicolon"),
 ]
@@ -460,18 +472,30 @@ def _label_module(label: str, *, on_pane: bool) -> NetlistModule:
             wiring_requirement=WiringRequirement.UNKNOWN,
             default=None,
             lv_type=string,
+            terminal_uid="81" if direction == "input" else "82",
+            front_panel_uid="71" if direction == "input" else "72",
         )
 
-    source = NetRef(
-        node=None, terminal=label, occurrence=None, bare=label, boundary=True
-    )
+    source = ControlRef(name=label, terminal_uid="81", front_panel_uid="71")
     indicator = BoundaryOutput(
-        name=label, type_descriptor="String", source=source, lv_type=string
+        name=label,
+        type_descriptor="String",
+        source=source,
+        lv_type=string,
+        terminal_uid="82",
+        front_panel_uid="72",
     )
     return NetlistModule(
         vi_name="Names.vi",
         inputs=(
-            [NetlistBoundaryInput(name=label, type_descriptor="String", lv_type=string)]
+            [
+                NetlistBoundaryInput(
+                    name=label,
+                    type_descriptor="String",
+                    lv_type=string,
+                    terminal_uid="81",
+                )
+            ]
             if on_pane
             else []
         ),
@@ -499,8 +523,8 @@ def test_front_panel_labels_with_delimiters_round_trip(
     _assert_graph_identity(module, rebuilt, "Names.vi")
     drive = (rebuilt.outputs + rebuilt.off_pane_outputs)[0]
     assert drive.name == label
-    assert drive.source is not None
-    assert drive.source.bare == label
+    assert isinstance(drive.source, ControlRef)
+    assert drive.source.name == label
 
 
 @pytest.mark.needs_samples
@@ -527,8 +551,7 @@ def test_corpus_vi_with_delimiter_labels_round_trips(vi: Path, root: Path) -> No
     graph, key = load_vi_by_path(vi, LoadMode.MINIMAL, layout=False)
     module = build_netlist_from_graph(graph, key)
     text = render_lvnet(module, display_name=vi.name, verbose=True)
-    parsed = parse_lvnet(text)
-    assert netlist_signature(module) == netlist_signature(parsed)
-    rebuilt = reconstruct_module(parsed)
+    rebuilt = reconstruct_module(parse_lvnet(text))
+    assert_lossless(module, rebuilt, vi.name)
     assert render_lvnet(rebuilt, display_name=vi.name, verbose=True) == text
     _assert_graph_identity(module, rebuilt, vi.name)

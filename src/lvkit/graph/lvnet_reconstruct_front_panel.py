@@ -1,10 +1,11 @@
-"""Which ``front-panel :`` row a drive line or ``read`` line belongs to.
+"""Which ``front-panel:`` row a drive line or ``read`` line belongs to.
 
 An indicator's drive line and a control's ``read`` line name their terminal by
-its label; a terminal whose label another terminal shares also carries its uid
-(verbose text: ``Rate (id 5020) = 3``). A row is claimed by uid when the text has
-one, else by label in document order. Terse text cannot say which of two
-same-labelled terminals a line inside a structure is for, so that is an error.
+its label, ``front-panel::'<label>'``; a terminal whose label another control or
+indicator shares also carries its uid (``front-panel::'Rate'#5020 = 3``). A row is
+claimed by uid when the text has one, else by label in document order. A line
+inside a structure that gives no uid for a shared label cannot say which of the
+same-labelled terminals it is for, so that is an error.
 """
 
 from __future__ import annotations
@@ -12,11 +13,15 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import replace
 
-from .lvnet_grammar import _LVNET_UNWIRED
+from ..models import LVType
+from .lvnet_grammar import _LVNET_UNWIRED_KEYWORD
 from .lvnet_parse import ParsedBoundaryTerminal, ParsedIndicatorDrive
 from .lvnet_reconstruct_common import (
     HandleTarget,
     LvnetReconstructError,
+    control_front_panel_uid,
+    control_terminal_uid,
+    indicator_type_key,
     parse_source_token,
     require_netref,
 )
@@ -28,6 +33,16 @@ from .netlist_models import (
     NetlistItem,
     NetlistScope,
 )
+from .netref_text import terminal_key
+
+
+def _indicator_type(
+    item: ParsedIndicatorDrive, registry: dict[str, HandleTarget]
+) -> LVType | None:
+    """The type the ``front-panel:`` row of the indicator a drive line names
+    declares."""
+    target = registry.get(indicator_type_key(item.name))
+    return target.lv_type if target is not None else None
 
 
 def indicator_drive_output(
@@ -37,18 +52,21 @@ def indicator_drive_output(
     placed: bool,
 ) -> BoundaryOutput:
     """The indicator a drive line names, with the source it is driven from. Its
-    type and caption come from the ``front-panel :`` row it is claimed by."""
+    type and caption come from the ``front-panel:`` row it is claimed by."""
     source = (
         None
-        if item.source == _LVNET_UNWIRED
-        else require_netref(parse_source_token(item.source, registry))
+        if item.source == _LVNET_UNWIRED_KEYWORD
+        else require_netref(
+            parse_source_token(item.source, registry, _indicator_type(item, registry))
+        )
     )
     return BoundaryOutput(
         name=item.name,
         type_descriptor="",
         source=source,
         placed=placed,
-        terminal_uid=item.uid,
+        terminal_uid=control_terminal_uid(item.name, item.uid, registry),
+        front_panel_uid=control_front_panel_uid(item.name, item.uid, registry),
     )
 
 
@@ -90,14 +108,13 @@ def claim_indicator_drives(
             if any(d.placed and d.name == row.name for d in drives):
                 raise LvnetReconstructError(
                     f"{row.name!r} labels several indicators and one is driven "
-                    f"inside a structure: terse text cannot say which; "
-                    f"use verbose text, which gives each its terminal id"
+                    f"inside a structure without a #<uid>: it cannot say which"
                 )
         at = next(
             (
                 i
                 for i, d in enumerate(unclaimed)
-                if d.name == row.name and d.terminal_uid == row.uid
+                if d.name == row.name and d.front_panel_uid == row.uid
             ),
             None,
         )
@@ -113,37 +130,33 @@ def claim_indicator_drives(
 def check_control_reads(
     rows: list[ParsedBoundaryTerminal], reads: list[NetlistControlRead]
 ) -> None:
-    """Every ``read`` names one control row, and each row is read once."""
-    shared = _shared(rows)
+    """Every ``terminal`` node names one control row, and each row is read once. A
+    row written without its uid (terse text) is the one control with that label."""
     seen: set[tuple[str, str | None]] = set()
     for read in reads:
         matching = [
-            r for r in rows if r.name == read.name and r.uid == read.terminal_uid
+            r
+            for r in rows
+            if r.name == read.name and r.terminal_uid in (None, read.terminal_uid)
         ]
         if not matching:
             raise LvnetReconstructError(
-                f"'read {read.name}' names no control of the front panel"
-            )
-        if read.terminal_uid is None and read.name in shared:
-            raise LvnetReconstructError(
-                f"{read.name!r} labels several controls and one is read inside a "
-                f"structure: terse text cannot say which; use verbose text, "
-                f"which gives each its terminal id"
+                f"'terminal#{read.terminal_uid}' names no control "
+                f"{read.name!r} of the front panel"
             )
         key = (read.name, read.terminal_uid)
         if key in seen:
-            raise LvnetReconstructError(f"'read {read.name}' appears twice")
+            raise LvnetReconstructError(f"'terminal#{read.terminal_uid}' appears twice")
         seen.add(key)
 
 
 def mark_read_outputs(
-    body: list[NetlistItem], referenced: set[tuple[str, str]]
+    body: list[NetlistItem], referenced: set[tuple[str, int | str]]
 ) -> None:
     """Set ``NetlistOutput.read`` on every instance output the document names as a
-    source (``referenced``: producer uid and terminal)."""
+    source (``referenced``: the ``terminal_key`` of each)."""
     for item in walk_items(body):
         if isinstance(item, NetlistInstance):
             item.outputs = [
-                replace(o, read=(item.uid, o.net.terminal) in referenced)
-                for o in item.outputs
+                replace(o, read=terminal_key(o.net) in referenced) for o in item.outputs
             ]

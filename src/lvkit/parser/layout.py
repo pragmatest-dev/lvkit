@@ -35,6 +35,7 @@ from ..vi_files import is_vi_file
 from .border_dco import BORDER_DCO_KIND, GEOMETRY_ONLY_CLASSES, border_dco
 from .extfunc_bounds import extfunc_mirrored_bounds
 from .image_resources import carve_png, decode_picc_points, resources_for_heap
+from .label_flags import label_is_hidden
 from .utils import (
     FP_HIDDEN,
     extract_caption,
@@ -488,11 +489,7 @@ def _field_label_hidden(field_el: ET.Element) -> bool:
     lab = field_el.find("partsList/SL__arrayElement[@class='label'][partID='16']")
     if lab is None:
         return True
-    try:
-        flags = int((lab.findtext("objFlags") or "0").strip())
-    except ValueError:
-        return False
-    return bool(flags & 0x8)
+    return label_is_hidden(lab.findtext("objFlags"))
 
 
 # Front-panel/block-diagram ddo classes whose control shape is an array —
@@ -929,11 +926,7 @@ class _LayoutBuilder:
         lbl = elem.find("label")
         if lbl is None:
             return
-        try:
-            flags = int((lbl.findtext("objFlags") or "0").strip())
-        except ValueError:
-            return
-        if flags & 0x8:
+        if label_is_hidden(lbl.findtext("objFlags")):
             self.hidden_labels.add(uid)
 
     # -- uid collection -------------------------------------------------

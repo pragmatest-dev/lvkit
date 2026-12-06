@@ -17,8 +17,9 @@ from lvkit.graph.describe import (
     _describe_constant_line,
 )
 from lvkit.graph.loading import LoadMode
+from lvkit.graph.lvnet_object_values import error_cluster_text
 from lvkit.graph.models import Constant
-from lvkit.graph.op_walk import _format_error_cluster
+from lvkit.graph.op_walk import _const_value_str
 from lvkit.models import LVType
 from tests.helpers import error_cluster_type, vi_key
 from tests.samples import SAMPLES_ROOT
@@ -53,25 +54,23 @@ class TestErrorClusterFormatting:
         assert _const_type_str(_error_const()) == "Error"
 
     def test_value_renders_code_and_source(self):
-        out = _format_error_cluster(
-            "{'status': True, 'code': 17, 'source': 'Mean should be positive'}"
+        out = _const_value_str(
+            _error_const(value="{'status': True, 'code': 17, 'source': 'Mean'}")
         )
-        assert out == 'code 17: "Mean should be positive"'
+        assert out == "{'status': True, 'code': 17, 'source': 'Mean'}"
 
     def test_value_accepts_dict(self):
-        out = _format_error_cluster({"status": True, "code": 42, "source": "boom"})
-        assert out == 'code 42: "boom"'
+        out = error_cluster_text({"status": True, "code": 42, "source": "boom"})
+        assert out == "{'status': True, 'code': 42, 'source': 'boom'}"
 
     def test_no_error_value(self):
-        out = _format_error_cluster({"status": False, "code": 0, "source": ""})
-        assert out == "no error"
+        out = error_cluster_text({"status": False, "code": 0, "source": ""})
+        assert out == "{'status': False, 'code': 0, 'source': ''}"
 
-    def test_constant_line_has_no_raw_dict(self):
+    def test_constant_line_shows_the_cluster(self):
         line = _describe_constant_line(_error_const())
         assert "Error" in line
-        assert "code 17" in line
-        # The ugly raw dict repr must not leak through.
-        assert "{'status'" not in line
+        assert "{'status': True, 'code': 17, 'source': 'bad'}" in line
 
 
 # ── Real-VI construction: constants get attributed to frames ─────────────

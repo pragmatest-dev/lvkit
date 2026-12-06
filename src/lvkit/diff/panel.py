@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from ..graph.diff_frames import FramePairs, FrameStep, Location
-from ..graph.render_lvnet import lvnet_literal_token
+from ..graph.lvnet_scalar import lvnet_literal_token
 from ..parser.layout import Rect
 from ..parser.models import (
     ParsedFPControl,

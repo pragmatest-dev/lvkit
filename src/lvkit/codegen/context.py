@@ -31,9 +31,11 @@ from lvkit.graph.models import (
 )
 from lvkit.graph.operations import OperationsMixin, frame_key
 from lvkit.graph.typed_default import typed_default
+from lvkit.graph.vi_reference import is_static_vi_reference
 from lvkit.lv_type_codes import is_boolean_type_name
 from lvkit.models import (
     ClusterField,
+    ComplexValue,
     Frame,
     LVType,
     LVTypeKind,
@@ -996,11 +998,7 @@ class CodeGenContext:
             if named is not const.lv_type:
                 const = const.model_copy(update={"lv_type": named})
         lv_type = const.lv_type
-        if (
-            lv_type is not None
-            and lv_type.underlying_type == "VIRefnum"
-            and isinstance(const.value, str)
-        ):
+        if is_static_vi_reference(const) and isinstance(const.value, str):
             return self.vi_reference_expression(const.value, const.referenced_vi_key)
         if lv_type is not None and lv_type.ref_type == "UDClassInst":
             return self.class_object_expression(lv_type)
@@ -1028,7 +1026,10 @@ class CodeGenContext:
                 lv_type.underlying_type == "MeasureData"
                 and const.structured_value is not None
             )
-            or isinstance(const.structured_value, (VariantData, PictureData))
+            or isinstance(
+                const.structured_value, (VariantData, PictureData, ComplexValue)
+            )
+            or lv_type.fixed_point is not None
             or (
                 const.structured_value is not None
                 and lv_type.kind in (LVTypeKind.CLUSTER, LVTypeKind.ARRAY)

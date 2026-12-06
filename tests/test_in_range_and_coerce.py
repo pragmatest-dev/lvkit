@@ -17,10 +17,6 @@ from types import SimpleNamespace
 import pytest
 
 from lvkit.codegen.gaps import Gap
-from lvkit.codegen.nodes.ops.in_range_and_coerce import (
-    INCLUDE_LOWER_LIMIT,
-    INCLUDE_UPPER_LIMIT,
-)
 from lvkit.graph import InMemoryVIGraph
 from lvkit.models import ClusterField, LVType, LVTypeKind
 from lvkit.timestamp_value import TIMESTAMP_FLAVOR, timestamp_from_parts
@@ -33,6 +29,9 @@ TIMESTAMP = LVType(
     underlying_type="MeasureData",
     measure_flavor=TIMESTAMP_FLAVOR,
 )
+# The node's own ``objFlags`` bits (``data/function_options.json``).
+INCLUDE_LOWER_LIMIT = 0x200000
+INCLUDE_UPPER_LIMIT = 0x100000
 BOOL_ARRAY = array("Boolean")
 DBL_ARRAY = array("NumFloat64")
 

@@ -1,51 +1,50 @@
 """The drive lines of a scope: ``<net> = <source>`` pairs a structure writes.
 
-A structure opens its block with the wires into it that no frame reads, closes
-each frame with the values the frame drives onto the structure's output nets,
-and a loop writes its count and conditional-terminal wires. Render writes these
-lines and the signature that gates the round trip compares them, so both read
-them from here. Each function takes ``render_source``, the one function that
-spells a source (``render_lvnet._render_lvnet_source`` bound to its handle map).
+A structure closes each frame with the values the frame drives onto the structure's
+output nets. Each function takes ``render_source``, the one function that spells a
+source (``render_lvnet._render_lvnet_source`` bound to its handle map).
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from dataclasses import replace
+from collections.abc import Sequence
+from typing import Protocol
 
+from ..models import LVType
 from .lvnet_grammar import (
-    _LVNET_LOOP_CONDITION_TERMINAL,
-    _LVNET_LOOP_COUNT_TERMINAL,
+    _LVNET_DRIVER_OP,
     _LVNET_SEQUENCE_LOCAL_UNREADABLE,
-    _LVNET_TERMINAL_SEP,
-    _LVNET_UNWIRED,
-    lvnet_net_separator,
+    _LVNET_UNWIRED_KEYWORD,
 )
 from .lvnet_scalar import lvnet_literal_token
 from .netlist_models import (
     DefaultValue,
-    ForLoopSettings,
     FrameOutputDrive,
     GammaMerge,
     NetlistScope,
     NetRef,
+    ScopeTerminal,
     SequenceLocalDrive,
     SequenceLocalUnreadable,
-    WhileLoopSettings,
+    StructureTerminal,
 )
 
-SourceText = Callable[[NetRef | DefaultValue], str]
+
+class SourceText(Protocol):
+    """How a source is spelled; ``site_type`` is the type the position that reads it
+    declares, so a constant of another type can say its own."""
+
+    def __call__(
+        self, source: NetRef | DefaultValue, site_type: LVType | None = None
+    ) -> str: ...
 
 
-def written_in_full(source: NetRef | DefaultValue) -> NetRef | DefaultValue:
-    """``source`` for a position where ``(default <Type>)`` already means an
-    unwired terminal (a case frame's output tunnel, a loop output tunnel, a
-    variable write): a constant there is written as its value, never in the
-    terse short form, so reading the text back cannot take it for an unwired
-    terminal."""
-    if isinstance(source, NetRef) and source.default_type is not None:
-        return replace(source, default_type=None)
-    return source
+def drive_line(net: str, source: str) -> str:
+    """One drive line: ``<net> = <source>``, or ``<net> unwired`` for a tunnel a
+    frame leaves unwired (its source is the word ``unwired``)."""
+    if source == _LVNET_UNWIRED_KEYWORD:
+        return f"{net} {_LVNET_UNWIRED_KEYWORD}"
+    return f"{net}{_LVNET_DRIVER_OP}{source}"
 
 
 def is_dead_slot(type_descriptor: str, wired: bool) -> bool:
@@ -55,55 +54,12 @@ def is_dead_slot(type_descriptor: str, wired: bool) -> bool:
     return type_descriptor == "Void" and not wired
 
 
-def lvnet_loop_net(scope: NetlistScope, terminal: str) -> str:
-    """A loop's own terminal as a net name: ``loop_<uid>::<terminal>``."""
-    return f"loop_{scope.uid}{_LVNET_TERMINAL_SEP}{terminal}"
-
-
-def loop_count_drives(
-    scope: NetlistScope, render_source: SourceText
-) -> list[tuple[str, str]]:
-    """The ``(net, source)`` line for a For Loop's count wire
-    (``loop_<uid>::N = <source>``); none when nothing is wired to it."""
-    if scope.count is None:
-        return []
-    return [
-        (
-            lvnet_loop_net(scope, _LVNET_LOOP_COUNT_TERMINAL),
-            render_source(scope.count),
-        )
-    ]
-
-
-def loop_condition_drives(
-    scope: NetlistScope, render_source: SourceText
-) -> list[tuple[str, str]]:
-    """The ``(net, source)`` line for the wire on a loop's conditional terminal
-    (``loop_<uid>::condition = <source>``, ``?`` when it is unwired); none for a
-    loop with no conditional terminal."""
-    if not isinstance(scope.settings, ForLoopSettings | WhileLoopSettings):
-        return []
-    if scope.settings.stop is None:
-        return []
-    source = (
-        render_source(scope.selector)
-        if scope.selector is not None
-        else _LVNET_UNWIRED
-    )
-    return [(lvnet_loop_net(scope, _LVNET_LOOP_CONDITION_TERMINAL), source)]
-
-
-def structure_input_drives(
-    scope: NetlistScope, render_source: SourceText
-) -> list[tuple[str, str]]:
-    """The ``(net, source)`` lines a structure opens its block with: each wire
-    into it that no frame reads (``sequence_<uid>::in0 = <source>``), an Event
-    Structure's ``timeout`` and the wire into the left terminal of its
-    ``dynamic`` pair."""
-    return [
-        (lvnet_net_separator(i.net), render_source(i.value))
-        for i in scope.inputs
-    ]
+def terminal_type(
+    terminals: Sequence[ScopeTerminal], net: StructureTerminal
+) -> LVType | None:
+    """The type ``terminals`` (a structure's) declare for the terminal ``net`` names
+    (``None`` when they declare none)."""
+    return next((t.declared.lv_type for t in terminals if t.net == net), None)
 
 
 def frame_drives(
@@ -111,7 +67,7 @@ def frame_drives(
 ) -> list[tuple[str, str]]:
     """The ``(net, source)`` drive lines closing the frame at ``position`` of
     ``scope.frames``: the value it puts on each case / event output tunnel (an
-    unwired frame takes ``(default <Type>)``), then each sequence local it
+    unwired frame takes the word ``unwired``), then each sequence local it
     writes, each output tunnel a Sequence or Disable structure's frame wires,
     and the dynamic-pair value an Event frame wires. Drives are matched to the
     frame by position, so two frames with one label keep their own lines."""
@@ -122,22 +78,28 @@ def frame_drives(
             if entry is not None:
                 lines.append(
                     (
-                        lvnet_net_separator(merge.net),
-                        render_source(written_in_full(entry.source)),
+                        render_source(merge.net),
+                        _LVNET_UNWIRED_KEYWORD
+                        if isinstance(entry.source, DefaultValue)
+                        else render_source(
+                            entry.source, terminal_type(scope.terminals, merge.net)
+                        ),
                     )
                 )
         elif isinstance(merge, SequenceLocalDrive | FrameOutputDrive):
             if merge.position == position:
+                site = (
+                    terminal_type(scope.terminals, merge.net)
+                    if isinstance(merge, FrameOutputDrive)
+                    else None
+                )
                 lines.append(
-                    (
-                        lvnet_net_separator(merge.net),
-                        render_source(merge.value),
-                    )
+                    (render_source(merge.net), render_source(merge.value, site))
                 )
         elif isinstance(merge, SequenceLocalUnreadable) and merge.position == position:
             attribute = (
                 f"({_LVNET_SEQUENCE_LOCAL_UNREADABLE} "
                 f"{lvnet_literal_token(merge.reason)})"
             )
-            lines.append((lvnet_net_separator(merge.net), attribute))
+            lines.append((render_source(merge.net), attribute))
     return lines

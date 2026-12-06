@@ -20,7 +20,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from enum import IntEnum, StrEnum
-from typing import Any, Literal
+from typing import Any, Literal, TypeAlias, Union
 
 import hightime
 from pydantic import BaseModel
@@ -29,6 +29,8 @@ from .control_classes import vi_server_class
 from .conversion_gap import ConversionGap
 from .dotnet_types import DotNetType
 from .dynamic_data import DYNAMIC_DATA_ANNOTATION, DYNAMIC_DATA_FLAVOR
+from .event_source import EventSourceKind, event_source_kind
+from .key_binding import KeyBinding
 from .lv_type_codes import (
     BOOLEAN_TYPE_NAMES,
     COMPLEX_TYPE_NAMES,
@@ -37,14 +39,19 @@ from .lv_type_codes import (
     is_boolean_type_name,
     is_int32_type_name,
     is_string_type_name,
+    is_unit_number_name,
+    plain_number_name,
 )
+from .measure_flavors import flavor_type_word
+from .physical_units import unit_part_text
 from .picture_records import PictureData
 from .refnum_kinds import (
     REFNUM_WORD,
-    ServerClass,
+    ServerClass,  # noqa: F401  (the two classes lvkit acts on, read by callers)
     refnum_head,
     refnum_kind_words,
 )
+from .refnum_tag import RefnumTag
 from .string_literal import quote_string
 from .timestamp_value import TIMESTAMP_FLAVOR, timestamp_value_text
 from .type_names import derive_python_name, is_enum_member_name
@@ -81,6 +88,32 @@ class ValuesNotKept:
             f"an array of {self.element_count} elements ({shape}) whose values "
             "are not kept"
         )
+
+
+@dataclass(frozen=True)
+class ComplexValue:
+    """A decoded complex number: its two components as text (``real`` first), each
+    the shortest decimal that reads back to the stored number. ``str`` is the
+    Python literal of the pair (``(1+2j)``), the display text every scalar value
+    has."""
+
+    real: str
+    imag: str
+
+    def __str__(self) -> str:
+        return str(complex(float(self.real), float(self.imag)))
+
+
+@dataclass(frozen=True)
+class EmptyArray:
+    """A multi-dimensional array with no elements whose dimension sizes are not
+    all zero (a 0 x 3 array holds nothing but is not a 3 x 0 array):
+    ``dimension_sizes`` are the sizes the value stores, slowest-varying first."""
+
+    dimension_sizes: tuple[int, ...]
+
+    def __str__(self) -> str:
+        return "[]"
 
 
 @dataclass(frozen=True)
@@ -149,6 +182,21 @@ class UnreadPath:
         return f"a path of unknown type {self.path_type}"
 
 
+@dataclass(frozen=True)
+class UnreadFixedPoint:
+    """A fixed-point value whose stored number cannot be told apart from another
+    reading of its bytes (it is outside the range its type holds), so it is read
+    past but not turned into a number. ``detail`` says why."""
+
+    detail: str
+
+    def __str__(self) -> str:
+        return f"<fixed-point value not decoded: {self.detail}>"
+
+    def reason(self) -> str:
+        return f"a fixed-point value that is not decoded ({self.detail})"
+
+
 UnwritableValue = (
     ValuesNotKept
     | UndecodedPicture
@@ -156,6 +204,7 @@ UnwritableValue = (
     | UnreadPrivateData
     | ValueNotStored
     | UnreadPath
+    | UnreadFixedPoint
 )
 
 
@@ -198,6 +247,69 @@ class SavedTag:
         return shown if isinstance(shown, str) else str(shown)
 
 
+@dataclass(frozen=True)
+class UndecodedValue:
+    """A part of a value that is not decoded, with the reason a view shows: what
+    ``reason()`` of each class of ``_UNWRITABLE_TYPES`` says."""
+
+    reason: str
+
+
+
+@dataclass(frozen=True)
+class UntypedValue:
+    """The lvnet text of a value read at a position that declares no type (a case
+    selector, a loop wire, a variable write): the text is all there is to hold, and
+    a view writes it back as it is."""
+
+    text: str
+
+
+# A decoded value as the model holds it: the text of a scalar (``_decode_element``;
+# a class object is the text of its class), a cluster by field name, an array as
+# lists nested one level per dimension, and the value classes of this module.
+StructuredValue: TypeAlias = Union[  # noqa: UP007 -- a recursive alias
+    str,
+    None,
+    ComplexValue,
+    EmptyArray,
+    hightime.datetime,
+    VariantData,
+    PictureData,
+    UndecodedValue,
+    UntypedValue,
+    list["StructuredValue"],
+    dict[str, "StructuredValue"],
+]
+
+
+def undecoded_parts_as_values(value: object) -> object:
+    """``value`` with every part that is not decoded (an array too large to keep,
+    a Picture whose records do not read, a path of unknown type, ...) replaced by an
+    ``UndecodedValue`` of the reason it gives, in clusters, arrays and Variants. A
+    Picture that reads as records stays ``PictureData``."""
+    if isinstance(value, _UNWRITABLE_TYPES):
+        return UndecodedValue(value.reason())
+    if isinstance(value, dict):
+        return {k: undecoded_parts_as_values(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [undecoded_parts_as_values(v) for v in value]
+    if isinstance(value, VariantData):
+        return _variant_with_values(value)
+    return value
+
+
+def _variant_with_values(variant: VariantData) -> VariantData:
+    return replace(
+        variant,
+        value=undecoded_parts_as_values(variant.value),
+        attributes=tuple(
+            (name, _variant_with_values(attribute))
+            for name, attribute in variant.attributes
+        ),
+    )
+
+
 def plain_structured(value: object) -> object:
     """``value`` as a front-panel default shows it: a Variant is the display text
     ``Variant()`` when empty, else the value it holds; arrays and clusters are
@@ -221,6 +333,7 @@ _UNWRITABLE_TYPES = (
     UnreadPrivateData,
     ValueNotStored,
     UnreadPath,
+    UnreadFixedPoint,
 )
 
 
@@ -348,13 +461,19 @@ class PaneSlot:
     """One used terminal of a connector pane: its slot ``index``, whether it is an
     output, the type of the value it carries and, when its descriptor is labelled,
     the terminal's ``name``; ``dynamic_dispatch`` for a Dynamic Dispatch terminal
-    (the pane is a dynamic-dispatch member VI's)."""
+    (the pane is a dynamic-dispatch member VI's); ``follows`` the slot indexes of
+    this pane the slot's ``ThrallSources`` lists, in file order (the type of this
+    slot follows the types of those slots)."""
 
     index: int
     is_output: bool
     type: LVType
     name: str | None = None
     dynamic_dispatch: bool = False
+    follows: tuple[int, ...] = ()
+    # The slot's wiring rule as ``ParsedWiringRule`` numbers it (1 required,
+    # 2 recommended, 3 optional), from the slot's stored flags.
+    wiring_rule: int = 2
 
 
 @dataclass(frozen=True)
@@ -370,6 +489,38 @@ class EventRegRow:
     type: LVType | None = field(default=None, compare=False, repr=False)
 
 
+# The bits of a Python float's significand (an IEEE binary64).
+FLOAT_SIGNIFICAND_BITS = 53
+
+# The stored type name of a connector pane (a VI's interface).
+FUNCTION_TYPE_NAME = "Function"
+# NI's name for a VI reference that carries a connector pane.
+STRICT_VI_REFNUM_PREFIX = "strictly typed "
+
+
+@dataclass(frozen=True)
+class FixedPointFormat:
+    """The format of a fixed-point number: whether it is signed, its word length
+    in bits and its integer word length (the bits left of the binary point; may
+    exceed the word or be negative). A stored number ``n`` is ``n * 2**-(word_bits
+    - integer_bits)``."""
+
+    signed: bool
+    word_bits: int
+    integer_bits: int
+
+    @property
+    def fits_float(self) -> bool:
+        """Whether every number of this format is exactly a Python ``float``: its
+        word is no wider than a double's 53-bit significand."""
+        return self.word_bits <= FLOAT_SIGNIFICAND_BITS
+
+    @property
+    def fraction_bits(self) -> int:
+        """The bits right of the binary point."""
+        return self.word_bits - self.integer_bits
+
+
 @dataclass
 class LVType:
     """LabVIEW type structure - unified representation for all types."""
@@ -380,18 +531,39 @@ class LVType:
     classname: str | None = None
     # The VI Server class a generic reference (``LVObjCtl``) is of, when its type
     # says. None for any other reference.
-    server_class: ServerClass | None = None
+    server_class: str | None = None
+    # The stored class number of a generic reference whose number no class names
+    # (``server_class`` is then None); None for any other reference.
+    class_id: int | None = None
     # A User Event refnum's event name: the label of the data type wired to
     # Create User Event (for a type-definition data type, the label on the
     # constant's own instance of it, not the .ctl file name). None for every
     # other refnum and for an unlabeled data type.
     user_event_name: str | None = None
+    # The tag part of a reference control that names a resource (a VISA resource
+    # name, a DAQmx task, ...); None for every other type.
+    refnum_tag: RefnumTag | None = None
+    # A user-defined, VISA or IVI reference's stored class (``Ident``: ``Task``,
+    # ``Instr``, ``niDCPower``) and the library that owns it (``TypeName``:
+    # ``NIDAQ``); None when the file stores none and for every other type.
+    ref_ident: str | None = None
+    ref_type_name: str | None = None
+    # An I/O name type (a ``Tag`` type, standalone or inside a reference): the
+    # stored ``tagType`` number (``RefnumTagKind`` names the known ones) and, for
+    # a user-defined one, its own ``Ident``; None for every other type.
+    tag_code: int | None = None
+    tag_ident: str | None = None
     # An Event Registration refnum's rows, in row order; None for every other type.
     event_rows: tuple[EventRegRow, ...] | None = None
     # The .NET type of a .NET node's terminal, as the VI records it. The VI types
     # the terminal as a DotNet refnum (or, for a .NET enum, an I32); this is the
     # type the node actually passes.
     dotnet_type: DotNetType | None = None
+    # A fixed-point number's format (``FixedPoint``); None for every other type.
+    fixed_point: FixedPointFormat | None = None
+    # A number with units' unit: its pairs (base unit id, power) in stored order
+    # (``physical_units``); None for every other type.
+    unit: tuple[tuple[int, int], ...] | None = None
 
     values: dict[str, EnumValue] | None = None
     fields: list[ClusterField] | None = None
@@ -401,10 +573,22 @@ class LVType:
     # other type.
     # ``compare=False`` -- what a VI of this type must have, not type identity.
     pane: tuple[PaneSlot, ...] | None = field(default=None, compare=False)
+    # A Function type's connector-pane pattern id (4815 ...); None for every other
+    # type. ``compare=False`` like ``pane``: part of what a VI of this type must
+    # have, not type identity.
+    pane_pattern: int | None = field(default=None, compare=False)
     # A Map's value type (``element_type`` is its key type); None for every
     # other type.
     value_type: LVType | None = None
     dimensions: int | None = None
+    # An array's size in each dimension, slowest-varying first: None for a
+    # dimension of variable size, the fixed size otherwise. None for every other
+    # type, and for an array whose file stores no dimension.
+    dimension_sizes: tuple[int | None, ...] | None = None
+    # The cluster a new element of an array of clusters holds when it differs
+    # from the cluster's own default (the array control's template, a control
+    # file's own); None for every other type.
+    element_default: object = None
     typedef_path: str | None = None
     typedef_name: str | None = None
     # The typedef's ``.ctl`` file name and the class's ``.lvclass`` file name,
@@ -488,7 +672,7 @@ class LVType:
 
     def scalar_descriptor(self) -> str:
         """The scalar token of this type without its typedef name (``U32`` for
-        a typedef ``IEColor`` of a U32): what the ``types :`` footnote defines
+        a typedef ``IEColor`` of a U32): what the ``types:`` section defines
         the name as."""
         return replace(self, typedef_name=None).type_descriptor(expand_named=False)
 
@@ -541,14 +725,14 @@ class LVType:
             if self.kind in (LVTypeKind.ENUM, LVTypeKind.RING):
                 return "int"
             if self.is_named_scalar():
-                return _LV_TO_PYTHON_TYPE.get(self.underlying_type or "", "Any")
+                return self._scalar_python_type()
             return "Any"
         if self.kind == LVTypeKind.PRIMITIVE:
             if self.is_timestamp:
                 return "hightime.datetime"
             if self.is_dynamic_data:
                 return DYNAMIC_DATA_ANNOTATION
-            return _LV_TO_PYTHON_TYPE.get(self.underlying_type or "", "Any")
+            return self._scalar_python_type()
         elif self.kind == LVTypeKind.ARRAY:
             inner = self.element_type.to_python(names) if self.element_type else "Any"
             result = f"list[{inner}]"
@@ -563,6 +747,13 @@ class LVType:
         elif self.kind in (LVTypeKind.ENUM, LVTypeKind.RING):
             return "int"
         return "Any"
+
+    def _scalar_python_type(self) -> str:
+        """The Python type of a primitive that is one value: a fixed-point number
+        is a ``float`` while its word fits a float exactly."""
+        if self.fixed_point is not None and self.fixed_point.fits_float:
+            return "float"
+        return _LV_TO_PYTHON_TYPE.get(self.underlying_type or "", "Any")
 
     def enum_member_ref(
         self, ordinal: int, names: TypeNamer | None = None
@@ -593,12 +784,12 @@ class LVType:
             return None
 
     def item_labels(self, spell: Callable[[str], str] = str) -> list[str]:
-        """The items of this enum or ring in value order, each ``name`` when the
-        values are 0, 1, 2, ... and ``name = value`` when they are not (a ring
-        numbered by its own values). ``spell`` writes each name."""
+        """The items of this enum or ring in item order, each ``name`` when the
+        values are 0, 1, 2, ... in that order and ``name = value`` when they are
+        not (a ring numbered by its own values). ``spell`` writes each name."""
         if not self.values:
             return []
-        items = sorted(self.values.items(), key=lambda kv: kv[1].value)
+        items = list(self.values.items())
         if [ev.value for _, ev in items] == list(range(len(items))):
             return [spell(name) for name, _ in items]
         return [f"{spell(name)} = {ev.value}" for name, ev in items]
@@ -707,13 +898,16 @@ class LVType:
                 if self.classname:
                     return self.classname
                 head = refnum_head(self.ref_type, self.server_class)
+                if (
+                    self.element_type is not None
+                    and self.element_type.underlying_type == FUNCTION_TYPE_NAME
+                ):
+                    return f"{STRICT_VI_REFNUM_PREFIX}{head}"
                 # A refnum that carries a type shows it in braces, like a
                 # cluster/enum shows its members: ``Queue refnum{Error}``,
                 # ``Notifier refnum{DBL}``.
                 if self.element_type is not None and head != REFNUM_WORD:
-                    inner = self.element_type.type_descriptor(
-                        expand_named=expand_named
-                    )
+                    inner = self.element_type.type_descriptor(expand_named=expand_named)
                     if self.user_event_name:
                         inner = f"{self.user_event_name}: {inner}"
                     return f"{head}{{{inner}}}"
@@ -724,10 +918,36 @@ class LVType:
                 key = _member_descriptor(self.element_type, expand_named)
                 value = _member_descriptor(self.value_type, expand_named)
                 return f"map{{{key}: {value}}}"
+            if self.underlying_type == "MeasureData" and self.measure_flavor:
+                return _measure_data_descriptor(self.measure_flavor)
+            if self.fixed_point is not None:
+                sign = "signed" if self.fixed_point.signed else "unsigned"
+                return (
+                    f"FixedPoint{{{sign}, word-length={self.fixed_point.word_bits}, "
+                    f"integer-word-length={self.fixed_point.integer_bits}}}"
+                )
+            if is_unit_number_name(self.underlying_type):
+                number = SCALAR_TYPE_DESCRIPTOR[
+                    plain_number_name(self.underlying_type or "")
+                ]
+                return f"{number}{{{unit_part_text(self.unit)}}}"
             return SCALAR_TYPE_DESCRIPTOR.get(
                 self.underlying_type or "", self.underlying_type or "?"
             )
         return "?"
+
+
+def _measure_data_descriptor(flavor: str) -> str:
+    """A MeasureData type's label: its type word with the sample type of an
+    analog waveform in braces (``Waveform{DBL}``, ``DigitalWaveform``,
+    ``TimeStamp``); ``MeasureData{<code>}`` for a flavor the table does not name."""
+    try:
+        word, sample = flavor_type_word(flavor)
+    except KeyError:
+        return f"MeasureData{{{flavor}}}"
+    if sample is None:
+        return word
+    return f"{word}{{{SCALAR_TYPE_DESCRIPTOR.get(sample, sample)}}}"
 
 
 def _member_descriptor(member: LVType | None, expand_named: bool) -> str:
@@ -778,22 +998,33 @@ class EnumValue:
 
     value: int
     description: str | None = None
+    # A ring item shown disabled (its number is in the ring's
+    # ``ringDisabledIndicies``): it cannot be chosen. Always False for an enum.
+    disabled: bool = False
 
 
 def enum_values_from_labels(
-    labels: list[str], values: list[int] | None = None
+    labels: list[str],
+    values: list[int] | None = None,
+    disabled: list[int] | None = None,
 ) -> dict[str, EnumValue]:
     """An ordered label list -> ``{label: EnumValue(value)}``. The one place
     enum/ring members get their values, shared by every type reconstructor
     (VCTP, CONP, FP-heap) so they can't drift.
 
-    ``values`` are a ring's own item values (its heap ``ringSparseValues``,
-    see ``parser.fp_heap_type.ring_sparse_values``), parallel to ``labels``.
+    ``values`` are a ring's own item values (its heap ``ringSparseValues`` or
+    its default-data slot, see ``parser.fp_heap_type.ring_item_values``),
+    parallel to ``labels``.
     Without them, or when the two lists don't line up, each item's value is
-    its ordinal, as for an enum."""
+    its ordinal, as for an enum. ``disabled`` are the 0-based item numbers
+    (positions in ``labels``, not values) the ring shows disabled."""
     if not values or len(values) != len(labels):
         values = list(range(len(labels)))
-    return {label: EnumValue(value=v) for label, v in zip(labels, values)}
+    off = set(disabled or ())
+    return {
+        label: EnumValue(value=v, disabled=i in off)
+        for i, (label, v) in enumerate(zip(labels, values))
+    }
 
 
 @dataclass
@@ -925,11 +1156,12 @@ class Terminal(BaseModel):
     # this must never change generated code. Used by the renderer's connector-
     # pane hover / tooltip and by describe. See graph/construction.py.
     display_name: str | None = None
-    # Full dotted navigation path to a NESTED Bundle/Unbundle-By-Name field
-    # (e.g. "Strain Config.strain gage information.poisson ratio") — tooltip-only
-    # detail beside the terse leaf ``display_name`` the glyph shows. None for a
-    # top-level field. Set at the ``stamp_nmux_lane_names`` seam.
-    field_path: str | None = None
+    # The cluster-level names down to a NESTED Bundle/Unbundle-By-Name field
+    # (``("Strain Config", "strain gage information", "poisson ratio")``): the
+    # terminal's name in lvnet and the tooltip beside the terse leaf
+    # ``display_name`` the glyph shows. Empty for a top-level field. Set at the
+    # ``stamp_nmux_lane_names`` seam.
+    field_path: tuple[str, ...] = ()
     lv_type: LVType | None = None
     var_name: str | None = None  # set during codegen
     nmux_role: str | None = None  # "agg" or "list"
@@ -948,6 +1180,9 @@ class Terminal(BaseModel):
     # Picture's drawing) that code generation has no value to write for.
     unwritable: UnwritableValue | None = None
     inverted: bool = False  # "Not" applied to this terminal (e.g. cpdArith)
+    # The terminal is hidden (Visible Items): LabVIEW does not draw it and it
+    # cannot be wired (``parser/flags.py``, ``TERMINAL_HIDDEN``).
+    hidden: bool = False
     # An Index Array index with indexing disabled: its dimension is taken whole.
     indexing_disabled: bool = False
     # The DCO uid this terminal's heap ``<dco>`` names. Terminals that name the
@@ -1138,6 +1373,9 @@ class FPTerminal(Terminal):
     # its label) and whether it is shown. The label stays the identity.
     caption: str | None = None
     caption_visible: bool = False
+    # The unit a number with units is shown with (``mm``) and whether it is shown.
+    unit_label: str | None = None
+    unit_label_visible: bool = False
     # How the control starts, from its front-panel flags (``parser/flags.py``):
     # whether it is hidden (Visible False), and its Disabled property's value
     # (0 enabled, 2 disabled and greyed out). None: the file does not record it
@@ -1147,6 +1385,12 @@ class FPTerminal(Terminal):
     # A Boolean control's Mechanical Action (0-5, NI's order); None for any other
     # control, or when the flags name none.
     mechanical_action: int | None = None
+    # A ``typeDef`` control's stored flag that its instance default value matches
+    # the type definition's (the ddo's ``kSLHDefaultValueMatchesCtlVI``): True,
+    # False, or None when the file stores none.
+    default_matches_typedef: bool | None = None
+    # The keys bound to the control, in file order; empty for none.
+    key_bindings: tuple[KeyBinding, ...] = ()
     control_type: str | None = None
     # For an array control: the front-panel class of its element control and a
     # Boolean element's Mechanical Action (what the Array Element property's
@@ -1170,6 +1414,9 @@ class FPTerminal(Terminal):
     # A Combo Box saved with this many drop-down strings whose form is not decoded
     # (0: none, or not a Combo Box).
     undecoded_strings: int = 0
+    # The text typed into the control's Description box ("" for none)
+    # (``ParsedFPControl.description``).
+    description: str = ""
     # The starting value of each settable property the control's ddo records, by the
     # property's member name (``ParsedFPControl.starting_properties``).
     starting_properties: dict[str, Any] = {}
@@ -1346,6 +1593,11 @@ class PropertySegment(BaseModel):
     name: str
     code: int
     data_type_desc: str | None = None
+    # The ``TypeID(n)`` text of the step's ``omidTypeDesc`` (the class of the
+    # object the step reads from) and, once the VI's types are read, that class as a
+    # type (the child of the VoidBlock it names); None when absent.
+    omid_type_desc: str | None = None
+    class_type: LVType | None = None
 
 
 class PropertyDef(BaseModel):
@@ -1444,6 +1696,9 @@ class CaseFrame(Frame):
     # For an error-cluster selector: whether this is the "No Error" frame (the one
     # that matches status False).
     is_no_error: bool = False
+    # A Conditional Disable frame's condition as its label shows it; None for the
+    # frame with no condition (the default one) and for every other frame.
+    condition: str | None = None
 
 
 class SequenceFrame(Frame):
@@ -1488,6 +1743,21 @@ class FrameEvent(BaseModel):
     # ``Timeout``), set by the parser; empty when the event has no control and no
     # type code.
     label: str = ""
+    # The event's ``source`` as the file stores it (``EventSourceKind`` names the
+    # four values the corpus has); None when the file stores none.
+    source_code: int | None = None
+    # Edit Events "Lock panel until the event case completes" (bit 0x1 of
+    # ``regFlags``); None when the file stores no ``regFlags``.
+    lock_panel: bool | None = None
+    # The ``regFlags`` bits other than the lock-panel bit, as the unsigned 32-bit
+    # number the file stores them in (0 when none, or when there is no
+    # ``regFlags``).
+    reg_flags_other: int = 0
+
+    @property
+    def source(self) -> EventSourceKind | None:
+        """``source_code`` as a member; None for an absent or unlisted value."""
+        return event_source_kind(self.source_code)
 
 
 class EventFrame(Frame):
@@ -1547,7 +1817,7 @@ _NUMERIC_TYPE_DESCRIPTOR: dict[str, str] = {
     "NumUInt16": "U16",
     "NumUInt32": "U32",
     "NumUInt64": "U64",
-    **{name: "TF" for name in BOOLEAN_TYPE_NAMES},
+    **{name: "TF" for name in sorted(BOOLEAN_TYPE_NAMES)},
     "Path": "Path",
 }
 
@@ -1557,7 +1827,7 @@ _NUMERIC_TYPE_DESCRIPTOR: dict[str, str] = {
 # abbreviation "abc"/"Var" — see ``render/style.py::_TYPE_REPR`` for that).
 SCALAR_TYPE_DESCRIPTOR: dict[str, str] = {
     **_NUMERIC_TYPE_DESCRIPTOR,
-    **{name: "String" for name in STRING_TYPE_NAMES},
+    **{name: "String" for name in sorted(STRING_TYPE_NAMES)},
     "Variant": "Variant",
     "LVVariant": "Variant",
 }
@@ -1571,10 +1841,10 @@ _LV_TO_PYTHON_TYPE: dict[str, str] = {
     "NumUInt16": "int",
     "NumUInt32": "int",
     "NumUInt64": "int",
-    **{name: "float" for name in REAL_FLOAT_TYPE_NAMES},
-    **{name: "complex" for name in COMPLEX_TYPE_NAMES},
-    **{name: "str" for name in STRING_TYPE_NAMES},
-    **{name: "bool" for name in BOOLEAN_TYPE_NAMES},
+    **{name: "float" for name in sorted(REAL_FLOAT_TYPE_NAMES)},
+    **{name: "complex" for name in sorted(COMPLEX_TYPE_NAMES)},
+    **{name: "str" for name in sorted(STRING_TYPE_NAMES)},
+    **{name: "bool" for name in sorted(BOOLEAN_TYPE_NAMES)},
     "Path": "Path | None",
     "Variant": "Any",
     "LVVariant": "Any",

@@ -17,6 +17,11 @@ def is_vi_file(name_or_path: str | PurePath) -> bool:
     return str(name_or_path).lower().endswith(VI_EXTENSIONS)
 
 
+def is_malleable_vi_file(name_or_path: str | PurePath) -> bool:
+    """True when the name or path ends in ``.vim`` (any case)."""
+    return str(name_or_path).lower().endswith(".vim")
+
+
 def strip_vi_extension(name: str) -> str:
     """``name`` without a trailing VI file extension (any case); unchanged when
     it has none."""

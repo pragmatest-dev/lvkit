@@ -451,7 +451,7 @@ function errorHtml(title, message) {
 // come from the editor's own token-color theme vars (see textHtml's CSS).
 const _LVNET_HDR = new Set(['vi', 'uses', 'front-panel', 'block-diagram', 'case', 'frame', 'types']);
 const _LVNET_DIR = new Set(['in', 'out']);
-const _LVNET_REF = new Set(['subVI', 'typedef']);
+const _LVNET_REF = new Set(['subvi', 'typedef']);
 function highlightLvnet(text) {
   return String(text).split('\n').map((line) => {
     const m = line.match(/^(\s*)(\S+)(.*)$/);
@@ -460,9 +460,10 @@ function highlightLvnet(text) {
     const rest = esc(rest0)
       .replace(/(&quot;[^&]*?&quot;|"[^"]*")/g, '<span class="lv-str">$1</span>')
       .replace(/(@\d+)/g, '<span class="lv-idx">$1</span>');
-    const cls = _LVNET_HDR.has(first) ? 'lv-hdr'
-      : _LVNET_DIR.has(first) ? 'lv-dir'
-      : _LVNET_REF.has(first) ? 'lv-kw' : '';
+    const word = first.replace(/:$/, '');
+    const cls = _LVNET_HDR.has(word) ? 'lv-hdr'
+      : _LVNET_DIR.has(word) ? 'lv-dir'
+      : _LVNET_REF.has(word) ? 'lv-kw' : '';
     const f = cls ? `<span class="${cls}">${esc(first)}</span>` : esc(first);
     return ws + f + rest;
   }).join('\n');

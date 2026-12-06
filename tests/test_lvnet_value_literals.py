@@ -43,8 +43,8 @@ def test_a_string_constant_is_its_text_in_quotes_once(
     vi.wire(vi.constant(STR, _string_hex(text)), out)
     project.add(vi)
     views = project.views(NAME)
-    assert f"out = {shown}" in views.lvnet
-    assert f"out = {shown}" in views.terse
+    assert f"front-panel::'out' with (constant=#103) = {shown}" in views.lvnet
+    assert f"front-panel::'out' = {shown}" in views.terse
     _round_trips(views)
     assert project.generate(NAME).function().out == text
 
@@ -65,7 +65,7 @@ def test_a_string_controls_saved_default_is_its_text_in_quotes_once(
     project.add(vi)
     views = project.views(NAME)
     row = " ".join(
-        next(ln for ln in views.lvnet.splitlines() if "in   text" in ln).split()
+        next(ln for ln in views.lvnet.splitlines() if "in 'text'" in ln).split()
     )
     assert 'default "it\'s saved"' in row, row
     _round_trips(views)
@@ -88,9 +88,9 @@ def test_an_array_control_default_is_written_as_an_array_constant_is(
     project.add(vi)
     views = project.views(NAME)
     row = " ".join(
-        next(ln for ln in views.lvnet.splitlines() if "in   values" in ln).split()
+        next(ln for ln in views.lvnet.splitlines() if "in 'values'" in ln).split()
     )
-    assert " default [7]" in row, row
+    assert " ; default [7]" in row, row
     assert '"[7]"' not in views.lvnet
     _round_trips(views)
 
@@ -109,26 +109,30 @@ def test_a_cluster_field_name_with_an_apostrophe_is_quoted_so_it_reads_back(
     project.add(vi)
     views = project.views(NAME)
     row = " ".join(
-        next(ln for ln in views.lvnet.splitlines() if "in   data" in ln).split()
+        next(ln for ln in views.lvnet.splitlines() if "in 'data'" in ln).split()
     )
-    assert "default {\"Current VI's Refnum\": True, 'count': 0}" in row, row
+    assert " ; default Cluster('Current VI\\'s Refnum'=True)" in row, row
     _round_trips(views)
 
 
-def test_a_default_text_is_read_unquoted_only_where_its_type_is_written_so() -> None:
-    """An unquoted value reads back as display text for an array (or a type the
-    text does not resolve), but a number that is not a number is refused."""
+def test_a_pane_default_is_read_as_a_value_of_its_type_or_refused() -> None:
+    """An array default reads as an array, a number as the number its type holds; text
+    that is no value of the type (a number that is not a number, display text under
+    a type that does not write it, any value under no type) is an error."""
     from lvkit.graph.lvnet_reconstruct_common import (
         LvnetReconstructError,
-        parse_lvnet_value,
+        parse_pane_default,
     )
-    from lvkit.graph.lvnet_scalar import DisplayText
     from lvkit.models import LVType, LVTypeKind
 
     i32 = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumInt32")
     array = LVType(kind=LVTypeKind.ARRAY, element_type=i32, dimensions=1)
-    assert parse_lvnet_value("[]", array) == DisplayText("[]")
-    assert isinstance(parse_lvnet_value("[]", None), DisplayText)
-    assert parse_lvnet_value("3", i32) == 3
+    assert parse_pane_default("[]", array) == []
+    assert parse_pane_default("[1, 2]", array) == ["1", "2"]
+    assert parse_pane_default("3", i32) == 3
     with pytest.raises(LvnetReconstructError):
-        parse_lvnet_value("3.x", i32)
+        parse_pane_default("3.x", i32)
+    with pytest.raises(LvnetReconstructError):
+        parse_pane_default("[]", i32)
+    with pytest.raises(LvnetReconstructError):
+        parse_pane_default("[]", None)

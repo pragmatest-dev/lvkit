@@ -492,9 +492,9 @@ def main() -> int:
             "Show full detail within each section (every VI Property, "
             "Health, connector-pattern/pane-slot annotations, typed "
             "terminals); with --format lvnet, also inline each direct "
-            "SubVI's connector-pane interface and a trailing `types :` "
-            "appendix, making the render type-rehydratable. For a .ctl, "
-            "adds file paths (text) or the `types :` footnote (lvnet)."
+            "SubVI's connector-pane interface and a `types:` "
+            "section, making the render type-rehydratable. For a .ctl, "
+            "adds file paths (text) or the `types:` section (lvnet)."
         ),
     )
     desc_parser.add_argument(
@@ -505,7 +505,7 @@ def main() -> int:
             "'text' (default) prints the human-readable description; "
             "'lvnet' prints the VI as the lvnet text surface (terse by "
             "default; -v/--verbose inlines each direct SubVI's connector-"
-            "pane interface plus a trailing `types :` appendix, making the "
+            "pane interface plus a `types:` section, making the "
             "render type-rehydratable — also the git-textconv form, see "
             "`lvkit setup --git-textconv`); 'json' emits the canonical netlist "
             "IR — the same structured payload the MCP read_vi tool returns — "
@@ -1388,7 +1388,7 @@ def cmd_describe(args: argparse.Namespace) -> int:
         if fmt == "json":
             # Same structured netlist IR the MCP read_vi tool returns — parity
             # so a non-MCP (CLI/CI/skill) consumer gets the structured read too.
-            # -v/--verbose additionally surfaces the `uses :` dependency
+            # -v/--verbose additionally surfaces the `uses:` dependency
             # manifest (+ each subVI's interface) and every terminal's
             # structured type -- the JSON counterpart of `--format lvnet`'s
             # verbose elements (see `netlist_to_dict`'s docstring).
@@ -1403,7 +1403,7 @@ def cmd_describe(args: argparse.Namespace) -> int:
             # The lvnet text surface (see docs/_internal/design/netlist-
             # language.md). Terse (default) is the compact form; -v/--verbose
             # inlines each direct SubVI's connector-pane interface
-            # (MINIMAL-load-friendly) plus a trailing `types :` appendix,
+            # (MINIMAL-load-friendly) plus a `types:` section,
             # making the render type-rehydratable. Display name is the VI's
             # qualified/display name, never an abspath.
             from .graph.netlist import build_netlist_from_graph, render_lvnet

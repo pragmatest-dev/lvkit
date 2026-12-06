@@ -65,7 +65,7 @@ def describe_typedef(info: TypedefInfo, *, verbose: bool = False) -> str:
     lines.append("")
     if root.values:
         lines.append("## Values")
-        for name, item in sorted(root.values.items(), key=lambda kv: kv[1].value):
+        for name, item in root.values.items():
             lines.append(f"{_INDENT}{item.value}: {name}")
         lines.append("")
     if info.fields:

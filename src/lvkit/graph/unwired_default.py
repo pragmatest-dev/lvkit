@@ -1,9 +1,9 @@
-"""What an unwired input of a call shows as its default (lvnet §4).
+"""What an unwired input of a call shows as its default (lvnet §4.1).
 
 One source per callee. A function in the catalog (a primitive or a vi.lib VI)
 records the default on its catalog terminal: a documented value (``default``) or a
 documented behaviour (``default_behavior``). A project VI records it on its own
-connector pane (the control's saved default, the value its ``uses :`` entry shows).
+connector pane (the control's saved default, the value its ``uses:`` entry shows).
 A value is shown only when it fits the terminal's actual type at the call; one that
 does not is reported and the input shows the bare ``default``, as does an input
 nothing records a default for.
@@ -11,8 +11,10 @@ nothing records a default for.
 
 from __future__ import annotations
 
+import ast
 import logging
 
+from ..control_properties import method_parameters
 from ..lv_type_codes import (
     INTEGER_TYPE_NAMES,
     REAL_FLOAT_TYPE_NAMES,
@@ -25,7 +27,7 @@ from ..models import (
     ScalarValue,
     Terminal,
     TerminalDirection,
-    VariantData,
+    keeps_default_bytes,
 )
 from ..primitive_resolver import PrimitiveResolver
 from ..terminal_default import (
@@ -37,15 +39,17 @@ from ..terminal_default import (
 from ..vilib_resolver import VILibResolver
 from .core import InMemoryVIGraph
 from .index_array_plan import IndexUse, plan_index_array
-from .lvnet_scalar import (
-    lvnet_typed_scalar,
-    lvnet_value_token,
-    string_text_of_literal,
-)
-from .models import AnyGraphNode, Constant, PrimitiveNode, VINode
-from .netlist_models import DefaultValue
+from .lvnet_scalar import lvnet_typed_scalar, string_text_of_literal
+from .models import AnyGraphNode, PrimitiveNode, VINode
+from .netlist_models import DefaultValue, UnknownDefault
+from .netlist_value import pane_saved_default
 from .terminal_layout import LaidOutTerminal, lay_out_node
-from .typed_default import TypedDefault, default_fits, typed_default
+from .type_default_value import (
+    default_structured_value,
+    fixed_default,
+    unstored_default,
+)
+from .typed_default import typed_default
 
 BARE = "?"
 _logger = logging.getLogger(__name__)
@@ -159,7 +163,7 @@ def unwired_behavior(
 
 def pane_default(terminal: Terminal) -> ScalarValue:
     """The default a VI's own connector-pane terminal records, as a typed value (the
-    value its ``uses :`` entry shows and a call of it shows on an unwired input)."""
+    value its ``uses:`` entry shows and a call of it shows on an unwired input)."""
     return lvnet_typed_scalar(
         string_text_of_literal(terminal.default_value, terminal.lv_type),
         terminal.lv_type,
@@ -179,14 +183,39 @@ def _pane_terminal_at(
     return None
 
 
+def _method_parameter_default(node: AnyGraphNode, terminal: Terminal) -> DefaultData:
+    """The default ``control_properties.json`` records for the Invoke Node
+    parameter ``terminal`` is, or None when ``node`` is not an Invoke Node of a
+    listed method, ``terminal`` is not a parameter's input, or the parameter's
+    default is not a plain value. The parameter is read off the node's own rows:
+    row 0 is the method, row ``k`` (from 1) is parameter ``k - 1``, each row an
+    input then an output (``invoke_row_terminal_ids``)."""
+    if not isinstance(node, PrimitiveNode):
+        return None
+    parameters = method_parameters(node.method_code)
+    if parameters is None or terminal.id not in node.invoke_row_terminal_ids:
+        return None
+    row, side = divmod(node.invoke_row_terminal_ids.index(terminal.id), 2)
+    if row < 1 or side or row > len(parameters):
+        return None
+    value = ast.literal_eval(parameters[row - 1][1])
+    return value if isinstance(value, bool | int | float | str) else None
+
+
 def instance_default(
     graph: InMemoryVIGraph, node: AnyGraphNode, terminal: Terminal, function: str
 ) -> DefaultValue:
     """The default an unwired input of ``node`` shows: the documented value or
     ``(<behaviour>)`` from the catalog, or the called project VI's pane default,
-    else the bare ``default``."""
+    else what the input's type fixes (``fixed_default``), else unknown."""
     label = terminal.type_descriptor() or BARE
-    bare = DefaultValue(literal=BARE, type_descriptor=label)
+    lv_type = terminal.lv_type
+    fixed = fixed_default(lv_type)
+    bare = DefaultValue(
+        value=UnknownDefault.UNKNOWN if fixed is None else fixed,
+        type_descriptor=label,
+        lv_type=lv_type,
+    )
     planned = _index_array_default(graph, node, terminal, label)
     if planned is not None:
         return planned
@@ -199,33 +228,42 @@ def instance_default(
             return bare
         behavior = _behavior(entry, placed, laid_out)
         if behavior is not None:
-            return DefaultValue(literal=f"({behavior.value})", type_descriptor=label)
+            return DefaultValue(value=behavior, type_descriptor=label, lv_type=lv_type)
+        if entry.default_of_type:
+            held = default_structured_value(lv_type)
+            if held is None:
+                return bare
+            return DefaultValue(value=held, type_descriptor=label, lv_type=lv_type)
         wired = {
             t.index
             for t in node.terminals
             if t.direction == "input" and graph.incoming_edges(t.id)
         }
         value, name = default_for_wiring(entry, wired), getattr(entry, "name", name)
-    elif isinstance(node, VINode):
+    if value is None and isinstance(node, VINode):
         pane = _pane_terminal_at(graph, node, terminal.index)
+        if pane is not None and keeps_default_bytes(pane.lv_type):
+            held = pane_saved_default(pane)
+            if isinstance(held, dict | list):
+                return DefaultValue(value=held, type_descriptor=label, lv_type=lv_type)
         if pane is not None:
             value, name = pane_default(pane), pane.name
+            if value is None and pane.default_value is None:
+                kept = unstored_default(pane.lv_type)
+                if kept is not None:
+                    return DefaultValue(
+                        value=kept, type_descriptor=label, lv_type=lv_type
+                    )
+    if value is None:
+        value = _method_parameter_default(node, terminal)
     saved = instance_saved_default(node, terminal)
     if saved is not None:
         value = saved
     if value is None:
         return bare
-    shown: str | None = None
-    if isinstance(value, list):
-        shown = _structured_literal(
-            typed_default(value, terminal.lv_type), terminal.lv_type
-        )
-    elif default_fits(value, terminal.lv_type):
-        shown = lvnet_value_token(value, terminal.lv_type) + _item_suffix(
-            value, terminal.lv_type
-        )
-    if shown is None:
-        if catalog is not None or _is_scalar_type(terminal.lv_type):
+    typed = typed_default(value, lv_type)
+    if typed is None:
+        if catalog is not None or _is_scalar_type(lv_type):
             _logger.warning(
                 "%s: the default %r of input %r is not a value of its type %s; "
                 "shown as the bare default",
@@ -235,26 +273,10 @@ def instance_default(
                 label,
             )
         return bare
-    return DefaultValue(literal=shown, type_descriptor=label)
-
-
-def _structured_literal(
-    typed: TypedDefault | None, lv_type: LVType | None
-) -> str | None:
-    """The text a constant of ``lv_type`` holding ``typed`` shows in lvnet; None
-    when the default is not a value of the type."""
-    if typed is None:
-        return None
-    from .render_lvnet import _lvnet_const_value_str
-
-    return _lvnet_const_value_str(
-        Constant(
-            id="default",
-            value=typed.display,
-            lv_type=lv_type,
-            structured_value=typed.structured,
-            empty_variant=isinstance(typed.structured, VariantData),
-        )
+    return DefaultValue(
+        value=typed.structured,
+        type_descriptor=label,
+        lv_type=lv_type,
     )
 
 
@@ -283,12 +305,16 @@ def _index_array_default(
         node.terminals,
         lambda t: graph is not None and bool(graph.incoming_edges(t.id)),
     )
+    lv_type = terminal.lv_type
     if plan is None or terminal not in plan.indices:
-        return DefaultValue(literal=BARE, type_descriptor=label)
+        return DefaultValue(
+            value=UnknownDefault.UNKNOWN, type_descriptor=label, lv_type=lv_type
+        )
     if plan.use_of(terminal) == IndexUse.ZERO:
-        return DefaultValue(literal="0", type_descriptor=label)
-    literal = f"({DefaultBehavior.ENTIRE_DIMENSION.value})"
-    return DefaultValue(literal=literal, type_descriptor=label)
+        return DefaultValue(value="0", type_descriptor=label, lv_type=lv_type)
+    return DefaultValue(
+        value=DefaultBehavior.ENTIRE_DIMENSION, type_descriptor=label, lv_type=lv_type
+    )
 
 
 def _is_scalar_type(lv_type: LVType | None) -> bool:
@@ -297,9 +323,3 @@ def _is_scalar_type(lv_type: LVType | None) -> bool:
         LVTypeKind.ENUM,
         LVTypeKind.RING,
     )
-
-
-def _item_suffix(value: ScalarValue, lv_type: LVType | None) -> str:
-    from .render_lvnet import lvnet_item_suffix
-
-    return lvnet_item_suffix(lv_type, value)

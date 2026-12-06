@@ -1,5 +1,5 @@
 """A typedef of a single value (a U32 control `IEColor.ctl`) is a named type like
-any other typedef: every view names it, and its `types :` entry defines it as
+any other typedef: every view names it, and its `types:` entry defines it as
 the scalar it wraps. Neighbouring cases keep their output."""
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ import json
 
 from lvkit.codegen.builder import build_module
 from lvkit.codegen.import_resolver import ImportResolver, NameImport
-from lvkit.graph.lvnet_parse import netlist_signature, parse_lvnet
+from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.models import VIContext, Wire
 from lvkit.graph.netlist import render_lvnet
@@ -23,6 +23,7 @@ from lvkit.graph.netlist_models import (
 )
 from lvkit.models import ClusterField, EnumValue, FPTerminal, LVType, LVTypeKind
 from tests.helpers import build_graph, exec_generated, without_panel_attributes
+from tests.lvnet_lossless import assert_lossless
 from tests.test_lvnet_identity import _assert_graph_identity
 
 U32 = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumUInt32")
@@ -30,7 +31,7 @@ COLOR = LVType(
     kind=LVTypeKind.PRIMITIVE,
     underlying_type="NumUInt32",
     typedef_name="IEColor.ctl",
-    typedef_path="Controls/IEColor.ctl",
+    typedef_path="./Controls/IEColor.ctl",
 )
 
 
@@ -102,32 +103,31 @@ def test_neighbouring_named_types_are_unchanged() -> None:
     assert COLOR.to_python(lambda t: "IEColor") == "IEColor"
 
 
-def test_lvnet_names_the_typedef_and_the_footnote_defines_it() -> None:
+def test_lvnet_names_the_typedef_and_the_types_section_defines_it() -> None:
     module = _module(COLOR)
     terse = render_lvnet(module, display_name="Check Color.vi")
-    assert "Color in" in terse and ": IEColor" in terse
-    assert "U32" not in terse
-    assert "types :" not in terse
+    assert "Color in" in terse and ": TypeDef{'IEColor.ctl'}" in terse
+    assert "    type 'IEColor.ctl' : U32" in terse
     verbose = render_lvnet(module, display_name="Check Color.vi", verbose=True)
-    assert "types :" in verbose
-    assert "    IEColor = U32 ; ./Controls/IEColor.ctl" in verbose.splitlines()
+    assert "types:" in verbose
+    entry = "    type 'IEColor.ctl' : U32"
+    assert entry in verbose.splitlines()
 
 
-def test_plain_u32_has_no_footnote() -> None:
+def test_plain_u32_has_no_types_section() -> None:
     verbose = render_lvnet(_module(U32), display_name="Check Color.vi", verbose=True)
-    assert "types :" not in verbose
+    assert "types:" not in verbose
     assert ": U32" in verbose
 
 
 def test_lvnet_round_trips_by_bytes_and_graph_identity() -> None:
     module = _module(COLOR)
     text = render_lvnet(module, display_name="Check Color.vi", verbose=True)
-    parsed = parse_lvnet(text)
-    rebuilt = reconstruct_module(parsed)
+    rebuilt = reconstruct_module(parse_lvnet(text))
     again = render_lvnet(rebuilt, display_name="Check Color.vi", verbose=True)
     assert again == text
     _assert_graph_identity(module, rebuilt, "Check Color.vi")
-    assert netlist_signature(module) == netlist_signature(parsed)
+    assert_lossless(module, rebuilt, "Check Color.vi")
 
 
 def test_json_carries_the_typedef_name() -> None:
@@ -211,7 +211,7 @@ def test_a_typedef_with_no_module_annotates_its_value_type() -> None:
         kind=LVTypeKind.PRIMITIVE,
         underlying_type="NumUInt64",
         typedef_name="grpcId.ctl",
-        typedef_path="Shared/grpcId.ctl",
+        typedef_path="./Shared/grpcId.ctl",
     )
     assert missing.to_python(lambda t: None) == "int"
     source = without_panel_attributes(_generated(missing))

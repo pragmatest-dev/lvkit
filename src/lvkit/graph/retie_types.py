@@ -43,6 +43,4 @@ def retie_unresolved_types(graph: InMemoryVIGraph) -> None:
         for name in [n for n, key in records.resolved.items() if key is None]:
             del records.resolved[name]
         for lv_type in untied:
-            lv_type.file_key = graph.recorded_type_key(vi_key, lv_type)
-            if lv_type.file_key is not None:
-                lv_type.strict_typedef = graph.is_strict_typedef(lv_type)
+            graph.tie_type(vi_key, lv_type)

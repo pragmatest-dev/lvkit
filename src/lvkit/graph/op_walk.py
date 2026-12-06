@@ -11,7 +11,6 @@ the other at module level, so these shared helpers live here instead.
 
 from __future__ import annotations
 
-import ast
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -33,7 +32,12 @@ from ..models import (
 from ..num_format import format_numeric_const
 from ..parser.constants import NMUX_BY_NAME_NODE_CLASSES, NMUX_NAMED_LANE_NODE_CLASSES
 from ..structure import _fields_from_xml, private_data_field_to_cluster_field
-from .models import Constant, VINode
+from .lvnet_object_values import (
+    class_object_text,
+    error_cluster_text,
+    is_class_object_type,
+)
+from .models import Constant, GraphNode, VINode
 from .selector_text import StringRangeText, quote_selector_value
 
 if TYPE_CHECKING:
@@ -134,15 +138,15 @@ def _resolve_nmux_field_name(
 def _resolve_nmux_field_path(
     field_index: int | None,
     *field_sources: list[ClusterField],
-) -> str | None:
-    """The full dotted navigation PATH to a NESTED field for a resolved nmux
-    index (e.g. ``Strain Config.strain gage information.poisson ratio``), or
-    None for a top-level field or when nothing resolves. Same flatten/source
+) -> tuple[str, ...]:
+    """The names down to a NESTED field for a resolved nmux index (e.g.
+    ``("Strain Config", "strain gage information", "poisson ratio")``), or
+    ``()`` for a top-level field or when nothing resolves. Same flatten/source
     order as :func:`_resolve_nmux_field_name` (which returns only the leaf) — the
-    flatten already carries the path per slot; this just keeps it for the
-    tooltip. Only a genuinely nested path (more than one segment) is returned."""
+    flatten already carries the path per slot. Only a genuinely nested path (more
+    than one segment) is returned."""
     if field_index is None:
-        return None
+        return ()
     for fields in field_sources:
         if not fields:
             continue
@@ -150,8 +154,8 @@ def _resolve_nmux_field_path(
         if 0 <= field_index < len(flat):
             path, field = flat[field_index]
             if field.name and len(path) > 1:
-                return ".".join(path)
-    return None
+                return tuple(path)
+    return ()
 
 
 def _nmux_field_sources(
@@ -303,6 +307,36 @@ def correlate_property_terminals(
     ]
 
 
+# NI's names for the terminals a Property Node or an Invoke Node has besides its
+# rows (NI's Property Node page): the object reference and the error cluster, each
+# in and out.
+_ROW_NODE_FIXED_INPUTS = ("reference", "error in (no error)")
+_ROW_NODE_FIXED_OUTPUTS = ("reference out", "error out")
+
+
+def _stamp_fixed_terminal_names(node: GraphNode) -> None:
+    """Name the terminals of a Property or Invoke Node that are not rows (the
+    ones outside the node's ``dcoList``), in order, by NI's names."""
+    row_ids = set(getattr(node, "property_value_terminal_ids", None) or []) | set(
+        getattr(node, "invoke_row_terminal_ids", None) or []
+    )
+    for direction, names in (
+        (TerminalDirection.INPUT, _ROW_NODE_FIXED_INPUTS),
+        (TerminalDirection.OUTPUT, _ROW_NODE_FIXED_OUTPUTS),
+    ):
+        fixed = sorted(
+            (
+                t
+                for t in node.terminals
+                if t.direction == direction and t.id not in row_ids
+            ),
+            key=lambda t: t.index,
+        )
+        for term, name in zip(fixed, names, strict=False):
+            if term.display_name is None:
+                term.display_name = name
+
+
 def stamp_property_value_names(graph: InMemoryVIGraph) -> None:
     """Resolve and attach every Property Node's accessed property NAME onto
     its correlated VALUE terminal's ``Terminal.display_name``, graph-wide --
@@ -318,6 +352,8 @@ def stamp_property_value_names(graph: InMemoryVIGraph) -> None:
     for vi_name in graph.list_vis():
         for node in graph.iter_nodes(vi_name):
             props = getattr(node, "properties", None) or []
+            if props or getattr(node, "method_name", None):
+                _stamp_fixed_terminal_names(node)
             if not props:
                 continue
             value_ids = getattr(node, "property_value_terminal_ids", None) or []
@@ -330,40 +366,20 @@ def stamp_property_value_names(graph: InMemoryVIGraph) -> None:
                     continue
                 name = (prop.name or "").strip()
                 if name:
-                    term.display_name = name
-
-
-def _quoted(text: str) -> str:
-    return f'"{text}"'
-
-
-def _format_error_cluster(
-    value: object, quote: Callable[[str], str] = _quoted
-) -> str:
-    """Render an error-cluster value as ``code N: "source"``, the source quoted
-    by ``quote`` (lvnet passes its string-literal quoting, which escapes)."""
-    data = value
-    if isinstance(value, str):
-        try:
-            data = ast.literal_eval(value)
-        except (ValueError, SyntaxError):
-            return value
-    if isinstance(data, dict):
-        code = data.get("code", 0)
-        source = data.get("source", "")
-        status = data.get("status", False)
-        if not status and not code:
-            return "no error"
-        if source:
-            return f"code {code}: {quote(source)}"
-        return f"code {code}"
-    return str(value)
+                    # A row's name is its last segment and its path the whole
+                    # path, as for a Bundle / Unbundle By Name element.
+                    segments = tuple(seg.name for seg in prop.segments)
+                    term.display_name = segments[-1] if len(segments) > 1 else name
+                    if len(segments) > 1:
+                        term.field_path = segments
 
 
 def _const_value_str(c: Constant) -> str:
     """Human-readable value for a constant (no redundant quoting)."""
     if c.lv_type and _is_error_cluster(c.lv_type):
-        return _format_error_cluster(c.value)
+        return error_cluster_text(c.value)
+    if c.lv_type is not None and is_class_object_type(c.lv_type):
+        return class_object_text(c.value, c.lv_type)
     formatted = format_numeric_const(c.lv_type, c.value, c.display_format)
     if formatted is not None:
         return formatted
@@ -415,7 +431,7 @@ def _terminal_display_name(term: Terminal) -> str | None:
 _DEFAULT_LABEL = "Default"
 
 
-def _is_string_selector(frame: CaseFrame, lv_type: LVType | None) -> bool:
+def is_string_selector(frame: CaseFrame, lv_type: LVType | None) -> bool:
     """Whether the frame's values are strings (shown quoted)."""
     return (
         bool(frame.selector_strings)
@@ -511,7 +527,7 @@ def selector_values_quoted_one_by_one(
 ) -> bool:
     """Whether a frame's label quotes each of its string values itself (a string
     selector that stores values). Every other label is one unquoted text."""
-    return _is_string_selector(frame, lv_type) and bool(
+    return is_string_selector(frame, lv_type) and bool(
         selector_frame_values(frame, lv_type, is_error)
     )
 
@@ -530,7 +546,7 @@ def _selector_label(
     the frame's own values are quoted, never the Default marker.
     """
     shown = selector_shown_values(frame, lv_type, is_error)
-    if not _is_string_selector(frame, lv_type):
+    if not is_string_selector(frame, lv_type):
         return ", ".join(shown)
     own = len(selector_frame_values(frame, lv_type, is_error))
     quoted = (quote_selector_value(v, quote_value) for v in shown[:own])

@@ -15,8 +15,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..models import ServerClass
-from .models import AnyGraphNode, ConstantNode, LocalVariableNode, PrimitiveNode
+from ..refnum_kinds import ServerClass
+from .models import (
+    AnyGraphNode,
+    Constant,
+    ConstantNode,
+    LocalVariableNode,
+    PrimitiveNode,
+    StaticVIReferenceNode,
+)
 from .node_kinds import NodeType
 from .op_walk import correlate_property_terminals
 from .wire_origin import PathNotConstant, WireOriginMixin
@@ -191,7 +198,7 @@ class VIReferenceMixin(WireOriginMixin):
         return _same_vi([self._reference_of(n, s) for n, s in origins])
 
     def _reference_of(self, node: AnyGraphNode, source: WireEnd) -> ReferencedVI:
-        if isinstance(node, ConstantNode) and _is_vi_reference(node):
+        if isinstance(node, StaticVIReferenceNode):
             if node.referenced_vi_key is None:
                 raise VIReferenceUnresolved(
                     f"The Static VI Reference {node.value!r} names no VI the "
@@ -448,7 +455,7 @@ def is_this_vi(node: AnyGraphNode) -> bool:
         and not node.is_write
         and node.control_terminal_id is None
         and any(
-            t.lv_type and t.lv_type.server_class is ServerClass.VI
+            t.lv_type and t.lv_type.server_class == ServerClass.VI
             for t in node.terminals
         )
     )
@@ -463,7 +470,7 @@ def is_this_application(node: AnyGraphNode) -> bool:
         and not node.is_write
         and node.control_terminal_id is None
         and any(
-            t.lv_type and t.lv_type.server_class is ServerClass.APPLICATION
+            t.lv_type and t.lv_type.server_class == ServerClass.APPLICATION
             for t in node.terminals
         )
     )
@@ -484,8 +491,11 @@ def _same_vi(found: list[ReferencedVI]) -> ReferencedVI:
     )
 
 
-def _is_vi_reference(const: ConstantNode) -> bool:
-    return const.lv_type is not None and const.lv_type.underlying_type == "VIRefnum"
+def is_static_vi_reference(const: ConstantNode | Constant) -> bool:
+    """Whether the constant ``const`` is a Static VI Reference."""
+    if isinstance(const, Constant):
+        return const.static_vi_reference
+    return isinstance(const, StaticVIReferenceNode)
 
 
 def _is_front_panel_window_output(node: AnyGraphNode, source: WireEnd) -> bool:
@@ -528,7 +538,7 @@ def is_on_application_reference(node: PrimitiveNode) -> bool:
     return (
         reference is not None
         and reference.lv_type is not None
-        and reference.lv_type.server_class is ServerClass.APPLICATION
+        and reference.lv_type.server_class == ServerClass.APPLICATION
     )
 
 
@@ -543,7 +553,7 @@ def is_on_vi_reference(node: PrimitiveNode) -> bool:
     return (
         reference is not None
         and reference.lv_type is not None
-        and reference.lv_type.server_class is ServerClass.VI
+        and reference.lv_type.server_class == ServerClass.VI
     )
 
 

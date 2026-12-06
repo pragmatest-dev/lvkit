@@ -18,6 +18,7 @@ from typing import Any
 from ..models import MAP_ACCESS_NODE_TYPE, LVType, PropertyDef, PropertySegment
 from ..text_encoding import decode_labview_text
 from .error_ring import ErrorRing
+from .event_reg_item import event_row_codes
 from .extfunc import (
     ExtFuncRow,
     extfunc_call,
@@ -26,11 +27,18 @@ from .extfunc import (
 )
 from .extfunc_prototype import ExtFuncCall
 from .flags import is_output_terminal
+from .fp_heap_type import ring_disabled_items
 from .layout import _rect
 from .models import ParsedNode
 from .nodes.base import extract_label
 from .type_resolution import type_id_number
-from .utils import clean_labview_string, decode_hex_ascii, extract_caption, safe_int
+from .utils import (
+    clean_labview_string,
+    decode_hex_ascii,
+    extract_caption,
+    extract_label_shown,
+    safe_int,
+)
 
 # =============================================================================
 # Node Subclasses
@@ -53,6 +61,9 @@ class SubVINode(ParsedNode):
 
     vi_path: str | None = None
     poly_variant_name: str | None = None  # Resolved variant for polyIUse
+    # polyIUse: the item numbers (0-based positions in the instance selector's
+    # item list) the selector shows disabled (``ringDisabledIndicies``).
+    poly_selector_disabled: tuple[int, ...] = ()
     # Dynamic-dispatch call: uid of its ``dynLink`` child, the id the block-diagram
     # link table's ``DyOM`` record lists the call under.
     dyn_link_uid: str | None = None
@@ -113,7 +124,8 @@ class SelectNode(ParsedNode):
     nMux is a bundle/unbundle node at structure boundaries.
     dco_agg_uid identifies the aggregate (cluster) terminal's DCO.
     dco_list_uids identify the field value terminals' DCOs.
-    poser_uid links decompose↔recompose pairs inside an IPES structure.
+    ``poser_uid`` (on every node) links decompose↔recompose pairs inside an IPES
+    structure.
     """
 
     dco_agg_uid: str | None = None
@@ -122,8 +134,6 @@ class SelectNode(ParsedNode):
     term_to_dco: dict[str, str] = field(default_factory=dict)
     # Maps DCO UID → field index from <i> tag (nMux bundle/unbundle)
     dco_field_index: dict[str, int] = field(default_factory=dict)
-    # Pairing UID for decompose/recompose nodes (from <poser uid="..."/>)
-    poser_uid: str | None = None
 
 
 @dataclass
@@ -137,6 +147,10 @@ class CtlRefConstNode(ParsedNode):
     """
 
     ddo_uid: str | None = None
+    # The ``oMId`` the file stores for the node, as stored (4 hex digits): the
+    # object-model class id of the referenced control, in the id space of the
+    # ``oMId`` of Invoke and Property nodes. "" when the heap has none.
+    object_method_id: str = ""
 
 
 @dataclass
@@ -317,12 +331,15 @@ class NodeTypeHandler(ABC):
     def _extract_common(self, elem: ET.Element) -> dict[str, Any]:
         """Extract common fields from XML element."""
         name = extract_label(elem)
+        poser = elem.find("poser")
         return {
             "uid": elem.get("uid"),
             "node_type": self.xml_class,
             "name": name or self.display_name,
             "label": name,
             "caption": extract_caption(elem),
+            "label_visible": extract_label_shown(elem),
+            "poser_uid": poser.get("uid") if poser is not None else None,
         }
 
 
@@ -373,7 +390,16 @@ class PolySubVIHandler(NodeTypeHandler):
     def parse(self, elem: ET.Element) -> SubVINode:
         common = self._extract_common(elem)
         variant_name = self._extract_poly_variant(elem)
-        return SubVINode(**common, poly_variant_name=variant_name)
+        selector = next(
+            (e for e in elem.iter() if e.get("class") == "polySelector"), None
+        )
+        return SubVINode(
+            **common,
+            poly_variant_name=variant_name,
+            poly_selector_disabled=(
+                tuple(ring_disabled_items(selector)) if selector is not None else ()
+            ),
+        )
 
     def _extract_poly_variant(self, elem: ET.Element) -> str | None:
         """Extract the selected polymorphic variant name.
@@ -645,6 +671,7 @@ class WhileLoopHandler(NodeTypeHandler):
             name=None,
             label=extract_label(elem),
             caption=extract_caption(elem),
+            label_visible=extract_label_shown(elem),
             loop_type="whileLoop",
         )
 
@@ -662,6 +689,7 @@ class ForLoopHandler(NodeTypeHandler):
             name=None,
             label=extract_label(elem),
             caption=extract_caption(elem),
+            label_visible=extract_label_shown(elem),
             loop_type="forLoop",
         )
 
@@ -686,6 +714,7 @@ class SelectHandler(NodeTypeHandler):
             name=None,
             label=extract_label(elem),
             caption=extract_caption(elem),
+            label_visible=extract_label_shown(elem),
         )
 
 
@@ -710,6 +739,7 @@ class CaseStructHandler(NodeTypeHandler):
             name=None,
             label=extract_label(elem),
             caption=extract_caption(elem),
+            label_visible=extract_label_shown(elem),
         )
 
 
@@ -887,6 +917,9 @@ class EventRegNode(ParsedNode):
     # <dcoList> re-expressed as TERMINAL uids, one per registered event
     # source, in heap order -- each is a growable row's own INPUT terminal.
     event_row_terminal_uids: list[str] = field(default_factory=list)
+    # Each row's ``eventRegItem`` ``code`` as stored, aligned with
+    # ``event_row_terminal_uids`` (None for a row with no code).
+    event_row_codes: tuple[int | None, ...] = ()
 
 
 @dataclass
@@ -1009,6 +1042,7 @@ def property_segments(row: ET.Element) -> list[PropertySegment]:
                 name=clean_labview_string(seg.findtext("PropItemName")),
                 code=code,
                 data_type_desc=seg.findtext("dataTypeDesc"),
+                omid_type_desc=seg.findtext("omidTypeDesc"),
             )
         )
     return segments
@@ -1039,8 +1073,7 @@ class PropertyNodeHandler(NodeTypeHandler):
         # ``<dco>`` reference to a row names the same row, not another). Its
         # ``propList`` holds one ``propItemInfo`` per path segment.
         properties = [
-            PropertyDef(segments=property_segments(row))
-            for row in property_rows(elem)
+            PropertyDef(segments=property_segments(row)) for row in property_rows(elem)
         ]
 
         # An IMPLICIT property node's DIRECT <ddo> CHILD (a sibling of its
@@ -1107,6 +1140,7 @@ class EventRegNodeHandler(NodeTypeHandler):
             object_name=clean_labview_string(elem.findtext("nodeName")),
             object_method_id=elem.findtext("oMId") or "",
             event_row_terminal_uids=_dco_list_terminal_uids(elem),
+            event_row_codes=event_row_codes(elem),
         )
 
 
@@ -1438,6 +1472,7 @@ class FlatSequenceHandler(NodeTypeHandler):
             name=None,
             label=extract_label(elem),
             caption=extract_caption(elem),
+            label_visible=extract_label_shown(elem),
         )
 
 
@@ -1458,6 +1493,7 @@ class StackedSequenceHandler(NodeTypeHandler):
             name=None,
             label=extract_label(elem),
             caption=extract_caption(elem),
+            label_visible=extract_label_shown(elem),
         )
 
 
@@ -1491,6 +1527,7 @@ class DisableStructureHandler(NodeTypeHandler):
             name=None,
             label=extract_label(elem),
             caption=extract_caption(elem),
+            label_visible=extract_label_shown(elem),
         )
 
 
@@ -1515,6 +1552,7 @@ class EventStructHandler(NodeTypeHandler):
             name=None,
             label=extract_label(elem),
             caption=extract_caption(elem),
+            label_visible=extract_label_shown(elem),
         )
 
 
@@ -1700,7 +1738,11 @@ class CtlRefConstHandler(NodeTypeHandler):
         common = self._extract_common(elem)
         ddo_elem = elem.find("ddo")
         ddo_uid = ddo_elem.get("uid") if ddo_elem is not None else None
-        return CtlRefConstNode(**common, ddo_uid=ddo_uid)
+        return CtlRefConstNode(
+            **common,
+            ddo_uid=ddo_uid,
+            object_method_id=elem.findtext("oMId") or "",
+        )
 
 
 class GRefHandler(NodeTypeHandler):
@@ -1835,16 +1877,12 @@ class DecomposeClusterHandler(NodeTypeHandler):
             elem, dco_list_uids, "index"
         )
 
-        poser_elem = elem.find("poser")
-        poser_uid = poser_elem.get("uid") if poser_elem is not None else None
-
         return SelectNode(
             **common,
             dco_agg_uid=dco_agg_uid,
             dco_list_uids=dco_list_uids,
             term_to_dco=term_to_dco,
             dco_field_index=dco_field_index,
-            poser_uid=poser_uid,
         )
 
 
@@ -1940,6 +1978,7 @@ class DecomposeRecomposeStructureHandler(NodeTypeHandler):
             name=None,
             label=extract_label(elem),
             caption=extract_caption(elem),
+            label_visible=extract_label_shown(elem),
         )
 
 

@@ -199,6 +199,8 @@ TUNNEL_CLASS_LEFT_SR = "lSR"  # Left shift register (input)
 TUNNEL_CLASS_RIGHT_SR = "rSR"  # Right shift register (output)
 TUNNEL_CLASS_LOOP_TUNNEL = "lpTun"  # Loop tunnel (simple pass-through)
 TUNNEL_CLASS_LMAX = "lMax"  # For-loop N (iteration-count) INPUT terminal (loopLimitDCO)
+# A parallel For Loop's parallel-instances terminal P (termList [inner, outer])
+TUNNEL_CLASS_PARALLEL = "parForWorkers"
 TUNNEL_CLASS_SEQ_TUN = "seqTun"  # Sequence tunnel (pass-through between frames)
 TUNNEL_CLASS_FLAT_SEQ_TUN = "flatSeqTun"  # Flat seq tunnel (with mate)
 # IPES cluster/array/DVR tunnel
@@ -224,6 +226,7 @@ TUNNEL_DCO_CLASSES = (
     TUNNEL_CLASS_RIGHT_SR,
     TUNNEL_CLASS_LOOP_TUNNEL,
     TUNNEL_CLASS_LMAX,
+    TUNNEL_CLASS_PARALLEL,
     TUNNEL_CLASS_SEQ_TUN,
     TUNNEL_CLASS_FLAT_SEQ_TUN,
     TUNNEL_CLASS_DECOMPOSE_RECOMPOSE,

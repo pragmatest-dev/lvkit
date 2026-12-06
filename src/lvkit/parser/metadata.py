@@ -17,6 +17,7 @@ from lvkit.parser.xml_trees import parsed_xml
 from lvkit.text_encoding import (
     decode_labview_text,
     unwrap_pascal_name,
+    vers_language_of,
     xml_text_encoding,
 )
 from lvkit.vi_files import is_vi_file
@@ -170,6 +171,27 @@ _EMPTY_PASSWORD_HASHES = frozenset(
 )
 
 
+def _string_piece(elem: ET.Element, encoding: str) -> str:
+    """One piece of a resource string as pylabview writes it: text, or bytes
+    in hex (``Storage="hex"``) decoded in the VI's text encoding."""
+    if elem.get("Storage") == "hex":
+        return decode_labview_text(bytes.fromhex(elem.text or ""), encoding)
+    return elem.text or ""
+
+
+def _resource_string(string: ET.Element, root: ET.Element) -> str:
+    """The text of a resource string element (``STRG``, ``DSTM``). pylabview
+    writes a one-line string as the element's text and a string of several lines
+    as one ``Chunk`` child per line, with the line ending in ``EOLN``
+    (``LF``, ``CR``, ``CRLF``)."""
+    encoding = xml_text_encoding(root)
+    chunks = string.findall("Chunk")
+    if not chunks:
+        return _string_piece(string, encoding)
+    eoln = (string.get("EOLN") or "LF").replace("CR", "\r").replace("LF", "\n")
+    return eoln.join(_string_piece(chunk, encoding) for chunk in chunks)
+
+
 def parse_vi_metadata(xml_path: Path | str) -> dict[str, Any]:
     """Parse the main VI XML file for metadata and SubVI references.
 
@@ -224,14 +246,15 @@ def parse_vi_metadata(xml_path: Path | str) -> dict[str, Any]:
     if "qualified_name" not in metadata:
         metadata["qualified_name"] = metadata["name"]
 
-    # Get help/documentation data
-    strg = root.find(".//STRG/Section/String")
-    if strg is not None and strg.text:
-        metadata["description"] = strg.text
+    # The ``Language`` the VI's own ``vers`` resource stores.
+    metadata["language"] = vers_language_of(root)
 
-    dstm = root.find(".//DSTM/Section/String")
-    if dstm is not None and dstm.text:
-        metadata["description"] = dstm.text
+    # Get help/documentation data
+    for block in ("STRG", "DSTM"):
+        string = root.find(f".//{block}/Section/String")
+        text = None if string is None else _resource_string(string, root)
+        if text:
+            metadata["description"] = text
 
     hlpt = root.find(".//HLPT/Section/String")
     if hlpt is not None and hlpt.text:
