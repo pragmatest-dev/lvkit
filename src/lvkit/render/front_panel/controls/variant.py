@@ -1,8 +1,9 @@
 """A front-panel Variant control, drawn from its own heap parts.
 
-The frame (``partID`` 9) and the display area inside it (``partID`` 11) are each
-drawn as a rect in the fill and edge colors the heap stores for them. A Variant
-whose heap has neither part is the plain box of ``leaf.py``.
+The frame (``partID`` 9) is a bevel around the display area inside it
+(``partID`` 11) (``modern.draw_inset_bevel``), the area filled with its stored
+background, so the edge shows on any fill. A Variant whose heap has neither part
+is the plain box of ``leaf.py``.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from ....parser.models import ParsedFPControl
 from ...backend import Backend
 from ...glyphs.nodes.local_rect import scale_local
 from ...style import Theme
+from . import modern
 from .base import (
     FRAME_PART_ID,
     ControlGlyph,
@@ -29,33 +31,29 @@ _AREA_PART_ID = 11
 @dataclass(frozen=True)
 class VariantControlGlyph(ControlGlyph):
     """The ``*_local`` rects are relative to the value box (origin
-    ``value_origin``, size ``native_size``). A color the heap does not store is
-    None and is drawn in the theme's value fill and border."""
+    ``value_origin``, size ``native_size``). ``fill`` is the area's stored
+    color; None (not stored) is drawn in the theme's value fill."""
 
     value_origin: tuple[float, float]
     native_size: tuple[float, float]
     frame_local: Rect | None = None
     area_local: Rect | None = None
-    frame_fill: str | None = None
-    frame_edge: str | None = None
-    area_fill: str | None = None
-    area_edge: str | None = None
+    fill: str | None = None
 
     def value_bounds(self, bounds: Rect) -> Rect:
         return value_box_bounds(bounds, self.value_origin, self.native_size)
 
     def draw(self, backend: Backend, bounds: Rect, theme: Theme) -> None:
-        for local, fill, edge in (
-            (self.frame_local, self.frame_fill, self.frame_edge),
-            (self.area_local, self.area_fill, self.area_edge),
-        ):
-            rect = scale_local(local, self.native_size, bounds)
-            if rect is not None:
+        frame = scale_local(self.frame_local, self.native_size, bounds)
+        area = scale_local(self.area_local, self.native_size, bounds)
+        fill = self.fill or theme.fp_value_fill
+        if frame is not None and area is not None:
+            modern.draw_inset_bevel(backend, frame, area, fill)
+        else:
+            only = frame or area
+            if only is not None:
                 backend.rect(
-                    *rect,
-                    fill=fill or theme.fp_value_fill,
-                    stroke=edge or theme.struct_border,
-                    stroke_width=1.0,
+                    *only, fill=fill, stroke=theme.struct_border, stroke_width=1.0
                 )
 
 
@@ -73,8 +71,5 @@ def variant_control(ctrl: ParsedFPControl) -> VariantControlGlyph | None:
         native_size=(x2 - x1, y2 - y1),
         frame_local=local_part_rect(ctrl, FRAME_PART_ID, origin),
         area_local=local_part_rect(ctrl, _AREA_PART_ID, origin),
-        frame_fill=frame_part.bg_color if frame_part is not None else None,
-        frame_edge=frame_part.fg_color if frame_part is not None else None,
-        area_fill=area_part.bg_color if area_part is not None else None,
-        area_edge=area_part.fg_color if area_part is not None else None,
+        fill=modern.inset_fill(area_part, frame_part, ""),
     )

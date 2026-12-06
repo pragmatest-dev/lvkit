@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import re
 
+from lvkit.parser.layout import ClusterFieldGeom, ClusterGeom
 from lvkit.parser.models import (
     ParsedFPControl,
     ParsedFPFontRun,
@@ -57,7 +58,6 @@ def _label_svg(label: ParsedFPLabel) -> str:
     )
 
 
-
 def _text_fill(svg: str) -> str | None:
     match = re.search(r"<text [^>]*>Note</text>", svg)
     assert match is not None
@@ -93,7 +93,17 @@ def _variant(parts: list[ParsedFPPart]) -> ParsedFPControl:
     return _control("V", "stdLvVariant", (0, 0, 150, 94), parts=parts)
 
 
-def test_a_variant_draws_its_frame_and_area_in_their_stored_colors() -> None:
+def _panel_svg(ctrl: ParsedFPControl) -> str:
+    return render_front_panel_svg(
+        ParsedFrontPanel(controls=[ctrl], panel_bounds=(0, 0, 500, 500)),
+        window_frame=False,
+    )
+
+
+_DARK_BAND = 'fill="rgba(0,0,0,'
+
+
+def test_a_variant_draws_its_frame_as_a_bevel_around_its_filled_area() -> None:
     parts = [
         ParsedFPPart(
             9, "cosm", (0, 19, 150, 94), fg_color="#B3B3B3", bg_color="#B3B3B3"
@@ -102,10 +112,9 @@ def test_a_variant_draws_its_frame_and_area_in_their_stored_colors() -> None:
             11, "label", (6, 21, 148, 92), fg_color="#B3B3B3", bg_color="#B3B3B3"
         ),
     ]
-    svg = render_front_panel_svg(
-        ParsedFrontPanel(controls=[_variant(parts)], panel_bounds=(0, 0, 200, 200))
-    )
-    assert len(_rects_filled(svg, "#B3B3B3", stroke="#B3B3B3")) == 2
+    svg = _panel_svg(_variant(parts))
+    assert _DARK_BAND in svg
+    assert _rects_filled(svg, "#B3B3B3")
     assert not _rects_filled(
         svg, DEFAULT_THEME.fp_value_fill, stroke=DEFAULT_THEME.struct_border
     )
@@ -201,3 +210,81 @@ def test_a_boolean_caption_is_drawn_on_the_body() -> None:
     svg, body = _boolean(40, 20, on=False, texts=("OK",))
     _assert_inside(svg, body)
     assert ">OK</text>" in svg
+
+
+def _part(part_id, cls, bounds, image_ids=(), **kw) -> ParsedFPPart:  # noqa: ANN001, ANN003
+    return ParsedFPPart(part_id, cls, bounds, image_ids=tuple(image_ids), **kw)
+
+
+def _cluster_with_frame(frame_id: int) -> ParsedFPControl:
+    return _control(
+        "C",
+        "stdClust",
+        (0, 0, 44, 74),
+        parts=[
+            _part(28, "cosm", (4, 4, 40, 70), (0,), bg_color="#B3B3B3"),
+            _part(9, "cosm", (0, 0, 44, 74), (frame_id,), fg_color="#B3B3B3"),
+        ],
+    )
+
+
+def test_a_cluster_frame_of_an_unmeasured_look_is_a_bevel() -> None:
+    assert _DARK_BAND in _panel_svg(_cluster_with_frame(-238))
+
+
+def test_a_modern_cluster_frame_is_still_the_bevel_in_the_frames_color() -> None:
+    svg = _panel_svg(_cluster_with_frame(-412))
+    assert svg.count(_DARK_BAND) == 8
+    assert _rects_filled(svg, "#B3B3B3")
+
+
+def test_a_cluster_frame_of_a_measured_system_look_is_not_a_bevel() -> None:
+    assert _DARK_BAND not in _panel_svg(_cluster_with_frame(-301))
+
+
+def _refnum(parts: list[ParsedFPPart], **kw) -> ParsedFPControl:  # noqa: ANN003
+    return _control("R", "stdRefNum", (0, 0, 200, 120), parts=parts, **kw)
+
+
+def _refnum_parts() -> list[ParsedFPPart]:
+    return [
+        _part(1, "cosm", (17, 1, 49, 33), (-7115,)),
+        _part(9, "multiCosm", (17, 26, 100, 120), (-276, -240), fg_color="#B3B3B3"),
+        _part(28, "cosm", (22, 31, 95, 115), (-239,), bg_color="#B3B3B3"),
+    ]
+
+
+def test_a_refnum_with_a_frame_draws_a_bevel_an_icon_and_its_payload() -> None:
+    geom = ClusterGeom(
+        width=60.0,
+        height=40.0,
+        fields=(
+            ClusterFieldGeom(
+                name="count", value_rect=(5.0, 5.0, 55.0, 25.0), label_rect=None
+            ),
+        ),
+    )
+    field = _control("count", "stdNum", (0, 0, 20, 50), default_value="77")
+    svg = _panel_svg(_refnum(_refnum_parts(), children=[field], cluster_geom=geom))
+    assert _DARK_BAND in svg
+    assert ">77<" in svg
+    assert "<polygon" in svg
+
+
+def test_a_refnum_icon_is_drawn_at_its_own_part_size() -> None:
+    svg = _panel_svg(_refnum(_refnum_parts()))
+    # the dog-ear of the 32 by 32 icon part spans no more than that 32-wide part
+    xs = [
+        float(x)
+        for points in re.findall(r'<polygon points="([^"]*)" fill="#', svg)
+        for x, _y in (pair.split(",") for pair in points.split())
+    ]
+    assert xs
+    assert 0 < max(xs) - min(xs) <= 32.5
+
+
+def test_a_refnum_with_no_parts_is_the_plain_refnum_glyph() -> None:
+    from lvkit.render.front_panel.controls.resolve import resolve_glyph
+    from lvkit.render.glyph import RefnumGlyph
+
+    assert isinstance(resolve_glyph(_refnum([]), DEFAULT_THEME), RefnumGlyph)

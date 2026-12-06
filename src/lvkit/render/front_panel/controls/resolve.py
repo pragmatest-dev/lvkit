@@ -21,7 +21,7 @@ from ...text_style import TextStyle, part_style
 from .array import ElementRowGlyph, array_control
 from .base import CAPTION_PART_ID, LABEL_PART_ID, find_part, frame_colors
 from .boolean import boolean_control
-from .cluster import modern_cluster
+from .cluster import framed_cluster
 from .enum_control import selected_text
 from .graph import GraphControlGlyph
 from .label import LABEL_SIZE
@@ -29,6 +29,7 @@ from .leaf import leaf_glyph
 from .listbox import listbox_control
 from .number_format import format_number
 from .numeric import numeric_control, numeric_from_parts
+from .refnum import refnum_control
 from .string_control import string_control
 from .style import ControlStyle, has_dropdown, numeric_style
 from .tab import tab_control
@@ -47,13 +48,13 @@ def _field_label_styles(ctrl: ParsedFPControl) -> dict[str, TextStyle]:
     }
 
 
-def _cluster_glyph(
+def _cluster_fields_glyph(
     ctrl: ParsedFPControl, fields: tuple[tuple[str, Glyph], ...], theme: Theme
-) -> Glyph:
-    """A cluster drawn in its own frame colors when the heap records them; a
-    Modern frame is the bevel around the viewport (``cluster.py``)."""
+) -> ClusterConstantGlyph:
+    """``ctrl``'s fields placed at their stored rects, in the frame colors the
+    heap records when it records them."""
     fill, outline = frame_colors(ctrl)
-    inner = ClusterConstantGlyph(
+    return ClusterConstantGlyph(
         field_label_styles=_field_label_styles(ctrl),
         fields=fields,
         hidden_fields=_hidden_fields(ctrl, theme),
@@ -63,7 +64,15 @@ def _cluster_glyph(
         border_color=outline,
         field_label_size=LABEL_SIZE,
     )
-    framed = modern_cluster(
+
+
+def _cluster_glyph(
+    ctrl: ParsedFPControl, fields: tuple[tuple[str, Glyph], ...], theme: Theme
+) -> Glyph:
+    """A cluster drawn in its own frame colors when the heap records them; a
+    bevel frame is the bevel around the viewport (``cluster.py``)."""
+    inner = _cluster_fields_glyph(ctrl, fields, theme)
+    framed = framed_cluster(
         ctrl, replace(inner, fill_color="none", border_color="none"), theme.fp_panel
     )
     return framed or inner
@@ -146,6 +155,23 @@ def _element(
     )
 
 
+def _refnum(ctrl: ParsedFPControl, theme: Theme) -> Glyph | None:
+    """A refnum with a shown frame and viewport; its registered data's cluster
+    (``ctrl.children``) is drawn inside the viewport, without a frame of its own."""
+    if ctrl.control_type != "stdRefNum":
+        return None
+    payload = (
+        replace(
+            _cluster_fields_glyph(ctrl, _shown_fields(ctrl, theme), theme),
+            fill_color="none",
+            border_color="none",
+        )
+        if ctrl.children
+        else None
+    )
+    return refnum_control(ctrl, payload, theme)
+
+
 def _array(ctrl: ParsedFPControl, theme: Theme) -> Glyph | None:
     """Saved elements draw as real (enabled) rows; every row past the array's
     end -- or every row of an empty array -- is the disabled default element."""
@@ -221,6 +247,7 @@ def _tab(ctrl: ParsedFPControl, theme: Theme) -> Glyph | None:
 
 _RESOLVERS = (
     _cluster,
+    _refnum,
     _array,
     _numeric,
     _ring,
