@@ -87,6 +87,16 @@ PRIMITIVE_DEFAULTS = [
         DefaultBehavior("generic VI reference"),
     ),
     ("8014", "vi type (standard vi)", 1),
+    (
+        "8010",
+        "application reference (local)",
+        DefaultBehavior("application of the calling VI"),
+    ),
+    (
+        "8010",
+        "type specifier VI Refnum (for type only)",
+        DefaultBehavior("generic VI reference"),
+    ),
     ("9105", "ignore previous (F)", False),
     ("1341", 'F button name ("Cancel")', "Cancel"),
     ("1341", 'T button name ("OK")', "OK"),
