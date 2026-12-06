@@ -236,7 +236,7 @@ def test_the_default_is_the_indicators_saved_default_every_call(
     def saved(ctrl: object, lv_type: object) -> tuple[str | None, object]:
         return ("7" if getattr(ctrl, "name", None) == "out" else None), None
 
-    monkeypatch.setattr("lvkit.graph.construction._default_for", saved)
+    monkeypatch.setattr("lvkit.graph.construction.default_for", saved)
     _written_in_true_frame(project)
     package = project.generate(NAME)
     assert _body(package).startswith("out = 7\nif flag:\n"), _body(package)

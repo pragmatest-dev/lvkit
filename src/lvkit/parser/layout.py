@@ -35,7 +35,14 @@ from ..vi_files import is_vi_file
 from .border_dco import BORDER_DCO_KIND, GEOMETRY_ONLY_CLASSES, border_dco
 from .extfunc_bounds import extfunc_mirrored_bounds
 from .image_resources import carve_png, decode_picc_points, resources_for_heap
-from .utils import extract_caption, extract_label_strict, heap_origin, saved_version
+from .label_flags import label_is_hidden
+from .utils import (
+    FP_HIDDEN,
+    extract_caption,
+    extract_label_strict,
+    heap_origin,
+    saved_version,
+)
 from .xml_trees import parsed_xml
 
 Point = tuple[float, float]
@@ -482,11 +489,7 @@ def _field_label_hidden(field_el: ET.Element) -> bool:
     lab = field_el.find("partsList/SL__arrayElement[@class='label'][partID='16']")
     if lab is None:
         return True
-    try:
-        flags = int((lab.findtext("objFlags") or "0").strip())
-    except ValueError:
-        return False
-    return bool(flags & 0x8)
+    return label_is_hidden(lab.findtext("objFlags"))
 
 
 # Front-panel/block-diagram ddo classes whose control shape is an array —
@@ -513,7 +516,6 @@ _ARRAY_SCROLLBAR_PART_ID = 39
 # no index box / scrollbar in the real screenshot, and every one without it
 # does.
 _ARRAY_INDEX_PART_ID = 8002
-_HIDDEN_FLAG_BIT = 0x8
 
 
 def _part_hidden(part: ET.Element) -> bool:
@@ -522,7 +524,7 @@ def _part_hidden(part: ET.Element) -> bool:
         flags = int(part.findtext("objFlags") or "0")
     except ValueError:
         return False
-    return bool(flags & _HIDDEN_FLAG_BIT)
+    return bool(flags & FP_HIDDEN)
 
 
 def _array_chrome_rects(
@@ -924,11 +926,7 @@ class _LayoutBuilder:
         lbl = elem.find("label")
         if lbl is None:
             return
-        try:
-            flags = int((lbl.findtext("objFlags") or "0").strip())
-        except ValueError:
-            return
-        if flags & 0x8:
+        if label_is_hidden(lbl.findtext("objFlags")):
             self.hidden_labels.add(uid)
 
     # -- uid collection -------------------------------------------------

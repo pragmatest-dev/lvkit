@@ -34,14 +34,15 @@ def test_a_label_with_default_parentheticals_and_an_enum_default(
     tmp_path: Path,
 ) -> None:
     """Unflatten From String: the labels are NI's, parentheticals included; the
-    lvnet quotes the one that holds ``, ``."""
+    lvnet writes every name in single quotes."""
     views = _views(tmp_path, 1165, [(8, STR), (9, I32), (10, BOOL), (11, STR)], STR)
     assert views.diagram.splitlines()[1:] == [
-        "      in   error in (no error) : String default",
-        '      in   "byte order (0:big-endian, network order)" : I32    default 0',
-        "      in   data includes array or string size? (T) : TF     default True",
-        "      in   binary string       : String default",
-        "      out  error out           : String",
+        "      out 'error out'@0 : String",
+        "      in 'error in (no error)'@8 : String unwired ; default ?",
+        "      in 'byte order (0:big-endian, network order)'@9 : I32 unwired",
+        "      in 'data includes array or string size? (T)'@10 : Boolean "
+        "unwired ; default True",
+        "      in 'binary string'@11 : String unwired ; default ?",
     ]
     assert [t["name"] for t in views.json["components"][0]["inputs"]] == [
         "error in (no error)",
@@ -54,12 +55,12 @@ def test_a_label_with_default_parentheticals_and_an_enum_default(
 
 def test_an_expression_label_is_shown_whole(tmp_path: Path) -> None:
     for prim_id, inputs, label in (
-        (1049, [(1, I32)], '"-1, 0, 1"'),
+        (1049, [(1, I32)], "-1, 0, 1"),
         (1050, [(1, I32), (2, I32)], "x+y"),
         (1210, [(1, I32)], "log(x)"),
     ):
         views = _views(tmp_path / str(prim_id), prim_id, inputs, I32)
-        assert f"      out  {label} : I32" in views.diagram
+        assert f"      out '{label}'@0 : I32" in views.diagram
 
 
 def test_a_label_that_is_not_a_default_keeps_its_parenthetical(
@@ -67,7 +68,7 @@ def test_a_label_that_is_not_a_default_keeps_its_parenthetical(
 ) -> None:
     """``offset (in bytes)`` is a unit; its ``(0)`` is the default."""
     views = _views(tmp_path, 8073, [(5, I32), (6, I32)], STR)
-    assert "in   offset (in bytes) (0)" in views.diagram
+    assert "in 'offset (in bytes) (0)'" in views.diagram
 
 
 def test_every_label_round_trips_through_lvnet(tmp_path: Path) -> None:

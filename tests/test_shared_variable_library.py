@@ -25,18 +25,16 @@ from lvkit.codegen.package_modules import PackageModules
 from lvkit.extractor import extract_vi_xml
 from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.describe import describe_vi
-from lvkit.graph.lvnet_parse import (
-    LvnetParseError,
-    SharedVariableComponent,
-    netlist_signature,
-    parse_lvnet,
-    split_shared_variable_component,
+from lvkit.graph.lvnet_node_target import (
+    SharedVariableTarget,
+    read_shared_target,
+    shared_target_text,
 )
+from lvkit.graph.lvnet_parse import LvnetParseError, parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.models import SharedVariableLibrary, SharedVariableNode
 from lvkit.graph.netlist import NetlistModule, build_netlist_from_graph, render_lvnet
 from lvkit.graph.netlist_json import netlist_to_dict
-from lvkit.graph.render_lvnet import lvnet_shared_variable_target
 from lvkit.index.build import project_vi_facts
 from lvkit.index.model import NodeKind
 from lvkit.load_mode import LoadMode
@@ -54,9 +52,9 @@ from lvkit.pipeline import create_import_resolver
 from lvkit.timestamp_value import EPOCH_1904
 from tests.helpers import write_support_modules
 
+from .lvnet_lossless import assert_lossless
 from .test_link_table import build_hpvl_record
 from .test_lvnet_identity import _assert_graph_identity
-from .test_lvnet_roundtrip import _first_mismatch
 
 SV_SAMPLE = Path(__file__).parent / "corpus" / "issues" / "149" / "SV Sample.vi"
 SV_NETWORK_SAMPLE = SV_SAMPLE.parent / "network" / "SV Sample.vi"
@@ -176,7 +174,7 @@ def test_library_is_listed_without_its_file(tmp_path: Path) -> None:
     graph, vi = _load(lone)
     assert "SV Sample.lvlib (Shared Variable library)" in describe_vi(graph, vi)
     text = render_lvnet(build_netlist_from_graph(graph, vi), verbose=True)
-    assert "    library SV Sample.lvlib (missing)\n" in text
+    assert "    library 'SV Sample.lvlib' with (missing=True)\n" in text
 
 
 def test_lvnet_names_the_library_and_lists_it_under_uses() -> None:
@@ -185,17 +183,15 @@ def test_lvnet_names_the_library_and_lists_it_under_uses() -> None:
     beside it: nothing is looked up by name."""
     graph, vi = _load()
     text = render_lvnet(build_netlist_from_graph(graph, vi), verbose=True)
-    assert "    library SV Sample.lvlib (missing)\n" in text
-    assert "shared-variable Value_1033 : SV Sample.lvlib::Value : write" in text
-    assert "shared-variable Value_1112 : SV Sample.lvlib::Value : read" in text
-    assert "shared-variable Value_977 : SV Sample.lvlib::Value : read" in text
-    assert "out  timestamp           : MeasureData" in text
+    assert "    library 'SV Sample.lvlib' with (missing=True)\n" in text
+    for uid in ("1033", "1112", "977"):
+        assert f"shared-variable#{uid} with (object='SV Sample.lvlib'::'Value'" in text
+    assert "out 'timestamp'@3 : TimeStamp" in text
 
 
 def _assert_strict_round_trip(text: str, module: NetlistModule) -> None:
-    parsed = parse_lvnet(text)
-    assert _first_mismatch(netlist_signature(module), netlist_signature(parsed)) is None
-    rebuilt = reconstruct_module(parsed)
+    rebuilt = reconstruct_module(parse_lvnet(text))
+    assert_lossless(module, rebuilt, "SV Sample.vi")
     _assert_graph_identity(module, rebuilt, "SV Sample.vi")
     assert render_lvnet(rebuilt, display_name="SV Sample.vi", verbose=True) == text
 
@@ -251,16 +247,15 @@ def test_index_projects_the_library_as_the_node_s_qualified_name() -> None:
 def test_lvnet_target_names_read_back_exactly(
     library: str | None, variable: str
 ) -> None:
-    target = lvnet_shared_variable_target(library, variable)
-    for access in ("read", "write"):
-        assert split_shared_variable_component(
-            f"{target} : {access}"
-        ) == SharedVariableComponent(library, variable, access)
+    target = shared_target_text(library, None, variable)
+    assert read_shared_target(target, "t") == SharedVariableTarget(
+        library, None, variable
+    )
 
 
-def test_lvnet_target_without_access_is_an_error() -> None:
+def test_lvnet_target_needs_its_variable() -> None:
     with pytest.raises(LvnetParseError):
-        split_shared_variable_component("SV Sample.lvlib::Value")
+        read_shared_target("'SV Sample.lvlib'", "t")
 
 
 def test_generated_python_writes_then_reads_the_shared_value(
@@ -278,40 +273,23 @@ def test_generated_python_writes_then_reads_the_shared_value(
         assert isinstance(stamp, hightime.datetime) and stamp > EPOCH_1904
 
 
-@pytest.mark.parametrize(
-    "mark",
-    [
-        "",
-        ' (unreadable "HpVL record at offset 12: a : b \\"q\\"")',
-    ],
-)
-def test_lvnet_unreadable_mark_reads_back_exactly(mark: str) -> None:
-    component = f"Lib.lvlib::Value : write{mark}"
-    parsed = split_shared_variable_component(component)
-    assert (parsed.library, parsed.variable, parsed.access) == (
-        "Lib.lvlib",
-        "Value",
-        "write",
+def test_lvnet_unreadable_library_reads_back_exactly() -> None:
+    reason = 'HpVL record at offset 12: a : b "q"'
+    target = shared_target_text(None, reason, "Two Words : x")
+    assert target.startswith("?(reason=")
+    assert read_shared_target(target, "t") == SharedVariableTarget(
+        None, reason, "Two Words : x"
     )
-    assert (parsed.library_unreadable is not None) == bool(mark)
 
 
-def test_lvnet_unreadable_mark_after_a_quoted_name_with_a_separator() -> None:
-    parsed = split_shared_variable_component(
-        'Lib.lvlib::"Two Words : x" : read (unreadable "p : q")'
-    )
-    assert parsed.variable == "Two Words : x"
-    assert parsed.library_unreadable == "p : q"
-
-
-def test_a_malformed_unreadable_mark_is_an_error() -> None:
+def test_a_malformed_unreadable_library_is_an_error() -> None:
     for bad in (
-        'read (unreadable "p"',
-        "read (somewhere)",
-        "read (unreadable p)",
+        '?(reason="p"::\'V\'',
+        "?(reason=p)::'V'",
+        "?(somewhere)::'V'",
     ):
         with pytest.raises(LvnetParseError):
-            split_shared_variable_component(f"Lib.lvlib::Value : {bad}")
+            read_shared_target(bad, "t")
 
 
 def test_network_fixture_loads_with_its_library_and_path() -> None:
@@ -343,8 +321,8 @@ def test_network_fixture_lvnet_json_and_index_carry_the_path() -> None:
     text = render_lvnet(module, display_name="SV Sample.vi", verbose=True)
     escaped = NETWORK_PATH.replace("\\", "\\\\")
     expected = (
-        "shared-variable Value_1033 : SV Sample.lvlib::Value : write "
-        f'(path="{escaped}")'
+        "shared-variable#1033 with (object='SV Sample.lvlib'::'Value', "
+        f'path="{escaped}", label='
     )
     assert expected in text
     body = netlist_to_dict(module)["body"]
@@ -429,8 +407,8 @@ def test_an_unreadable_record_reads_back_strictly_from_lvnet(
     module = build_netlist_from_graph(graph, vi)
     text = render_lvnet(module, display_name="SV Sample.vi", verbose=True)
     assert (
-        "shared-variable Value_1033 : Value : write (unreadable "
-        '"HpVL record at offset 12: unknown layout flag 0x07")'
+        "shared-variable#1033 with (object=?(reason="
+        '"HpVL record at offset 12: unknown layout flag 0x07")::\'Value\''
     ) in text
     _assert_strict_round_trip(text, module)
     item = netlist_to_dict(module)["body"][0]["frames"][0]["body"][0]
@@ -498,7 +476,7 @@ def test_an_hpvr_record_reads_back_strictly_and_runs(
     graph, vi = _load(SV_NETWORK_SAMPLE)
     module = build_netlist_from_graph(graph, vi)
     text = render_lvnet(module, display_name="SV Sample.vi", verbose=True)
-    assert "(path=" in text
+    assert ", path=" in text
     _assert_strict_round_trip(text, module)
 
     for sv_sample, shared in _generated_package(tmp_path, monkeypatch, graph, vi):

@@ -16,7 +16,6 @@ import warnings
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
-from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +34,8 @@ from lvkit.lv_type_codes import (
 from lvkit.measure_data import measure_data_value_type
 from lvkit.models import (
     ClusterField,
+    ComplexValue,
+    EmptyArray,
     LVType,
     LVTypeKind,
     UndecodedPicture,
@@ -73,11 +74,17 @@ from .constants import (
     TERMINAL_CONTAINER_CLASSES,
     TUNNEL_CLASS_CASE_SEL,
 )
-from .data_fill import DefaultDataSpace, read_default_data_space
-from .expression_text import resolve_expression_texts
+from .data_fill import (
+    DefaultDataSpace,
+    holds_type_default,
+    read_default_data_space,
+)
+from .extended_float import format_extended
 from .extfunc import NODE_CLASS_EXT_FUNC, extfunc_terminal_roles
 from .extfunc_resolve import resolve_ext_func_calls
+from .fixed_point import decode_fixed_point
 from .flags import (
+    is_hidden_terminal,
     is_indexing_disabled,
     is_indicator,
     is_inverted_terminal,
@@ -93,7 +100,10 @@ from .fp_heap_type import (
     _direct_fields,
     _wrapped_control,
     reconstruct_control_lvtype,
-    ring_sparse_values,
+    ring_disabled_items,
+    ring_item_values,
+    typedef_default_matches,
+    wrapped_control_uids,
 )
 from .fp_listbox import read_listbox
 from .fp_parts import (
@@ -103,7 +113,11 @@ from .fp_parts import (
     parse_multi_label_buf,
 )
 from .fp_pictures import attach_panel_pictures
-from .fp_starting_properties import read_starting_properties, tip_strip
+from .fp_starting_properties import (
+    control_description,
+    read_starting_properties,
+    tip_strip,
+)
 from .fp_structure import read_panel_layout
 from .front_panel import (
     _lvtype_to_parsed,
@@ -113,6 +127,7 @@ from .front_panel import (
     parse_connector_pane_types,
 )
 from .image_resources import resource_sections, resources_for_heap
+from .key_bindings import attach_key_bindings
 from .layout import (
     Layout,
     _cluster_field_geoms,
@@ -169,6 +184,7 @@ from .models import (
     ParsedVIMetadata,
     ParsedWire,
     SelectorTable,
+    children_in_container_space,
 )
 from .node_types import (
     InvokeNode,
@@ -188,24 +204,28 @@ from .nodes import (
     is_disable_structure,
     parse_selector_tables,
 )
+from .property_class_types import resolve_property_class_types
+from .refnum_tag_reader import read_refnum_tag
 from .refnum_value import TAG_FLATTENED_REFNUM_TYPE, TAG_REFNUM_TYPES, handle_text
 from .scanf_dcos import mark_paired_output
+from .session_class import attach_session_classes
 from .signal_sources import declared_outputs, source_first
 from .type_mapping import parse_type_map_rich
 from .type_resolution import resolve_type_rich, type_id_number
 from .typedef_ties import tie_typedef_records
 from .utils import (
-    HIDDEN_FLAG,
     decode_xml_entities_to_bytes,
     extract_caption,
     extract_label,
     extract_label_strict,
+    extract_unit_label,
     extract_xtunnel_name,
     heap_rect,
     safe_int,
     saved_window_bounds,
     strip_surrounding_quotes,
 )
+from .wire_description import wire_description
 from .xml_trees import parsed_xml, xml_scope
 from .xnode_links import name_terminals_by_id, resolve_xnode_libraries
 
@@ -354,6 +374,11 @@ def parse_vi(
         if main_xml is not None and Path(main_xml).exists()
         else ()
     )
+    main_path = Path(main_xml) if main_xml is not None else None
+    file_metadata = None
+    if main_path is not None and main_path.exists():
+        file_metadata = parse_vi_metadata(main_path)
+    lv_version = file_metadata.get("lv_version") if file_metadata else None
     front_panel = _parse_front_panel(
         fp_xml,
         block_diagram,
@@ -361,6 +386,7 @@ def parse_vi(
         unresolved_uids=unresolved_uids,
         default_space=default_space,
         fonts=fonts,
+        container_local=children_in_container_space(lv_version),
     )
 
     # Parse connector pane
@@ -385,15 +411,13 @@ def parse_vi(
         )
 
     # Both read the main XML this scope already holds.
-    main_path = Path(main_xml) if main_xml is not None else None
     wiring_rules: dict[int, int] = {}
-    file_metadata = None
-    if main_path is not None and main_path.exists():
-        file_metadata = parse_vi_metadata(main_path)
-        front_panel.lv_version = file_metadata.get("lv_version")
-        file_metadata.setdefault("window", {})[
-            "window_bounds"
-        ] = front_panel.window_bounds
+    if main_path is not None and main_path.exists() and file_metadata is not None:
+        attach_session_classes(parsed_xml(main_path), front_panel, block_diagram)
+        front_panel.lv_version = lv_version
+        file_metadata.setdefault("window", {})["window_bounds"] = (
+            front_panel.window_bounds
+        )
         if connector_pane:
             wiring_rules = parse_connector_pane_types(main_path, connector_pane)
     return ParsedVI(
@@ -550,10 +574,10 @@ def _parse_dataspace(
     ``tdOffset`` (a TM80 client index) to its absolute DataFill TypeID (see
     _apply_selector_tables)."""
     if main_xml_path is None:
-        return [], DefaultDataSpace()
+        return [], DefaultDataSpace(unsaved_is_type_default=False)
     main_xml = Path(main_xml_path)
     if not main_xml.exists():
-        return [], DefaultDataSpace()
+        return [], DefaultDataSpace(unsaved_is_type_default=False)
     root = parsed_xml(main_xml)
     return parse_selector_tables(root), read_default_data_space(root)
 
@@ -580,8 +604,8 @@ def _parse_block_diagram(
 
     nodes = _extract_nodes(root)
     _resolve_bound_control_types(nodes, fp_xml)
-    resolve_expression_texts(nodes, bd_xml)
     resolve_ext_func_calls(nodes, main_xml, type_map)
+    resolve_property_class_types(nodes, type_map)
     resolve_xnode_libraries(nodes, main_xml)
     constants = extract_constants(root, default_space, type_map)
     labels = extract_free_labels(root)
@@ -655,6 +679,7 @@ def _parse_front_panel(
     unresolved_uids: set[str] | None = None,
     default_space: DefaultDataSpace | None = None,
     fonts: Sequence[ParsedFPFont] = (),
+    container_local: bool = True,
 ) -> ParsedFrontPanel:
     """Parse front panel from FP XML.
 
@@ -733,6 +758,8 @@ def _parse_front_panel(
         default_value = None
         field_defaults = None
         default_raw: bytes | None = None
+        # The bytes the control's default is read from, whichever way it is saved.
+        default_bytes: bytes | None = None
         default_elem = fpdco.find("DefaultData")
         if default_elem is not None and default_elem.text:
             # Strip only the wrapping quotes — NOT clean_labview_string, which
@@ -751,13 +778,15 @@ def _parse_front_panel(
             default_value, field_defaults = _decode_default_data(
                 raw_data, control_type, lv_type
             )
-        elif default_space is not None and default_space.controls_hold_value:
-            # A VI saved without the heap's DefaultData keeps the control's
-            # default in its default data space, under the control's tdOffset
-            # (a VI saved before LabVIEW 8.6 does not: see DefaultDataSpace).
-            stored = default_space.fill_value(fpdco.findtext("tdOffset"))
+            default_bytes = decode_xml_entities_to_bytes(raw_data)
+        elif default_space is not None:
+            # No heap value: the default is in the VI's default data under the
+            # control's tdOffset, or is the type's empty value (see
+            # ``DefaultDataSpace.control_value``).
+            stored = default_space.control_value(fpdco.findtext("tdOffset"), lv_type)
             if stored.value_hex is not None:
                 stored_bytes = bytes.fromhex(stored.value_hex)
+                default_bytes = stored_bytes
                 default_value, field_defaults = _decode_default_bytes(
                     stored_bytes, ddo.get("class", "unknown"), lv_type
                 )
@@ -775,9 +804,11 @@ def _parse_front_panel(
             own_lv_type=lv_type,
             frame=(0.0, 0.0),
             fonts=fonts,
+            default_space=default_space,
         )
         if control:
             control.ddo_uid = ddo.get("uid")
+            control.wrapped_ddo_uids = wrapped_control_uids(ddo)
             if (
                 default_elem is not None
                 and default_elem.text
@@ -785,6 +816,7 @@ def _parse_front_panel(
             ):
                 default_raw = decode_xml_entities_to_bytes(raw_data)
             control.default_raw = default_raw
+            control.default_is_type_default = holds_type_default(default_bytes, lv_type)
             controls.append(control)
 
     # The heap root's <ddoList> names every fPDCO in DCO-table order -- the
@@ -799,8 +831,9 @@ def _parse_front_panel(
     ]
 
     layout, unread_objects = read_panel_layout(
-        root, {c.uid: c for c in controls}, fonts
+        root, {c.uid: c for c in controls}, fonts, container_local
     )
+    unread_objects += attach_key_bindings(root, controls)
     attach_panel_pictures(fp_xml_path, controls)
     return ParsedFrontPanel(
         controls=controls,
@@ -1034,6 +1067,7 @@ def _extract_wires(root: ET.Element) -> list[ParsedWire]:
                         uid=f"{uid}_{i}" if i > 0 else uid,
                         from_term=source,
                         to_term=dest,
+                        description=wire_description(sig),
                     )
                 )
 
@@ -1366,6 +1400,7 @@ def _process_element_terminals(
             indexing_disabled=indexing_disabled,
             dco_uid=dco_uid or None,
             dotnet_type_unreadable=dotnet_type_unreadable,
+            hidden=is_hidden_terminal(safe_int(term.find("objFlags"))),
         )
 
 
@@ -2102,6 +2137,7 @@ def _parse_cluster_fields(
     type_map: dict[int, LVType] | None = None,
     frame: tuple[float, float] | None = None,
     fonts: Sequence[ParsedFPFont] = (),
+    default_space: DefaultDataSpace | None = None,
 ) -> list[ParsedFPControl]:
     """Parse a cluster's DIRECT field controls, in cluster (``ddoList``) order,
     each by its own type -- so a nested cluster field recurses (via ``_parse_ddo``)
@@ -2178,6 +2214,7 @@ def _parse_cluster_fields(
             own_lv_type=field_lv_type,
             frame=child_frame,
             fonts=fonts,
+            default_space=default_space,
         )
         if child:
             # Force the child's own identity to the SAME strict label used for
@@ -2191,6 +2228,28 @@ def _parse_cluster_fields(
     return fields
 
 
+def _row_display(ddo: ET.Element, control_type: str) -> ET.Element | None:
+    """The part that holds a control's saved row display: an array's own ddo, or,
+    for a control that shows its entries as rows (a Map or a Set), the ``indArr``
+    part in its ``partsList``; None for any other control."""
+    if control_type == "indArr":
+        return ddo
+    return ddo.find("partsList/SL__arrayElement[@class='indArr']")
+
+
+def _starting_properties(
+    ddo: ET.Element, control_type: str, row_display: ET.Element | None
+) -> dict[str, Any]:
+    """The control's starting properties; a control that shows rows in an inner
+    ``indArr`` part also has that part's index values."""
+    found = read_starting_properties(ddo, control_type)
+    if row_display is not None and row_display is not ddo:
+        found["index_values"] = read_starting_properties(row_display, "indArr")[
+            "index_values"
+        ]
+    return found
+
+
 def _parse_ddo(
     ddo: ET.Element,
     uid: str,
@@ -2202,6 +2261,7 @@ def _parse_ddo(
     own_lv_type: LVType | None = None,
     frame: tuple[float, float] | None = None,
     fonts: Sequence[ParsedFPFont] = (),
+    default_space: DefaultDataSpace | None = None,
 ) -> ParsedFPControl | None:
     """Parse a data display object (ddo) into a ParsedFPControl.
 
@@ -2255,6 +2315,7 @@ def _parse_ddo(
                 own_lv_type=own_lv_type,
                 frame=_shift_frame(frame, stored_top_left(ddo)),
                 fonts=fonts,
+                default_space=default_space,
             )
             if inner_control:
                 # The wrapped control's bounds are local to the typeDef: it sits
@@ -2270,10 +2331,14 @@ def _parse_ddo(
                         wrapper[0] + bottom,
                         wrapper[1] + right,
                     )
-                inner_control.hidden = _is_hidden(ddo)
+                inner_control.starts_hidden = starts_hidden(
+                    safe_int(ddo.find("objFlags"))
+                )
+                inner_control.default_matches_typedef = typedef_default_matches(ddo)
                 inner_control.name = name
                 inner_control.caption = extract_caption(ddo)
                 if ddo.find("description") is not None:
+                    inner_control.description = control_description(ddo)
                     inner_control.starting_properties["tip_strip"] = tip_strip(ddo)
                 inner_control.label_visible = _part_shown(ddo, 16) is not None
                 inner_control.caption_visible = _part_shown(
@@ -2294,6 +2359,7 @@ def _parse_ddo(
     # or matching).
     name = extract_label(ddo) or _placeholder_control_name(uid, unresolved_uids)
     caption = extract_caption(ddo)
+    unit_label, unit_label_visible = extract_unit_label(ddo)
 
     # Determine if indicator
     if indicator_dco_uids:
@@ -2310,6 +2376,8 @@ def _parse_ddo(
     # (no real corpus instance found with one).
     enum_values: list[str] = []
     ring_values: list[int] = []
+    ring_disabled: list[int] = []
+    refnum_tag = read_refnum_tag(ddo)
     if control_type in ("stdEnum", "stdRing", "stdComboBox"):
         enum_values = _enum_labels_of(ddo)
     undecoded_strings = (
@@ -2324,7 +2392,8 @@ def _parse_ddo(
             stacklevel=2,
         )
     if control_type == "stdRing":
-        ring_values = ring_sparse_values(ddo)
+        ring_values = ring_item_values(ddo, default_space)
+        ring_disabled = ring_disabled_items(ddo)
 
     # A Slide's own recorded range, straight off its ddo (no VCTP needed).
     slide_min = slide_max = None
@@ -2347,14 +2416,21 @@ def _parse_ddo(
     element_lv_type: LVType | None = None
     element_control_type: str | None = None
     element_mechanical_action: int | None = None
+    row_display = _row_display(ddo, control_type)
     if control_type == "stdClust":
         clust_defaults = field_defaults if isinstance(field_defaults, dict) else None
         children = _parse_cluster_fields(
-            ddo, unresolved_uids, clust_defaults, type_map, frame, fonts
+            ddo,
+            unresolved_uids,
+            clust_defaults,
+            type_map,
+            frame,
+            fonts,
+            default_space,
         )
         cluster_geom = _cluster_field_geoms(ddo, frame)
-    elif control_type == "indArr":
-        element = ddo.find("ddo")
+    elif row_display is not None:
+        element = row_display.find("ddo")
         # field_defaults for an array is a list of PER-ELEMENT structured
         # values (see _decode_element's docstring) -- children here describes
         # one representative (the first encoded) row's fields, so its own
@@ -2363,7 +2439,9 @@ def _parse_ddo(
         # None for an array saved with zero elements (field_defaults == []);
         # a multi-dimensional array's is nested lists, whose first row's first
         # element is that representative row.
-        elem_defaults = leading_element(field_defaults)
+        elem_defaults = (
+            leading_element(field_defaults) if control_type == "indArr" else None
+        )
         # The element ddo may itself be typeDef-wrapped (an array of a NAMED
         # cluster/enum typedef, e.g. an array element typed as a `.ctl` --
         # "Scope Time/Div Settings"'s TIMECONTROL.ctl element, verified on the
@@ -2371,6 +2449,8 @@ def _parse_ddo(
         # is unwrapped above, so its real class (stdClust/stdEnum/stdRing)
         # is what gets checked, not the "typeDef" wrapper's own class.
         element_frame = _shift_frame(frame, stored_top_left(ddo))
+        if row_display is not ddo:
+            element_frame = _shift_frame(element_frame, stored_top_left(row_display))
         if element is not None and element.get("class") == "typeDef":
             element_frame = _shift_frame(element_frame, stored_top_left(element))
             element = _wrapped_control(element)
@@ -2409,7 +2489,7 @@ def _parse_ddo(
         # as a fallback -- a real first element from the array's own decode
         # always wins.
         if elem_defaults is None and element is not None and type_map:
-            row_default_elem = ddo.find("DefaultData")
+            row_default_elem = row_display.find("DefaultData")
             elem_type_desc = element.find("typeDesc")
             if (
                 row_default_elem is not None
@@ -2447,13 +2527,16 @@ def _parse_ddo(
                     type_map,
                     element_frame,
                     fonts,
+                    default_space,
                 )
                 cluster_geom = _cluster_field_geoms(element, element_frame)
             else:
                 if element_class in ("stdEnum", "stdRing"):
                     enum_values = _enum_labels_of(element)
                 if element_class == "stdRing":
-                    ring_values = ring_sparse_values(element)
+                    ring_values = ring_item_values(element, default_space)
+                    ring_disabled = ring_disabled_items(element)
+                refnum_tag = read_refnum_tag(element)
                 element_default_value = (
                     elem_defaults if isinstance(elem_defaults, str) else None
                 )
@@ -2480,12 +2563,17 @@ def _parse_ddo(
         caption=caption,
         label_visible=_part_shown(ddo, 16) is not None,
         caption_visible=_part_shown(ddo, 82) is not None and bool(caption),
+        unit_label=unit_label,
+        unit_label_visible=unit_label_visible,
         children=children,
         parts=_parse_fp_parts(ddo, fonts),
         enum_values=enum_values,
         undecoded_strings=undecoded_strings,
-        starting_properties=read_starting_properties(ddo, control_type),
+        description=control_description(ddo),
+        starting_properties=_starting_properties(ddo, control_type, row_display),
         ring_values=ring_values,
+        ring_disabled=ring_disabled,
+        refnum_tag=refnum_tag,
         cluster_geom=cluster_geom,
         element_default_value=element_default_value,
         element_lv_type=element_lv_type,
@@ -2495,20 +2583,12 @@ def _parse_ddo(
             else []
         ),
         number_format=_numeric_format(
-            ddo.find("ddo") if control_type == "indArr" else ddo
+            row_display.find("ddo") if row_display is not None else ddo
         ),
         slide_min=slide_min,
         slide_max=slide_max,
-        hidden=_is_hidden(ddo),
         listbox=read_listbox(ddo) if control_type == "listbox" else None,
     )
-
-
-def _is_hidden(ddo: ET.Element) -> bool:
-    """A control is hidden when bit 0x8 of its own ddo's ``objFlags`` is set
-    (the hidden bit ``parse_fp_parts_list`` reads for a part; for a control it
-    is the ddo's DIRECT ``objFlags``, never a nested payload ddo's)."""
-    return bool(safe_int(ddo.find("objFlags")) & HIDDEN_FLAG)
 
 
 def _numeric_format(ddo: ET.Element | None) -> str | None:
@@ -2824,27 +2904,17 @@ _UNIT_INTEGER_BYTE_WIDTHS: dict[str, int] = {
 _UNIT_INTEGER_TYPES = frozenset(_UNIT_INTEGER_BYTE_WIDTHS)
 
 
-def _quad_to_float(raw: bytes | memoryview) -> float:
-    """A flattened extended-precision number -- 16 bytes, IEEE 754 binary128
-    (1 sign bit, 15 exponent bits, 112 fraction bits, big-endian) -- as the
-    nearest Python float. NI's "Flattened Data" page: "stores flattened
-    extended-precision, floating-point numbers as 16-byte quantities"."""
-    bits = int.from_bytes(raw, "big")
-    sign = -1.0 if bits >> 127 else 1.0
-    exponent = (bits >> 112) & 0x7FFF
-    fraction = bits & ((1 << 112) - 1)
-    if exponent == 0x7FFF:
-        return sign * math.inf if fraction == 0 else math.nan
-    if exponent == 0:
-        magnitude = Fraction(fraction, 1 << 112) * Fraction(2) ** -16382
-    else:
-        magnitude = (1 + Fraction(fraction, 1 << 112)) * Fraction(2) ** (
-            exponent - 16383
-        )
-    try:
-        return sign * float(magnitude)
-    except OverflowError:
-        return sign * math.inf
+def _decode_complex(underlying: str, data: bytes | memoryview) -> ComplexValue:
+    """The complex number a flattened ``underlying`` (``NumComplex64``,
+    ``NumComplex128`` or ``NumComplexExt``) at the start of ``data`` holds: its two
+    components, real first, each as text."""
+    if underlying == "NumComplex64":
+        real, imag = struct.unpack(">ff", data[:8])
+        return ComplexValue(str(real), str(imag))
+    if underlying == "NumComplex128":
+        real, imag = struct.unpack(">dd", data[:16])
+        return ComplexValue(str(real), str(imag))
+    return ComplexValue(format_extended(data[:16]), format_extended(data[16:32]))
 
 
 def _read_string(data: bytes | memoryview, idx: int) -> int | None:
@@ -2989,15 +3059,23 @@ def _padded_to_4(size: int) -> int:
     return (size + 3) & ~3
 
 
-def _nest_by_dimension(flat: list[Any], sizes: list[int]) -> list[Any]:
+def _nest_by_dimension(
+    flat: list[Any], sizes: list[int], *, keep_shape: bool = False
+) -> list[Any] | EmptyArray:
     """``flat`` (row-major, one entry per element) as lists nested by ``sizes``,
     slowest-varying dimension outermost: ``[3, 4]`` gives 3 rows of 4. A
-    one-dimension array is ``flat`` itself."""
+    one-dimension array is ``flat`` itself. With ``keep_shape``, a part with no rows
+    whose dimensions after the first are not all zero (a 0 x 3 array) is an
+    ``EmptyArray`` that keeps those sizes, which an empty list would lose."""
     if len(sizes) == 1:
         return flat
+    if keep_shape and sizes[0] == 0 and any(sizes[1:]):
+        return EmptyArray(tuple(sizes))
     row_len = math.prod(sizes[1:])
     return [
-        _nest_by_dimension(flat[row * row_len : (row + 1) * row_len], sizes[1:])
+        _nest_by_dimension(
+            flat[row * row_len : (row + 1) * row_len], sizes[1:], keep_shape=keep_shape
+        )
         for row in range(sizes[0])
     ]
 
@@ -3145,21 +3223,18 @@ def _decode_element(
                 val = str(struct.unpack(">f", data[:4])[0])
             elif underlying == "NumFloat64":
                 val = str(struct.unpack(">d", data[:8])[0])
-            elif underlying == "NumComplex64":
-                re, im = struct.unpack(">ff", data[:8])
-                val = str(complex(re, im))
-            elif underlying == "NumComplex128":
-                re, im = struct.unpack(">dd", data[:16])
-                val = str(complex(re, im))
             elif underlying == "NumFloatExt":
-                val = str(_quad_to_float(data[:16]))
-            else:  # NumComplexExt: two quad-precision components
-                val = str(
-                    complex(_quad_to_float(data[:16]), _quad_to_float(data[16:32]))
-                )
+                val = format_extended(data[:16])
+            else:
+                number = _decode_complex(underlying, data)
+                return str(number), width, number
         except struct.error:
             return None, 0, None
         return val, width, val
+
+    # Fixed-point: one 8-byte integer scaled by the type's format.
+    if elem_type.fixed_point is not None:
+        return decode_fixed_point(data, elem_type.fixed_point)
 
     # Path: PTH0 prefix — one walk yields both the value and the byte count.
     if underlying == "Path":
@@ -3243,10 +3318,12 @@ def _decode_element(
         if len(elements) < array_len:
             # Truncated: the elements read so far, flat.
             return _list_display(elements), idx, elements_structured
+        rows = _nest_by_dimension(elements, sizes)
+        assert isinstance(rows, list)  # no ``keep_shape``: never an EmptyArray
         return (
-            _list_display(_nest_by_dimension(elements, sizes)),
+            _list_display(rows),
             idx,
-            _nest_by_dimension(elements_structured, sizes),
+            _nest_by_dimension(elements_structured, sizes, keep_shape=True),
         )
 
     # Cluster: sequential fields

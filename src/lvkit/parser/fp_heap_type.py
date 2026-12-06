@@ -15,10 +15,9 @@ So we reconstruct the ``LVType`` by walking that subtree — clean-room, no VCTP
 no binary reverse-engineering, no LabVIEW. Used only when the VCTP path yields
 nothing (see ``extract_fp_terminals``); for LV9+ VIs the VCTP result wins.
 
-Field *names* are not recovered here: in pre-LV9 heaps a control's label is a
-text-pool reference, not inline text, so cluster fields come back positional
-(``field_0`` …). The error-cluster detector keys on structure, not names, so the
-common ``status``/``code``/``source`` case is still labelled faithfully.
+A cluster field is named by its control's label (``parsed_xml`` has put an 8.x
+text record's text into the heap); a field with no label is named by position
+(``field_0`` …).
 """
 
 from __future__ import annotations
@@ -27,6 +26,8 @@ import re
 import xml.etree.ElementTree as ET
 
 from ..models import ClusterField, LVType, LVTypeKind, enum_values_from_labels
+from .data_fill import DefaultDataSpace
+from .utils import extract_label_strict
 
 # Leaf FP control classes → their faithful scalar type token. (Numeric
 # representation — I32 vs U16 vs DBL — is a further refinement; a bare
@@ -69,8 +70,25 @@ def ring_sparse_values(ctrl: ET.Element) -> list[int]:
     length (its ``HeapNodeStdInt`` encoding) -- so ``0400`` is 1024 and ``FF``
     is -1. An element that isn't hex drops the whole list (``[]``) rather than
     leave the values misaligned with the labels."""
+    return _heap_integers(ctrl, "ringSparseValues")
+
+
+def ring_disabled_items(ctrl: ET.Element) -> list[int]:
+    """The item numbers (0-based positions in the item list) a ring, or a
+    polymorphic VI's instance selector, shows disabled, from its
+    ``<ringDisabledIndicies>``, in the ascending order the file lists them;
+    ``[]`` for none. The elements are heap integers in hex, read as
+    ``ring_sparse_values`` reads its elements (the corpus stores each as one
+    byte); an element that isn't hex drops the whole list."""
+    return _heap_integers(ctrl, "ringDisabledIndicies")
+
+
+def _heap_integers(ctrl: ET.Element, tag: str) -> list[int]:
+    """The integers of the ``SL__arrayElement`` children of ``ctrl``'s ``tag``,
+    each a hex heap integer (big-endian, signed, minimal length); ``[]`` when
+    any element is not hex or is empty."""
     values: list[int] = []
-    for elem in ctrl.findall("ringSparseValues/SL__arrayElement"):
+    for elem in ctrl.findall(f"{tag}/SL__arrayElement"):
         try:
             raw = bytes.fromhex(elem.text or "")
         except ValueError:
@@ -81,17 +99,71 @@ def ring_sparse_values(ctrl: ET.Element) -> list[int]:
     return values
 
 
+def ring_item_values(
+    ctrl: ET.Element, default_space: DefaultDataSpace | None = None
+) -> list[int]:
+    """A ring's item values, in item order, from the one place its heap keeps
+    them: ``<ringSparseValues>`` when present, else the slot of the VI's default
+    data space that ``<ringTdOffset>`` names (``DefaultDataSpace.
+    ring_item_values``). ``[]`` means the items are numbered 0, 1, 2, ..."""
+    sparse = ring_sparse_values(ctrl)
+    if sparse or default_space is None:
+        return sparse
+    return default_space.ring_item_values(ctrl.findtext("ringTdOffset"))
+
+
+def typedef_default_matches(typedef: ET.Element) -> bool | None:
+    """Whether a ``typeDef`` ddo's instance default value equals the type
+    definition's, from its ``<kSLHDefaultValueMatchesCtlVI>`` flag: ``True``
+    (``True`` text), ``False`` (an empty element, which is how a False heap
+    boolean is written) or ``None`` (no element: the file stores no flag)."""
+    flag = typedef.find("kSLHDefaultValueMatchesCtlVI")
+    if flag is None:
+        return None
+    return (flag.text or "").strip() == "True"
+
+
 def _wrapped_control(typedef: ET.Element) -> ET.Element | None:
-    """The single control a ``typeDef`` DDO wraps — the first known-class control
-    in document order (the wrapped type precedes its own children). A nested
-    typedef or reference control also counts; a reference's payload is not
-    the wrapped control, and its type comes from the saved descriptor."""
-    for e in typedef.iter():
-        if e is typedef:
-            continue
-        cls = e.get("class")
-        if cls in _KNOWN_CLASSES or cls in {"typeDef", "stdRefNum"}:
-            return e
+    """The single control a ``typeDef`` DDO wraps: the one child of its
+    ``partsList`` that holds a ``<typeDesc>``, whatever its class (the other
+    children are the instance's ``label`` parts and its ``annex`` part, which
+    have none). A nested typedef or reference control is the wrapped control when
+    it is that child; a reference's payload is not the wrapped control, and its
+    type comes from the saved descriptor. None when no child holds a
+    ``<typeDesc>``. Over 2,500 cached front-panel files every one of 3,889
+    typedefs with a ``partsList`` has exactly one such child
+    (``labview-binary-format.md``, "A type definition instance's partsList")."""
+    parts = typedef.find("partsList")
+    if parts is None:
+        return None
+    for part in parts:
+        if part.find("typeDesc") is not None:
+            return part
+    return None
+
+
+def wrapped_control_uids(ddo: ET.Element) -> tuple[str, ...]:
+    """The uids of the controls a ``typeDef`` ddo wraps, outermost first (a typedef
+    of a typedef lists both): an Event Structure's event names a typedef control by
+    the uid of the control it wraps, not by the ``typeDef``'s own. Empty for a ddo
+    that is not a ``typeDef``."""
+    uids: list[str] = []
+    current: ET.Element | None = ddo
+    while current is not None and current.get("class") == "typeDef":
+        current = _wrapped_control(current)
+        if current is not None and (uid := current.get("uid")):
+            uids.append(uid)
+    return tuple(uids)
+
+
+def typedef_instance_of(fp_root: ET.Element, control: ET.Element) -> ET.Element | None:
+    """The ``typeDef`` element ``control`` is the wrapped control of (the inverse of
+    ``_wrapped_control``), or None when the control is not wrapped. The instance's
+    label (``extract_label``) is on the returned element, the control's own label
+    is the type definition's."""
+    for typedef in fp_root.iter():
+        if typedef.get("class") == "typeDef" and _wrapped_control(typedef) is control:
+            return typedef
     return None
 
 
@@ -105,9 +177,9 @@ def _direct_fields(clust: ET.Element) -> list[ET.Element]:
     leaking up into its parent.
 
     Every uid in ``ddoList`` is a real field regardless of its heap ``class``
-    — unlike :func:`_wrapped_control`/:func:`_array_element` (which scan an
-    unordered subtree and need ``_KNOWN_CLASSES`` to tell a real control from
-    other XML children), this is a closed, already-ordered list of field uids,
+    — unlike :func:`_array_element` (which scans an unordered subtree and needs
+    ``_KNOWN_CLASSES`` to tell a real control from other XML children), this is
+    a closed, already-ordered list of field uids,
     so no class filter is needed to identify one. A caller that cannot model a
     field's class on its own (:func:`reconstruct_control_lvtype`) handles that
     per field, by returning ``None`` for that field's type.
@@ -163,17 +235,20 @@ def reconstruct_control_lvtype(
         return LVType(
             kind=LVTypeKind.ENUM,
             underlying_type="Ring",
-            values=enum_values_from_labels(items, ring_sparse_values(ctrl)),
+            values=enum_values_from_labels(
+                items, ring_sparse_values(ctrl), ring_disabled_items(ctrl)
+            ),
         )
 
     if cls == "stdClust":
         fields: list[ClusterField] = []
         for i, field_ctrl in enumerate(_direct_fields(ctrl)):
+            label = extract_label_strict(field_ctrl)
             fields.append(
                 ClusterField(
-                    name=f"field_{i}",
+                    name=label or f"field_{i}",
                     type=reconstruct_control_lvtype(field_ctrl, depth + 1),
-                    labelled=False,
+                    labelled=label is not None,
                 )
             )
         if not fields:

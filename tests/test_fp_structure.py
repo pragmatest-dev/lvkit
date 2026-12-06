@@ -184,7 +184,7 @@ def test_plain_pane_keeps_order_origin_and_the_same_control_objects(
         text="Hello",
         fg_color="#112233",
         bg_color=None,
-        hidden=True,
+        starts_hidden=True,
         font_runs=[
             ParsedFPFontRun(offset=0, font_id=1, color=None),
             ParsedFPFontRun(offset=10, font_id=3, color="#1400DC"),
@@ -405,7 +405,8 @@ def test_a_typedef_control_sits_at_the_typedef_plus_its_own_bounds(
     typedef = (
         '<SL__arrayElement class="fPDCO" uid="68">'
         '<ddo class="typeDef" uid="69"><bounds>(96, 48, 117, 180)</bounds>'
-        '<ddo class="stdRing" uid="70"><bounds>(0, 36, 21, 132)</bounds></ddo>'
+        '<partsList><ddo class="stdRing" uid="70"><typeDesc>TypeID(1)</typeDesc>'
+        "<bounds>(0, 36, 21, 132)</bounds></ddo></partsList>"
         "</ddo></SL__arrayElement>"
     )
     (control,) = _plain(tmp_path, typedef).controls
@@ -421,7 +422,7 @@ def test_a_control_whose_ddo_has_the_hidden_bit_is_hidden(tmp_path: Path) -> Non
         "<bounds>(0, 0, 10, 10)</bounds></ddo></SL__arrayElement>"
     )
     controls = _plain(tmp_path, shown, hidden).controls
-    assert [(c.uid, c.hidden) for c in controls] == [("5", False), ("7", True)]
+    assert [(c.uid, c.starts_hidden) for c in controls] == [("5", False), ("7", True)]
 
 
 def test_layout_does_not_change_the_flat_controls(tmp_path: Path) -> None:

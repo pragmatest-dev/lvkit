@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.describe import describe_vi
 from lvkit.graph.loading import build_link_index, file_qualified_name
@@ -24,6 +26,8 @@ from lvkit.parser.metadata import (
 from lvkit.parser.models import ParsedDependencyRef
 from lvkit.parser.xml_trees import parsed_xml
 from tests.structure_diagrams import TYPES, main_xml, root_diagram
+
+pytestmark = pytest.mark.usefixtures("pinned_text_encoding")
 
 _LIBN = (
     '<LIBN><Section Index="0" Format="inline">'
@@ -72,7 +76,9 @@ def test_a_vis_qualified_name_is_its_libn_chain_and_file_name(tmp_path: Path) ->
     assert graph.vi_display_name(vi) == "Lib.lvlib:C.lvclass:T.vi"
     assert graph._dep_graph.nodes[vi]["qname"] == "Lib.lvlib:C.lvclass:T.vi"
     lvnet, _, _ = _views(graph, vi)
-    assert lvnet.startswith("vi Lib.lvlib:C.lvclass:T.vi :")
+    assert lvnet.startswith(
+        "vi 'Lib.lvlib:C.lvclass:T.vi' with (text-encoding=\"cp1252\"):"
+    )
 
 
 def test_a_vi_with_no_libn_is_its_file_name(tmp_path: Path) -> None:
@@ -98,7 +104,9 @@ def test_a_member_is_named_by_the_class_that_lists_it(tmp_path: Path) -> None:
     assert graph._dep_graph.nodes[cls]["qname"] == "Lib.lvlib:c.lvclass"
     assert graph.vi_display_name(vi) == "Lib.lvlib:c.lvclass:T.vi"
     lvnet, describe, _ = _views(graph, vi)
-    assert lvnet.startswith("vi Lib.lvlib:c.lvclass:T.vi :")
+    assert lvnet.startswith(
+        "vi 'Lib.lvlib:c.lvclass:T.vi' with (text-encoding=\"cp1252\"):"
+    )
 
 
 def test_the_own_class_record_is_named_by_the_libn_chain(tmp_path: Path) -> None:
@@ -165,7 +173,7 @@ def test_a_dependency_pane_is_read_by_its_exact_key(tmp_path: Path) -> None:
     assert graph.vi_interface(stub) == ([], [], [], [])
     assert graph.key_label(stub) == "Owner.lvclass:T.vi"
     lvnet, describe, as_json = _views(graph, vi)
-    assert "    subVI Owner.lvclass:T.vi (missing)\n" in lvnet
+    assert "    subvi 'Owner.lvclass:T.vi' with (missing=True)\n" in lvnet
     assert {d["qualified"] for d in as_json["dependencies"]} == {
         "Owner.lvclass:T.vi"
     }

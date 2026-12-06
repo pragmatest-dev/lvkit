@@ -10,6 +10,7 @@ from lvkit.catalogs import primitive_catalog_for, vilib_catalog_for
 from lvkit.codegen.errors import TerminalNotOnCall, UnknownDefault
 from lvkit.codegen.gaps import Gap, gap_of
 from lvkit.graph import InMemoryVIGraph
+from lvkit.graph.netlist_value import default_value_text
 from lvkit.graph.unwired_default import BARE, instance_default, unwired_behavior
 from lvkit.unresolved import _item_key
 from tests.native_vi import array, generate, node, scalar
@@ -123,9 +124,9 @@ def test_a_later_unwired_index_shows_what_the_code_does() -> None:
     assert unwired_behavior(PRIMITIVES, VILIB, index_array, first) is None
     assert unwired_behavior(PRIMITIVES, VILIB, index_array, second) is not None
     shown = instance_default(InMemoryVIGraph(), index_array, second, "Index Array")
-    assert shown.literal == "(previous index + 1)"
+    assert default_value_text(shown) == "(previous index + 1)"
     first_shown = instance_default(InMemoryVIGraph(), index_array, first, "Index Array")
-    assert first_shown.literal == "0"
+    assert default_value_text(first_shown) == "0"
 
 
 def test_a_later_unwired_index_follows_the_previous_one_in_the_code() -> None:
@@ -203,7 +204,9 @@ class _NoWires:
 
 def _shown(index_array, graph) -> list[str]:
     return [
-        instance_default(graph, index_array, t, "Index Array").literal  # type: ignore[arg-type]
+        default_value_text(
+            instance_default(graph, index_array, t, "Index Array")  # type: ignore[arg-type]
+        )
         for t in index_array.terminals
         if t.direction == "input" and t.index > 0
     ]

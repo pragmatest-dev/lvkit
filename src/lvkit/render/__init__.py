@@ -30,11 +30,12 @@ from ..graph.models import VINode, vi_health_to_dict, vi_properties_to_dict
 from ..render_view import RenderView
 from ..run_report import Problem, ProblemStage, RunSettings
 from .backend import SvgBackend
+from .combined import render_combined_svg
 from .composite import draw_scene
 from .connector_pane import pane_terminals, render_connector_pane_help
 from .icons import icon_data_uri
-from .render_viewer import build_ctl_viewer, build_render_viewer
-from .rendered import RenderedBody
+from .render_viewer import build_ctl_viewer, build_render_viewer, build_tabbed_viewer
+from .rendered import RenderedBody, RenderedPictures
 from .scene import Scene, build_scene
 from .style import DEFAULT_THEME, Theme, css_var_theme
 from .theme_web import embedded_dark_css
@@ -55,6 +56,7 @@ __all__ = [
     "render_vi_body",
     "render_vi_file",
     "render_vi_file_titled",
+    "scripted_root",
     "render_vi_with_subvis",
 ]
 
@@ -554,8 +556,7 @@ def _render_scene_svg(
             scripts.append(_HOVER_PANEL_JS)
             scripts.append(_ARRAY_CONTROLLER_JS)
     if scripts:
-        root_id = _root_id(display_name, backend.content_digest())
-        script = "\n".join(scripts).replace("__ROOT_ID__", json.dumps(root_id))
+        script, root_id = scripted_root(scripts, backend, display_name)
         return backend.render(
             scene.bounds,
             title=display_name,
@@ -570,6 +571,17 @@ def _render_scene_svg(
         style=style,
         extra_attrs=extra_attrs,
     )
+
+
+def scripted_root(
+    scripts: list[str], backend: SvgBackend, display_name: str
+) -> tuple[str, str]:
+    """The inline script of one SVG and the id of its root ``<svg>``: ``scripts``
+    joined, each finding its own root by the id (``__ROOT_ID__``), so many SVGs on
+    one page do not collide."""
+    root_id = _root_id(display_name, backend.content_digest())
+    script = "\n".join(scripts).replace("__ROOT_ID__", json.dumps(root_id))
+    return script, root_id
 
 
 def render_vi_with_subvis(
@@ -662,7 +674,7 @@ def render_vi_file_titled(
     title — and the sorted file paths of the dependencies the load reached.
     Same load/degrade behaviour. ``original_path`` names the file ``path`` is a
     copy of (see ``InMemoryVIGraph.load_vi``)."""
-    svg, title, dependencies, _, _ = render_vi_file_report(
+    pictures, title, dependencies, _, _ = render_vi_file_report(
         path,
         vilib_root=vilib_root,
         userlib_root=userlib_root,
@@ -673,7 +685,7 @@ def render_vi_file_titled(
         theme=theme,
         theme_mode=theme_mode,
     )
-    return svg, title, dependencies
+    return pictures.block_diagram, title, dependencies
 
 
 def render_vi_file_report(
@@ -690,7 +702,7 @@ def render_vi_file_report(
     run_settings: RunSettings | None = None,
     view: RenderView = RenderView.BLOCK_DIAGRAM,
 ) -> tuple[
-    str | None,
+    RenderedPictures,
     str,
     tuple[Path, ...],
     tuple[Problem, ...],
@@ -698,8 +710,8 @@ def render_vi_file_report(
 ]:
     """Like :func:`render_vi_file_titled`, but also returns the problems recorded
     on the nodes of the VIs the load reached (a SubVI that cannot be read) and the
-    catalog entries the VI looks up. ``view`` picks the VI's block diagram or its
-    front panel."""
+    catalog entries the VI looks up. ``view`` picks the VI's block diagram, its
+    front panel, or (``combined``) both drawn from the one load."""
     path = Path(path)
     # What a failed shallow load recorded about the VIs it reached: the retry
     # starts a new graph.
@@ -749,18 +761,22 @@ def render_vi_file_report(
     from ..index.build import warm_all_loaded
 
     warm_all_loaded(graph)
-    if view is RenderView.FRONT_PANEL:
+    block_diagram = None
+    front_panel = None
+    if view is not RenderView.FRONT_PANEL:
+        block_diagram = render_vi(graph, name, theme=theme, theme_mode=theme_mode)
+    if view is not RenderView.BLOCK_DIAGRAM:
         # The front-panel renderer imports this package, so it is imported here.
         from .front_panel import render_vi_front_panel
 
-        svg = render_vi_front_panel(graph, name, theme=theme, theme_mode=theme_mode)
-    else:
-        svg = render_vi(graph, name, theme=theme, theme_mode=theme_mode)
+        front_panel = render_vi_front_panel(
+            graph, name, theme=theme, theme_mode=theme_mode
+        )
     # `name` is the vi_key (canonical source path) — the render identity. The
     # TITLE is display-only: the qualified name, never the abspath key.
     dependencies = tuple(sorted(graph.get_dependency_paths(name), key=str))
     return (
-        svg,
+        RenderedPictures(block_diagram, front_panel),
         graph.vi_display_name(name),
         dependencies,
         (*failed_attempt, *graph.problems()),
@@ -791,7 +807,7 @@ def render_vi_body_with_name(
     wrapper that discards it. Lets a cache layer persist VI identity
     alongside the body without a second graph load just to recover it later
     (#114's follow-up)."""
-    svg, vi_title, dependencies, problems, keys = render_vi_file_report(
+    pictures, vi_title, dependencies, problems, keys = render_vi_file_report(
         path,
         vilib_root=vilib_root,
         userlib_root=userlib_root,
@@ -803,12 +819,23 @@ def render_vi_body_with_name(
         run_settings=run_settings,
         view=view,
     )
+    svg = (
+        pictures.front_panel
+        if view is RenderView.FRONT_PANEL
+        else pictures.block_diagram
+    )
     if svg is None:
         return None
     name = vi_title or path.stem.replace("_BDHb", "")
+    title = f"{name} ({ref})" if ref and fmt == "html" else name
+    if view is RenderView.COMBINED and pictures.front_panel is not None:
+        if fmt == "html":
+            body = build_tabbed_viewer(svg, pictures.front_panel, title=title)
+        else:
+            body = render_combined_svg(svg, pictures.front_panel, title=title)
+        return RenderedBody(body, name, dependencies, problems, keys)
     if fmt != "html":
         return RenderedBody(svg, name, dependencies, problems, keys)
-    title = f"{name} ({ref})" if ref else name
     viewer = (
         build_ctl_viewer(svg, title=title)
         if view is RenderView.FRONT_PANEL

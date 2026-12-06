@@ -12,13 +12,24 @@ from types import SimpleNamespace
 import pytest
 
 from lvkit.codegen.gaps import Gap
-from lvkit.graph.models import ConstantNode, GraphNode, PrimitiveNode, VIContext
-from lvkit.models import ClusterField, LVType, LVTypeKind, Terminal
+from lvkit.graph.models import (
+    ConstantNode,
+    GraphNode,
+    PrimitiveNode,
+    StaticVIReferenceNode,
+    VIContext,
+)
+from lvkit.models import ClusterField, LVType, LVTypeKind, ServerClass, Terminal
 from lvkit.parser.models import ParsedWiringRule
 from tests.class_graphs import INT, Project, Recipe, pane, wire
 
 BOOL = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="Boolean")
-VI_REF = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="VIRefnum")
+VI_REF = LVType(
+    kind=LVTypeKind.PRIMITIVE,
+    underlying_type="Refnum",
+    ref_type="LVObjCtl",
+    server_class=ServerClass.VI,
+)
 STRING = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="String")
 
 
@@ -69,7 +80,7 @@ def runner(target_key: str, wait: str | None, set_value: bool = False) -> Recipe
     Control Value on the same reference."""
 
     def build(vi: str) -> tuple[VIContext, list[GraphNode]]:
-        reference = ConstantNode(
+        reference = StaticVIReferenceNode(
             id=f"{vi}:ref",
             vi_path=vi,
             name="Target.vi",
@@ -248,7 +259,7 @@ def runner_on_error_chain(target_key: str) -> Recipe:
     ``target_key`` and out to its ``error out``."""
 
     def build(vi: str) -> tuple[VIContext, list[GraphNode]]:
-        reference = ConstantNode(
+        reference = StaticVIReferenceNode(
             id=f"{vi}:ref",
             vi_path=vi,
             name="Target.vi",
@@ -328,7 +339,7 @@ def abort_runner(target_key: str, method: str, code: int) -> Recipe:
     Node of ``method`` whose output ``out`` is the VI's own output."""
 
     def build(vi: str) -> tuple[VIContext, list[GraphNode]]:
-        reference = ConstantNode(
+        reference = StaticVIReferenceNode(
             id=f"{vi}:ref",
             vi_path=vi,
             name="Target.vi",

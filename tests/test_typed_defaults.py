@@ -26,7 +26,7 @@ from tests.panel_diagrams import array_type, cluster_type
 from tests.test_lvnet_identity import _assert_graph_identity
 
 PICTURE = '<TypeDesc Type="Picture" />'
-VARIANT = '<TypeDesc Type="Variant" Format="inline" />'
+VARIANT = '<TypeDesc Type="LVVariant" Format="inline" />'
 PICTURE_LIB = "picture/picture.llb"
 PIXMAP_LIB = "picture/pixmap.llb"
 
@@ -63,7 +63,7 @@ def _round_trips(views) -> None:  # noqa: ANN001
 
 def _line(text: str, label: str) -> str:
     """The lvnet line of the input labelled ``label``, from its type on."""
-    rows = [ln for ln in text.splitlines() if f"in   {label}" in ln]
+    rows = [ln for ln in text.splitlines() if f"in '{label}" in ln]
     assert rows, f"no input {label!r} in\n{text}"
     return " ".join(rows[0].split())
 
@@ -100,7 +100,9 @@ def test_the_default_pen_is_a_cluster_of_a_width_of_one_and_the_solid_style(
 ) -> None:
     project.add(_pen_vi())
     views = project.views("Draw.vi")
-    assert _line(views.lvnet, "pen").endswith("default {'Width': 1, 'Style': 0}")
+    assert _line(views.lvnet, "pen").endswith(
+        "unwired ; default Cluster('Width'=1)"
+    )
     assert "(default pen)" not in views.lvnet
     _round_trips(views)
     package = project.generate("Draw.vi")
@@ -118,7 +120,7 @@ def test_an_unwired_picture_input_is_the_empty_picture(
     project.add(_pen_vi())
     views = project.views("Draw.vi")
     # The form an empty Picture constant has in lvnet.
-    assert _line(views.lvnet, "picture").endswith("default None")
+    assert _line(views.lvnet, "picture").endswith("unwired")
     assert "(empty picture)" not in views.lvnet
     _round_trips(views)
     image = project.generate("Draw.vi").function(rect=(0, 0, 5, 5), fill=True)
@@ -162,14 +164,9 @@ def test_an_unwired_point_is_the_cluster_of_zeros_and_a_font_the_cluster_of_defa
 ) -> None:
     project.add(_text_rect_vi())
     views = project.views("Draw.vi")
-    assert _line(views.lvnet, "origin(0,0)").endswith("default {'x': 0, 'y': 0}")
-    assert _line(views.lvnet, '"alignment(left, top)"').endswith(
-        "default {'x': 0, 'y': 0}"
-    )
-    assert _line(views.lvnet, "[user-specified font]").endswith(
-        "default {'Font Name:': '', 'Size': 0, 'Strikeout?': False, "
-        "'Italic?': False}"
-    )
+    assert _line(views.lvnet, "origin(0,0)").endswith("unwired")
+    assert _line(views.lvnet, "alignment(left, top)").endswith("unwired")
+    assert _line(views.lvnet, "[user-specified font]").endswith("unwired")
     for words in ("(0, 0)", "(ignored)"):
         assert words not in views.lvnet
     _round_trips(views)
@@ -215,8 +212,8 @@ def test_an_unwired_array_input_is_the_empty_array(
 ) -> None:
     project.add(_flatten_vi())
     views = project.views("Draw.vi")
-    for label in ("mask", "colors", '"1-bit pixmap  "', "4-bit pixmap"):
-        assert _line(views.lvnet, label).endswith("default []"), label
+    for label in ("mask", "colors", "1-bit pixmap  ", "4-bit pixmap"):
+        assert _line(views.lvnet, label).endswith("unwired"), label
     assert "(empty array)" not in views.lvnet
     _round_trips(views)
 
@@ -250,7 +247,7 @@ def test_an_unwired_default_value_of_get_variant_attribute_is_the_empty_variant(
     project.add(_variant_vi())
     views = project.views("Draw.vi")
     row = _line(views.lvnet, "default value")
-    assert row.endswith("default Variant()"), row
+    assert row.endswith("unwired"), row
     assert "(empty variant)" not in views.lvnet
     _round_trips(views)
     package = project.generate("Draw.vi")
@@ -282,7 +279,7 @@ def test_a_default_that_is_no_value_of_the_inputs_type_is_the_bare_default(
     vi.wire(call["new picture"], out)
     project.add(vi)
     views = project.views("Draw.vi")
-    assert _line(views.lvnet, "pen").endswith(": I32 default")
+    assert _line(views.lvnet, "pen").endswith(": I32 unwired ; default ?")
     assert "is not a value of its type" in caplog.text
 
 
@@ -329,7 +326,7 @@ def test_an_array_default_is_read_to_its_dimensions() -> None:
         (["x"], _record(("a", _prim("NumInt32")))),
         ([True], _record(("a", _prim("NumInt32")))),
         ([1], _prim("NumInt32")),
-        ([0], _prim("Variant")),
+        ([0], _prim("LVVariant")),
         ([], None),
         ([], LVType(kind=LVTypeKind.CLUSTER, fields=[])),
     ],

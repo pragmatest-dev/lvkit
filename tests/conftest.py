@@ -20,6 +20,7 @@ from .helpers import (
     make_graph_with_terminals,
 )
 from .samples import SAMPLES_ROOT, missing_sample
+from .text_encoding_pin import pinned_text_encoding  # noqa: F401  (a fixture)
 from .time_zone import time_zone  # noqa: F401  (a fixture)
 
 # The sample VI corpus is local-only (gitignored, pulled via

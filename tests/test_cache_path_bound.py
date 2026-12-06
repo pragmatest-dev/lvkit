@@ -32,8 +32,10 @@ from lvkit.index.store import db_path as index_db_path
 from lvkit.index.store import load as load_index
 from lvkit.index.store import save as save_index
 from lvkit.load_mode import LoadMode
+from lvkit.render_view import RenderView
 
 NO_ROOTS = LibraryRoots()
+BD = RenderView.BLOCK_DIAGRAM
 
 _CORPUS = Path(__file__).parent / "corpus" / "issues"
 
@@ -215,7 +217,7 @@ class TestRenderDiffMetaPreservesSource:
         output_cache.store_render(vi, "svg", "opts", "1.0.0", "<svg/>", roots=NO_ROOTS)
 
         body_path, meta_path, source_label, _ = output_cache._render_paths(
-            vi, "svg", NO_ROOTS
+            vi, "svg", NO_ROOTS, view=BD
         )
         assert body_path.name == "vi.svg"  # bounded name, no source info itself
         meta = json.loads(meta_path.read_text(encoding="utf-8"))

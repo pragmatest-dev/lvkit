@@ -19,12 +19,12 @@ import pytest
 from lvkit.dotnet_types import DotNetAssembly, DotNetType, DotNetTypeError
 from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.describe import describe_vi
-from lvkit.graph.lvnet_parse import netlist_signature, parse_lvnet
+from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
+from lvkit.graph.lvnet_type_write import type_text
 from lvkit.graph.models import PrimitiveNode, VINode
 from lvkit.graph.netlist import NetlistModule, build_netlist_from_graph, render_lvnet
 from lvkit.graph.netlist_json import netlist_to_dict
-from lvkit.graph.render_lvnet import lvnet_type_ref
 from lvkit.load_mode import LoadMode
 from lvkit.models import LVType, LVTypeKind, Terminal
 from lvkit.parser import vi as vi_parser
@@ -39,8 +39,8 @@ from lvkit.parser.models import ParsedTerminalInfo, ParsedType
 from lvkit.parser.vi import _process_element_terminals
 
 from .helpers import register_nodes
+from .lvnet_lossless import assert_lossless
 from .test_link_table import V12, V20, V86, _pth0
-from .test_lvnet_roundtrip import _first_mismatch
 
 SV_SAMPLE = Path(__file__).parent / "corpus" / "issues" / "149" / "SV Sample.vi"
 
@@ -158,9 +158,7 @@ def test_records_follow_alignment_and_version_layout(
     version: LinkTableVersion, lead: int
 ) -> None:
     dnva = build_dnva_record(offset=lead, version=version)
-    dnda = build_dnda_record(
-        offset=lead + len(dnva), node_uids=[7, 8], version=version
-    )
+    dnda = build_dnda_record(offset=lead + len(dnva), node_uids=[7, 8], version=version)
     data = b"\x00" * lead + dnva + dnda
     table = decode_dotnet_assemblies(data, version)
     assert table.failures == []
@@ -326,10 +324,10 @@ def test_a_dotnet_array_terminal_reads_like_a_dotnet_refnum(tmp_path: Path) -> N
     register_nodes(graph, [vi_node, node], vi_name=vi)
     text = render_lvnet(build_netlist_from_graph(graph, vi), display_name="DotNet.vi")
     assert (
-        "    function Call_Library_10 : Call Library\n"
-        "      in   error info : .NET refnum{MccDaq.ErrorInfo} default\n"
-        "      out  inventory  : .NET refnum{MccDaq.DaqDeviceDescriptor[]}\n"
-        "      out  counts     : [I32]"
+        "    function 'Call Library'#10:\n"
+        f"      in 'error info' : NETRefnum{{'{ERROR_INFO_TYPE}'}} unwired\n"
+        f"      out 'inventory' : NETRefnum{{'{INVENTORY_TYPE}'}}\n"
+        "      out 'counts' : Array{I32}"
     ) in text
 
 
@@ -481,14 +479,12 @@ def test_lvnet_lists_the_assembly_under_uses_and_round_trips(
     module = build_netlist_from_graph(graph, vi)
     for verbose in (False, True):
         text = render_lvnet(module, display_name="SV Sample.vi", verbose=verbose)
-        assert f"    assembly {MCCDAQ_ASSEMBLY}\n" in text
+        assert f"    assembly '{MCCDAQ_ASSEMBLY}'\n" in text
         parsed = parse_lvnet(text)
         assert any(d.kind == "assembly" for d in parsed.uses)
-    assert "MccDaq.ErrorInfo" in text
     rebuilt: NetlistModule = reconstruct_module(parse_lvnet(text))
     assert render_lvnet(rebuilt, display_name="SV Sample.vi", verbose=True) == text
-    mismatch = _first_mismatch(netlist_signature(module), netlist_signature(rebuilt))
-    assert mismatch is None
+    assert_lossless(module, rebuilt, "SV Sample.vi")
 
 
 def test_an_unreadable_terminal_type_is_reported_with_the_unreadable_assemblies(
@@ -541,7 +537,7 @@ def test_an_unreadable_record_is_reported_in_every_view(
     for verbose in (False, True):
         text = render_lvnet(module, display_name="SV Sample.vi", verbose=verbose)
         expected = (
-            '    assembly (unreadable "DNDA record at offset 2: bad \\"name\\"")\n'
+            '    assembly ?(reason="DNDA record at offset 2: bad \\"name\\"")\n'
         )
         assert expected in text
         parsed = parse_lvnet(text)
@@ -549,8 +545,7 @@ def test_an_unreadable_record_is_reported_in_every_view(
     rebuilt = reconstruct_module(parse_lvnet(text))
     assert [d.unreadable for d in rebuilt.dependencies if d.unreadable] == [reason]
     assert render_lvnet(rebuilt, display_name="SV Sample.vi", verbose=True) == text
-    mismatch = _first_mismatch(netlist_signature(module), netlist_signature(rebuilt))
-    assert mismatch is None
+    assert_lossless(module, rebuilt, "SV Sample.vi")
 
 
 def test_a_decoded_record_in_the_main_xml_is_read(tmp_path: Path) -> None:
@@ -606,4 +601,4 @@ def test_dotnet_type_names_only_an_array_in_lvnet() -> None:
         underlying_type="EnumU16",
         dotnet_type="MccDaq.DaqDeviceInterface, MccDaq",
     )
-    assert lvnet_type_ref(dotnet_enum) == lvnet_type_ref(plain_enum)
+    assert type_text(dotnet_enum) == type_text(plain_enum)

@@ -13,15 +13,17 @@ import pytest
 from lvkit import embedded_instances
 from lvkit.graph import InMemoryVIGraph, load_vi_by_path
 from lvkit.graph.describe import describe_vi
-from lvkit.graph.lvnet_parse import netlist_signature, parse_lvnet
+from lvkit.graph.lvnet_parse import parse_lvnet
+from lvkit.graph.lvnet_reconstruct import reconstruct_module
+from lvkit.graph.lvnet_type_write import definition_text
 from lvkit.graph.models import DisableStructureNode, VINode
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
-from lvkit.graph.render_lvnet import lvnet_type_lossless_def
 from lvkit.load_mode import LoadMode
 from lvkit.models import LVTypeKind, TerminalDirection
 from lvkit.pipeline import generate_python
 from lvkit.run_report import ProblemKind
 from tests.corpus_graphs import OPENG_USERLIB, load_corpus_vi
+from tests.lvnet_lossless import assert_lossless
 from tests.samples import SAMPLES_ROOT
 
 pytestmark = pytest.mark.needs_samples
@@ -58,7 +60,7 @@ _SESSION_CALLER = (
     / "measurement-plugin-labview/Source/Runtime/Sessions/niFGEN"
     / "Get Connections - 1Pin MConn.vi"
 )
-_JSON_EXAMPLE =_SAMPLES / "JSONtext/Examples/Example of JOBJ Tag.vi"
+_JSON_EXAMPLE = _SAMPLES / "JSONtext/Examples/Example of JOBJ Tag.vi"
 _PICO_EXAMPLE = (
     _SAMPLES / "picosdk-ni-labview-examples/usbtc08/USBTC08StreamingExample.vi"
 )
@@ -156,8 +158,7 @@ def test_a_vilib_vim_with_catalog_python_is_not_loaded_as_an_instance() -> None:
     [call] = [
         node
         for node in graph.iter_nodes(key)
-        if isinstance(node, VINode)
-        and node.name == "Search Unsorted 1D Array.vim"
+        if isinstance(node, VINode) and node.name == "Search Unsorted 1D Array.vim"
     ]
 
     assert call.is_embedded_instance
@@ -240,14 +241,14 @@ def test_express_vi_instances_load_with_their_own_pane() -> None:
         build_netlist_from_graph(graph, key), display_name="x", verbose=True
     )
     lines = text.splitlines()
-    [entry] = [i for i, ln in enumerate(lines) if "    subVI 1D Dbl 1 Channel" in ln]
+    [entry] = [i for i, ln in enumerate(lines) if "    subvi '1D Dbl 1 Channel" in ln]
     assert lines[entry].endswith(
-        "; <vilib>/express/express signal manip/ConverttoDDTBlocks.llb/"
-        "1D Dbl 1 Channel to DDT.vi (missing)"
+        'with (path="<vilib>/express/express signal manip/ConverttoDDTBlocks.llb/'
+        '1D Dbl 1 Channel to DDT.vi", missing=True)'
     )
     assert lines[entry + 1 : entry + 3] == [
-        "      in   Array             : [DBL]",
-        "      out  Dynamic Data Type : MeasureData",
+        "      in 'Array'@2 : Array{DBL}",
+        "      out 'Dynamic Data Type'@4 : DynamicData ; default ?",
     ]
     assert "Instance:" not in text
 
@@ -267,8 +268,8 @@ def test_every_view_names_a_saved_instance_call_as_a_call_of_the_vim() -> None:
         "session}, actual connections: Connection with Session{connection, "
         "session}, error in: Error) -> (pass: TF, result: String, error out: Error)"
     ) in describe.splitlines()
-    assert f"    subVI Assert_Connections_292 : {vim}" in lvnet
-    assert f"    subVI   {vim} " in lvnet
+    assert f"    subvi 'Assert Connections.vim'#292 : '{vim}' with (label=" in lvnet
+    assert f"    subvi '{vim}' " in lvnet
     assert "Instance:" not in describe
     assert "Instance:" not in lvnet
 
@@ -277,7 +278,11 @@ _UNPACK_FIELDS = _SAMPLES / "grpc-labview/tests/Deprecated/Protobuf/TestUnpackFi
 
 
 def _vim_entries(lines: list[str], name: str) -> list[str]:
-    return [ln for ln in lines if ln.startswith("    subVI ") and f":{name} " in ln]
+    return [
+        ln
+        for ln in lines
+        if ln.startswith("    subvi ") and f":{name}' with (path=" in ln
+    ]
 
 
 def test_terse_uses_lists_a_vim_once_and_verbose_lists_each_copy_pane() -> None:
@@ -295,13 +300,13 @@ def test_terse_uses_lists_a_vim_once_and_verbose_lists_each_copy_pane() -> None:
         assert all(d.interface for d in copies)
 
 
-def test_footnote_names_the_typedefs_own_definition_and_reads_back() -> None:
+def test_types_entry_names_the_typedefs_own_definition_and_reads_back() -> None:
     graph, key = _graph(_ONE_CONNECTION)
     module = build_netlist_from_graph(graph, key)
     text = render_lvnet(module, display_name="x", verbose=True)
 
     # The saved copy's pane has the shape the typedef's own file defines, so the
-    # footnote line is the .ctl's definition.
+    # types entry is the .ctl's definition.
     typedef = next(
         t.lv_type
         for d in module.dependencies
@@ -311,13 +316,22 @@ def test_footnote_names_the_typedefs_own_definition_and_reads_back() -> None:
     )
     definition = graph.typedef_definition(typedef)
     assert definition is not None
-    assert lvnet_type_lossless_def(definition) == (
-        "Cluster{ connection : Connection, session : IVI refnum{ Tag } }"
+    assert definition_text(definition) == (
+        "Cluster{'connection' : TypeDef{'NI Session Management V1 Client.lvlib:"
+        "Session Reservation.lvclass:Connection.ctl'}, "
+        "'session' : IVIRefnum{'niDCPower', IOName{ivi-logical-name}, variant-index=2}}"
     )
-    assert (
-        "    Connection with Session = " + lvnet_type_lossless_def(definition)
-    ) in text.splitlines()
-    assert netlist_signature(parse_lvnet(text)) == netlist_signature(module)
+    # The saved copy also keeps the session annotation its own VI stores for the
+    # tag, which the control's file does not.
+    own = definition_text(definition).removesuffix("}}")
+    assert any(
+        line.startswith(
+            "    type 'NI Session Management niDCPower.lvlib:Connection with "
+            "Session.ctl' : " + own + ", session-class=Session("
+        )
+        for line in text.splitlines()
+    )
+    assert_lossless(module, reconstruct_module(parse_lvnet(text)), "saved instances")
 
 
 _RESERVATION = (

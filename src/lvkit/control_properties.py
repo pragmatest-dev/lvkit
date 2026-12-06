@@ -219,6 +219,14 @@ def tree_method(method_code: int | None) -> TreeMethod | None:
     return _table().tree_methods.get(method_code or 0)
 
 
+def method_parameters(method_code: int | None) -> tuple[tuple[str, str], ...] | None:
+    """The parameters of the Invoke Node method with this code, in NI's order, each
+    with the Python text of its default, from whichever method table lists them
+    (``tree_methods``); None for a method no table lists."""
+    method = tree_method(method_code)
+    return method.params if method is not None else None
+
+
 TREE_HOLDER = "tree"
 """The ``holder`` of a property that is a member of the control's ``TreeItems``."""
 

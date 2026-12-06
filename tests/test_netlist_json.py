@@ -8,6 +8,7 @@ frames' bodies recursively (the parts `dataclasses.asdict` would get wrong).
 
 from __future__ import annotations
 
+from lvkit.graph.border_kind import BorderKind
 from lvkit.graph.interface_order import WiringRequirement
 from lvkit.graph.netlist import (
     BoundaryOutput,
@@ -30,28 +31,48 @@ from lvkit.graph.netlist import (
     NetlistPropertyAccess,
     NetlistScope,
     NetlistTerminalBinding,
-    NetRef,
     netlist_to_dict,
 )
 from lvkit.graph.netlist_models import (
     CompoundMode,
+    ControlRef,
     FeedbackSettings,
     FunctionSettings,
+    NodeTerminal,
+    ScopeTerminal,
+    StructureTerminal,
 )
 from lvkit.graph.op_walk import ComponentPort
 from lvkit.models import ClusterField, EnumValue, LVType, LVTypeKind, TunnelMode
 
+_I32 = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumInt32")
+_DBL = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumFloat64")
 
-def _ref(node, terminal, bare, occ=None):
-    return NetRef(node=node, terminal=terminal, occurrence=occ, bare=bare)
+
+def _control(name):
+    return ControlRef(name=name, terminal_uid=None)
 
 
-def _out(node, terminal, bare, occ=None):
-    """Test-only convenience: a ``NetlistOutput`` wrapping ``_ref(...)`` --
-    these hand-built fixtures don't exercise the ``type`` field (added by
-    Phase A, no assertion in this file reads it), so a placeholder is fine.
-    """
-    return NetlistOutput(net=_ref(node, terminal, bare, occ=occ), type="?")
+def _ref(node_uid, terminal):
+    """A terminal of the node ``node_uid``; an unnamed one (its text is its index)
+    carries that index."""
+    index = int(terminal) if terminal.isdigit() else None
+    return NodeTerminal(
+        node_uid=node_uid, name=None if index is not None else terminal, index=index
+    )
+
+
+def _out(node_uid, terminal):
+    """A ``NetlistOutput`` for ``_ref(...)`` -- these hand-built fixtures don't
+    exercise the ``type`` field, so a placeholder is fine."""
+    return NetlistOutput(net=_ref(node_uid, terminal), type="?")
+
+
+def _producer(uid, name, occurrence=None):
+    """An instance a reference points at, so the module names it."""
+    return NetlistInstance(
+        uid=uid, name=name, occurrence=occurrence, inputs=[], outputs=[]
+    )
 
 
 def test_instance_and_scope_are_kind_tagged_and_nested():
@@ -59,15 +80,19 @@ def test_instance_and_scope_are_kind_tagged_and_nested():
         uid="7",
         name="Increment",
         occurrence=None,
-        inputs=[
-            NetlistTerminalBinding(terminal="x", type="I32", net=_ref(None, "n", "n"))
-        ],
-        outputs=[_out("Increment", "out", "n2")],
+        inputs=[NetlistTerminalBinding(name="x", type="I32", net=_control("n"))],
+        outputs=[_out("7", "out")],
     )
     scope = NetlistScope(
         uid="3",
         kind="case",
-        selector=_ref("Sel", "0", "sel"),
+        terminals=[
+            ScopeTerminal(
+                net=StructureTerminal("3", BorderKind.SELECTOR, None),
+                direction="in",
+                source=_ref("Sel", "sel"),
+            )
+        ],
         frames=[
             NetlistFrame(
                 label="True",
@@ -95,10 +120,10 @@ def test_instance_and_scope_are_kind_tagged_and_nested():
             BoundaryOutput(
                 name="y",
                 type_descriptor="DBL",
-                source=_ref("Increment", "out", "n2"),
+                source=_ref("7", "out"),
             )
         ],
-        body=[inner, scope],
+        body=[inner, scope, _producer("Sel", "Sel")],
         components=[
             NetlistComponent(
                 name="Increment",
@@ -124,7 +149,7 @@ def test_instance_and_scope_are_kind_tagged_and_nested():
                 "node": "Increment",
                 "terminal": "out",
                 "occurrence": None,
-                "bare": "n2",
+                "bare": "out",
             },
             "caption": None,
             "caption_visible": False,
@@ -134,20 +159,30 @@ def test_instance_and_scope_are_kind_tagged_and_nested():
     assert d["components"][0]["inputs"] == [{"name": "x", "type": "I32"}]
 
     # The union is discriminated by `kind`.
-    assert [item["kind"] for item in d["body"]] == ["instance", "scope"]
+    assert [item["kind"] for item in d["body"]] == ["instance", "scope", "instance"]
 
     inst = d["body"][0]
     assert inst["name"] == "Increment"
     assert inst["inputs"][0]["terminal"] == "x"
     assert inst["inputs"][0]["net"]["bare"] == "n"
-    assert inst["outputs"][0]["bare"] == "n2"
+    assert inst["outputs"][0]["bare"] == "out"
     # An instance with no settings carries an empty `settings` -- the key is present
     # (stable shape).
-    assert inst["settings"] == {}
+    assert inst["settings"] == {
+        "primitive-id": None,
+        "mode": None,
+        "unit-label": None,
+        "label": None,
+        "label-visible": None,
+        "caption": None,
+    }
 
     sc = d["body"][1]
     assert sc["scope_kind"] == "case"
-    assert sc["selector"]["bare"] == "sel"
+    assert [(t["net"], t["direction"]) for t in sc["terminals"]] == [
+        ("case-structure#3.selector", "in")
+    ]
+    assert sc["terminals"][0]["source"]["bare"] == "sel"
     # Frames nest their body recursively, also kind-tagged.
     assert sc["frames"][0]["label"] == "True"
     assert sc["frames"][0]["body"][0]["kind"] == "instance"
@@ -158,24 +193,29 @@ def test_instance_and_scope_are_kind_tagged_and_nested():
 
 def test_feedback_item_is_kind_tagged_with_shift_register_shape():
     """A Feedback Node body item is discriminated by ``kind="feedback"`` and
-    carries the net name, the delay, and -- like a shift register -- its
+    carries the text of a wire from it, the delay, and -- like a shift register -- its
     ``initial_value`` (a merge source that may be a type default) and
     ``next_value`` (a NetRef or null)."""
     fb = NetlistFeedback(
         uid="3719",
-        net="fb0",
-        init=DefaultValue(literal="0.0", type_descriptor="DBL"),
-        recur=_ref("now", "0", "now.0"),
-        settings=FeedbackSettings(delay=1, initialized=False),
+        init=DefaultValue(value="0.0", type_descriptor="DBL", lv_type=_DBL),
+        recur=_ref("now", "0"),
+        settings=FeedbackSettings(delay=1),
     )
-    module = NetlistModule(vi_name="m.vi", inputs=[], outputs=[], body=[fb])
+    module = NetlistModule(
+        vi_name="m.vi", inputs=[], outputs=[], body=[fb, _producer("now", "now")]
+    )
 
     d = netlist_to_dict(module)
-    assert [item["kind"] for item in d["body"]] == ["feedback"]
+    assert [item["kind"] for item in d["body"]] == ["feedback", "instance"]
     item = d["body"][0]
     assert item["uid"] == "3719"
-    assert item["net"] == "fb0"
-    assert item["settings"] == {"delay": 1, "initialized": False}
+    assert item["net"] == "feedback-node#3719::value"
+    assert item["settings"] == {
+        "delay": 1,
+        "initializer-on": None,
+        "label": None, "label-visible": None, "caption": None,
+    }
     # The initial value is a type-default merge source (never a fabricated wire).
     assert item["initial_value"] == {
         "kind": "default",
@@ -187,8 +227,7 @@ def test_feedback_item_is_kind_tagged_with_shift_register_shape():
     # A never-written Feedback Node's next value serializes as null, not omitted.
     fb2 = NetlistFeedback(
         uid="9",
-        net="fb1",
-        init=_ref(None, "seed", "seed"),
+        init=_control("seed"),
         recur=None,
         settings=FeedbackSettings(delay=None),
     )
@@ -196,7 +235,11 @@ def test_feedback_item_is_kind_tagged_with_shift_register_shape():
         NetlistModule(vi_name="m.vi", inputs=[], outputs=[], body=[fb2])
     )
     assert d2["body"][0]["next_value"] is None
-    assert d2["body"][0]["settings"] == {"delay": None, "initialized": True}
+    assert d2["body"][0]["settings"] == {
+        "delay": None,
+        "initializer-on": None,
+        "label": None, "label-visible": None, "caption": None,
+    }
 
 
 def test_case_scope_outputs_carries_output_tunnel_shape():
@@ -210,7 +253,6 @@ def test_case_scope_outputs_carries_output_tunnel_shape():
     scope = NetlistScope(
         uid="9",
         kind="case",
-        selector=_ref("Sel2", "0", "sel2"),
         frames=[
             NetlistFrame(
                 label="True",
@@ -229,24 +271,31 @@ def test_case_scope_outputs_carries_output_tunnel_shape():
         ],
         outputs=[
             GammaMerge(
-                net="case0.out0",
-                selector=_ref("Sel2", "0", "sel2"),
+                net=StructureTerminal("9", BorderKind.CASE_OUTPUT, 0),
+                selector=_ref("Sel2", "sel2"),
                 cases=[
                     GammaCase(
                         frame_key="True",
-                        source=_ref("Subtract", "difference", "difference"),
+                        source=_ref("Subtract", "difference"),
                         position=0,
                     ),
                     GammaCase(
                         frame_key="default",
-                        source=DefaultValue(literal="0", type_descriptor="I32"),
+                        source=DefaultValue(
+                            value="0", type_descriptor="I32", lv_type=_I32
+                        ),
                         position=1,
                     ),
                 ],
             )
         ],
     )
-    module = NetlistModule(vi_name="g.vi", inputs=[], outputs=[], body=[scope])
+    module = NetlistModule(
+        vi_name="g.vi",
+        inputs=[],
+        outputs=[],
+        body=[scope, _producer("Sel2", "Sel2"), _producer("Subtract", "Subtract")],
+    )
 
     d = netlist_to_dict(module)
     sc = d["body"][0]
@@ -254,7 +303,7 @@ def test_case_scope_outputs_carries_output_tunnel_shape():
     assert len(sc["outputs"]) == 1
 
     tunnel = sc["outputs"][0]
-    assert tunnel["net"] == "case0.out0"
+    assert tunnel["net"] == "case-structure#9.out0"
     assert tunnel["kind"] == "tunnel"
     assert tunnel["selector"]["bare"] == "sel2"
     assert len(tunnel["cases"]) == 2
@@ -277,35 +326,57 @@ def test_loop_scope_outputs_carries_shift_register_and_tunnel_shape():
     scope = NetlistScope(
         uid="12",
         kind="for",
-        selector=None,
+        terminals=[
+            ScopeTerminal(
+                net=StructureTerminal("12", BorderKind.SHIFT_REGISTER, 0),
+                direction="in",
+                source=DefaultValue(value="0", type_descriptor="I32", lv_type=_I32),
+            ),
+            ScopeTerminal(
+                net=StructureTerminal("12", BorderKind.SHIFT_REGISTER, 1),
+                direction="in",
+                source=_ref("Seed", "seed_net"),
+            ),
+            ScopeTerminal(
+                net=StructureTerminal("12", BorderKind.LOOP_OUTPUT, 0),
+                direction="out",
+                mode=TunnelMode.INDEXING,
+            ),
+            ScopeTerminal(
+                net=StructureTerminal("12", BorderKind.LOOP_OUTPUT, 1),
+                direction="out",
+                mode=TunnelMode.LAST_VALUE,
+                conditional=True,
+            ),
+        ],
         frames=[NetlistFrame(label="", value="", is_default=False, body=[])],
         outputs=[
             MuMerge(
-                net="loop0.shift0",
-                init=DefaultValue(literal="0", type_descriptor="I32"),
-                recur=_ref("Increment", "result", "result"),
+                net=StructureTerminal("12", BorderKind.SHIFT_REGISTER, 0),
+                recur=_ref("Increment", "result"),
             ),
             MuMerge(
-                net="loop0.shift1",
-                init=_ref("Seed", "0", "seed_net"),
+                net=StructureTerminal("12", BorderKind.SHIFT_REGISTER, 1),
                 recur=None,
             ),
             EtaMerge(
-                net="loop0.out0",
-                mode=TunnelMode.INDEXING,
-                conditional=False,
-                value=_ref("Accumulate", "result", "result"),
+                net=StructureTerminal("12", BorderKind.LOOP_OUTPUT, 0),
+                value=_ref("Accumulate", "result"),
             ),
             EtaMerge(
-                net="loop0.out1",
-                mode=TunnelMode.LAST_VALUE,
-                conditional=True,
-                value=_ref("Accumulate", "result", "result"),
-                condition=_ref("Not", "not_x", "not_x"),
+                net=StructureTerminal("12", BorderKind.LOOP_OUTPUT, 1),
+                value=_ref("Accumulate", "result"),
+                condition=_ref("Not", "not_x"),
             ),
         ],
     )
-    module = NetlistModule(vi_name="l.vi", inputs=[], outputs=[], body=[scope])
+    module = NetlistModule(
+        vi_name="l.vi",
+        inputs=[],
+        outputs=[],
+        body=[scope]
+        + [_producer(n, n) for n in ("Increment", "Seed", "Accumulate", "Not")],
+    )
 
     d = netlist_to_dict(module)
     sc = d["body"][0]
@@ -313,32 +384,36 @@ def test_loop_scope_outputs_carries_shift_register_and_tunnel_shape():
     assert len(sc["outputs"]) == 4
 
     sr0 = sc["outputs"][0]
-    assert sr0["net"] == "loop0.shift0"
+    assert sr0["net"] == "for-loop#12.shift0"
     assert sr0["kind"] == "shift_register"
-    assert sr0["initial_value"] == {"kind": "default", "type": "I32", "literal": "0"}
     assert sr0["next_value"]["bare"] == "result"
     assert "kind" not in sr0["next_value"]
 
     sr1 = sc["outputs"][1]
     assert sr1["kind"] == "shift_register"
-    assert sr1["initial_value"]["bare"] == "seed_net"
-    assert "kind" not in sr1["initial_value"]
+    initial = {t["net"]: t["source"] for t in sc["terminals"]}
+    assert initial["for-loop#12.shift0"] == {
+        "kind": "default",
+        "type": "I32",
+        "literal": "0",
+    }
+    assert initial["for-loop#12.shift1"]["bare"] == "seed_net"
+    assert "kind" not in initial["for-loop#12.shift1"]
     # A shift register genuinely never written to has a null next value -- not
     # an unresolved placeholder.
     assert sr1["next_value"] is None
 
     out0 = sc["outputs"][2]
-    assert out0["net"] == "loop0.out0"
+    assert out0["net"] == "for-loop#12.out0"
     assert out0["kind"] == "tunnel"
-    assert out0["mode"] == "indexing"
-    assert out0["conditional"] is False
+    modes = {t["net"]: (t["mode"], t["conditional"]) for t in sc["terminals"]}
+    assert modes["for-loop#12.out0"] == ("indexing", False)
+    assert modes["for-loop#12.out1"] == ("last_value", True)
     assert out0["condition"] is None
     assert out0["value"]["bare"] == "result"
     assert "kind" not in out0["value"]
 
     out1 = sc["outputs"][3]
-    assert out1["mode"] == "last_value"
-    assert out1["conditional"] is True
     assert out1["condition"]["bare"] == "not_x"
 
 
@@ -353,22 +428,32 @@ def test_instance_carries_cpdarith_operation():
         occurrence=1,
         inputs=[
             NetlistTerminalBinding(
-                terminal="1", type="Boolean", net=_ref("Not Equal?", "result", "result")
+                name="1", type="Boolean", net=_ref("Not Equal?", "result")
             ),
             NetlistTerminalBinding(
-                terminal="2", type="Boolean", net=_ref("Not Equal?", "result", "result")
+                name="2", type="Boolean", net=_ref("Not Equal?", "result")
             ),
         ],
-        outputs=[_out("Compound Arithmetic", "0", "Compound Arithmetic#1.0")],
+        outputs=[_out("12", "0")],
         settings=FunctionSettings(mode=CompoundMode.AND),
     )
-    module = NetlistModule(vi_name="c.vi", inputs=[], outputs=[], body=[inst])
+    module = NetlistModule(
+        vi_name="c.vi",
+        inputs=[],
+        outputs=[],
+        body=[inst, _producer("Not Equal?", "Not Equal?")],
+    )
 
     d = netlist_to_dict(module)
     body_inst = d["body"][0]
     assert body_inst["kind"] == "instance"
     assert body_inst["name"] == "Compound Arithmetic"
-    assert body_inst["settings"] == {"mode": "and"}
+    assert body_inst["settings"] == {
+        "primitive-id": None,
+        "mode": "and",
+        "unit-label": None,
+        "label": None, "label-visible": None, "caption": None,
+    }
     # The operator annotation must not perturb the net identity fields.
     assert body_inst["occurrence"] == 1
     assert body_inst["outputs"][0]["bare"] == "Compound Arithmetic#1.0"
@@ -387,21 +472,26 @@ def test_input_binding_carries_inverted_flag():
         occurrence=2,
         inputs=[
             NetlistTerminalBinding(
-                terminal="1",
+                name="1",
                 type="Boolean",
-                net=_ref("Less?", "result", "result"),
+                net=_ref("Less?", "result"),
             ),
             NetlistTerminalBinding(
-                terminal="2",
+                name="2",
                 type="Boolean",
-                net=_ref("Equal?", "equal", "equal", occ=2),
+                net=_ref("20", "equal"),
                 inverted=True,
             ),
         ],
-        outputs=[_out("Compound Arithmetic", "0", "Compound Arithmetic#2.0")],
+        outputs=[_out("12", "0")],
         settings=FunctionSettings(mode=CompoundMode.AND),
     )
-    module = NetlistModule(vi_name="c.vi", inputs=[], outputs=[], body=[inst])
+    module = NetlistModule(
+        vi_name="c.vi",
+        inputs=[],
+        outputs=[],
+        body=[inst, _producer("20", "Equal?", 2), _producer("Less?", "Less?")],
+    )
 
     d = netlist_to_dict(module)
     inputs = d["body"][0]["inputs"]
@@ -436,33 +526,38 @@ def test_property_node_instance_carries_structured_properties_and_object():
         occurrence=1,
         inputs=[
             NetlistTerminalBinding(
-                terminal="0",
+                name="0",
                 type="refnum",
-                net=_ref("Bundle/Unbundle By Name", "ref", "ref"),
+                net=_ref("Bundle/Unbundle By Name", "ref"),
             ),
             NetlistTerminalBinding(
-                terminal="Disabled", type="Boolean", net=_ref(None, "True", "True")
+                name="Disabled", type="Boolean", net=_control("True")
             ),
         ],
         outputs=[
-            _out("Property Node", "1", "Property Node#1.1"),
-            _out("Property Node", "Enabled", "Enabled"),
+            _out("99", "1"),
+            _out("99", "Enabled"),
         ],
         object_name="Bool",
         properties=[
             NetlistPropertyAccess(
                 name="Disabled",
                 direction="write",
-                net=_ref(None, "True", "True"),
+                net=_control("True"),
             ),
             NetlistPropertyAccess(
                 name="Enabled",
                 direction="read",
-                net=_ref("Property Node", "Enabled", "Enabled", occ=1),
+                net=_ref("99", "Enabled"),
             ),
         ],
     )
-    module = NetlistModule(vi_name="p.vi", inputs=[], outputs=[], body=[inst])
+    module = NetlistModule(
+        vi_name="p.vi",
+        inputs=[],
+        outputs=[],
+        body=[inst, _producer("Bundle/Unbundle By Name", "Bundle/Unbundle By Name")],
+    )
 
     d = netlist_to_dict(module)
     body_inst = d["body"][0]
@@ -521,10 +616,8 @@ def test_non_property_instance_has_no_object_and_empty_properties():
         uid="1",
         name="Not Equal?",
         occurrence=None,
-        inputs=[
-            NetlistTerminalBinding(terminal="x", type="I32", net=_ref(None, "n", "n"))
-        ],
-        outputs=[_out("Not Equal?", "result", "result")],
+        inputs=[NetlistTerminalBinding(name="x", type="I32", net=_control("n"))],
+        outputs=[_out("1", "result")],
     )
     module = NetlistModule(vi_name="p.vi", inputs=[], outputs=[], body=[inst])
 
@@ -551,21 +644,26 @@ def test_invoke_node_instance_carries_method_and_object():
         occurrence=1,
         inputs=[
             NetlistTerminalBinding(
-                terminal="0",
+                name="0",
                 type="refnum",
-                net=_ref("Event Data Node", "3", "Event Data Node#12.3", occ=12),
+                net=_ref("30", "3"),
             ),
             NetlistTerminalBinding(
-                terminal="6",
+                name="6",
                 type="refnum",
-                net=_ref("Event Data Node", "4", "Event Data Node#12.4", occ=12),
+                net=_ref("30", "4"),
             ),
         ],
-        outputs=[_out("Invoke Node", "1", "Invoke Node#1.1", occ=1)],
+        outputs=[_out("6753", "1")],
         object_name="Tree (strict)",
         method_name="Point To Row Column",
     )
-    module = NetlistModule(vi_name="p.vi", inputs=[], outputs=[], body=[inst])
+    module = NetlistModule(
+        vi_name="p.vi",
+        inputs=[],
+        outputs=[],
+        body=[inst, _producer("30", "Event Data Node", 12)],
+    )
 
     d = netlist_to_dict(module)
     body_inst = d["body"][0]
@@ -602,10 +700,8 @@ def test_non_invoke_instance_has_no_method():
         uid="1",
         name="Not Equal?",
         occurrence=None,
-        inputs=[
-            NetlistTerminalBinding(terminal="x", type="I32", net=_ref(None, "n", "n"))
-        ],
-        outputs=[_out("Not Equal?", "result", "result")],
+        inputs=[NetlistTerminalBinding(name="x", type="I32", net=_control("n"))],
+        outputs=[_out("1", "result")],
     )
     module = NetlistModule(vi_name="p.vi", inputs=[], outputs=[], body=[inst])
 
@@ -620,7 +716,6 @@ def test_non_case_scope_outputs_is_empty_list():
     scope = NetlistScope(
         uid="2",
         kind="sequence",
-        selector=None,
         frames=[NetlistFrame(label="0", value="0", is_default=False, body=[])],
     )
     module = NetlistModule(vi_name="s2.vi", inputs=[], outputs=[], body=[scope])
@@ -628,7 +723,7 @@ def test_non_case_scope_outputs_is_empty_list():
     assert d["body"][0]["outputs"] == []
 
 
-def test_scope_without_selector_serializes_null():
+def test_scope_without_terminals_serializes_an_empty_list():
     module = NetlistModule(
         vi_name="s.vi",
         inputs=[],
@@ -637,7 +732,6 @@ def test_scope_without_selector_serializes_null():
             NetlistScope(
                 uid="1",
                 kind="sequence",
-                selector=None,
                 frames=[
                     NetlistFrame(
                         label="0",
@@ -650,7 +744,7 @@ def test_scope_without_selector_serializes_null():
         ],
     )
     d = netlist_to_dict(module)
-    assert d["body"][0]["selector"] is None
+    assert d["body"][0]["terminals"] == []
 
 
 # ============================================================
@@ -712,17 +806,15 @@ def _verbose_fixture_module() -> NetlistModule:
         occurrence=None,
         inputs=[
             NetlistTerminalBinding(
-                terminal="cfg",
+                name="cfg",
                 type="Config",
-                net=NetRef(node=None, terminal="cfg", occurrence=None, bare="cfg"),
+                net=ControlRef(name="cfg", terminal_uid=None),
                 lv_type=config_cluster,
             )
         ],
         outputs=[
             NetlistOutput(
-                net=NetRef(
-                    node="Sub", terminal="out1", occurrence=None, bare="Sub.out1"
-                ),
+                net=NodeTerminal(node_uid="1", name="out1", index=1),
                 type="Mode",
                 lv_type=mode_enum,
             )
@@ -739,9 +831,7 @@ def _verbose_fixture_module() -> NetlistModule:
             BoundaryOutput(
                 name="out",
                 type_descriptor="Mode",
-                source=NetRef(
-                    node="Sub", terminal="out1", occurrence=None, bare="Sub.out1"
-                ),
+                source=NodeTerminal(node_uid="1", name="out1", index=1),
                 lv_type=mode_enum,
             )
         ],
@@ -930,6 +1020,8 @@ def test_non_verbose_output_omits_all_new_verbose_fields():
         "default": None,
         "caption": None,
         "caption_visible": False,
+        "unit_label": None,
+        "unit_label_visible": False,
         "starts_hidden": False,
         "enable_state": 0,
         "mechanical_action": 0,

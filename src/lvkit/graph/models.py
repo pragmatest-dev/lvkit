@@ -34,6 +34,7 @@ from ..parser.error_ring import ErrorRing
 from ..parser.extfunc_prototype import ExtFuncCall
 from ..parser.models import ParsedFrontPanel
 from ..parser.node_types import get_display_name
+from .express_vi import ExpressConfiguration
 
 # ============================================================
 # Graph node types (Pydantic) — stored on nx.MultiDiGraph
@@ -59,6 +60,8 @@ class GraphNode(BaseModel):
     vi_path: str  # owning VI's PATH (dep-graph key/identity), not a name
     name: str | None = None
     label: str | None = None  # LabVIEW label (partID 16), see extract_label
+    # Whether that label is shown (bit 0x8 of its objFlags, ``label_is_hidden``).
+    label_visible: bool = True
     caption: str | None = None  # LabVIEW caption (partID 82), see extract_caption
     node_type: str | None = None
     terminals: list[Terminal] = []
@@ -114,7 +117,6 @@ class VINode(GraphNode):
     """
 
     kind: Literal["vi"] = "vi"
-    library: str | None = None
     qualified_name: str | None = None
     # The connector-pane PATTERN number (FPHb ``<conPane><conId>``) — the key
     # into ``connector_pane_geometry`` for the cell grid. None when the
@@ -125,6 +127,9 @@ class VINode(GraphNode):
     # the callee resolves). With the file name it is the VI's qualified name.
     owning_libraries: list[str] = []
     poly_variant_name: str | None = None
+    # On a polymorphic call node, the item numbers (0-based positions in the
+    # instance selector's item list) the selector shows disabled.
+    poly_selector_disabled: tuple[int, ...] = ()
     # Fully qualified on-disk path components joined with /, e.g.
     # "<vilib>/Utility/error.llb/Error Cluster From Error Code.vi".
     # Set on SubVI call nodes when the parser captured a path ref.
@@ -163,6 +168,11 @@ class VINode(GraphNode):
     # slot: the saved default as text, None when the control saves none (it
     # holds its type's default). None on every other node.
     instance_defaults: dict[int, str | None] | None = None
+    # On a call of an Express VI (an embedded instance made from a file that is not
+    # a ``.vim``), the values its saved copy's controls hold: the same saved values
+    # as ``instance_defaults``, by control name and with their types. None on every
+    # other node.
+    express_vi: ExpressConfiguration | None = None
     # This VI's OWN front-panel layout: every control's real bounds, nested
     # cluster/array structure, and (via ParsedFPControl.cluster_geom) real
     # per-field placement -- the full panel as the user sees it, not just the
@@ -225,6 +235,9 @@ class PrimitiveNode(GraphNode):
     # ``property_value_terminal_ids``/``invoke_row_terminal_ids``. See
     # render/nodes.py:_event_reg_node_glyph.
     event_row_terminal_ids: list[str] = []
+    # Register-For-Events node only: each row's ``eventRegItem`` ``code`` as the
+    # file stores it, aligned with ``event_row_terminal_ids`` (None: no code).
+    event_row_codes: tuple[int | None, ...] = ()
     # XNode only (#107): per-row param/property names decoded from the
     # node's own <StateData> blob (parser.node_types.XNodeNode.
     # state_row_names) -- the FALLBACK name source for an XNode class that
@@ -342,6 +355,8 @@ class LoopNode(StructureNode):
 
     loop_type: str | None = None  # "whileLoop" or "forLoop"
     stop_condition_terminal: str | None = None
+    # The iteration terminal ``i``, whether or not anything reads it.
+    iteration_terminal: str | None = None
     # While loop conditional-terminal polarity. True = Continue-if-True,
     # False = Stop-if-True (default). See ParsedLoopStructure for the
     # data evidence backing this polarity mapping.
@@ -367,6 +382,9 @@ class SequenceLocalLink(BaseModel):
     ``unreadable_frame`` (its first frame with a wired terminal) is where the
     reason is shown."""
 
+    # The local's terminal in every frame, in frame order (wired or not): the
+    # terminals that carry its type.
+    frame_terminals: list[str] = []
     write_terminal: str | None = None
     write_frame: int | None = None
     read_terminals: list[str] = []
@@ -432,6 +450,10 @@ class DisableStructureNode(StructureNode):
     # drives the frame LABELS. Absent-means-0; None only if present-but-
     # unparseable.
     active_frame: int | None = None
+    # Index of the default subdiagram (heap ``defaultDiag``); None when the
+    # file stores "none" (``FF``). For a Conditional Disable it is the frame
+    # with no condition.
+    default_frame: int | None = None
     # Frame LabVIEW last displayed (heap ``dIdx``, range-checked) -- the saved
     # visible frame, which for a Conditional Disable can differ from the enabled
     # one. Preferred as the initial view when present; None for an out-of-range
@@ -509,14 +531,39 @@ class ConstantNode(GraphNode):
     structured_value: object = None
     # ``label`` inherited from GraphNode (partID 16) — this IS the constant's
     # display text; codegen never treats a constant's label as an identity.
+    # The label's text whether or not it is shown, and whether it is shown;
+    # ``label`` above is the text of a shown label only.
+    label_text: str | None = None
+    label_visible: bool = False
     # Raw printf-style numeric display-format string from the parser
     # (``ParsedConstant.display_format``, e.g. ``%.0x`` for hex), threaded
     # through unchanged — render/nodes.py is where it's interpreted.
     display_format: str | None = None
+    # The unit label of a number with units (``ParsedConstant.unit_label``): its
+    # text whether or not it is shown, and whether it is shown.
+    unit_label: str | None = None
+    unit_label_visible: bool = False
     # True when this cluster/array constant is drawn COLLAPSED ("View As Icon",
     # ``ParsedConstant.collapsed``): render shows a compact icon, not its
     # members/elements (LabVIEW never shrinks a value's natural height).
     collapsed: bool = False
+    # A type-defined constant's stored flag that its default value matches the
+    # type definition's: True, False, or None when the file stores none
+    # (``ParsedConstant.default_matches_typedef``).
+    default_matches_typedef: bool | None = None
+    # A class constant's class and stored version text
+    # (``ParsedConstant.value_class``, ``value_class_version``).
+    value_class: str | None = None
+    value_class_version: str | None = None
+
+
+class StaticVIReferenceNode(ConstantNode):
+    """A Static VI Reference (class="statVIRef"): a reference to a VI, drawn
+    on the diagram as a constant. ``value`` is the VI's name, ``lv_type`` the
+    reference type the file stores for its output (a strict reference holds the
+    connector pane), ``referenced_vi_key`` the VI it refers to."""
+
+    kind: Literal["static_vi_reference"] = "static_vi_reference"  # type: ignore[assignment]
 
 
 class LabelNode(GraphNode):
@@ -554,6 +601,10 @@ class LocalVariableNode(GraphNode):
     control_name: str | None = None
     control_terminal_id: str | None = None
     is_write: bool = False
+    # A Control Reference constant only: the ``oMId`` the file stores for it
+    # (4 hex digits), the object-model class id of the referenced control; None
+    # for a local variable or a constant with none.
+    object_method_id: str | None = None
 
 
 class GlobalVIRef(BaseModel):
@@ -637,6 +688,7 @@ AnyGraphNode = (
     | PrimitiveNode
     | StructureNode
     | ConstantNode
+    | StaticVIReferenceNode
     | InPlaceNode
     | FormulaNode
     | LocalVariableNode
@@ -675,6 +727,8 @@ class Wire(BaseModel):
 
     source: WireEnd
     dest: WireEnd
+    # The text typed into the wire's Description box; "" for none.
+    description: str = ""
 
     @classmethod
     def from_terminals(
@@ -768,10 +822,21 @@ class Constant(BaseModel):
     display_format: str | None = None
     raw_value: str | None = None
     referenced_vi_key: str | None = None
+    # True for a Static VI Reference (``StaticVIReferenceNode``).
+    static_vi_reference: bool = False
     unwritable: UnwritableValue | None = None
     empty_variant: bool = False
     structured_value: object = None
     label: str | None = None  # LabVIEW label (partID 16), the author's caption
+    # The label's text whether or not it is shown (``label`` is a shown label's).
+    label_text: str | None = None
+    # The unit label of a number with units, whether or not it is shown, and
+    # whether it is shown.
+    unit_label: str | None = None
+    unit_label_visible: bool = False
+    default_matches_typedef: bool | None = None
+    value_class: str | None = None
+    value_class_version: str | None = None
     # Structure containment (None = top-level diagram). Mirrors GraphNode:
     # parent = containing structure's node id, frame = that frame's frame_key.
     parent: str | None = None
@@ -1172,6 +1237,23 @@ def vi_health_to_dict(h: VIHealth) -> dict:
     return d
 
 
+@dataclass(frozen=True)
+class FrontPanelPane:
+    """A pane of the front panel: its front-panel object uid and the text of its
+    label (None when it has none)."""
+
+    uid: str
+    label: str | None = None
+
+
+@dataclass(frozen=True)
+class FrontPanelFreeLabel:
+    """A free label on the front panel: its front-panel object uid and its text."""
+
+    uid: str
+    text: str
+
+
 class VIContext(BaseModel):
     """Complete VI context for code generation."""
 
@@ -1204,6 +1286,12 @@ class VIContext(BaseModel):
     # The VI's own documentation text (STRG/DSTM), including any callee-propagated
     # description — the hover-help body. See VINode.description.
     description: str | None = None
+    # The ``Language`` of the VI's own ``vers`` resource, as stored.
+    language: int | None = None
+    # Every pane of the front panel and every free label on it, in the order the
+    # panel's object lists hold them.
+    panes: list[FrontPanelPane] = []
+    front_panel_labels: list[FrontPanelFreeLabel] = []
 
 
 # ============================================================
@@ -1239,6 +1327,8 @@ class VIMetadata:
     owning_libraries: list[str] = field(default_factory=list)
     # The VI's own documentation text (STRG/DSTM), shown in the hover help box.
     description: str | None = None
+    # The ``Language`` of the VI's own ``vers`` resource, as stored.
+    language: int | None = None
 
 
 @dataclass

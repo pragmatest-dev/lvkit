@@ -653,18 +653,12 @@ def project_vi_facts(
     ``sync_typedefs`` can itself refresh).
     """
     vnode = graph.get_graph_node(vi_name)
-    # A directory build loads class methods (and library members) as loose
-    # VIs, so VINode.library is never set for them. get_owning_class/
-    # get_owning_library resolve via the ownership edge (_load_class_ownership
-    # / _load_library_ownership) instead: for a class member, the owning
-    # .lvclass IS the library; for a plain .lvlib member (not also a class
-    # method), the owning .lvlib is.
+    # The VI's library comes from the ownership edge (_load_class_ownership /
+    # _load_library_ownership): for a class member, the owning .lvclass IS the
+    # library; for a plain .lvlib member (not also a class method), the owning
+    # .lvlib is.
     owning_class = graph.get_owning_class(vi_name)
-    library = (
-        (vnode.library if isinstance(vnode, VINode) else None)
-        or owning_class
-        or graph.get_owning_library(vi_name)
-    )
+    library = owning_class or graph.get_owning_library(vi_name)
     qualified_name = vnode.qualified_name if isinstance(vnode, VINode) else None
 
     # VI Properties (kind included) + VIHealth, straight from the graph's
@@ -696,9 +690,7 @@ def project_vi_facts(
             if t.lv_type.values:
                 enum_values = [
                     name
-                    for name, _ev in sorted(
-                        t.lv_type.values.items(), key=lambda kv: kv[1].value
-                    )
+                    for name in t.lv_type.values
                 ]
         is_fp = isinstance(t, FPTerminal)
         terminals.append(

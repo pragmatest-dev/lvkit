@@ -76,9 +76,9 @@ def test_scrolled_pane_places_objects_by_origin_and_frames_the_window(
         ),
     )
     placed = _placed(build_boxes(panel))
-    # (x1, y1, x2, y2): left + origin.x, top + origin.y, right + origin.x, ...
-    assert placed["5"] == (-2.0, -2.0, 696.0, 474.0)
-    assert placed["frame"] == (0.0, 0.0, 694.0, 472.0)
+    # (x1, y1, x2, y2): the control at its stored place, the window at -origin
+    assert placed["5"] == (299.0, -230.0, 997.0, 246.0)
+    assert placed["frame"] == (301.0, -228.0, 995.0, 244.0)
 
 
 def test_the_pane_s_own_top_left_is_not_part_of_the_mapping(tmp_path: Path) -> None:
@@ -142,7 +142,7 @@ def test_stacked_nested_splitter_adds_each_pane_offset(tmp_path: Path) -> None:
     assert placed["frame"] == (0.0, 0.0, 477.0, 525.0)
 
 
-def test_tab_control_draws_only_the_shown_page_at_the_tab_top_left(
+def test_tab_control_places_every_page_at_the_tab_top_left(
     tmp_path: Path,
 ) -> None:
     tab = _tab(
@@ -152,11 +152,16 @@ def test_tab_control_draws_only_the_shown_page_at_the_tab_top_left(
         shown="Status",
     )
     panel = _plain(tmp_path, _tab_fpdco(50, tab))
-    placed = _placed(build_boxes(panel))
-    assert "61" not in placed
-    # the tab's box starts at (-12, -37)
+    boxes = build_boxes(panel)
+    placed = _placed(boxes)
+    # the tab's box starts at (-12, -37); every page's objects are placed from it
     assert placed["50"] == (-12.0, -37.0, 506.0, 384.0)
+    assert placed["61"] == (14.0, 15.0, 388.0, 55.0)
     assert placed["62"] == (18.0, 23.0, 78.0, 43.0)
+    paths = {
+        box.obj.uid: box.path for box in boxes if isinstance(box.obj, ParsedFPControl)
+    }
+    assert paths == {"50": (), "61": (("50", 0),), "62": (("50", 1),)}
 
 
 def test_page_children_of_a_vi_saved_before_labview_9_stay_where_stored(
@@ -179,9 +184,9 @@ def test_grouper_children_sit_at_the_grouper_top_left(tmp_path: Path) -> None:
         origin="(3, 4)",
     )
     placed = _placed(build_boxes(panel))
-    assert placed["5"] == (28.0, 19.0, 38.0, 29.0)
+    assert placed["5"] == (25.0, 15.0, 35.0, 25.0)
     panel.lv_version = "8.5.0"
-    assert _placed(build_boxes(panel))["5"] == (8.0, 9.0, 18.0, 19.0)
+    assert _placed(build_boxes(panel))["5"] == (5.0, 5.0, 15.0, 15.0)
 
 
 def test_objects_draw_last_to_first_and_the_frame_last(tmp_path: Path) -> None:
@@ -285,7 +290,9 @@ def test_tab_control_draws_its_names_with_the_shown_page_joined(
     tmp_path: Path,
 ) -> None:
     tab = _tab(50, ["Inputs", "Status"], [_fpdco(61, "(1, 1, 2, 2)")] * 2, "Status")
-    svg = render_front_panel_svg(_plain(tmp_path, _tab_fpdco(50, tab)))
+    svg = render_front_panel_svg(
+        _plain(tmp_path, _tab_fpdco(50, tab)), window_frame=False
+    )
     assert "tabControl" not in svg
     assert "stroke-dasharray" not in svg
 

@@ -55,6 +55,7 @@ def _cluster_glyph(
     inner = ClusterConstantGlyph(
         field_label_styles=_field_label_styles(ctrl),
         fields=fields,
+        hidden_fields=_hidden_fields(ctrl, theme),
         cluster_geom=ctrl.cluster_geom,
         fill_attr="fp_panel",
         fill_color=fill,
@@ -71,9 +72,19 @@ def _shown_fields(
     ctrl: ParsedFPControl, theme: Theme
 ) -> tuple[tuple[str, Glyph], ...]:
     """The glyphs of ``ctrl``'s fields the panel shows: a field the author hid
-    is not drawn."""
+    is in :func:`_hidden_fields`."""
     return tuple(
-        (f.name, resolve_glyph(f, theme)) for f in ctrl.children if not f.hidden
+        (f.name, resolve_glyph(f, theme)) for f in ctrl.children if not f.starts_hidden
+    )
+
+
+def _hidden_fields(
+    ctrl: ParsedFPControl, theme: Theme
+) -> tuple[tuple[str, Glyph], ...]:
+    """The glyphs of the fields of ``ctrl`` the author hid; the cluster draws them
+    faded and out of the way (``ClusterConstantGlyph.hidden_fields``)."""
+    return tuple(
+        (f.name, resolve_glyph(f, theme)) for f in ctrl.children if f.starts_hidden
     )
 
 

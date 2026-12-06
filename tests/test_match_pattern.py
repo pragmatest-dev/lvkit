@@ -406,12 +406,12 @@ def test_describe_and_lvnet_show_the_node_terminals(tmp_path) -> None:
         "## Operations\nMatch Pattern [prim 1535]"
     )
     assert render_lvnet(build_netlist_from_graph(graph, vi_name)).endswith(
-        "    function Match_Pattern_10 : Match Pattern\n"
-        "      in   string             : ? default\n"
-        "      in   regular expression : ? default\n"
-        "      in   offset (0)         : ? default\n"
-        "      out  before substring   : ?\n"
-        "      out  match substring    : ?\n"
-        "      out  after substring    : ?\n"
-        "      out  offset past match  : ?"
+        "    function 'Match Pattern'#10:\n"
+        "      in 'string' : ? unwired ; default ?\n"
+        "      in 'regular expression' : ? unwired ; default ?\n"
+        "      in 'offset (0)' : ? unwired ; default ?\n"
+        "      out 'before substring' : ?\n"
+        "      out 'match substring' : ?\n"
+        "      out 'after substring' : ?\n"
+        "      out 'offset past match' : ?"
     )

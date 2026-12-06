@@ -5,14 +5,15 @@ A reference type's kind is stored in the VI as a binary name (``NotifierRef``,
 the kind in LabVIEW's words instead (``Notifier refnum{DBL}``, ``.NET refnum{...}``),
 and lvnet reads those words back. This module is the one table that maps both ways.
 
-A kind NI's public documentation gives no name for has no row: it prints under its
-binary name, and a kind word lvkit does not know reads back unchanged.
+A kind NI's public documentation gives no name for prints under its binary name in
+the descriptor text (its row, when it has one, has no NI page and names only its
+lvnet type word); a kind word lvkit does not know reads back unchanged.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import Enum, StrEnum
 
 
 class ServerClass(StrEnum):
@@ -36,58 +37,251 @@ _REFNUM_TO_SESSION = (
 )
 
 
+class RefnumParts(Enum):
+    """What the braces of a reference's lvnet type word hold (spec §10.2)."""
+
+    NONE = "none"
+    TYPE = "one type"
+    CLASS = "VI Server class, then `value : <type>` or `pane : <type>` when strict"
+    DRIVER = "stored class, then the I/O name type, then `type-name=`"
+    EVENT_NAME = "`'<event name>' : <type>`"
+    EVENT_ROWS = "registration rows"
+    DOTNET = "the .NET class, a name"
+
+
 @dataclass(frozen=True)
 class RefnumKind:
     """One kind of reference: the binary name (and, for a generic VI Server
-    reference, its server class), the words LabVIEW uses, and the NI page that
-    gives those words."""
+    reference, its server class), the words LabVIEW uses, the NI page that
+    gives those words, the lvnet type word and what its braces hold."""
 
     binary: str
-    server_class: ServerClass | None
+    server_class: str | None
     words: str
     page: str
+    type_word: str
+    parts: RefnumParts
 
 
 REFNUM_KINDS: tuple[RefnumKind, ...] = (
-    RefnumKind("LVObjCtl", ServerClass.APPLICATION, "Application", _REFNUM_CONTROLS),
-    RefnumKind("LVObjCtl", ServerClass.VI, "VI", _REFNUM_CONTROLS),
-    RefnumKind("LVObjCtl", None, "Control", _REFNUM_CONTROLS),
-    RefnumKind("Occurrence", None, "Occurrence", _REFNUM_CONTROLS),
-    RefnumKind("Menu", None, "Menu", _REFNUM_CONTROLS),
-    RefnumKind("DataSocket", None, "DataSocket", _REFNUM_CONTROLS),
-    RefnumKind("ByteStream", None, "Byte Stream File", _REFNUM_CONTROLS),
-    RefnumKind("DataLog", None, "Data Log File", _REFNUM_CONTROLS),
-    RefnumKind("TCPNetConn", None, "TCP Network Connection", _REFNUM_CONTROLS),
-    RefnumKind("UDPNetConn", None, "UDP Network Connection", _REFNUM_CONTROLS),
-    RefnumKind("IrdaNetConn", None, "IrDA Network Connection", _REFNUM_CONTROLS),
-    RefnumKind("BluetoothCon", None, "Bluetooth Network Connection", _REFNUM_CONTROLS),
-    RefnumKind("DotNet", None, ".NET", _REFNUM_CONTROLS),
-    RefnumKind("AutoRef", None, "Automation", _REFNUM_CONTROLS),
-    RefnumKind("Callback", None, "Event Callback", _REFNUM_CONTROLS),
-    RefnumKind("Imaq", None, "IMAQ Session", _REFNUM_CONTROLS),
-    RefnumKind("TDMSFile", None, "TDMS File", _REFNUM_CONTROLS),
-    RefnumKind("Queue", None, "Queue", _REFNUM_CONTROLS),
-    RefnumKind("NotifierRef", None, "Notifier", _REFNUM_CONTROLS),
-    RefnumKind("DataValueRef", None, "Data Value Reference", _REFNUM_CONTROLS),
-    RefnumKind("UserEvent", None, "User Event", _CREATE_USER_EVENT),
-    RefnumKind("EventReg", None, "Event Registration", _REGISTER_FOR_EVENTS),
-    RefnumKind("VisaRef", None, "VISA Resource Name", _VISA_OPEN),
-    RefnumKind("IVIRef", None, "IVI", _REFNUM_TO_SESSION),
+    RefnumKind(
+        "LVObjCtl",
+        ServerClass.APPLICATION,
+        "Application",
+        _REFNUM_CONTROLS,
+        "VIServerRefnum",
+        RefnumParts.CLASS,
+    ),
+    RefnumKind(
+        "LVObjCtl",
+        ServerClass.VI,
+        "VI",
+        _REFNUM_CONTROLS,
+        "VIServerRefnum",
+        RefnumParts.CLASS,
+    ),
+    RefnumKind(
+        "LVObjCtl",
+        None,
+        "Control",
+        _REFNUM_CONTROLS,
+        "VIServerRefnum",
+        RefnumParts.CLASS,
+    ),
+    RefnumKind(
+        "Occurrence",
+        None,
+        "Occurrence",
+        _REFNUM_CONTROLS,
+        "OccurrenceRefnum",
+        RefnumParts.NONE,
+    ),
+    RefnumKind("Menu", None, "Menu", _REFNUM_CONTROLS, "MenuRefnum", RefnumParts.NONE),
+    RefnumKind(
+        "DataSocket",
+        None,
+        "DataSocket",
+        _REFNUM_CONTROLS,
+        "DataSocketRefnum",
+        RefnumParts.NONE,
+    ),
+    RefnumKind(
+        "ByteStream",
+        None,
+        "Byte Stream File",
+        _REFNUM_CONTROLS,
+        "ByteStreamFileRefnum",
+        RefnumParts.NONE,
+    ),
+    RefnumKind(
+        "DataLog",
+        None,
+        "Data Log File",
+        _REFNUM_CONTROLS,
+        "DataLogFileRefnum",
+        RefnumParts.TYPE,
+    ),
+    RefnumKind(
+        "TCPNetConn",
+        None,
+        "TCP Network Connection",
+        _REFNUM_CONTROLS,
+        "TCPNetworkConnectionRefnum",
+        RefnumParts.NONE,
+    ),
+    RefnumKind(
+        "UDPNetConn",
+        None,
+        "UDP Network Connection",
+        _REFNUM_CONTROLS,
+        "UDPNetworkConnectionRefnum",
+        RefnumParts.NONE,
+    ),
+    RefnumKind(
+        "IrdaNetConn",
+        None,
+        "IrDA Network Connection",
+        _REFNUM_CONTROLS,
+        "IrDANetworkConnectionRefnum",
+        RefnumParts.NONE,
+    ),
+    RefnumKind(
+        "BluetoothCon",
+        None,
+        "Bluetooth Network Connection",
+        _REFNUM_CONTROLS,
+        "BluetoothNetworkConnectionRefnum",
+        RefnumParts.NONE,
+    ),
+    RefnumKind(
+        "DotNet", None, ".NET", _REFNUM_CONTROLS, "NETRefnum", RefnumParts.DOTNET
+    ),
+    RefnumKind(
+        "AutoRef",
+        None,
+        "Automation",
+        _REFNUM_CONTROLS,
+        "AutomationRefnum",
+        RefnumParts.NONE,
+    ),
+    RefnumKind(
+        "Callback",
+        None,
+        "Event Callback",
+        _REFNUM_CONTROLS,
+        "EventCallbackRefnum",
+        RefnumParts.NONE,
+    ),
+    RefnumKind(
+        "Imaq",
+        None,
+        "IMAQ Session",
+        _REFNUM_CONTROLS,
+        "IMAQSessionRefnum",
+        RefnumParts.NONE,
+    ),
+    RefnumKind(
+        "TDMSFile",
+        None,
+        "TDMS File",
+        _REFNUM_CONTROLS,
+        "TDMSFileRefnum",
+        RefnumParts.NONE,
+    ),
+    RefnumKind(
+        "Queue", None, "Queue", _REFNUM_CONTROLS, "QueueRefnum", RefnumParts.TYPE
+    ),
+    RefnumKind(
+        "NotifierRef",
+        None,
+        "Notifier",
+        _REFNUM_CONTROLS,
+        "NotifierRefnum",
+        RefnumParts.TYPE,
+    ),
+    RefnumKind(
+        "DataValueRef",
+        None,
+        "Data Value Reference",
+        _REFNUM_CONTROLS,
+        "DataValueRefnum",
+        RefnumParts.TYPE,
+    ),
+    RefnumKind(
+        "UserEvent",
+        None,
+        "User Event",
+        _CREATE_USER_EVENT,
+        "UserEventRefnum",
+        RefnumParts.EVENT_NAME,
+    ),
+    RefnumKind(
+        "EventReg",
+        None,
+        "Event Registration",
+        _REGISTER_FOR_EVENTS,
+        "EventRegistrationRefnum",
+        RefnumParts.EVENT_ROWS,
+    ),
+    RefnumKind(
+        "VisaRef",
+        None,
+        "VISA Resource Name",
+        _VISA_OPEN,
+        "VISAResourceNameRefnum",
+        RefnumParts.DRIVER,
+    ),
+    RefnumKind(
+        "IVIRef",
+        None,
+        "IVI",
+        _REFNUM_TO_SESSION,
+        "IVIRefnum",
+        RefnumParts.DRIVER,
+    ),
+    RefnumKind(
+        "UsrDefndTag",
+        None,
+        "UsrDefndTag",
+        "",
+        "UserDefinedTagRefnum",
+        RefnumParts.DRIVER,
+    ),
+    RefnumKind(
+        "UsrDefined",
+        None,
+        "UsrDefined",
+        "",
+        "UserDefinedRefnum",
+        RefnumParts.DRIVER,
+    ),
+    RefnumKind(
+        "UsrDefTagFlt",
+        None,
+        "UsrDefTagFlt",
+        "",
+        "UserDefinedTagFltRefnum",
+        RefnumParts.DRIVER,
+    ),
 )
 
 # The binary name that means "a reference of no particular kind".
 GENERIC_BINARY = "Generic"
 
-_WORDS_BY_BINARY: dict[tuple[str, ServerClass | None], str] = {
+# The lvnet type word of a reference of no particular kind, or of a kind with
+# no row (its binary name is then the first part: ``Refnum{'Foo', <type>}``).
+GENERIC_TYPE_WORD = "Refnum"
+
+_WORDS_BY_BINARY: dict[tuple[str, str | None], str] = {
     (kind.binary, kind.server_class): kind.words for kind in REFNUM_KINDS
 }
-_BINARY_BY_WORDS: dict[str, tuple[str, ServerClass | None]] = {
+_BINARY_BY_WORDS: dict[str, tuple[str, str | None]] = {
     kind.words: (kind.binary, kind.server_class) for kind in REFNUM_KINDS
 }
 
 
 def refnum_kind_words(
-    ref_type: str | None, server_class: ServerClass | None
+    ref_type: str | None, server_class: str | None
 ) -> str | None:
     """The words a reference of binary kind ``ref_type`` prints before ``refnum``.
 
@@ -106,16 +300,38 @@ def refnum_kind_words(
 REFNUM_WORD = "refnum"
 
 
-def refnum_head(ref_type: str | None, server_class: ServerClass | None) -> str:
+def refnum_head(ref_type: str | None, server_class: str | None) -> str:
     """A reference type's text without what it carries: ``Queue refnum``, or bare
     ``refnum`` for a reference of no particular kind."""
     words = refnum_kind_words(ref_type, server_class)
     return REFNUM_WORD if words is None else f"{words} {REFNUM_WORD}"
 
 
-def parse_refnum_kind(words: str) -> tuple[str, ServerClass | None]:
+def parse_refnum_kind(words: str) -> tuple[str, str | None]:
     """The binary kind (and server class) a reference's printed words name.
 
     Words with no row are kept as written, as the binary name.
     """
     return _BINARY_BY_WORDS.get(words, (words, None))
+
+
+KIND_BY_TYPE_WORD: dict[str, RefnumKind] = {
+    kind.type_word: kind for kind in REFNUM_KINDS if kind.server_class is None
+}
+VI_SERVER_KIND = next(k for k in REFNUM_KINDS if k.binary == "LVObjCtl")
+
+
+def refnum_kind_for(ref_type: str | None) -> RefnumKind | None:
+    """The row of a reference's binary kind, None when it has none."""
+    if ref_type is None or ref_type == GENERIC_BINARY:
+        return None
+    if ref_type == "LVObjCtl":
+        return VI_SERVER_KIND
+    return next((k for k in REFNUM_KINDS if k.binary == ref_type), None)
+
+
+def names_stored_class(ref_type: str | None) -> bool:
+    """Whether a reference of binary kind ``ref_type`` is written with its stored
+    class (``Ident``) and library (``TypeName``): its row's braces hold them."""
+    kind = refnum_kind_for(ref_type)
+    return kind is not None and kind.parts == RefnumParts.DRIVER

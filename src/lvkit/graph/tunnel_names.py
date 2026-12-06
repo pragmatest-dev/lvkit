@@ -13,6 +13,7 @@ from ..parser.constants import (
     TUNNEL_CLASS_LEFT_SR,
     TUNNEL_CLASS_LMAX,
     TUNNEL_CLASS_LOOP_TUNNEL,
+    TUNNEL_CLASS_PARALLEL,
     TUNNEL_CLASS_RIGHT_SR,
 )
 from .core import uid_of
@@ -38,6 +39,8 @@ def tunnel_kind_name(t: TunnelTerminal) -> str:
         name = "shift register" if depth == 1 else f"{depth}-deep shift register"
     elif t.tunnel_type == TUNNEL_CLASS_LMAX:
         name = "count terminal"
+    elif t.tunnel_type == TUNNEL_CLASS_PARALLEL:
+        name = "parallel instances terminal"
     elif t.tunnel_type == TUNNEL_CLASS_LOOP_TUNNEL and t.mode is not None:
         name = _LOOP_TUNNEL_MODE_NAMES.get(t.mode, "tunnel")
     else:

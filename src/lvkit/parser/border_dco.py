@@ -10,12 +10,13 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 
 # Loop border DCO class -> the glyph kind the renderer draws for it. The count
-# terminal (lMax, N) is a graph Terminal, so the layout carries geometry only for
-# the others (``GEOMETRY_ONLY_CLASSES``).
+# terminals (lMax, N; parForWorkers, P) are graph Terminals, so the layout
+# carries geometry only for the others (``GEOMETRY_ONLY_CLASSES``).
 BORDER_DCO_KIND = {
     "lCnt": "i",
     "lMax": "N",
     "lTst": "cond",
+    "parForWorkers": "P",
 }
 
 

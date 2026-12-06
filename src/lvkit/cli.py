@@ -492,9 +492,9 @@ def main() -> int:
             "Show full detail within each section (every VI Property, "
             "Health, connector-pattern/pane-slot annotations, typed "
             "terminals); with --format lvnet, also inline each direct "
-            "SubVI's connector-pane interface and a trailing `types :` "
-            "appendix, making the render type-rehydratable. For a .ctl, "
-            "adds file paths (text) or the `types :` footnote (lvnet)."
+            "SubVI's connector-pane interface and a `types:` "
+            "section, making the render type-rehydratable. For a .ctl, "
+            "adds file paths (text) or the `types:` section (lvnet)."
         ),
     )
     desc_parser.add_argument(
@@ -505,7 +505,7 @@ def main() -> int:
             "'text' (default) prints the human-readable description; "
             "'lvnet' prints the VI as the lvnet text surface (terse by "
             "default; -v/--verbose inlines each direct SubVI's connector-"
-            "pane interface plus a trailing `types :` appendix, making the "
+            "pane interface plus a `types:` section, making the "
             "render type-rehydratable — also the git-textconv form, see "
             "`lvkit setup --git-textconv`); 'json' emits the canonical netlist "
             "IR — the same structured payload the MCP read_vi tool returns — "
@@ -613,15 +613,15 @@ def main() -> int:
     # Diff command - compare two VIs
     diff_parser = subparsers.add_parser(
         "diff",
-        help="Compare two versions of a VI",
+        help="Compare two versions of a VI or of a .ctl control",
     )
     diff_parser.add_argument(
         "vi_a",
-        help="Path to first .vi file",
+        help="Path to the first (before) .vi or .ctl file",
     )
     diff_parser.add_argument(
         "vi_b",
-        help="Path to second .vi file",
+        help="Path to the second (after) file: a .vi when the first is, else a .ctl",
     )
     diff_parser.add_argument(
         "--format",
@@ -850,10 +850,11 @@ def main() -> int:
         choices=VIEW_CHOICES,
         default=None,
         help=(
-            "Which picture of a VI to draw: 'block-diagram' (the default), "
-            "'front-panel', or 'both' (two files: with -o X.svg, "
-            "X.block-diagram.svg and X.front-panel.svg). A .ctl control has "
-            "only its front panel, which is its default."
+            "Which picture of a VI to draw: 'block-diagram', 'front-panel', "
+            "'combined' (both in one file, switched by a tab) or 'both' (two "
+            "files: with -o X.svg, X.block-diagram.svg and X.front-panel.svg). "
+            "The default is 'combined' for --format html and 'block-diagram' "
+            "for svg. A .ctl control has only its front panel."
         ),
     )
     render_parser.add_argument(
@@ -1387,7 +1388,7 @@ def cmd_describe(args: argparse.Namespace) -> int:
         if fmt == "json":
             # Same structured netlist IR the MCP read_vi tool returns — parity
             # so a non-MCP (CLI/CI/skill) consumer gets the structured read too.
-            # -v/--verbose additionally surfaces the `uses :` dependency
+            # -v/--verbose additionally surfaces the `uses:` dependency
             # manifest (+ each subVI's interface) and every terminal's
             # structured type -- the JSON counterpart of `--format lvnet`'s
             # verbose elements (see `netlist_to_dict`'s docstring).
@@ -1402,7 +1403,7 @@ def cmd_describe(args: argparse.Namespace) -> int:
             # The lvnet text surface (see docs/_internal/design/netlist-
             # language.md). Terse (default) is the compact form; -v/--verbose
             # inlines each direct SubVI's connector-pane interface
-            # (MINIMAL-load-friendly) plus a trailing `types :` appendix,
+            # (MINIMAL-load-friendly) plus a `types:` section,
             # making the render type-rehydratable. Display name is the VI's
             # qualified/display name, never an abspath.
             from .graph.netlist import build_netlist_from_graph, render_lvnet
@@ -1693,7 +1694,7 @@ def _render_options_tag(
         ref,
         build,
         getattr(args, "original_path", None),
-        view,
+        view=view,
     )
 
 
@@ -1829,7 +1830,7 @@ def cmd_render(args: argparse.Namespace) -> int:
     theme_mode = _theme_mode(args)
     build = _build_options(args)
     run = command_run(args, args.original_path or input_path)
-    views = views_for(input_path, args.view)
+    views = views_for(input_path, args.view, args.format)
     for view in views:
         code = _render_one_view(
             args, input_path, view, len(views) > 1, theme_mode, build, run
@@ -1870,7 +1871,7 @@ def _render_one_view(
             __version__,
             roots,
             build.project_store,
-            view,
+            view=view,
         )
         if cached is not None:
             run.take(
@@ -1920,7 +1921,7 @@ def _cmd_render_dir(args: argparse.Namespace, root: Path) -> int:
     run = command_run(args, root)
     rendered = fresh = failed = 0
     for vi in vis:
-        views = views_for(vi, args.view)
+        views = views_for(vi, args.view, args.format)
         build = _build_options(args, roots=roots)
         for view in views:
             body: str | None = None
@@ -1935,7 +1936,7 @@ def _cmd_render_dir(args: argparse.Namespace, root: Path) -> int:
                     __version__,
                     lib_roots,
                     build.project_store,
-                    view,
+                    view=view,
                 )
                 if body is not None:
                     run.take(
@@ -2084,6 +2085,13 @@ def cmd_diff(args: argparse.Namespace) -> int:
         usage = input_usage_error(p, DIFF_INPUTS)
         if usage is not None:
             return usage
+    if is_control(path_a) != is_control(path_b):
+        print(
+            "Error: cannot diff a control against a VI: "
+            f"{path_a.name} and {path_b.name}",
+            file=sys.stderr,
+        )
+        return EXIT_USAGE
 
     fmt = args.format or ("html" if args.open else "text")
     if args.open and args.format in ("text", "json"):

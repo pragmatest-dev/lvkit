@@ -18,7 +18,7 @@ from lvkit.codegen.builder import build_module
 from lvkit.codegen.gaps import Gap
 from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.describe import describe_vi
-from lvkit.graph.lvnet_parse import netlist_signature, parse_lvnet
+from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.models import SharedVariableNode
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
@@ -31,8 +31,8 @@ from lvkit.parser.node_types import (
     SharedVariableNode as ParsedSharedVariableNode,
 )
 
+from .lvnet_lossless import assert_lossless
 from .test_lvnet_identity import _assert_graph_identity
-from .test_lvnet_roundtrip import _first_mismatch
 
 
 def _node(
@@ -203,14 +203,13 @@ def test_lvnet_renders_and_round_trips(tmp_path: Path) -> None:
     )
     module = build_netlist_from_graph(graph, vi)
     text = render_lvnet(module, display_name="Shared.vi", verbose=True)
-    assert "shared-variable TC-32_Out_100 : TC-32_Out : read" in text
-    assert 'shared-variable TC-32_:_Out_=_1_200 : "TC-32 : Out = 1" : write' in text
-    assert "out  Variable" in text and "out  error out" in text
-    assert "out  5 " in text  # the unconfirmed terminal ID keeps its number
+    assert "shared-variable#100 with (object=?::'TC-32_Out', label=" in text
+    assert "shared-variable#200 with (object=?::'TC-32 : Out = 1', label=" in text
+    assert "out 'Variable'" in text and "out 'error out'" in text
+    assert "out @5 " in text  # the unconfirmed terminal ID keeps its number
 
-    parsed = parse_lvnet(text)
-    assert _first_mismatch(netlist_signature(module), netlist_signature(parsed)) is None
-    rebuilt = reconstruct_module(parsed)
+    rebuilt = reconstruct_module(parse_lvnet(text))
+    assert_lossless(module, rebuilt, "Shared.vi")
     _assert_graph_identity(module, rebuilt, "Shared.vi")
     assert render_lvnet(rebuilt, display_name="Shared.vi", verbose=True) == text
 

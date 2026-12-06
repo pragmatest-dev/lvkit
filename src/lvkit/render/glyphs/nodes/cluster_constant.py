@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from ....parser.layout import ClusterGeom, Rect
+from ....parser.layout import ClusterFieldGeom, ClusterGeom, Rect
 from ...backend import Backend
 from ...style import Theme
 from ...text_style import TextStyle, draw_styled_text
@@ -55,6 +55,10 @@ class ClusterConstantGlyph:
     # A field's name drawn in its own font and colour, by field name; a field
     # without one is drawn at ``field_label_size``.
     field_label_styles: Mapping[str, TextStyle] = field(default_factory=dict)
+    # The fields the author hid (a front panel's). Drawn at their own real heap
+    # rect inside a ``lv-hidden`` group, only when the cluster is placed by its
+    # real geometry; the other layouts hold the shown ``fields`` alone.
+    hidden_fields: tuple[tuple[str, Glyph], ...] = ()
 
     # Below these, a stacked "name: value" row can't fit both a name AND a
     # value cell, so we drop the field-NAME labels and draw the field VALUES
@@ -127,36 +131,60 @@ class ClusterConstantGlyph:
         bx1, by1, bx2, by2 = bounds
         scale = min((bx2 - bx1) / cg.width, (by2 - by1) / cg.height)
         geom_by_name = {f.name: f for f in cg.fields}
-        label_size = self.field_label_size
         for name, field_glyph in self.fields:
-            geom = geom_by_name[name]
-            vx1, vy1, vx2, vy2 = geom.value_rect
-            abs_value = (
-                bx1 + vx1 * scale,
-                by1 + vy1 * scale,
-                bx1 + vx2 * scale,
-                by1 + vy2 * scale,
+            self._draw_real_field(
+                backend, bounds, theme, geom_by_name[name], name, field_glyph, scale
             )
-            if abs_value[2] > abs_value[0] and abs_value[3] > abs_value[1]:
-                field_glyph.draw(backend, abs_value, theme)
-            if geom.label_rect is not None:
-                lx1, ly1, lx2, ly2 = geom.label_rect
-                abs_label = (
-                    bx1 + lx1 * scale,
-                    by1 + ly1 * scale,
-                    bx1 + lx2 * scale,
-                    by1 + ly2 * scale,
+        for name, field_glyph in self.hidden_fields:
+            if name not in geom_by_name:
+                continue
+            backend.begin_group(cls="lv-hidden")
+            self._draw_real_field(
+                backend, bounds, theme, geom_by_name[name], name, field_glyph, scale
+            )
+            backend.end_group()
+
+    def _draw_real_field(
+        self,
+        backend: Backend,
+        bounds: Rect,
+        theme: Theme,
+        geom: ClusterFieldGeom,
+        name: str,
+        field_glyph: Glyph,
+        scale: float,
+    ) -> None:
+        """One field at its real value rect and label rect, scaled by ``scale``
+        from the top-left of ``bounds``."""
+        bx1, by1 = bounds[0], bounds[1]
+        label_size = self.field_label_size
+        vx1, vy1, vx2, vy2 = geom.value_rect
+        abs_value = (
+            bx1 + vx1 * scale,
+            by1 + vy1 * scale,
+            bx1 + vx2 * scale,
+            by1 + vy2 * scale,
+        )
+        if abs_value[2] > abs_value[0] and abs_value[3] > abs_value[1]:
+            field_glyph.draw(backend, abs_value, theme)
+        if geom.label_rect is not None:
+            lx1, ly1, lx2, ly2 = geom.label_rect
+            abs_label = (
+                bx1 + lx1 * scale,
+                by1 + ly1 * scale,
+                bx1 + lx2 * scale,
+                by1 + ly2 * scale,
+            )
+            if abs_label[2] > abs_label[0] and abs_label[3] > abs_label[1]:
+                style = self.field_label_styles.get(name) or TextStyle(label_size)
+                draw_styled_text(
+                    backend,
+                    abs_label[0] + 1.0,
+                    (abs_label[1] + abs_label[3]) / 2 + style.size * 0.34,
+                    geom.label_text or name,
+                    style,
+                    theme.text,
                 )
-                if abs_label[2] > abs_label[0] and abs_label[3] > abs_label[1]:
-                    style = self.field_label_styles.get(name) or TextStyle(label_size)
-                    draw_styled_text(
-                        backend,
-                        abs_label[0] + 1.0,
-                        (abs_label[1] + abs_label[3]) / 2 + style.size * 0.34,
-                        geom.label_text or name,
-                        style,
-                        theme.text,
-                    )
 
     def _draw_value_cells(self, backend: Backend, bounds: Rect, theme: Theme) -> None:
         """Stack each field's VALUE glyph (no name label) to fill the box — one

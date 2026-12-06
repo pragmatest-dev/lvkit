@@ -3,14 +3,25 @@
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
+from typing import NamedTuple
 
 from ...models import LVType
+from ..class_default import class_default
 from ..constants import CONSTANT_DCO_CLASS, TERMINAL_CLASS
 from ..data_fill import DefaultDataSpace
-from ..fp_heap_type import _multilabel_items, _wrapped_control, ring_sparse_values
+from ..fp_heap_type import (
+    _multilabel_items,
+    _wrapped_control,
+    ring_disabled_items,
+    ring_item_values,
+    typedef_default_matches,
+)
+from ..label_flags import label_is_hidden
 from ..models import ParsedConstant
+from ..refnum_tag_reader import read_refnum_tag_node
 from ..type_resolution import resolve_type_rich
 from ..utils import (
+    UNIT_LABEL_PART_ID,
     clean_labview_string,
     decode_xml_entities_to_bytes,
 )
@@ -61,59 +72,94 @@ def _extract_display_format(dco: ET.Element) -> str | None:
     return None
 
 
-def _extract_caption(dco: ET.Element) -> str | None:
-    """The constant's VISIBLE developer-authored CAPTION (free-label text), or None.
+class _ConstantLabel(NamedTuple):
+    """A label of a constant: its text, whether or not it is shown, and whether it
+    is shown."""
 
-    LabVIEW keeps a constant's caption in its own ``ddo`` as a ``partsList``
-    part ``class="label"`` (NOT a ``<label>`` tag — the earlier selector looked
-    for the wrong element and always missed it, so every caption was dropped).
+    text: str | None
+    visible: bool
 
-    The label part's ``objFlags`` bit ``0x8`` is its HIDDEN flag and IS honored:
-    when you "Create Constant" from a terminal, LabVIEW auto-labels the constant
-    with the terminal's name + default (``offset (0)``, ``length (rest)``,
-    ``Substring``, ...) and hides it (0x8 set). Only a caption the developer made
-    visible (0x8 clear — e.g. ``largeNamesDict``) is shown. (An earlier note here
-    had the bit backwards; the corpus is unambiguous: 0x8 set = hidden.)
 
-    The text is quoted and may span multiple lines; ``clean_labview_string``
-    strips the quotes and drops binary ``&#xNN;`` byte-entities (so a caption
-    that is nothing but a control char, e.g. ``"&#x00;"``, cleans to empty and
-    is filtered out).
-    """
-    label_el = dco.find("ddo/partsList/SL__arrayElement[@class='label']")
-    if label_el is None:
-        return None
-    try:
-        flags = int((label_el.findtext("objFlags") or "0").strip())
-    except ValueError:
-        flags = 0
-    if flags & 0x8:
-        return None  # hidden auto-label (terminal name + default) — LabVIEW hides it
-    text_el = label_el.find("textRec/text")
+def _constant_label_parts(dco: ET.Element) -> list[ET.Element]:
+    return dco.findall("ddo/partsList/SL__arrayElement[@class='label']")
+
+
+def _label_part(part: ET.Element) -> _ConstantLabel:
+    """The text of one label part and whether it is shown: ``objFlags`` bit 0x8 (set
+    = hidden, ``label_is_hidden``). The text is quoted and may span multiple lines;
+    ``clean_labview_string`` strips the quotes and drops binary ``&#xNN;``
+    byte-entities (so a label that is nothing but a control char, e.g.
+    ``"&#x00;"``, cleans to empty and has no text). A label with no text is never
+    shown."""
+    visible = not label_is_hidden(part.findtext("objFlags"))
+    text_el = part.find("textRec/text")
     if text_el is None or not text_el.text:
-        return None
-    caption = clean_labview_string(text_el.text).strip()
-    return caption or None
+        return _ConstantLabel(None, False)
+    text = clean_labview_string(text_el.text).strip()
+    return _ConstantLabel(text or None, visible and bool(text))
 
 
-def _extract_ring(dco: ET.Element) -> tuple[list[str], list[int]]:
-    """A ring constant's item labels and values, from its own ``stdRing`` ddo
-    (unwrapping a ``typeDef`` ddo first, the same way the front panel does).
+def _extract_label(dco: ET.Element) -> _ConstantLabel:
+    """The constant's own label: LabVIEW keeps it in the constant's own ``ddo`` as a
+    ``partsList`` part ``class="label"`` (NOT a ``<label>`` tag), other than the
+    unit label (part ``UNIT_LABEL_PART_ID``).
+
+    When you "Create Constant" from a terminal, LabVIEW labels the constant with the
+    terminal's name + default (``offset (0)``, ``length (rest)``, ``Substring``, ...)
+    and hides it; a caption the developer made visible (e.g. ``largeNamesDict``) is
+    shown.
+    """
+    for part in _constant_label_parts(dco):
+        if part.findtext("partID") != UNIT_LABEL_PART_ID:
+            return _label_part(part)
+    return _ConstantLabel(None, False)
+
+
+def _extract_unit_label(dco: ET.Element) -> _ConstantLabel:
+    """The unit a number with units is shown with (``mm``): its text and whether it
+    is shown, from the label part ``UNIT_LABEL_PART_ID`` alone."""
+    for part in _constant_label_parts(dco):
+        if part.findtext("partID") == UNIT_LABEL_PART_ID:
+            return _label_part(part)
+    return _ConstantLabel(None, False)
+
+
+def _extract_ring(
+    dco: ET.Element, default_space: DefaultDataSpace | None = None
+) -> tuple[list[str], list[int], list[int]]:
+    """A ring constant's item labels, values and disabled item numbers, from its
+    own ``stdRing`` ddo (unwrapping a ``typeDef`` ddo first, the same way the
+    front panel does).
 
     A ring's items are not part of its type -- the VI's type map records only
     its integer representation -- so this ddo is the one place they are kept.
     Values are ``[]`` when the ring is numbered by ordinal (see
-    ``fp_heap_type.ring_sparse_values``); both lists are empty for any other
+    ``fp_heap_type.ring_item_values``); all three lists are empty for any other
     constant."""
     ddo = dco.find("ddo")
     if ddo is not None and ddo.get("class") == "typeDef":
         ddo = _wrapped_control(ddo)
     if ddo is None or ddo.get("class") != "stdRing":
-        return [], []
-    return _multilabel_items(ddo), ring_sparse_values(ddo)
+        return [], [], []
+    return (
+        _multilabel_items(ddo),
+        ring_item_values(ddo, default_space),
+        ring_disabled_items(ddo),
+    )
 
 
 _COLLAPSED_FLAG = 0x10000000  # DDO objFlags bit: "View As Icon" (collapsed)
+
+
+def _extract_default_matches_typedef(dco: ET.Element) -> bool | None:
+    """Whether the constant's own ``typeDef`` ddo (for an array, its element's)
+    carries the flag that its default value matches the type definition's."""
+    ddo = dco.find("ddo")
+    if ddo is not None and ddo.get("class") == "indArr":
+        ddo = ddo.find("ddo")
+    if ddo is None or ddo.get("class") != "typeDef":
+        return None
+    return typedef_default_matches(ddo)
 
 
 def _extract_collapsed(dco: ET.Element) -> bool:
@@ -185,8 +231,10 @@ def extract_constants(
                 else None,
             )
             value_hex, value_gap = stored.value_hex, stored.gap
-        label = _extract_caption(dco)
-        ring_labels, ring_values = _extract_ring(dco)
+        stored_class = class_default(default_space, dco.findtext("tdOffset"))
+        label = _extract_label(dco)
+        unit_label = _extract_unit_label(dco)
+        ring_labels, ring_values, ring_disabled = _extract_ring(dco, default_space)
 
         constants.append(
             ParsedConstant(
@@ -198,11 +246,20 @@ def extract_constants(
                 ),
                 value=value_hex,
                 value_gap=value_gap,
-                label=label,
+                label=label.text if label.visible else None,
+                label_text=label.text,
+                label_visible=label.visible,
                 display_format=_extract_display_format(dco),
+                unit_label=unit_label.text,
+                unit_label_visible=unit_label.visible,
                 collapsed=_extract_collapsed(dco),
                 ring_labels=ring_labels,
                 ring_values=ring_values,
+                ring_disabled=ring_disabled,
+                default_matches_typedef=_extract_default_matches_typedef(dco),
+                refnum_tags=read_refnum_tag_node(dco.find("ddo")),
+                value_class=stored_class.value_class if stored_class else None,
+                value_class_version=stored_class.version if stored_class else None,
             )
         )
 

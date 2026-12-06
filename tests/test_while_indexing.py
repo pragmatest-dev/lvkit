@@ -74,16 +74,19 @@ def test_the_views_show_the_auto_indexing_input_tunnels(
     project: Project,  # noqa: F811
 ) -> None:
     """describe names the indexing tunnels. lvnet shows the whole array on the
-    input side: its input-side marker is open in the lvnet design
-    (``netlist-language.md`` section 17, item 3)."""
+    input side: the input-side indexing marker is ``mode=indexing``
+    (``netlist-language.md`` §8.1)."""
     views = project.views(_while_indexing(project))
     assert (
         "While Loop\n  Tunnels:\n    in  indexing tunnel (values)\n"
         "    in  indexing tunnel (stops)\n    out last value tunnel (last)"
     ) in views.describe
     assert (
-        "      loop_109::condition = stops\n"
-        "      tunnel loop_109::out0 : last-value = values\n"
+        "      tunnel in0 : Array{I32} with (mode=indexing) = front-panel::'values'\n"
+        "      tunnel in1 : Array{Boolean} with (mode=indexing) = front-panel::'stops'\n"  # noqa: E501
+        "      tunnel out0 : I32\n"
+        "      while-loop#109::condition = while-loop#109::in1\n"
+        "      while-loop#109::out0 = while-loop#109::in0\n"
     ) in views.lvnet
     assert json_body(views)
 

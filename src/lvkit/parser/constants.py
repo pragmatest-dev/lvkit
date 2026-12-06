@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import os
+from pathlib import Path
 
 from ..models import MAP_ACCESS_NODE_TYPE
 
@@ -199,6 +199,8 @@ TUNNEL_CLASS_LEFT_SR = "lSR"  # Left shift register (input)
 TUNNEL_CLASS_RIGHT_SR = "rSR"  # Right shift register (output)
 TUNNEL_CLASS_LOOP_TUNNEL = "lpTun"  # Loop tunnel (simple pass-through)
 TUNNEL_CLASS_LMAX = "lMax"  # For-loop N (iteration-count) INPUT terminal (loopLimitDCO)
+# A parallel For Loop's parallel-instances terminal P (termList [inner, outer])
+TUNNEL_CLASS_PARALLEL = "parForWorkers"
 TUNNEL_CLASS_SEQ_TUN = "seqTun"  # Sequence tunnel (pass-through between frames)
 TUNNEL_CLASS_FLAT_SEQ_TUN = "flatSeqTun"  # Flat seq tunnel (with mate)
 # IPES cluster/array/DVR tunnel
@@ -224,6 +226,7 @@ TUNNEL_DCO_CLASSES = (
     TUNNEL_CLASS_RIGHT_SR,
     TUNNEL_CLASS_LOOP_TUNNEL,
     TUNNEL_CLASS_LMAX,
+    TUNNEL_CLASS_PARALLEL,
     TUNNEL_CLASS_SEQ_TUN,
     TUNNEL_CLASS_FLAT_SEQ_TUN,
     TUNNEL_CLASS_DECOMPOSE_RECOMPOSE,
@@ -316,15 +319,21 @@ def derive_fp_xml_path(bd_xml_path: str) -> str:
     return bd_xml_path.replace(BD_XML_SUFFIX, FP_XML_SUFFIX)
 
 
-def derive_main_xml_path(bd_xml_path: str) -> str:
-    """Derive main XML path from block diagram XML path."""
-    return bd_xml_path.replace(BD_XML_SUFFIX, MAIN_XML_SUFFIX)
+def heap_xml_stem(heap_xml: Path) -> str | None:
+    """The file stem of a VI's block-diagram or front-panel XML (``vi`` for
+    ``vi_BDHb.xml``), or None for any other file."""
+    for suffix in (BD_XML_SUFFIX, FP_XML_SUFFIX):
+        if heap_xml.name.endswith(suffix):
+            return heap_xml.name[: -len(suffix)]
+    return None
 
 
-def derive_vi_name(bd_xml_path: str) -> str:
-    """Derive VI name from block diagram XML filename."""
-    basename = os.path.basename(bd_xml_path)
-    return basename.replace(BD_XML_SUFFIX, "")
+def main_xml_of(heap_xml: Path) -> Path | None:
+    """The main XML of the VI whose block-diagram or front-panel XML is
+    ``heap_xml`` (it holds the VI's ``vers`` language), or None for any other
+    file."""
+    stem = heap_xml_stem(heap_xml)
+    return None if stem is None else heap_xml.with_name(stem + MAIN_XML_SUFFIX)
 
 
 # The ``Format`` attribute of a ``TypeDesc`` the extraction could not export in

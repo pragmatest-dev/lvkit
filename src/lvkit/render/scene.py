@@ -1412,14 +1412,18 @@ def _containment_of(
     """Structures this endpoint lives inside, innermost→outermost — the general
     containment rule for a WIRE endpoint: its node's ancestor structures PLUS,
     when the endpoint sits ON a structure's own border (a loop's ``i``/``cond``,
-    a tunnel/shift-register/selector), that structure itself as the innermost.
+    a shift-register, a selector, a tunnel's inner face), that structure itself
+    as the innermost.
 
-    This is a superset of ``_endpoint_containers`` (which recognizes only INNER
-    tunnel faces, because it also drives obstacle EXEMPTION where the inner/outer
-    face matters). For CONTAINMENT the intersection with the OTHER endpoint does
-    the filtering: an external wire's outside endpoint has no structure here, so
-    the intersection is empty → root."""
+    A tunnel's OUTER face lives in the diagram AROUND its structure, so it gets
+    only that structure's ancestors, exactly what ``_endpoint_containers``
+    returns. Otherwise a wire from a VI's own terminal to an outer face would
+    file the terminal under the structure: a structure draws only the nets of
+    its shown frame, and such a net has no frame, so it would never be drawn."""
     containers = _endpoint_containers(end, graph, by_id, vi_name, fp_containment)
+    term = graph.get_terminal(end.terminal_id)
+    if isinstance(term, TunnelTerminal) and term.boundary == "outer":
+        return containers
     node = by_id.get(end.node_id)
     if isinstance(node, StructureNode):
         own = _strip_prefix(node.id, vi_name)

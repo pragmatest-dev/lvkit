@@ -12,7 +12,8 @@ from typing import Any
 import pytest
 
 from lvkit.codegen.gaps import Gap
-from lvkit.graph.lvnet_parse import ParsedLvnet, netlist_signature, parse_lvnet
+from lvkit.graph.lvnet_front_panel_line import pane_fields
+from lvkit.graph.lvnet_parse import ParsedLvnet, parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.models import GraphNode, VIContext
 from lvkit.graph.netlist import render_lvnet
@@ -27,6 +28,7 @@ from tests.error_diagrams import (
 )
 from tests.error_diagrams import Project as XmlProject
 from tests.error_diagrams import project as xml_project  # noqa: F401
+from tests.lvnet_lossless import assert_lossless
 from tests.panel_diagrams import value_property
 from tests.test_control_references import REFNUM, property_node
 from tests.test_front_panel_reference import ERROR
@@ -111,22 +113,32 @@ def test_json_and_lvnet_carry_the_action_and_the_round_trip_keeps_it(
         ("n", 0),
         ("out", 0),
     ]
-    rows = {
-        line.split(" : ")[0].split()[1]: line.split(" : ", 1)[1]
-        for line in views.lvnet.split("  block-diagram :")[0].splitlines()
-        if line.strip().startswith(("in ", "out ")) and " : " in line
-    }
-    assert rows == {
-        "plain": "TF  required @0",
-        "stop": "TF  required mech-latch-when-released @1",
-        "go": "TF  required starts-hidden mech-switch-when-released @2",
-        "n": "I32 required @3",
-        "out": "I32 recommended @4",
-    }
-    assert "mech-" not in views.terse
+    rows = [
+        line.strip()
+        for line in views.lvnet.split("  block-diagram:")[0].splitlines()
+        if line.strip().startswith(("in ", "out "))
+    ]
+    assert rows == [
+        "in 'plain'#100@0 : Boolean required "
+        "with (class=Boolean, terminal=#101)",  # noqa: E501
+        "in 'stop'#103@1 : Boolean required "
+        "with (class=Boolean, mechanical-action=latch-when-released, "
+        "terminal=#104)",
+        "in 'go'#106@2 : Boolean required "
+        "with (class=Boolean, visible=False, mechanical-action=switch-when-released, "
+        "terminal=#107)",
+        "in 'n'#109@3 : I32 required "
+        "with (class=Digital, terminal=#110)",  # noqa: E501
+        "out 'out'#112@4 : I32 "
+        "with (class=Digital, terminal=#113)",  # noqa: E501
+    ]
+    assert "mechanical-action=latch-when-released" in views.terse
     parsed = parse_lvnet(views.lvnet)
     assert isinstance(parsed, ParsedLvnet)
-    assert {t.name: t.mechanical_action for t in parsed.boundary} == {
+    assert {
+        t.name: pane_fields(t.settings, None, None).mechanical_action
+        for t in parsed.boundary
+    } == {
         "plain": 0,
         "stop": 4,
         "go": 1,
@@ -135,7 +147,7 @@ def test_json_and_lvnet_carry_the_action_and_the_round_trip_keeps_it(
     }
     rebuilt = reconstruct_module(parsed)
     assert render_lvnet(rebuilt, display_name=NAME, verbose=True) == views.lvnet
-    assert netlist_signature(rebuilt) == netlist_signature(parsed)
+    assert_lossless(views.module, rebuilt, NAME)
 
 
 def test_a_read_of_the_vis_own_boolean_gives_its_action(

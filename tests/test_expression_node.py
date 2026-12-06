@@ -8,22 +8,24 @@ from __future__ import annotations
 
 import math
 import struct
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.describe import describe_vi
-from lvkit.graph.lvnet_parse import netlist_signature, parse_lvnet
+from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.models import FormulaNode
 from lvkit.graph.netlist import build_netlist_from_graph, netlist_to_dict
 from lvkit.graph.render_lvnet import render_lvnet
 from lvkit.models import ClusterField, LVType, LVTypeKind, Terminal
-from lvkit.parser.expression_text import read_text_record
 from lvkit.parser.node_types import ExpressionNode
+from lvkit.parser.text_records import read_text_record
 from lvkit.parser.vi import parse_vi
 from lvkit.render import render_vi
+from tests.lvnet_lossless import assert_lossless
 from tests.native_vi import (
     Generated,
     array,
@@ -32,6 +34,8 @@ from tests.native_vi import (
     result_values,
     scalar,
 )
+
+pytestmark = pytest.mark.usefixtures("pinned_text_encoding")
 
 _TERMS = (
     '<termList elements="2">'
@@ -112,7 +116,6 @@ def test_parser_reads_the_formula_text(tmp_path: Path) -> None:
     (node,) = nodes
     assert isinstance(node, ExpressionNode)
     assert node.script == "2*x+3"
-    assert node.text_record is None
 
 
 def test_formula_text_is_trimmed(tmp_path: Path) -> None:
@@ -127,7 +130,6 @@ def test_text_record_formula_is_read_from_the_sidecar(tmp_path: Path) -> None:
     bd_xml = _write(tmp_path, _bd_xml("exprNode", "<textRec>28</textRec>"))
     (node,) = parse_vi(bd_xml=bd_xml).block_diagram.nodes
     assert isinstance(node, ExpressionNode)
-    assert node.text_record == 0x28
     assert node.script == "(x/pi)*180.0"
 
 
@@ -161,9 +163,9 @@ def test_every_view_shows_the_formula(tmp_path: Path) -> None:
         "## Operations\nExpression Node `2*x+3`"
     )
     assert render_lvnet(build_netlist_from_graph(graph, vi_name)).endswith(
-        '    expression-node Expression_Node_10 : "2*x+3"\n'
-        "      in   0 : ? default\n"
-        "      out  1 : ?"
+        '    expression-node#10 with (text="2*x+3"):\n'
+        "      in @0 : ? unwired ; default ?\n"
+        "      out @1 : ?"
     )
     svg = render_vi(graph, vi_name, interactive=False)
     assert svg is not None
@@ -203,14 +205,16 @@ def _netlist(tmp_path: Path, xml: str):
 
 def _body_lines(text: str) -> str:
     """The node's declaration and terminal block (after the ``vi`` line,
-    ``block-diagram :`` header included)."""
+    ``block-diagram:`` header included)."""
     return "\n".join(text.splitlines()[1:])
 
 
 def _assert_round_trips(module, text: str, verbose: bool) -> None:
-    parsed = parse_lvnet(text)
-    assert netlist_signature(parsed) == netlist_signature(module)
-    assert render_lvnet(reconstruct_module(parsed), verbose=verbose) == text
+    rebuilt = reconstruct_module(parse_lvnet(text))
+    # Terse text does not carry the verbose-only text encoding.
+    expected = module if verbose else replace(module, text_encoding=None)
+    assert_lossless(expected, rebuilt, "expression node")
+    assert render_lvnet(rebuilt, verbose=verbose) == text
 
 
 @pytest.mark.parametrize("verbose", [False, True])
@@ -220,10 +224,10 @@ def test_formula_node_script_is_one_quoted_literal(
     module = _netlist(tmp_path, _bd_xml("fBox", f'<text>"{_FORMULA_SCRIPT}"</text>'))
     text = render_lvnet(module, verbose=verbose)
     assert _body_lines(text) == (
-        "  block-diagram :\n"
-        '    formula-node Formula_Node_10 : "a = \\"q\\";\\nb = x\\t;"\n'
-        "      in   0 : ? default\n"
-        "      out  1 : ?"
+        "  block-diagram:\n"
+        '    formula-node#10 with (text="a = \\"q\\";\\nb = x\\t;"):\n'
+        "      in @0 : ? unwired ; default ?\n"
+        "      out @1 : ?"
     )
     _assert_round_trips(module, text, verbose)
 
@@ -235,10 +239,10 @@ def test_expression_node_formula_is_one_quoted_literal(
     module = _netlist(tmp_path, _bd_xml("exprNode", _inline_text("2*x+3")))
     text = render_lvnet(module, verbose=verbose)
     assert _body_lines(text) == (
-        "  block-diagram :\n"
-        '    expression-node Expression_Node_10 : "2*x+3"\n'
-        "      in   0 : ? default\n"
-        "      out  1 : ?"
+        "  block-diagram:\n"
+        '    expression-node#10 with (text="2*x+3"):\n'
+        "      in @0 : ? unwired ; default ?\n"
+        "      out @1 : ?"
     )
     _assert_round_trips(module, text, verbose)
 
@@ -250,10 +254,10 @@ def test_expression_node_without_text_has_no_component(
     module = _netlist(tmp_path, _bd_xml("exprNode", "<textRec>28</textRec>"))
     text = render_lvnet(module, verbose=verbose)
     assert _body_lines(text) == (
-        "  block-diagram :\n"
-        "    expression-node Expression_Node_10\n"
-        "      in   0 : ? default\n"
-        "      out  1 : ?"
+        "  block-diagram:\n"
+        "    expression-node#10:\n"
+        "      in @0 : ? unwired ; default ?\n"
+        "      out @1 : ?"
     )
     _assert_round_trips(module, text, verbose)
 

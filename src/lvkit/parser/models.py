@@ -6,28 +6,30 @@ import os
 from dataclasses import dataclass, field
 from enum import IntEnum, StrEnum
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from ..dotnet_types import DotNetAssembly, DotNetType
+from ..key_binding import KeyBinding
 from ..library_folders import is_symbolic_root
 from ..models import (
     ClusterField,
     DisableStructureKind,
     EventFrame,
     EventRegRow,
+    FixedPointFormat,
     LVType,
     PaneSlot,
-    ServerClass,
     Tunnel,
     UnwritableValue,
 )
+from ..refnum_tag import RefnumTag, RefnumTagNode
 from .layout import ClusterGeom
 from .link_table import (
     DotNetAssemblyRecordFailure,
     SharedVariableLink,
     SharedVariableRecordFailure,
 )
-from .utils import HIDDEN_FLAG
+from .utils import FP_HIDDEN
 
 if TYPE_CHECKING:
     from .layout import Layout
@@ -35,6 +37,40 @@ if TYPE_CHECKING:
 # Panels saved before this LabVIEW major version store a container's children in
 # the space of the pane that holds the container.
 CONTAINER_SPACE_FROM_MAJOR = 9
+
+
+def children_in_container_space(lv_version: str | None) -> bool:
+    """Whether a container's children (a grouper's, a tab control's page's) are
+    stored relative to the container: from LabVIEW 9.0, and when the file records
+    no version; before it they are in the space of the pane that holds the
+    container."""
+    if lv_version is None:
+        return True
+    major = lv_version.split(".")[0]
+    return not major.isdigit() or int(major) >= CONTAINER_SPACE_FROM_MAJOR
+
+
+_Coord = TypeVar("_Coord", int, float)
+
+
+def children_origin(
+    container_local: bool,
+    container_origin: tuple[_Coord, _Coord],
+    outer: tuple[_Coord, _Coord],
+) -> tuple[_Coord, _Coord]:
+    """The ``(x, y)`` to add to the stored position of a container's children:
+    the container's own origin when they are stored relative to it
+    (``container_local``, see :func:`children_in_container_space`), else the
+    ``outer`` shift its own position carries."""
+    return container_origin if container_local else outer
+
+
+def moved_bounds(
+    bounds: tuple[_Coord, _Coord, _Coord, _Coord], shift: tuple[_Coord, _Coord]
+) -> tuple[_Coord, _Coord, _Coord, _Coord]:
+    """``bounds`` ``(top, left, bottom, right)`` moved by ``shift`` ``(x, y)``."""
+    x, y = shift
+    return (bounds[0] + y, bounds[1] + x, bounds[2] + y, bounds[3] + x)
 
 
 @dataclass
@@ -51,11 +87,11 @@ class ParsedType:
 
     kind: str  # "primitive", "cluster", "array", "typedef_ref"
     type_name: str  # "Path", "Cluster", "NumInt32"
-    typedef_path: str | None = None
     typedef_name: str | None = None  # Qualified: "sysdir.llb:Type.ctl"
     typedef_file: str | None = None  # The typedef's own file: "Type.ctl"
     ref_type: str | None = None  # "UDClassInst", "Queue", etc.
-    server_class: ServerClass | None = None  # a generic reference's VI Server class
+    server_class: str | None = None  # a generic reference's VI Server class name
+    class_id: int | None = None  # its stored class number when no class names it
     classname: str | None = None  # "Lib.lvlib:TestCase.lvclass"
     class_file: str | None = None  # The class's own file: "TestCase.lvclass"
     fields: list[ClusterField] | None = None  # Recursive cluster fields
@@ -63,12 +99,22 @@ class ParsedType:
     element_type: ParsedType | None = None  # Array element type (recursive)
     value_type: ParsedType | None = None  # Map value type (recursive)
     dimensions: int | None = None  # Array dimension count
+    # Array size per dimension (None: variable)
+    dimension_sizes: tuple[int | None, ...] | None = None
+    fixed_point: FixedPointFormat | None = None  # FixedPoint: its format
+    # A number with units: its (base unit id, power) pairs
+    unit: tuple[tuple[int, int], ...] | None = None
     measure_flavor: str | None = None  # MeasureData flavor (waveform/digital data)
     user_event_name: str | None = None  # User Event refnum: its data type label
+    ref_ident: str | None = None  # A reference's stored class: "Task", "Instr"
+    ref_type_name: str | None = None  # The library that owns it: "NIDAQ"
+    tag_code: int | None = None  # An I/O name type: its stored tagType
+    tag_ident: str | None = None  # A user-defined I/O name type's own Ident
     event_rows: tuple[EventRegRow, ...] | None = None  # Event Registration rows
     dotnet_type: DotNetType | None = None  # .NET node terminal: its .NET type
     unreadable: str | None = None  # Why the type's descriptor could not be read
     pane: tuple[PaneSlot, ...] | None = None  # A Function type: its connector pane
+    pane_pattern: int | None = None  # A Function type: its pane pattern id
     descriptor_label: str | None = None  # The label its type descriptor records
     type_id: int | None = None  # The type's position in its VI's type table
 
@@ -84,7 +130,13 @@ class ParsedNode:
     node_type: str  # XML class: "iUse", "prim", "cpdArith", "aBuild", etc.
     name: str | None = None
     label: str | None = None  # LabVIEW label (partID 16), see extract_label
+    # Whether that label is shown (``extract_label_shown``); True when there is no
+    # label, which has nothing to hide.
+    label_visible: bool = True
     caption: str | None = None  # LabVIEW caption (partID 82), see extract_caption
+    # The pair object an In Place Element border node is stored with (the
+    # ``<poser uid>`` of its two halves); None for any other node.
+    poser_uid: str | None = None
 
 
 @dataclass
@@ -96,7 +148,12 @@ class ParsedConstant:
     # The value as hex; None when the block diagram holds none (the VI keeps it in
     # its default data, which is not decoded).
     value: str | None
+    # The label LabVIEW shows with the constant: its text when it is shown, else None.
     label: str | None = None
+    # The label's text whether or not it is shown, and whether it is shown (the
+    # constant has no label part: no text, not shown).
+    label_text: str | None = None
+    label_visible: bool = False
     caption: str | None = None  # LabVIEW caption (partID 82), see extract_caption
     # Why ``value`` is None although the VI's default data was looked in: the part
     # of it that is not read (a tag, a type). None when it was not looked in.
@@ -108,6 +165,10 @@ class ParsedConstant:
     # default decimal display). Interpreted at render time — the parser
     # does not decide what it means.
     display_format: str | None = None
+    # The unit label of a number with units (``mm``): its text whether or not it is
+    # shown, and whether it is shown (no unit label part: no text, not shown).
+    unit_label: str | None = None
+    unit_label_visible: bool = False
     # True when a cluster/array constant is drawn COLLAPSED ("View As Icon") —
     # its DDO ``objFlags`` bit 0x10000000. A collapsed constant shows a compact
     # icon, NOT its members/elements (LabVIEW cannot shrink a value's natural
@@ -120,6 +181,20 @@ class ParsedConstant:
     # for every other constant.
     ring_labels: list[str] = field(default_factory=list)
     ring_values: list[int] = field(default_factory=list)
+    # The ring's disabled item numbers (``ringDisabledIndicies``); empty for none.
+    ring_disabled: list[int] = field(default_factory=list)
+    # The flag on the constant's ``typeDef`` ddo (for an array, its element's)
+    # that its default value matches the type definition's: True, False, or None
+    # when the file stores none (also for any other constant).
+    default_matches_typedef: bool | None = None
+    # The tag parts of a reference constant, an array of them or a cluster with
+    # reference fields (``stdTag``); None when it holds none.
+    refnum_tags: RefnumTagNode | None = None
+    # A class constant's class (``Lib.lvlib:Class.lvclass``, from its default
+    # data's ``LibName``) and the ``LibVersion`` text stored beside it; None for
+    # any other constant.
+    value_class: str | None = None
+    value_class_version: str | None = None
 
 
 @dataclass
@@ -129,6 +204,9 @@ class ParsedWire:
     uid: str
     from_term: str
     to_term: str
+    # The text typed into the wire's Description box ("" for none). A signal with
+    # several destinations is several wires, each carrying the signal's text.
+    description: str = ""
 
 
 @dataclass
@@ -162,6 +240,9 @@ class ParsedTerminalInfo:
     # Why the .NET type a .NET node's terminal passes could not be read, when the
     # VI records a name that does not decode.
     dotnet_type_unreadable: str | None = None
+    # The terminal is hidden (Visible Items): bit 0x800000 of its ``<term>``
+    # ``objFlags`` (``parser/flags.py``).
+    hidden: bool = False
 
 
 class ParsedWiringRule(IntEnum):
@@ -201,6 +282,7 @@ class ParsedLoopStructure:
     inner_diagram_uid: str | None = None
     inner_node_uids: list[str] = field(default_factory=list)
     stop_condition_terminal_uid: str | None = None  # While loop stop (lTst)
+    iteration_terminal_uid: str | None = None  # The iteration terminal i (lCnt)
     # While loop conditional-terminal polarity. True = Continue-if-True
     # (loop keeps running while the condition is True; stops when False).
     # False (default) = Stop-if-True (loop stops when the condition is
@@ -346,6 +428,10 @@ class ParsedDisableStructure:
     # dropped); None only when the value was present but unparseable/out of
     # range. Drives the frame LABELS.
     active_frame: int | None = None
+    # Index into ``frames`` of the default subdiagram (heap ``defaultDiag``, hex;
+    # absent means 0, ``FF`` means none, which reads None). In a Conditional
+    # Disable it is the frame with no condition.
+    default_frame: int | None = None
     # Frame LabVIEW last displayed (heap ``dIdx``, range-checked) -- the saved
     # visible frame, which for a Conditional Disable can differ from the
     # enabled one. None for an out-of-range legacy ``dIdx``. See issue #30.
@@ -655,7 +741,7 @@ class ParsedFPPart:
 
     @property
     def hidden(self) -> bool:
-        return bool(self.flags & HIDDEN_FLAG)
+        return bool(self.flags & FP_HIDDEN)
 
 
 @dataclass(frozen=True)
@@ -721,6 +807,10 @@ class ParsedFPControl:
     # class instance: a class's private data is decoded once the class is loaded,
     # which happens after this parse (see ``graph.core._enrich_type``).
     default_raw: bytes | None = None
+    # Whether the bytes ``default_value`` is read from equal the default of
+    # ``lv_type`` (the bytes it saves when no ``DefaultData`` is written): decided
+    # here once, by bytes, for every view. False when the default is not read.
+    default_is_type_default: bool = False
     # A developer-set CAPTION (partID 82, see extract_caption) -- a display-
     # only alias, distinct from `name` (the LABEL, partID 16). Most controls
     # have none: a caption is something a developer sets deliberately, for a
@@ -737,10 +827,17 @@ class ParsedFPControl:
     # label is hidden. Defaults suit a hand-built control (label shown).
     label_visible: bool = True
     caption_visible: bool = False
+    # The unit a number with units is shown with (``mm``; part 65, see
+    # ``utils.extract_unit_label``) and whether it is shown.
+    unit_label: str | None = None
+    unit_label_visible: bool = False
     enum_values: list[str] = field(default_factory=list)
     # A Combo Box saved with this many drop-down strings whose form is not decoded
     # (0: none, or not a Combo Box); ``enum_values`` is then empty.
     undecoded_strings: int = 0
+    # The text typed into the control's Description box ("" for none): the first
+    # string of the ddo's ``description`` (``parser/fp_starting_properties.py``).
+    description: str = ""
     # The starting value of each settable property the control's ddo records and the
     # conversion decodes, by member name (``parser/fp_starting_properties.py``).
     starting_properties: dict[str, Any] = field(default_factory=dict)
@@ -749,7 +846,24 @@ class ParsedFPControl:
     # its ring ELEMENT's. Empty for a ring numbered 0, 1, 2, ... and for every
     # non-ring control.
     ring_values: list[int] = field(default_factory=list)
+    # The ring's disabled item numbers (``ringDisabledIndicies``, 0-based
+    # positions in ``enum_values``); empty for none and for every non-ring
+    # control.
+    ring_disabled: list[int] = field(default_factory=list)
+    # The ``typeDef`` ddo's ``kSLHDefaultValueMatchesCtlVI``: whether the
+    # instance default value matches the type definition's: True, False, or None
+    # when the file stores none (also for any other control).
+    default_matches_typedef: bool | None = None
+    # The tag part of a reference control (``stdTag``; for an array, of its
+    # element); None for any other control.
+    refnum_tag: RefnumTag | None = None
+    # The keys bound to this control, in file order (the panel's
+    # ``keyMappingList``); empty for none.
+    key_bindings: tuple[KeyBinding, ...] = ()
     ddo_uid: str | None = None  # UID of the inner ddo element (for ctlRefConst lookup)
+    # The uids of the controls a ``typeDef`` ddo wraps, outermost first: an event
+    # names a typedef control by the wrapped control's uid. Empty for any other.
+    wrapped_ddo_uids: tuple[str, ...] = ()
     children: list[ParsedFPControl] = field(default_factory=list)  # For clusters
     # Constituent parts with control-local geometry (array index display /
     # element cell / frame). Empty for simple scalar controls.
@@ -817,9 +931,6 @@ class ParsedFPControl:
     # the VI was saved. Empty / None for every other control.
     tab_pages: list[ParsedFPTabPage] = field(default_factory=list)
     tab_selected: int | None = None
-    # Hidden on the panel (bit 0x8 of the control's own ddo ``objFlags``): the
-    # control exists (terminal, local variables) but the panel does not show it.
-    hidden: bool = False
     # For a cluster: the objects of its own pane in stored order (first = topmost),
     # each a field control (the same object as in ``children``), a free decoration or
     # a free label, with bounds in the cluster's own space; empty for any other
@@ -866,7 +977,7 @@ class ParsedFPLabel:
     text: str
     fg_color: str | None
     bg_color: str | None
-    hidden: bool
+    starts_hidden: bool
     font_runs: list[ParsedFPFontRun]
     # The font of the first run (a label with several runs is drawn in it); None
     # for a label with no run.
@@ -885,7 +996,7 @@ class ParsedFPDecoration:
     fg_color: str | None
     bg_color: str | None
     # The decoration's own ``objFlags`` hidden bit: its Visible property starts False.
-    hidden: bool = False
+    starts_hidden: bool = False
 
 
 @dataclass
@@ -897,6 +1008,8 @@ class ParsedFPGrouper:
     uid: str
     bounds: tuple[int, int, int, int]
     objects: list[ParsedFPObject]
+    # The grouper's own ``objFlags`` hidden bit: everything in it starts hidden.
+    starts_hidden: bool = False
 
 
 @dataclass(frozen=True)
@@ -910,6 +1023,8 @@ class ParsedFPSubPanel:
     bounds: tuple[int, int, int, int]
     label: ParsedFPLabel | None
     parts: list[ParsedFPPart]
+    # The Subpanel's own ``objFlags`` hidden bit: its Visible property starts False.
+    starts_hidden: bool = False
 
 
 ParsedFPObject = (
@@ -936,10 +1051,14 @@ class ParsedFPPane:
     """A pane of the front panel: the whole panel, or one leaf of a splitter.
 
     ``bounds`` is ``(top, left, bottom, right)`` in the parent splitter's
-    space; its size is the size of the saved window. ``origin`` is the pane's
-    scroll offset ``(x, y)``: the saved window shows the stored positions
-    shifted by it; ``(0, 0)`` when the file stores none. ``doc_bounds`` is the
-    scroll extent in stored space (``docBounds``), None when absent
+    space; its size is the size of the saved window. ``window_offset`` is the
+    pane's top-left ``(x, y)`` in the window's frame: the root's top-left, plus
+    for a leaf of a splitter its offset down the splitter tree. Every object of
+    the pane is in the pane's content frame (a free label, decoration, grouper
+    or Subpanel is read with ``window_offset`` added to its stored position).
+    ``origin`` is the pane's scroll offset ``(x, y)``: the saved window shows the
+    content shifted by it; ``(0, 0)`` when the file stores none. ``doc_bounds`` is the
+    scroll extent in the pane's content frame (``docBounds``), None when absent
     (``docs/_internal/design/labview-binary-format.md`` "Front panel
     structure"). ``objects`` keep the stored order: the first object is the
     topmost."""
@@ -948,9 +1067,15 @@ class ParsedFPPane:
     origin: tuple[int, int]
     objects: list[ParsedFPObject]
     doc_bounds: tuple[int, int, int, int] | None = None
+    window_offset: tuple[int, int] = (0, 0)
     # The pane's own colour (``#RRGGBB``): the ``fgColor`` of its ``partID`` 28
     # background cosm; None when it records none or a system colour.
     background: str | None = None
+    # The pane's own front-panel object uid, and the text of its label (the
+    # ``label`` part with ``partID`` 16, the name a pane shows); None when it has
+    # none.
+    uid: str = ""
+    label: str | None = None
 
 
 @dataclass
@@ -1006,14 +1131,9 @@ class ParsedFrontPanel:
 
     @property
     def children_in_container_space(self) -> bool:
-        """Whether a container's children (a grouper's, a tab control's page's) are
-        stored relative to the container: from LabVIEW 9.0, and when the file
-        records no version; before it they are in the space of the pane that holds
-        the container."""
-        if self.lv_version is None:
-            return True
-        major = self.lv_version.split(".")[0]
-        return not major.isdigit() or int(major) >= CONTAINER_SPACE_FROM_MAJOR
+        """Whether a container's children are stored relative to it
+        (:func:`children_in_container_space`)."""
+        return children_in_container_space(self.lv_version)
 
     def tab_index(self, uid: str) -> int | None:
         """The position of the control ``uid`` in the panel's tabbing order (its

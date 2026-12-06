@@ -323,6 +323,42 @@
       ],
       "op": "ARRAY_SUBSET"
     },
+    "printf": {
+      "name": "Format String",
+      "doc_url": "https://docs-be.ni.com/api/bundle/labview-api-ref/page/functions/format-into-string.html",
+      "terminals": [
+        {"index": 0, "direction": "input"},
+        {"index": 1, "direction": "input", "default": ""},
+        {"index": 2, "direction": "output"},
+        {"index": 3, "direction": "input"},
+        {"index": 4, "direction": "output"},
+        {"index": 5, "direction": "input", "expandable": true}
+      ]
+    },
+    "scanf": {
+      "name": "Scan From String",
+      "doc_url": "https://docs-be.ni.com/api/bundle/labview-api-ref/page/functions/scan-from-string.html",
+      "terminals": [
+        {"index": 0, "direction": "input"},
+        {"index": 1, "direction": "input"},
+        {"index": 2, "direction": "output"},
+        {"index": 3, "direction": "input", "default": 0},
+        {"index": 4, "direction": "output"},
+        {"index": 5, "direction": "input"},
+        {"index": 6, "direction": "output"},
+        {"index": 7, "direction": "input", "default_of_type": true, "expandable": true},
+        {"index": 8, "direction": "output", "expandable": true}
+      ]
+    },
+    "mux": {
+      "name": "Bundle",
+      "doc_url": "https://docs-be.ni.com/api/bundle/labview-api-ref/page/functions/bundle.html",
+      "terminals": [
+        {"index": 0, "direction": "output"},
+        {"index": 1, "direction": "input", "default_of_type": true},
+        {"index": 2, "direction": "input", "expandable": true}
+      ]
+    },
     "cpdArith": {
       "name": "Compound Arithmetic",
       "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/compound-arithmetic.html",

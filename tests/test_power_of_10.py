@@ -34,7 +34,7 @@ def test_resolver_terminals() -> None:
 def test_describe_and_lvnet_name_the_function(tmp_path: Path) -> None:
     text, lvnet = describe_and_lvnet(tmp_path, 1212, [(0, True), (1, False)])
     assert text.endswith("## Operations\nPower Of 10 [prim 1212]")
-    assert "function Power_Of_10_10 : Power Of 10" in lvnet
+    assert "function 'Power Of 10'#10:" in lvnet
 
 
 def test_scalar_values() -> None:

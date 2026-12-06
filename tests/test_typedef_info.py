@@ -16,6 +16,7 @@ from lvkit.graph.core import InMemoryVIGraph
 from lvkit.graph.loading import LoadMode
 from lvkit.graph.netlist_json import typedef_to_dict
 from lvkit.graph.node_kinds import EdgeRel, NodeType
+from lvkit.graph.typedef_defaults import control_file_type
 from lvkit.models import ClusterField, EnumValue, LVType, LVTypeKind
 from lvkit.parser.models import ParsedFPControl, ParsedFrontPanel
 from lvkit.run_report import UnreadableVIError
@@ -36,6 +37,21 @@ def _graph_with_typedef(key: str = "/p/Foo.ctl") -> InMemoryVIGraph:
         key, node_type=NodeType.TYPEDEF, fields=None, root_type=_I32, front_panel=None
     )
     return g
+
+
+def _add_control_file(
+    g: InMemoryVIGraph, key: str, root_type: LVType, root: ParsedFPControl
+) -> None:
+    """A loaded control file as ``load_typedef`` stores it."""
+    typed, saved = control_file_type(root_type, root)
+    g._dep_graph.add_node(
+        key,
+        node_type=NodeType.TYPEDEF,
+        fields=typed.fields,
+        root_type=typed,
+        saved_default=saved,
+        front_panel=ParsedFrontPanel(controls=[root], panel_bounds=(0, 0, 100, 100)),
+    )
 
 
 # --- hermetic -----------------------------------------------------------------
@@ -90,10 +106,7 @@ def test_an_enum_default_is_shown_as_its_item_name() -> None:
         default_value="1",
     )
     g = InMemoryVIGraph()
-    g._dep_graph.add_node(
-        "/p/Mode.ctl", node_type=NodeType.TYPEDEF, fields=None, root_type=enum,
-        front_panel=ParsedFrontPanel(controls=[root], panel_bounds=(0, 0, 100, 100)),
-    )
+    _add_control_file(g, "/p/Mode.ctl", enum, root)
     assert g.get_typedef("/p/Mode.ctl").default == "Write"
 
 
@@ -110,10 +123,8 @@ def test_cluster_fields_take_their_defaults_by_label() -> None:
         children=children,
     )
     g = InMemoryVIGraph()
-    g._dep_graph.add_node(
-        "/p/Cfg.ctl", node_type=NodeType.TYPEDEF, fields=fields,
-        root_type=LVType(LVTypeKind.CLUSTER, fields=fields),
-        front_panel=ParsedFrontPanel(controls=[root], panel_bounds=(0, 0, 100, 100)),
+    _add_control_file(
+        g, "/p/Cfg.ctl", LVType(LVTypeKind.CLUSTER, fields=fields), root
     )
     info = g.get_typedef("/p/Cfg.ctl")
     assert [(f.name, f.default) for f in info.fields] == [("Gain", "5"), ("Name", None)]
@@ -196,12 +207,13 @@ def test_cluster_control_fields_carry_nested_fields_and_defaults():
 
 @pytest.mark.needs_samples
 @pytest.mark.skipif(not _ENUM_CTL.exists(), reason="DCAF sample absent")
-def test_enum_control_without_a_recorded_default_has_none():
+def test_enum_control_without_a_recorded_default_holds_its_first_item():
     g, key = load_ctl_by_path(_ENUM_CTL)
     info = g.get_typedef(key)
     assert info.root_type.kind == LVTypeKind.ENUM
     assert info.fields == ()
-    assert info.default is None  # this control's heap records no DefaultData
+    # this control's heap records no DefaultData: it holds its type's default
+    assert info.default == "Read from HW"
 
 
 @pytest.mark.needs_samples
@@ -234,10 +246,7 @@ def _typedef_with_panel(fields, root_type, controls, key="/p/Cfg.ctl"):
         uid="1", name="Cfg", control_type="stdClust", bounds=(0, 0, 40, 40),
         children=controls,
     )
-    g._dep_graph.add_node(
-        key, node_type=NodeType.TYPEDEF, fields=fields, root_type=root_type,
-        front_panel=ParsedFrontPanel(controls=[root], panel_bounds=(0, 0, 100, 100)),
-    )
+    _add_control_file(g, key, root_type, root)
     return g.get_typedef(key)
 
 
@@ -281,7 +290,8 @@ def test_an_array_of_clusters_exposes_its_element_fields() -> None:
 
 def test_a_ring_shows_the_items_its_panel_records() -> None:
     """A ring whose type-map type is a plain integer: the panel knows the items."""
-    fields = [ClusterField("Range", _I32)]
+    int32 = LVType(LVTypeKind.PRIMITIVE, underlying_type="NumInt32")
+    fields = [ClusterField("Range", int32)]
     ring = _num("Range", "1", enum_values=["1V", "5V", "10V"])
     ring.control_type = "stdRing"
     cluster = LVType(LVTypeKind.CLUSTER, fields=fields)

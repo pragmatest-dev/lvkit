@@ -294,6 +294,49 @@ def event_on_control_xml() -> str:
                 [first, second],
                 [EVENT_TIMEOUT, EVENT_VALUE_CHANGE],
                 sources=[0, 101],
+                kinds=[4, 3],
+            )
+        ],
+        [],
+        [],
+    )
+
+
+def event_without_events_xml() -> str:
+    """An Event Structure whose second frame handles no event."""
+    frames = [frame_diagram(4101, 4102, []), frame_diagram(4201, 4202, [])]
+    return root_diagram(
+        [event_structure(4000, [], frames, [EVENT_TIMEOUT], sources=[0], kinds=[4])],
+        [],
+        [],
+    )
+
+
+def event_sources_xml() -> str:
+    """An Event Structure with one frame for each way an event names its source:
+    the application (Timeout, lock off), a control of the front panel, This VI
+    with a type no table names and a bit the text does not decode, a registered
+    event, a front-panel object that is no control, and an event that stores no
+    source."""
+    frames = [frame_diagram(4101 + 100 * i, 4102 + 100 * i, []) for i in range(6)]
+    return root_diagram(
+        [
+            event_structure(
+                4000,
+                [],
+                frames,
+                [
+                    EVENT_TIMEOUT,
+                    EVENT_VALUE_CHANGE,
+                    -2147483616,
+                    1000,
+                    EVENT_VALUE_CHANGE,
+                    EVENT_VALUE_CHANGE,
+                ],
+                sources=[0, 101, 0, 0, 999, 0],
+                kinds=[4, 3, 5, 1, 3, None],
+                reg_flags=[0, 1, -2147483647, 1, 1, 1],
+                dyn_indexes=[0, 0, 0, 1, 0, 0],
             )
         ],
         [],
@@ -327,3 +370,36 @@ def flat_sequence_hand_over_xml(*, read_in_frame: bool = True) -> str:
     if read_in_frame:
         wires.append(wire(903, 1021, 823))
     return root_diagram([flat_sequence(1000, [f0, f1])], [_root()], wires)
+
+
+def loop_iteration_xml() -> str:
+    """A For Loop (400, count 5) whose body adds one (Increment 20) to its iteration
+    terminal (431) and drives output tunnel 420 with the sum; Increment_810 outside
+    reads the tunnel."""
+    border = [
+        tunnel("lMax", 410, 411, [412]),
+        tunnel("lpTun", 420, 421, [422], output=True),
+    ]
+    iteration = (
+        '<loopIndexDCO class="lCnt" uid="430"><objFlags>0</objFlags>'
+        '<termList elements="1"><SL__arrayElement uid="431"/></termList>'
+        "</loopIndexDCO>"
+    )
+    inner = diag(
+        450,
+        nodes=[
+            srn(460, [face(412, 411), face(422, 421), term(431, '<dco uid="430"/>')]),
+            '<SL__arrayElement uid="20" />',
+        ],
+        structures=[increment(20)],
+    )
+    return root_diagram(
+        [loop("forLoop", 400, border, inner, iteration), increment(READER)],
+        [_root(constant(701, I32, 5))],
+        [
+            wire(901, 701, 410),
+            wire(902, 431, 23),
+            wire(903, 21, 422),
+            wire(904, 420, READER + 3),
+        ],
+    )

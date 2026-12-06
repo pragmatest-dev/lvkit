@@ -19,7 +19,7 @@ class LvnetParseError(ValueError):
     """
 
 
-# The exact reverse of ``string_literal.STRING_ESCAPES`` (md §4/§10): every
+# The exact reverse of ``string_literal.STRING_ESCAPES`` (md §2.2/§10.3): every
 # two-char escape lvnet's string-literal renderer can emit, mapped back to
 # its real character. ``\xHH`` (any OTHER C0 control char) is handled
 # separately in ``unescape_lvnet_string`` since it's three chars wide, not
@@ -35,7 +35,7 @@ _LVNET_STRING_UNESCAPES: dict[str, str] = {
 
 def scan_quoted_literal(text: str, start: int) -> int:
     """Scan an lvnet double-quoted string literal beginning at
-    ``text[start] == '"'`` (render_lvnet's own §4/§10 escaping --
+    ``text[start] == '"'`` (render_lvnet's own §2.2/§10.3 escaping --
     ``render_lvnet.lvnet_literal_token``), honoring backslash escapes, and
     return the index ONE PAST its closing (real, unescaped) quote.
 
@@ -113,43 +113,3 @@ def unescape_lvnet_string(token: str) -> str:
         out.append(real)
         i += 2
     return "".join(out)
-
-
-def split_top_level_commas(text: str) -> list[str]:
-    """Split ``text`` on ``, `` at brace/bracket DEPTH ZERO and OUTSIDE any
-    quoted token -- separates an ``enum{...}``'s members or a ``Cluster{...}``'s
-    fields (§10) without breaking on a comma inside a NESTED structural type
-    (a cluster field whose own type is another ``Cluster{...}``/array), on a
-    comma inside a QUOTED member/field NAME (a real LabVIEW name like
-    ``"big-endian, network order"`` -- ``lvnet_name_token`` quotes+escapes
-    such names, honoring ``\\``-escapes), NOR on a comma with no space after it,
-    which a bare name may hold (a decimal comma: ``ring{0,625, 1,25}``)."""
-    parts: list[str] = []
-    depth = 0
-    in_quote = False
-    escaped = False
-    current: list[str] = []
-    for i, ch in enumerate(text):
-        current.append(ch)
-        if in_quote:
-            if escaped:
-                escaped = False
-            elif ch == "\\":
-                escaped = True
-            elif ch == '"':
-                in_quote = False
-            continue
-        if ch == '"':
-            in_quote = True
-        elif ch in "{[":
-            depth += 1
-        elif ch in "}]":
-            depth -= 1
-        elif ch == "," and depth == 0 and text[i + 1 : i + 2] == " ":
-            current.pop()  # drop the comma we just appended
-            parts.append("".join(current).strip())
-            current = []
-    tail = "".join(current).strip()
-    if tail:
-        parts.append(tail)
-    return parts

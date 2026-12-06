@@ -102,13 +102,14 @@ def test_typedef_wrapper_is_unwrapped():
     td = ET.fromstring(
         '<ddo class="typeDef" uid="1">'
         "  <typeDesc>TypeID(27)</typeDesc>"
-        '  <paneHierarchy class="pane"><zPlaneList>'
+        "  <partsList>"
         '    <SL__arrayElement class="stdRing" uid="5">'
+        "      <typeDesc>TypeID(27)</typeDesc>"
         '      <SL__arrayElement class="multiLabel" uid="6">'
         '        <buf>(2)"A""B"</buf>'
         "      </SL__arrayElement>"
         "    </SL__arrayElement>"
-        "  </zPlaneList></paneHierarchy>"
+        "  </partsList>"
         "</ddo>"
     )
     t = reconstruct_control_lvtype(td)
@@ -225,8 +226,8 @@ def test_fp_array_of_typedef_wrapped_cluster_gets_geom():
     arr = ET.fromstring(
         '<ddo class="indArr" uid="1">'
         "  <bounds>(0,0,100,200)</bounds><objFlags>0</objFlags>"
-        '  <ddo class="typeDef" uid="9">'
-        '    <ddo class="stdClust" uid="2">'
+        '  <ddo class="typeDef" uid="9"><partsList>'
+        '    <ddo class="stdClust" uid="2"><typeDesc>TypeID(1)</typeDesc>'
         "      <bounds>(0,0,60,100)</bounds><objFlags>0</objFlags>"
         '      <ddoList elements="1"><SL__arrayElement uid="3"/></ddoList>'
         '      <paneHierarchy class="pane"><bounds>(0,0,60,100)</bounds>'
@@ -236,7 +237,7 @@ def test_fp_array_of_typedef_wrapped_cluster_gets_geom():
         "        </SL__arrayElement>"
         "      </zPlaneList></paneHierarchy>"
         "    </ddo>"
-        "  </ddo>"
+        "  </partsList></ddo>"
         "</ddo>"
     )
     ctrl = _parse_ddo(arr, "1", set())

@@ -1,4 +1,4 @@
-r"""A string as a double-quoted literal with backslash escapes (lvnet §4).
+r"""A string as a double-quoted literal with backslash escapes (lvnet §2.2).
 
 The one escape table: ``\\``, ``\"``, ``\n``, ``\r``, ``\t``, and any other C0
 control character as ``\xHH``, so a string never spans a physical line.
@@ -27,3 +27,17 @@ def quote_string(value: str) -> str:
         else:
             out.append(ch)
     return '"' + "".join(out) + '"'
+
+
+def quote_name(value: str) -> str:
+    """``value`` as a single-quoted name (lvnet §2.2): the escapes of
+    ``quote_string`` with ``\\'`` in place of ``\\"``."""
+    out: list[str] = []
+    for ch in value:
+        if ch == "'":
+            out.append("\\'")
+        elif ch == '"':
+            out.append(ch)
+        else:
+            out.append(quote_string(ch)[1:-1])
+    return "'" + "".join(out) + "'"

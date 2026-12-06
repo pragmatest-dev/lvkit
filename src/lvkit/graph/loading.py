@@ -77,6 +77,7 @@ from ..structure import (
 from ..vi_files import VI_EXTENSIONS, glob_vi_files, is_vi_file, rglob_vi_files
 from .builders.operations import callee_keys
 from .errors import AmbiguousVIReferenceError, DependencyFileError
+from .express_vi import ExpressConfiguration, express_configurations
 from .instance_loading import InstanceCallLoad
 from .llb_members import file_is_present, llb_member_copy, vi_bytes_file
 from .load_problems import (
@@ -115,6 +116,7 @@ from .recorded_paths import (
 )
 from .retie_types import retie_unresolved_types
 from .type_records import NamedRecord, TypeRecords, type_names
+from .typedef_defaults import control_file_type
 
 logger = logging.getLogger(__name__)
 
@@ -530,8 +532,7 @@ class LoadingMixin:
         def is_class_wire(self, lv_type: LVType | None, class_key: str) -> bool: ...
         def class_private_data_key(self, key: str) -> str | None: ...
         def key_label(self, key: str) -> str: ...
-        def recorded_type_key(self, file_key: str, lv_type: LVType) -> str | None: ...
-        def is_strict_typedef(self, lv_type: LVType) -> bool: ...
+        def tie_type(self, file_key: str, lv_type: LVType) -> None: ...
         def _record_members(
             self, container_key: str, members: dict[str, ListedMethod | None]
         ) -> None: ...
@@ -845,8 +846,7 @@ class LoadingMixin:
         )
         types = metadata.type_map.values() if metadata is not None else ()
         for lv_type in type_names(types):
-            lv_type.file_key = self.recorded_type_key(file_key, lv_type)
-            lv_type.strict_typedef = self.is_strict_typedef(lv_type)
+            self.tie_type(file_key, lv_type)
             if lv_type.file_key is None:
                 self._untied_type_vis.add(file_key)
 
@@ -1695,6 +1695,7 @@ class LoadingMixin:
                 qualified_name=poly_metadata.get("qualified_name"),
                 owning_libraries=poly_metadata.get("owning_libraries", []),
                 description=poly_metadata.get("description"),
+                language=poly_metadata.get("language"),
             )
             self._vi_properties[vi_key] = _build_vi_properties(poly_metadata)
             self._vi_health[vi_key] = _build_vi_health(poly_metadata)
@@ -1773,6 +1774,9 @@ class LoadingMixin:
         # Each embedded instance's unwired control values (see
         # ``saved_instance_defaults``), by the instance's name.
         instance_defaults: dict[str, dict[int, str | None]] = {}
+        # Each Express VI's configuration (see ``express_configurations``), by the
+        # instance's name.
+        express_vis: dict[str, ExpressConfiguration] = {}
         # What loading each call of an embedded instance found, by the qualified
         # name the call records.
         instance_loads: dict[str, InstanceCallLoad] = {}
@@ -1840,6 +1844,7 @@ class LoadingMixin:
             )
             instance_sources = embedded.sources
             instance_defaults = saved_instance_defaults(embedded.instances)
+            express_vis = express_configurations(embedded)
 
             # Sorted: dependency load ORDER decides which same-named candidate
             # file claims a name first, so a hash-ordered set here made the
@@ -1977,6 +1982,7 @@ class LoadingMixin:
             vi_key,
             metadata.iuse_to_qualified_name,
             instance_defaults,
+            express_vis,
             instance_loads,
         )
 
@@ -1987,14 +1993,16 @@ class LoadingMixin:
         vi_key: str,
         iuse_to_qname: dict[str, str],
         instance_defaults: dict[str, dict[int, str | None]],
+        express_vis: dict[str, ExpressConfiguration],
         instance_loads: dict[str, InstanceCallLoad],
     ) -> None:
         """Give each call of an embedded instance in a VI the values its unwired
-        controls hold (``VINode.instance_defaults``), whether it runs its saved
+        controls hold (``VINode.instance_defaults``), the configuration of an
+        Express VI (``VINode.express_vi``), whether it runs its saved
         instance (``runs_saved_instance``), the ``.vim`` that is an instance of
         (``instance_of_key``) and, when the instance could not be read, why
         (``instance_unreadable``)."""
-        if not instance_defaults and not instance_loads:
+        if not instance_defaults and not express_vis and not instance_loads:
             return
         for node_id in sorted(self._vi_nodes[vi_key]):
             node = self._graph.nodes[node_id].get("node")
@@ -2003,7 +2011,9 @@ class LoadingMixin:
             qname = iuse_to_qname.get(node_id.rsplit("::", 1)[-1])
             if qname is None:
                 continue
-            node.instance_defaults = instance_defaults.get(qname.rsplit(":", 1)[-1])
+            instance_name = qname.rsplit(":", 1)[-1]
+            node.instance_defaults = instance_defaults.get(instance_name)
+            node.express_vi = express_vis.get(instance_name)
             load = instance_loads.get(qname)
             node.runs_saved_instance = load is not None and load.saved_instance
             node.instance_of_key = load.instance_of if load is not None else None
@@ -2156,11 +2166,13 @@ class LoadingMixin:
                 else [],
                 ctl_path.name,
             )
+            controls = front_panel.controls if front_panel is not None else []
             self._dep_graph.add_node(
                 ctl_key,
                 node_type=NodeType.TYPEDEF,
                 fields=root.fields,
                 root_type=root,
+                saved_default=None,
                 front_panel=front_panel,
             )
             self._register_dep_node(ctl_key, ctl_path_r, ctl_path.name, qname)
@@ -2187,6 +2199,15 @@ class LoadingMixin:
                 if dep_key is not None:
                     loaded[name] = dep_key
             self._store_type_records(ctl_key, metadata, loaded, ctl_path)
+            if controls:
+                # The file is the control: its type carries a ring's items and an
+                # array's template, and its saved default is typed by that type.
+                # Taken after the type records are stored, so the copies it makes
+                # carry each named type's file key.
+                root, saved = control_file_type(root, controls[0])
+                self._dep_graph.nodes[ctl_key].update(
+                    fields=root.fields, root_type=root, saved_default=saved
+                )
         else:
             # XML not produced, or no root type — stub with what we know
             if not self.problems([ctl_key]):

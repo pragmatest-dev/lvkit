@@ -32,7 +32,7 @@ from tests.structure_diagrams import (
 )
 from tests.test_lvnet_identity import _assert_graph_identity
 
-_UNREADABLE = 'Void (unreadable "its type descriptor could not be read")'
+_UNREADABLE = '?(reason="its type descriptor could not be read")'
 _PROPERTY = "Image Parameters : Image Type"
 
 
@@ -66,10 +66,10 @@ def test_a_wired_void_keeps_its_line_and_an_unwired_one_does_not(
 ) -> None:
     views = _void_chain(tmp_path)
     assert views.diagram.splitlines()[:4] == [
-        "    function Increment_10 : Increment",
-        "      out  x+1 : Void",
-        "    function Increment_20 : Increment",
-        "      in   x : Void = Increment_10::x+1",
+        "    function 'Increment'#10 with (primitive-id=1057):",
+        "      out 'x+1'@0 : Void",
+        "    function 'Increment'#20 with (primitive-id=1057):",
+        "      in 'x'@1 : Void = 'Increment'#10::'x+1'",
     ]
     _round_trips(views)
 
@@ -79,12 +79,12 @@ def test_a_type_the_file_cannot_read_keeps_its_line_and_says_why(
 ) -> None:
     views = _void_chain(tmp_path)
     assert views.diagram.splitlines()[4:] == [
-        "    function Increment_30 : Increment",
-        "      in   x   : I32 default",
-        f"      out  x+1 : {_UNREADABLE}",
-        "    function Increment_40 : Increment",
-        f"      in   x   : {_UNREADABLE} = Increment_30::x+1",
-        f"      out  x+1 : {_UNREADABLE}",
+        "    function 'Increment'#30 with (primitive-id=1057):",
+        f"      out 'x+1'@0 : {_UNREADABLE}",
+        "      in 'x'@1 : I32 unwired ; default ?",
+        "    function 'Increment'#40 with (primitive-id=1057):",
+        f"      out 'x+1'@0 : {_UNREADABLE}",
+        f"      in 'x'@1 : {_UNREADABLE} = 'Increment'#30::'x+1'",
     ]
     out = next(
         i
@@ -103,8 +103,8 @@ def test_a_terminal_name_is_quoted_in_its_declaration_and_its_readers(
     prop = d.vi_name_property(60, 500, _PROPERTY)
     xml = root_diagram([], [prop, d.close_reference(80)], [d.wire(901, 69, 81)])
     views = load(tmp_path, xml)
-    assert f'      out  "{_PROPERTY}" : ?\n' in views.lvnet
-    assert f'= Property_Node_60::"{_PROPERTY}"' in views.lvnet
+    assert f"      out '{_PROPERTY}'@4 : ? with (property-code=" in views.lvnet
+    assert f"= property-node#60::'{_PROPERTY}'" in views.lvnet
     _round_trips(views)
 
 
@@ -113,12 +113,12 @@ def test_an_unreadable_reason_is_a_quoted_literal_whatever_it_says() -> None:
     taken for the line's own `` : ``, ``, `` or ``default``."""
     reason = 'cut off : here, default "q"'
     text = (
-        "vi V.vi :\n  front-panel :\n"
-        f'    in   x : I32 (unreadable "{reason.replace(chr(34), chr(92) + chr(34))}")'
-        " default 0 @0\n  block-diagram :\n"
+        "vi 'V.vi':\n  front-panel:\n"
+        f'    in \'x\'@0 : ?(reason="{reason.replace(chr(34), chr(92) + chr(34))}")'
+        " ; default 0\n  block-diagram:\n"
     )
     row = parse_lvnet(text).boundary[0]
     assert row.default == "0"
-    assert row.type.startswith('I32 (unreadable "cut off : here, default ')
+    assert row.type.startswith('?(reason="cut off : here, default ')
     assert row.type.endswith('")')
     assert row.index == 0

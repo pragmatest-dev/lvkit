@@ -20,6 +20,7 @@ from ..models import (
     ScalarValue,
     Terminal,
     TunnelTerminal,
+    _is_error_cluster,
 )
 from ..parser.constants import NODE_CLASS_EXPRESSION
 from ..parser.flags import (
@@ -31,6 +32,8 @@ from ..parser.node_types import get_display_name
 from ..path_value import is_path_text
 from ..vi_files import strip_vi_extension
 from .interface_order import is_required
+from .lvnet_object_values import error_cluster_text
+from .lvnet_scalar import lvnet_literal_token
 from .models import (
     AnyGraphNode,
     CaseStructureNode,
@@ -74,7 +77,6 @@ from .op_walk import (
 from .operations import frame_key
 from .queries import collect_class_context
 from .reference_target import is_reference_constant, reference_phrase, reference_target
-from .render_lvnet import lvnet_literal_token
 from .tunnel_names import (
     carried_name,
     condition_name,
@@ -83,6 +85,7 @@ from .tunnel_names import (
     outer_tunnels,
     tunnel_kind_name,
 )
+from .unwired_default import pane_default
 
 if TYPE_CHECKING:
     from .core import InMemoryVIGraph
@@ -147,7 +150,7 @@ def describe_vi(
     lines.append("## Inputs" + pattern_note)
     if ctx.inputs:
         for inp in ctx.inputs:
-            lines.append("  " + _pane_terminal_line(inp, "input", verbose))
+            lines.extend(_pane_terminal_entry(inp, "input", verbose, "  "))
     else:
         lines.append("  (none)")
     lines.append("")
@@ -155,7 +158,7 @@ def describe_vi(
     lines.append("## Outputs")
     if ctx.outputs:
         for out in ctx.outputs:
-            lines.append("  " + _pane_terminal_line(out, "output", verbose))
+            lines.extend(_pane_terminal_entry(out, "output", verbose, "  "))
     else:
         lines.append("  (none)")
     lines.append("")
@@ -287,6 +290,9 @@ def default_suffix(default: ScalarValue, lv_type: LVType | None = None) -> str:
         and isinstance(default, str)
         and is_path_text(default)
     )
+    if lv_type is not None and _is_error_cluster(lv_type):
+        # An error cluster reads as an Error constant does: ``no error``.
+        return f" = {error_cluster_text(default)}"
     quoted = isinstance(default, str) and not is_item_type and not is_path
     value = f'"{default}"' if quoted else f"{default}"
     return f" = {value}{shown}"
@@ -321,16 +327,29 @@ def _describe_off_pane_front_panel(ctx: VIContext, verbose: bool) -> list[str]:
             continue
         lines.append(f"  {heading}")
         for t in terminals:
-            lines.append("    " + _pane_terminal_line(t, direction, verbose))
+            lines.extend(_pane_terminal_entry(t, direction, verbose, "    "))
     lines.append("")
     return lines
+
+
+def _pane_terminal_entry(
+    t: Terminal, direction: str, verbose: bool, indent: str
+) -> list[str]:
+    """A terminal's line, indented by ``indent``, and in verbose a front-panel
+    control's description (when it has one) on a line nested under it."""
+    entry = [indent + _pane_terminal_line(t, direction, verbose)]
+    if verbose and isinstance(t, FPTerminal) and t.description:
+        entry.append(f"{indent}  description {lvnet_literal_token(t.description)}")
+    return entry
 
 
 def _pane_terminal_line(t: Terminal, direction: str, verbose: bool) -> str:
     """One connector-pane terminal as ``name: type [(required)] [= default]``.
 
     Only the exceptions annotate -- ``(required)`` (Required, inputs only) and a
-    set default. Verbose appends the ``[idx N]`` connector-pane slot.
+    default that is not the type's default (the rule lvnet's connector-pane
+    ``default <value>`` follows: a type's default is not written). Verbose
+    appends the ``[idx N]`` connector-pane slot.
     """
     line = f"{t.name}: {_terminal_type_label(t)}"
     caption = _shown_caption(t)
@@ -347,7 +366,9 @@ def _pane_terminal_line(t: Terminal, direction: str, verbose: bool) -> str:
             line += " (disabled and grayed out)"
         if t.mechanical_action:
             line += f" ({MECHANICAL_ACTION_NAMES[t.mechanical_action].lower()})"
-    line += default_suffix(t.default_value, t.lv_type)
+    if not t.default_is_type_default:
+        # The value lvnet's connector pane shows: ``True``, ``1``, the text ``abc``.
+        line += default_suffix(pane_default(t), t.lv_type)
     if verbose and t.index is not None and t.index >= 0:
         line += f" [idx {t.index}]"
     return line
@@ -754,12 +775,6 @@ def _name_traced_source(
         if isinstance(traced.owner, StructureNode):
             return _border_name(traced.owner, traced.term, traced.border)
         return _node_output_name(graph, traced.owner, traced.term)
-    if traced.element_net is not None:
-        node = graph.get_graph_node(src.node_id)
-        term = graph.get_terminal(src.terminal_id)
-        if node is not None and term is not None:
-            return _node_output_name(graph, node, term)
-        return None
     if traced.boundary is not None:
         return traced.boundary.name
     if (const := constants.get(src.node_id)) is not None:

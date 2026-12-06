@@ -103,8 +103,8 @@ def _ext_for(fmt: str) -> str:
 
 def _view_part(view: RenderView) -> str:
     """The body-name part that tells a render's pictures apart: none for the block
-    diagram, ``.front-panel`` for the front panel, so one VI's two pictures never
-    share a slot."""
+    diagram, ``.front-panel`` for the front panel, ``.combined`` for the tabbed
+    page, so one VI's pictures never share a slot."""
     return "" if view is RenderView.BLOCK_DIAGRAM else f".{view.value}"
 
 
@@ -112,7 +112,7 @@ def _render_paths(
     input_path: Path,
     fmt: str,
     roots: LibraryRoots,
-    view: RenderView = RenderView.BLOCK_DIAGRAM,
+    view: RenderView,
 ) -> tuple[Path, Path, str, bool]:
     """``(body_path, meta_path, source_label, is_adhoc)`` for the ``view`` picture
     of a render of ``input_path``.
@@ -298,7 +298,8 @@ def lookup_render(
     version: str,
     roots: LibraryRoots,
     project_store: Path | None = None,
-    view: RenderView = RenderView.BLOCK_DIAGRAM,
+    *,
+    view: RenderView,
 ) -> str | None:
     """Return the cached ``view`` render output for ``input_path`` if fresh, else
     ``None``. ``roots`` are the run's library folders (they pick the cache slot).
@@ -507,7 +508,8 @@ def render_options_tag(
     ref: str | None,
     build: BuildOptions | None = None,
     original_path: Path | None = None,
-    view: RenderView = RenderView.BLOCK_DIAGRAM,
+    *,
+    view: RenderView,
 ) -> str:
     """The render output-cache options key: everything besides VI content + the
     lvkit version that changes the rendered bytes (format, picture, theme, title
@@ -556,7 +558,7 @@ def cached_render(
     roots: LibraryRoots,
     return_cached: bool = True,
     run_settings: RunSettings | None = None,
-    view: RenderView = RenderView.BLOCK_DIAGRAM,
+    view: RenderView,
     **build_kw: object,
 ) -> CachedBody | None:
     """Render the ``view`` picture of ``input_path`` to ``fmt`` through the output
@@ -573,7 +575,7 @@ def cached_render(
     project_store = run_settings.project_store if run_settings else None
     if return_cached:
         hit = lookup_render(
-            input_path, fmt, options, version, roots, project_store, view
+            input_path, fmt, options, version, roots, project_store, view=view
         )
         if hit is not None:
             return CachedBody(

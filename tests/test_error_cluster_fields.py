@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from lvkit.graph.render_lvnet import lvnet_type_ref
+from lvkit.graph.lvnet_type_write import type_text
 from lvkit.models import ClusterField, LVType, LVTypeKind
 from lvkit.parser.type_mapping import parse_vctp_types
 from tests.native_vi import generate, scalar
@@ -99,14 +99,16 @@ def test_a_typedef_named_error_keeps_its_fields_in_describe_and_lvnet(
     assert filtered.type_descriptor() == (
         "Filtered Error Details - Cluster{code, source}"
     )
-    assert lvnet_type_ref(filtered) == "Filtered Error Details - Cluster"
+    assert type_text(filtered) == (
+        "TypeDef{'Lib.lvlib:Filtered Error Details - Cluster.ctl'}"
+    )
     assert [f.name for f in filtered.fields or []] == ["code", "source"]
 
     assert ps2000.type_descriptor() == "PS2000 error codes{Enum, Enum Text}"
-    assert lvnet_type_ref(ps2000) == "PS2000 error codes"
+    assert type_text(ps2000) == "TypeDef{'PS2000 error codes.ctl'}"
 
     assert real.type_descriptor() == "Error"
-    assert lvnet_type_ref(real) == "Cluster{ status : TF, code : I32, source : String }"
+    assert type_text(real) == "Error"
 
 
 _FILTERED = cluster(_CODE, _SOURCE, typedef="Filtered Error Details - Cluster.ctl")

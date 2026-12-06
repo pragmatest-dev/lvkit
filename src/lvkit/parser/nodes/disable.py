@@ -185,6 +185,18 @@ def _frame_labels(
     ]
 
 
+def _stored_frame_index(elem: ET.Element, tag: str, n_frames: int) -> int | None:
+    """A hex frame index the heap stores under ``tag`` (``activeDiag``,
+    ``defaultDiag``). The heap omits a zero field, so an ABSENT one means frame
+    0; a present value that is unparseable or outside the frames (``FF`` is
+    "none") is None."""
+    text = elem.findtext(tag)
+    if text is None:
+        return 0
+    index = _parse_index(text, base=16)
+    return index if index is not None and 0 <= index < n_frames else None
+
+
 def _extract_one_disable_structure(
     elem: ET.Element,
     uid: str,
@@ -202,13 +214,10 @@ def _extract_one_disable_structure(
     # activeDiag (hex) = the active/enabled/accepted frame. The heap omits it
     # when it is 0, so an ABSENT one means frame 0; a present-but-unparseable or
     # out-of-range value stays None (unresolved) rather than a misleading 0.
-    active_text = elem.findtext("activeDiag")
-    if active_text is None:
-        active_frame: int | None = 0
-    else:
-        active_frame = _parse_index(active_text, base=16)
-        if active_frame is not None and not 0 <= active_frame < n_frames:
-            active_frame = None
+    active_frame = _stored_frame_index(elem, "activeDiag", n_frames)
+    # defaultDiag (hex) = the default subdiagram, same storage rules; FF
+    # ("none") is out of range, so it reads None.
+    default_frame = _stored_frame_index(elem, "defaultDiag", n_frames)
 
     active = active_frame if active_frame is not None else 0
     sel_infos = _selector_infos(elem)
@@ -219,6 +228,14 @@ def _extract_one_disable_structure(
         else []
     )
     labels = _frame_labels(kind, n_frames, active, conditions)
+    # A Conditional Disable frame with no condition strings is its default one; when
+    # the per-frame array does not line up with the frames every frame keeps its
+    # index label as its condition.
+    default_frames = (
+        {i for i, si in enumerate(sel_infos) if not condition_tokens(si)}
+        if len(sel_infos) == n_frames
+        else set()
+    )
     unread_conditions = (
         [(i, c.unread) for i, c in enumerate(conditions) if c.unread is not None]
         if len(conditions) == n_frames
@@ -230,6 +247,12 @@ def _extract_one_disable_structure(
             selector_value=labels[idx],
             inner_node_uids=frame_inner_node_uids(diag_elem),
             is_default=idx == active,
+            condition=(
+                labels[idx]
+                if kind is DisableStructureKind.CONDITIONAL
+                and idx not in default_frames
+                else None
+            ),
             bg_color=heap_color(diag_elem.findtext("bgColor")),
         )
         for idx, diag_elem in enumerate(diag_elems)
@@ -240,6 +263,7 @@ def _extract_one_disable_structure(
         frames=frames,
         tunnels=_extract_disable_tunnels(elem),
         active_frame=active_frame,
+        default_frame=default_frame,
         kind=kind,
         # The frame LabVIEW last displayed (heap ``dIdx``, range-checked) -- the
         # saved visible frame, which for a Conditional Disable can differ from

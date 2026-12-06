@@ -17,19 +17,10 @@ from ..constants import (
     TUNNEL_CLASS_RIGHT_SR,
     TUNNEL_DCO_CLASSES,
 )
-from ..flags import is_inverted_terminal
+from ..flags import is_hidden_terminal, is_inverted_terminal
 from ..models import ParsedLoopStructure
 from ..utils import heap_color, safe_int, safe_text
 from .base import extract_tunnel_mapping, frame_inner_node_uids
-
-# objFlags bit on a loop border terminal's inner ``sRN`` ``<term>`` marking that
-# terminal HIDDEN ("Visible Items" unchecked). Data-driven and verified: across
-# the whole corpus EVERY visible i/N/stop terminal has this bit CLEAR (537 i,
-# 438 N, 101 stop -- 0 set), while the hidden iteration terminals in issue #34's
-# repro have it SET. The bit lives on the sRN term, NOT on the DCO itself (every
-# ``loopIndexDCO`` carries the identical no-objFlags/termBMPs=1 signature). See
-# issue #34.
-_TERM_HIDDEN_FLAG = 0x800000
 
 
 def _hidden_border_terminals(loop_elem: ET.Element) -> frozenset[str]:
@@ -37,11 +28,13 @@ def _hidden_border_terminals(loop_elem: ET.Element) -> frozenset[str]:
     HID via Visible Items.
 
     Each border DCO's on-diagram terminal is an inner ``sRN`` ``<term>`` whose
-    ``<objFlags>`` carries ``_TERM_HIDDEN_FLAG`` when hidden; the DCO element
-    (``loopIndexDCO`` etc.) does not. Correlate by uid -- the sRN term's child
-    ``<dco uid>`` equals the border DCO's own uid. ``.find`` on the loop's own
-    ``diagramList`` never descends into a nested loop, so only THIS loop's
-    border terminals are read.
+    ``<objFlags>`` is hidden by ``is_hidden_terminal`` (the bit every node terminal
+    uses; across the corpus every visible i/N/stop terminal has it clear, 537 i,
+    438 N, 101 stop, while the hidden iteration terminals in issue #34's repro have
+    it set); the DCO element (``loopIndexDCO`` etc.) does not carry it. Correlate
+    by uid -- the sRN term's child ``<dco uid>`` equals the border DCO's own uid.
+    ``.find`` on the loop's own ``diagramList`` never descends into a nested loop,
+    so only THIS loop's border terminals are read.
     """
     # dco-uid -> that terminal's sRN-term objFlags (this loop's inner diagram).
     term_flags: dict[str, int] = {}
@@ -61,7 +54,7 @@ def _hidden_border_terminals(loop_elem: ET.Element) -> frozenset[str]:
     for dco_class, kind in BORDER_DCO_KIND.items():
         dco = border_dco(loop_elem, dco_class)
         uid = dco.get("uid") if dco is not None else None
-        if uid and term_flags.get(uid, 0) & _TERM_HIDDEN_FLAG:
+        if uid and is_hidden_terminal(term_flags.get(uid, 0)):
             hidden.add(kind)
     return frozenset(hidden)
 
@@ -344,6 +337,12 @@ def extract_loops(root: ET.Element) -> list[ParsedLoopStructure]:
                     safe_int(dco_flags_elem)
                 )
 
+            iteration_uid: str | None = None
+            iteration_dco = border_dco(loop_elem, "lCnt")
+            if iteration_dco is not None:
+                iteration_uids = _term_list_uids(iteration_dco)
+                iteration_uid = iteration_uids[0] if iteration_uids else None
+
             # For-loop parallelism ("Configure Parallelism..."): a direct
             # child <ParForWorkers uid=.../> of the forLoop element itself
             # (never present on a while loop). <ParForIndexDistribution> is
@@ -363,6 +362,7 @@ def extract_loops(root: ET.Element) -> list[ParsedLoopStructure]:
                     inner_node_uids=inner_node_uids,
                     stop_condition_terminal_uid=stop_condition_uid,
                     stop_condition_inverted=stop_condition_inverted,
+                    iteration_terminal_uid=iteration_uid,
                     parallel=parallel,
                     parallel_static_workers=parallel_static_workers,
                     hidden_border_terminals=_hidden_border_terminals(loop_elem),

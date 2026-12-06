@@ -67,29 +67,43 @@ def _graph(tmp_path: Path, slots: list[tuple[int, str]]) -> tuple[InMemoryVIGrap
     return graph, graph.list_vis()[0]
 
 
-LVNET_NODE = (
-    "    function Variant_To_Data_10 : Variant To Data\n"
-    "      in   error in  : ? default\n"
-    "      in   Variant   : ? default\n"
-    "      in   type      : ? default\n"
-    "      out  error out : ?\n"
-    "      out  data      : ?"
-)
+LVNET_NODE = {
+    "old": (
+        "    function 'Variant To Data'#10:\n"
+        "      in 'error in' : ? unwired ; default ?\n"
+        "      out 'error out' : ?\n"
+        "      in 'Variant' : ? unwired ; default ?\n"
+        "      in 'type' : ? unwired ; default ?\n"
+        "      out 'data' : ?"
+    ),
+    "new": (
+        "    function 'Variant To Data'#10:\n"
+        "      in 'error in' : ? unwired ; default ?\n"
+        "      out 'error out' : ?\n"
+        "      in 'Variant' : ? unwired ; default ?\n"
+        "      in 'type' : ? unwired ; default ?\n"
+        "      out 'data' : ?"
+    ),
+}
 TOOLTIP = (
     "<title>Variant To Data\nInputs:\n  error in: ?\n  Variant: ?\n  type: ?\n"
     "Outputs:\n  error out: ?\n  data: ?\n"
 )
 
 
-@pytest.mark.parametrize("slots", [OLD, NEW], ids=["old", "new"])
+@pytest.mark.parametrize(
+    ("numbering", "slots"), [("old", OLD), ("new", NEW)], ids=["old", "new"]
+)
 def test_both_numberings_show_named_terminals_in_every_view(
-    tmp_path: Path, slots: list[tuple[int, str]]
+    tmp_path: Path, numbering: str, slots: list[tuple[int, str]]
 ) -> None:
     graph, vi_name = _graph(tmp_path, slots)
     assert describe_vi(graph, vi_name).endswith(
         "## Operations\nVariant To Data [prim 8003]"
     )
-    assert render_lvnet(build_netlist_from_graph(graph, vi_name)).endswith(LVNET_NODE)
+    assert render_lvnet(build_netlist_from_graph(graph, vi_name)).endswith(
+        LVNET_NODE[numbering]
+    )
     svg = render_vi(graph, vi_name, interactive=False)
     assert svg is not None
     assert TOOLTIP in svg

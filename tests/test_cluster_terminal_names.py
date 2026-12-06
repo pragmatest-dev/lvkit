@@ -18,18 +18,27 @@ from tests.samples import SAMPLES_ROOT
 
 def test_unbundle_names_its_input_cluster(project: Project) -> None:  # noqa: F811
     views = project.views(C.unbundle_error(project))
-    for text in (views.lvnet, views.terse):
-        assert "      in   input cluster : Error = error in\n" in text
-        assert "      out  status        : TF\n" in text
+    for text, slot in ((views.lvnet, "@0"), (views.terse, "")):
+        assert (
+            f"      in 'input cluster'{slot} : Error = front-panel::'error in'\n"
+        ) in text
+    assert "      out 'status'@1 : Boolean\n" in views.lvnet
+    assert "      out 'status' : Boolean\n" in views.terse
     assert '"terminal":"input cluster"' in json.dumps(views.json, separators=(",", ":"))
 
 
 def test_bundle_names_both_cluster_terminals(project: Project) -> None:  # noqa: F811
     views = project.views(C.bundle_error(project))
-    for text in (views.lvnet, views.terse):
-        assert "      in   input cluster  : Error  = no error\n" in text
-        assert "      out  output cluster : Error\n" in text
-        assert "= Bundle/Unbundle_By_Name_112::output cluster" in text
+    for text, setting, slots in (
+        (views.lvnet, " with (constant=#122)", ("@1", "@0")),
+        (views.terse, "", ("", "")),
+    ):
+        assert (
+            f"      in 'input cluster'{slots[0]} : Error{setting} = "
+            "Error()\n"
+        ) in text
+        assert f"      out 'output cluster'{slots[1]} : Error\n" in text
+        assert "= 'Bundle By Name'#112::'output cluster'" in text
     assert "in 0" not in views.describe
 
 
@@ -52,5 +61,8 @@ def test_corpus_unbundle_by_name_is_named() -> None:
         pytest.skip(f"Sample not available: {path}")
     graph, key = load_corpus_vi(path)
     text = render_lvnet(build_netlist_from_graph(graph, key), display_name=path.name)
-    assert "      in   input cluster : references" in text
+    assert (
+        "      in 'input cluster' : "
+        "TypeDef{'Table Manager.lvlib:Table Manager.lvclass:references.ctl'}"
+    ) in text
     assert "      in   0 " not in text

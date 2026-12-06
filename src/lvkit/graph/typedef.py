@@ -22,10 +22,13 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 import networkx as nx
 
-from ..models import ClusterField, LVType, LVTypeKind, ScalarValue
-from ..parser.models import ParsedFPControl, ParsedFrontPanel
+from ..models import ClusterField, LVType, LVTypeKind, ScalarValue, StructuredValue
+from ..parser.models import ParsedFrontPanel
 from .dependency_path import DependencyPath, dependency_path
+from .lvnet_scalar import is_string_value_type
+from .models import TypedefStatus, VIProperties
 from .node_kinds import OWNERSHIP_RELS, NodeType, node_type_of
+from .type_default_value import default_structured_value
 
 logger = logging.getLogger(__name__)
 
@@ -86,13 +89,15 @@ class TypedefRef:
     ``path`` is None for a stub (a file that isn't on disk) -- never a guessed
     path; ``library`` is its library path (``library_location``: ``<vilib>``,
     ``<userlib>``, ... and the parts below) when it is a library file;
-    ``stored`` is the path the typedef stores for it (a ``uses`` entry only)."""
+    ``stored`` is the path the typedef stores for it (a ``uses`` entry only);
+    ``strict`` is whether the file is a strict type definition."""
 
     node_type: NodeType
     qualified: str
     path: str | None
     library: tuple[str, ...] | None = None
     stored: DependencyPath | None = None
+    strict: bool = False
 
 
 @dataclass(frozen=True)
@@ -100,7 +105,11 @@ class TypedefInfo:
     """One loaded ``.ctl`` typedef. ``root_type`` is the control's own type -- a
     cluster (``fields``), an enum/ring (``values``), a scalar, ... -- and
     ``default`` its own default (empty for a cluster, whose defaults ride on
-    ``fields``)."""
+    ``fields``). ``saved_default`` is the control's saved default as a typed value
+    (``control_default.saved_default``), the one value lvnet writes; ``default``,
+    ``elements`` and the fields' defaults are its display text. ``status`` is what
+    the control's file records as its Type Def. Status (None when the graph holds
+    no properties for it)."""
 
     key: str
     name: str
@@ -111,6 +120,8 @@ class TypedefInfo:
     owned_by: tuple[TypedefRef, ...]
     used_by: tuple[TypedefRef, ...]
     elements: tuple[ScalarValue, ...] = ()
+    status: TypedefStatus | None = None
+    saved_default: ScalarValue | StructuredValue = None
 
 
 def _plain_quote(text: str) -> str:
@@ -176,38 +187,6 @@ def field_default_literal(
     return default_literal(f.default, f.lv_type, f.elements, quote, word)
 
 
-def _panel_item(ctrl: ParsedFPControl, raw: ScalarValue) -> str | None:
-    """The item a control's own recorded items (``enum_values``, in dropdown
-    order) name for the ordinal ``raw``: for a ring/enum whose items only the front
-    panel knows (its type-map type is a plain integer)."""
-    try:
-        index = int(str(raw))
-    except ValueError:
-        return None
-    return ctrl.enum_values[index] if 0 <= index < len(ctrl.enum_values) else None
-
-
-def _default_of(ctrl: ParsedFPControl | None, lv_type: LVType | None) -> ScalarValue:
-    """``ctrl``'s recorded default, with an enum/ring ordinal shown as its item
-    name. An ordinal that is no item of the type is kept as recorded and
-    logged -- the control's data is inconsistent, but the read still works."""
-    if ctrl is None or ctrl.default_value is None:
-        return None
-    if lv_type is not None and lv_type.kind == LVTypeKind.CLUSTER:
-        return None  # a cluster's defaults are its fields'
-    if lv_type is not None and lv_type.values:
-        item = lv_type.item_for(ctrl.default_value)
-        if item is None:
-            logger.warning(
-                "typedef default %r is not an item of %s",
-                ctrl.default_value,
-                ctrl.name,
-            )
-            return ctrl.default_value
-        return item
-    return _panel_item(ctrl, ctrl.default_value) or ctrl.default_value
-
-
 def _element_type(lv_type: LVType | None) -> LVType | None:
     """An array's element type; the type itself for anything else."""
     if lv_type is not None and lv_type.kind == LVTypeKind.ARRAY:
@@ -215,44 +194,74 @@ def _element_type(lv_type: LVType | None) -> LVType | None:
     return lv_type
 
 
-def _elements_of(
-    ctrl: ParsedFPControl | None, lv_type: LVType | None
-) -> tuple[ScalarValue, ...]:
-    """An array control's saved element values, an enum/ring element shown as its
-    item name. Empty when there are none or the elements are clusters."""
-    if ctrl is None or lv_type is None or lv_type.kind != LVTypeKind.ARRAY:
+def display_default(
+    lv_type: LVType | None, saved: object, typed: bool = False
+) -> ScalarValue:
+    """The display text of a saved default ``saved`` (the saved default, or a part
+    of it) of ``lv_type``: an enum/ring ordinal as its item name, a scalar as
+    recorded, None for a cluster, an array or a value not recorded. A part of a
+    cluster's default keeps a string as its literal; ``typed`` is a top-level
+    typed value, whose string is written as that literal."""
+    if lv_type is None or lv_type.kind in (LVTypeKind.CLUSTER, LVTypeKind.ARRAY):
+        return None
+    if not isinstance(saved, (str, int, float, bool)):
+        return None
+    if lv_type.values:
+        return lv_type.item_for(saved) or saved
+    if typed and isinstance(saved, str) and is_string_value_type(lv_type):
+        return repr(saved)
+    return saved if isinstance(saved, str) else str(saved)
+
+
+def saved_elements(lv_type: LVType | None, saved: object) -> tuple[ScalarValue, ...]:
+    """The display text of an array's saved elements, an enum/ring element as its
+    item name. Empty when there are none or the elements are not text."""
+    if lv_type is None or lv_type.kind != LVTypeKind.ARRAY:
         return ()
-    if not all(isinstance(v, str) for v in ctrl.element_values):
+    if not isinstance(saved, list) or not all(isinstance(v, str) for v in saved):
         return ()
     element = lv_type.element_type
     return tuple(
         (element.item_for(v) if element is not None and element.values else None) or v
-        for v in ctrl.element_values
-        if isinstance(v, str)
+        for v in saved
     )
 
 
-def _typedef_fields(
-    fields: list[ClusterField] | None, controls: list[ParsedFPControl]
+def _nested_default(lv_type: LVType | None, part: object) -> object:
+    """The cluster that the fields under a field of ``lv_type`` show their defaults
+    from: the field's own value for a cluster, the cluster a new element holds for
+    an array of clusters (its template, else the cluster's default)."""
+    if lv_type is None:
+        return None
+    if lv_type.kind == LVTypeKind.CLUSTER:
+        return part
+    inner = lv_type.element_type
+    if lv_type.kind == LVTypeKind.ARRAY and inner is not None:
+        if lv_type.element_default is not None:
+            return lv_type.element_default
+        return default_structured_value(inner)
+    return None
+
+
+def typedef_fields(
+    fields: list[ClusterField] | None, saved: object
 ) -> tuple[TypedefField, ...]:
-    """``fields`` with each field's front-panel default, matched to its control
-    BY LABEL (cluster fields are identified by label, never caption)."""
-    by_name = {c.name: c for c in controls}
+    """``fields`` with each field's default shown from ``saved``, the cluster's
+    saved default (by field name)."""
     result = []
     for f in fields or []:
-        ctrl = by_name.get(f.name)
+        part = saved.get(f.name) if isinstance(saved, dict) else None
         inner = _element_type(f.type)
-        nested = _typedef_fields(
-            inner.fields if inner is not None else None,
-            ctrl.children if ctrl is not None else [],
-        )
         result.append(
             TypedefField(
                 f.name,
                 f.type,
-                _default_of(ctrl, f.type),
-                nested,
-                _elements_of(ctrl, f.type),
+                display_default(f.type, part),
+                typedef_fields(
+                    inner.fields if inner is not None else None,
+                    _nested_default(f.type, part),
+                ),
+                saved_elements(f.type, part),
             )
         )
     return tuple(result)
@@ -277,6 +286,8 @@ class TypedefMixin:
         ) -> tuple[str, ...] | None: ...
         def _owner_key(self, key: str, owner_type: NodeType) -> str | None: ...
 
+    _vi_properties: dict[str, VIProperties]
+
     def _typedef_node(self, key: str) -> Mapping[str, Any]:
         """The dep-graph node data of the loaded (non-stub) typedef ``key``;
         ValueError when ``key`` isn't one."""
@@ -297,6 +308,12 @@ class TypedefMixin:
             return leaf
         return f"{self._dep_graph.nodes[library].get('qname', library)}:{leaf}"
 
+    def typedef_status(self, key: str) -> TypedefStatus | None:
+        """The Type Def. Status the control at path ``key`` records, None when the
+        graph holds no properties for ``key`` (a stub, or not a loaded control)."""
+        properties = self._vi_properties.get(key)
+        return None if properties is None else properties.kind.typedef_status
+
     def _typedef_ref(self, other: str, stored_by: str | None = None) -> TypedefRef:
         data = self._dep_graph.nodes[other]
         path = None if self.is_stub(other) else other
@@ -308,6 +325,7 @@ class TypedefMixin:
             None
             if stored_by is None
             else dependency_path(cast("InMemoryVIGraph", self), other, stored_by),
+            self.typedef_status(other) is TypedefStatus.STRICT_TYPEDEF,
         )
 
     def is_typedef(self, key: str) -> bool:
@@ -348,9 +366,7 @@ class TypedefMixin:
         root = node.get("root_type")
         if root is None:
             raise ValueError(f"Typedef has no resolvable root type: {key}")
-        panel = node.get("front_panel")
-        controls = panel.controls if panel is not None else []
-        root_ctrl = controls[0] if controls else None
+        saved = node.get("saved_default")
 
         # A control that points at itself is neither its own user nor its own
         # dependency.
@@ -366,11 +382,11 @@ class TypedefMixin:
             key=key,
             name=self.typedef_name(key),
             root_type=root,
-            default=_default_of(root_ctrl, root),
-            elements=_elements_of(root_ctrl, root),
-            fields=_typedef_fields(
-                node.get("fields"), root_ctrl.children if root_ctrl else []
-            ),
+            default=display_default(root, saved, typed=True),
+            elements=saved_elements(root, saved),
+            status=self.typedef_status(key),
+            saved_default=saved,
+            fields=typedef_fields(node.get("fields"), saved),
             uses=_sorted_refs([self._typedef_ref(s, key) for s in succs]),
             owned_by=_sorted_refs([self._typedef_ref(p) for p in owners]),
             used_by=_sorted_refs(

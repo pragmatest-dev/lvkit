@@ -89,6 +89,7 @@ class FormulaBuildHandler(NodeBuildHandler):
             vi_path=ctx.vi_name,
             name=node_name,
             label=node.label,
+            label_visible=node.label_visible,
             caption=node.caption,
             node_type=node.node_type,
             terminals=node_terminals,
@@ -162,6 +163,7 @@ class SharedVariableBuildHandler(NodeBuildHandler):
             vi_path=ctx.vi_name,
             name=node.variable_name,
             label=node.label,
+            label_visible=node.label_visible,
             caption=node.caption,
             node_type=node.node_type,
             terminals=node_terminals,
@@ -209,6 +211,7 @@ class PrimitiveBuildHandler(NodeBuildHandler):
                 prim_kwargs["event_row_terminal_ids"] = [
                     ctx.qid(uid) for uid in node.event_row_terminal_uids
                 ]
+                prim_kwargs["event_row_codes"] = node.event_row_codes
         elif isinstance(node, ExtFuncNode):
             prim_kwargs["ext_func_rows"] = [
                 (r.top, r.bottom, r.has_input, r.has_output, r.fixed) for r in node.rows
@@ -248,6 +251,7 @@ class PrimitiveBuildHandler(NodeBuildHandler):
             vi_path=ctx.vi_name,
             name=node_name,
             label=node.label,
+            label_visible=node.label_visible,
             caption=node.caption,
             node_type=node.node_type,
             terminals=node_terminals,
@@ -303,11 +307,15 @@ class SubVIBuildHandler(NodeBuildHandler):
             vi_path=ctx.vi_name,
             name=node_name,
             label=node.label,
+            label_visible=node.label_visible,
             caption=node.caption,
             node_type=node.node_type,
             terminals=node_terminals,
             description=description,
             poly_variant_name=poly_variant,
+            poly_selector_disabled=(
+                node.poly_selector_disabled if isinstance(node, SubVINode) else ()
+            ),
             qualified_path=ctx.iuse_to_qpath.get(node.uid),
             qualified_name=qualified_name,
             callee_key=callee_key,

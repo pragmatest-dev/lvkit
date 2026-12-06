@@ -248,7 +248,7 @@ async def read_vi(
 
     ``format`` picks the surface: ``"json"`` (default, unchanged when
     ``verbose=False``) returns the structured IR dict above; ``verbose=True``
-    additionally nests the ``uses :`` dependency manifest (each resolved
+    additionally nests the ``uses:`` dependency manifest (each resolved
     subVI's own interface) and every terminal's structured type alongside
     its existing flattened type string -- the JSON counterpart of
     ``"lvnet"``'s verbose elements below (see ``netlist_to_dict``'s
@@ -257,7 +257,7 @@ async def read_vi(
     ``lvkit describe --format lvnet`` (see
     ``docs/_internal/design/netlist-language.md``): terse by default, or
     ``verbose=True`` to also inline each direct SubVI's connector-pane
-    interface plus a trailing ``types :`` appendix (type-rehydratable)."""
+    interface plus a ``types:`` section (type-rehydratable)."""
     _check_format(format)
     vi_path = await _target(vi_path, ctx, vilib, userlib, instrlib, no_auto_vilib)
     return await run_tool_work(
@@ -338,7 +338,7 @@ async def read_ctl(
     ``format="lvnet"`` instead returns ``{"lvnet": <text>}`` — the lvnet ``typedef``
     document (the same text as ``lvkit describe --format lvnet``): its ``uses``, its
     ``type`` in the lossless type grammar, and each field with its ``default``;
-    ``verbose=True`` adds the ``types :`` footnote of the named types its fields reach.
+    ``verbose=True`` adds the ``types:`` section of the named types its fields reach.
 
     The ``.ctl`` is read WITHOUT a LabVIEW license — never tell the user to open
     it in LabVIEW. To SEE the control, call ``render`` on the same path. It does not
@@ -379,13 +379,13 @@ def _render_work(
     userlib: str | list[str] | None,
     instrlib: str | list[str] | None,
     search_path: list[str] | None,
-    view: str,
+    view: str | None,
     no_auto_vilib: bool,
 ) -> dict[str, Any]:
     p = Path(vi_path).resolve()
     if not file_is_present(p):
         raise FileNotFoundError(f"File not found: {vi_path}")
-    views = views_for(p, view)
+    views = views_for(p, view, "html")
     store = project_store_for(p)
     build = _build(vilib, userlib, instrlib, search_path, store, no_auto_vilib)
     roots = build.library_roots()
@@ -449,7 +449,7 @@ async def render(
     userlib: str | list[str] | None = None,
     instrlib: str | list[str] | None = None,
     search_path: list[str] | None = None,
-    view: str = "block-diagram",
+    view: str | None = None,
     no_auto_vilib: bool = False,
     timeout: float | None = None,
     ctx: Context | None = None,
@@ -463,9 +463,11 @@ async def render(
     binary, in a zoom/pan page with a light/dark toggle. This is the tool for
     "show me / draw / what does this look like".
 
-    ``view`` is ``"block-diagram"`` (the default), ``"front-panel"`` or
-    ``"both"``. A ``.ctl`` has only a front panel, so every ``view`` gives that
-    one picture. Any other value is an error.
+    ``view`` is ``"block-diagram"``, ``"front-panel"``, ``"combined"`` (both
+    pictures in one page, switched by a Block Diagram / Front Panel tab) or
+    ``"both"`` (two pages). With no ``view`` a VI's page is ``"combined"``. A
+    ``.ctl`` has only a front panel, so every ``view`` gives that one picture.
+    Any other value is an error.
 
     Returns ``{render_path, bytes, vi_name, vi_path, status, problems}``:
     ``render_path`` is a

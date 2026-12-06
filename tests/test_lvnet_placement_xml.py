@@ -16,6 +16,7 @@ import pytest
 
 from lvkit.graph.lvnet_parse import LvnetParseError, parse_lvnet
 from lvkit.graph.lvnet_reconstruct import LvnetReconstructError, reconstruct_module
+from lvkit.graph.lvnet_value_write import value_text
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from tests import placement_cases as cases
 from tests.structure_diagrams import Views, load
@@ -36,31 +37,36 @@ def _round_trips(views: Views) -> None:
 
 _TWO_FRAMES = (
     "{header}"
-    "      frame {first} :\n"
-    "        read Gain\n"
-    "      frame {second} :\n"
-    "        Rate = 3\n"
-    "    Total = 9"
+    "      {first}:\n"
+    "        terminal#5010 with (object=front-panel::'Gain')\n"
+    "      {second}:\n"
+    "        front-panel::'Rate' with (constant=#1040) = 3\n"
+    "    front-panel::'Total' with (constant=#709) = 9"
 )
 
 
 @pytest.mark.parametrize(
     ("kind", "header", "first", "second"),
     [
-        ("case", "    case ? (id 600) :\n", '"False"', '"True"'),
+        (
+            "case",
+            "    case-structure#600:\n      in selector : Boolean unwired\n",
+            "case False",
+            "case True",
+        ),
         (
             "event",
-            "    event-structure (id 4000) :\n",
-            '"[0] Timeout"',
-            '"[1] Value Change"',
+            "    event-structure#4000:\n",
+            "case ? 'Timeout'",
+            "case ? 'Value Change'",
         ),
-        ("flat", "    flat-sequence (id 1000) :\n", "[0]", "[1]"),
-        ("stacked", "    stacked-sequence (id 2000) :\n", "[0]", "[1]"),
+        ("flat", "    flat-sequence#1000:\n", "frame 0", "frame 1"),
+        ("stacked", "    stacked-sequence#2000:\n", "frame 0", "frame 1"),
         (
             "disable",
-            "    diagram-disable (id 3000) :\n",
-            "Enabled, default",
-            "Disabled",
+            "    diagram-disable#3000:\n",
+            "subdiagram enabled",
+            "subdiagram disabled",
         ),
     ],
 )
@@ -78,11 +84,12 @@ def test_a_terminal_in_a_frame_is_a_line_of_that_frame(
     [
         (
             "whileLoop",
-            "while-loop (stop=if-true) (id 400) :",
-            "      loop_400::condition = ?\n",
+            "while-loop#400 with (stop=if-true):\n      in condition : Boolean\n"
+            "      out i : I32",
+            "      while-loop#400::condition unwired\n",
         ),
-        ("forLoop", "for-loop (id 400) :", ""),
-        ("inplace", "in-place-element (id 5000) :", ""),
+        ("forLoop", "for-loop#400:\n      in N : I32 unwired\n      out i : I32", ""),
+        ("inplace", "in-place-element#5000:", ""),
     ],
 )
 def test_a_terminal_in_a_single_body_is_a_line_of_that_body(
@@ -90,7 +97,9 @@ def test_a_terminal_in_a_single_body_is_a_line_of_that_body(
 ) -> None:
     views = _views(tmp_path, cases.placement_xml(kind))
     assert views.diagram == (
-        f"    {header}\n      read Gain\n      Rate = 3\n{tail}    Total = 9"
+        f"    {header}\n      terminal#5010 with (object=front-panel::'Gain')\n"
+        f"      front-panel::'Rate' with (constant=#1040) = 3\n{tail}"
+        "    front-panel::'Total' with (constant=#709) = 9"
     )
     _round_trips(views)
 
@@ -100,14 +109,17 @@ def test_a_terminal_in_a_loop_in_a_frame_is_a_line_of_the_loop(
 ) -> None:
     views = _views(tmp_path, cases.nested_xml())
     assert views.diagram == (
-        "    case ? (id 600) :\n"
-        '      frame "False" :\n'
-        "        read Gain\n"
-        '      frame "True" :\n'
-        "        while-loop (stop=if-true) (id 400) :\n"
-        "          Rate = 3\n"
-        "          loop_400::condition = ?\n"
-        "    Total = 9"
+        "    case-structure#600:\n"
+        "      in selector : Boolean unwired\n"
+        "      case False:\n"
+        "        terminal#5010 with (object=front-panel::'Gain')\n"
+        "      case True:\n"
+        "        while-loop#400 with (stop=if-true):\n"
+        "          in condition : Boolean\n"
+        "          out i : I32\n"
+        "          front-panel::'Rate' with (constant=#1040) = 3\n"
+        "          while-loop#400::condition unwired\n"
+        "    front-panel::'Total' with (constant=#709) = 9"
     )
     _round_trips(views)
 
@@ -147,10 +159,11 @@ def test_a_vi_with_no_placed_terminal_prints_what_it_always_did(
         cases.case_in_without_terminals(),
     )
     assert views.diagram == (
-        "    case ? (id 600) :\n"
-        '      frame "False" :\n'
-        '      frame "True" :\n'
-        "    Total = 9"
+        "    case-structure#600:\n"
+        "      in selector : Boolean unwired\n"
+        "      case False:\n"
+        "      case True:\n"
+        "    front-panel::'Total' with (constant=#709) = 9"
     )
     assert "read" not in views.diagram
 
@@ -170,22 +183,29 @@ def _shared(tmp_path: Path, *, indicators: bool) -> Views:
 
 def test_two_indicators_with_one_label_keep_their_own_sources(tmp_path: Path) -> None:
     views = _shared(tmp_path, indicators=True)
-    assert views.lvnet.split("  front-panel :\n")[1].splitlines()[:3] == [
-        "    pattern : 4800",
-        "    out  x (id 5020) : I32 @0",
-        "    out  x (id 5030) : I32 @1",
+    assert views.lvnet.split("  front-panel:\n")[1].splitlines()[:3] == [
+        "    pattern 4800",
+        "    out 'x'#20@0 : I32 ? with (class=Digital, "
+        "terminal=#5020)",
+        "    out 'x'#30@1 : I32 ? with (class=Digital, "
+        "terminal=#5030)",
     ]
     assert views.diagram == (
-        "    case ? (id 600) :\n"
-        '      frame "False" :\n'
-        '      frame "True" :\n'
-        "        x (id 5020) = 2\n"
-        "    x (id 5030) = 1"
+        "    case-structure#600:\n"
+        "      in selector : Boolean unwired\n"
+        "      case False:\n"
+        "      case True:\n"
+        "        front-panel::'x'#20 with (constant=#1040) = 2\n"
+        "    front-panel::'x'#30 with (constant=#709) = 1"
     )
     module = build_netlist_from_graph(views.graph, views.vi)
     rebuilt = reconstruct_module(parse_lvnet(views.lvnet))
     assert [
-        (o.terminal_uid, o.placed, o.source.lvnet_value)  # type: ignore[union-attr]
+        (
+            o.terminal_uid,
+            o.placed,
+            value_text(o.source.value, o.source.lv_type),  # type: ignore[union-attr]
+        )
         for o in rebuilt.outputs
     ] == [("5020", True, "2"), ("5030", False, "1")]
     _assert_graph_identity(module, rebuilt, "T.vi")
@@ -198,10 +218,11 @@ def test_two_indicators_with_one_label_keep_their_own_sources(tmp_path: Path) ->
 def test_two_controls_with_one_label_say_which_is_read(tmp_path: Path) -> None:
     views = _shared(tmp_path, indicators=False)
     assert views.diagram == (
-        "    case ? (id 600) :\n"
-        '      frame "False" :\n'
-        '      frame "True" :\n'
-        "        read x (id 5020)"
+        "    case-structure#600:\n"
+        "      in selector : Boolean unwired\n"
+        "      case False:\n"
+        "      case True:\n"
+        "        terminal#5020 with (object=front-panel::'x'#20)"
     )
     _round_trips(views)
     assert [(i["name"], i.get("scope")) for i in views.json["inputs"]] == [
@@ -211,17 +232,34 @@ def test_two_controls_with_one_label_say_which_is_read(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("indicators", [True, False])
-def test_terse_text_cannot_say_which_of_two_same_label_terminals(
+def test_terse_text_says_which_of_two_same_label_terminals(
     tmp_path: Path, indicators: bool
 ) -> None:
     views = _shared(tmp_path, indicators=indicators)
-    with pytest.raises(LvnetReconstructError, match="use verbose text"):
-        reconstruct_module(parse_lvnet(views.terse))
+    assert "'x'#20" in views.terse
+    assert "'x'#30" in views.terse
+    rebuilt = reconstruct_module(parse_lvnet(views.terse))
+    direction = "output" if indicators else "input"
+    pane = [t for t in rebuilt.connector_pane.terminals if t.direction == direction]
+    assert [(t.terminal_uid, t.front_panel_uid) for t in pane] == [
+        (None, "20"),
+        (None, "30"),
+    ]
+    if indicators:
+        assert [o.front_panel_uid for o in rebuilt.outputs] == ["20", "30"]
 
 
-def test_an_unshared_label_has_no_identity_in_the_text(tmp_path: Path) -> None:
+def test_an_unshared_label_has_its_identity_only_in_verbose_text(
+    tmp_path: Path,
+) -> None:
     views = _views(tmp_path, cases.placement_xml("case"))
-    assert "(id 50" not in views.lvnet
+    assert "#50" not in views.terse.replace("terminal#5010", "")
+    assert (
+        "out 'Rate'#20@0 : I32 ? "
+        "with (class=Digital, terminal=#5020)"
+    ) in views.lvnet
+    assert "in 'Gain'#10 : I32 with (class=Digital, terminal=#5010" in views.lvnet
+    assert "terminal=#5010)" in views.lvnet
 
 
 def test_a_name_that_ends_like_an_identity_is_quoted(tmp_path: Path) -> None:
@@ -230,32 +268,34 @@ def test_a_name_that_ends_like_an_identity_is_quoted(tmp_path: Path) -> None:
         cases.placement_xml("case"),
         cases.FRONT_PANEL.replace('"Rate"', '"Rate (id 7)"'),
     )
-    assert '"Rate (id 7)" = 3' in views.lvnet
+    assert "front-panel::'Rate (id 7)' with (constant=#1040) = 3" in views.lvnet
     _round_trips(views)
 
 
 def test_a_read_of_no_control_is_an_error() -> None:
     text = (
-        "vi V.vi :\n  block-diagram :\n"
-        "    for-loop :\n      read Missing\n"
+        "vi 'V.vi':\n  block-diagram:\n"
+        "    for-loop#1:\n      terminal#7 with (object=front-panel::'Missing')\n"
     )
     with pytest.raises(LvnetReconstructError, match="names no control"):
         reconstruct_module(parse_lvnet(text))
 
 
 def test_read_on_the_vi_diagram_is_an_error() -> None:
-    with pytest.raises(LvnetParseError, match="read <Control>"):
-        parse_lvnet("vi V.vi :\n  block-diagram :\n    read Gain\n")
+    with pytest.raises(LvnetParseError, match="belongs inside a structure"):
+        parse_lvnet(
+            "vi 'V.vi':\n  block-diagram:\n    terminal#5010 with (object=front-panel::'Gain')\n"  # noqa: E501
+        )
 
 
-_PANE = "vi V.vi :\n  front-panel :\n    in   Gain : I32\n    out  Rate : I32\n"
+_PANE = "vi 'V.vi':\n  front-panel:\n    in 'Gain' : I32\n    out 'Rate' : I32\n"
 
 
 def test_a_read_after_an_indicator_drive_is_an_error() -> None:
     text = (
         _PANE
-        + "  block-diagram :\n    for-loop :\n      Rate = 3\n      read Gain\n"
-        + "    Rate = 1\n"
+        + "  block-diagram:\n    for-loop#1:\n      front-panel::'Rate' = 3\n"
+        + "      terminal#5010 with (object=front-panel::'Gain')\n    front-panel::'Rate' = 1\n"  # noqa: E501
     )
     with pytest.raises(LvnetReconstructError, match="first and its indicator"):
         reconstruct_module(parse_lvnet(text))
@@ -264,8 +304,9 @@ def test_a_read_after_an_indicator_drive_is_an_error() -> None:
 def test_a_control_is_read_once_in_a_body() -> None:
     text = (
         _PANE
-        + "  block-diagram :\n    for-loop :\n      read Gain\n      read Gain\n"
-        + "    Rate = 1\n"
+        + "  block-diagram:\n    for-loop#1:\n"
+        + "      terminal#5010 with (object=front-panel::'Gain')\n"
+        + "      terminal#5010 with (object=front-panel::'Gain')\n    front-panel::'Rate' = 1\n"  # noqa: E501
     )
     with pytest.raises(LvnetReconstructError, match="appears twice"):
         reconstruct_module(parse_lvnet(text))

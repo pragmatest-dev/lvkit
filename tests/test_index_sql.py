@@ -663,12 +663,11 @@ def test_jki_error_indicator_histogram_is_a_small_table():
     assert res.rows  # non-empty histogram
     top_name, top_count = res.rows[0]
     assert top_name == "error out"
-    assert top_count == 386  # 382 in the .vi files + 4 in the .vit templates
-    # It's a small histogram, not a row dump — exactly 18 distinct names, three of
-    # them (`control_219`, `control_305`, `control_1442`) unlabeled error clusters.
-    # 19 -> 18: the `filtered error details` output of the two `Filter Error Codes`
-    # VIs (Scalar, Array) is a typedef named "Filtered Error Details" whose fields
-    # are only {code, source}; an error cluster is exactly status/code/source, so
-    # it is no longer counted by its typedef name.
-    assert len(res.rows) == 18
+    assert top_count == 400  # 396 in the .vi files + 4 in the .vit templates
+    # It's a small histogram, not a row dump — exactly 15 distinct names. Eight are
+    # `control_N`: the `Built Project Integration` VIs save no label for their
+    # error out indicator (only its fields' labels). The `filtered error details`
+    # output of the two `Filter Error Codes` VIs is not counted: its typedef's
+    # fields are only {code, source}, and an error cluster is status/code/source.
+    assert len(res.rows) == 15
     assert not res.truncated

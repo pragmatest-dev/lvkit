@@ -102,6 +102,18 @@ def _row_terminal_ids(elem: ET.Element) -> tuple[tuple[str | None, str], ...]:
     return tuple(rows)
 
 
+def _row_stored_flag_0(elem: ET.Element) -> tuple[bool, ...]:
+    """The ``Tag0000`` flag (hex, ``00`` or ``01``) of each ``paramInfo`` row, in
+    file order; a row with no ``Tag0000`` reads False."""
+    info = elem.find("paramInfo")
+    if info is None:
+        return ()
+    return tuple(
+        int((row.findtext("Tag0000") or "0").strip() or "0", 16) != 0
+        for row in info.findall("SL__arrayElement")
+    )
+
+
 def _thread(elem: ET.Element) -> ExtFuncThread | None:
     value = int(elem.findtext("threadInfo") or "0", 16)
     try:
@@ -141,6 +153,10 @@ def extfunc_call(elem: ET.Element) -> ExtFuncCall:
         row_terminal_ids=_row_terminal_ids(elem),
         func_td=int(func_td, 16) if func_td else None,
         thread=_thread(elem),
+        reserve_callback=clean_labview_string(elem.findtext("reserveCB")),
+        unreserve_callback=clean_labview_string(elem.findtext("unreserveCB")),
+        abort_callback=clean_labview_string(elem.findtext("abortCB")),
+        row_stored_flag_0=_row_stored_flag_0(elem),
     )
 
 

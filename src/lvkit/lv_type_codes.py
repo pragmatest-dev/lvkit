@@ -19,6 +19,7 @@ if TYPE_CHECKING:
 TD_FULL_TYPE = _lv_datatype.TD_FULL_TYPE
 REFNUM_TYPE = _lv_datatype.REFNUM_TYPE
 MEASURE_DATA_FLAVOR = _lv_datatype.MEASURE_DATA_FLAVOR
+TAG_TYPE = _lv_datatype.TAG_TYPE
 
 BOOLEAN_TYPE_NAMES: frozenset[str] = frozenset(
     {TD_FULL_TYPE.Boolean.name, TD_FULL_TYPE.BooleanU16.name}
@@ -181,6 +182,15 @@ def plain_number_name(type_name: str) -> str:
     """The number type a value of ``type_name`` flattens as: the plain number
     inside a unit type, else ``type_name`` itself."""
     return _PLAIN_NUMBER.get(type_name, type_name)
+
+
+def unit_number_name(type_name: str) -> str | None:
+    """The number with units that wraps the plain number ``type_name``, ``None``
+    when ``type_name`` is no plain number a unit can be on."""
+    for unit_name, plain_name in _PLAIN_NUMBER.items():
+        if plain_name == type_name:
+            return unit_name
+    return None
 
 
 def is_unit_number_name(type_name: str | None) -> bool:

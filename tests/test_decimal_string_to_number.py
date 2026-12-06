@@ -52,7 +52,7 @@ def test_describe_and_lvnet_name_the_function(tmp_path: Path) -> None:
         tmp_path, 1184, [(0, True), (1, True), (2, False), (3, False), (4, False)]
     )
     assert text.endswith("## Operations\nDecimal String To Number [prim 1184]")
-    assert "function Decimal_String_To_Number_10 : Decimal String To Number" in lvnet
+    assert "function 'Decimal String To Number'#10:" in lvnet
 
 
 def test_ni_table_rows() -> None:

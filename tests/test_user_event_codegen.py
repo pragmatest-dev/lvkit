@@ -33,6 +33,7 @@ from tests.event_diagrams import (
     value_change_frame,
 )
 from tests.live_io_recorder import Recorder
+from tests.lvnet_names import inline_named_types
 from tests.user_event_diagrams import (
     BOOL,
     ListenFrame,
@@ -568,45 +569,49 @@ While Loop
     in  tunnel (error out)"""
 
 _TERSE = """\
-vi Stopper.vi :
-  front-panel :
-    pattern : 4800
-    out  Stop Seen : TF @0
-    out  Timed Out : TF @1
-  block-diagram :
-    function Create_User_Event_114 : Create User Event
-      in   user event datatype : TF                    = False
-      in   error in (no error) : Error                 default
-      out  user event          : User Event refnum{TF}
-      out  error out           : Error
-    function Reg_Events_128 : Reg Events
-      in   event registration refnum : Event Registration refnum{User Event refnum{TF}} default
-      in   error in (no error)       : Error                 = Create_User_Event_114::error out
-      in   event source              : User Event refnum{TF} = Create_User_Event_114::user event
-      out  event registration refnum : Event Registration refnum{User Event refnum{TF}}
-      out  error out                 : Error
-    function Generate_User_Event_141 : Generate User Event
-      in   user event     : User Event refnum{TF} = Create_User_Event_114::user event
-      in   event data     : TF                    = True
-      in   error in       : Error                 = Reg_Events_128::error out
-      out  user event out : User Event refnum{TF}
-      out  error out      : Error
-    while-loop (stop=if-true) :
-      loop_147::in1 = Generate_User_Event_141::error out
-      event-structure :
-        event_158::dynamic = Reg_Events_128::event registration refnum
-        frame "[0] Timeout" :
-          function Event_Data_Node_175 : Event Data Node
-            in   0 : Cluster{ Source : U32, Type : U32, Time : U32 } default
-          Timed Out = True
-          event_158::out0 = True
-        frame "[1] <Stop>: User Event" :
-          function Event_Data_Node_178 : Event Data Node
-            in   0    : Cluster{ Source : U32, Type : U32, Time : U32, UsrEvtRef : User Event refnum, Stop : TF } default
-            out  Stop : TF
-          Stop Seen = Event_Data_Node_178::Stop
-          event_158::out0 = True
-      loop_147::condition = event_158::out0"""  # noqa: E501
+vi 'Stopper.vi':
+  front-panel:
+    out 'Stop Seen'@0 : Boolean
+    out 'Timed Out'@1 : Boolean
+  block-diagram:
+    function 'Create User Event'#114:
+      in 'user event datatype' : Boolean = False
+      in 'error in (no error)' : Error unwired
+      out 'user event' : UserEventRefnum{Boolean}
+      out 'error out' : Error
+    function 'Reg Events'#128:
+      in 'event registration refnum' : EventRegistrationRefnum{'Stop' 'User Event' : UserEventRefnum{Boolean}} unwired
+      out 'event registration refnum' : EventRegistrationRefnum{'Stop' 'User Event' : UserEventRefnum{Boolean}}
+      in 'error in (no error)' : Error = 'Create User Event'#114::'error out'
+      out 'error out' : Error
+      in 'event source' : UserEventRefnum{Boolean} = 'Create User Event'#114::'user event'
+    function 'Generate User Event'#141:
+      in 'user event' : UserEventRefnum{Boolean} = 'Create User Event'#114::'user event'
+      in 'event data' : Boolean = True
+      in 'error in' : Error = 'Reg Events'#128::'error out'
+      out 'user event out' : UserEventRefnum{Boolean}
+      out 'error out' : Error
+    while-loop#147 with (stop=if-true):
+      in condition : Boolean
+      out i : I32
+      tunnel in0 : EventRegistrationRefnum{'Stop' 'User Event' : UserEventRefnum{Boolean}} = 'Reg Events'#128::'event registration refnum'
+      tunnel in1 : Error = 'Generate User Event'#141::'error out'
+      event-structure#158:
+        in timeout : I32 unwired ; default -1
+        in dynamic : EventRegistrationRefnum{'Stop' 'User Event' : UserEventRefnum{Boolean}} = while-loop#147::in0
+        tunnel out0 : Boolean
+        case this-application 'Timeout':
+          event-data-node#175:
+            in @0 : Cluster{'Source' : U32, 'Type' : U32, 'Time' : U32} unwired ; default ?
+          front-panel::'Timed Out' = True
+          event-structure#158::out0 = True
+        case event-structure#158::dynamic.'Stop' 'User Event':
+          event-data-node#178:
+            in @0 : Cluster{'Source' : U32, 'Type' : U32, 'Time' : U32, 'UsrEvtRef' : UserEventRefnum, 'Stop' : Boolean} unwired ; default ?
+            out 'Stop' : Boolean
+          front-panel::'Stop Seen' = event-data-node#178::'Stop'
+          event-structure#158::out0 = True
+      while-loop#147::condition = event-structure#158::out0"""  # noqa: E501
 
 
 def test_the_views_of_a_user_event_vi_are_what_they_were_before_code_generation(
@@ -615,7 +620,7 @@ def test_the_views_of_a_user_event_vi_are_what_they_were_before_code_generation(
     project.add(lifecycle_vi())
     views = project.views("Stopper.vi")
     assert views.describe_body() == _DESCRIBE
-    assert views.terse == _TERSE
+    assert inline_named_types(views.terse) == _TERSE
     assert '"event_rows": [{"name": "Stop", "event_type": 1000}]' in json.dumps(
         views.json
     )

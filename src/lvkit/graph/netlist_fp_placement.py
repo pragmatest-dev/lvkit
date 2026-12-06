@@ -2,7 +2,7 @@
 
 A control or indicator whose terminal lies inside a loop or a case, event,
 sequence or disable frame is read, or written, only when that scope runs. The
-netlist puts its line in that scope: ``read <Control>`` for a control, the drive
+netlist puts its line in that scope: a ``terminal`` node for a control, the drive
 line of an indicator. A terminal on the VI's own diagram has no scope; an
 indicator's drive line is then the end of the diagram and a control has no line.
 

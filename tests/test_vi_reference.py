@@ -159,14 +159,13 @@ def test_static_reference_then_call_views_and_source(tmp_path: Path) -> None:
         "## Operations\nCall By Reference"
     )
     assert _lvnet(loaded).endswith(
-        '    constant Callee_10 : VIRefnum = "Callee.vi"\n'
-        "    subVI Call_By_Reference_30 : Call By Reference\n"
-        "      in   0  : ?        = 5\n"
-        "      in   -3 : ?        default\n"
-        "      in   -1 : VIRefnum = Callee_10\n"
-        "      out  1  : ?\n"
-        "      out  -4 : ?\n"
-        "      out  -2 : ?"
+        "    subvi 'Call By Reference'#30:\n"
+        "      out @-4 : ?\n"
+        "      in @-3 : ? unwired ; default ?\n"
+        "      out @-2 : ?\n"
+        "      in @-1 : ? = vi-server-reference#10::value\n"
+        "      in @0 : ? = 5\n"
+        "      out @1 : ?"
     )
     assert _source(loaded).endswith(
         "from .callee import callee\n\ndef refs():\n    callee(x=5)"
@@ -179,17 +178,17 @@ def test_open_vi_reference_of_a_constant_path_calls_that_vi(tmp_path: Path) -> N
         "## Operations\nOpen VI Reference [prim 8010]\nCall By Reference"
     )
     assert _lvnet(loaded).endswith(
-        "    function Open_VI_Reference_20 : Open VI Reference\n"
-        "      in   options      : ? default\n"
-        '      in   vi path      : ? = Path("Callee_BDHb.xml")\n'
-        "      out  vi reference : ?\n"
-        "    subVI Call_By_Reference_30 : Call By Reference\n"
-        "      in   0  : ? = 5\n"
-        "      in   -3 : ? default\n"
-        "      in   -1 : ? = Open_VI_Reference_20::vi reference\n"
-        "      out  1  : ?\n"
-        "      out  -4 : ?\n"
-        "      out  -2 : ?"
+        "    function 'Open VI Reference'#20:\n"
+        "      out 'vi reference' : ?\n"
+        "      in 'options' : ? unwired ; default ?\n"
+        '      in \'vi path\' : ? = Path("Callee_BDHb.xml")\n'
+        "    subvi 'Call By Reference'#30:\n"
+        "      out @-4 : ?\n"
+        "      in @-3 : ? unwired ; default ?\n"
+        "      out @-2 : ?\n"
+        "      in @-1 : ? = 'Open VI Reference'#20::'vi reference'\n"
+        "      in @0 : ? = 5\n"
+        "      out @1 : ?"
     )
     assert _source(loaded).endswith(
         "from .callee import callee\n\ndef refs():\n    callee(x=5)"
@@ -241,24 +240,23 @@ def test_static_reference_name_open_start_submits_the_call(tmp_path: Path) -> No
         "Open VI Reference [prim 8010]\nStart Asynchronous Call"
     )
     assert _lvnet(loaded).endswith(
-        '    constant Callee_10 : VIRefnum = "Callee.vi"\n'
-        "    property-node Property_Node_60 : VI\n"
-        "      in   0    : VIRefnum = Callee_10\n"
-        "      in   2    : ?        default\n"
-        "      out  1    : ?\n"
-        "      out  3    : ?\n"
-        "      out  Name : ?\n"
-        "    function Open_VI_Reference_20 : Open VI Reference\n"
-        "      in   options      : ? default\n"
-        "      in   vi path      : ? = Property_Node_60::Name\n"
-        "      out  vi reference : ?\n"
-        "    subVI Start_Asynchronous_Call_30 : Start Asynchronous Call\n"
-        "      in   0  : ? = 5\n"
-        "      in   -3 : ? default\n"
-        "      in   -1 : ? = Open_VI_Reference_20::vi reference\n"
-        "      out  1  : ?\n"
-        "      out  -4 : ?\n"
-        "      out  -2 : ?"
+        "    property-node#60:\n"
+        "      in 'reference' : ? = vi-server-reference#10::value\n"
+        "      out 'reference out' : ?\n"
+        "      in 'error in (no error)' : ? unwired ; default ?\n"
+        "      out 'error out' : ?\n"
+        "      out 'Name' : ?\n"
+        "    function 'Open VI Reference'#20:\n"
+        "      out 'vi reference' : ?\n"
+        "      in 'options' : ? unwired ; default ?\n"
+        "      in 'vi path' : ? = property-node#60::'Name'\n"
+        "    subvi 'Start Asynchronous Call'#30 with (label=\"Start Asynchronous Call\"):\n"  # noqa: E501
+        "      out @-4 : ?\n"
+        "      in @-3 : ? unwired ; default ?\n"
+        "      out @-2 : ?\n"
+        "      in @-1 : ? = 'Open VI Reference'#20::'vi reference'\n"
+        "      in @0 : ? = 5\n"
+        "      out @1 : ?"
     )
     source = _source(loaded)
     assert source.endswith(

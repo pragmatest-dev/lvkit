@@ -66,7 +66,7 @@ def _draw_caption(
     subpanel: ParsedFPSubPanel, bounds: Rect, backend: Backend, theme: Theme
 ) -> None:
     label = subpanel.label
-    if label is None or label.hidden or not label.text:
+    if label is None or label.starts_hidden or not label.text:
         return
     x1, y1, _x2, y2 = _shifted(stored_rect(label.bounds), bounds)
     run_colour = label.font_runs[0].color if label.font_runs else None

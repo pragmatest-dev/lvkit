@@ -41,6 +41,7 @@ from ..models import (
     LVTypeKind,
     enum_values_from_labels,
 )
+from .fixed_point import fixed_point_type
 from .naming import build_qualified_name
 
 # Scalars whose descriptor has no body before the label.
@@ -182,6 +183,26 @@ def read_td_list(data: bytes, start: int = 0) -> TdList:
     return TdList(tds, off, None)
 
 
+_VARIABLE_DIMENSION_FLAGS = 0xFF
+_VARIABLE_DIMENSION_SIZE = 0xFFFFFF
+
+
+def dimension_size(flags: int, fixed_size: int) -> int | None:
+    """The size an array descriptor stores for one dimension: None for a dimension
+    of variable size (flags 0xFF and size 0xFFFFFF), else its fixed size."""
+    if flags == _VARIABLE_DIMENSION_FLAGS and fixed_size == _VARIABLE_DIMENSION_SIZE:
+        return None
+    return fixed_size
+
+
+def pool_dimension_sizes(body: bytes, count: int) -> tuple[int | None, ...]:
+    """The sizes of the ``count`` dimensions an array descriptor's ``body`` stores
+    after its ``u16`` count: each a ``u32`` of the flags (top byte) and the fixed
+    size (low 24 bits)."""
+    words = struct.unpack_from(f">{count}I", body, 2)
+    return tuple(dimension_size(word >> 24, word & 0xFFFFFF) for word in words)
+
+
 def unreadable_type(reason: str) -> LVType:
     """The type of a descriptor that did not decode, carrying why."""
     return LVType(kind=LVTypeKind.PRIMITIVE, unreadable=reason)
@@ -292,6 +313,9 @@ class TdPool:
         if full_type == TD_FULL_TYPE.MeasureData:
             return self._decode_measure_data(td)
 
+        if full_type == TD_FULL_TYPE.FixedPoint:
+            return self._decode_fixed_point(td)
+
         if full_type == TD_FULL_TYPE.Cluster:
             return self._decode_cluster(td)
 
@@ -320,6 +344,32 @@ class TdPool:
             measure_flavor=flavor,
         ), _label(td, 2)
 
+    def _decode_fixed_point(self, td: RawTD) -> tuple[LVType, str | None]:
+        """``u16`` flags (data version, range format and data encoding), ``u16``
+        word length, ``u32`` integer word length, then three ranges (minimum,
+        maximum, delta)."""
+        body = td.body
+        flags, word_bits, integer_bits = struct.unpack_from(">HHI", body, 0)
+        data_version = flags & 0x0F
+        range_format = (flags >> 4) & 0x03
+        encoding = (flags >> 6) & 0x01
+        if range_format not in (0, 1):
+            raise PoolError(f"its range format {range_format} is not known")
+        has_properties = range_format == 1 and (word_bits > 0x40 or data_version > 0)
+        range_bytes = 16 if has_properties else 8
+        label_offset = 8 + 3 * range_bytes
+        if len(body) < label_offset:
+            raise PoolError("its body is shorter than its type's layout")
+        minimum_sign = (
+            struct.unpack_from(">H", body, 8)[0] if has_properties else None
+        )
+        return fixed_point_type(
+            encoding=encoding,
+            word_bits=word_bits,
+            integer_bits_stored=integer_bits,
+            minimum_sign=minimum_sign,
+        ), _label(td, label_offset)
+
     def _decode_array(self, td: RawTD) -> tuple[LVType, str | None]:
         """``u16`` ndims, ndims x ``u32`` dimension size, then the element TD."""
         body = td.body
@@ -333,7 +383,8 @@ class TdPool:
             kind=LVTypeKind.ARRAY,
             underlying_type=TD_FULL_TYPE.Array.name,
             element_type=self._ref(elem_ref),
-            dimensions=ndims or 1,
+            dimensions=ndims or None,
+            dimension_sizes=pool_dimension_sizes(body, ndims) if ndims else None,
         ), _label(td, label_off)
 
     def _decode_cluster(self, td: RawTD) -> tuple[LVType, str | None]:

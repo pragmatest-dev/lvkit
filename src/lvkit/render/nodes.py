@@ -44,6 +44,7 @@ from ..graph.models import (
     LabelNode,
     LocalVariableNode,
     PrimitiveNode,
+    StaticVIReferenceNode,
     VINode,
 )
 from ..graph.op_walk import (
@@ -1828,6 +1829,9 @@ class GeneratedGlyphResolver:
             # lines), LabVIEW's default no-icon subVI look — see WrappedBoxGlyph.
             return WrappedBoxGlyph(node.name or "")
         if isinstance(node, ConstantNode):
+            if isinstance(node, StaticVIReferenceNode):
+                # A Static VI Reference shows the VI's name in a plain constant box.
+                return _leaf_const_glyph(None, node.value)
             fam = type_family(node.lv_type)
             if fam in ("cluster", "error_cluster"):
                 raw_uid = node.id.removeprefix(f"{ctx.vi_name}::")

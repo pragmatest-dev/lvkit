@@ -38,7 +38,7 @@ from lvkit.parser.models import ParsedFrontPanel
 from lvkit.parser.node_types import GRefNode
 from tests.corpus_graphs import load_corpus_vi
 from tests.helpers import exec_module, register_nodes
-from tests.samples import SAMPLES_ROOT, missing_sample
+from tests.samples import SAMPLES_ROOT, missing_sample, sample
 
 pytestmark = [pytest.mark.needs_samples, pytest.mark.xdist_group("lv_icon.vi")]
 
@@ -91,9 +91,12 @@ def test_lv_icon_global_variables_name_the_global_vi_and_control() -> None:
 def test_lv_icon_lvnet_lists_the_global_and_keeps_its_real_locals() -> None:
     graph, key = load_corpus_vi(LV_ICON)
     text = render_lvnet(build_netlist_from_graph(graph, key), verbose=True)
-    assert "global-variable Debug_18698 : read Data.vi::Debug" in text
-    assert "global-variable Debug_19484 : write Data.vi::Debug = False" in text
-    assert "    global  Data.vi" in text
+    assert "global-variable#18698 with (object='Data.vi'::front-panel::'Debug', " in text  # noqa: E501
+    write = "global-variable#19484 with (object='Data.vi'::front-panel::'Debug', "
+    assert write in text
+    assert "      in 'Debug'@0 : Boolean = constant#19781::value" in text
+    assert "constant#19781 : Boolean = False" in text
+    assert "    global 'Data.vi'" in text
     assert not any(
         isinstance(n, LocalVariableNode) and n.control_name == "Debug"
         for n in graph.iter_nodes(key)
@@ -177,13 +180,7 @@ def test_every_global_variable_node_in_the_corpus_resolves_its_global_vi() -> No
 
 
 def test_ordinary_local_with_connector_type_zero_stays_local() -> None:
-    vi = (
-        SAMPLES
-        / "JKI-EasyXML/Source/Options API/Private"
-        / "Read VI Hierarchy on Disk Prototype.vi"
-    )
-    if not vi.exists():
-        pytest.skip("sample absent")
+    vi = sample("JKI-VI-Tester/source/Utilities/Read VI Hierarchy on Disk Prototype.vi")
     bd, fp, main_xml = extract_vi_xml(vi, roots=LibraryRoots())
     refs = [
         n

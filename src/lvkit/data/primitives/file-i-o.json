@@ -452,6 +452,7 @@
     },
     "8070": {
       "name": "Read from Text File",
+      "op": "READ_FROM_TEXT_FILE",
       "errors": [
         {
           "exception": "FileNotFoundError",
@@ -525,15 +526,7 @@
           "passes_input": 11
         }
       ],
-      "python_code": {
-        "_body": "_text_read = (_text_file := in_11 if hasattr(in_11, \"read\") else open(in_11, encoding=\"utf-8\")).read()",
-        "text": "_text_read",
-        "refnum_out": "_text_file",
-        "cancelled": "False",
-        "error_out": "in_8"
-      },
-      "inline": false,
-      "note": "Read from Text File (renamed from a mislabelled 'List Folder') -- file (in#11) accepts a refnum or path; text (out#2) is a string, or array of strings when count is wired. NI: file 'can be a refnum or absolute file path. If it is a path, this function opens the file specified by the path'; refnum out 'is the refnum of the file that the function read ... The default is to close the file if it is referenced by a file path ... If you wire refnum out to another function, LabVIEW assumes that the file is still in use until you close it', so refnum out is the open file (a path is opened here, as Open/Create/Replace File does), never the path. Side-effecting IO, not execution-verified.",
+      "note": "Read from Text File (renamed from a mislabelled 'List Folder') -- file (in#11) accepts a refnum or path; text (out#2) is a string, or an array of strings with the Read Lines option (data/function_options.json). count (in#10) is the most characters, or with Read Lines the most lines, to read; a negative count reads the rest of the file. With Read Lines and count unwired, text is the first line as a string; a line is its text without its end-of-line marker. A file opened from a path is closed after the read unless refnum out is wired. NI: file 'can be a refnum or absolute file path. If it is a path, this function opens the file specified by the path'; refnum out 'is the refnum of the file that the function read ... The default is to close the file if it is referenced by a file path ... If you wire refnum out to another function, LabVIEW assumes that the file is still in use until you close it', so refnum out is the open file (a path is opened here, as Open/Create/Replace File does), never the path. Side-effecting IO, not execution-verified.",
       "verified": false
     },
     "8078": {

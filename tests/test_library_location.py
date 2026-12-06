@@ -11,9 +11,9 @@ from lvkit.docs.generate import _index_sections
 from lvkit.docs.page_names import PageName, page_names
 from lvkit.graph import InMemoryVIGraph, NodeType
 from lvkit.graph.dependency_path import DependencyPath
+from lvkit.graph.lvnet_named_types import render_lvnet_named_types
 from lvkit.graph.lvnet_typedef import render_lvnet_typedef
 from lvkit.graph.netlist_build import _build_dependency_manifest
-from lvkit.graph.render_lvnet import render_lvnet_named_types
 from lvkit.graph.typedef import TypedefInfo, TypedefRef
 from lvkit.library_folders import library_location
 from lvkit.models import LVType, LVTypeKind
@@ -129,7 +129,7 @@ def test_an_lvnet_uses_line_shows_a_library_file_by_its_library_path(
     }
 
 
-def test_a_ctl_uses_line_and_types_footnote_show_library_paths() -> None:
+def test_a_ctl_uses_line_and_types_section_show_library_paths() -> None:
     info = TypedefInfo(
         key="/p/Cfg.ctl",
         name="Cfg.ctl",
@@ -149,19 +149,20 @@ def test_a_ctl_uses_line_and_types_footnote_show_library_paths() -> None:
         used_by=(),
     )
     lines = render_lvnet_typedef(info).splitlines()
-    assert lines[2].split() == ["typedef", "Dir.ctl", ";", "<vilib>/Utility/Dir.ctl"]
-    footnote: list[str] = []
+    assert lines[3] == "    type-def 'Dir.ctl' with (path=\"<vilib>/Utility/Dir.ctl\")"
+    types_lines: list[str] = []
     render_lvnet_named_types(
         {
             "Dir": LVType(
                 LVTypeKind.ENUM, typedef_name="Dir", typedef_path="<vilib>/U/Dir.ctl"
             ),
-            "Own": LVType(LVTypeKind.ENUM, typedef_name="Own", typedef_path="Own.ctl"),
+            "Own": LVType(
+                LVTypeKind.ENUM, typedef_name="Own", typedef_path="./Own.ctl"
+            ),
         },
-        footnote,
+        types_lines,
     )
-    assert footnote[1].endswith("; <vilib>/U/Dir.ctl")
-    assert footnote[2].endswith("; ./Own.ctl")
+    assert types_lines[1].endswith(": Enum{?}")
 
 
 def test_an_ambiguous_dependency_names_a_library_candidate_by_its_library_path(

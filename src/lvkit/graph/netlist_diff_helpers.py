@@ -14,6 +14,7 @@ existing ``from ...graph.netlist import ambiguous_bares`` (etc.) call site --
 
 from __future__ import annotations
 
+from .border_kind import BorderKind
 from .lvnet_settings import settings_items
 from .netlist_models import (
     NetlistConstant,
@@ -27,9 +28,20 @@ from .netlist_models import (
     NetlistTerminalBinding,
     NetRef,
 )
+from .netref_text import (
+    NetNames,
+    binding_terminal_name,
+    hop_input_tunnels,
+    net_names,
+    ref_bare,
+    ref_node,
+    ref_occurrence,
+    ref_render,
+    ref_terminal,
+)
 
 
-def _collect_refs(items: list[NetlistItem]) -> list[NetRef]:
+def _collect_refs(items: list[NetlistItem], names: NetNames) -> list[NetRef]:
     """Every NetRef appearing anywhere in a body (inputs, outputs, and
     scope selectors), for global bare-name disambiguation.
 
@@ -51,13 +63,21 @@ def _collect_refs(items: list[NetlistItem]) -> list[NetRef]:
                 # never a disambiguation source, so skip it here exactly as
                 # it was always absent before Phase A (when it was dropped
                 # from ``inputs`` entirely).
-                refs.extend(b.net for b in item.inputs if b.net is not None)
+                refs.extend(
+                    hop_input_tunnels(b.net, names)
+                    for b in item.inputs
+                    if b.net is not None
+                )
                 refs.extend(o.net for o in item.outputs)
             case NetlistScope():
-                if item.selector is not None:
-                    refs.append(item.selector)
+                refs.extend(
+                    hop_input_tunnels(t.source, names)
+                    for t in item.terminals
+                    if t.net.kind is BorderKind.SELECTOR
+                    and isinstance(t.source, NetRef)
+                )
                 for frame in item.frames:
-                    refs.extend(_collect_refs(frame.body))
+                    refs.extend(_collect_refs(frame.body, names))
             case NetlistFeedback():
                 pass
             case NetlistConstant():
@@ -81,10 +101,16 @@ def ambiguous_bares(module: NetlistModule) -> set[str]:
     ``startTest.TestCase`` vs ``defaultTestResult.TestCase`` instead of two
     ambiguous ``TestCase``).
     """
+    names = net_names(module)
     bare_to_identities: dict[str, set[tuple[str | None, int | None, str]]] = {}
-    for ref in _collect_refs(module.body):
-        identity = (ref.node, ref.occurrence, ref.terminal)
-        bare_to_identities.setdefault(ref.bare, set()).add(identity)
+    for ref in _collect_refs(module.body, names):
+        identity = (
+            ref_node(ref, names.names_by_uid),
+            ref_occurrence(ref, names.occurrence_by_uid),
+            ref_terminal(ref, names),
+        )
+        bare = ref_bare(ref, names)
+        bare_to_identities.setdefault(bare, set()).add(identity)
     return {bare for bare, ids in bare_to_identities.items() if len(ids) > 1}
 
 
@@ -135,7 +161,22 @@ def _instance_name_display(instance: NetlistInstance) -> str:
     return f"{instance.name}{tag}{op_suffix}{obj_suffix}"
 
 
-def instance_line(instance: NetlistInstance, ambiguous: set[str]) -> str:
+def _ref_text(ref: NetRef, names: NetNames, ambiguous: set[str] | None) -> str:
+    """``ref`` as the netlist shows it, naming the producer behind a structure's
+    input tunnel: qualified when its short name is in ``ambiguous`` (``None``:
+    never qualified)."""
+    ref = hop_input_tunnels(ref, names)
+    bare = ref_bare(ref, names)
+    return ref_render(
+        ref,
+        names,
+        qualified=ambiguous is not None and bare in ambiguous,
+    )
+
+
+def instance_line(
+    instance: NetlistInstance, ambiguous: set[str], names: NetNames
+) -> str:
     """NODE-FIRST netlist line: ``"name(ins) -> outs"`` (``"name(ins)"`` when no
     outputs) -- NO indent or gutter; callers own that.
 
@@ -175,11 +216,12 @@ def instance_line(instance: NetlistInstance, ambiguous: set[str]) -> str:
 
     def _bind(b: NetlistTerminalBinding) -> str:
         assert b.net is not None
-        net = b.net.render(qualified=b.net.bare in ambiguous)
+        net = _ref_text(b.net, names, ambiguous)
         # An inverted input wraps the net in `not(...)` -- a function form that
         # reads clearly and can't be mistaken for the primitive "Not Equal?"
         # the way a bare `NOT `/`!` prefix glued to the name would.
-        return f"{b.terminal}={f'not({net})' if b.inverted else net}"
+        terminal = binding_terminal_name(b)
+        return f"{terminal}={f'not({net})' if b.inverted else net}"
 
     # Phase A: ``instance.inputs`` now carries EVERY real terminal, wired or
     # not (see ``NetlistTerminalBinding``) -- this renderer only ever shows
@@ -188,17 +230,28 @@ def instance_line(instance: NetlistInstance, ambiguous: set[str]) -> str:
     ins = ", ".join(_bind(b) for b in wired_inputs)
     base = f"{name_disp}({ins})"
     if instance.outputs:
-        outs = ", ".join(o.net.render(qualified=False) for o in instance.outputs)
+        outs = ", ".join(_ref_text(o.net, names, None) for o in instance.outputs)
         return f"{base} -> {outs}"
     return base
 
 
-def scope_header(scope: NetlistScope, ambiguous: set[str]) -> str:
+def scope_header(scope: NetlistScope, ambiguous: set[str], names: NetNames) -> str:
     """``"case (sel):"`` / ``"while (sel):"`` / ``"for (sel):"`` /
     ``"sequence:"`` / ``"disabled:"`` -- NO indent, no frames."""
     if scope.kind == "sequence":
         return "sequence:"
     sel_str = None
-    if scope.selector is not None:
-        sel_str = scope.selector.render(qualified=scope.selector.bare in ambiguous)
+    selector = next(
+        (
+            t.source
+            for t in scope.terminals
+            if t.net.kind in (BorderKind.SELECTOR, BorderKind.CONDITION)
+            and isinstance(t.source, NetRef)
+        ),
+        None,
+    )
+    if selector is None and scope.condition is not None:
+        selector = scope.condition
+    if selector is not None:
+        sel_str = _ref_text(selector, names, ambiguous)
     return f"{scope.kind} ({sel_str}):" if sel_str else f"{scope.kind}:"

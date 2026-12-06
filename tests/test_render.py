@@ -4740,8 +4740,8 @@ def test_nested_bundle_field_tooltip_shows_dotted_path():
     fields = [ClusterField(name="Sub", type=inner)]
     # The nested leaf keeps its dotted path; the sub-cluster itself (a
     # top-level slot) has none.
-    assert _resolve_nmux_field_path(1, fields) == "Sub.leaf"
-    assert _resolve_nmux_field_path(0, fields) is None
+    assert _resolve_nmux_field_path(1, fields) == ("Sub", "leaf")
+    assert _resolve_nmux_field_path(0, fields) == ()
 
     t = Terminal(
         id="f",
@@ -4750,7 +4750,7 @@ def test_nested_bundle_field_tooltip_shows_dotted_path():
         nmux_role="list",
         nmux_field_index=1,
         display_name="leaf",
-        field_path="Sub.leaf",
+        field_path=("Sub", "leaf"),
         lv_type=LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumFloat64"),
     )
     node = PrimitiveNode(id="n", vi_path="v", node_type="nMux", terminals=[t])

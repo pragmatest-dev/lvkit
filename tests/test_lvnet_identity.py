@@ -13,9 +13,9 @@ prove identity survives the round trip.
 This module is the stronger, missing gate: build a real corpus VI's
 ``NetlistModule`` straight from the graph, render it verbose, parse it back,
 reconstruct a second ``NetlistModule``, and assert the two are equal BY
-IDENTITY -- not by ``netlist_signature`` (the textual/structural projection
-``test_lvnet_roundtrip.py`` already checks) but by a focused recursive
-comparator that walks both trees positionally and asserts:
+IDENTITY -- by a focused recursive comparator that walks both trees
+positionally (beside the field-by-field ``compare_models`` of
+``test_lvnet_roundtrip.py``) and asserts:
 
 - every ``NetlistInstance``/``NetlistConstant`` (a plain node, a labeled
   constant, and a local-variable read/write tap alike -- all three are
@@ -28,25 +28,11 @@ comparator that walks both trees positionally and asserts:
   (``None``) alike;
 - every net reference (a node-terminal binding, a case selector, a
   shift-register/tunnel/gamma-case source, a boundary-output drive)
-  resolves to the SAME producer by identity (``NetRef.producer_uid``/
+  resolves to the SAME producer by identity (``NodeTerminal.node_uid``/
   ``constant_uid``, not display text).
 
-``NetlistFeedback.uid`` is deliberately EXCLUDED from this comparator --
-``lvnet_reconstruct``'s own module docstring documents it as a field
-``render_lvnet`` never reads and is free to invent (a Feedback Node's own
-identity is carried by its ``net`` string, e.g. ``fb0``, not by a separate
-handle+uid the way every other node kind is) -- asserting it here would be
-asserting a losslessness property the format was never designed to have.
-
-This gate found a REAL gap on first run (not a theoretical one): a
-case/loop with no output tunnel/shift-register, and every sequence/
-disabled/event structure (none of which ever spell their own uid into a net
-name), reconstructed with a freshly-minted ``NetlistScope.uid`` instead of
-the original's. The fix -- carrying the structure's own uid directly on its
-header line (`` (id <uid>)``, verbose-only) -- closes it; see
-``lvnet_grammar._LVNET_SCOPE_ID_PREFIX``, ``render_lvnet.
-_lvnet_scope_id_suffix``, ``lvnet_parse._split_scope_header_id``, and
-``lvnet_reconstruct._reconstruct_scope``.
+A Feedback Node's uid is written in its handle, ``feedback-node#<uid>``, and is
+compared like every other node's.
 """
 
 from __future__ import annotations
@@ -59,9 +45,9 @@ import pytest
 
 from lvkit.graph.core import InMemoryVIGraph
 from lvkit.graph.lvnet_drives import is_dead_slot
-from lvkit.graph.lvnet_grammar import lvnet_net_separator
 from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
+from lvkit.graph.lvnet_value_write import value_text
 from lvkit.graph.netlist import (
     BoundaryOutput,
     NetlistConstant,
@@ -77,15 +63,26 @@ from lvkit.graph.netlist import (
     render_lvnet,
 )
 from lvkit.graph.netlist_models import (
+    ConstantRef,
+    ControlRef,
     DefaultValue,
     EtaMerge,
+    FeedbackRef,
     FrameOutputDrive,
     GammaMerge,
-    InPlaceBorderDrive,
     MuMerge,
     NetlistInstanceKind,
+    NodeTerminal,
+    StructureTerminal,
+)
+from lvkit.graph.netref_text import (
+    NetNames,
+    net_names,
+    node_terminal_name,
+    ref_bare,
 )
 from tests.corpus_graphs import load_corpus_vi
+from tests.lvnet_lossless import assert_lossless
 from tests.samples import SAMPLES_ROOT
 
 _JKI_SOURCE_ROOT = SAMPLES_ROOT.joinpath("JKI-VI-Tester/source")
@@ -202,7 +199,7 @@ def _load(vi_path: Path) -> tuple[InMemoryVIGraph, str] | None:
 
 
 # ============================================================
-# The focused identity comparator (NOT netlist_signature)
+# The focused identity comparator
 # ============================================================
 
 
@@ -211,7 +208,7 @@ class _IdentityCtx:
     """The set of uids the ORIGINAL module actually DECLARES (and so gives
     a real ``<handle>``/scope-header to recover in the text) -- the domain
     ``render_lvnet._LvnetHandles.by_uid`` resolves a producer/constant
-    reference through. A ``NetRef.producer_uid``/``constant_uid`` that does
+    reference through. A ``NodeTerminal.node_uid``/``constant_uid`` that does
     NOT fall in this set traces to something the lvnet format never gives
     an identity marker to declare in the first place (an UNLABELED
     constant, inlined as a bare literal with no handle at all -- see
@@ -227,16 +224,18 @@ class _IdentityCtx:
 
     instance_uids: frozenset[str]
     constant_uids: frozenset[str]
-    # ``(direction, label)`` of every front-panel label two terminals share: the
-    # terminals whose uid the text keeps.
-    shared_labels: frozenset[tuple[str, str]] = frozenset()
-    # The labels more than one terminal has in either direction (a reference to a
-    # control names it by uid then).
+    # The labels more than one terminal of the front panel has, in either
+    # direction: the terminals whose uid the text keeps.
     shared_names: frozenset[str] = frozenset()
+    # What each module says about the structures and Feedback Nodes its
+    # references name, to write a structure border as its net text.
+    names_original: NetNames = NetNames({}, {})
+    names_rebuilt: NetNames = NetNames({}, {})
 
     def shown_uid(self, direction: str, name: str, uid: str | None) -> str | None:
-        """A front-panel terminal's uid as the text keeps it."""
-        return uid if (direction, name) in self.shared_labels else None
+        """A front-panel terminal's uid as the text keeps it: verbose text writes it on
+        every front-panel row."""
+        return uid
 
 
 def _collect_declared_uids(items: list[NetlistItem]) -> _IdentityCtx:
@@ -258,13 +257,21 @@ def _collect_declared_uids(items: list[NetlistItem]) -> _IdentityCtx:
             elif isinstance(item, NetlistScope):
                 for frame in item.frames:
                     walk(frame.body)
-            # NetlistFeedback carries no declared handle of its own (its
-            # `net` string IS its identity) -- nothing to collect.
 
     walk(items)
     return _IdentityCtx(
         instance_uids=frozenset(instance_uids), constant_uids=frozenset(constant_uids)
     )
+
+
+def _bare(ref: NetRef) -> str:
+    """A reference's text for a message: a node's terminal is named by the node's
+    uid, since the node may have no instance in the module."""
+    if isinstance(ref, NodeTerminal):
+        return f"{ref.node_uid}.{node_terminal_name(ref)}"
+    if isinstance(ref, StructureTerminal):
+        return f"{ref.structure_uid}.{ref.kind.name}{ref.ordinal}"
+    return ref_bare(ref, NetNames({}, {}))
 
 
 def _compare_net(
@@ -274,9 +281,8 @@ def _compare_net(
     errors: list[str],
     ctx: _IdentityCtx,
 ) -> None:
-    """Compare two net references by PRODUCER IDENTITY, not display text --
-    the reverse of what ``netlist_signature`` does (it compares the
-    rendered text/shape). A ``DefaultValue`` (an unwired terminal's type
+    """Compare two net references by PRODUCER IDENTITY, not display text. A
+    ``DefaultValue`` (an unwired terminal's type
     default) has no producer to identify; its own text is already covered
     by the byte-identity gate (``test_lvnet_reconstruct.py``), so only its
     presence/absence is checked here -- EXCEPT for the one already-
@@ -299,40 +305,59 @@ def _compare_net(
     if a is None or b is None:
         errors.append(f"{path}: net presence mismatch: {a!r} vs {b!r}")
         return
-    if a.boundary or b.boundary:
-        shown = ctx.shown_uid("input", a.bare, a.boundary_uid)
-        if shown != b.boundary_uid:
+    if isinstance(a, StructureTerminal) and isinstance(b, StructureTerminal):
+        # A structure's border: the same structure, border kind and ordinal.
+        if a != b:
+            errors.append(f"{path}: structure net mismatch: {a!r} vs {b!r}")
+        return
+    if isinstance(a, FeedbackRef) and isinstance(b, FeedbackRef):
+        if a != b:
+            errors.append(f"{path}: feedback net mismatch: {a!r} vs {b!r}")
+        return
+    a_bare = _bare(a)
+    b_bare = _bare(b)
+    a_control_uid = a.terminal_uid if isinstance(a, ControlRef) else None
+    b_control_uid = b.terminal_uid if isinstance(b, ControlRef) else None
+    if isinstance(a, ControlRef) or isinstance(b, ControlRef):
+        shown = ctx.shown_uid("input", a_bare, a_control_uid)
+        if shown != b_control_uid:
             errors.append(
-                f"{path}: control terminal mismatch: {shown!r} vs {b.boundary_uid!r}"
+                f"{path}: control terminal mismatch: {shown!r} vs {b_control_uid!r}"
             )
-    if a.producer_uid in ctx.instance_uids or b.producer_uid in ctx.instance_uids:
-        if a.producer_uid != b.producer_uid:
+    a_node_uid = a.node_uid if isinstance(a, NodeTerminal) else None
+    b_node_uid = b.node_uid if isinstance(b, NodeTerminal) else None
+    if a_node_uid in ctx.instance_uids or b_node_uid in ctx.instance_uids:
+        if a_node_uid != b_node_uid:
             errors.append(
-                f"{path}: producer_uid mismatch: {a.producer_uid!r} vs "
-                f"{b.producer_uid!r} (orig bare={a.bare!r})"
+                f"{path}: node_uid mismatch: {a_node_uid!r} vs "
+                f"{b_node_uid!r} (orig bare={a_bare!r})"
             )
         return
-    if a.constant_uid in ctx.constant_uids or b.constant_uid in ctx.constant_uids:
-        if a.constant_uid != b.constant_uid:
+    a_constant_uid = a.constant_uid if isinstance(a, ConstantRef) else None
+    b_constant_uid = b.constant_uid if isinstance(b, ConstantRef) else None
+    if a_constant_uid in ctx.constant_uids or b_constant_uid in ctx.constant_uids:
+        if a_constant_uid != b_constant_uid:
             errors.append(
-                f"{path}: constant_uid mismatch: {a.constant_uid!r} vs "
-                f"{b.constant_uid!r} (orig bare={a.bare!r})"
+                f"{path}: constant_uid mismatch: {a_constant_uid!r} vs "
+                f"{b_constant_uid!r} (orig bare={a_bare!r})"
             )
         return
-    if a.lvnet_value is not None and b.lvnet_value is not None:
+    a_value = value_text(a.value, a.lv_type) if isinstance(a, ConstantRef) else None
+    b_value = value_text(b.value, b.lv_type) if isinstance(b, ConstantRef) else None
+    if a_value is not None and b_value is not None:
         # An INLINE literal recognized as one on BOTH sides (a quoted
         # string/``True``/``False``/number -- ``_parse_source_token``'s
-        # pattern-matched literal shapes): ``.bare`` is the OLD
+        # pattern-matched literal shapes): ``.bare`` is the
         # ``render_netlist``-parity display text (a different quoting
         # convention, e.g. ``'0'``), while ``.lvnet_value`` is the ACTUAL
         # already-escaped text ``render_lvnet`` emits and
         # ``lvnet_reconstruct`` recovers verbatim -- compare THAT, not
         # ``.bare``, or every string/char literal falsely "mismatches" on
         # quoting convention alone.
-        if a.lvnet_value != b.lvnet_value:
+        if a_value != b_value:
             errors.append(
-                f"{path}: literal value mismatch: {a.lvnet_value!r} vs "
-                f"{b.lvnet_value!r} (orig bare={a.bare!r})"
+                f"{path}: literal value mismatch: {a_value!r} vs "
+                f"{b_value!r} (orig bare={a_bare!r})"
             )
         return
     # Exactly one side sets ``lvnet_value`` (the ORIGINAL model always does
@@ -357,8 +382,8 @@ def _compare_net(
     # never mutating the stored field -- see its docstring), while
     # RECONSTRUCTED text captures the ALREADY-``::``-reformed form verbatim
     # -- a real difference in stored representation, not an identity bug.
-    if lvnet_net_separator(a.bare) != lvnet_net_separator(b.bare):
-        errors.append(f"{path}: bare net-text mismatch: {a.bare!r} vs {b.bare!r}")
+    if a_bare != b_bare:
+        errors.append(f"{path}: bare net-text mismatch: {a_bare!r} vs {b_bare!r}")
 
 
 def _compare_instance(
@@ -384,8 +409,12 @@ def _compare_instance(
         if ra is None or rb is None:
             errors.append(f"{path}: reference presence mismatch: {ra!r} vs {rb!r}")
         else:
-            shown = ra.control_uid if ra.control in ctx.shared_names else None
-            if (ra.kind, ra.control, shown) != (rb.kind, rb.control, rb.control_uid):
+            ca, cb = ra.control, rb.control
+            if (ra.kind, ca and ca.name, ca and ca.terminal_uid) != (
+                rb.kind,
+                cb and cb.name,
+                cb and cb.terminal_uid,
+            ):
                 errors.append(f"{path}: reference mismatch: {ra!r} vs {rb!r}")
     if a.kind in (
         NetlistInstanceKind.GLOBAL_VARIABLE,
@@ -411,27 +440,15 @@ def _compare_instance(
     # that must drop a dead pane slot") -- never rendered, so never present
     # to recover on reconstruction. Filtering the ORIGINAL side the same
     # way before comparing puts both sides back in the SAME domain: what
-    # actually reached the text. ``render_lvnet`` ALSO reorders a node's own
-    # terminal lines by ``pane_rank`` (``_render_lvnet_instance``: ``sorted(
-    # instance.inputs, key=lambda b: b.pane_rank)``, ditto outputs) -- the
-    # connector-pane READING order, distinct from ``.inputs``/``.outputs``'s
-    # own stored (render_netlist-parity) list order -- so
-    # ``lvnet_reconstruct`` rebuilds them in THAT rank order; sort the
-    # ORIGINAL side the same way before zipping, or position ``i`` names two
-    # entirely different terminals on the two sides.
-    a_inputs = sorted(
-        (ia for ia in a.inputs if not is_dead_slot(ia.type, ia.net is not None)),
-        key=lambda ia: ia.pane_rank,
-    )
+    # actually reached the text. Both sides list a node's terminals by index.
+    a_inputs = [ia for ia in a.inputs if not is_dead_slot(ia.type, ia.net is not None)]
     if len(a_inputs) != len(b.inputs):
         errors.append(
             f"{path}: input count mismatch: {len(a_inputs)} vs {len(b.inputs)}"
         )
     else:
         for i, (ia, ib) in enumerate(zip(a_inputs, b.inputs)):
-            _compare_net(
-                ia.net, ib.net, f"{path}.in[{i}]({ia.terminal!r})", errors, ctx
-            )
+            _compare_net(ia.net, ib.net, f"{path}.in[{i}]({ia.name!r})", errors, ctx)
     # NOTE: an instance's OWN outputs are deliberately NOT compared here --
     # each output's net is the instance declaring ITSELF as producer (its
     # `.node`/`.producer_uid` is this SAME instance, already asserted
@@ -466,26 +483,35 @@ def _compare_scope(
         return
 
     if a.settings != b.settings:
-        errors.append(
-            f"{path}: settings mismatch: {a.settings!r} vs {b.settings!r}"
-        )
-    if a.kind == "case":
-        _compare_net(a.selector, b.selector, f"{path}.selector", errors, ctx)
+        errors.append(f"{path}: settings mismatch: {a.settings!r} vs {b.settings!r}")
     if a.kind in ("for", "while"):
-        _compare_net(a.selector, b.selector, f"{path}.condition", errors, ctx)
-        _compare_net(a.count, b.count, f"{path}.count", errors, ctx)
+        _compare_net(a.condition, b.condition, f"{path}.condition", errors, ctx)
 
-    if len(a.inputs) != len(b.inputs):
+    if len(a.terminals) != len(b.terminals):
         errors.append(
-            f"{path}: input count mismatch: {len(a.inputs)} vs {len(b.inputs)}"
+            f"{path}: terminal count mismatch: {len(a.terminals)} vs {len(b.terminals)}"
         )
     else:
-        for i, (ia, ib) in enumerate(zip(a.inputs, b.inputs)):
-            if lvnet_net_separator(ia.net) != lvnet_net_separator(ib.net):
-                errors.append(
-                    f"{path}.inputs[{i}]: net mismatch: {ia.net!r} vs {ib.net!r}"
-                )
-            _compare_net(ia.value, ib.value, f"{path}.inputs[{i}]", errors, ctx)
+        for i, (ta, tb) in enumerate(zip(a.terminals, b.terminals)):
+            where = f"{path}.terminals[{i}]"
+            if (ta.net, ta.direction, ta.hidden, ta.mode, ta.conditional, ta.depth) != (
+                tb.net,
+                tb.direction,
+                tb.hidden,
+                tb.mode,
+                tb.conditional,
+                tb.depth,
+            ):
+                errors.append(f"{where}: terminal mismatch: {ta!r} vs {tb!r}")
+            if (ta.source is None) != (tb.source is None) or len(ta.back) != len(
+                tb.back
+            ):
+                errors.append(f"{where}: source mismatch: {ta!r} vs {tb!r}")
+                continue
+            if ta.source is not None and tb.source is not None:
+                _compare_net(ta.source, tb.source, where, errors, ctx)
+            for j, (ba, bb) in enumerate(zip(ta.back, tb.back)):
+                _compare_net(ba, bb, f"{where}.back[{j}]", errors, ctx)
     if len(a.frames) != len(b.frames):
         errors.append(
             f"{path}: frame count mismatch: {len(a.frames)} vs {len(b.frames)}"
@@ -493,17 +519,15 @@ def _compare_scope(
     else:
         for i, (fa, fb) in enumerate(zip(a.frames, b.frames)):
             frame_path = f"{path}.frame[{i}]"
-            # case AND disabled scopes encode ``is_default`` in the frame
-            # header (§8's ``, default`` marker) and must round-trip it. Case:
-            # the TextTestRunner/run.vi bug (two frames both labeled "Error",
-            # only one the default). Disabled: a diagram-disable's ``Enabled``
-            # frame (or a conditional-disable/type-spec matched frame) is the
-            # ACTIVE one -- previously dropped by ``lvnet_reconstruct``, now
-            # recovered via the same ``, default`` marker. sequence/event/loop
+            # case AND disabled scopes round-trip ``is_default``: a case frame's
+            # ``default`` marker (the TextTestRunner/run.vi bug: two frames both
+            # labeled "Error", only one the default), a Conditional Disable's
+            # ``subdiagram default``. A disabled frame also round-trips ``active``
+            # (``subdiagram enabled``, ``(active=True)``). sequence/event/loop
             # frames have no default concept (always ``is_default=False``).
-            if a.kind == "event" and fa.label != fb.label:
+            if a.kind == "event" and fa.events != fb.events:
                 errors.append(
-                    f"{frame_path}: event label mismatch: {fa.label!r} vs {fb.label!r}"
+                    f"{frame_path}: events mismatch: {fa.events!r} vs {fb.events!r}"
                 )
             if a.kind in ("case", "disabled"):
                 if fa.is_default != fb.is_default:
@@ -517,13 +541,13 @@ def _compare_scope(
                 # reconstructed already-quoted text, so both sides are
                 # normalized to the same rendered token first.
                 if a.kind == "case":
-                    same_values = fa.values == fb.values
+                    same_values = (fa.values, fa.value) == (fb.values, fb.value)
                 else:
-                    same_values = fa.label == fb.label
+                    same_values = (fa.value, fa.active) == (fb.value, fb.active)
                 if not same_values:
                     errors.append(
                         f"{frame_path}: selector value mismatch: "
-                        f"{fa.values or fa.label!r} vs {fb.values or fb.label!r}"
+                        f"{fa.values or fa.value!r} vs {fb.values or fb.value!r}"
                     )
             _compare_items(fa.body, fb.body, frame_path, errors, ctx)
 
@@ -542,7 +566,6 @@ def _compare_scope(
             continue
         if isinstance(ma, MuMerge):
             assert isinstance(mb, MuMerge)
-            _compare_net(ma.init, mb.init, f"{merge_path}.init", errors, ctx)
             _compare_net(ma.recur, mb.recur, f"{merge_path}.recur", errors, ctx)
         elif isinstance(ma, EtaMerge):
             assert isinstance(mb, EtaMerge)
@@ -550,17 +573,10 @@ def _compare_scope(
             _compare_net(
                 ma.condition, mb.condition, f"{merge_path}.condition", errors, ctx
             )
-        elif isinstance(ma, InPlaceBorderDrive):
-            assert isinstance(mb, InPlaceBorderDrive)
-            if lvnet_net_separator(ma.net) != lvnet_net_separator(mb.net):
-                errors.append(
-                    f"{merge_path}: drive net mismatch: {ma.net!r} vs {mb.net!r}"
-                )
-            _compare_net(ma.value, mb.value, f"{merge_path}.value", errors, ctx)
         elif isinstance(ma, FrameOutputDrive):
             assert isinstance(mb, FrameOutputDrive)
-            if (lvnet_net_separator(ma.net), ma.frame) != (
-                lvnet_net_separator(mb.net),
+            if (ma.net, ma.frame) != (
+                mb.net,
                 mb.frame,
             ):
                 errors.append(f"{merge_path}: frame output mismatch: {ma!r} vs {mb!r}")
@@ -583,12 +599,8 @@ def _compare_feedback(
     errors: list[str],
     ctx: _IdentityCtx,
 ) -> None:
-    # `.uid` deliberately NOT compared -- ``lvnet_reconstruct``'s own module
-    # docstring documents it as a field ``render_lvnet`` never reads and is
-    # free to invent (a Feedback Node's identity is carried by its `net`
-    # string, e.g. `fb0`, not by a separate handle+uid).
-    if a.net != b.net:
-        errors.append(f"{path}: feedback net mismatch: {a.net!r} vs {b.net!r}")
+    if (a.uid, a.initializer_on, a.lv_type) != (b.uid, b.initializer_on, b.lv_type):
+        errors.append(f"{path}: feedback node mismatch: {a!r} vs {b!r}")
     if a.settings != b.settings:
         errors.append(f"{path}: settings mismatch: {a.settings!r} vs {b.settings!r}")
     _compare_net(a.init, b.init, f"{path}.init", errors, ctx)
@@ -670,13 +682,8 @@ def _assert_graph_identity(
     # ``_IdentityCtx``'s own docstring).
     ctx = replace(
         _collect_declared_uids(orig.body),
-        shared_labels=frozenset(
-            key
-            for key, n in Counter(
-                (t.direction, t.name) for t in orig.connector_pane.terminals
-            ).items()
-            if n > 1
-        ),
+        names_original=net_names(orig),
+        names_rebuilt=net_names(recon),
         shared_names=frozenset(
             name
             for name, n in Counter(
@@ -742,6 +749,8 @@ def _assert_graph_identity(
             zip(orig.off_pane_outputs, recon.off_pane_outputs)
         ):
             _compare_indicator(oa, ob, f"off_pane_outputs[{i}]", errors, ctx)
+
+    assert_lossless(orig, recon, vi_label)
 
     assert not errors, (
         f"lvnet graph-identity round-trip found {len(errors)} mismatch(es) "

@@ -7,13 +7,17 @@ limit value, In Range? is always FALSE and LabVIEW switches the lower limit valu
 and the upper limit value internally before computing coerced(x)"; an array x with
 scalar limits is compared element by element.
 
-Whether each limit is included in ``In Range?`` is the node's own setting, saved
-in its ``objFlags``: bit 0x200000 is Include Lower Limit and bit 0x100000 is
-Include Upper Limit. With no ``objFlags`` recorded the lower limit is included and
-the upper limit excluded, the default the maintainer settled from forum posts
-(2026-11-16). The flags affect only ``In Range?``; coerced(x) always clamps to
-the closed range. UNVERIFIED, see ``docs/_internal/design/labview-binary-format.md``,
-"In Range and Coerce records Include Lower/Upper Limit in the node's `objFlags`".
+Whether each limit is included in ``In Range?`` is the node's own right-click
+option, saved in its ``objFlags`` (``include-lower-limit`` and
+``include-upper-limit`` in ``data/function_options.json``). NI: "By default, this
+node includes the value of lower limit in the range" and excludes the value of
+upper limit; the shortcut menu has Include Upper Limit and Include Lower Limit
+(``https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/
+in-range-and-coerce.html``). With no ``objFlags`` recorded the node has those
+defaults. The options affect only ``In Range?``; coerced(x) always clamps to the
+closed range. Which bit is which is the maintainer's decision of 2026-11-16
+(``docs/_internal/design/labview-binary-format.md``, "In Range and Coerce records
+Include Lower/Upper Limit in the node's `objFlags`").
 
 A cluster x is compared in Compare Elements mode: NI ("Using Comparison
 Functions", ``labview/page/using-comparison-functions.html``) says its functions
@@ -38,6 +42,7 @@ import ast
 from typing import TYPE_CHECKING
 
 from lvkit.conversion_gap import ConversionGap
+from lvkit.function_options import decode_options, function_options
 from lvkit.graph.models import PrimitiveNode
 from lvkit.graph.terminal_layout import array_rank
 from lvkit.models import LVType, LVTypeKind
@@ -52,11 +57,7 @@ from ._numeric import format_kind, unorderable_leaf
 if TYPE_CHECKING:
     from ...context import CodeGenContext
 
-# The node's own ``objFlags`` bits.
-INCLUDE_LOWER_LIMIT = 0x200000
-INCLUDE_UPPER_LIMIT = 0x100000
-# A node with no ``objFlags`` includes the lower limit and excludes the upper.
-DEFAULT_FLAGS = INCLUDE_LOWER_LIMIT
+_PRIM_ID = 1127
 
 _COERCED = "max(min({lower}, {upper}), min({x}, max({lower}, {upper})))"
 # The operands of a cluster walk, in this order (x fixes the shape).
@@ -64,11 +65,14 @@ _OPERANDS = (3, 2, 4)
 
 
 def _in_range(flags: int) -> str:
-    """The comparison chain for the limits the flags include."""
-    if not flags:
-        flags = DEFAULT_FLAGS
-    lower = "<=" if flags & INCLUDE_LOWER_LIMIT else "<"
-    upper = "<=" if flags & INCLUDE_UPPER_LIMIT else "<"
+    """The comparison chain for the limits the node's options include (a node with
+    no ``objFlags`` has each option's default)."""
+    if flags:
+        included = decode_options(_PRIM_ID, flags)
+    else:
+        included = {o.setting: o.default for o in function_options(_PRIM_ID)}
+    lower = "<=" if included["include-lower-limit"] else "<"
+    upper = "<=" if included["include-upper-limit"] else "<"
     return f"{{lower}} {lower} {{x}} {upper} {{upper}}"
 
 

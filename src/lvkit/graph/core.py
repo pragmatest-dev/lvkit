@@ -409,21 +409,29 @@ class InMemoryVIGraph(
             underlying_type=parsed_type.type_name,
             ref_type=parsed_type.ref_type,
             server_class=parsed_type.server_class,
+            class_id=parsed_type.class_id,
             classname=parsed_type.classname,
             class_file=parsed_type.class_file,
-            typedef_path=parsed_type.typedef_path,
             typedef_name=parsed_type.typedef_name,
             typedef_file=parsed_type.typedef_file,
             values=parsed_type.enum_values,
             element_type=self._enrich_type(parsed_type.element_type, file_key),
             value_type=self._enrich_type(parsed_type.value_type, file_key),
             dimensions=parsed_type.dimensions,
+            dimension_sizes=parsed_type.dimension_sizes,
+            fixed_point=parsed_type.fixed_point,
+            unit=parsed_type.unit,
             measure_flavor=parsed_type.measure_flavor,
             user_event_name=parsed_type.user_event_name,
+            ref_ident=parsed_type.ref_ident,
+            ref_type_name=parsed_type.ref_type_name,
+            tag_code=parsed_type.tag_code,
+            tag_ident=parsed_type.tag_ident,
             event_rows=parsed_type.event_rows,
             dotnet_type=parsed_type.dotnet_type,
             unreadable=parsed_type.unreadable,
             pane=parsed_type.pane,
+            pane_pattern=parsed_type.pane_pattern,
             descriptor_label=parsed_type.descriptor_label,
             type_id=parsed_type.type_id,
         )
@@ -451,8 +459,7 @@ class InMemoryVIGraph(
         # wire in the class's style with no graph — see LVType.wire_style /
         # render.style.wire_style.
         if parsed_type.classname or parsed_type.typedef_name:
-            lv_type.file_key = self.recorded_type_key(file_key, lv_type)
-            lv_type.strict_typedef = self.is_strict_typedef(lv_type)
+            self.tie_type(file_key, lv_type)
             if lv_type.file_key is None:
                 self._untied_type_vis.add(file_key)
         if parsed_type.classname:
@@ -731,6 +738,22 @@ class InMemoryVIGraph(
         # discovered parallel tiers, and thus the generated code, vary by run.
         results.sort(key=lambda w: (w.node_id, w.terminal_id, w.index))
         return results
+
+    def wire_description(self, terminal_id: str) -> str:
+        """The description typed into the wire that feeds a terminal ("" for none):
+        that of the same wire ``incoming_edges`` lists first."""
+        node_id = self._term_to_node.get(terminal_id)
+        if not node_id or not self._graph.has_node(node_id):
+            return ""
+        found: list[tuple[tuple[str, str, int | None], str]] = []
+        for _, _, _, d in self._graph.in_edges(node_id, data=True, keys=True):
+            dst = d.get("dest")
+            src = d.get("source")
+            if dst and src and dst.terminal_id == terminal_id:
+                key = (src.node_id, src.terminal_id, src.index)
+                found.append((key, d.get("description", "")))
+        found.sort(key=lambda item: (item[0][0], item[0][1], item[0][2] or 0))
+        return found[0][1] if found else ""
 
     def outgoing_edges(self, terminal_id: str) -> list[WireEnd]:
         """Get all dest WireEnds that a terminal feeds into."""

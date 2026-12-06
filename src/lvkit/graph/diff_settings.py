@@ -9,9 +9,9 @@ value, so a difference in any of them makes the node or structure modified.
 
 from __future__ import annotations
 
+from .border_kind import BorderKind
 from .lvnet_settings import settings_changes
 from .netlist_models import (
-    MuMerge,
     NetlistFeedback,
     NetlistInstance,
     NetlistItem,
@@ -29,9 +29,11 @@ def _entries(item: SettingsHolder) -> list[tuple[str, NodeSettings | None]]:
     for a structure each of its shift registers (``shift register 0``)."""
     entries: list[tuple[str, NodeSettings | None]] = [("", item.settings)]
     if isinstance(item, NetlistScope):
-        registers = [m for m in item.outputs if isinstance(m, MuMerge)]
+        registers = [
+            t for t in item.terminals if t.net.kind is BorderKind.SHIFT_REGISTER
+        ]
         entries += [
-            (f"shift register {k}", register.settings)
+            (f"shift register {k}", register.shift_state)
             for k, register in enumerate(registers)
         ]
     return entries

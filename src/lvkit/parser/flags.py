@@ -1,9 +1,17 @@
 """LabVIEW flag bit constants for terminal and control parsing."""
 
 from .models import ParsedWiringRule
+from .utils import FP_HIDDEN
 
 # Terminal flags (from objFlags/termFlags)
 TERMINAL_IS_OUTPUT = 0x1  # Bit 0: terminal is output (vs input)
+
+# A node's ``<term>`` ``objFlags`` bit 0x800000 marks the terminal hidden: the
+# developer turned it off in Visible Items, or the node never draws it (the
+# reference terminals of a Property Node linked to a control, an Event Data Node's
+# event cluster). ``docs/_internal/design/labview-binary-format.md``, "A node
+# terminal's hidden bit".
+TERMINAL_HIDDEN = 0x800000
 
 # Terminal DCO flags (from <dco><objFlags>)
 # Compound Arithmetic (and similar) nodes: bit 16 set on a terminal's DCO
@@ -18,6 +26,11 @@ TERMINAL_DCO_INDEXING_DISABLED = 0x00010000
 # return value). LabVIEW stores that row as an output DCO and an input DCO; only
 # the output is a terminal on the node.
 INVOKE_ITEM_METHOD_ROW = 0x00010000  # Bit 16 on an invokeItem DCO
+
+
+def is_hidden_terminal(flags: int) -> bool:
+    """Whether a node's ``<term>`` ``objFlags`` mark the terminal hidden."""
+    return bool(flags & TERMINAL_HIDDEN)
 
 
 def is_method_row_input(dco_class: str | None, flags: int) -> bool:
@@ -49,9 +62,9 @@ FP_IS_INDICATOR = 0x1
 
 # The same ``objFlags`` record a control's starting state (labview-binary-format.md
 # "A control's starting Visible and Disabled state is in its ddo objFlags"): bit 3
-# is set on a control hidden when the VI starts; bit 9 on a disabled one, and
-# bits 9 and 7 together on one disabled and greyed out.
-FP_HIDDEN = 0x8
+# (``FP_HIDDEN``, ``parser/utils.py``, read by :func:`starts_hidden`) is set on a
+# control hidden when the VI starts; bit 9 on a disabled one, and bits 9 and 7
+# together on one disabled and greyed out.
 FP_DISABLED = 0x200
 FP_GREYED_OUT = 0x80
 
@@ -79,6 +92,18 @@ CONPANE_FLAG_OUTPUT = 0x0100  # Bit 8
 CONPANE_FLAG_RECOMMENDED = 0x0800  # Bit 11
 CONPANE_FLAG_REQUIRED = 0x1000  # Bit 12
 CONPANE_FLAG_DYNAMIC_DISPATCH = 0x8000  # Bit 15
+
+# A connector-pane Function TypeDesc stores ``Pattern`` as the pane's pattern id
+# less 4800, shifted left 3 bits; the low 3 bits are not the id (the lowest pattern
+# id is 4800).
+CONPANE_FIRST_PATTERN_ID = 4800
+CONPANE_PATTERN_SHIFT = 3
+
+
+def pattern_id_of(stored_pattern: int) -> int:
+    """The connector-pane pattern id (4815 ...) a Function TypeDesc's stored
+    ``Pattern`` holds."""
+    return CONPANE_FIRST_PATTERN_ID + (stored_pattern >> CONPANE_PATTERN_SHIFT)
 
 
 def is_output_terminal(flags: int) -> bool:

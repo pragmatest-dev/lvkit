@@ -1,8 +1,8 @@
-"""The ``uses :`` entries of a VI that calls malleable VIs (lvnet §7a).
+"""The ``uses:`` entries of a VI that calls malleable VIs (lvnet §7a).
 
 A call of a ``.vim`` runs the copy LabVIEW saved in the calling VI's file, with
 the types wired to that call and the frame each Type Specialization Structure
-accepted (``graph/instance_loading.py``). The call's ``uses :`` entry shows that
+accepted (``graph/instance_loading.py``). The call's ``uses:`` entry shows that
 copy's connector pane and accepted frames, so two calls of one ``.vim`` whose
 copies differ are two entries; copies with one pane and the same frames are one.
 """

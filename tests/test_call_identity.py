@@ -31,6 +31,8 @@ from lvkit.run_report import ProblemKind
 from tests.helpers import without_panel_attributes
 from tests.samples import SAMPLES_ROOT
 
+pytestmark = pytest.mark.usefixtures("pinned_text_encoding")
+
 _FIRST_CALL_UID = 10
 
 
@@ -559,11 +561,11 @@ def test_lvnet_and_describe_list_each_callee_with_its_own_path(tree: _Tree) -> N
             build_netlist_from_graph(graph, key), display_name=caller, verbose=True
         )
         assert text.splitlines()[:5] == [
-            f"vi {caller} :",
-            "  uses :",
-            f"    subVI {owner}.lvclass:skip.vi ; ./{owner}/skip.vi",
-            "  block-diagram :",
-            f"    subVI {owner}.lvclass:skip_10 : {owner}.lvclass:skip.vi",
+            f"vi '{caller}' with (text-encoding=\"cp1252\"):",
+            "  uses:",
+            f"    subvi '{owner}.lvclass:skip.vi' with (path=\"./{owner}/skip.vi\")",
+            "  block-diagram:",
+            f"    subvi '{owner}.lvclass:skip.vi'#10",
         ]
         described = describe_vi(graph, key)
         assert f"## Dependencies\n  {owner}.lvclass:skip.vi: () -> ()" in described
@@ -575,11 +577,11 @@ def test_the_unique_name_call_reads_the_same_in_every_view(tree: _Tree) -> None:
         build_netlist_from_graph(graph, key), display_name="caller_unique", verbose=True
     )
     assert text.splitlines()[:5] == [
-        "vi caller_unique :",
-        "  uses :",
-        "    subVI unique.vi ; ./Util/unique.vi",
-        "  block-diagram :",
-        "    subVI unique_10 : unique.vi",
+        "vi 'caller_unique' with (text-encoding=\"cp1252\"):",
+        "  uses:",
+        "    subvi 'unique.vi' with (path=\"./Util/unique.vi\")",
+        "  block-diagram:",
+        "    subvi 'unique.vi'#10",
     ]
     assert "## Dependencies\n  unique.vi: () -> ()" in describe_vi(graph, key)
 
