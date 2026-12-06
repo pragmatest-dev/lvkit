@@ -61,7 +61,8 @@ columns of each):
 | `vi` | indexed VI | `path`, `name`, `qualified_name`, `library`, `is_stub`, `impact_score`, `callers_count` |
 | `terminal` | connector-pane terminal | `vi_path`, `name`, `direction`, `is_indicator`, `type_descriptor`, `type_kind`, `field_names`, `type_id` |
 | `constant` | block-diagram constant | `vi_path`, `value`, `label`, `type_descriptor`, `type_kind`, `wired_to`, `type_id` |
-| `node` | block-diagram node | `vi_path`, `kind`, `name`, `prim_id`, `qualified_name`, `callee_path`, `parent_uid`, `frame` |
+| `node` | block-diagram node | `vi_path`, `kind`, `name`, `prim_id`, `qualified_name`, `callee_path`, `parent_uid`, `frame`, `variable_access`, `variable_id` |
+| `event_source` | event handled by an Event Structure frame | `vi_path`, `structure_uid`, `ord`, `frame`, `type_code`, `source_terminal_id`, `source_ddo_uid`, `dynamic_index`, `dynamic_name` |
 | `type_use` | class / typedef name a VI references | `vi_path`, `type_key` |
 | `type` | distinct type, by structure | `type_id`, `kind`, `descriptor`, `name`, `dimensions`, `element_type_id` |
 | `type_field` | cluster field | `type_id`, `seq`, `name`, `field_type_id` |
@@ -74,6 +75,23 @@ columns of each):
 | `typedef_type` | type a control uses (its own and everything nested in it) | `typedef_path`, `type_id` |
 | `class_fact` | class-member VI | `vi_path`, `owning_class`, `parent`, `scope`, `is_accessor` (a VI in a property folder), `accessor_field` (the property's name) |
 | `lvproj` | `.lvproj` member | `lvproj_name`, `member_name`, `member_type`, `resolved_path`, `is_in_repo` |
+
+### Variable accesses and event sources
+
+```sql
+SELECT vi_path, uid, parent_uid, frame, variable_access
+FROM node
+WHERE kind = 'shared_variable' AND variable_id = '<persistent id>'
+ORDER BY vi_path, ord;
+```
+
+For locals, use `vi_path` and the control's `variable_id` together. For globals,
+use `callee_key` and `variable_id` (the saved control index). For shared
+variables, use the saved persistent id. An undecoded identity is NULL.
+The query reports sites and containment. It cannot order accesses across
+parallel loops. `event_source` lists each event specification separately,
+including multiple events in one frame. Join to `node` on
+`(vi_path, structure_uid)` and `(vi_path, uid)`.
 
 ### Types and controls
 

@@ -48,6 +48,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
+from typing import Literal
 
 from ..models import LVTypeKind
 
@@ -261,6 +262,18 @@ class ConstantFact:
 
 
 @dataclass
+class EventSourceFact:
+    """One event in a frame, in the order stored in the VI."""
+
+    frame: int
+    type_code: int | None
+    source_terminal_id: str | None
+    source_ddo_uid: str | None
+    dynamic_index: int | None
+    dynamic_name: str | None
+
+
+@dataclass
 class NodeFact:
     """One block-diagram node — the grep-not-read discovery spine.
 
@@ -303,6 +316,9 @@ class NodeFact:
     library_unreadable: str | None = None
     parent_uid: str | None = None  # containing structure uid, or None
     frame: str | None = None  # containing frame selector value, or None
+    variable_access: Literal["read", "write"] | None = None
+    variable_id: str | None = None
+    event_sources: list[EventSourceFact] = field(default_factory=list)
 
 
 @dataclass

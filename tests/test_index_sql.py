@@ -17,6 +17,7 @@ from lvkit.index import store as store_mod
 from lvkit.index.model import (
     OUTPUT,
     ConstantFact,
+    EventSourceFact,
     NodeFact,
     NodeKind,
     TerminalFact,
@@ -196,6 +197,7 @@ def test_describe_schema_lists_all_views():
         "terminal",
         "constant",
         "node",
+        "event_source",
         "type_use",
         "type",
         "type_field",
@@ -327,6 +329,11 @@ def test_nodes_round_trip(tmp_path: Path):
                     kind=NodeKind.EVENT,
                     name="Event Structure",
                     parent_uid="loop0",
+                    event_sources=[
+                        EventSourceFact(1, 2, "stop", "20", None, None),
+                        EventSourceFact(1, 1000, None, None, 2, "Queue.Ready"),
+                        EventSourceFact(2, 1, None, None, None, None),
+                    ],
                 ),
                 NodeFact(
                     uid="enq",
@@ -389,6 +396,19 @@ def test_nodes_round_trip(tmp_path: Path):
         ") SELECT uid FROM contained ORDER BY uid",
     )
     assert inside.rows == [["enq"], ["ev0"]]
+
+    events = sql.run_query(
+        tmp_path,
+        "SELECT frame, type_code, source_terminal_id, source_ddo_uid, "
+        "dynamic_index, dynamic_name FROM event_source "
+        "WHERE structure_uid = 'ev0' ORDER BY ord",
+    )
+    assert events.rows == [
+        [1, 2, "stop", "20", None, None],
+        [1, 1000, None, None, 2, "Queue.Ready"],
+        [2, 1, None, None, None, None],
+    ]
+    assert load_index(tmp_path) == facts
 
 
 def test_constant_type_descriptor_round_trips(tmp_path: Path):

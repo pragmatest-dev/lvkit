@@ -347,6 +347,34 @@ VIEWS: dict[str, _View] = {
             "frame": "the selector value of the containing frame (which case/event "
             "frame this node sits in), or NULL. Filter with parent_uid to get a "
             "structure's per-frame contents.",
+            "variable_access": "read or write for a local, global, or shared "
+            "variable access; NULL for other nodes and control reference constants",
+            "variable_id": "local: control terminal uid scoped by vi_path; global: "
+            "saved control index scoped by callee_key; shared: persistent id from "
+            "the link record. NULL when the access or its identity is unavailable.",
+        },
+    ),
+    "event_source": _View(
+        body=(
+            "FROM (SELECT n.vi_path, n.uid AS structure_uid, e.key AS ord, "
+            "json_extract(e.value, '$.frame') AS frame, "
+            "json_extract(e.value, '$.type_code') AS type_code, "
+            "json_extract(e.value, '$.source_terminal_id') AS source_terminal_id, "
+            "json_extract(e.value, '$.source_ddo_uid') AS source_ddo_uid, "
+            "json_extract(e.value, '$.dynamic_index') AS dynamic_index, "
+            "json_extract(e.value, '$.dynamic_name') AS dynamic_name "
+            "FROM nodes AS n, json_each(n.event_sources) AS e WHERE n.kind = 'event')"
+        ),
+        columns={
+            "vi_path": "path of the VI owning the Event Structure",
+            "structure_uid": "Event Structure uid within vi_path",
+            "ord": "event index across the structure in stored order",
+            "frame": "zero-based frame index (several events may select one frame)",
+            "type_code": "LabVIEW event type code, or NULL when absent",
+            "source_terminal_id": "front-panel source terminal, or NULL if unresolved",
+            "source_ddo_uid": "recorded front-panel source object uid, or NULL",
+            "dynamic_index": "one-based registration row, or NULL for a static event",
+            "dynamic_name": "decoded dynamic User Event name, or NULL",
         },
     ),
     "type_use": _View(

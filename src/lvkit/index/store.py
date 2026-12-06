@@ -46,6 +46,7 @@ from ..models import LVTypeKind
 from .model import (
     ClassFact,
     ConstantFact,
+    EventSourceFact,
     LVProjMemberFact,
     NodeFact,
     NodeKind,
@@ -182,7 +183,10 @@ CREATE TABLE IF NOT EXISTS nodes (
     network_path TEXT,
     library_unreadable TEXT,
     parent_uid TEXT,
-    frame TEXT
+    frame TEXT,
+    variable_access TEXT,
+    variable_id TEXT,
+    event_sources TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_nodes_vi ON nodes(vi_path);
 CREATE INDEX IF NOT EXISTS idx_nodes_kind ON nodes(kind);
@@ -803,8 +807,8 @@ def _write_vi(conn: sqlite3.Connection, f: VIFacts) -> None:
     conn.executemany(
         "INSERT INTO nodes(vi_path, ord, uid, kind, name, prim_id, "
         "qualified_name, callee_key, callee_path, object_name, method_name, "
-        "network_path, library_unreadable, parent_uid, frame) "
-        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "network_path, library_unreadable, parent_uid, frame, variable_access, "
+        "variable_id, event_sources) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         [
             (
                 f.path,
@@ -822,6 +826,9 @@ def _write_vi(conn: sqlite3.Connection, f: VIFacts) -> None:
                 n.library_unreadable,
                 n.parent_uid,
                 n.frame,
+                n.variable_access,
+                n.variable_id,
+                json.dumps([asdict(event) for event in n.event_sources]),
             )
             for i, n in enumerate(f.nodes)
         ],
@@ -1104,7 +1111,8 @@ def load(project_root: Path) -> list[VIFacts]:
         for row in conn.execute(
             "SELECT vi_path, uid, kind, name, prim_id, qualified_name, "
             "callee_key, callee_path, object_name, method_name, network_path, "
-            "library_unreadable, parent_uid, frame "
+            "library_unreadable, parent_uid, frame, variable_access, variable_id, "
+            "event_sources "
             "FROM nodes ORDER BY vi_path, ord"
         ):
             (
@@ -1122,6 +1130,9 @@ def load(project_root: Path) -> list[VIFacts]:
                 library_unreadable,
                 parent_uid,
                 frame,
+                variable_access,
+                variable_id,
+                event_sources,
             ) = row
             nodes_by_vi.setdefault(vi_path, []).append(
                 NodeFact(
@@ -1138,6 +1149,11 @@ def load(project_root: Path) -> list[VIFacts]:
                     library_unreadable=library_unreadable,
                     parent_uid=parent_uid,
                     frame=frame,
+                    variable_access=variable_access,
+                    variable_id=variable_id,
+                    event_sources=[
+                        EventSourceFact(**event) for event in json.loads(event_sources)
+                    ],
                 )
             )
 

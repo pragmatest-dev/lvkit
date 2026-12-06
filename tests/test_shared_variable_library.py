@@ -37,6 +37,8 @@ from lvkit.graph.netlist import NetlistModule, build_netlist_from_graph, render_
 from lvkit.graph.netlist_json import netlist_to_dict
 from lvkit.index.build import project_vi_facts
 from lvkit.index.model import NodeKind
+from lvkit.index.sql import run_query
+from lvkit.index.store import save
 from lvkit.load_mode import LoadMode
 from lvkit.models import SharedVariableKind
 from lvkit.parser import parse_vi
@@ -284,7 +286,7 @@ def test_lvnet_unreadable_library_reads_back_exactly() -> None:
 
 def test_a_malformed_unreadable_library_is_an_error() -> None:
     for bad in (
-        '?(reason="p"::\'V\'',
+        "?(reason=\"p\"::'V'",
         "?(reason=p)::'V'",
         "?(somewhere)::'V'",
     ):
@@ -337,6 +339,24 @@ def test_network_fixture_lvnet_json_and_index_carry_the_path() -> None:
     facts = project_vi_facts(graph, vi, SV_NETWORK_SAMPLE, SV_NETWORK_SAMPLE.parent)
     nodes = [n for n in facts.nodes if n.kind is NodeKind.SHARED_VARIABLE]
     assert {n.network_path for n in nodes} == {NETWORK_PATH}
+
+
+def test_network_fixture_indexes_readers_and_writers(tmp_path: Path) -> None:
+    graph, vi = _load(SV_NETWORK_SAMPLE)
+    facts = project_vi_facts(graph, vi, SV_NETWORK_SAMPLE, SV_NETWORK_SAMPLE.parent)
+    save(tmp_path, [facts])
+
+    rows = run_query(
+        tmp_path,
+        "SELECT uid, variable_access, variable_id FROM node "
+        "WHERE qualified_name='SV Sample.lvlib' ORDER BY uid",
+    ).rows
+    actual = [(str(uid).rsplit("::", 1)[-1], access, key) for uid, access, key in rows]
+    assert actual == [
+        ("1033", "write", PERSISTENT_ID),
+        ("1112", "read", PERSISTENT_ID),
+        ("977", "read", PERSISTENT_ID),
+    ]
 
 
 def test_single_process_fixture_has_no_network_path() -> None:
@@ -408,7 +428,7 @@ def test_an_unreadable_record_reads_back_strictly_from_lvnet(
     text = render_lvnet(module, display_name="SV Sample.vi", verbose=True)
     assert (
         "shared-variable#1033 with (object=?(reason="
-        '"HpVL record at offset 12: unknown layout flag 0x07")::\'Value\''
+        "\"HpVL record at offset 12: unknown layout flag 0x07\")::'Value'"
     ) in text
     _assert_strict_round_trip(text, module)
     item = netlist_to_dict(module)["body"][0]["frames"][0]["body"][0]
