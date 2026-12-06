@@ -163,7 +163,7 @@ def test_static_reference_then_call_views_and_source(tmp_path: Path) -> None:
         "      out @-4 : ?\n"
         "      in @-3 : ? unwired ; default ?\n"
         "      out @-2 : ?\n"
-        "      in @-1 : 'VIRefnum' = vi-server-reference#10::value\n"
+        "      in @-1 : ? = vi-server-reference#10::value\n"
         "      in @0 : ? = 5\n"
         "      out @1 : ?"
     )
@@ -241,7 +241,7 @@ def test_static_reference_name_open_start_submits_the_call(tmp_path: Path) -> No
     )
     assert _lvnet(loaded).endswith(
         "    property-node#60:\n"
-        "      in 'reference' : 'VIRefnum' = vi-server-reference#10::value\n"
+        "      in 'reference' : ? = vi-server-reference#10::value\n"
         "      out 'reference out' : ?\n"
         "      in 'error in (no error)' : ? unwired ; default ?\n"
         "      out 'error out' : ?\n"

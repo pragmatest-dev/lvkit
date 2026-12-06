@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from lvkit.graph import InMemoryVIGraph
-from lvkit.graph.models import ConstantNode, VINode, WireEnd
+from lvkit.graph.models import ConstantNode, StaticVIReferenceNode, VINode, WireEnd
 from lvkit.models import (
     FPTerminal,
     LVType,
@@ -297,9 +297,8 @@ def load(
     assert isinstance(callee_node, VINode)
     callee_node.terminals = list(callee_terminals)
     for node in graph.iter_nodes(caller):
-        if isinstance(node, ConstantNode) and node.lv_type is not None:
-            if node.lv_type.underlying_type == "VIRefnum":
-                node.referenced_vi_key = callee
+        if isinstance(node, StaticVIReferenceNode):
+            node.referenced_vi_key = callee
     for constant in constants:
         _add_constant(graph, caller, constant)
     return Loaded(graph, caller, callee)

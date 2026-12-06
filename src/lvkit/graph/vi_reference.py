@@ -22,6 +22,7 @@ from .models import (
     ConstantNode,
     LocalVariableNode,
     PrimitiveNode,
+    StaticVIReferenceNode,
 )
 from .node_kinds import NodeType
 from .op_walk import correlate_property_terminals
@@ -197,7 +198,7 @@ class VIReferenceMixin(WireOriginMixin):
         return _same_vi([self._reference_of(n, s) for n, s in origins])
 
     def _reference_of(self, node: AnyGraphNode, source: WireEnd) -> ReferencedVI:
-        if isinstance(node, ConstantNode) and is_static_vi_reference(node):
+        if isinstance(node, StaticVIReferenceNode):
             if node.referenced_vi_key is None:
                 raise VIReferenceUnresolved(
                     f"The Static VI Reference {node.value!r} names no VI the "
@@ -492,7 +493,9 @@ def _same_vi(found: list[ReferencedVI]) -> ReferencedVI:
 
 def is_static_vi_reference(const: ConstantNode | Constant) -> bool:
     """Whether the constant ``const`` is a Static VI Reference."""
-    return const.lv_type is not None and const.lv_type.underlying_type == "VIRefnum"
+    if isinstance(const, Constant):
+        return const.static_vi_reference
+    return isinstance(const, StaticVIReferenceNode)
 
 
 def _is_front_panel_window_output(node: AnyGraphNode, source: WireEnd) -> bool:

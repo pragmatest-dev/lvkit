@@ -21,10 +21,10 @@ from lvkit.models import ClusterField, LVType, LVTypeKind, Terminal, TerminalDir
 from lvkit.parser.node_types import CtlRefConstNode, GRefNode, StatVIRefNode
 
 from ..models import (
-    ConstantNode,
     GlobalVariableNode,
     GlobalVIRef,
     LocalVariableNode,
+    StaticVIReferenceNode,
     WireEnd,
 )
 from .context import GraphBuildContext
@@ -402,8 +402,19 @@ class StatVIRefHandler(RefBuildHandler):
                 node.uid,
             )
             return True
-        vi_ref_type = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="VIRefnum")
-        const_node = ConstantNode(
+        own_term_uid = None
+        own_t_info = None
+        for term_uid, t_info in ctx.bd.terminal_info.items():
+            if t_info.parent_uid == node.uid:
+                own_term_uid = term_uid
+                own_t_info = t_info
+                break
+        vi_ref_type = (
+            ctx.enrich_type(own_t_info.parsed_type)
+            if own_t_info and own_t_info.parsed_type
+            else None
+        )
+        const_node = StaticVIReferenceNode(
             id=q_node_uid,
             vi_path=ctx.vi_name,
             value=vi_ref_name,
@@ -422,15 +433,13 @@ class StatVIRefHandler(RefBuildHandler):
         )
         ctx.graph.add_node(q_node_uid, node=const_node)
         ctx.vi_node_uids.add(q_node_uid)
-        for term_uid, t_info in ctx.bd.terminal_info.items():
-            if t_info.parent_uid == node.uid:
-                ctx.term_lookup[term_uid] = WireEnd(
-                    terminal_id=q_node_uid,
-                    node_id=q_node_uid,
-                    index=0,
-                    name=vi_ref_name,
-                )
-                break
+        if own_term_uid:
+            ctx.term_lookup[own_term_uid] = WireEnd(
+                terminal_id=q_node_uid,
+                node_id=q_node_uid,
+                index=0,
+                name=vi_ref_name,
+            )
         return True
 
 

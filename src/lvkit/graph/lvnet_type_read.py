@@ -299,7 +299,7 @@ class TypeTable:
             definition = self._entries.get(name)
             if definition is not None:
                 return self.read(definition)
-            return _primitive(name)
+            raise LvnetParseError(f"a name no types: entry defines: {text!r}")
         if text.startswith(UNKNOWN):
             return self._read_unknown(text)
         brace = text.find("{")

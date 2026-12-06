@@ -557,6 +557,15 @@ class ConstantNode(GraphNode):
     value_class_version: str | None = None
 
 
+class StaticVIReferenceNode(ConstantNode):
+    """A Static VI Reference (class="statVIRef"): a reference to a VI, drawn
+    on the diagram as a constant. ``value`` is the VI's name, ``lv_type`` the
+    reference type the file stores for its output (a strict reference holds the
+    connector pane), ``referenced_vi_key`` the VI it refers to."""
+
+    kind: Literal["static_vi_reference"] = "static_vi_reference"  # type: ignore[assignment]
+
+
 class LabelNode(GraphNode):
     """A free label (block-diagram comment) -- LabVIEW's ``class="label"``
     zPlaneList decoration text, distinct from a node's own label/caption.
@@ -679,6 +688,7 @@ AnyGraphNode = (
     | PrimitiveNode
     | StructureNode
     | ConstantNode
+    | StaticVIReferenceNode
     | InPlaceNode
     | FormulaNode
     | LocalVariableNode
@@ -812,6 +822,8 @@ class Constant(BaseModel):
     display_format: str | None = None
     raw_value: str | None = None
     referenced_vi_key: str | None = None
+    # True for a Static VI Reference (``StaticVIReferenceNode``).
+    static_vi_reference: bool = False
     unwritable: UnwritableValue | None = None
     empty_variant: bool = False
     structured_value: object = None

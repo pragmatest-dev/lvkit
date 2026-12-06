@@ -90,6 +90,7 @@ from .models import (
     SequenceLocalLink,
     SequenceNode,
     SharedVariableNode,
+    StaticVIReferenceNode,
     TypedefStatus,
     VIContext,
     VINode,
@@ -1790,6 +1791,11 @@ def _constant_line_items_gn(
 _STATIC_VI_REFERENCE_NAME = get_display_name(NODE_CLASS_CTL_REF_CONST)
 
 
+def _reference_type_text(ref: StaticVIReferenceNode) -> str:
+    """The type a Static VI Reference's output stores, as the node line writes it."""
+    return ref.lv_type.type_descriptor() if ref.lv_type else "?"
+
+
 def _static_vi_reference_items_gn(
     graph: InMemoryVIGraph,
     child_uids: list[str] | tuple[str, ...],
@@ -1799,7 +1805,7 @@ def _static_vi_reference_items_gn(
     nodes: list[NetlistInstance] = []
     for uid in child_uids:
         child = graph.get_graph_node(uid)
-        if isinstance(child, ConstantNode) and is_static_vi_reference(child):
+        if isinstance(child, StaticVIReferenceNode):
             node_uid = uid_of(child.id)
             nodes.append(
                 NetlistInstance(
@@ -1814,7 +1820,7 @@ def _static_vi_reference_items_gn(
                                 name=_STATIC_VI_REFERENCE_NAME,
                                 index=0,
                             ),
-                            type="VIRefnum",
+                            type=_reference_type_text(child),
                             lv_type=child.lv_type,
                             read=True,
                         )

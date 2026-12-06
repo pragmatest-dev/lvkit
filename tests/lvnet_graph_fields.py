@@ -1188,6 +1188,11 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         gm.Constant,
         id=carried("NetlistConstant.uid", f"{_BUILD}:1715,1124"),
         value=carried("NetlistConstant.value", f"{_BUILD}:1707,1118"),
+        static_vi_reference=carried(
+            "NetlistInstance.kind",
+            f"{_BUILD}:1828",
+            "a Static VI Reference is a vi-server-reference node",
+        ),
         lv_type=carried(
             "NetlistConstant.lv_type",
             f"{_BUILD}:1725",

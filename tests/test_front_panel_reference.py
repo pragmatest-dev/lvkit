@@ -16,13 +16,20 @@ import pytest
 from lvkit.codegen.gaps import Gap
 from lvkit.codegen.panel_description import default_functions
 from lvkit.codegen.panels_module import PANELS_MODULE_SOURCE
-from lvkit.graph.models import ConstantNode, GraphNode, PrimitiveNode, VIContext
+from lvkit.graph.models import (
+    ConstantNode,
+    GraphNode,
+    PrimitiveNode,
+    StaticVIReferenceNode,
+    VIContext,
+)
 from lvkit.models import (
     ClusterField,
     LVType,
     LVTypeKind,
     PropertyDef,
     PropertySegment,
+    ServerClass,
     Terminal,
 )
 from lvkit.parser.models import ParsedWiringRule
@@ -39,7 +46,12 @@ from tests.class_graphs import (
 from tests.helpers import without_panel_attributes
 
 BOOL = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="Boolean")
-VI_REF = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="VIRefnum")
+VI_REF = LVType(
+    kind=LVTypeKind.PRIMITIVE,
+    underlying_type="Refnum",
+    ref_type="LVObjCtl",
+    server_class=ServerClass.VI,
+)
 STRING = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="String")
 VARIANT = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="LVVariant")
 ENTRY = LVType(
@@ -157,10 +169,18 @@ def constant(vi: str, tag: str, value: str, lv_type: LVType) -> ConstantNode:
     )
 
 
-def static_reference(vi: str, key: str) -> ConstantNode:
-    node = constant(vi, "ref", "Target.vi", VI_REF)
-    node.referenced_vi_key = key
-    return node
+def static_reference(vi: str, key: str) -> StaticVIReferenceNode:
+    return StaticVIReferenceNode(
+        id=f"{vi}:ref",
+        vi_path=vi,
+        name="ref",
+        value="Target.vi",
+        lv_type=VI_REF,
+        referenced_vi_key=key,
+        terminals=[
+            Terminal(id=f"{vi}:ref", index=0, direction="output", lv_type=VI_REF)
+        ],
+    )
 
 
 class Diagram:

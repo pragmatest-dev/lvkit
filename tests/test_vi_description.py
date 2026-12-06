@@ -9,7 +9,13 @@ from pathlib import Path
 import pytest
 
 from lvkit.codegen.gaps import Gap
-from lvkit.graph.models import ConstantNode, GraphNode, PrimitiveNode, VIContext
+from lvkit.graph.models import (
+    ConstantNode,
+    GraphNode,
+    PrimitiveNode,
+    StaticVIReferenceNode,
+    VIContext,
+)
 from lvkit.models import LVType, LVTypeKind, PropertyDef, PropertySegment, Terminal
 from tests.class_graphs import Project, Recipe, pane, wire
 from tests.test_global_panel import STRING, _control
@@ -33,7 +39,7 @@ def description_reader(target_key: str, write: bool) -> Recipe:
     VI Reference to ``target_key``."""
 
     def build(vi: str) -> tuple[VIContext, list[GraphNode]]:
-        reference = ConstantNode(
+        reference = StaticVIReferenceNode(
             id=f"{vi}:ref",
             vi_path=vi,
             name="Target.vi",

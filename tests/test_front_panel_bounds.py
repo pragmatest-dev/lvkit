@@ -15,9 +15,9 @@ from typing import Any
 import pytest
 
 from lvkit.graph.models import (
-    ConstantNode,
     GraphNode,
     PrimitiveNode,
+    StaticVIReferenceNode,
     VIContext,
     VIProperties,
     WindowProps,
@@ -103,7 +103,7 @@ def bounds_vi(rows: str, lv_type: LVType, target_key: str | None = None) -> Reci
         wires = []
         nodes: list[GraphNode] = [bounds_node(vi, rows, lv_type)]
         if target_key is not None:
-            reference = ConstantNode(
+            reference = StaticVIReferenceNode(
                 id=f"{vi}:ref",
                 vi_path=vi,
                 name="Target.vi",
