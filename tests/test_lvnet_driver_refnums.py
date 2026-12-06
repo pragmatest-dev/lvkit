@@ -122,7 +122,7 @@ _CASES = {
             _control_ref("0x0002", 3),
         ],
         "VIServerRefnum{VI, connector-pane : ConnectorPane{}}",
-        "VI refnum{Function}",
+        "strictly typed VI refnum",
         {},
     ),
     "task": _TASK,

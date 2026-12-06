@@ -117,9 +117,9 @@ def test_the_graph_node_is_a_static_vi_reference_of_the_stored_type(
 
 def test_describe_and_json_show_the_stored_type(tmp_path: Path) -> None:
     views = _views(tmp_path, _LABELLED)
-    assert "VI refnum{Function}" in views.describe
+    assert "strictly typed VI refnum" in views.describe
     (component,) = views.json["components"]
-    assert component["inputs"][0]["type"] == "VI refnum{Function}"
+    assert component["inputs"][0]["type"] == "strictly typed VI refnum"
 
 
 def test_the_reader_rejects_a_name_nothing_defines(tmp_path: Path) -> None:

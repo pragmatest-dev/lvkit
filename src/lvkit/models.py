@@ -492,6 +492,11 @@ class EventRegRow:
 # The bits of a Python float's significand (an IEEE binary64).
 FLOAT_SIGNIFICAND_BITS = 53
 
+# The stored type name of a connector pane (a VI's interface).
+FUNCTION_TYPE_NAME = "Function"
+# NI's name for a VI reference that carries a connector pane.
+STRICT_VI_REFNUM_PREFIX = "strictly typed "
+
 
 @dataclass(frozen=True)
 class FixedPointFormat:
@@ -893,6 +898,11 @@ class LVType:
                 if self.classname:
                     return self.classname
                 head = refnum_head(self.ref_type, self.server_class)
+                if (
+                    self.element_type is not None
+                    and self.element_type.underlying_type == FUNCTION_TYPE_NAME
+                ):
+                    return f"{STRICT_VI_REFNUM_PREFIX}{head}"
                 # A refnum that carries a type shows it in braces, like a
                 # cluster/enum shows its members: ``Queue refnum{Error}``,
                 # ``Notifier refnum{DBL}``.
