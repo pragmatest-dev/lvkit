@@ -69,7 +69,7 @@ function toBase64(bytes) {
 // PyPI. networkx/pylabview/hightime are likewise pinned to match the render
 // (uv.lock); hightime holds a LabVIEW timestamp exactly (lvkit/timestamp_value.py).
 const CDN_PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.5/full/";
-const LVKIT_WHEEL = "lvkit==0.8.12";
+const LVKIT_WHEEL = "lvkit==0.9.0";
 const CDN_WHEELS = [
   "networkx==3.4.2",
   "pylabview==0.1.2",

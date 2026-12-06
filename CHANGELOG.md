@@ -3,6 +3,8 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+
+## [0.9.0] - 2026-12-06
 - **lvnet is one syntax at two levels, with a spec (`docs/_internal/design/netlist-language.md`) and a reader for every form it writes** — terse and verbose differ only in the lines, settings and values verbose adds; every value, type and node reads back to the same graph.
 - **lvnet's sections are `types:` first, then `uses:`, then the front panel and block diagram, and a block's `:` is attached to the line's last token** — `vi 'Name.vi' with (language=0, text-encoding="cp1252"):`, `types:`, `uses:`, `front-panel:`, `block-diagram:`, `case no-error:`; verbose names the text encoding its strings were read with, and a section refers only to earlier ones.
 - **lvnet writes types in LabVIEW's type words and names their parts** — `Boolean`, `Array{I32}`, `Array{DBL, dimensions=2, dimension-sizes=[1024, variable]}`, `Cluster{'x' : I16}`, `Enum{U16, 'Read', 'Write'}`, `Ring{U16, 'Filter'=0}`, `TypeDef{'IEColor.ctl'}`, `Class{'TestCase.lvclass'}`, `Waveform{DBL}`, `UserEventRefnum{'x' : DBL}`, `Map{key : String, value : I32}`, `FixedPoint{signed, word-length=32, integer-word-length=16}`, `EXT{unit="m"}` for a number with units; a cluster or other list-bearing type written more than once in a VI is defined once in `types:` as `'Cluster 1'` and used by that name, a type of a kind NI does not name is a plain type word, and an unknown one is `?(reason="…")`.
