@@ -53,7 +53,7 @@ names, or VI-local identifiers. For example, select
 
 The usual `--vilib`, `--userlib`, `--instrlib`, and `--search-path` options
 control dependency resolution. `--project-root` selects the local LVKit
-project store for generation. `--load-mode` selects generation depth for
+project store for query projection and generation. `--load-mode` selects generation depth for
 Python checks. It defaults to `full`.
 
 Python checks run only with `--run-python`. Use that flag with trusted VIs
