@@ -54,6 +54,8 @@ from .project_store import (
 )
 from .render_view import VIEW_CHOICES, RenderView, is_control, views_for
 from .run_report import (
+    EXIT_COMPLETE,
+    EXIT_PARTIAL,
     EXIT_USAGE,
     CacheWriteError,
     ProblemKind,
@@ -1240,6 +1242,28 @@ def cmd_graph_op(args: argparse.Namespace) -> int:
         for candidate in exc.candidates:
             print(f"    {label(candidate)}", file=sys.stderr)
         return 1
+
+    incomplete = False
+    if args.command == "callers":
+        # A VI missing from the index could call the requested VI. Compare file
+        # identities so stale rows cannot make a partial index look complete.
+        project_vis = {p.resolve() for p in vi_paths}
+        indexed = project_vis.intersection(Path(f.path) for f in facts)
+        incomplete = indexed != project_vis
+        if incomplete:
+            hint = (
+                "rerun without --no-refresh"
+                if args.no_refresh
+                else "check the index build diagnostics"
+            )
+            print(
+                f"callers: index is incomplete "
+                f"({len(indexed)} of {len(project_vis)} project VIs indexed); {hint}",
+                file=sys.stderr,
+            )
+            if not paths:
+                return finish(run, stopped=True)
+
     if args.format == "json":
         print(json.dumps(paths))
     else:
@@ -1248,7 +1272,7 @@ def cmd_graph_op(args: argparse.Namespace) -> int:
     if not paths:
         what = "no callers" if args.command == "callers" else "no callees"
         print(f"note: {args.vi} has {what} in the index", file=sys.stderr)
-    return finish(run)
+    return finish(run) or (EXIT_PARTIAL if incomplete else EXIT_COMPLETE)
 
 
 def cmd_query(args: argparse.Namespace) -> int:

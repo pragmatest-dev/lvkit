@@ -78,6 +78,14 @@ DESC LIMIT 10"`) is a precomputed transitive-dependent count.
 
 A `<vi>` the index does not have is an error: `'X.vi' was not found in the index`,
 exit `1` (a bare name matching several VIs lists them; pass a path or qualified
-name). A VI with no callers or callees prints nothing on stdout and a `note:` on
-stderr. A VI the index could not read is reported as a problem and left out; the
+name). An empty `callers` or `callees` answer prints `[]` in JSON mode or
+nothing in table mode, with a `note:` on stderr.
+
+For `callers`, a project VI missing from the index could itself be a caller.
+When project VIs are missing, the command prints the indexed and expected
+counts on stderr. If it found callers, it returns those paths and exits `3`
+(partial), or keeps an existing run error. If it found none, it exits `1`
+without an answer. Omit `--no-refresh` to index the current files first.
+
+A VI the index could not read is reported as a problem and left out. The
 other commands' [`--fail-fast`](problems.md) is available here too.

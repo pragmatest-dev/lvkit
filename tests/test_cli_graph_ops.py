@@ -107,6 +107,53 @@ def test_no_index_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
     assert "no index" in capsys.readouterr().err
 
 
+def test_callers_refuses_empty_result_from_partial_index(tmp_path, capsys):
+    # A describe-style warm of the callee does not index its possible callers.
+    # A row from a deleted VI should not count toward current project coverage.
+    caller = tmp_path / "Caller.vi"
+    callee = tmp_path / "Callee.vi"
+    deleted = tmp_path / "Deleted.vi"
+    caller.touch()
+    callee.touch()
+    save_index(
+        tmp_path,
+        [
+            VIFacts(path=str(callee), name=callee.name, content_sha="b"),
+            VIFacts(path=str(deleted), name=deleted.name, content_sha="old"),
+        ],
+    )
+
+    rc = cmd_graph_op(_args("callers", callee, tmp_path, fmt="json"))
+
+    output = capsys.readouterr()
+    assert rc == 1
+    assert output.out == ""
+    assert "index is incomplete (1 of 2 project VIs indexed)" in output.err
+    assert "--no-refresh" in output.err
+    assert "no callers" not in output.err
+
+
+def test_callers_confirms_empty_result_from_complete_index(tmp_path, capsys):
+    callee = tmp_path / "Callee.vi"
+    callee.touch()
+    save_index(tmp_path, [VIFacts(path=str(callee), name=callee.name, content_sha="b")])
+
+    assert cmd_graph_op(_args("callers", callee, tmp_path, fmt="json")) == 0
+    assert json.loads(capsys.readouterr().out) == []
+
+
+def test_callers_returns_known_paths_with_partial_status(tmp_path, capsys):
+    _seed(tmp_path)
+    for name in ("a.vi", "b.vi", "NotIndexed.vi"):
+        (tmp_path / name).touch()
+
+    assert cmd_graph_op(_args("callers", tmp_path / "b.vi", tmp_path, fmt="json")) == 3
+
+    output = capsys.readouterr()
+    assert json.loads(output.out) == ["a.vi"]
+    assert "index is incomplete (2 of 3 project VIs indexed)" in output.err
+
+
 def test_a_project_relative_path_is_accepted_as_the_vi(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ):
