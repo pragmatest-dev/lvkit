@@ -10,7 +10,7 @@ lvnet is the text form of a VI's graph: a generated, lossless, line-oriented des
 
 **Three goals decide every syntax choice** (maintainer, 2026-12-01):
 - **Lossless**: verbose always reads back to the same graph; nothing the VI stores is dropped, and no form means two things. A token's kind is decided by its form, never by looking a word up.
-- **Clear**: one read of one VI's text makes its logic understandable to a person and to an AI, without looking anything up for the common case. A line read alone (in a search result, or in a chunk given to an AI) still says what it means. The test is "what does this read as" (maintainer, 2026-12-05): read aloud with the fixed meaning of each symbol (§2.3: `Word{…}` "a Word of …, with …", ` : ` "has type", `=` "is"), every form says something true and says one thing. A class followed by ` : I32` would read "the class has type I32", which is untrue; so a strict reference names its type: `VIServerRefnum{MCListbox, value : I32}`.
+- **Clear**: one read of one VI's text makes its logic understandable to a person and to an AI. Clarity is understanding, not verbosity (maintainer, 2026-12-05): something used more than once is defined once and named (`uses:`, `types:`), and a use refers to it by name. The test is "what does this read as" (maintainer, 2026-12-05): read aloud with the fixed meaning of each symbol (§2.3: `Word{…}` "a Word of …, with …", ` : ` "has type", `=` "is"), every form says something true and says one thing. A class followed by ` : I32` would read "the class has type I32", which is untrue; so a strict reference names its type: `VIServerRefnum{MCListbox, value : I32}`.
 - **Consistent**: reuse an existing form and rule before adding one; the same concept is spelled the same way in every type and every structure, inside a cluster as on a terminal.
 - **Terse and verbose are one syntax at two levels of information.** Verbose adds lines, settings and values; it never spells the same thing differently (§11).
 
@@ -133,7 +133,7 @@ Every section after this one applies these rules; a form that breaks one is a de
 **Lines**
 - **A line starts with its kind**: a keyword (`in`, `out`, `case`, `while-loop`, `type`, `description`, …) or, for a Wire line, the wire end it wires. A line that opens a block (a section, structure, subdiagram, or a node with Terminal lines) ends with `:` attached to its last token (`case no-error:`), written even when the block is empty, and its children are indented two spaces (§2); an indented `description` line under a line does not make it a block.
 - **One fact, one place on every line kind**: the subject (handle or terminal), then ` : <type>`, then the requirement word, then `with (<settings>)`, then `= <source>` or `unwired`, then `; <clause>`s, then the block-opening `:` attached to the last token (§2, §3, §4).
-- **A line read alone says what it means**: every reference carries its owner's handle, also inside that owner (§4).
+- **Every reference carries its owner's handle**, also inside that owner (§4): one form per wire end.
 - **A number stands alone only directly after its kind word**, as that kind's index or value: `frame 1`, `pattern 2`, `case 3 'Tool'`. Anywhere else a number is named.
 
 **Names and words** (§2.2)
@@ -215,7 +215,7 @@ A Wire line wires a terminal whose source is not where the terminal is declared,
 
 A field is read only through an Unbundle By Name node (or an Unbundle / Bundle Elements border node), as that node's terminal: `'Unbundle By Name'#453::'Node Ref'@1`. There is no `<source>.'<field>'` form: one form for one concept. `.` joins quoted names inside one terminal name (a Bundle/Unbundle By Name element path), and after `::dynamic` then between quoted names in a registration row path (§3, §8.2).
 
-- **A structure's terminal is always written with its handle**, `case-structure#470::in0`, also inside that structure. One form per wire end, and a line read alone still says which structure it means; a shorthand `::in0` would make the reader find the nearest enclosing structure. The cost in VI 33: one case structure's output tunnel is read on 53 lines (grep of `33.verbose.txt`).
+- **A structure's terminal is always written with its handle**, `case-structure#470::in0`, also inside that structure. One form per wire end; a shorthand `::in0` would make the reader find the nearest enclosing structure. The cost in VI 33: one case structure's output tunnel is read on 53 lines (grep of `33.verbose.txt`).
 - A global variable is always a node (§7); `'<global VI>'::front-panel::'<label>'[#u]` is only its target.
 - **A wire description** (verbose) is a `description "…"` line indented under the first line, in text order, that reads that wire's source; the line above it is unchanged (no `:`, §2, §11.2).
 - **Direction is `sink = source`**: target on the left, source on the right, because a terminal reads like a named argument (`f(name = "runTest")`), the most universal target-left pattern in text languages. `<=` reads as less-or-equal, and `->` puts the target on the right like a pipe. Tracing does not depend on the operator: follow a wire by searching its handle and terminal, which is direction-independent.
