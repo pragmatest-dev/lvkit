@@ -1181,7 +1181,7 @@ class NetlistConstant:
     # The type label with a named type by its name alone, which terse lvnet
     # writes in the type column (``None`` reads as ``type``).
     terse_type: str | None = None
-    # The structured type, whose named types the ``types:`` footnote lists.
+    # The structured type, whose named types the ``types:`` section lists.
     lv_type: LVType | None = None
     display_format: str | None = None
     unit_label: str | None = None

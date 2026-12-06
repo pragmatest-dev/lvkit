@@ -129,7 +129,7 @@ def test_an_lvnet_uses_line_shows_a_library_file_by_its_library_path(
     }
 
 
-def test_a_ctl_uses_line_and_types_footnote_show_library_paths() -> None:
+def test_a_ctl_uses_line_and_types_section_show_library_paths() -> None:
     info = TypedefInfo(
         key="/p/Cfg.ctl",
         name="Cfg.ctl",
@@ -149,8 +149,8 @@ def test_a_ctl_uses_line_and_types_footnote_show_library_paths() -> None:
         used_by=(),
     )
     lines = render_lvnet_typedef(info).splitlines()
-    assert lines[2] == "    type-def 'Dir.ctl' with (path=\"<vilib>/Utility/Dir.ctl\")"
-    footnote: list[str] = []
+    assert lines[3] == "    type-def 'Dir.ctl' with (path=\"<vilib>/Utility/Dir.ctl\")"
+    types_lines: list[str] = []
     render_lvnet_named_types(
         {
             "Dir": LVType(
@@ -160,9 +160,9 @@ def test_a_ctl_uses_line_and_types_footnote_show_library_paths() -> None:
                 LVTypeKind.ENUM, typedef_name="Own", typedef_path="./Own.ctl"
             ),
         },
-        footnote,
+        types_lines,
     )
-    assert footnote[1].endswith(": Enum{?}")
+    assert types_lines[1].endswith(": Enum{?}")
 
 
 def test_an_ambiguous_dependency_names_a_library_candidate_by_its_library_path(

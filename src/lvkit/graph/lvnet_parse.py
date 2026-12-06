@@ -178,10 +178,9 @@ _STRUCTURE_TERMINAL_RE = re.compile(
     r"(?P<id>[A-Za-z][A-Za-z0-9]*)(?P<colon> : |$)"
 )
 
-# The OPTIONAL bottom-appendix ``types:`` footnote section header (§10,
-# verbose-only) -- immediately after the final boundary-output-drive block,
-# at the very end of the document (see ``parse_types_block``). Rendered by
-# ``render_lvnet._render_lvnet_types`` -- reuses ``lvnet_grammar._TYPES_HEADER_LINE``
+# The OPTIONAL ``types:`` section header (§10, verbose-only) -- the first section
+# after the header and description (see ``parse_types_block``). Rendered by
+# ``render_lvnet_named_types`` -- reuses ``lvnet_grammar._TYPES_HEADER_LINE``
 # directly, never a second hand-spelled copy.
 
 
@@ -511,11 +510,10 @@ ParsedBodyItem = (
 
 @dataclass(frozen=True)
 class ParsedLvnet:
-    """The result of parsing an lvnet text: header, the OPTIONAL ``uses:``
-    dependency manifest, the Phase 2 ``front-panel:`` section (pattern +
-    boundary block), the ``block-diagram:`` body + its trailing
-    boundary-output-drive lines, and the OPTIONAL bottom-appendix
-    ``types:`` footnote section (§10, verbose-only).
+    """The result of parsing an lvnet text: header, the OPTIONAL ``types:``
+    section (§10, verbose-only), the OPTIONAL ``uses:`` dependency manifest, the
+    ``front-panel:`` section (pattern + boundary block), and the ``block-diagram:``
+    body + its trailing boundary-output-drive lines.
 
     ``pattern_id`` is ``ConnectorPane.pattern_id`` (the conId) -- ``None``
     when the ``front-panel:`` section carried no ``pattern :`` line (an
@@ -1278,10 +1276,10 @@ def _parse_block_diagram_block(
 
 
 def parse_types_block(cursor: Cursor) -> dict[str, str]:
-    """Parse the OPTIONAL ``types:`` section (spec §10.2), at the very end of the
-    document. Absent entirely (``{}``) when the next line isn't exactly the
-    ``types:`` header -- the section is left out when the VI has no named
-    types, so its absence is never itself an error.
+    """Parse the OPTIONAL ``types:`` section (spec §10.2), the first section after
+    the header and description. Absent entirely (``{}``) when the next line isn't
+    exactly the ``types:`` header -- the section is left out when the VI has no
+    named types, so its absence is never itself an error.
 
     Each entry is ``type '<identity>' : <definition>`` at 4-space
     indent (one level deeper than the header's 2 spaces): the definition is
@@ -1320,11 +1318,10 @@ def parse_types_block(cursor: Cursor) -> dict[str, str]:
 
 
 def parse_lvnet(text: str) -> ParsedLvnet:
-    """Parse an lvnet text's ``vi <name>:`` header, OPTIONAL ``uses:``
-    dependency manifest, OPTIONAL Phase 2 ``front-panel:`` section
-    (pattern + boundary block), the ``block-diagram:`` BODY (with its
-    trailing boundary-output-drive lines), and OPTIONAL bottom-appendix
-    ``types:`` footnote section (§10). Raises ``LvnetParseError`` naming
+    """Parse an lvnet text's ``vi <name>:`` header, OPTIONAL ``types:`` section
+    (§10), OPTIONAL ``uses:`` dependency manifest, OPTIONAL ``front-panel:``
+    section (pattern + boundary block) and the ``block-diagram:`` BODY (with its
+    trailing boundary-output-drive lines). Raises ``LvnetParseError`` naming
     the exact line on anything that doesn't fit the grammar this increment
     knows -- never silently skips.
     """
@@ -1337,10 +1334,10 @@ def parse_lvnet(text: str) -> ParsedLvnet:
     body_lines, wire_descriptions = split_wire_descriptions(lines)
     cursor = Cursor(body_lines, pos=1)
     description = read_description(cursor)
+    type_defs = parse_types_block(cursor)
     uses = parse_uses_block(cursor)
     panel = parse_front_panel_block(cursor)
     body_items, structure_drives = _parse_block_diagram_block(cursor)
-    type_defs = parse_types_block(cursor)
     if structure_drives:
         raise LvnetParseError(
             f"the diagram drives {structure_drives[0].net!r}, which is a "

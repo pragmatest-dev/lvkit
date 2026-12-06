@@ -51,11 +51,11 @@ derivation) and §10 (types) for the grammar this reverses, and
   is the uid of its header's handle (``ParsedScope.uid``).
 - **Types**: a real ``LVType`` is reconstructed for a terminal's type text
   ONLY when doing so is both possible (the text is a bare name resolvable
-  through the ``types:`` footnote, an array/refnum wrapper around one, or an
+  through the ``types:`` section, an array/refnum wrapper around one, or an
   anonymous ``Cluster{ f : <type> }`` / ``enum{m = 2}`` spelled inline) and
   SELF-CONSISTENT (``_lvnet_type_inline`` of the rebuilt type reproduces the
   exact text) -- see ``_maybe_attach_lvtype``. This
-  seeds ``_collect_lvnet_named_types`` so the footnote re-renders; every
+  seeds ``_collect_lvnet_named_types`` so the ``types:`` section re-renders; every
   other terminal keeps ``lv_type=None`` and renders straight from its
   captured text, which is already byte-correct on its own.
 """

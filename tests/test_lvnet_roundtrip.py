@@ -359,9 +359,9 @@ _AMBIGUOUS_TYPE_CASES = [
 
 @pytest.mark.needs_samples
 @pytest.mark.parametrize("vi_path", _AMBIGUOUS_TYPE_CASES)
-def test_ambiguous_named_type_footnote_re_renders_identically(vi_path: Path) -> None:
+def test_ambiguous_named_type_section_re_renders_identically(vi_path: Path) -> None:
     """A type name that stands for two structures gets one ``types:`` entry; the
-    footnote lists only the types that entry spells, so the text re-renders
+    section lists only the types that entry spells, so the text re-renders
     byte-identically from its own parse."""
     loaded = _load(vi_path)
     if loaded is None:
@@ -377,7 +377,7 @@ def test_ambiguous_named_type_footnote_re_renders_identically(vi_path: Path) -> 
 
 
 def test_a_typedef_field_named_with_a_semicolon_reads_back() -> None:
-    """#239: the ``types:`` footnote's ``; <file>`` is found outside quotes, so
+    """#239: the ``types:`` section's ``; <file>`` is found outside quotes, so
     a field named ``a ; b`` in a typedef is not cut there."""
     named = LVType(
         LVTypeKind.CLUSTER,

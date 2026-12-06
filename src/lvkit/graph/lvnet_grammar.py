@@ -139,7 +139,7 @@ _LVNET_UNWIRED_BEHAVIOR_PREFIX = (
 # A control whose terminal sits inside a structure is a ``terminal`` node there (§7).
 _LVNET_TERMINAL_NODE_KEYWORD = "terminal"
 _LVNET_REFERENCE_KEYWORD = "vi-server-reference"
-# The OPTIONAL bottom-appendix `types:` footnote section header (§10) and
+# The OPTIONAL `types:` section header (§10) and
 # the OPTIONAL `uses:` dependency-manifest header (§7a) -- each its own
 # full line (2-space indent), matched verbatim by lvnet_parse.py.
 _TYPES_HEADER_LINE = f"{_LVNET_INDENT}types{_LVNET_BLOCK_OPEN}"

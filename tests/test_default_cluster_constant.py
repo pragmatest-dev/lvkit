@@ -253,10 +253,10 @@ def test_corpus_typedef_default_is_one_short_line_and_reads_back() -> None:
         r"with \(constant=#\d+, constant-label=[^)]*\) = Cluster\(\)",
         verbose,
     )
-    # The value is one short line; the type's own definition is in the footnote.
-    diagram, _, footnote = terse.partition("\n  types:")
+    # The value is one short line; the type's own definition is in `types:`.
+    diagram = terse.split("  block-diagram:\n", 1)[1]
     assert max(len(line) for line in diagram.splitlines()) < 200
-    assert "    type 'Item_Interface.ctl' : Cluster{" in footnote
+    assert "    type 'Item_Interface.ctl' : Cluster{" in terse.split("  uses:")[0]
     for is_verbose, text in ((True, verbose), (False, terse)):
         rebuilt = reconstruct_module(parse_lvnet(text))
         assert render_lvnet(rebuilt, display_name=path.name, verbose=is_verbose) == text

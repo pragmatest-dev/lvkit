@@ -88,7 +88,7 @@ def test_an_event_filter_node_is_its_own_kind_with_its_cluster_hidden(
         f"            in @1 : {_FILTER_CLUSTER} with (hidden=True)",
         "            in 'Discard?'@2 : Boolean with (constant=#180) = False",
     ]
-    assert views.terse.splitlines()[31:34] == [
+    assert views.terse.splitlines()[33:36] == [
         "          event-filter-node#153:",
         "            in 'Discard?' : Boolean = False",
         "          front-panel::'Closed' = True",

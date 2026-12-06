@@ -115,8 +115,13 @@ def _read_back(text: str) -> NetlistModule:
 
 
 def _types_section(text: str) -> list[str]:
-    lines = text.splitlines()
-    return [line.strip() for line in lines[lines.index("  types:") + 1 :]]
+    lines = text.splitlines()[text.splitlines().index("  types:") + 1 :]
+    section = []
+    for line in lines:
+        if not line.startswith("    "):
+            break
+        section.append(line.strip())
+    return section
 
 
 POINT = _cluster(("x", I32), ("y", I32))

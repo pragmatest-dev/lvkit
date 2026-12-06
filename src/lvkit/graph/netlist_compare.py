@@ -295,7 +295,7 @@ def compare_models(
     A type whose name is in ``ambiguous_named_types`` (the names
     ``lvnet_named_types.lvnet_ambiguous_named_types`` finds in ``original``: one name
     carrying more than one structure, which the one-entry-per-name ``types:``
-    footnote cannot hold, spec §10.2 "A known lossy corner") is compared by name
+    section cannot hold, spec §10.2 "A known lossy corner") is compared by name
     alone. A type lvkit could not read is written as its reason alone
     (``?(reason="…")``, spec §10.2), so it is compared by its reason."""
     found: list[FieldMismatch] = []

@@ -109,14 +109,13 @@ def read_control_file(text: str, key: str) -> TypedefInfo:
     identity, word = _read_header(lines[0])
     status = None if word == UNKNOWN else read_status(word)
     cursor = Cursor(lines, pos=1)
-    uses = parse_uses_block(cursor)
     line_no = cursor.line_no
     definition, default_text = _read_type_line(
         cursor.take() if cursor.peek() is not None else None
     )
-    types = TypeTable(
-        parse_types_block(cursor), read_value=read_value, paths=typedef_paths(uses)
-    )
+    type_defs = parse_types_block(cursor)
+    uses = parse_uses_block(cursor)
+    types = TypeTable(type_defs, read_value=read_value, paths=typedef_paths(uses))
     if cursor.peek() is not None:
         raise LvnetParseError(
             f"line {cursor.line_no}: unexpected line after the document: "

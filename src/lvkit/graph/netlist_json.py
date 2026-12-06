@@ -279,11 +279,11 @@ def _feedback_to_dict(fb: NetlistFeedback, names: NetNames) -> dict[str, Any]:
 
 def _lv_type_to_dict(lv_type: LVType) -> dict[str, Any]:
     """The FULL lossless structured type -- JSON's counterpart to lvnet's
-    verbose-only ``types:`` footnote body (``lvnet_type_lossless_def``),
+    verbose-only ``types:`` section body (``lvnet_type_lossless_def``),
     but shaped as a direct recursive mirror of the ``LVType`` dataclass
     itself (every field, unflattened) rather than lvnet's by-name-
-    deduplicated appendix: JSON has none of lvnet's line-length/whitespace
-    pressure forcing a footnote indirection, so each terminal's own
+    deduplicated ``types:`` section: JSON has none of lvnet's line-length/whitespace
+    pressure forcing a by-name indirection, so each terminal's own
     ``lv_type`` just nests its own full structure inline (repeated verbatim
     at every occurrence of the same named type -- still lossless, since a
     JSON reader pays no textual-length cost for the repetition, unlike
@@ -578,7 +578,7 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
       inputs/outputs, dependency interfaces, and every instance's wired
       input/output throughout ``body``) alongside the existing flattened
       ``type`` string -- the JSON counterpart of lvnet's ``types:``
-      footnote, see ``_lv_type_to_dict``.
+      section, see ``_lv_type_to_dict``.
 
     Non-verbose keeps every one of these OMITTED entirely, so default output
     (and the netlist-from-graph parity test, which compares non-verbose

@@ -1,10 +1,10 @@
 """lvnet text for a ``.ctl``: the ``control-file '<identity>' with (status=<word>):``
 document of ``docs/_internal/design/netlist-language.md`` §2.1.
 
-Sections, each left out when empty: ``uses:`` (the manifest of §7a, written by
-``render_lvnet_uses``), ``type : <definition>[ ; default <value>]`` (the control's
-type, §10.2, and its saved default, written when it differs from the type's own),
-and ``types:`` (every named type the definition reaches, §10.2). Verbose adds the
+Sections, in this order, each left out when empty: ``type : <definition>[ ; default
+<value>]`` (the control's type, §10.2, and its saved default, written when it differs
+from the type's own), ``types:`` (every named type the definition reaches, §10.2) and
+``uses:`` (the manifest of §7a, written by ``render_lvnet_uses``). Verbose adds the
 ``missing`` and ``found`` settings of a ``uses:`` entry. ``read_control_file``
 (``lvnet_typedef_parse``) reads the text back.
 """
@@ -76,7 +76,6 @@ def render_lvnet_typedef(info: TypedefInfo, *, verbose: bool = False) -> str:
         uses = [_dependency(r) for r in info.uses]
     except ValueError as e:
         raise ValueError(f"{info.name}: {e}") from e
-    render_lvnet_uses(uses, lines, verbose=verbose)
     type_line = (
         f"{_LVNET_INDENT}{_TYPE_KEYWORD}{_LVNET_TYPE_SEP}"
         f"{definition_text(info.root_type, values=value_text)}"
@@ -86,4 +85,5 @@ def render_lvnet_typedef(info: TypedefInfo, *, verbose: bool = False) -> str:
         type_line += f"{_LVNET_ANNOTATION_SEP}{_LVNET_DEFAULT_KEYWORD} {saved}"
     lines.append(type_line)
     render_lvnet_named_types(_named_types(info.root_type), lines)
+    render_lvnet_uses(uses, lines, verbose=verbose)
     return "\n".join(lines)

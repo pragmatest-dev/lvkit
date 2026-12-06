@@ -30,13 +30,14 @@ def inline_named_types(text: str, entries_from: str | None = None) -> str:
             kept.append(line)
     if not definitions:
         return text
-    trailing = 0
-    while kept and not kept[-1]:
-        kept.pop()
-        trailing += 1
-    if kept and kept[-1] == "  types:":
-        kept.pop()
-    kept.extend([""] * trailing)
+    kept = [
+        line
+        for i, line in enumerate(kept)
+        if not (
+            line == "  types:"
+            and not (i + 1 < len(kept) and kept[i + 1].startswith("    type "))
+        )
+    ]
     result = "\n".join(kept)
     pattern = re.compile("'(" + "|".join(map(re.escape, definitions)) + ")'")
     while pattern.search(result):

@@ -103,7 +103,7 @@ def test_neighbouring_named_types_are_unchanged() -> None:
     assert COLOR.to_python(lambda t: "IEColor") == "IEColor"
 
 
-def test_lvnet_names_the_typedef_and_the_footnote_defines_it() -> None:
+def test_lvnet_names_the_typedef_and_the_types_section_defines_it() -> None:
     module = _module(COLOR)
     terse = render_lvnet(module, display_name="Check Color.vi")
     assert "Color in" in terse and ": TypeDef{'IEColor.ctl'}" in terse
@@ -114,7 +114,7 @@ def test_lvnet_names_the_typedef_and_the_footnote_defines_it() -> None:
     assert entry in verbose.splitlines()
 
 
-def test_plain_u32_has_no_footnote() -> None:
+def test_plain_u32_has_no_types_section() -> None:
     verbose = render_lvnet(_module(U32), display_name="Check Color.vi", verbose=True)
     assert "types:" not in verbose
     assert ": U32" in verbose

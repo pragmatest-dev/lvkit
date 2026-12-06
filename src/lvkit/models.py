@@ -672,7 +672,7 @@ class LVType:
 
     def scalar_descriptor(self) -> str:
         """The scalar token of this type without its typedef name (``U32`` for
-        a typedef ``IEColor`` of a U32): what the ``types:`` footnote defines
+        a typedef ``IEColor`` of a U32): what the ``types:`` section defines
         the name as."""
         return replace(self, typedef_name=None).type_descriptor(expand_named=False)
 

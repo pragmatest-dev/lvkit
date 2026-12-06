@@ -14,7 +14,7 @@ precise byte diff plus which construct/VI it came from, never patched over
 by fudging ``reconstruct_module``.
 
 All 7 corpus VIs below reconstruct BYTE-IDENTICALLY -- every handle, net,
-structural id, merge, terminal type, AND the ``types:`` footnote; a typedef's
+structural id, merge, terminal type, AND the ``types:`` section; a typedef's
 path is read back from its ``uses:`` entry.
 """
 

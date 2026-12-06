@@ -299,13 +299,13 @@ def test_terse_uses_lists_a_vim_once_and_verbose_lists_each_copy_pane() -> None:
         assert all(d.interface for d in copies)
 
 
-def test_footnote_names_the_typedefs_own_definition_and_reads_back() -> None:
+def test_types_entry_names_the_typedefs_own_definition_and_reads_back() -> None:
     graph, key = _graph(_ONE_CONNECTION)
     module = build_netlist_from_graph(graph, key)
     text = render_lvnet(module, display_name="x", verbose=True)
 
     # The saved copy's pane has the shape the typedef's own file defines, so the
-    # footnote line is the .ctl's definition.
+    # types entry is the .ctl's definition.
     typedef = next(
         t.lv_type
         for d in module.dependencies

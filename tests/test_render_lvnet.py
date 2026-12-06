@@ -48,6 +48,9 @@ _GOLDEN_VI = _JKI_SOURCE_ROOT / "Classes" / "TestLoader" / "loadTestsFromTestCas
 # markdown text -- see the module docstring and the implementation report).
 _GOLDEN_LVNET = """\
 vi 'loadTestsFromTestCase.vi':
+  types:
+    type 'TestSuite.lvclass:suiteStatus--enum.ctl' : Enum{U16, 'suiteStart', 'suiteStop', 'suiteSkip'}
+    type 'TestSuite.lvclass:suiteStatusChanged--Cluster.ctl' : Cluster{'TestSuite' : Class{'LabVIEW Object'}, 'suiteStatus' : TypeDef{'TestSuite.lvclass:suiteStatus--enum.ctl'}}
   uses:
     class 'TestCase.lvclass' with (path="../TestCase/TestCase.lvclass")
     subvi 'TestCase.lvclass:TestCase_Init.vi' with (path="../TestCase/TestCase_Init.vi")
@@ -115,10 +118,7 @@ vi 'loadTestsFromTestCase.vi':
         case-structure#139::out2 unwired
     front-panel::'TestLoader out' = case-structure#139::out1
     front-panel::'TestSuite' = case-structure#139::out2
-    front-panel::'error out' = case-structure#139::out0
-  types:
-    type 'TestSuite.lvclass:suiteStatus--enum.ctl' : Enum{U16, 'suiteStart', 'suiteStop', 'suiteSkip'}
-    type 'TestSuite.lvclass:suiteStatusChanged--Cluster.ctl' : Cluster{'TestSuite' : Class{'LabVIEW Object'}, 'suiteStatus' : TypeDef{'TestSuite.lvclass:suiteStatus--enum.ctl'}}\
+    front-panel::'error out' = case-structure#139::out0\
 """
 # Divergences from §16's literal markdown text (each verified against the real
 # graph, not guessed) -- captured by ACTUALLY running the renderer against the
@@ -282,6 +282,9 @@ def test_golden_load_tests_from_test_case_matches_verified_render() -> None:
 # connector pane is a VI-only concept) get none.
 _GOLDEN_LVNET_VERBOSE_BOUNDARY = """\
 vi 'loadTestsFromTestCase.vi' with (language=0, text-encoding="cp1252"):
+  types:
+    type 'TestSuite.lvclass:suiteStatus--enum.ctl' : Enum{U16, 'suiteStart', 'suiteStop', 'suiteSkip'}
+    type 'TestSuite.lvclass:suiteStatusChanged--Cluster.ctl' : Cluster{'TestSuite' : Class{'LabVIEW Object'}, 'suiteStatus' : TypeDef{'TestSuite.lvclass:suiteStatus--enum.ctl'}}
   uses:
     class 'TestCase.lvclass' with (path="../TestCase/TestCase.lvclass")
     subvi 'TestCase.lvclass:TestCase_Init.vi' with (path="../TestCase/TestCase_Init.vi")
@@ -646,7 +649,7 @@ def test_anonymous_cluster_spells_field_types_inline_and_recovers_named() -> Non
     """An ANONYMOUS cluster renders its field TYPES inline in the capital
     lossless grammar (``Cluster{ f : <type> }``), never a names-only
     ``cluster{f, ...}`` -- so a named type reachable ONLY through one of its
-    fields is text-recoverable and lands in the ``types:`` footnote.
+    fields is text-recoverable and lands in the ``types:`` section.
     ``WaveGen.vi``'s Event Data cluster is exactly this case: an anonymous
     cluster whose ``Type`` field is the named enum ``lveventtype``. (The
     graph-identity round-trip that proves this is lossless lives in
@@ -672,12 +675,12 @@ def test_anonymous_cluster_spells_field_types_inline_and_recovers_named() -> Non
         "the anonymous Event Data cluster should spell its `Type` field's "
         f"named enum inline:\n{text}"
     )
-    # ...and that named enum is recovered into the `types:` footnote (it is
+    # ...and that named enum is recovered into the `types:` section (it is
     # reachable ONLY through the anonymous cluster's field), so it round-trips.
     assert any(
         ln.strip().startswith("type 'lveventtype.ctl' : Enum{")
         for ln in text.splitlines()
-    ), f"`lveventtype` should appear as a `types:` footnote entry:\n{text}"
+    ), f"`lveventtype` should appear as a `types:` entry:\n{text}"
 
 
 def test_formula_node_synthetic_block_invariant() -> None:

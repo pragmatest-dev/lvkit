@@ -1000,18 +1000,17 @@ def _render_lvnet_document(
     ``subVI`` ``uses:`` entry's own inline connector-pane interface (see
     ``render_lvnet_uses``/``interface_line_text``): enough
     to rehydrate that dependency's MINIMAL-load connector pane from the
-    text alone; plus a bottom-appendix ``types:`` section (§10,
-    ``_render_lvnet_types``) giving every NAMED type's own FULL lossless
-    structure (enum ordinals, cluster field types) -- the piece that makes
-    verbose actually type-REHYDRATABLE, not just by-name-referenceable.
+    text alone; plus a ``types:`` section (§10, ``render_lvnet_named_types``) giving
+    every NAMED type's own FULL lossless structure (enum ordinals, cluster field
+    types) -- the piece that makes verbose actually type-REHYDRATABLE, not just
+    by-name-referenceable.
 
-    Phase 2 (this pass) restructures the document into the LV-mirroring
-    section layout: ``uses:`` -> ``front-panel:`` (the connector pane:
-    ``pattern :`` + boundary terminals, see ``_render_lvnet_front_panel``)
-    -> ``block-diagram:`` (the body, with the boundary-output-drive lines
-    nested at ITS end) ->
-    ``types:``. The gate is the round-trip + reconstruct-idempotence +
-    the golden.
+    The document's sections are, in order: the ``vi`` header, the description,
+    ``types:``, ``uses:``, ``front-panel:`` (the connector pane: ``pattern :`` +
+    boundary terminals, see ``_render_lvnet_front_panel``) and ``block-diagram:``
+    (the body, with the boundary-output-drive lines nested at ITS end). A section
+    refers only to earlier ones. The gate is the round-trip +
+    reconstruct-idempotence + the golden.
     """
     handles = _assign_lvnet_handles(module, verbose=verbose)
     header_name = display_name if display_name is not None else module.vi_name
@@ -1022,6 +1021,7 @@ def _render_lvnet_document(
     ]
     if module.description is not None:
         lines.append(description_line_text(module.description))
+    types_at = len(lines)
     render_lvnet_uses(module.dependencies, lines, verbose=verbose)
     lines.extend(
         front_panel_section_lines(module, _shared_labels(module), verbose=verbose)
@@ -1044,9 +1044,14 @@ def _render_lvnet_document(
         if not o.placed:
             lines.append(_lvnet_indicator_drive_line(o, body_indent, handles))
 
+    # The ``types:`` section is written after the others, so a generated name is
+    # numbered by its first use in the text before it (``lvnet_repeated_types``),
+    # and placed before ``uses:``, whose pane lines name its entries.
+    type_lines: list[str] = []
     render_lvnet_named_types(
-        collect_named_types(module, verbose=verbose), lines, repeats
+        collect_named_types(module, verbose=verbose), type_lines, repeats
     )
+    lines[types_at:types_at] = type_lines
 
     return "\n".join(
         settings_before_operator(line) for line in expand_wire_descriptions(lines)

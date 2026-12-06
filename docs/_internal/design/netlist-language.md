@@ -46,6 +46,8 @@ A VI's text is a list of lines. Each line has one of these kinds:
 ```
 vi '<qualified name>' [with (language=<n>[, text-encoding="<encoding>"])]:     verbose settings
   description "<text>"
+  types:
+    <Type lines>
   uses:
     <uses kind> '<identity>' [with (path="<stored path>"[, <settings>])]
       <connector-pane Terminal lines>                            verbose
@@ -58,12 +60,11 @@ vi '<qualified name>' [with (language=<n>[, text-encoding="<encoding>"])]:     v
     free-label#u with (text="<text>")
   block-diagram:
     <Node, Constant, Structure and Wire lines>
-  types:
-    <Type lines>
 ```
 
-The document mirrors LabVIEW's two panes: a `front-panel:` section (the connector pane's identity and boundary terminals, then the controls and indicators off the pane) and a `block-diagram:` section (the body). Indentation (two spaces per level) is nesting, which gives editors folding for free. A section with no lines is not written.
+The document mirrors LabVIEW's two panes: a `front-panel:` section (the connector pane's identity and boundary terminals, then the controls and indicators off the pane) and a `block-diagram:` section (the body). Indentation (two spaces per level) is nesting, which gives editors folding for free. A section with no lines is not written. The sections come in this order, each referring only to earlier ones (§2.3): the types first, then the files, then the VI.
 
+- **`types:`** (§10.2) names each named type's structure once; every later section writes the type by name.
 - **`uses:`** lists every external file the VI directly depends on (§7a), in both modes.
 - **`pattern <n>`** (verbose) is the connector pane's pattern id, written only when known.
 - **`pane#<uid> with (label="<label>")`** is declared when an event names the pane (`paneHierarchy class="pane"`). A pane is referenced by its handle `pane#<uid>`, the `<kind>#<uid>` shape of every handle; its uid is the front-panel object's uid, the same uid space as the `#u` on a front-panel label (the block-diagram terminal's uid is the setting `terminal=#u`, §3). `front-panel::'<label>'#u` names a control's terminal only. One unique event in the tally names a pane (§8.2): `lv_icon.vi` frame 3 is `case pane#12 'Mouse Up':`.
@@ -79,10 +80,10 @@ A control is not a `vi`: a `.ctl` has no block diagram, so its document is a `co
 
 ```
 control-file '<identity>' with (status=control|type-def|strict-type-def):
-  uses:                                 the manifest (§7a) of the typedefs and classes it references
-    <uses kind> '<identity>' [with (path="<stored path>")]
   type : <definition> [; default <value>]     the root type (§10)
   types:                                the named types its definition reaches (§10.2)
+  uses:                                 the manifest (§7a) of the typedefs and classes it references
+    <uses kind> '<identity>' [with (path="<stored path>")]
 ```
 
 `status` takes LabVIEW's Type Def. Status words. `; default <value>` is the control's own default, written when it differs from the type's default (§4.1, §10.3). A cluster's fields, with their types and defaults, are in the `Cluster{…}` definition. The `uses:` stored paths are relative to the control's own directory; a `types:` entry carries no path (a typedef's path is its `uses:` entry's). A section with no lines is left out, so a control loaded alone never shows an empty `uses:`.
@@ -132,6 +133,7 @@ Every section after this one applies these rules; a form that breaks one is a de
 
 **Lines**
 - **A line starts with its kind**: a keyword (`in`, `out`, `case`, `while-loop`, `type`, `description`, …) or, for a Wire line, the wire end it wires. A line that opens a block (a section, structure, subdiagram, or a node with Terminal lines) ends with `:` attached to its last token (`case no-error:`), written even when the block is empty, and its children are indented two spaces (§2); an indented `description` line under a line does not make it a block.
+- **A section refers only to earlier sections**: `types:` comes first; a file identity (`TypeDef{'X.ctl'}`, `Class{'X.lvclass'}`, a VI) is a name, not a reference, so `types:` needs nothing from `uses:`; `uses:` pane lines (verbose) use `types:` names.
 - **One fact, one place on every line kind**: the subject (handle or terminal), then ` : <type>`, then the requirement word, then `with (<settings>)`, then `= <source>` or `unwired`, then `; <clause>`s, then the block-opening `:` attached to the last token (§2, §3, §4).
 - **Every reference carries its owner's handle**, also inside that owner (§4): one form per wire end.
 - **A number stands alone only directly after its kind word**, as that kind's index or value: `frame 1`, `pattern 2`, `case 3 'Tool'`. Anywhere else a number is named.
@@ -619,7 +621,7 @@ verbose in 'number'@1 : EXT{unit="m"} with (constant=#312, constant-format="%#_1
 - A typedef instance whose definition differs from its `types:` entry is written `TypeDef{'<identity>' : <definition>}`, the definition spelled as `type '<identity>' : <definition>` spells it; only a `constant-type=` value does so. In Add Remove Test.vi (DCAF-DAQModule) the constant on `input cluster` holds a `Line.ctl` instance whose `Parameters.ctl` has `'in terminal configuration (V)' : I32` where the `types:` entry of `Parameters.ctl` has a `Ring{I32, …}`, so the setting reads `constant-type=TypeDef{'DAQmx Module Configuration.lvclass:Line.ctl' : Cluster{…, 'Parameters' : TypeDef{'DAQmx Module Configuration.lvclass:Parameters.ctl' : Cluster{…}}, …}}`.
 - **A bare quoted name in a type position names a type defined in this text**: a `types:` entry, or a `uses:` VI as a call's type (`subvi 'X.vi'#189 : 'Lib:X.vi':`). A file-backed named type is never bare: `TypeDef{'<identity>'}`, `Class{'<identity>'}`.
 - An error cluster: `Error`. An error cluster that is a typedef instance is `TypeDef{'…'}` in both modes, whose `types:` entry reads `type '…' : Error` (`models.py:809-811`): the same spelling in both modes; terse lists that `types:` entry because its lines use the name.
-- **A repeated unnamed type is defined once.** A type whose braces carry a list (`Cluster`, `Enum`, `Ring`, `ConnectorPane`, `UserEventRefnum` and `EventRegistrationRefnum` with parts, a `VIServerRefnum` with parts beyond its class, `Map`) that one VI's verbose text writes 2 or more times is a `types:` entry `type '<TypeWord> <n>' : <definition>`, written `'<TypeWord> <n>'` at every use, nested positions included: `in 'App Data'@9 : 'Cluster 1'`, `Array{'Cluster 1'}`, `VIServerRefnum{VI, connector-pane : 'ConnectorPane 1'}`. `<TypeWord>` is the word the definition starts with; `<n>` counts that word from 1 in the order of first use in the verbose text. A wrapper of one type (`Array`, `SubArray`, `Set`, `QueueRefnum`, `DataValueRefnum`, `DataLogFileRefnum`, `VIServerRefnum{VI}`), `Error`, `TypeDef{…}`, `Class{…}` and `?(…)` are never named, and a type written once is written where it is read. Outer types are named first; a type inside a repeated outer type is written once, in the outer's definition, so it is counted again after the outer is named (20.vi's six Rings stay inline once their `Cluster` is named; 33.vi's `UserEventRefnum{'resultStatusChanged', …}` is still written outside its 98-use cluster and is named). Terse text uses the names the verbose text gets and lists the entries its lines use, so its numbers may skip. `types:` lists the typedef identities first, then these entries by type word and number (`'Cluster 2'` before `'Cluster 10'`). The reader reads a bare name that is such an entry as that entry's definition, a new type at each use with no typedef identity, so the names exist in the text only and never reach a diff or a compare. describe, JSON and MCP results write the types in full.
+- **A repeated unnamed type is defined once.** A type whose braces carry a list (`Cluster`, `Enum`, `Ring`, `ConnectorPane`, `UserEventRefnum` and `EventRegistrationRefnum` with parts, a `VIServerRefnum` with parts beyond its class, `Map`) that one VI's verbose text writes 2 or more times is a `types:` entry `type '<TypeWord> <n>' : <definition>`, written `'<TypeWord> <n>'` at every use, nested positions included: `in 'App Data'@9 : 'Cluster 1'`, `Array{'Cluster 1'}`, `VIServerRefnum{VI, connector-pane : 'ConnectorPane 1'}`. `<TypeWord>` is the word the definition starts with; `<n>` counts that word from 1 in the order of first use in the verbose text. A wrapper of one type (`Array`, `SubArray`, `Set`, `QueueRefnum`, `DataValueRefnum`, `DataLogFileRefnum`, `VIServerRefnum{VI}`), `Error`, `TypeDef{…}`, `Class{…}` and `?(…)` are never named, and a type written once is written where it is read. Outer types are named first; a type inside a repeated outer type is written once, in the outer's definition, so it is counted again after the outer is named (20.vi's six Rings stay inline once their `Cluster` is named; 33.vi's `UserEventRefnum{'resultStatusChanged', …}` is still written outside its 98-use cluster and is named). Terse text uses the names the verbose text gets and lists the entries its lines use, so its numbers may skip. `types:` lists the typedef identities first, then these entries by type word and number (`'Cluster 2'` before `'Cluster 10'`). The reader reads a bare name that is such an entry as that entry's definition, a new type at each use with no typedef identity, so the names exist in the text only and never reach a diff or a compare. A generated name holds only inside its own text: it is not a LabVIEW type, and another VI's text numbers its own. describe, JSON and MCP results write the types in full.
 - A type lvkit could not read: `?(reason="…")` (`models.py:431-433`): the reason is all the text says of it, so a round trip compares such a type by its reason.
 - References (`refnum_kinds.py:51-76`), with what each part is:
 
@@ -640,7 +642,7 @@ verbose in 'number'@1 : EXT{unit="m"} with (constant=#312, constant-format="%#_1
 type '<identity or name>' : <definition>
 ```
 
-A named type's full structure is written once, in `types:`, so a terminal line stays readable and every named type can be rebuilt from the text. Verbose lists every named type reachable anywhere in the VI (the boundary, every node's terminals, `uses:` dependency interfaces), sorted by identity; terse lists the named types its lines use. Footnotes are flat: one entry per identity, a named sub-type by name (never re-inlined, so a self-referential type cannot recurse forever), an anonymous composite expanded fully, a scalar as its own word. A type with no field list loaded, or an enum or ring with no member list loaded (an unresolved reference), is the honest `Cluster{?}` / `Enum{?}`, never a guess. A `types:` entry carries no path: a typedef's path, as the file that uses it stores it, is the `path` setting of the `uses:` entry of the same identity (§7a), and reading restores each typedef's path from that entry.
+A named type's full structure is written once, in `types:`, so a terminal line stays readable and every named type can be rebuilt from the text. Verbose lists every named type reachable anywhere in the VI (the boundary, every node's terminals, `uses:` dependency interfaces), sorted by identity; terse lists the named types its lines use. The section is flat: one entry per identity, a named sub-type by name (never re-inlined, so a self-referential type cannot recurse forever), an anonymous composite expanded fully, a scalar as its own word. A type with no field list loaded, or an enum or ring with no member list loaded (an unresolved reference), is the honest `Cluster{?}` / `Enum{?}`, never a guess. A `types:` entry carries no path: a typedef's path, as the file that uses it stores it, is the `path` setting of the `uses:` entry of the same identity (§7a), and reading restores each typedef's path from that entry.
 
 ```
 type 'SupportClass_Action.ctl' : Enum{U16, 'Default', 'Move Selection', 'Glyph Library', 'Tool'}
@@ -648,7 +650,7 @@ type 'NI Session Management V1 Client.lvlib:Session Reservation.lvclass:Connecti
 ```
 [VI 11 (11.verbose.txt:157, :313) and VI 8 (8.verbose.txt:75). `term_type.py` on #396: kind enum, `UnitUInt16`, typedef `SupportClass_Action.ctl`.]
 
-**A known lossy corner: ambiguous same-identity types.** A `.ctl` typedef's name is not a global identity: the same nominal name can resolve to different structures at different call sites in one VI (observed on a corpus VI, `WaveGen.vi`'s `Event Data.ctl`: its `Value` field is a Variant-typed User Event data field that resolves to one enum at one registration site and a different cluster at another). Because a footnote is one entry per identity, that single entry cannot be faithful to every occurrence. A name known from the graph to carry more than one distinct structure is excluded from the structural comparison of §18 and compared by name alone; this is a documented information loss of the flat one-entry-per-identity model, not a comparison bug.
+**A known lossy corner: ambiguous same-identity types.** A `.ctl` typedef's name is not a global identity: the same nominal name can resolve to different structures at different call sites in one VI (observed on a corpus VI, `WaveGen.vi`'s `Event Data.ctl`: its `Value` field is a Variant-typed User Event data field that resolves to one enum at one registration site and a different cluster at another). Because the `types:` section is one entry per identity, that single entry cannot be faithful to every occurrence. A name known from the graph to carry more than one distinct structure is excluded from the structural comparison of §18 and compared by name alone; this is a documented information loss of the flat one-entry-per-identity model, not a comparison bug.
 
 ### 10.3 Values (closed list, with each constructor's items)
 
