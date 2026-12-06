@@ -186,6 +186,7 @@ def _lv_type_rows() -> dict[tuple[type, str], GraphFieldRule]:
         "fields",
         "element_type",
         "pane",
+        "pane_pattern",
         "value_type",
         "dimensions",
         "dimension_sizes",
@@ -1441,20 +1442,19 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
     ),
     **_same(
         m.PaneSlot,
-        ["index", "is_output", "type", "name", "dynamic_dispatch"],
+        [
+            "index",
+            "is_output",
+            "type",
+            "name",
+            "dynamic_dispatch",
+            "follows",
+            "wiring_rule",
+        ],
         carried(
             "NetlistTerminalBinding.lv_type",
             f"{_BUILD}:1372",
             f"inside LVType.pane; {_OBJECT_COPY}",
-        ),
-    ),
-    **_rows(
-        m.PaneSlot,
-        follows=carried(
-            "NetlistTerminalBinding.lv_type",
-            f"{_BUILD}:1372",
-            f"inside LVType.pane; {_OBJECT_COPY}; the lvnet text does not show "
-            "which slots a slot follows yet (phase D)",
         ),
     ),
     **_same(

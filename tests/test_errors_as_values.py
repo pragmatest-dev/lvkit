@@ -48,6 +48,8 @@ from tests.error_diagrams import (
 )
 from tests.error_views_expected import EXPECTED
 
+pytestmark = pytest.mark.usefixtures("pinned_text_encoding")
+
 Builder = Callable[[Project], str]
 
 VIEW_CASES: dict[str, Builder] = {

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 EXPECTED: dict[str, dict[str, str]] = {
     "bundle_error": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   front-panel:
     pattern 4800
     in 'status'#100@0 : Boolean required with (class=Digital, mechanical-action=?, terminal=#101) ; default ?
@@ -61,7 +61,7 @@ Bundle By Name""",
         "json": '[{"inputs":[{"net":{"bare":"Error()","terminal":"Error()"},"terminal":"input cluster"},{"net":{"bare":"status","terminal":"status"},"terminal":"status"},{"net":{"bare":"code","terminal":"code"},"terminal":"code"},{"net":{"bare":"source","terminal":"source"},"terminal":"source"}],"kind":"instance","name":"Bundle By Name","outputs":[{"bare":"output cluster","node":"Bundle By Name","terminal":"output cluster"}],"qualified_name":"Bundle By Name","uid":"112"}]',
     },
     "catalog_node_runs_despite_error": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   front-panel:
     pattern 4800
     in 'file'#100@0 : ByteStreamFileRefnum required with (class=Digital, terminal=#101)
@@ -110,7 +110,7 @@ Close File [prim 8052]""",
         "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"},{"net":{"bare":"file","terminal":"file"},"terminal":"refnum"}],"kind":"instance","name":"Close File","outputs":[{"bare":"error out","node":"Close File","terminal":"error out"},{"bare":"path","node":"Close File","terminal":"path"}],"qualified_name":"Close File","settings":{"primitive-id":8052},"uid":"120"}]',
     },
     "catalog_node_skips": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   front-panel:
     pattern 4800
     in 'file'#100@0 : ByteStreamFileRefnum required with (class=Digital, terminal=#101)
@@ -161,7 +161,7 @@ Get File Size [prim 8063]""",
         "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"},{"net":{"bare":"file","terminal":"file"},"terminal":"file"}],"kind":"instance","name":"Get File Size","outputs":[{"bare":"error out","node":"Get File Size","terminal":"error out"},{"bare":"size (in bytes)","node":"Get File Size","terminal":"size (in bytes)"},{"bare":"refnum out","node":"Get File Size","terminal":"refnum out"}],"qualified_name":"Get File Size","settings":{"primitive-id":8063},"uid":"122"}]',
     },
     "clear_errors": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   uses:
     subvi 'Clear Errors.vi' with (path="<vilib>/Utility/error.llb/Clear Errors.vi", missing=True)
     subvi 'Step A.vi' with (path="./Step A.vi")
@@ -253,7 +253,7 @@ Step B.vi(x, error in) -> r, error out""",
         "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"},{"inputs":[{"net":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"terminal":"error in (no error)"}],"kind":"instance","name":"Clear Errors.vi","outputs":[{"bare":"error out","node":"Clear Errors.vi","terminal":"error out"},{"bare":"specific error cleared?","node":"Clear Errors.vi","terminal":"specific error cleared?"}],"qualified_name":"Clear Errors.vi","uid":"138"},{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error out","node":"Clear Errors.vi","terminal":"error out"},"terminal":"error in"}],"kind":"instance","name":"Step B.vi","outputs":[{"bare":"r","node":"Step B.vi","terminal":"r"},{"bare":"error out","node":"Step B.vi","terminal":"error out"}],"qualified_name":"Step B.vi","uid":"129"}]',
     },
     "clear_errors_code": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   uses:
     subvi 'Clear Errors.vi' with (path="<vilib>/Utility/error.llb/Clear Errors.vi", missing=True)
     subvi 'Step A.vi' with (path="./Step A.vi")
@@ -348,7 +348,7 @@ Step B.vi(x, error in) -> r, error out""",
         "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"},{"inputs":[{"net":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"terminal":"error in (no error)"},{"net":{"bare":"7","terminal":"7"},"terminal":"specific error code to clear (0: all)"}],"kind":"instance","name":"Clear Errors.vi","outputs":[{"bare":"error out","node":"Clear Errors.vi","terminal":"error out"},{"bare":"specific error cleared?","node":"Clear Errors.vi","terminal":"specific error cleared?"}],"qualified_name":"Clear Errors.vi","uid":"138"},{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error out","node":"Clear Errors.vi","terminal":"error out"},"terminal":"error in"}],"kind":"instance","name":"Step B.vi","outputs":[{"bare":"r","node":"Step B.vi","terminal":"r"},{"bare":"error out","node":"Step B.vi","terminal":"error out"}],"qualified_name":"Step B.vi","uid":"129"}]',
     },
     "error_case_codes": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   uses:
     subvi 'Step A.vi' with (path="./Step A.vi")
       in 'x'@0 : I32 required ; default ?
@@ -436,7 +436,7 @@ Case Structure (3 frames)
         "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"},{"frames":[{"label":"No Error","passthrough":true,"value":"no-error"},{"label":"Error 7","passthrough":true,"value":"7"},{"is_default":true,"label":"Default","passthrough":true,"value":""}],"kind":"scope","outputs":[{"cases":[{"frame":"no-error","source":{"bare":"1","terminal":"1"}},{"frame":"7","source":{"bare":"100","terminal":"100"}},{"frame":"default","source":{"bare":"200","terminal":"200"}}],"kind":"tunnel","net":"case-structure#121.out0","selector":{"bare":"error out","node":"Step A.vi","terminal":"error out"}}],"scope_kind":"case","terminals":[{"depth":1,"direction":"in","net":"case-structure#121.selector","source":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"type":"Error"},{"depth":1,"direction":"out","net":"case-structure#121.out0","type":"I32"}],"uid":"121"}]',
     },
     "error_case_panel_fed": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   front-panel:
     pattern 4800
     in 'x'#100@0 : I32 required with (class=Digital, terminal=#101) ; default ?
@@ -504,7 +504,7 @@ Case Structure (2 frames)
         "json": '[{"frames":[{"body":[{"inputs":[{"net":{"bare":"case-structure#112.in0","terminal":"case-structure#112.in0"},"terminal":"x"}],"kind":"instance","name":"Increment","outputs":[{"bare":"x+1","node":"Increment","terminal":"x+1"}],"qualified_name":"Increment","settings":{"primitive-id":1057},"uid":"133"}],"label":"No Error","passthrough":true,"value":"no-error"},{"is_default":true,"label":"Default","passthrough":true,"value":""}],"kind":"scope","outputs":[{"cases":[{"frame":"no-error","source":{"bare":"x+1","node":"Increment","terminal":"x+1"}},{"frame":"default","source":{"bare":"100","terminal":"100"}}],"kind":"tunnel","net":"case-structure#112.out0","selector":{"bare":"error in","terminal":"error in"}}],"scope_kind":"case","terminals":[{"depth":1,"direction":"in","net":"case-structure#112.selector","source":{"bare":"error in","terminal":"error in"},"type":"Error"},{"depth":1,"direction":"in","net":"case-structure#112.in0","source":{"bare":"x","terminal":"x"},"type":"I32"},{"depth":1,"direction":"out","net":"case-structure#112.out0","type":"I32"}],"uid":"112"}]',
     },
     "error_cluster_from_error_code": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   uses:
     subvi 'Error Cluster From Error Code.vi' with (path="<vilib>/Utility/error.llb/Error Cluster From Error Code.vi", missing=True)
   front-panel:
@@ -556,7 +556,7 @@ Error Cluster From Error Code.vi""",
         "json": '[{"inputs":[{"net":{"bare":"code","terminal":"code"},"terminal":"error code (0)"}],"kind":"instance","name":"Error Cluster From Error Code.vi","outputs":[{"bare":"error out","node":"Error Cluster From Error Code.vi","terminal":"error out"}],"qualified_name":"Error Cluster From Error Code.vi","uid":"118"}]',
     },
     "error_cluster_from_warning_code": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   uses:
     subvi 'Error Cluster From Error Code.vi' with (path="<vilib>/Utility/error.llb/Error Cluster From Error Code.vi", missing=True)
   front-panel:
@@ -611,7 +611,7 @@ Error Cluster From Error Code.vi""",
         "json": '[{"inputs":[{"net":{"bare":"True","terminal":"True"},"terminal":"is warning? (False)"},{"net":{"bare":"code","terminal":"code"},"terminal":"error code (0)"}],"kind":"instance","name":"Error Cluster From Error Code.vi","outputs":[{"bare":"error out","node":"Error Cluster From Error Code.vi","terminal":"error out"}],"qualified_name":"Error Cluster From Error Code.vi","uid":"118"}]',
     },
     "error_constant_error": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   front-panel:
     pattern 4800
     out 'error out'#100@0 : Error with (class=Digital, terminal=#101)
@@ -642,7 +642,7 @@ Error Cluster From Error Code.vi""",
         "json": '[]',
     },
     "error_constant_none": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   front-panel:
     pattern 4800
     out 'error out'#100@0 : Error with (class=Digital, terminal=#101)
@@ -673,7 +673,7 @@ Error Cluster From Error Code.vi""",
         "json": '[]',
     },
     "error_constant_warning": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   front-panel:
     pattern 4800
     out 'error out'#100@0 : Error with (class=Digital, terminal=#101)
@@ -704,7 +704,7 @@ Error Cluster From Error Code.vi""",
         "json": '[]',
     },
     "error_local_variable": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   uses:
     subvi 'Step A.vi' with (path="./Step A.vi")
       in 'x'@0 : I32 required ; default ?
@@ -778,7 +778,7 @@ Step A.vi(x, error in) -> r, error out""",
         "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"saved"}],"kind":"instance","name":"saved","occurrence":1,"qualified_name":"saved","settings":{"object":"front-panel::\'saved\'"},"uid":"115"},{"kind":"instance","name":"saved","occurrence":2,"outputs":[{"bare":"saved","node":"saved","occurrence":2,"terminal":"saved"}],"qualified_name":"saved","settings":{"object":"front-panel::\'saved\'"},"uid":"118"},{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"saved","node":"saved","occurrence":2,"terminal":"saved"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"129"}]',
     },
     "error_loop_tunnel": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   uses:
     subvi 'Step A.vi' with (path="./Step A.vi")
       in 'x'@0 : I32 required ; default ?
@@ -862,7 +862,7 @@ For Loop
         "json": '[{"frames":[{"body":[{"inputs":[{"net":{"bare":"1","terminal":"1"},"terminal":"x"},{"net":{"bare":"for-loop#112.in0","terminal":"for-loop#112.in0"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"134"}],"label":"","passthrough":true,"value":""}],"kind":"scope","outputs":[{"kind":"tunnel","net":"for-loop#112.out0","value":{"bare":"error out","node":"Step A.vi","terminal":"error out"}}],"scope_kind":"for","terminals":[{"depth":1,"direction":"in","net":"for-loop#112.N","source":{"bare":"1","terminal":"1"},"type":"I32"},{"depth":1,"direction":"out","net":"for-loop#112.i","type":"I32"},{"depth":1,"direction":"in","mode":"passthrough","net":"for-loop#112.in0","source":{"bare":"error in","terminal":"error in"},"type":"Error"},{"depth":1,"direction":"out","mode":"last_value","net":"for-loop#112.out0","type":"Error"}],"uid":"112"}]',
     },
     "error_shift_register": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   uses:
     subvi 'Step A.vi' with (path="./Step A.vi")
       in 'x'@0 : I32 required ; default ?
@@ -944,7 +944,7 @@ For Loop
         "json": '[{"frames":[{"body":[{"inputs":[{"net":{"bare":"1","terminal":"1"},"terminal":"x"},{"net":{"bare":"for-loop#112.shift0","terminal":"for-loop#112.shift0"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"134"}],"label":"","passthrough":true,"value":""}],"kind":"scope","outputs":[{"kind":"shift_register","net":"for-loop#112.shift0","next_value":{"bare":"error out","node":"Step A.vi","terminal":"error out"}}],"scope_kind":"for","terminals":[{"depth":1,"direction":"in","net":"for-loop#112.N","source":{"bare":"3","terminal":"3"},"type":"I32"},{"depth":1,"direction":"out","net":"for-loop#112.i","type":"I32"},{"depth":1,"direction":"in","net":"for-loop#112.shift0","source":{"bare":"error in","terminal":"error in"},"type":"Error"}],"uid":"112"}]',
     },
     "forked_error": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   uses:
     subvi 'Step A.vi' with (path="./Step A.vi")
       in 'x'@0 : I32 required ; default ?
@@ -1032,7 +1032,7 @@ Step B.vi(x, error in) -> r, error out""",
         "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"126"},{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step B.vi","outputs":[{"bare":"r","node":"Step B.vi","terminal":"r"},{"bare":"error out","node":"Step B.vi","terminal":"error out"}],"qualified_name":"Step B.vi","uid":"135"}]',
     },
     "loop_stops_on_error": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   uses:
     subvi 'Step A.vi' with (path="./Step A.vi")
       in 'x'@0 : I32 required ; default ?
@@ -1111,7 +1111,7 @@ While Loop
         "json": '[{"condition":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"frames":[{"body":[{"inputs":[{"net":{"bare":"1","terminal":"1"},"terminal":"x"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"128"}],"label":"","passthrough":true,"value":""}],"kind":"scope","outputs":[{"kind":"tunnel","net":"while-loop#112.out0","value":{"bare":"error out","node":"Step A.vi","terminal":"error out"}}],"scope_kind":"while","settings":{"stop":"if-true"},"terminals":[{"depth":1,"direction":"in","net":"while-loop#112.condition","type":"Error"},{"depth":1,"direction":"out","net":"while-loop#112.i","type":"I32"},{"depth":1,"direction":"out","mode":"last_value","net":"while-loop#112.out0","type":"Error"}],"uid":"112"}]',
     },
     "merge_errors": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   uses:
     subvi 'Step A.vi' with (path="./Step A.vi")
       in 'x'@0 : I32 required ; default ?
@@ -1216,7 +1216,7 @@ Step C.vi(x, error in) -> r, error out""",
         "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"},{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step B.vi","outputs":[{"bare":"r","node":"Step B.vi","terminal":"r"},{"bare":"error out","node":"Step B.vi","terminal":"error out"}],"qualified_name":"Step B.vi","uid":"129"},{"inputs":[{"net":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"terminal":"error in"},{"net":{"bare":"error out","node":"Step B.vi","terminal":"error out"},"terminal":"error in"}],"kind":"instance","name":"Merge Errors","outputs":[{"bare":"error out","node":"Merge Errors","terminal":"error out"}],"qualified_name":"Merge Errors","settings":{"primitive-id":2147},"uid":"139"},{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error out","node":"Merge Errors","terminal":"error out"},"terminal":"error in"}],"kind":"instance","name":"Step C.vi","outputs":[{"bare":"r","node":"Step C.vi","terminal":"r"},{"bare":"error out","node":"Step C.vi","terminal":"error out"}],"qualified_name":"Step C.vi","uid":"138"}]',
     },
     "native_failure": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   front-panel:
     pattern 4800
     in 'path'#100@0 : Path required with (class=Digital, terminal=#101) ; default ?
@@ -1267,7 +1267,7 @@ Open/Create/Replace File [prim 8050]""",
         "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"},{"net":{"bare":"path","terminal":"path"},"terminal":"file path (use dialog)"}],"kind":"instance","name":"Open/Create/Replace File","outputs":[{"bare":"error out","node":"Open/Create/Replace File","terminal":"error out"},{"bare":"cancelled","node":"Open/Create/Replace File","terminal":"cancelled"},{"bare":"refnum out","node":"Open/Create/Replace File","terminal":"refnum out"}],"qualified_name":"Open/Create/Replace File","settings":{"primitive-id":8050},"uid":"122"}]',
     },
     "simple_error_handler": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   uses:
     subvi 'Simple Error Handler.vi' with (path="<vilib>/Utility/error.llb/Simple Error Handler.vi", missing=True)
   front-panel:
@@ -1335,7 +1335,7 @@ Simple Error Handler.vi""",
         "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in (no error)"}],"kind":"instance","name":"Simple Error Handler.vi","outputs":[{"bare":"error?","node":"Simple Error Handler.vi","terminal":"error?"},{"bare":"code out","node":"Simple Error Handler.vi","terminal":"code out"},{"bare":"source out","node":"Simple Error Handler.vi","terminal":"source out"},{"bare":"error out","node":"Simple Error Handler.vi","terminal":"error out"},{"bare":"message","node":"Simple Error Handler.vi","terminal":"message"}],"qualified_name":"Simple Error Handler.vi","uid":"130"}]',
     },
     "status_selects_case": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   front-panel:
     pattern 4800
     in 'error in'#100@0 : Error with (class=Digital, terminal=#101)
@@ -1394,7 +1394,7 @@ Case Structure (2 frames)
         "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"input cluster"}],"kind":"instance","name":"Unbundle By Name","outputs":[{"bare":"status","node":"Unbundle By Name","terminal":"status"}],"qualified_name":"Unbundle By Name","uid":"106"},{"frames":[{"label":"False","passthrough":true,"value":"False"},{"label":"True","passthrough":true,"value":"True"}],"kind":"scope","outputs":[{"cases":[{"frame":"False","source":{"bare":"1","terminal":"1"}},{"frame":"True","source":{"bare":"100","terminal":"100"}}],"kind":"tunnel","net":"case-structure#111.out0","selector":{"bare":"status","node":"Unbundle By Name","terminal":"status"}}],"scope_kind":"case","terminals":[{"depth":1,"direction":"in","net":"case-structure#111.selector","source":{"bare":"status","node":"Unbundle By Name","terminal":"status"},"type":"TF"},{"depth":1,"direction":"out","net":"case-structure#111.out0","type":"I32"}],"uid":"111"}]',
     },
     "subvi_call": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   uses:
     subvi 'Step A.vi' with (path="./Step A.vi")
       in 'x'@0 : I32 required ; default ?
@@ -1454,7 +1454,7 @@ Step A.vi(x, error in) -> r, error out""",
         "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"}]',
     },
     "subvi_chain": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   uses:
     subvi 'Step A.vi' with (path="./Step A.vi")
       in 'x'@0 : I32 required ; default ?
@@ -1532,7 +1532,7 @@ Step B.vi(x, error in) -> r, error out""",
         "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"},{"inputs":[{"net":{"bare":"r","node":"Step A.vi","terminal":"r"},"terminal":"x"},{"net":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"terminal":"error in"}],"kind":"instance","name":"Step B.vi","outputs":[{"bare":"r","node":"Step B.vi","terminal":"r"},{"bare":"error out","node":"Step B.vi","terminal":"error out"}],"qualified_name":"Step B.vi","uid":"129"}]',
     },
     "unbundle_error": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   front-panel:
     pattern 4800
     in 'error in'#100@0 : Error with (class=Digital, terminal=#101)
@@ -1576,7 +1576,7 @@ Unbundle By Name""",
         "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"input cluster"}],"kind":"instance","name":"Unbundle By Name","outputs":[{"bare":"status","node":"Unbundle By Name","terminal":"status"},{"bare":"code","node":"Unbundle By Name","terminal":"code"}],"qualified_name":"Unbundle By Name","uid":"109"}]',
     },
     "unwired_error_in": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   uses:
     subvi 'Step A.vi' with (path="./Step A.vi")
       in 'x'@0 : I32 required ; default ?
@@ -1654,7 +1654,7 @@ Step B.vi(x, error in) -> r, error out""",
         "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"},{"inputs":[{"net":{"bare":"r","node":"Step A.vi","terminal":"r"},"terminal":"x"}],"kind":"instance","name":"Step B.vi","outputs":[{"bare":"r","node":"Step B.vi","terminal":"r"},{"bare":"error out","node":"Step B.vi","terminal":"error out"}],"qualified_name":"Step B.vi","uid":"129"}]',
     },
     "vi_error_in_required": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   front-panel:
     pattern 4800
     in 'x'#100@0 : I32 required with (class=Digital, terminal=#101) ; default ?
@@ -1699,7 +1699,7 @@ Increment [prim 1057]""",
         "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"}],"kind":"instance","name":"Increment","outputs":[{"bare":"x+1","node":"Increment","terminal":"x+1"}],"qualified_name":"Increment","settings":{"primitive-id":1057},"uid":"116"}]',
     },
     "vi_error_terminals": {
-        "lvnet": r"""vi 'Err.vi':
+        "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
   front-panel:
     pattern 4800
     in 'x'#100@0 : I32 required with (class=Digital, terminal=#101) ; default ?

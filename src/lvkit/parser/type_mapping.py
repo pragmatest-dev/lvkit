@@ -26,7 +26,12 @@ from ..refnum_tag import TAG_TYPE_NAME, tag_code_from_stored
 from ..vi_server_classes import class_number, class_of
 from .constants import CORRUPT_STUB_FORMAT
 from .fixed_point import FIXED_POINT_TYPE_NAME, fixed_point_type
-from .flags import CONPANE_FLAG_DYNAMIC_DISPATCH, CONPANE_FLAG_OUTPUT
+from .flags import (
+    CONPANE_FLAG_DYNAMIC_DISPATCH,
+    CONPANE_FLAG_OUTPUT,
+    get_wiring_rule,
+    pattern_id_of,
+)
 from .heap_types import HeapTypes, decode_heap_types, heap_sidecar_path
 from .naming import build_qualified_name
 from .pane_thrall import thrall_sources
@@ -538,12 +543,19 @@ def parse_vctp_types(xml_path: Path | str) -> dict[int, LVType]:
                         label or None,
                         bool(flags & CONPANE_FLAG_DYNAMIC_DISPATCH),
                         thrall_sources(child),
+                        int(get_wiring_rule(flags)),
                     )
                 )
+            stored_pattern = td.get("Pattern")
             lv_type = LVType(
                 kind=LVTypeKind.PRIMITIVE,
                 underlying_type="Function",
                 pane=tuple(slots),
+                pane_pattern=(
+                    None
+                    if stored_pattern is None
+                    else pattern_id_of(int(stored_pattern, 16))
+                ),
             )
 
         elif type_name == "MeasureData":

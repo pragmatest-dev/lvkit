@@ -1135,6 +1135,7 @@ def reconstruct_module(parsed: ParsedLvnet) -> NetlistModule:
         ),
         dependencies=dependencies,
         language=parsed.language,
+        text_encoding=parsed.text_encoding,
         description=parsed.description,
         panes=list(parsed.panes),
         front_panel_labels=list(parsed.front_panel_labels),

@@ -92,6 +92,18 @@ CONPANE_FLAG_RECOMMENDED = 0x0800  # Bit 11
 CONPANE_FLAG_REQUIRED = 0x1000  # Bit 12
 CONPANE_FLAG_DYNAMIC_DISPATCH = 0x8000  # Bit 15
 
+# A connector-pane Function TypeDesc stores ``Pattern`` as the pane's pattern id
+# less 4800, shifted left 3 bits; the low 3 bits are not the id (the lowest pattern
+# id is 4800).
+CONPANE_FIRST_PATTERN_ID = 4800
+CONPANE_PATTERN_SHIFT = 3
+
+
+def pattern_id_of(stored_pattern: int) -> int:
+    """The connector-pane pattern id (4815 ...) a Function TypeDesc's stored
+    ``Pattern`` holds."""
+    return CONPANE_FIRST_PATTERN_ID + (stored_pattern >> CONPANE_PATTERN_SHIFT)
+
 
 def is_output_terminal(flags: int) -> bool:
     """Check if terminal flags indicate an output terminal."""

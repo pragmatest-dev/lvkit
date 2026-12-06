@@ -239,13 +239,6 @@ FIELD_RULES: dict[_Key, FieldRule] = {
     ),
     **_rules(
         _KL,
-        "§17",
-        "the form of a strict VI reference's connector pane is open",
-        [(LVType, "pane")],
-        phase="D",
-    ),
-    **_rules(
-        _KL,
         "§10.2",
         "the .NET type of a type that is neither a .NET reference nor an array is "
         "not in the text",

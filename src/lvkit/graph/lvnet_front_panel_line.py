@@ -24,15 +24,21 @@ from ..parser.flags import (
     ENABLE_STATE_GREYED_OUT,
     MECHANICAL_ACTION_NAMES,
 )
-from ..string_literal import quote_name
 from .interface_order import WiringRequirement
 from .lvnet_grammar import (
     _LVNET_ANNOTATION_SEP,
     _LVNET_DEFAULT_KEYWORD,
     _LVNET_TYPE_SEP,
-    _LVNET_UNWIRED,
 )
-from .lvnet_lex import find_top_level, read_name, scan_uid, split_type_prefix
+from .lvnet_lex import find_top_level, split_type_prefix
+from .lvnet_pane_item import (
+    DIRECTIONS,
+    REQUIREMENT_BY_WORD,
+    REQUIREMENT_WORDS,
+    front_panel_token,
+    item_text,
+    read_token,
+)
 from .lvnet_quoted import LvnetParseError
 from .lvnet_settings import lvnet_settings_group, read_trailing_settings
 from .lvnet_type_write import UNKNOWN, type_text
@@ -48,18 +54,7 @@ from .netlist_models import (
 )
 from .netlist_value import pane_holds_type_default
 
-_NAME_QUOTE = "'"
-_UID_MARK = "#"
-_INDEX_MARK = "@"
-_DIRECTIONS = {"in": "input", "out": "output"}
 _DEFAULT_CLAUSE = f"{_LVNET_ANNOTATION_SEP}{_LVNET_DEFAULT_KEYWORD} "
-
-_REQUIREMENT_WORDS = {
-    WiringRequirement.REQUIRED: "required",
-    WiringRequirement.OPTIONAL: "optional",
-    WiringRequirement.UNKNOWN: _LVNET_UNWIRED,
-}
-_REQUIREMENT_BY_WORD = {word: req for req, word in _REQUIREMENT_WORDS.items()}
 
 # NI's value n of the Disabled property and of Mechanical Action is the n-th item.
 _DISABLED_BY_VALUE = {
@@ -149,33 +144,21 @@ def pane_default_clause(pane: ConnectorPaneTerminal) -> str | None:
     return default_clause(pane.default, pane.lv_type)
 
 
-def front_panel_token(name: str, uid: str | None, index: int | None) -> str:
-    """``'<label>'``, with ``#<uid>`` and ``@<k>`` after it when given."""
-    text = quote_name(name)
-    if uid is not None:
-        text += f"{_UID_MARK}{uid}"
-    if index is not None:
-        text += f"{_INDEX_MARK}{index}"
-    return text
-
-
 def interface_line_text(pane: ConnectorPaneTerminal, uid: str | None = None) -> str:
     """``in|out '<label>'[#<uid>][@<k>] : <type> [<requirement>]``: a connector-pane
     terminal's line without its settings or default, which is all a ``uses:``
     entry's connector-pane line holds (§7a)."""
-    direction = "in" if pane.direction == "input" else "out"
-    text = (
-        f"{direction} {front_panel_token(pane.name, uid, pane.index)}"
-        f"{_LVNET_TYPE_SEP}{type_text(pane.lv_type)}"
-    )
     requirement = (
-        _REQUIREMENT_WORDS.get(pane.wiring_requirement)
+        REQUIREMENT_WORDS.get(pane.wiring_requirement)
         if pane.index is not None
         else None
     )
-    if requirement is not None:
-        text += f" {requirement}"
-    return text
+    return item_text(
+        pane.direction,
+        front_panel_token(pane.name, uid, pane.index),
+        type_text(pane.lv_type),
+        requirement,
+    )
 
 
 def front_panel_line_text(
@@ -218,43 +201,19 @@ class FrontPanelLine:
     default: str | None
 
 
-def _read_token(text: str) -> tuple[str, str | None, int | None, int]:
-    """``(label, uid, index, the index after it)`` of the token at the start of
-    ``text``."""
-    if text[:1] != _NAME_QUOTE:
-        raise LvnetParseError(f"expected a quoted label at {text!r}")
-    name, i = read_name(text)
-    uid: str | None = None
-    if text[i : i + 1] == _UID_MARK:
-        end = scan_uid(text, i)
-        if end is None:
-            raise LvnetParseError(f"a label's #<uid> is digits: {text!r}")
-        uid = text[i + 1 : end]
-        i = end
-    index: int | None = None
-    if text[i : i + 1] == _INDEX_MARK:
-        j = i + 1
-        while j < len(text) and text[j].isdigit():
-            j += 1
-        if j == i + 1:
-            raise LvnetParseError(f"'@' with no index in a terminal: {text!r}")
-        index = int(text[i + 1 : j])
-        i = j
-    return name, uid, index, i
-
-
 def read_front_panel_line(content: str, where: str) -> FrontPanelLine:
     """The line ``content`` (indent already removed) says; a line that is not one
     is a grammar violation naming ``where``."""
     word, _, rest = content.partition(" ")
-    direction = _DIRECTIONS.get(word)
+    direction = DIRECTIONS.get(word)
     if direction is None:
         raise LvnetParseError(
             f"{where}: expected an 'in '/'out' front-panel terminal line, "
             f"got {content!r}"
         )
     try:
-        name, uid, index, end = _read_token(rest)
+        name, uid, index, end = read_token(rest)
+        assert name is not None
         if not rest[end:].startswith(_LVNET_TYPE_SEP):
             raise LvnetParseError(f"missing ' : <Type>' clause (§3): {content!r}")
         type_str, tail = split_type_prefix(rest[end + len(_LVNET_TYPE_SEP) :])
@@ -267,7 +226,7 @@ def read_front_panel_line(content: str, where: str) -> FrontPanelLine:
         tail = tail[:at]
     head, settings = read_trailing_settings(FrontPanelSettings, tail, where)
     words = head.split()
-    if len(words) > 1 or (words and words[0] not in _REQUIREMENT_BY_WORD):
+    if len(words) > 1 or (words and words[0] not in REQUIREMENT_BY_WORD):
         raise LvnetParseError(
             f"{where}: unexpected text after the type: {head.strip()!r}"
         )
@@ -279,7 +238,7 @@ def read_front_panel_line(content: str, where: str) -> FrontPanelLine:
     if index is None:
         requirement = WiringRequirement.UNKNOWN
     elif words:
-        requirement = _REQUIREMENT_BY_WORD[words[0]]
+        requirement = REQUIREMENT_BY_WORD[words[0]]
     else:
         requirement = WiringRequirement.RECOMMENDED
     return FrontPanelLine(

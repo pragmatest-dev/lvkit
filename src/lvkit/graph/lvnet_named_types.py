@@ -49,6 +49,8 @@ def _member_types(lv_type: LVType) -> Iterator[LVType]:
         return
     if lv_type.element_type is not None:
         yield lv_type.element_type
+    for slot in lv_type.pane or ():
+        yield slot.type
     if lv_type.value_type is not None:
         yield lv_type.value_type
     for row in lv_type.event_rows or ():

@@ -120,7 +120,7 @@ _CASES = {
             '<TypeDesc Type="Function" Format="inline" />',
             _control_ref("0x0002", 3),
         ],
-        "VIServerRefnum{VI, pane : 'Function'}",
+        "VIServerRefnum{VI, connector-pane : ConnectorPane{}}",
         "VI refnum{Function}",
         {},
     ),

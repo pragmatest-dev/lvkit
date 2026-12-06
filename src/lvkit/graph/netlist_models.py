@@ -639,9 +639,11 @@ class PaneSettings:
 @dataclass(frozen=True)
 class VISettings:
     """The settings of the ``vi`` line: the ``Language`` of the VI's own ``vers``
-    resource, as stored; ``None`` when the file records none."""
+    resource, as stored (``None`` when the file records none), and the text
+    encoding its strings were decoded with."""
 
     language: int | None = None
+    text_encoding: str | None = None
 
 
 NodeSettings = (
@@ -1542,6 +1544,8 @@ class NetlistModule:
     # (``None`` when the file stores none).
     language: int | None = None
     description: str | None = None
+    # The text encoding the VI's strings were decoded with (verbose ``vi`` line).
+    text_encoding: str | None = None
     # The panes of the front panel an event names, and every free label on it, in
     # the order the panel's object list holds them.
     panes: list[FrontPanelPane] = field(default_factory=list)

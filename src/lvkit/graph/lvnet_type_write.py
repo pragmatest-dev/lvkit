@@ -29,6 +29,7 @@ from ..refnum_kinds import (
 )
 from ..refnum_tag import TAG_TYPE_NAME
 from ..string_literal import quote_name, quote_string
+from .lvnet_pane_type import FUNCTION_NAME, pane_text
 from .lvnet_tag_text import TYPE_NAME_KEY, io_name_text, record_parts
 from .lvnet_unknown import (
     CLASS_ID_KEY,
@@ -115,10 +116,10 @@ INTEGER_WORD_LENGTH_KEY = "integer-word-length"
 MAP_KEY = "key"
 MAP_VALUE = "value"
 # A strict reference names the type it refers to: a control reference its data
-# (``value``, as a Map's value), a VI reference its connector pane (``pane``).
+# (``value``, as a Map's value), a VI reference its connector pane
+# (``connector-pane``).
 STRICT_VALUE_KEY = MAP_VALUE
-STRICT_PANE_KEY = "pane"
-FUNCTION_NAME = "Function"
+STRICT_PANE_KEY = "connector-pane"
 
 
 def _braced(word: str, *parts: str) -> str:
@@ -266,6 +267,8 @@ def _primitive_text(
         return _tagged(_refnum_text(lv_type, expand, values), lv_type)
     if underlying == TAG_TYPE_NAME:
         return io_name_text(lv_type.tag_code, lv_type.tag_ident)
+    if underlying == FUNCTION_NAME:
+        return pane_text(lv_type, lambda t: type_text(t, expand, values))
     if underlying == "Set":
         return _braced(SET_WORD, type_text(lv_type.element_type, expand, values))
     if underlying == "Map":
@@ -394,8 +397,10 @@ def _refnum_text(
         server = lv_type.server_class or _unknown_class_text(lv_type)
         if element is None:
             return _braced(word, server)
-        key = STRICT_PANE_KEY if element.underlying_type == FUNCTION_NAME else (
-            STRICT_VALUE_KEY
+        key = (
+            STRICT_PANE_KEY
+            if element.underlying_type == FUNCTION_NAME
+            else STRICT_VALUE_KEY
         )
         return _braced(word, server, f"{key} : {type_text(element, expand, values)}")
     if kind.parts == RefnumParts.DOTNET:

@@ -471,6 +471,9 @@ class PaneSlot:
     name: str | None = None
     dynamic_dispatch: bool = False
     follows: tuple[int, ...] = ()
+    # The slot's wiring rule as ``ParsedWiringRule`` numbers it (1 required,
+    # 2 recommended, 3 optional), from the slot's stored flags.
+    wiring_rule: int = 2
 
 
 @dataclass(frozen=True)
@@ -565,6 +568,10 @@ class LVType:
     # other type.
     # ``compare=False`` -- what a VI of this type must have, not type identity.
     pane: tuple[PaneSlot, ...] | None = field(default=None, compare=False)
+    # A Function type's connector-pane pattern id (4815 ...); None for every other
+    # type. ``compare=False`` like ``pane``: part of what a VI of this type must
+    # have, not type identity.
+    pane_pattern: int | None = field(default=None, compare=False)
     # A Map's value type (``element_type`` is its key type); None for every
     # other type.
     value_type: LVType | None = None

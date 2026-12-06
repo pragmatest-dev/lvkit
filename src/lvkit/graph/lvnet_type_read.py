@@ -46,6 +46,7 @@ from .lvnet_lex import (
     scan_type,
     split_top_level,
 )
+from .lvnet_pane_type import FUNCTION_NAME, PANE_WORD, read_pane
 from .lvnet_quoted import (
     LvnetParseError,
     scan_quoted_literal,
@@ -116,6 +117,11 @@ def _measure(flavor: str | None) -> LVType:
 
 def _primitive(underlying: str) -> LVType:
     return LVType(kind=LVTypeKind.PRIMITIVE, underlying_type=underlying)
+
+
+def _bare_pane() -> LVType:
+    """``ConnectorPane`` with no braces: a Function type with no pane read."""
+    return LVType(kind=LVTypeKind.PRIMITIVE, underlying_type=FUNCTION_NAME)
 
 
 def _split_record(parts: list[str]) -> tuple[dict[str, str], list[str]]:
@@ -319,6 +325,9 @@ class TypeTable:
             and unit_number_name(UNDERLYING_BY_WORD[word]) is not None
         ):
             return _read_unit_number(word, parts, text)
+        if word == PANE_WORD:
+            made = read_pane(parts, self._part) if "{" in text else _bare_pane()
+            return made
         if word == MEASURE_WORD:
             return _measure(parts[0] if parts else None)
         if word == FIXED_POINT_WORD:
@@ -568,8 +577,8 @@ class TypeTable:
                     or made.element_type is not None
                 ):
                     raise LvnetParseError(
-                        f"a strict reference is `value : <type>` or "
-                        f"`pane : <type>`: {part!r}"
+                        f"a strict reference is `{STRICT_VALUE_KEY} : <type>` or "
+                        f"`{STRICT_PANE_KEY} : <type>`: {part!r}"
                     )
                 made.element_type = self._part(pair[1])
         elif kind.parts == RefnumParts.DOTNET and first.startswith("'"):

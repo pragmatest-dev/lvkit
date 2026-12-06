@@ -62,6 +62,7 @@ def _lvtype_to_parsed(lv_type: LVType) -> ParsedType:
         dotnet_type=lv_type.dotnet_type,
         unreadable=lv_type.unreadable,
         pane=lv_type.pane,
+        pane_pattern=lv_type.pane_pattern,
         descriptor_label=lv_type.descriptor_label,
         type_id=lv_type.type_id,
     )
