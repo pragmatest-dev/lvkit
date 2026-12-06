@@ -38,7 +38,7 @@ from lvkit.parser.models import ParsedFrontPanel
 from lvkit.parser.node_types import GRefNode
 from tests.corpus_graphs import load_corpus_vi
 from tests.helpers import exec_module, register_nodes
-from tests.samples import SAMPLES_ROOT, missing_sample
+from tests.samples import SAMPLES_ROOT, missing_sample, sample
 
 pytestmark = [pytest.mark.needs_samples, pytest.mark.xdist_group("lv_icon.vi")]
 
@@ -180,13 +180,7 @@ def test_every_global_variable_node_in_the_corpus_resolves_its_global_vi() -> No
 
 
 def test_ordinary_local_with_connector_type_zero_stays_local() -> None:
-    vi = (
-        SAMPLES
-        / "JKI-EasyXML/Source/Options API/Private"
-        / "Read VI Hierarchy on Disk Prototype.vi"
-    )
-    if not vi.exists():
-        pytest.skip("sample absent")
+    vi = sample("JKI-VI-Tester/source/Utilities/Read VI Hierarchy on Disk Prototype.vi")
     bd, fp, main_xml = extract_vi_xml(vi, roots=LibraryRoots())
     refs = [
         n
