@@ -18,12 +18,13 @@ from lvkit.graph.loading import LoadMode
 from lvkit.graph.models import AnyGraphNode
 from tests.corpus_graphs import OPENG_USERLIB
 from tests.helpers import vi_key
+from tests.samples import SAMPLES_ROOT
 
-DAQMX_CALLER_VI = Path(
-    ".lvkit/cache/samples/lv-flex-channel-examples/DAQmx AO/DAQ AO.vi"
+DAQMX_CALLER_VI = SAMPLES_ROOT.joinpath(
+    "lv-flex-channel-examples/DAQmx AO/DAQ AO.vi"
 )  # noqa: E501
-TESTCASE_CLASS = Path(
-    ".lvkit/cache/samples/JKI-VI-Tester/source/Classes/TestCase/TestCase.lvclass"
+TESTCASE_CLASS = SAMPLES_ROOT.joinpath(
+    "JKI-VI-Tester/source/Classes/TestCase/TestCase.lvclass"
 )
 
 

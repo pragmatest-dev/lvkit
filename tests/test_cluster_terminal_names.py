@@ -5,7 +5,6 @@ and ``output cluster`` in every view, found by the terminal's role and direction
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
@@ -14,6 +13,7 @@ from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import render_lvnet
 from tests import error_construct_diagrams as C
 from tests.error_diagrams import Project, project  # noqa: F401
+from tests.samples import SAMPLES_ROOT
 
 
 def test_unbundle_names_its_input_cluster(project: Project) -> None:  # noqa: F811
@@ -54,8 +54,8 @@ def test_corpus_unbundle_by_name_is_named() -> None:
     from lvkit.graph.netlist_build import build_netlist_from_graph
     from tests.corpus_graphs import load_corpus_vi
 
-    path = Path(
-        ".lvkit/cache/samples/DCAF-DAQModule/source/editor node/Register For Events.vi"
+    path = SAMPLES_ROOT.joinpath(
+        "DCAF-DAQModule/source/editor node/Register For Events.vi"
     )
     if not path.exists():
         pytest.skip(f"Sample not available: {path}")

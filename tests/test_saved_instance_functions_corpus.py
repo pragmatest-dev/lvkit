@@ -20,11 +20,12 @@ from lvkit.graph.netlist_json import netlist_to_dict
 from lvkit.long_paths import extended_length
 from lvkit.pipeline import generate_python
 from tests.corpus_graphs import OPENG_USERLIB, load_corpus_vi
+from tests.samples import SAMPLES_ROOT
 from tests.test_saved_instances_corpus import _M_CONNECTIONS, _ONE_CONNECTION
 
 pytestmark = pytest.mark.needs_samples
 
-_SAMPLES = Path(".lvkit/cache/samples").resolve()
+_SAMPLES = SAMPLES_ROOT.resolve()
 _JSON = _SAMPLES / "JSONtext"
 _SEARCH = [str(_JSON), str(_SAMPLES / "JDP-Common-Utilities")]
 _RUNTIME = _SAMPLES / "measurement-plugin-labview/Source/Runtime"

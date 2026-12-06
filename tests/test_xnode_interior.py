@@ -5,7 +5,6 @@ its nodes are not collected as the enclosing structure's own."""
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
-from pathlib import Path
 
 import pytest
 
@@ -17,9 +16,10 @@ from lvkit.graph.render_lvnet import render_lvnet
 from lvkit.load_mode import LoadMode
 from lvkit.parser.vi import _iter_diagram_elements
 from tests.lvnet_lossless import assert_lossless
+from tests.samples import SAMPLES_ROOT
 from tests.test_lvnet_identity import _assert_graph_identity
 
-_DQMH = Path(".lvkit/cache/samples/configurable-dqmh-example")
+_DQMH = SAMPLES_ROOT.joinpath("configurable-dqmh-example")
 _MAIN_VI = (
     _DQMH
     / "source"

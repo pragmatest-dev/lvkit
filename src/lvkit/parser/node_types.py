@@ -106,12 +106,8 @@ class FormulaNode(ParsedNode):
 class ExpressionNode(FormulaNode):
     """An Expression Node (class="exprNode"): a one-variable formula.
 
-    ``script`` is the formula text. When the VI stores it in a text record
-    instead of the diagram heap, ``text_record`` is that record's number and
-    ``script`` stays ``None`` until ``resolve_expression_texts`` reads it.
+    ``script`` is the formula text, ``None`` when the VI records none.
     """
-
-    text_record: int | None = None
 
 
 @dataclass
@@ -2037,20 +2033,15 @@ class ExpressionNodeHandler(NodeTypeHandler):
 
     def parse(self, elem: ET.Element) -> ExpressionNode:
         common = self._extract_common(elem)
-        # The formula is the ``textNodeLabel``'s text. A VI that keeps it in a
-        # text record has the record's number (hex) in place of ``<text>``.
+        # The formula is the ``textNodeLabel``'s text (a text record's text is
+        # put there when the heap is read, see ``text_records``).
         label = elem.find("textNodeLabel")
         script = None
-        text_record = None
         if label is not None:
             text_elem = label.find("textRec/text")
             if text_elem is not None and text_elem.text is not None:
                 script = clean_labview_string(text_elem.text).strip()
-            else:
-                record = (label.findtext("textRec") or "").strip()
-                if re.fullmatch(r"[0-9A-Fa-f]+", record):
-                    text_record = int(record, 16)
-        return ExpressionNode(**common, script=script, text_record=text_record)
+        return ExpressionNode(**common, script=script)
 
 
 @dataclass

@@ -4,7 +4,6 @@ the terminal of the control it comes from, through every view."""
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
@@ -19,8 +18,9 @@ from tests.event_diagrams import (
     VALUE_CHANGE,
     event_loop_vi,
 )
+from tests.samples import SAMPLES_ROOT
 
-_SAMPLES = Path(".lvkit/cache/samples")
+_SAMPLES = SAMPLES_ROOT
 
 
 def _frames(project: Project):  # noqa: F811

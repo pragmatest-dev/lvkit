@@ -54,8 +54,8 @@ def test_a_match_regular_expression_xnode_is_named_by_its_library(
     assert views.terse == (
         "vi 'Regex.vi':\n"
         "  front-panel:\n"
-        "    in 'text'@0 : String required ; default ?\n"
-        "    out 'whole'@1 : String ; default ?\n"
+        "    in 'text'@0 : String required\n"
+        "    out 'whole'@1 : String\n"
         "  block-diagram:\n" + block.replace(" with (constant=#114)", "")
     )
     assert views.describe_body() == (

@@ -124,7 +124,10 @@ def test_a_neighbouring_decoration_and_control_draw_as_before(
     drawn = [
         line
         for line in plain.split("</style>")[1].splitlines()
-        if line.startswith("<") and line != "</svg>"
+        if line.startswith("<")
+        and line != "</svg>"
+        # the wash outside the window follows the content too
+        and not line.startswith('<path d="M')
     ]
     # skip the canvas background (its size follows the content)
     assert all(line in with_subpanel for line in drawn[1:])

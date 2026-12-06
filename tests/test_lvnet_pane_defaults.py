@@ -7,6 +7,8 @@ rebuilt from them, field by field (``assert_lossless``)."""
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from lvkit.graph.lvnet_front_panel_line import default_clause
@@ -25,6 +27,7 @@ from tests.error_diagrams import (
 )
 from tests.lvnet_lossless import assert_lossless
 from tests.panel_diagrams import array_type
+from tests.test_default_data_controls import _flag_vi
 from tests.test_typed_defaults import _cluster, _round_trips
 
 NAME = "Draw.vi"
@@ -132,17 +135,17 @@ def test_a_saved_default_equal_to_the_types_default_is_not_written_and_is_restor
 
 
 def test_a_control_that_stores_no_default_is_written_unknown_and_reads_back_as_none(
-    project: Project,  # noqa: F811
+    tmp_path: Path,
 ) -> None:
-    vi = Vi(NAME)
-    control = vi.control("data", I32, REQUIRED)
-    out = vi.indicator("out", I32)
-    vi.wire(control, out)
-    project.add(vi)
-    module, rebuilt, text = _model(project)
-    assert _row(text, "data").endswith("; default ?")
-    assert _pane(module, "data").default is None
-    assert _pane(rebuilt, "data").default is None
+    """A control of a VI saved before LabVIEW 8.6 with no ``tdOffset``: its default is
+    not recorded."""
+    views = _flag_vi(tmp_path / "old", "", (8, 5))
+    module = build_netlist_from_graph(views.graph, views.vi)
+    rebuilt = reconstruct_module(parse_lvnet(views.lvnet))
+    assert_lossless(module, rebuilt, NAME)
+    assert _row(views.lvnet, "flag").endswith("; default ?")
+    assert _pane(module, "flag").default is None
+    assert _pane(rebuilt, "flag").default is None
 
 
 @pytest.mark.parametrize(

@@ -186,9 +186,9 @@ def test_two_indicators_with_one_label_keep_their_own_sources(tmp_path: Path) ->
     assert views.lvnet.split("  front-panel:\n")[1].splitlines()[:3] == [
         "    pattern 4800",
         "    out 'x'#20@0 : I32 ? with (class=Digital, "
-        "terminal=#5020) ; default ?",
+        "terminal=#5020)",
         "    out 'x'#30@1 : I32 ? with (class=Digital, "
-        "terminal=#5030) ; default ?",
+        "terminal=#5030)",
     ]
     assert views.diagram == (
         "    case-structure#600:\n"
@@ -256,10 +256,10 @@ def test_an_unshared_label_has_its_identity_only_in_verbose_text(
     assert "#50" not in views.terse.replace("terminal#5010", "")
     assert (
         "out 'Rate'#20@0 : I32 ? "
-        "with (class=Digital, terminal=#5020) ; default ?"
+        "with (class=Digital, terminal=#5020)"
     ) in views.lvnet
     assert "in 'Gain'#10 : I32 with (class=Digital, terminal=#5010" in views.lvnet
-    assert "terminal=#5010) ; default ?" in views.lvnet
+    assert "terminal=#5010)" in views.lvnet
 
 
 def test_a_name_that_ends_like_an_identity_is_quoted(tmp_path: Path) -> None:

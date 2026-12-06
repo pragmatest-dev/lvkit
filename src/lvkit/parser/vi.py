@@ -74,8 +74,11 @@ from .constants import (
     TERMINAL_CONTAINER_CLASSES,
     TUNNEL_CLASS_CASE_SEL,
 )
-from .data_fill import DefaultDataSpace, read_default_data_space
-from .expression_text import resolve_expression_texts
+from .data_fill import (
+    DefaultDataSpace,
+    holds_type_default,
+    read_default_data_space,
+)
 from .extended_float import format_extended
 from .extfunc import NODE_CLASS_EXT_FUNC, extfunc_terminal_roles
 from .extfunc_resolve import resolve_ext_func_calls
@@ -181,6 +184,7 @@ from .models import (
     ParsedVIMetadata,
     ParsedWire,
     SelectorTable,
+    children_in_container_space,
 )
 from .node_types import (
     InvokeNode,
@@ -210,7 +214,6 @@ from .type_mapping import parse_type_map_rich
 from .type_resolution import resolve_type_rich, type_id_number
 from .typedef_ties import tie_typedef_records
 from .utils import (
-    HIDDEN_FLAG,
     decode_xml_entities_to_bytes,
     extract_caption,
     extract_label,
@@ -371,6 +374,11 @@ def parse_vi(
         if main_xml is not None and Path(main_xml).exists()
         else ()
     )
+    main_path = Path(main_xml) if main_xml is not None else None
+    file_metadata = None
+    if main_path is not None and main_path.exists():
+        file_metadata = parse_vi_metadata(main_path)
+    lv_version = file_metadata.get("lv_version") if file_metadata else None
     front_panel = _parse_front_panel(
         fp_xml,
         block_diagram,
@@ -378,6 +386,7 @@ def parse_vi(
         unresolved_uids=unresolved_uids,
         default_space=default_space,
         fonts=fonts,
+        container_local=children_in_container_space(lv_version),
     )
 
     # Parse connector pane
@@ -402,16 +411,13 @@ def parse_vi(
         )
 
     # Both read the main XML this scope already holds.
-    main_path = Path(main_xml) if main_xml is not None else None
     wiring_rules: dict[int, int] = {}
-    file_metadata = None
-    if main_path is not None and main_path.exists():
-        file_metadata = parse_vi_metadata(main_path)
+    if main_path is not None and main_path.exists() and file_metadata is not None:
         attach_session_classes(parsed_xml(main_path), front_panel, block_diagram)
-        front_panel.lv_version = file_metadata.get("lv_version")
-        file_metadata.setdefault("window", {})[
-            "window_bounds"
-        ] = front_panel.window_bounds
+        front_panel.lv_version = lv_version
+        file_metadata.setdefault("window", {})["window_bounds"] = (
+            front_panel.window_bounds
+        )
         if connector_pane:
             wiring_rules = parse_connector_pane_types(main_path, connector_pane)
     return ParsedVI(
@@ -568,10 +574,10 @@ def _parse_dataspace(
     ``tdOffset`` (a TM80 client index) to its absolute DataFill TypeID (see
     _apply_selector_tables)."""
     if main_xml_path is None:
-        return [], DefaultDataSpace()
+        return [], DefaultDataSpace(unsaved_is_type_default=False)
     main_xml = Path(main_xml_path)
     if not main_xml.exists():
-        return [], DefaultDataSpace()
+        return [], DefaultDataSpace(unsaved_is_type_default=False)
     root = parsed_xml(main_xml)
     return parse_selector_tables(root), read_default_data_space(root)
 
@@ -598,7 +604,6 @@ def _parse_block_diagram(
 
     nodes = _extract_nodes(root)
     _resolve_bound_control_types(nodes, fp_xml)
-    resolve_expression_texts(nodes, bd_xml)
     resolve_ext_func_calls(nodes, main_xml, type_map)
     resolve_property_class_types(nodes, type_map)
     resolve_xnode_libraries(nodes, main_xml)
@@ -674,6 +679,7 @@ def _parse_front_panel(
     unresolved_uids: set[str] | None = None,
     default_space: DefaultDataSpace | None = None,
     fonts: Sequence[ParsedFPFont] = (),
+    container_local: bool = True,
 ) -> ParsedFrontPanel:
     """Parse front panel from FP XML.
 
@@ -752,6 +758,8 @@ def _parse_front_panel(
         default_value = None
         field_defaults = None
         default_raw: bytes | None = None
+        # The bytes the control's default is read from, whichever way it is saved.
+        default_bytes: bytes | None = None
         default_elem = fpdco.find("DefaultData")
         if default_elem is not None and default_elem.text:
             # Strip only the wrapping quotes — NOT clean_labview_string, which
@@ -770,13 +778,15 @@ def _parse_front_panel(
             default_value, field_defaults = _decode_default_data(
                 raw_data, control_type, lv_type
             )
+            default_bytes = decode_xml_entities_to_bytes(raw_data)
         elif default_space is not None:
-            # A VI saved without the heap's DefaultData keeps the control's
-            # default in its default data space, under the control's tdOffset,
-            # or, in a VI saved by LabVIEW 10 or later, as the type's empty value.
+            # No heap value: the default is in the VI's default data under the
+            # control's tdOffset, or is the type's empty value (see
+            # ``DefaultDataSpace.control_value``).
             stored = default_space.control_value(fpdco.findtext("tdOffset"), lv_type)
             if stored.value_hex is not None:
                 stored_bytes = bytes.fromhex(stored.value_hex)
+                default_bytes = stored_bytes
                 default_value, field_defaults = _decode_default_bytes(
                     stored_bytes, ddo.get("class", "unknown"), lv_type
                 )
@@ -806,6 +816,7 @@ def _parse_front_panel(
             ):
                 default_raw = decode_xml_entities_to_bytes(raw_data)
             control.default_raw = default_raw
+            control.default_is_type_default = holds_type_default(default_bytes, lv_type)
             controls.append(control)
 
     # The heap root's <ddoList> names every fPDCO in DCO-table order -- the
@@ -820,7 +831,7 @@ def _parse_front_panel(
     ]
 
     layout, unread_objects = read_panel_layout(
-        root, {c.uid: c for c in controls}, fonts
+        root, {c.uid: c for c in controls}, fonts, container_local
     )
     unread_objects += attach_key_bindings(root, controls)
     attach_panel_pictures(fp_xml_path, controls)
@@ -2320,7 +2331,9 @@ def _parse_ddo(
                         wrapper[0] + bottom,
                         wrapper[1] + right,
                     )
-                inner_control.hidden = _is_hidden(ddo)
+                inner_control.starts_hidden = starts_hidden(
+                    safe_int(ddo.find("objFlags"))
+                )
                 inner_control.default_matches_typedef = typedef_default_matches(ddo)
                 inner_control.name = name
                 inner_control.caption = extract_caption(ddo)
@@ -2574,16 +2587,8 @@ def _parse_ddo(
         ),
         slide_min=slide_min,
         slide_max=slide_max,
-        hidden=_is_hidden(ddo),
         listbox=read_listbox(ddo) if control_type == "listbox" else None,
     )
-
-
-def _is_hidden(ddo: ET.Element) -> bool:
-    """A control is hidden when bit 0x8 of its own ddo's ``objFlags`` is set
-    (the hidden bit ``parse_fp_parts_list`` reads for a part; for a control it
-    is the ddo's DIRECT ``objFlags``, never a nested payload ddo's)."""
-    return bool(safe_int(ddo.find("objFlags")) & HIDDEN_FLAG)
 
 
 def _numeric_format(ddo: ET.Element | None) -> str | None:

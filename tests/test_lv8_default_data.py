@@ -16,8 +16,9 @@ from lvkit.extractor import extract_llb
 from lvkit.graph.describe import describe_vi
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from tests.corpus_graphs import load_corpus_vi
+from tests.samples import SAMPLES_ROOT
 
-_SAMPLES = Path(".lvkit/cache/samples").resolve()
+_SAMPLES = SAMPLES_ROOT.resolve()
 _PICO = _SAMPLES / "picosdk-ni-labview-examples"
 _TRIM = (
     _SAMPLES
@@ -47,8 +48,14 @@ def test_8_2_regex_constants_are_read() -> None:
     describe, lvnet, source, gaps = _views(_TRIM)
     assert r"String = '^[\\t\\n\\r\\s]*'" in describe
     assert r"String = '[\\t\\n\\r\\s]*$'" in describe
-    assert r'String with (constant=#184) = "^[\\t\\n\\r\\s]*"' in lvnet
-    assert r'String with (constant=#90) = "[\\t\\n\\r\\s]*$"' in lvnet
+    assert (
+        r'String with (constant=#184, constant-label="regular expression")'
+        r' = "^[\\t\\n\\r\\s]*"'
+    ) in lvnet
+    assert (
+        r'String with (constant=#90, constant-label="regular expression")'
+        r' = "[\\t\\n\\r\\s]*$"'
+    ) in lvnet
     assert _NOT_DECODED not in describe + lvnet
     assert source.count("re.search(") == 2
     assert gaps == []
@@ -75,7 +82,8 @@ def test_8_5_error_string_constants_are_read() -> None:
         "I32 = -1",
     ):
         assert text in describe
-    assert "in 'y'@1 : I32 with (constant=#622, constant-format=\"%.0f\") = -1" in lvnet
+    settings = 'constant=#622, constant-label="y", constant-format="%.0f"'
+    assert f"in 'y'@1 : I32 with ({settings}) = -1" in lvnet
     assert _NOT_DECODED not in describe + lvnet
     assert "string = 'PICO_STATUS OK '" in source
     assert "'PICO_STATUS Unknown Error ' + '\\r' + 'Error code '" in source
@@ -87,7 +95,8 @@ def test_8_5_status_codes_are_read() -> None:
     describe, lvnet, source, _ = _views(_PICO / "shared" / "PicoStatus2.vi")
     for code, uid in ((39, 406), (281, 596), (282, 670), (286, 563)):
         line = (
-            f"in 'y'@1 : U32 with (constant=#{uid}, constant-format=\"%.0f\")"
+            f"in 'y'@1 : U32 with (constant=#{uid}, constant-label=\"y\", "
+            f"constant-format=\"%.0f\")"
             f" = {code}"
         )
         assert line in lvnet
@@ -101,8 +110,9 @@ def test_8_5_library_member_constants_are_read() -> None:
     member = extract_llb(library) / "PicoScope3000UnitInfo.vi"
     describe, lvnet, source, _ = _views(member)
     assert "(unnamed): I16 = 256" in describe
-    assert "(unnamed): I32 = 7" in describe
-    settings = 'constant=#78, constant-format="%.0f"'
+    # The constant 7 carries its label in text record 49 of this 8.5 save.
+    assert "PICO_INFO: 0 -6: I32 = 7" in describe
+    settings = 'constant=#78, constant-label="stringLength", constant-format="%.0f"'
     assert f"in 'stringLength'@10 : I16 with ({settings}) = 256" in lvnet
     assert "for i in range(7):" in source
     assert _NOT_DECODED not in describe + lvnet

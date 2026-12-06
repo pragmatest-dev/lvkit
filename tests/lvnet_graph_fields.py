@@ -973,6 +973,12 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "a cluster, array or class instance's decoded default, in the one "
             "`default` field; None when it is the type's default",
         ),
+        default_is_type_default=carried(
+            "ConnectorPaneTerminal.default",
+            f"{_BUILD}:357-365",
+            "a control whose saved bytes are its type's default holds that default "
+            "in the one `default` field even when its value is not decoded",
+        ),
         unwritable=known_loss(
             "graph/operations.py:226", "codegen flag; no netlist read"
         ),

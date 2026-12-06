@@ -40,7 +40,9 @@ from lvkit.models import (
     TunnelTerminal,
 )
 from lvkit.parser.layout import Layout
+from lvkit.render_view import RenderView
 from tests.helpers import vi_key
+from tests.samples import SAMPLES_ROOT
 
 # Two structurally different, real permissively-licensed VIs (no relation to
 # each other) stand in for the old In.vi/Out.vi pair — genuinely different
@@ -54,9 +56,9 @@ from tests.helpers import vi_key
 # Every test here diffs real VIs from the local-only corpus.
 pytestmark = pytest.mark.needs_samples
 
-VI_A = Path(".lvkit/cache/samples/lv-flex-channel-examples/DAQmx AO/DAQ AO.vi")
-VI_B = Path(
-    ".lvkit/cache/samples/JKI-EasyXML/Source/Fast Parser/"
+VI_A = SAMPLES_ROOT.joinpath("lv-flex-channel-examples/DAQmx AO/DAQ AO.vi")
+VI_B = SAMPLES_ROOT.joinpath(
+    "JKI-EasyXML/Source/Fast Parser/"
     "test TCX read (installed 71).vi"
 )
 
@@ -1067,7 +1069,7 @@ class TestConnectorPaneRequalification:
     phantom wire changes; after the fix (canonicalizing the self node to a
     fixed sentinel), it must be exactly 0."""
 
-    REPO = ".lvkit/cache/samples/JKI-VI-Tester"
+    REPO = str(SAMPLES_ROOT / "JKI-VI-Tester")
     FILE_PATH = "source/Project API/Launch VI Tester.vi"
     BASE_REF = "92be264"
     HEAD_REF = "5bc7205"
@@ -1165,7 +1167,7 @@ class TestDisableStructureInnerChange:
 # (Apache-2.0) in the samples cache: the AFTER adds a "project ref out"
 # indicator, removes the "Helper?" control, and lowercases three control
 # captions — the real diff that exposed the terminal-blind gap.
-_ADD_LIB_REPO = Path(".lvkit/cache/samples/measurement-plugin-labview")
+_ADD_LIB_REPO = SAMPLES_ROOT.joinpath("measurement-plugin-labview")
 _ADD_LIB_PATH = "Source/Generator/_Editor/Add Library To Project.vi"
 _ADD_LIB_BEFORE = "9db7e1bf"
 _ADD_LIB_AFTER = "47feaf2a"
@@ -1218,7 +1220,11 @@ class TestFPTerminalChanges:
 
         # The three case-only caption edits are RENAMES (uid-correlated), not
         # six add/removes — the whole reason for uid-first matching.
-        renames = [c for c in terms if c.change == "modified"]
+        renames = [
+            c
+            for c in terms
+            if c.change == "modified" and RenderView.BLOCK_DIAGRAM in c.pictures
+        ]
         assert len(renames) == 3
         assert all(
             c.element == "control" and " → " in (c.detail or "") for c in renames
@@ -1239,7 +1245,7 @@ class TestWireEndpointStability:
     'modified'/'added' wires (DCAF input.vi: a Bundle-By-Name whose feed threads
     added case tunnels)."""
 
-    REPO = ".lvkit/cache/samples/DCAF-DAQModule"
+    REPO = str(SAMPLES_ROOT / "DCAF-DAQModule")
     FILE_PATH = "source/module/execution/input.vi"
     BASE_REF = "66fbafd5"
     HEAD_REF = "38b8a1d6"
@@ -1276,7 +1282,7 @@ class TestNodeTerminalSetChanges:
     a pure rename/retype at a stable position is NOT flagged (no class-rename
     noise). The new/gone terminals' wires fold into the node's story."""
 
-    REPO = ".lvkit/cache/samples/JKI-VI-Tester"
+    REPO = str(SAMPLES_ROOT / "JKI-VI-Tester")
     FILE_PATH = "source/Classes/TestSuite/private/CallTestSuiteMethod.vi"
     BASE_REF = "653ea099"
     HEAD_REF = "16be6852"
@@ -1334,7 +1340,7 @@ class TestSelectContractionPhantom:
     (the DCAF removal, TestWireEndpointStability). So build.vi's diff is purely
     the inserted node + its constants -- NO wire change."""
 
-    REPO = ".lvkit/cache/samples/JKI-VI-Tester"
+    REPO = str(SAMPLES_ROOT / "JKI-VI-Tester")
     FILE_PATH = "source/build.vi"
     BASE_REF = "fc14e943"
     HEAD_REF = "c38cb98a"
@@ -1396,11 +1402,11 @@ class TestQualifiedSubVINames:
     describe label reads ``…lvclass:method``. Self-described (no class load), and
     the op's own ``name`` (resolution-facing) stays BARE."""
 
-    SAMPLE = Path(
-        ".lvkit/cache/samples/measurement-plugin-labview/Source/Runtime/"
+    SAMPLE = SAMPLES_ROOT.joinpath(
+        "measurement-plugin-labview/Source/Runtime/"
         "Measurements/Measure Call Context/Reserve Sessions.vi"
     )
-    SEARCH = Path(".lvkit/cache/samples/measurement-plugin-labview/Source")
+    SEARCH = SAMPLES_ROOT.joinpath("measurement-plugin-labview/Source")
 
     def test_subvi_call_op_carries_class_qualified_display_name(self):
         if not self.SAMPLE.exists():
@@ -1423,10 +1429,10 @@ class TestQualifiedSubVINames:
 
 # ── Conditional loop output tunnels ──────────────────────────────────────
 
-_FORCE_UNLOAD_VI = Path(
-    ".lvkit/cache/samples/actor-framework/Tooling/Force Icon Editor to Unload.vi"
+_FORCE_UNLOAD_VI = SAMPLES_ROOT.joinpath(
+    "actor-framework/Tooling/Force Icon Editor to Unload.vi"
 )
-_CONFIG_VI = Path(".lvkit/cache/samples/DCAF-DAQModule/source/testing/Config.vi")
+_CONFIG_VI = SAMPLES_ROOT.joinpath("DCAF-DAQModule/source/testing/Config.vi")
 
 
 def _without_conditional(graph: InMemoryVIGraph, vi: str) -> None:
@@ -1502,7 +1508,7 @@ class TestConstantTypeChange:
     cluster constant's display object nests its first field, a Boolean, ahead of
     the constant's own type), so it is not a change."""
 
-    REPO = ".lvkit/cache/samples/JKI-VI-Tester"
+    REPO = str(SAMPLES_ROOT / "JKI-VI-Tester")
     FILE_PATH = "source/LabVIEW Project Plugin/Build VI Tester Project Provider.vi"
     HEAD_REF = "83bdadf"
     BASE_REF = "83bdadf~1"

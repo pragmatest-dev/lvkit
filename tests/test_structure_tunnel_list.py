@@ -5,7 +5,6 @@ defines each tunnel on its border terminal."""
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
-from pathlib import Path
 
 import pytest
 
@@ -18,9 +17,10 @@ from lvkit.load_mode import LoadMode
 from lvkit.parser.nodes.loop import extract_loops
 from lvkit.parser.vi import _inline_dco_definitions
 from tests.lvnet_lossless import assert_lossless
+from tests.samples import SAMPLES_ROOT
 from tests.test_lvnet_identity import _assert_graph_identity
 
-_JKI = Path(".lvkit/cache/samples/JKI-VI-Tester/source")
+_JKI = SAMPLES_ROOT.joinpath("JKI-VI-Tester/source")
 _NEW_VI = _JKI / "Classes" / "TestSuite" / "New.vi"
 
 

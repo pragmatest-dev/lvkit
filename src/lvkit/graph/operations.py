@@ -223,6 +223,7 @@ class OperationsMixin:
                         control_type=t.control_type,
                         default_value=t.default_value,
                         default_structured=t.default_structured,
+                        default_is_type_default=t.default_is_type_default,
                         unwritable=t.unwritable,
                         enum_values=t.enum_values,
                     )

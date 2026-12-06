@@ -120,17 +120,17 @@ def test_json_and_lvnet_carry_the_action_and_the_round_trip_keeps_it(
     ]
     assert rows == [
         "in 'plain'#100@0 : Boolean required "
-        "with (class=Boolean, terminal=#101) ; default ?",  # noqa: E501
+        "with (class=Boolean, terminal=#101)",  # noqa: E501
         "in 'stop'#103@1 : Boolean required "
         "with (class=Boolean, mechanical-action=latch-when-released, "
-        "terminal=#104) ; default ?",
+        "terminal=#104)",
         "in 'go'#106@2 : Boolean required "
         "with (class=Boolean, visible=False, mechanical-action=switch-when-released, "
-        "terminal=#107) ; default ?",
+        "terminal=#107)",
         "in 'n'#109@3 : I32 required "
-        "with (class=Digital, terminal=#110) ; default ?",  # noqa: E501
+        "with (class=Digital, terminal=#110)",  # noqa: E501
         "out 'out'#112@4 : I32 "
-        "with (class=Digital, terminal=#113) ; default ?",  # noqa: E501
+        "with (class=Digital, terminal=#113)",  # noqa: E501
     ]
     assert "mechanical-action=latch-when-released" in views.terse
     parsed = parse_lvnet(views.lvnet)

@@ -32,7 +32,7 @@ from ..lv_type_codes import (
 from ..models import LVType, LVTypeKind
 from ..refnum_kinds import refnum_head
 from ..text_encoding import xml_text_encoding
-from .refnum_value import holds_handle
+from .refnum_value import contains_reference, holds_handle
 from .utils import saved_version
 
 # The TM80 flag that marks a type whose value is its default (no DataFill).
@@ -50,9 +50,9 @@ _EXTENDED_BIAS = 16383
 _EXTENDED_MAX_EXPONENT = 16383
 _EXTENDED_MIN_EXPONENT = -16382
 
-# The first LabVIEW version whose front panel keeps a control's default in the heap
-# only when it is not the type's empty value.
-_HEAP_DEFAULTS_SINCE = (10, 0)
+# The first LabVIEW version whose front panel leaves out a control's default when it
+# is the type's.
+_UNSAVED_DEFAULT_SINCE = (8, 6)
 
 _SCALAR_FORMATS: dict[str, str] = {
     "I8": ">b",
@@ -108,11 +108,16 @@ class DefaultDataSpace:
     index_shift: int | None = None
     fills: dict[int, ET.Element] = field(default_factory=dict)
     default_value_types: frozenset[int] = frozenset()
-    # True for a VI saved by LabVIEW 10 or later: its front panel stores a
-    # control's ``DefaultData`` only when it differs from the type's empty value
-    # (0 of 522 stored defaults in 300 VIs hold the empty value), so a control
-    # with none holds the empty value.
-    absent_default_is_empty: bool = False
+    # True for a VI saved by LabVIEW 8.6 or later (or one whose data space records no
+    # version): a front-panel control with neither
+    # a ``DefaultData`` nor a ``tdOffset`` holds its type's default (a VI from
+    # LabVIEW 10.0 on stores a ``DefaultData`` only for a default that differs:
+    # 0 of 522 stored defaults in 300 VIs hold the type's; where a 9.0 VI has both a
+    # ``DefaultData`` and a ``DataFill``, the controls without a ``DefaultData``
+    # hold the type's default in 410 of 410). False for an older VI and for a VI
+    # with no data space at all (its version is not known): such a control is not
+    # known to hold it.
+    unsaved_is_type_default: bool = False
     encoding: str = "cp1252"
 
     def type_id_of(self, td_offset: str | None) -> int | None:
@@ -169,12 +174,13 @@ class DefaultDataSpace:
     ) -> ObjectValue:
         """The default of a front-panel control that carries no ``DefaultData``:
         the value its ``tdOffset`` names, read as a constant's is; with no
-        ``tdOffset``, in a VI saved by LabVIEW 10 or later, the empty value of
-        ``lv_type``, since that VI keeps a default only when it differs from it
-        (see ``absent_default_is_empty``). No value and no reason otherwise."""
+        ``tdOffset``, in a VI that holds an unsaved default as its type's
+        (``unsaved_is_type_default``), the empty value of ``lv_type``. A type that
+        holds a refnum or a class instance has no value to default to (a
+        reference is never saved). No value and no reason otherwise."""
         if td_offset is not None:
             return self.constant_value(td_offset, lv_type)
-        if not self.absent_default_is_empty:
+        if not self.unsaved_is_type_default or contains_reference(lv_type):
             return ObjectValue(None, None)
         return _empty_value(lv_type)
 
@@ -234,11 +240,11 @@ def read_index_shift(root: ET.Element) -> int | None:
         return None
 
 
-def _saved_by_10_or_later(root: ET.Element) -> bool:
-    """Whether the VI was saved by LabVIEW 10 or later (its ``vers`` version);
-    False when the VI records none."""
+def _unsaved_default_is_type_default(root: ET.Element) -> bool:
+    """Whether the VI was saved by LabVIEW 8.6 or later (its ``vers`` version);
+    True when the VI records none."""
     saved = saved_version(root)
-    return saved is not None and saved >= _HEAP_DEFAULTS_SINCE
+    return saved is None or saved >= _UNSAVED_DEFAULT_SINCE
 
 
 def _default_tmis(root: ET.Element) -> frozenset[int]:
@@ -262,7 +268,7 @@ def read_default_data_space(root: ET.Element) -> DefaultDataSpace:
         index_shift=shift,
         fills={type_id: fill for type_id, fill in iter_data_fills(root)},
         default_value_types=_default_tmis(root),
-        absent_default_is_empty=_saved_by_10_or_later(root),
+        unsaved_is_type_default=_unsaved_default_is_type_default(root),
         encoding=xml_text_encoding(root),
     )
 
@@ -407,6 +413,13 @@ def string_bytes(text: str, encoding: str) -> bytes:
     except (UnicodeEncodeError, ValueError):
         raise _UnsupportedTag("String") from None
     return bytes(out)
+
+
+def holds_type_default(data: bytes | None, lv_type: LVType | None) -> bool:
+    """Whether ``data``, a value of ``lv_type`` as the VI stores it, is that
+    type's default. False when either is not known."""
+    default = type_default_bytes(lv_type)
+    return data is not None and default is not None and data == default
 
 
 def type_default_bytes(lv_type: LVType | None) -> bytes | None:

@@ -19,7 +19,7 @@ def draw_free_label(
     of the text and each line broken at words to the width of ``bounds``. The
     text is drawn in the font and colour of the label's first run (the whole
     text, when it has several), else the label's own colour, else the theme's."""
-    if label.hidden or not label.text:
+    if not label.text:
         return
     run_colour = label.font_runs[0].color if label.font_runs else None
     style = text_style(label.font, run_colour or label.fg_color)

@@ -10,7 +10,7 @@ from lvkit.graph.type_default_value import (
     holds_default_value,
     unstored_default,
 )
-from lvkit.models import TIMESTAMP_FLAVOR, LVType, LVTypeKind
+from lvkit.models import TIMESTAMP_FLAVOR, ClusterField, LVType, LVTypeKind
 
 _CLASS = LVType(
     kind=LVTypeKind.PRIMITIVE, underlying_type="Refnum", classname="TestCase.lvclass"
@@ -26,6 +26,19 @@ def test_a_class_value_with_nothing_saved_is_its_default_object() -> None:
 
 def test_a_picture_with_nothing_saved_is_the_empty_picture() -> None:
     assert unstored_default(_PICTURE) == default_structured_value(_PICTURE)
+
+
+def test_a_cluster_holding_a_reference_with_nothing_saved_is_its_default() -> None:
+    """A reference is never saved, so a cluster of one has its default."""
+    queue = LVType(
+        kind=LVTypeKind.PRIMITIVE, underlying_type="Refnum", ref_type="Queue"
+    )
+    cluster = LVType(
+        kind=LVTypeKind.CLUSTER,
+        fields=[ClusterField(name="q", type=queue), ClusterField(name="n", type=_I32)],
+    )
+    assert unstored_default(cluster) == default_structured_value(cluster)
+    assert unstored_default(cluster) is not None
 
 
 @pytest.mark.parametrize("lv_type", [_I32, None])

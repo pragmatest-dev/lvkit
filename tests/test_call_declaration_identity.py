@@ -17,8 +17,9 @@ from lvkit.graph.netlist_build import build_netlist_from_graph
 from lvkit.graph.netlist_json import netlist_to_dict
 from lvkit.graph.node_kinds import NodeType
 from tests.corpus_graphs import load_corpus_vi
+from tests.samples import SAMPLES_ROOT
 
-_SAMPLES = Path(".lvkit/cache/samples").resolve()
+_SAMPLES = SAMPLES_ROOT.resolve()
 
 
 def test_file_name_is_the_last_component() -> None:

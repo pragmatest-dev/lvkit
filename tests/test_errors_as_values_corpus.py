@@ -20,8 +20,9 @@ import pytest
 
 from lvkit.load_mode import LoadMode
 from lvkit.pipeline import generate_python
+from tests.samples import SAMPLES_ROOT
 
-SAMPLES = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
+SAMPLES = SAMPLES_ROOT
 
 ENUMERATE_COMPUTE_NODES = (
     "measurement-plugin-labview/Source/Runtime/Clients/Discovery V1/"

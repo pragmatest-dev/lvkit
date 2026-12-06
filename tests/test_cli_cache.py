@@ -21,15 +21,18 @@ import pytest
 
 from lvkit import output_cache
 from lvkit.cache_paths import LibraryRoots
+from lvkit.render_view import RenderView
+from tests.samples import SAMPLES_ROOT
 
 NO_ROOTS = LibraryRoots()
+COMBINED = RenderView.COMBINED
 
-_SAMPLE_A = Path(
-    ".lvkit/cache/samples/JKI-VI-Tester/source/User Interfaces/"
+_SAMPLE_A = SAMPLES_ROOT.joinpath(
+    "JKI-VI-Tester/source/User Interfaces/"
     "Graphical Test Runner/Graphical Test Runner Support/VI Tester About.vi"
 )
-_SAMPLE_B = Path(
-    ".lvkit/cache/samples/LabVIEW-DAQ/Fiber Photometry/TrackDroppedFrames_FP.vi"
+_SAMPLE_B = SAMPLES_ROOT.joinpath(
+    "LabVIEW-DAQ/Fiber Photometry/TrackDroppedFrames_FP.vi"
 )
 
 _POISON = "POISON-SENTINEL-not-real-html"
@@ -74,7 +77,7 @@ class TestRenderCacheCLI:
         vi = _project_vi(tmp_path, _SAMPLE_A)
         out1 = tmp_path / "o1.html"
         _render(str(vi), "--format", "html", "-o", str(out1))
-        slot = output_cache.render_slot(vi, "html", NO_ROOTS)
+        slot = output_cache.render_slot(vi, "html", NO_ROOTS, COMBINED)
         assert slot.exists(), "cold render should populate the cache slot"
 
         # Poison the slot body (meta stays fresh) -> a hit must return it.
@@ -98,7 +101,7 @@ class TestRenderCacheCLI:
         _require(_SAMPLE_A)
         vi = _project_vi(tmp_path, _SAMPLE_A)
         _render(str(vi), "--format", "html", "-o", str(tmp_path / "x.html"))
-        slot = output_cache.render_slot(vi, "html", NO_ROOTS)
+        slot = output_cache.render_slot(vi, "html", NO_ROOTS, COMBINED)
         slot.write_text(_POISON, encoding="utf-8")
 
         out = tmp_path / "nc.html"
@@ -117,7 +120,7 @@ class TestRenderCacheCLI:
         _require(_SAMPLE_A)
         vi = _project_vi(tmp_path, _SAMPLE_A)
         _render(str(vi), "--format", "html", "-o", str(tmp_path / "x.html"))
-        slot = output_cache.render_slot(vi, "html", NO_ROOTS)
+        slot = output_cache.render_slot(vi, "html", NO_ROOTS, COMBINED)
         slot.write_text(_POISON, encoding="utf-8")
         # Edit the VI -> content hash changes -> the poisoned slot is stale.
         vi.write_bytes(vi.read_bytes() + b"\x00")
@@ -128,8 +131,8 @@ class TestRenderCacheCLI:
         )
 
     def test_changed_subvi_or_option_is_a_miss(self, tmp_path: Path) -> None:
-        main = Path(
-            ".lvkit/cache/samples/LabVIEW-DAQ/Fiber Photometry/"
+        main = SAMPLES_ROOT.joinpath(
+            "LabVIEW-DAQ/Fiber Photometry/"
             "MasterAquisitionFile_FP.vi"
         )
         _require(main)
@@ -140,7 +143,7 @@ class TestRenderCacheCLI:
             (src / sibling.name).write_bytes(sibling.read_bytes())
         vi = src / main.name
         _render(str(vi), "--format", "html", "-o", str(tmp_path / "x.html"))
-        slot = output_cache.render_slot(vi, "html", NO_ROOTS)
+        slot = output_cache.render_slot(vi, "html", NO_ROOTS, COMBINED)
 
         def poisoned_run(*extra: str) -> str:
             slot.write_text(_POISON, encoding="utf-8")
@@ -163,7 +166,7 @@ class TestRenderCacheCLI:
         vi_b = _project_vi(tmp_path, _SAMPLE_B, "B.vi")
         _render(str(vi_a), "--format", "html", "-o", str(tmp_path / "a.html"))
         # Poison A's slot; rendering B must NOT return A's (poisoned) body.
-        output_cache.render_slot(vi_a, "html", NO_ROOTS).write_text(
+        output_cache.render_slot(vi_a, "html", NO_ROOTS, COMBINED).write_text(
             _POISON, encoding="utf-8"
         )
         out_b = tmp_path / "b.html"
@@ -175,7 +178,7 @@ class TestRenderCacheCLI:
         vi = _project_vi(tmp_path, _SAMPLE_A)
         res = _render(str(vi), "--format", "html")  # no -o
         assert "cached" in res.stdout
-        slot = output_cache.render_slot(vi, "html", NO_ROOTS)
+        slot = output_cache.render_slot(vi, "html", NO_ROOTS, COMBINED)
         assert slot.exists() and str(slot) in res.stdout
 
 

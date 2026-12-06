@@ -11,8 +11,7 @@ import pytest
 
 from lvkit.cache_paths import LibraryRoots
 from lvkit.parser.metadata import parse_vipi_from_livi
-
-SAMPLES_ROOT = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
+from tests.samples import SAMPLES_ROOT
 
 
 def _plain(name: str) -> bytes:

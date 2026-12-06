@@ -10,7 +10,7 @@ const path = require('path');
 // too old a library.
 const MIN_LVKIT = "0.5.3";
 // The file kinds that hold a VI (matches package.json's selectors).
-const VI_FILE_RE = /\.vi[mt]?$/i;
+const VI_FILE_RE = /\.(vi[mt]?|ctl)$/i;
 
 // ---- config ----------------------------------------------------------------
 function cfg() { return vscode.workspace.getConfiguration('lvkit'); }
@@ -681,7 +681,7 @@ async function diffVI(arg) {
   // The Source Control menu can't filter by file type (resourceExtname isn't an
   // scm/resourceState/context key), so the VI-file check has to happen here.
   if (!VI_FILE_RE.test(file)) {
-    vscode.window.showErrorMessage(`lvkit: "${path.basename(file)}" is not a VI file (.vi, .vim or .vit).`);
+    vscode.window.showErrorMessage(`lvkit: "${path.basename(file)}" is not a VI file (.vi, .vim, .vit or .ctl).`);
     return;
   }
   const name = path.basename(file);

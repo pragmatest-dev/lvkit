@@ -37,7 +37,9 @@ from ..models import (
     EventFrame,
     FPTerminal,
     LVType,
+    ScalarValue,
     SequenceFrame,
+    StructuredValue,
     Terminal,
     TerminalDirection,
     Tunnel,
@@ -185,7 +187,11 @@ from .netlist_structure_io import (
     input_tunnel_outers,
     output_tunnel_outers,
 )
-from .netlist_value import constant_model_value, pane_saved_default
+from .netlist_value import (
+    constant_model_value,
+    pane_saved_default,
+    pane_type_default,
+)
 from .node_kinds import NodeType
 from .op_walk import (
     ComponentPort,
@@ -348,6 +354,14 @@ def _control_classes(
     )
 
 
+def _pane_default(t: Terminal) -> ScalarValue | StructuredValue:
+    """A pane control's default as ``ConnectorPaneTerminal.default`` holds it. A
+    control whose saved bytes are its data type's default (decided once, by the
+    bytes, in the parser) holds that type's default, however its value decodes."""
+    held = pane_type_default(t.lv_type) if t.default_is_type_default else None
+    return held if held is not None else pane_saved_default(t)
+
+
 def _pane_terminal(
     t: Terminal, direction: str, *, off_pane: bool = False, own: bool = False
 ) -> ConnectorPaneTerminal:
@@ -369,7 +383,7 @@ def _pane_terminal(
         direction=direction,
         index=None if off_pane else t.index,
         wiring_requirement=requirement_state(t, direction),
-        default=pane_saved_default(t),
+        default=_pane_default(t),
         lv_type=t.lv_type,
         caption=caption,
         caption_visible=caption_visible,

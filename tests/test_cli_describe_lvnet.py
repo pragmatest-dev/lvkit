@@ -15,7 +15,6 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-from pathlib import Path
 
 import pytest
 
@@ -26,8 +25,9 @@ from lvkit.graph.netlist import (
 )
 from lvkit.load_mode import LoadMode
 from tests.helpers import vi_key
+from tests.samples import SAMPLES_ROOT
 
-_JKI_SOURCE_ROOT = Path(".lvkit/cache/samples/JKI-VI-Tester/source")
+_JKI_SOURCE_ROOT = SAMPLES_ROOT.joinpath("JKI-VI-Tester/source")
 _GOLDEN_VI = _JKI_SOURCE_ROOT / "Classes" / "TestLoader" / "loadTestsFromTestCase.vi"
 
 

@@ -41,10 +41,11 @@ from lvkit.parser.models import ParsedWiringRule
 from lvkit.pipeline import create_import_resolver
 from tests.helpers import GENERATED_PACKAGE, exec_module, install_generated_package
 from tests.lvnet_lossless import assert_lossless
+from tests.samples import SAMPLES_ROOT
 from tests.test_lvnet_identity import _assert_graph_identity
 
 _ISSUES = Path(__file__).resolve().parent / "corpus" / "issues"
-_SAMPLES = Path(".lvkit/cache/samples")
+_SAMPLES = SAMPLES_ROOT
 
 # The six issue reproductions whose connector pane is parsed but has no
 # control or indicator wired to it.
@@ -114,12 +115,12 @@ def test_describe_front_panel_section_uses_the_pane_line_format() -> None:
     section = section.split("\n\n")[0]
     assert section.splitlines() == [
         "  Controls",
-        "    Numeric: I32 = \"0\"",
-        "    String in: String = \"''\"",
-        "    y: I32 = \"0\"",
+        "    Numeric: I32",
+        "    String in: String",
+        "    y: I32",
         "  Indicators",
-        "    String out: String = \"''\"",
-        "    x+y: I32 = \"0\"",
+        "    String out: String",
+        "    x+y: I32",
     ]
 
 

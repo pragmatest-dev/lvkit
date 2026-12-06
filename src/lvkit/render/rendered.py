@@ -10,6 +10,15 @@ from ..catalog_stamp import CatalogKey
 from ..run_report import Problem
 
 
+class RenderedPictures(NamedTuple):
+    """The pictures one load of a VI drew: the block diagram, the front panel, or
+    both (``combined``). A picture the view did not ask for, or that has nothing
+    to draw, is ``None``."""
+
+    block_diagram: str | None = None
+    front_panel: str | None = None
+
+
 class RenderedBody(NamedTuple):
     """One ``render_body_with_name`` result. ``dependencies`` are the on-disk
     paths of every SubVI/control the load reached (present or absent), so the

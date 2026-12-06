@@ -29,6 +29,7 @@ from lvkit.pipeline import generate_python
 from lvkit.render import render_vi_with_subvis
 from lvkit.run_report import ProblemKind
 from tests.helpers import without_panel_attributes
+from tests.samples import SAMPLES_ROOT
 
 pytestmark = pytest.mark.usefixtures("pinned_text_encoding")
 
@@ -679,7 +680,7 @@ def test_calls_to_two_files_with_one_qualified_name_are_two_components(
 
 @pytest.mark.needs_samples
 def test_the_docs_diagram_links_each_call_to_its_own_vi_page() -> None:
-    root = Path(".lvkit/cache/samples/measurement-plugin-labview")
+    root = SAMPLES_ROOT.joinpath("measurement-plugin-labview")
     vi = root / "Source/Runtime/Clients/Session Management V1/Session Reservation"
     graph = InMemoryVIGraph()
     key = graph.load_vi(vi / "Unreserve Sessions.vi", LoadMode.MINIMAL)

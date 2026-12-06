@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from pathlib import Path
 
 import pytest
 
@@ -33,8 +32,9 @@ from tests.event_diagrams import (
     user_event_frame,
     user_event_type,
 )
+from tests.samples import SAMPLES_ROOT
 
-_SAMPLES = Path(".lvkit/cache/samples")
+_SAMPLES = SAMPLES_ROOT
 _START_STOP = [("Start", USER_EVENT), ("Stop", USER_EVENT)]
 
 

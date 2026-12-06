@@ -20,10 +20,11 @@ import pytest
 from lvkit import type_string
 from lvkit.models import ClusterField, EnumValue, LVType, LVTypeKind
 from tests.corpus_graphs import OPENG_USERLIB
+from tests.samples import SAMPLES_ROOT, sample
 
 pytestmark = [pytest.mark.functional, pytest.mark.needs_samples]
 
-SAMPLES = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
+SAMPLES = SAMPLES_ROOT
 GENERATE = Path(__file__).resolve().parent.parent / "scripts" / "generate_python.py"
 _LVDATA = OPENG_USERLIB / "_OpenG.lib/lvdata/lvdata.llb"
 _LVDATA_MODULE = "userlib._openglib.lvdata.lvdatallb"
@@ -55,8 +56,7 @@ _ARRAY = LVType(
 
 
 def _generate(vi: Path, out: Path, *, exit_codes: tuple[int, ...] = (0,)) -> Path:
-    if not vi.exists():
-        pytest.skip(f"corpus VI missing: {vi}")
+    sample(vi)
     done = subprocess.run(
         [sys.executable, str(GENERATE), str(vi), "-o", str(out),
          "--userlib", str(OPENG_USERLIB)],

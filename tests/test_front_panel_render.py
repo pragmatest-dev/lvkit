@@ -10,7 +10,6 @@ renderer.
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
 import pytest
 
@@ -19,6 +18,7 @@ from lvkit.parser.models import ParsedFPControl, ParsedFrontPanel
 from lvkit.render.front_panel import render_front_panel_svg
 from lvkit.render.front_panel.geometry import build_boxes, content_bounds
 from lvkit.render.style import DEFAULT_THEME
+from tests.samples import SAMPLES_ROOT
 
 _RECT_RE = re.compile(
     r'<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"'
@@ -150,7 +150,7 @@ def test_svg_escapes_special_chars_in_names():
     assert "<B>" not in svg  # raw angle bracket would break the SVG's own XML
 
 
-_SAMPLES = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
+_SAMPLES = SAMPLES_ROOT
 _TEST_SETTINGS_CTL = (
     _SAMPLES / "ni-labview-icon-editor" / "vi.lib" / "LabVIEW Icon API"
     / "API_Test Settings.ctl"

@@ -5,7 +5,6 @@ registered event (#273). The reader accepts the lvnet back."""
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
@@ -15,6 +14,7 @@ from lvkit.graph.netlist import render_lvnet
 from lvkit.graph.netlist_build import build_netlist_from_graph
 from tests.error_diagrams import BOOL, Project, Vi, project  # noqa: F401
 from tests.event_diagrams import registration_of
+from tests.samples import SAMPLES_ROOT
 from tests.user_event_diagrams import register_node, user_event_of
 
 _ROWS = [
@@ -81,8 +81,8 @@ def test_corpus_register_for_events_is_named() -> None:
     from lvkit.graph.describe import describe_vi
     from tests.corpus_graphs import load_corpus_vi
 
-    path = Path(
-        ".lvkit/cache/samples/DCAF-DAQModule/source/editor node/Register For Events.vi"
+    path = SAMPLES_ROOT.joinpath(
+        "DCAF-DAQModule/source/editor node/Register For Events.vi"
     )
     if not path.exists():
         pytest.skip(f"Sample not available: {path}")

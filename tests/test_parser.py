@@ -33,6 +33,7 @@ from lvkit.parser.vi import (
     _process_element_terminals,
 )
 from tests.helpers import vi_key
+from tests.samples import SAMPLES_ROOT
 
 # === Model Dataclass Tests ===
 
@@ -2228,8 +2229,8 @@ class TestRealVIParsing:
     @pytest.fixture
     def sample_vi_path(self) -> Path | None:
         """Get path to a sample VI if available."""
-        path = Path(
-            ".lvkit/cache/samples/JKI-VI-Tester/source/User Interfaces/"
+        path = SAMPLES_ROOT.joinpath(
+            "JKI-VI-Tester/source/User Interfaces/"
             "Graphical Test Runner/Graphical Test Runner Support/Get Settings Path.vi"
         )
         if path.exists():
@@ -2281,8 +2282,8 @@ class TestRealVIParsing:
         no truncation warning, empty Path fields decode as ``Path("/")``, and
         the arrays' real (variable) leading count decodes as an empty ``[]``
         array -- not garbage."""
-        gtr = Path(
-            ".lvkit/cache/samples/JKI-VI-Tester/source/User Interfaces/"
+        gtr = SAMPLES_ROOT.joinpath(
+            "JKI-VI-Tester/source/User Interfaces/"
             "Graphical Test Runner/Graphical Test Runner - Main UI - .vi"
         )
         if not gtr.exists():

@@ -37,29 +37,30 @@ from lvkit.render.draw import _draw_border_terminal
 from lvkit.render.scene import RenderBorderTerminal, _structure_borders
 from lvkit.render.style import DEFAULT_THEME
 from tests.helpers import vi_key
+from tests.samples import SAMPLES_ROOT
 
 # ---------------------------------------------------------------------------
 # Corpus VI paths (all under .lvkit/cache/samples/, verified against the
 # extracted *_BDHb.xml before writing the assertions below)
 # ---------------------------------------------------------------------------
 
-BUILD_VI = Path(".lvkit/cache/samples/JKI-VI-Tester/source/build.vi")
-RUN_DIFF_VI = Path(
-    ".lvkit/cache/samples/measurement-plugin-labview/Source/Tools/run_diff.vi"
+BUILD_VI = SAMPLES_ROOT.joinpath("JKI-VI-Tester/source/build.vi")
+RUN_DIFF_VI = SAMPLES_ROOT.joinpath(
+    "measurement-plugin-labview/Source/Tools/run_diff.vi"
 )
-CREATE_TEST_CONFIG_VI = Path(
-    ".lvkit/cache/samples/DCAF-DAQModule/source/testing/Create Test Configuration.vi"
+CREATE_TEST_CONFIG_VI = SAMPLES_ROOT.joinpath(
+    "DCAF-DAQModule/source/testing/Create Test Configuration.vi"
 )
-CONFIG_VI = Path(".lvkit/cache/samples/DCAF-DAQModule/source/testing/Config.vi")
-FORCE_UNLOAD_VI = Path(
-    ".lvkit/cache/samples/actor-framework/Tooling/Force Icon Editor to Unload.vi"
+CONFIG_VI = SAMPLES_ROOT.joinpath("DCAF-DAQModule/source/testing/Config.vi")
+FORCE_UNLOAD_VI = SAMPLES_ROOT.joinpath(
+    "actor-framework/Tooling/Force Icon Editor to Unload.vi"
 )
-FILTER_MPA_VI = Path(
-    ".lvkit/cache/samples/LabVIEW-OOP-Classes/DAQ/Analog Input/AI_class/"
+FILTER_MPA_VI = SAMPLES_ROOT.joinpath(
+    "LabVIEW-OOP-Classes/DAQ/Analog Input/AI_class/"
     "utils/Filter - Moving Point Average.vi"
 )
-RUN_SERVICE_VI = Path(
-    ".lvkit/cache/samples/measurement-plugin-labview/Source/Runtime/"
+RUN_SERVICE_VI = SAMPLES_ROOT.joinpath(
+    "measurement-plugin-labview/Source/Runtime/"
     "Measurements/Run Service.vi"
 )
 

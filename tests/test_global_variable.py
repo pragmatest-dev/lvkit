@@ -38,10 +38,11 @@ from lvkit.parser.models import ParsedFrontPanel
 from lvkit.parser.node_types import GRefNode
 from tests.corpus_graphs import load_corpus_vi
 from tests.helpers import exec_module, register_nodes
+from tests.samples import SAMPLES_ROOT, missing_sample
 
 pytestmark = [pytest.mark.needs_samples, pytest.mark.xdist_group("lv_icon.vi")]
 
-SAMPLES = Path(".lvkit/cache/samples")
+SAMPLES = SAMPLES_ROOT
 ICON = SAMPLES / "ni-labview-icon-editor"
 LV_ICON = ICON / "resource/plugins/lv_icon.vi"
 DATA_VI = ICON / "resource/plugins/NIIconEditor/Global Variables/Data.vi"
@@ -155,10 +156,14 @@ def test_global_vi_interface_is_its_controls_in_front_panel_order() -> None:
 def test_every_global_variable_node_in_the_corpus_resolves_its_global_vi() -> None:
     callers = Path(__file__).with_name("global_variable_callers.txt")
     total = resolved = 0
+    skipped: list[str] = []
     for line in callers.read_text(encoding="utf-8").splitlines():
-        vi = Path(line.strip())
-        if not vi.exists():
+        # A caller whose sample was not pulled is left out; the others are
+        # still checked.
+        if missing_sample(line.strip()) is not None:
+            skipped.append(line.strip())
             continue
+        vi = SAMPLES_ROOT / line.strip()
         bd, fp, main_xml = extract_vi_xml(vi, roots=LibraryRoots())
         parsed = parse_vi(bd_xml=bd, fp_xml=fp, main_xml=main_xml)
         for node in parsed.block_diagram.nodes:
@@ -167,7 +172,11 @@ def test_every_global_variable_node_in_the_corpus_resolves_its_global_vi() -> No
                 ref = parsed.metadata.iuse_refs.get(node.uid)
                 resolved += ref is not None and bool(ref.qualified_name)
         del parsed
-    assert total == resolved == 159
+    if total == 0 and skipped:
+        pytest.skip(f"corpus samples missing for every caller: {skipped[0]}, ...")
+    assert resolved == total
+    if not skipped:
+        assert total == 159
 
 
 def test_ordinary_local_with_connector_type_zero_stays_local() -> None:

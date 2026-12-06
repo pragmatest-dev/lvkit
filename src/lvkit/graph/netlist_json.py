@@ -601,7 +601,11 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
                     "required": p.is_required,
                     "default": (
                         value_text(p.default, p.lv_type)
-                        if keeps_default_bytes(p.lv_type) and p.default is not None
+                        if p.default is not None
+                        and (
+                            keeps_default_bytes(p.lv_type)
+                            or not isinstance(p.default, str | int | float)
+                        )
                         else p.default
                     ),
                     "caption": p.caption,

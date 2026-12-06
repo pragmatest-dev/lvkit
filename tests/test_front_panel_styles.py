@@ -409,7 +409,7 @@ def test_a_hidden_cluster_field_is_not_drawn() -> None:
     def field(name: str, hidden: bool) -> ParsedFPControl:
         return ParsedFPControl(
             uid=name, name=name, control_type="stdNum", bounds=(0, 0, 20, 80),
-            default_value="1", hidden=hidden,
+            default_value="1", starts_hidden=hidden,
         )
 
     cluster = ParsedFPControl(

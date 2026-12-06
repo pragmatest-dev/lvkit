@@ -21,8 +21,8 @@ from lvkit.graph.models import FormulaNode
 from lvkit.graph.netlist import build_netlist_from_graph, netlist_to_dict
 from lvkit.graph.render_lvnet import render_lvnet
 from lvkit.models import ClusterField, LVType, LVTypeKind, Terminal
-from lvkit.parser.expression_text import read_text_record
 from lvkit.parser.node_types import ExpressionNode
+from lvkit.parser.text_records import read_text_record
 from lvkit.parser.vi import parse_vi
 from lvkit.render import render_vi
 from tests.lvnet_lossless import assert_lossless
@@ -116,7 +116,6 @@ def test_parser_reads_the_formula_text(tmp_path: Path) -> None:
     (node,) = nodes
     assert isinstance(node, ExpressionNode)
     assert node.script == "2*x+3"
-    assert node.text_record is None
 
 
 def test_formula_text_is_trimmed(tmp_path: Path) -> None:
@@ -131,7 +130,6 @@ def test_text_record_formula_is_read_from_the_sidecar(tmp_path: Path) -> None:
     bd_xml = _write(tmp_path, _bd_xml("exprNode", "<textRec>28</textRec>"))
     (node,) = parse_vi(bd_xml=bd_xml).block_diagram.nodes
     assert isinstance(node, ExpressionNode)
-    assert node.text_record == 0x28
     assert node.script == "(x/pi)*180.0"
 
 

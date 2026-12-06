@@ -29,13 +29,14 @@ from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import NetlistModule, build_netlist_from_graph, render_lvnet
 from tests.corpus_graphs import load_corpus_vi
+from tests.samples import SAMPLES_ROOT
 
-_JKI_SOURCE_ROOT = Path(".lvkit/cache/samples/JKI-VI-Tester/source")
-_FLEX_ROOT = Path(".lvkit/cache/samples/lv-flex-channel-examples")
-_AF_ROOT = Path(".lvkit/cache/samples/actor-framework")
-_ICON_EDITOR_ROOT = Path(".lvkit/cache/samples/ni-labview-icon-editor")
-_DCAF_ROOT = Path(".lvkit/cache/samples/DCAF-DAQModule")
-_MEASUREMENT_PLUGIN_ROOT = Path(".lvkit/cache/samples/measurement-plugin-labview")
+_JKI_SOURCE_ROOT = SAMPLES_ROOT.joinpath("JKI-VI-Tester/source")
+_FLEX_ROOT = SAMPLES_ROOT.joinpath("lv-flex-channel-examples")
+_AF_ROOT = SAMPLES_ROOT.joinpath("actor-framework")
+_ICON_EDITOR_ROOT = SAMPLES_ROOT.joinpath("ni-labview-icon-editor")
+_DCAF_ROOT = SAMPLES_ROOT.joinpath("DCAF-DAQModule")
+_MEASUREMENT_PLUGIN_ROOT = SAMPLES_ROOT.joinpath("measurement-plugin-labview")
 
 # Same corpus VIs as test_lvnet_roundtrip.py's _ROUND_TRIP_CASES -- this is
 # the SAME text idempotence question asked one level deeper (full model

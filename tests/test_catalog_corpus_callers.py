@@ -15,16 +15,16 @@ from pathlib import Path
 import pytest
 
 from tests.corpus_graphs import OPENG_USERLIB
+from tests.samples import SAMPLES_ROOT, sample
 
 pytestmark = [pytest.mark.functional, pytest.mark.needs_samples]
 
-SAMPLES = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
+SAMPLES = SAMPLES_ROOT
 GENERATE = Path(__file__).resolve().parent.parent / "scripts" / "generate_python.py"
 
 
 def _generate(vi: Path, out: Path) -> Path:
-    if not vi.exists():
-        pytest.skip(f"corpus VI missing: {vi}")
+    sample(vi)
     done = subprocess.run(
         [
             sys.executable,

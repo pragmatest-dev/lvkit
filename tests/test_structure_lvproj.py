@@ -22,9 +22,10 @@ from lvkit.structure import (
     resolve_item_url,
     structure_vi_paths,
 )
+from tests.samples import SAMPLES_ROOT
 
-EXAMPLE_LVPROJ = Path(
-    ".lvkit/cache/samples/JKI-VI-Tester/source/Examples/VI Tester Example.lvproj"
+EXAMPLE_LVPROJ = SAMPLES_ROOT.joinpath(
+    "JKI-VI-Tester/source/Examples/VI Tester Example.lvproj"
 )
 
 
@@ -307,7 +308,7 @@ class TestItemUrlBase:
     def test_corpus_projects_resolve_by_their_version(self) -> None:
         from lvkit.structure import get_project_vis, parse_lvproj
 
-        icon_editor = Path(".lvkit/cache/samples/ni-labview-icon-editor")
+        icon_editor = SAMPLES_ROOT.joinpath("ni-labview-icon-editor")
         for proj_path, version in (
             (icon_editor / "lv_icon_editor.lvproj", PROJ_20),
             (EXAMPLE_LVPROJ, PROJ_82),

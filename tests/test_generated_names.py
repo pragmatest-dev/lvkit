@@ -20,10 +20,11 @@ import pytest
 from lvkit.long_paths import extended_length
 from lvkit.pipeline import generate_python
 from tests.corpus_graphs import OPENG_USERLIB
+from tests.samples import SAMPLES_ROOT, sample
 
 pytestmark = pytest.mark.needs_samples
 
-SAMPLES = Path(".lvkit/cache/samples")
+SAMPLES = SAMPLES_ROOT
 OPENG = SAMPLES / "OpenG/extracted"
 JKI = SAMPLES / "JKI-VI-Tester/source"
 CALL_TEST_METHOD = JKI / "Classes/TestCase/private/CallTestMethod.vi"
@@ -57,8 +58,7 @@ CLIENT_CACHE_FGV = (
 
 def _generate(vi: Path, tmp_path: Path) -> Path:
     """The package generated for ``vi`` and everything it depends on."""
-    if not vi.exists():
-        pytest.skip(f"corpus VI missing: {vi}")
+    sample(vi)
     result = generate_python(vi, tmp_path / "out", userlib_root=OPENG_USERLIB)
     # The package nests deeper than 260 characters; Windows with long paths off
     # opens it only in the extended-length form.

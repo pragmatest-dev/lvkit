@@ -27,6 +27,7 @@ from lvkit.index.store import load as load_index
 from lvkit.index.store import save as save_index
 from lvkit.models import LVTypeKind
 from tests.corpus_graphs import build_corpus_index
+from tests.samples import SAMPLES_ROOT
 
 
 def _term(
@@ -596,7 +597,7 @@ def test_unindexed_project_is_loud(tmp_path: Path):
 # onto real, freshly-built facts — the driving question answered over an index
 # that store.save() actually wrote (design §7 acceptance).
 
-_SAMPLES = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
+_SAMPLES = SAMPLES_ROOT
 _JKI_ROOT = _SAMPLES / "JKI-VI-Tester"
 _TESTCASE_DIR = _JKI_ROOT / "source" / "Classes" / "TestCase"
 
@@ -662,12 +663,11 @@ def test_jki_error_indicator_histogram_is_a_small_table():
     assert res.rows  # non-empty histogram
     top_name, top_count = res.rows[0]
     assert top_name == "error out"
-    assert top_count == 386  # 382 in the .vi files + 4 in the .vit templates
-    # It's a small histogram, not a row dump — exactly 18 distinct names, three of
-    # them (`control_219`, `control_305`, `control_1442`) unlabeled error clusters.
-    # 19 -> 18: the `filtered error details` output of the two `Filter Error Codes`
-    # VIs (Scalar, Array) is a typedef named "Filtered Error Details" whose fields
-    # are only {code, source}; an error cluster is exactly status/code/source, so
-    # it is no longer counted by its typedef name.
-    assert len(res.rows) == 18
+    assert top_count == 400  # 396 in the .vi files + 4 in the .vit templates
+    # It's a small histogram, not a row dump — exactly 15 distinct names. Eight are
+    # `control_N`: the `Built Project Integration` VIs save no label for their
+    # error out indicator (only its fields' labels). The `filtered error details`
+    # output of the two `Filter Error Codes` VIs is not counted: its typedef's
+    # fields are only {code, source}, and an error cluster is status/code/source.
+    assert len(res.rows) == 15
     assert not res.truncated

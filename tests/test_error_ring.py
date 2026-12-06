@@ -12,7 +12,6 @@ every view and runs the generated Python.
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
 import pytest
 
@@ -37,6 +36,7 @@ from tests.error_diagrams import (
     json_body,
     project,  # noqa: F401  (the fixture)
 )
+from tests.samples import SAMPLES_ROOT
 
 NAME = "Ring.vi"
 
@@ -186,7 +186,7 @@ _TWO_INPUTS = _state(5000, "%s and %s", inputs=2)
             _WARNING_RING,
             (),
             "error = LabVIEWError(code=6005, message=\"Attributes don't match VI "
-            "prototype.\", status=False)",
+            'prototype.", status=False)',
             (False, 6005, "", "Attributes don't match VI prototype."),
         ),
         (
@@ -382,8 +382,8 @@ def test_records_that_do_not_read_are_no_configuration() -> None:
     assert decode_error_ring(_ring_with_records(_RECORDS_1639, 0)) is None
 
 
-_MAKE_VI = Path(
-    ".lvkit/cache/samples/actor-framework/Providers/MessageMakerProvider/"
+_MAKE_VI = SAMPLES_ROOT.joinpath(
+    "actor-framework/Providers/MessageMakerProvider/"
     "_Message Maker/_Maker Classes/Concrete Message Scripter/Make.vi"
 )
 
@@ -403,7 +403,7 @@ def test_a_ring_whose_link_record_is_in_the_raw_link_table() -> None:
     assert rings == [(6001, ERROR_RING_PATH), (6002, ERROR_RING_PATH)]
 
 
-_SAMPLES = Path(".lvkit/cache/samples")
+_SAMPLES = SAMPLES_ROOT
 
 
 @pytest.mark.needs_samples

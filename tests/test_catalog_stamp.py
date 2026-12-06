@@ -30,9 +30,11 @@ from lvkit.output_cache import (
 )
 from lvkit.primitive_resolver import PrimitiveResolver
 from lvkit.project_store import init_project_store
+from lvkit.render_view import RenderView
 from lvkit.run_report import RunProblems, RunSettings
+from tests.samples import SAMPLES_ROOT
 
-_SAMPLES = Path(".lvkit/cache/samples/JKI-VI-Tester/source/Build Support")
+_SAMPLES = SAMPLES_ROOT.joinpath("JKI-VI-Tester/source/Build Support")
 _DIR = _SAMPLES / "Package Builder Utilities"
 # Uses primitive 1116 ("Not Equal To 0?") and not 1535.
 _A = _DIR / "Error Cluster From Error Code__JKI_RIGHT_CLICK_BUILD_SUPPORT.vi"
@@ -40,6 +42,9 @@ _A = _DIR / "Error Cluster From Error Code__JKI_RIGHT_CLICK_BUILD_SUPPORT.vi"
 _B = _DIR / "Trim Whitespace__JKI_RIGHT_CLICK_BUILD_SUPPORT.vi"
 _P = "1116"
 _Q = "1535"
+
+
+BD = RenderView.BLOCK_DIAGRAM
 
 
 def _write_entry(store: Path, prim_id: str, name: str) -> None:
@@ -168,7 +173,7 @@ def test_an_edit_makes_the_cached_render_stale_only_for_a_vi_that_uses_it(
         pytest.skip("JKI-VI-Tester sample corpus not present")
     store, a, _ = _project(tmp_path / "proj")
     build = BuildOptions(project_store=store)
-    options = render_options_tag("svg", "light", None, build)
+    options = render_options_tag("svg", "light", None, build, view=BD)
     settings = RunSettings(project_store=store)
 
     def render() -> None:
@@ -181,12 +186,13 @@ def test_an_edit_makes_the_cached_render_stale_only_for_a_vi_that_uses_it(
             return_cached=False,
             run_settings=settings,
             theme_mode="light",
+            view=BD,
             **build.build_kwargs(),
         )
 
     def hit() -> bool:
         return lookup_render(
-            a, "svg", options, "test", build.library_roots(), store
+            a, "svg", options, "test", build.library_roots(), store, view=BD
         ) is not None
 
     render()

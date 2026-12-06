@@ -379,13 +379,13 @@ def _render_work(
     userlib: str | list[str] | None,
     instrlib: str | list[str] | None,
     search_path: list[str] | None,
-    view: str,
+    view: str | None,
     no_auto_vilib: bool,
 ) -> dict[str, Any]:
     p = Path(vi_path).resolve()
     if not file_is_present(p):
         raise FileNotFoundError(f"File not found: {vi_path}")
-    views = views_for(p, view)
+    views = views_for(p, view, "html")
     store = project_store_for(p)
     build = _build(vilib, userlib, instrlib, search_path, store, no_auto_vilib)
     roots = build.library_roots()
@@ -449,7 +449,7 @@ async def render(
     userlib: str | list[str] | None = None,
     instrlib: str | list[str] | None = None,
     search_path: list[str] | None = None,
-    view: str = "block-diagram",
+    view: str | None = None,
     no_auto_vilib: bool = False,
     timeout: float | None = None,
     ctx: Context | None = None,
@@ -463,9 +463,11 @@ async def render(
     binary, in a zoom/pan page with a light/dark toggle. This is the tool for
     "show me / draw / what does this look like".
 
-    ``view`` is ``"block-diagram"`` (the default), ``"front-panel"`` or
-    ``"both"``. A ``.ctl`` has only a front panel, so every ``view`` gives that
-    one picture. Any other value is an error.
+    ``view`` is ``"block-diagram"``, ``"front-panel"``, ``"combined"`` (both
+    pictures in one page, switched by a Block Diagram / Front Panel tab) or
+    ``"both"`` (two pages). With no ``view`` a VI's page is ``"combined"``. A
+    ``.ctl`` has only a front panel, so every ``view`` gives that one picture.
+    Any other value is an error.
 
     Returns ``{render_path, bytes, vi_name, vi_path, status, problems}``:
     ``render_path`` is a

@@ -13,12 +13,13 @@ from lvkit.parser.metadata import parse_vi_metadata
 from lvkit.parser.type_mapping import parse_type_map_rich
 from tests.corpus_graphs import OPENG_USERLIB
 from tests.helpers import vi_key
+from tests.samples import SAMPLES_ROOT
 
 # Regression suite over the local-only sample corpus.
 pytestmark = pytest.mark.needs_samples
 
-TEST_VI = Path(
-    ".lvkit/cache/samples/JKI-VI-Tester/source/User Interfaces/"
+TEST_VI = SAMPLES_ROOT.joinpath(
+    "JKI-VI-Tester/source/User Interfaces/"
     "Graphical Test Runner/Graphical Test Runner Support/Get Settings Path.vi"
 )
 
@@ -163,9 +164,11 @@ class TestWhileLoopNestedShiftRegister:
     # Point at the .vi SOURCE, not a sibling _BDHb.xml: extracted XML now lives
     # in the project-local cache, so resolve it through the extractor (which
     # extracts on a cache miss) rather than hardcoding either location.
-    LIST_VI = (
-        ".lvkit/cache/samples/OpenG/extracted/File Group 0/user.lib/_OpenG.lib/"
-        "appcontrol/appcontrol.llb/List VI Hierarchy__ogtk.vi"
+    LIST_VI = str(
+        SAMPLES_ROOT.joinpath(
+            "OpenG/extracted/File Group 0/user.lib/_OpenG.lib/"
+            "appcontrol/appcontrol.llb/List VI Hierarchy__ogtk.vi"
+        )
     )
 
     @pytest.fixture(scope="class")
@@ -217,7 +220,7 @@ class TestResilientVCTPExport:
 
     @pytest.fixture(scope="class")
     def main_xml(self):
-        ms = list(Path(".lvkit/cache/samples").rglob("GrabWebCam_PCO_IOS.vi"))
+        ms = list(SAMPLES_ROOT.rglob("GrabWebCam_PCO_IOS.vi"))
         if not ms:
             pytest.skip("GrabWebCam_PCO_IOS sample not present")
         _bd, _fp, main = extract_vi_xml(ms[0], force=True, roots=LibraryRoots())

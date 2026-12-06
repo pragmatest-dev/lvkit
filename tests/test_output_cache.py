@@ -15,8 +15,10 @@ import pytest
 
 from lvkit import cache_paths, output_cache
 from lvkit.cache_paths import LibraryRoots
+from lvkit.render_view import RenderView
 
 NO_ROOTS = LibraryRoots()
+BD = RenderView.BLOCK_DIAGRAM
 
 V = "0.5.7"
 OPT = "html|auto"
@@ -42,12 +44,12 @@ def _project_vi(
 class TestRenderCache:
     def test_miss_then_store_then_hit(self, tmp_path: Path) -> None:
         vi = _project_vi(tmp_path)
-        assert output_cache.lookup_render(vi, "html", OPT, V, NO_ROOTS) is None
+        assert output_cache.lookup_render(vi, "html", OPT, V, NO_ROOTS, view=BD) is None
         slot = output_cache.store_render(
             vi, "html", OPT, V, "<html>BODY</html>", roots=NO_ROOTS
         )
         assert (
-            output_cache.lookup_render(vi, "html", OPT, V, NO_ROOTS)
+            output_cache.lookup_render(vi, "html", OPT, V, NO_ROOTS, view=BD)
             == "<html>BODY</html>"
         )
         # Path-addressed under projects/<slug>/render (project-first). The slot
@@ -62,19 +64,27 @@ class TestRenderCache:
     def test_content_edit_invalidates(self, tmp_path: Path) -> None:
         vi = _project_vi(tmp_path, b"original")
         output_cache.store_render(vi, "html", OPT, V, "OUT", roots=NO_ROOTS)
-        assert output_cache.lookup_render(vi, "html", OPT, V, NO_ROOTS) == "OUT"
+        assert (
+            output_cache.lookup_render(vi, "html", OPT, V, NO_ROOTS, view=BD) == "OUT"
+        )
         vi.write_bytes(b"changed bytes now")  # edit the VI
-        assert output_cache.lookup_render(vi, "html", OPT, V, NO_ROOTS) is None
+        assert output_cache.lookup_render(vi, "html", OPT, V, NO_ROOTS, view=BD) is None
 
     def test_version_bump_invalidates(self, tmp_path: Path) -> None:
         vi = _project_vi(tmp_path)
         output_cache.store_render(vi, "html", OPT, V, "OUT", roots=NO_ROOTS)
-        assert output_cache.lookup_render(vi, "html", OPT, "0.5.8", NO_ROOTS) is None
+        assert (
+            output_cache.lookup_render(vi, "html", OPT, "0.5.8", NO_ROOTS, view=BD)
+            is None
+        )
 
     def test_options_change_invalidates(self, tmp_path: Path) -> None:
         vi = _project_vi(tmp_path)
         output_cache.store_render(vi, "html", OPT, V, "OUT", roots=NO_ROOTS)
-        assert output_cache.lookup_render(vi, "html", "svg|dark", V, NO_ROOTS) is None
+        assert (
+            output_cache.lookup_render(vi, "html", "svg|dark", V, NO_ROOTS, view=BD)
+            is None
+        )
 
 
 class TestRenderIdentity:
@@ -122,11 +132,11 @@ class TestRenderIdentity:
         monkeypatch.setattr(cache_paths, "source_fingerprint", lambda: "fp-A")
         output_cache.store_render(vi, "html", OPT, V, "OUT", roots=NO_ROOTS)
         assert (
-            output_cache.lookup_render(vi, "html", OPT, V, NO_ROOTS) == "OUT"
+            output_cache.lookup_render(vi, "html", OPT, V, NO_ROOTS, view=BD) == "OUT"
         )  # same code
         monkeypatch.setattr(cache_paths, "source_fingerprint", lambda: "fp-B")
         assert (
-            output_cache.lookup_render(vi, "html", OPT, V, NO_ROOTS) is None
+            output_cache.lookup_render(vi, "html", OPT, V, NO_ROOTS, view=BD) is None
         )  # edited code
 
     def test_text_encoding_change_invalidates(
@@ -143,7 +153,7 @@ class TestRenderIdentity:
             lambda: "cp1252",
         )
 
-        assert output_cache.lookup_render(vi, "html", OPT, V, NO_ROOTS) is None
+        assert output_cache.lookup_render(vi, "html", OPT, V, NO_ROOTS, view=BD) is None
 
     def test_overwrite_in_place_one_slot(self, tmp_path: Path) -> None:
         """A path-addressed VI has exactly ONE render slot; a re-store after an
@@ -153,7 +163,9 @@ class TestRenderIdentity:
         vi.write_bytes(b"v2")
         s2 = output_cache.store_render(vi, "html", OPT, V, "two", roots=NO_ROOTS)
         assert s1 == s2
-        assert output_cache.lookup_render(vi, "html", OPT, V, NO_ROOTS) == "two"
+        assert (
+            output_cache.lookup_render(vi, "html", OPT, V, NO_ROOTS, view=BD) == "two"
+        )
 
 
 class TestAdhocContentAddressed:
@@ -165,9 +177,12 @@ class TestAdhocContentAddressed:
         output_cache.store_render(a, "html", OPT, V, "RENDERED", roots=NO_ROOTS)
         # A different temp dir, same bytes (a fresh mkdtemp of the same commit).
         b = _vi(tmp_path / "tmpB" / "blob.vi", b"identical blob")
-        assert output_cache.lookup_render(b, "html", OPT, V, NO_ROOTS) == "RENDERED"
+        assert (
+            output_cache.lookup_render(b, "html", OPT, V, NO_ROOTS, view=BD)
+            == "RENDERED"
+        )
         # It lives in the flat adhoc/render pool, named by content hash.
-        slot, _, _, is_adhoc = output_cache._render_paths(b, "html", NO_ROOTS)
+        slot, _, _, is_adhoc = output_cache._render_paths(b, "html", NO_ROOTS, view=BD)
         assert is_adhoc
         assert (
             slot.parent
@@ -288,12 +303,12 @@ class TestCompatibilityCoexistence:
         output_cache.store_render(vi, "html", OPT, V, "A", roots=NO_ROOTS)
         monkeypatch.setattr(cache_paths, "source_fingerprint", lambda: "buildBBB")
         assert (
-            output_cache.lookup_render(vi, "html", OPT, V, NO_ROOTS) is None
+            output_cache.lookup_render(vi, "html", OPT, V, NO_ROOTS, view=BD) is None
         )  # B: cold
         output_cache.store_render(vi, "html", OPT, V, "B", roots=NO_ROOTS)
         # Back to build A -> still cached, NOT rebuilt (its slot was never touched).
         monkeypatch.setattr(cache_paths, "source_fingerprint", lambda: "buildAAA")
-        assert output_cache.lookup_render(vi, "html", OPT, V, NO_ROOTS) == "A"
+        assert output_cache.lookup_render(vi, "html", OPT, V, NO_ROOTS, view=BD) == "A"
 
 
 # ── TTL sweep: whole-<fp>-dir retirement, extract stickier ───────────────────

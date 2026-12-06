@@ -13,8 +13,9 @@ import pytest
 
 from lvkit.cache_paths import LibraryRoots
 from lvkit.parser.type_mapping import parse_type_map_rich, parse_vctp_types
+from tests.samples import SAMPLES_ROOT
 
-SAMPLES = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
+SAMPLES = SAMPLES_ROOT
 TESTRESULT_DIR = SAMPLES / "JKI-VI-Tester" / "source" / "Classes" / "TestResult"
 TESTCASE_DIR = SAMPLES / "JKI-VI-Tester" / "source" / "Classes" / "TestCase"
 ADDERROR_VI = TESTRESULT_DIR / "addError.vi"

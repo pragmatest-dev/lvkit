@@ -71,7 +71,7 @@ def frame_colors(ctrl: PartOwner) -> tuple[str | None, str | None]:
     return part.bg_color, part.fg_color
 
 
-def stored_rect(bounds: tuple[int, int, int, int]) -> Rect:
+def stored_rect(bounds: tuple[float, float, float, float]) -> Rect:
     """A stored ``(top, left, bottom, right)`` as a ``Rect``, which is ``(x1, y1,
     x2, y2)`` = ``(left, top, right, bottom)``."""
     top, left, bottom, right = bounds

@@ -33,6 +33,7 @@ from ..models import (
 from ..parser.refnum_value import NULL_REFNUM
 from ..path_value import is_path_text
 from ..terminal_default import DefaultData
+from ..timestamp_value import EPOCH_1904
 from .lvnet_value_kind import ValueKind, value_kind
 from .type_default_value import (
     DEFAULT_PATH_TEXT,
@@ -201,6 +202,8 @@ def is_empty_default(value: DefaultData, lv_type: LVType | None) -> bool:
         return _empty_scalar(value)
     if lv_type.kind != LVTypeKind.PRIMITIVE:
         return False
+    if lv_type.is_timestamp:
+        return value == EPOCH_1904
     underlying = lv_type.underlying_type or ""
     if underlying == "Path":
         return value == DEFAULT_PATH_TEXT

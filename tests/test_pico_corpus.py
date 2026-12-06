@@ -11,10 +11,11 @@ import pytest
 from lvkit.graph.models import ConstantNode
 from lvkit.pipeline import generate_python
 from tests.corpus_graphs import load_corpus_vi
+from tests.samples import SAMPLES_ROOT
 
 pytestmark = pytest.mark.needs_samples
 
-ROOT = Path(".lvkit/cache/samples/picosdk-ni-labview-examples")
+ROOT = SAMPLES_ROOT.joinpath("picosdk-ni-labview-examples")
 TRIGGER = ROOT / "ps2000a/PicoScope2000aLib/PicoScope2000aAdvancedTriggerSettings.vi"
 GET_READINGS = ROOT / "usbtc08/USBTC08Lib/GetReadings.vi"
 ERROR_HANDLER = ROOT / "ps2000/PicoScope2000Lib/PicoScope2000Errorhandler.vi"

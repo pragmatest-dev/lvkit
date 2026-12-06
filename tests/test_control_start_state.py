@@ -212,9 +212,7 @@ def test_json_carries_the_start_state(
 ) -> None:
     project.add(_states_vi())
     terminals = project.views(NAME).json["connector_pane"]["terminals"]
-    assert [
-        (t["name"], t["starts_hidden"], t["enable_state"]) for t in terminals
-    ] == [
+    assert [(t["name"], t["starts_hidden"], t["enable_state"]) for t in terminals] == [
         ("shown", False, 0),
         ("hidden", True, 0),
         ("open", False, 1),
@@ -236,32 +234,32 @@ def test_lvnet_writes_the_start_state_and_the_round_trip_keeps_it(
     ]
     assert rows == [
         "in 'shown'#100@0 : I32 required with (class=Digital, "
-        "terminal=#101) ; default ?",
+        "terminal=#101)",
         "in 'hidden'#103@1 : I32 required with (class=Digital, visible=False, "
-        "terminal=#104) ; default ?",
+        "terminal=#104)",
         "in 'open'#106@2 : I32 required with (class=Digital, disabled=disabled, "
-        "terminal=#107) ; default ?",
+        "terminal=#107)",
         "in 'greyed'#109@3 : I32 required with (class=Digital, "
         "disabled=disabled-and-grayed-out, "
-        "terminal=#110) ; default ?",
+        "terminal=#110)",
         "in 'both'#112@4 : I32 required with (class=Digital, visible=False, "
         "disabled=disabled-and-grayed-out, "
-        "terminal=#113) ; default ?",
+        "terminal=#113)",
         "out 'out'#115@5 : I32 with (class=Digital, "
-        "terminal=#116) ; default ?",
+        "terminal=#116)",
     ]
     assert [
         line.strip()
         for line in views.terse.split("  block-diagram:")[0].splitlines()
         if line.strip().startswith(("in ", "out "))
     ] == [
-        "in 'shown'@0 : I32 required ; default ?",
-        "in 'hidden'@1 : I32 required with (visible=False) ; default ?",
-        "in 'open'@2 : I32 required with (disabled=disabled) ; default ?",
-        "in 'greyed'@3 : I32 required with (disabled=disabled-and-grayed-out) ; default ?",  # noqa: E501
+        "in 'shown'@0 : I32 required",
+        "in 'hidden'@1 : I32 required with (visible=False)",
+        "in 'open'@2 : I32 required with (disabled=disabled)",
+        "in 'greyed'@3 : I32 required with (disabled=disabled-and-grayed-out)",  # noqa: E501
         "in 'both'@4 : I32 required "
-        "with (visible=False, disabled=disabled-and-grayed-out) ; default ?",
-        "out 'out'@5 : I32 ; default ?",
+        "with (visible=False, disabled=disabled-and-grayed-out)",
+        "out 'out'@5 : I32",
     ]
     parsed = parse_lvnet(views.lvnet)
     assert isinstance(parsed, ParsedLvnet)

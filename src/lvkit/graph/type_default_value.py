@@ -27,7 +27,12 @@ from ..models import (
     VariantData,
     unique_names,
 )
-from ..parser.refnum_value import NULL_REFNUM, TAG_REFNUM_TYPES, holds_handle
+from ..parser.refnum_value import (
+    NULL_REFNUM,
+    TAG_REFNUM_TYPES,
+    contains_reference,
+    holds_handle,
+)
 from ..timestamp_value import EPOCH_1904
 from .lvnet_value_kind import ValueKind, value_kind
 
@@ -98,12 +103,17 @@ def fixed_default(lv_type: LVType | None) -> StructuredValue:
 
 def unstored_default(lv_type: LVType | None) -> StructuredValue:
     """What a control of ``lv_type`` that saves no value holds: what its type fixes
-    (``fixed_default``), a class object's default object and a Picture the empty
-    Picture; None for any other type, whose unrecorded default stays unrecorded."""
+    (``fixed_default``), a class object's default object, a Picture the empty
+    Picture and a type that holds a reference or a class object anywhere (a cluster
+    or array of them) its default, since a reference is never saved; None for any
+    other type, whose unrecorded default stays unrecorded."""
     fixed = fixed_default(lv_type)
     if fixed is not None or lv_type is None:
         return fixed
-    if value_kind(lv_type) not in (ValueKind.CLASS_OBJECT, ValueKind.PICTURE):
+    if value_kind(lv_type) not in (
+        ValueKind.CLASS_OBJECT,
+        ValueKind.PICTURE,
+    ) and not contains_reference(lv_type):
         return None
     return default_structured_value(lv_type)
 

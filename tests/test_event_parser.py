@@ -21,8 +21,9 @@ import pytest
 from lvkit.cache_paths import LibraryRoots
 from lvkit.extractor import resolve_extracted
 from lvkit.parser.nodes.event import CONFIRMED_EVENT_TYPES, extract_event_structures
+from tests.samples import SAMPLES_ROOT
 
-_SAMPLES_ROOT = Path(__file__).parent.parent / ".lvkit" / "cache" / "samples"
+_SAMPLES_ROOT = SAMPLES_ROOT
 # An EventSpec.type code with no entry in the confirmed table.
 _UNCONFIRMED_CODE = 0x400000FF
 _VI_TESTER_ABOUT_DIR = (

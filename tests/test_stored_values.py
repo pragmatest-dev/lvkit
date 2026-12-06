@@ -36,8 +36,9 @@ from lvkit.parser.audit import audit_vi, constant_padding
 from lvkit.parser.models import ParsedConstant
 from lvkit.parser.type_mapping import parse_vctp_types
 from lvkit.parser.vi import MAX_STORED_ARRAY_ELEMENTS, _decode_element
+from tests.samples import SAMPLES_ROOT
 
-SAMPLES = Path(__file__).resolve().parent.parent / ".lvkit" / "cache" / "samples"
+SAMPLES = SAMPLES_ROOT
 
 
 def _u32(*values: int) -> bytes:

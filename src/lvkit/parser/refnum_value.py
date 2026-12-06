@@ -8,7 +8,7 @@ a Refnum and reads as ``NULL_REFNUM``; any other handle reads as
 
 from __future__ import annotations
 
-from lvkit.models import LVType
+from lvkit.models import LVType, contains_class_instance
 
 # Refnums whose value is not a 4-byte handle but flattened strings (NI "Flattened
 # Data", "Refnums": type codes 0xE, 0xF and 0x15 store "a flattened string" holding
@@ -28,6 +28,21 @@ def holds_handle(lv_type: LVType | None) -> bool:
         and lv_type.underlying_type == "Refnum"
         and not lv_type.classname
         and lv_type.ref_type not in TAG_REFNUM_TYPES
+    )
+
+
+def contains_reference(lv_type: LVType | None) -> bool:
+    """Whether ``lv_type`` is, or holds in a field, element, key or value, a
+    refnum handle or a class instance: a value with no literal form, since a
+    reference is never saved."""
+    if lv_type is None:
+        return False
+    return (
+        holds_handle(lv_type)
+        or contains_class_instance(lv_type)
+        or contains_reference(lv_type.element_type)
+        or contains_reference(lv_type.value_type)
+        or any(contains_reference(f.type) for f in lv_type.fields or [])
     )
 
 

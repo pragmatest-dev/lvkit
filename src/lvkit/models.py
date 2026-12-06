@@ -1173,6 +1173,9 @@ class Terminal(BaseModel):
     # holds), which code generation writes the control's starting value from; None
     # for any other control.
     default_structured: object = None
+    # Whether the saved default is the default of ``lv_type`` (decided by bytes in
+    # the parser; False when the default is not read).
+    default_is_type_default: bool = False
     # Set when ``default_value`` shows a part (an array too large to keep, a
     # Picture's drawing) that code generation has no value to write for.
     unwritable: UnwritableValue | None = None

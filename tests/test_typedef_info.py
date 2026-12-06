@@ -212,7 +212,7 @@ def test_enum_control_without_a_recorded_default_holds_its_first_item():
     info = g.get_typedef(key)
     assert info.root_type.kind == LVTypeKind.ENUM
     assert info.fields == ()
-    # this control's heap records no DefaultData: the empty value of an enum
+    # this control's heap records no DefaultData: it holds its type's default
     assert info.default == "Read from HW"
 
 

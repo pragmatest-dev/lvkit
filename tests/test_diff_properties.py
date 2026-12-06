@@ -50,13 +50,14 @@ from lvkit.graph.models import (
     VIProperties,
 )
 from tests.helpers import vi_key
+from tests.samples import SAMPLES_ROOT
 
 # Same real, permissively-licensed VI ``test_diff.py`` uses as VI_A -- any
 # loadable VI works here since we overwrite its properties/health facets
 # directly rather than relying on real differences between two files.
 pytestmark = pytest.mark.needs_samples
 
-VI_PATH = Path(".lvkit/cache/samples/lv-flex-channel-examples/DAQmx AO/DAQ AO.vi")
+VI_PATH = SAMPLES_ROOT.joinpath("lv-flex-channel-examples/DAQmx AO/DAQ AO.vi")
 
 
 def _load(vi_path: Path) -> tuple[InMemoryVIGraph, str]:
@@ -278,8 +279,8 @@ class TestNetlistDiffRows:
         # row) at the tree root, their leaves nested one level under it.
         group = [r for r in rows if r.uid == "group:property"]
         assert len(group) == 1
-        # A glyph-less "group" folder (not the case/loop "scope" kind).
-        assert group[0].kind == "group" and group[0].text == "Properties:"
+        # A glyph-less "heading" (not the case/loop "scope" kind).
+        assert group[0].kind == "heading" and group[0].text == "Properties:"
         assert group[0].depth == 0
         prop_rows = [r for r in rows if r.kind == "property"]
         assert len(prop_rows) == 1

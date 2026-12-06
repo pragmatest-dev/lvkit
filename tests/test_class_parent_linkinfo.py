@@ -19,8 +19,9 @@ from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.models import VINode
 from lvkit.load_mode import LoadMode
 from lvkit.structure import parse_lvclass
+from tests.samples import SAMPLES_ROOT
 
-SAMPLE_ROOT = Path(".lvkit/cache/samples/JKI-VI-Tester/source")
+SAMPLE_ROOT = SAMPLES_ROOT.joinpath("JKI-VI-Tester/source")
 
 
 def _has_sample() -> bool:

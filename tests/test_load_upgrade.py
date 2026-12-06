@@ -18,14 +18,12 @@ from lvkit.graph import InMemoryVIGraph, LoadMode
 from lvkit.index.build import build_index
 from lvkit.index.model import NodeKind
 from lvkit.index.project import resolve_project
+from tests.samples import SAMPLES_ROOT
 
 pytestmark = [pytest.mark.needs_samples, pytest.mark.cold_cache]
 
 _TESTCASE = (
-    Path(__file__).resolve().parent.parent
-    / ".lvkit"
-    / "cache"
-    / "samples"
+    SAMPLES_ROOT
     / "JKI-VI-Tester"
     / "source"
     / "Classes"

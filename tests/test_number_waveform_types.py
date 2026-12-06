@@ -113,14 +113,23 @@ def _output_type(views: Views):
     return views.graph.get_vi_context(views.vi).outputs[0].lv_type
 
 
-def _shown_type(views: Views, text: str, described: str | None = None) -> None:
+def _shown_type(
+    views: Views,
+    text: str,
+    described: str | None = None,
+    *,
+    unknown_default: bool = True,
+) -> None:
     """The type ``text`` is the output ``result``'s type in every view; describe
-    and the JSON show ``described`` when they spell the type their own way."""
+    and the JSON show ``described`` when they spell the type their own way. The
+    control saves no value: ``unknown_default`` says its type has no default lvkit
+    reads (``; default ?``), else it holds its type's default and none is written."""
+    default = " ; default ?" if unknown_default else ""
     assert f"  result: {described or text}" in views.describe.splitlines()
-    assert f"    out 'result'@0 : {text} ? ; default ?" in views.terse.splitlines()
+    assert f"    out 'result'@0 : {text} ?{default}" in views.terse.splitlines()
     assert (
         f"    out 'result'#30@0 : {text} ? with (class=String, "
-        "terminal=#5030) ; default ?"
+        f"terminal=#5030){default}"
     ) in views.lvnet.splitlines()
     assert views.json["outputs"][0]["type"] == (described or text)
 
@@ -149,7 +158,11 @@ def _measure(flavor: str) -> str:
 def test_a_measure_data_type_is_shown_by_its_type_word(
     tmp_path: Path, flavor: str, shown: str
 ) -> None:
-    _shown_type(_views(tmp_path, [_measure(flavor)], 0), shown)
+    _shown_type(
+        _views(tmp_path, [_measure(flavor)], 0),
+        shown,
+        unknown_default=flavor != "TimeStamp",
+    )
 
 
 def test_an_array_of_waveforms_and_a_plain_number_keep_their_text(
@@ -163,10 +176,15 @@ def test_an_array_of_waveforms_and_a_plain_number_keep_their_text(
         _views(tmp_path, [_measure("Float64Waveform"), array], 1),
         "Array{Waveform{DBL}}",
         "[Waveform{DBL}]",
+        unknown_default=False,
     )
     other = tmp_path / "other"
     other.mkdir()
-    _shown_type(_views(other, ['<TypeDesc Type="NumFloat64" />'], 0), "DBL")
+    _shown_type(
+        _views(other, ['<TypeDesc Type="NumFloat64" />'], 0),
+        "DBL",
+        unknown_default=False,
+    )
 
 
 def test_every_named_flavor_has_one_type_word_and_it_reads_back() -> None:
@@ -484,6 +502,7 @@ def test_an_array_of_fixed_point_numbers_reads_each_element(tmp_path: Path) -> N
         views,
         "Array{FixedPoint{signed, word-length=32, integer-word-length=16}}",
         "[FixedPoint{signed, word-length=32, integer-word-length=16}]",
+        unknown_default=False,
     )
 
 
@@ -527,7 +546,7 @@ def test_an_array_type_keeps_the_size_of_each_dimension(
     described: str,
 ) -> None:
     views = _views(tmp_path, _array(*dimensions), 1)
-    _shown_type(views, shown, described)
+    _shown_type(views, shown, described, unknown_default=False)
     lv_type = _output_type(views)
     assert lv_type.dimensions == count
     assert lv_type.dimension_sizes == sizes

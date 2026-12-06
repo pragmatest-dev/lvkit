@@ -36,10 +36,11 @@ from lvkit.graph.render_lvnet import (
 )
 from lvkit.load_mode import LoadMode
 from tests.lvnet_names import inline_named_types
+from tests.samples import SAMPLES_ROOT
 
 pytestmark = pytest.mark.usefixtures("pinned_text_encoding")
 
-_JKI_SOURCE_ROOT = Path(".lvkit/cache/samples/JKI-VI-Tester/source")
+_JKI_SOURCE_ROOT = SAMPLES_ROOT.joinpath("JKI-VI-Tester/source")
 _GOLDEN_VI = _JKI_SOURCE_ROOT / "Classes" / "TestLoader" / "loadTestsFromTestCase.vi"
 
 # The FULL, verified `render_lvnet` output for the real `loadTestsFromTestCase.vi`
@@ -410,8 +411,8 @@ _PROPERTY_NODE_VI = (
     / "Graphical Test Runner"
     / "Graphical Test Runner - Main UI - .vi"
 )
-_FEEDBACK_VI = Path(".lvkit/cache/samples/lv-flex-channel-examples/WaveGen/WaveGen.vi")
-_FEEDBACK_SEARCH_ROOT = Path(".lvkit/cache/samples/lv-flex-channel-examples/WaveGen")
+_FEEDBACK_VI = SAMPLES_ROOT.joinpath("lv-flex-channel-examples/WaveGen/WaveGen.vi")
+_FEEDBACK_SEARCH_ROOT = SAMPLES_ROOT.joinpath("lv-flex-channel-examples/WaveGen")
 
 # Kinds whose declaration line is now `<keyword> <handle> : <component>` and
 # must NEVER be followed by a TODO -- §7 designed them fully.
