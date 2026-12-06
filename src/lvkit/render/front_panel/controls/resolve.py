@@ -34,6 +34,7 @@ from .style import ControlStyle, has_dropdown, numeric_style
 from .tab import tab_control
 from .timestamp import timestamp_control
 from .values import with_value
+from .variant import variant_control
 
 
 def _field_label_styles(ctrl: ParsedFPControl) -> dict[str, TextStyle]:
@@ -206,6 +207,12 @@ def _timestamp(ctrl: ParsedFPControl, theme: Theme) -> Glyph | None:
     return timestamp_control(ctrl)
 
 
+def _variant(ctrl: ParsedFPControl, theme: Theme) -> Glyph | None:
+    if ctrl.control_type != "stdLvVariant":
+        return None
+    return variant_control(ctrl)
+
+
 def _tab(ctrl: ParsedFPControl, theme: Theme) -> Glyph | None:
     if ctrl.control_type != "tabControl":
         return None
@@ -223,6 +230,7 @@ _RESOLVERS = (
     _graph,
     _timestamp,
     _tab,
+    _variant,
 )
 
 

@@ -3,6 +3,7 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **Front-panel free labels draw their box and border colors, Variant controls their stored colors, and a Boolean of an unmapped kind stays inside its body.**
 
 ## [0.9.0] - 2026-12-06
 - **lvnet is one syntax at two levels, with a spec (`docs/_internal/design/netlist-language.md`) and a reader for every form it writes** — terse and verbose differ only in the lines, settings and values verbose adds; every value, type and node reads back to the same graph.
