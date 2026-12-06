@@ -514,6 +514,11 @@ def main() -> int:
         ),
     )
     _add_project_root_arg(desc_parser)
+    desc_parser.add_argument(
+        "--dependency-provenance",
+        action="store_true",
+        help="With --format json, report resolved direct dependency paths and SHA-256.",
+    )
     _add_load_mode_arg(desc_parser)
     _add_original_path_arg(desc_parser)
     _add_library_root_args(desc_parser)
@@ -1349,6 +1354,13 @@ def cmd_describe(args: argparse.Namespace) -> int:
     if isinstance(found, int):
         return found
     input_path = found
+    provenance = getattr(args, "dependency_provenance", False)
+    if provenance and (args.format != "json" or input_path.suffix.lower() == ".ctl"):
+        print(
+            "Error: --dependency-provenance requires a VI and --format json",
+            file=sys.stderr,
+        )
+        return 2
     usage = input_usage_error(input_path, DESCRIBE_INPUTS)
     if usage is not None:
         return usage
@@ -1398,7 +1410,12 @@ def cmd_describe(args: argparse.Namespace) -> int:
             )
 
             module = build_netlist_from_graph(graph, vi_name)
-            print(json.dumps(netlist_to_dict(module, verbose=args.verbose), indent=2))
+            payload = netlist_to_dict(module, verbose=args.verbose)
+            if provenance:
+                from .graph.dependency_provenance import dependency_provenance
+
+                payload["dependency_provenance"] = dependency_provenance(graph, vi_name)
+            print(json.dumps(payload, indent=2))
         elif fmt == "lvnet":
             # The lvnet text surface (see docs/_internal/design/netlist-
             # language.md). Terse (default) is the compact form; -v/--verbose

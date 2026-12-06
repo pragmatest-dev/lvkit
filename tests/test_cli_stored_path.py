@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -85,6 +86,20 @@ def test_describe_takes_a_vi_inside_an_llb(
     stored = f"<vilib>/Utility/{archive.name}/member.vi"
     assert _lvkit(monkeypatch, "describe", stored, *flags) == 0
     assert capsys.readouterr().out == expected
+
+
+def test_dependency_provenance_marks_a_walk_skipped_in_none_mode(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    flags = ["--format", "json", "--load-mode", "none", "--no-auto-vilib"]
+    assert _lvkit(monkeypatch, "describe", str(_VI), *flags) == 0
+    before = json.loads(capsys.readouterr().out)
+    assert _lvkit(
+        monkeypatch, "describe", str(_VI), *flags, "--dependency-provenance"
+    ) == 0
+    after = json.loads(capsys.readouterr().out)
+    assert after.pop("dependency_provenance") == {"walked": False, "files": []}
+    assert after == before
 
 
 def test_callers_names_the_flag_the_command_lacks_when_no_folder_is_found(

@@ -11,6 +11,13 @@ mappings, so it works on any VI out of the box.
 lvkit describe <input_path> [options]
 ```
 
+Use `lvkit describe Foo.vi --format json --dependency-provenance` to include
+the recorded and actual paths of direct dependencies, the SHA-256 of each
+resolved file, and the reason a file could not be resolved or read. An LLB
+member is identified by its archive and member path, with the member's digest.
+`walked` says whether the VI's direct dependencies were loaded. It is false
+in `--load-mode none`. This report covers saved links, including missing files.
+
 ## Arguments
 
 | Argument | Description |
