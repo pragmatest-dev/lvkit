@@ -2142,7 +2142,9 @@ def cmd_diff(args: argparse.Namespace) -> int:
 
 def cmd_generate(args: argparse.Namespace) -> int:
     """Handle the generate command - AST-based Python generation."""
+    from .codegen.fstring_quotes import warn_python_311_fstrings
     from .conversion_gap import ConversionGap
+    from .long_paths import extended_length
     from .module_layout import ModuleCollisionError
     from .pipeline import generate_python
 
@@ -2170,6 +2172,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
             run=run,
             panel=args.panel,
         )
+        warn_python_311_fstrings(extended_length(Path(args.output)))
         return finish(run, result["stopped"])
 
     except (ModuleCollisionError, ConversionGap) as e:
