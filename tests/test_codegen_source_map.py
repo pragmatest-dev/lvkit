@@ -12,6 +12,45 @@ import pytest
 from lvkit import cli
 
 _VI = Path(__file__).parent / "corpus" / "issues" / "149" / "SV Sample.vi"
+_DIVIDE = (
+    Path(__file__).parent / "corpus" / "migration" / "source-map" / "real64_divide.vi"
+)
+
+
+def test_native_divide_maps_its_python_statement_to_the_vi_node(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "lvkit",
+            "generate",
+            str(_DIVIDE),
+            "-o",
+            str(tmp_path),
+            "--source-map",
+            "--no-auto-vilib",
+        ],
+    )
+    assert cli.main() == 0
+    module = next(tmp_path.rglob("real64_divide.py"))
+    sidecar = module.with_suffix(".py.map.json")
+    receipt = json.loads(sidecar.read_text(encoding="utf-8"))
+    assert receipt["vi_sha256"] == (
+        "e771ed6df3f9932513f423e1c55d7f1b616334be6f3e683651fcf6e0da38ad89"
+    )
+    (span,) = receipt["spans"]
+    assert span["origin"] == {"node_uid": "43", "parent_uid": None, "frame": None}
+    line = module.read_text(encoding="utf-8").splitlines()[span["line"] - 1]
+    assert "numerator" in line and "denominator" in line
+
+    def unreadable(path: Path) -> str:
+        raise PermissionError(13, "access denied", path)
+
+    monkeypatch.setattr("lvkit.pipeline.sha256_file", unreadable)
+    assert cli.main() == 3
+    assert not list(tmp_path.rglob("*.py.map.json"))
 
 
 def test_source_map_matches_written_python_and_original_vi(

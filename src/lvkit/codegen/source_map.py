@@ -69,7 +69,7 @@ def source_spans(module: ast.Module, source: str) -> list[SourceSpan]:
 
 
 def write_source_map(
-    module: Path, vi_path: str, vi_sha256: str | None, spans: list[SourceSpan]
+    module: Path, vi_path: str, vi_sha256: str, spans: list[SourceSpan]
 ) -> None:
     """Write the sidecar for one ordinary VI module after the module is saved."""
     data = {

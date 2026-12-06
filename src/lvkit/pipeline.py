@@ -123,6 +123,7 @@ from lvkit.run_report import (
     RunReport,
     RunSettings,
     RunStopped,
+    UnreadableVIError,
     problem_for_exception,
 )
 from lvkit.type_names import derive_python_name
@@ -1487,12 +1488,19 @@ def generate_python(
 
                     # Validate syntax
                     ast.parse(code)
-                    _write_module_files(output_path, code, data_files, module_copies)
                     if spans is not None:
                         source = graph.get_vi_source_path(vi_name)
-                        digest = (
-                            sha256_file(source) if source and source.is_file() else None
-                        )
+                        if source is None:
+                            raise UnreadableVIError("source map needs the VI's bytes")
+                        try:
+                            digest = sha256_file(source)
+                        except OSError as exc:
+                            raise UnreadableVIError(
+                                f"could not hash VI for source map ({exc.strerror})",
+                                path=source,
+                            ) from exc
+                    _write_module_files(output_path, code, data_files, module_copies)
+                    if spans is not None:
                         write_source_map(
                             output_path, graph.key_label(vi_name), digest, spans
                         )
