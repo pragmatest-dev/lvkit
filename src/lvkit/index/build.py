@@ -21,7 +21,6 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
 
 import networkx as nx
 
@@ -70,6 +69,7 @@ from .model import (
     NodeKind,
     TerminalFact,
     TypedefVersionFact,
+    VariableAccess,
     VIFacts,
     WiredTo,
 )
@@ -879,13 +879,13 @@ def project_vi_facts(
     )
 
 
-def _variable_access(node: AnyGraphNode) -> Literal["read", "write"] | None:
+def _variable_access(node: AnyGraphNode) -> VariableAccess | None:
     if isinstance(node, LocalVariableNode):
         if node.node_type == NODE_CLASS_CTL_REF_CONST:
             return None
-        return "write" if node.is_write else "read"
+        return VariableAccess.WRITE if node.is_write else VariableAccess.READ
     if isinstance(node, (GlobalVariableNode, SharedVariableNode)):
-        return "write" if node.is_write else "read"
+        return VariableAccess.WRITE if node.is_write else VariableAccess.READ
     return None
 
 

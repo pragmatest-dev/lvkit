@@ -9,6 +9,9 @@ import pytest
 
 from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.models import EventStructureNode
+from lvkit.index.build import project_vi_facts
+from lvkit.index.sql import run_query
+from lvkit.index.store import save
 from lvkit.load_mode import LoadMode
 from lvkit.models import FPTerminal
 from tests.error_diagrams import Project, project  # noqa: F401
@@ -27,9 +30,7 @@ def _frames(project: Project):  # noqa: F811
     project.add(event_loop_vi())
     views = project.views("Events.vi")
     node = next(
-        n
-        for n in views.graph.iter_nodes(views.vi)
-        if isinstance(n, EventStructureNode)
+        n for n in views.graph.iter_nodes(views.vi) if isinstance(n, EventStructureNode)
     )
     return views, node
 
@@ -47,6 +48,31 @@ def test_every_frame_lists_its_events_with_type_code_and_source_control(
     assert [t.name for t in sources] == ["Gain", "Offset"]
     assert [e.type_code for e in close.events] == [PANEL_CLOSE]
     assert close.events[0].source_terminal_id is None
+
+
+def test_index_keeps_each_source_in_one_event_frame(
+    project: Project, tmp_path  # noqa: F811
+) -> None:
+    views, node = _frames(project)
+    graph, key = views.graph, views.vi
+    source = graph.get_vi_source_path(key)
+    assert source is not None
+    save(tmp_path, [project_vi_facts(graph, key, source, tmp_path)])
+    rows = run_query(
+        tmp_path,
+        "SELECT structure_uid, frame, type_code, source_terminal_id, "
+        "source_ddo_uid FROM event_source ORDER BY ord",
+    ).rows
+    assert [(r[0], r[1], r[2]) for r in rows] == [
+        (node.id, 0, TIMEOUT),
+        (node.id, 1, VALUE_CHANGE),
+        (node.id, 1, VALUE_CHANGE),
+        (node.id, 2, PANEL_CLOSE),
+    ]
+    assert [graph.get_terminal(r[3]).name for r in rows[1:3]] == ["Gain", "Offset"]
+    assert [r[4] for r in rows[1:3]] == [
+        e.source_ddo_uid for e in node.frames[1].events
+    ]
 
 
 def test_the_views_show_the_same_frame_labels(project: Project) -> None:  # noqa: F811

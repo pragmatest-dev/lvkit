@@ -411,6 +411,75 @@ def test_nodes_round_trip(tmp_path: Path):
     assert load_index(tmp_path) == facts
 
 
+def test_native_control_reference_is_not_a_variable_read(tmp_path: Path) -> None:
+    from lvkit.graph import InMemoryVIGraph, LoadMode
+    from lvkit.index.build import project_vi_facts
+
+    vi = (
+        Path(__file__).parent
+        / "corpus"
+        / "migration"
+        / "variable-access"
+        / "property_write_read_harness.vi"
+    )
+    graph = InMemoryVIGraph()
+    key = graph.load_vi(vi, LoadMode.NONE)
+    assert key is not None
+    save_index(tmp_path, [project_vi_facts(graph, key, vi, vi.parent)])
+    result = sql.run_query(
+        tmp_path,
+        "SELECT name, variable_access, variable_id FROM node "
+        "WHERE kind='local_variable' AND uid LIKE '%::98'",
+    )
+    assert result.rows == [["target", None, None]]
+
+
+def test_global_variable_identity_is_scoped_by_its_file(tmp_path: Path) -> None:
+    from lvkit.graph import InMemoryVIGraph, LoadMode
+    from lvkit.graph.models import GlobalVariableNode, GlobalVIRef
+    from lvkit.index.build import project_vi_facts
+    from tests.helpers import register_nodes
+
+    vi = (
+        Path(__file__).parent
+        / "corpus"
+        / "migration"
+        / "variable-access"
+        / "property_write_read_harness.vi"
+    )
+    graph = InMemoryVIGraph()
+    key = graph.load_vi(vi, LoadMode.NONE)
+    assert key is not None
+    nodes = []
+    for folder, write in (("a", False), ("b", True)):
+        file = str(tmp_path / folder / "Data.vi")
+        graph._dep_graph.add_node(file)  # noqa: SLF001 — synthetic dependency
+        nodes.append(
+            GlobalVariableNode(
+                id=f"{key}::{folder}",
+                vi_path=key,
+                name="Count",
+                global_vi=GlobalVIRef(
+                    qualified_name="Data.vi", path_tokens=("Data.vi",), key=file
+                ),
+                control_name="Count",
+                param_idx=1,
+                is_write=write,
+            )
+        )
+    register_nodes(graph, nodes, vi_name=key)
+    save_index(tmp_path, [project_vi_facts(graph, key, vi, vi.parent)])
+    result = sql.run_query(
+        tmp_path,
+        "SELECT variable_access, variable_id, callee_key FROM node "
+        "WHERE kind='global_variable' ORDER BY variable_access",
+    )
+    assert result.rows == [
+        ["read", "1", str(tmp_path / "a" / "Data.vi")],
+        ["write", "1", str(tmp_path / "b" / "Data.vi")],
+    ]
+
+
 def test_constant_type_descriptor_round_trips(tmp_path: Path):
     """A constant carries the exact ``type_descriptor`` + ``type_kind``,
     same discipline as terminals (#8)."""

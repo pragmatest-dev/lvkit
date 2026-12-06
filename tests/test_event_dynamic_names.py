@@ -16,6 +16,9 @@ from lvkit.graph.event_registration import (
     with_dynamic_names,
 )
 from lvkit.graph.models import EventStructureNode
+from lvkit.index.build import project_vi_facts
+from lvkit.index.sql import run_query
+from lvkit.index.store import save
 from tests.corpus_graphs import load_corpus_vi
 from tests.error_diagrams import Project, project  # noqa: F401
 from tests.event_diagrams import (
@@ -116,6 +119,16 @@ def test_a_frame_with_a_user_event_and_another_event_names_both(
         ("Start", "<Start>: User Event"),
         (None, "Panel Close?"),
     ]
+
+    graph, key = views.graph, views.vi
+    source = graph.get_vi_source_path(key)
+    assert source is not None
+    save(source.parent, [project_vi_facts(graph, key, source, source.parent)])
+    assert run_query(
+        source.parent,
+        "SELECT frame, dynamic_index, dynamic_name FROM event_source "
+        "WHERE frame=1 ORDER BY ord",
+    ).rows == [[1, 1, "Start"], [1, None, None]]
 
 
 def test_frame_order_need_not_match_row_order(project: Project) -> None:  # noqa: F811

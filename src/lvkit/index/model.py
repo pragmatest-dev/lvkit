@@ -48,7 +48,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
-from typing import Literal
 
 from ..models import LVTypeKind
 
@@ -261,6 +260,11 @@ class ConstantFact:
     type_id: str | None = None  # structural id of the constant's type, or None
 
 
+class VariableAccess(StrEnum):
+    READ = "read"
+    WRITE = "write"
+
+
 @dataclass
 class EventSourceFact:
     """One event in a frame, in the order stored in the VI."""
@@ -316,7 +320,7 @@ class NodeFact:
     library_unreadable: str | None = None
     parent_uid: str | None = None  # containing structure uid, or None
     frame: str | None = None  # containing frame selector value, or None
-    variable_access: Literal["read", "write"] | None = None
+    variable_access: VariableAccess | None = None
     variable_id: str | None = None
     event_sources: list[EventSourceFact] = field(default_factory=list)
 
