@@ -4,8 +4,6 @@ case, read back to the same graph in both modes."""
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 from lvkit.graph.lvnet_parse import parse_lvnet
@@ -13,6 +11,7 @@ from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from tests.corpus_graphs import load_corpus_vi
 from tests.error_diagrams import I32, Project, Vi, project  # noqa: F401
+from tests.samples import SAMPLES_ROOT
 
 
 def _vi(*, label: str | None, label_hidden: bool, wires: int) -> Vi:
@@ -80,8 +79,8 @@ def test_a_constant_without_a_label_and_one_wire_is_written_where_it_is_read(
     _round_trips(views.lvnet, True)
 
 
-MERGE_DIFF_IMAGES = Path(
-    ".lvkit/cache/samples/measurement-plugin-labview/Source/Tools/subVIs"
+MERGE_DIFF_IMAGES = SAMPLES_ROOT / (
+    "measurement-plugin-labview/Source/Tools/subVIs"
     "/Merge Diff Images.vi"
 )
 

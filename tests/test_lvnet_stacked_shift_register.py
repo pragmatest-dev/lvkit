@@ -18,6 +18,7 @@ from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from lvkit.graph.netlist_models import NetlistScope, ScopeTerminal
+from tests.samples import SAMPLES_ROOT, sample
 from tests.structure_diagrams import (
     I32,
     Views,
@@ -116,7 +117,7 @@ def test_a_stacked_register_reads_back_to_the_same_graph(tmp_path: Path) -> None
     assert len(register.back) == 1
 
 
-_CORPUS = Path(".lvkit/cache/samples/LabVIEW-OOP-Classes")
+_CORPUS = SAMPLES_ROOT / "LabVIEW-OOP-Classes"
 _FILTER_MPA = (
     _CORPUS / "DAQ/Analog Input/AI_class/utils/Filter - Moving Point Average.vi"
 )
@@ -138,8 +139,7 @@ def test_a_corpus_stacked_register_reads_back_to_the_same_graph(
     vi: Path, register: str, back_wires: int
 ) -> None:
     """A register of depth n is one line and n-1 ``init-back`` wires per register."""
-    if not vi.exists():
-        pytest.skip(f"sample corpus VI not present: {vi}")
+    vi = sample(vi)
     graph, key = load_vi_by_path(vi, LoadMode.MINIMAL, layout=False)
     module = build_netlist_from_graph(graph, key)
     text = render_lvnet(module, display_name=vi.name, verbose=True)

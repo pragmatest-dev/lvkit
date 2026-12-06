@@ -5,7 +5,6 @@ so only its two ends are compared)."""
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
 import pytest
 
@@ -15,11 +14,12 @@ from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from lvkit.load_mode import LoadMode
 from tests.lvnet_lossless import assert_lossless
+from tests.samples import SAMPLES_ROOT, sample
 
 pytestmark = pytest.mark.usefixtures("pinned_text_encoding")
 
-_VI = Path(
-    ".lvkit/cache/samples/OpenG/extracted/File Group 0/user.lib/_OpenG.lib/array/"
+_VI = SAMPLES_ROOT / (
+    "OpenG/extracted/File Group 0/user.lib/_OpenG.lib/array/"
     "array.llb/Empty 1D Array (Boolean)__ogtk.vi"
 )
 _NAME = "Empty 1D Array (Boolean)__ogtk.vi"
@@ -69,9 +69,7 @@ _TERSE_DIAGRAM = [
 
 @pytest.fixture(scope="module")
 def module():  # type: ignore[no-untyped-def]
-    if not _VI.exists():
-        pytest.skip("OpenG sample corpus not present")
-    graph, vi_name = load_vi_by_path(_VI, LoadMode.MINIMAL, layout=False)
+    graph, vi_name = load_vi_by_path(sample(_VI), LoadMode.MINIMAL, layout=False)
     return build_netlist_from_graph(graph, vi_name)
 
 

@@ -4,8 +4,6 @@ same model in both modes, shown in describe, lvnet, JSON and generated Python.""
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 from lvkit.graph.lvnet_parse import parse_lvnet
@@ -17,6 +15,7 @@ from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from lvkit.models import LVType, LVTypeKind
 from tests.corpus_graphs import load_corpus_vi
 from tests.error_diagrams import Project, Vi, json_body, project  # noqa: F401
+from tests.samples import SAMPLES_ROOT
 
 # 0.001 as a big-endian double: one millimetre in metres.
 MILLIMETRE = "3F50624DD2F1A9FC"
@@ -259,12 +258,12 @@ def test_the_generated_python_holds_the_value_in_si(
     assert "mm" not in package.source
 
 
-REAL_CONSTANT = Path(
-    ".lvkit/cache/samples/JKI-EasyXML/Source/Tests/EasyXMLTest/testSupportedTypes"
+REAL_CONSTANT = SAMPLES_ROOT / (
+    "JKI-EasyXML/Source/Tests/EasyXMLTest/testSupportedTypes"
     "/testNumericEXTPQ.vi"
 )
-REAL_CONVERT = Path(
-    ".lvkit/cache/samples/JKI-EasyXML/Source/Tests/EasyXML_XML_Subset_Evaluations"
+REAL_CONVERT = SAMPLES_ROOT / (
+    "JKI-EasyXML/Source/Tests/EasyXML_XML_Subset_Evaluations"
     "/testSupportedTypes/testTimestampParsing"
     "/evaluateTimestampParsingExplicitTimeZone.vi"
 )

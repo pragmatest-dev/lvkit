@@ -15,6 +15,7 @@ from lvkit.parser.models import ParsedBlockDiagram, ParsedFPControl
 from lvkit.parser.vi import _parse_front_panel
 from lvkit.pipeline import generate_python
 from tests.corpus_graphs import OPENG_USERLIB
+from tests.samples import sample
 
 _ROW_DISPLAY = (
     '<SL__arrayElement class="indArr" uid="226"><objFlags>0</objFlags>'
@@ -111,12 +112,10 @@ def test_an_array_control_is_unchanged(tmp_path: Path) -> None:
 def test_a_map_typedef_instance_has_its_class_and_row_facts_in_the_panel_record(
     tmp_path: Path,
 ) -> None:
-    vi = Path(
-        ".lvkit/cache/samples/measurement-plugin-labview/Source/Runtime/Clients"
+    vi = sample(
+        "measurement-plugin-labview/Source/Runtime/Clients"
         "/Session Management V1/Session Reservation/Resolve Pin Groups to Pins.vi"
     )
-    if not vi.exists():
-        pytest.skip(f"corpus VI missing: {vi}")
     result = generate_python(
         vi, tmp_path / "out", userlib_root=OPENG_USERLIB, panel=True
     )
