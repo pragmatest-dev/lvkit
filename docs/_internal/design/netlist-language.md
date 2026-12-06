@@ -10,7 +10,7 @@ lvnet is the text form of a VI's graph: a generated, lossless, line-oriented des
 
 **Three goals decide every syntax choice** (maintainer, 2026-12-01):
 - **Lossless**: verbose always reads back to the same graph; nothing the VI stores is dropped, and no form means two things. A token's kind is decided by its form, never by looking a word up.
-- **Clear**: one read of one VI's text makes its logic understandable to a person and to an AI. Clarity is understanding, not verbosity (maintainer, 2026-12-05): something used more than once is defined once and named (`uses:`, `types:`), and a use refers to it by name. The test is "what does this read as" (maintainer, 2026-12-05): read aloud with the fixed meaning of each symbol (§2.3: `Word{…}` "a Word of …, with …", ` : ` "has type", `=` "is"), every form says something true and says one thing. A class followed by ` : I32` would read "the class has type I32", which is untrue; so a strict reference names its type: `VIServerRefnum{MCListbox, value : I32}`.
+- **Clear**: one read of one VI's text makes its logic understandable to a person and to an AI. Clarity is understanding, not verbosity (maintainer, 2026-12-05): something used more than once is defined once and named (`uses:`, `types:`), and a use refers to it by name. The test is "what does this read as" (maintainer, 2026-12-05): read aloud with the fixed meaning of each symbol (§2.3: `Word{…}` "a Word of …, with …", ` : ` "has type", `=` "takes the value of"), every form says something true and says one thing. A class followed by ` : I32` would read "the class has type I32", which is untrue; so a strict reference names its type: `VIServerRefnum{MCListbox, value : I32}`.
 - **Consistent**: reuse an existing form and rule before adding one; the same concept is spelled the same way in every type and every structure, inside a cluster as on a terminal.
 - **Terse and verbose are one syntax at two levels of information.** Verbose adds lines, settings and values; it never spells the same thing differently (§11).
 
@@ -140,7 +140,22 @@ Every section after this one applies these rules; a form that breaks one is a de
 - Quoted `'…'`: a name the VI stores or an NI name outside lvnet's closed lists. `like-this`: a word of lvnet's grammar (line kinds, setting names, their closed choices). `LikeThis`: a type word or value word. `"…"`: text.
 - A word means one thing everywhere; one concept has one word (NI's "Type Def." is `type-def` in every grammar role).
 - **One operator per role**: ` : ` binds a type ("has type"; for a call, the VI it runs: `'x' : I16`, `Map{key : String, value : I32}`, `subvi 'X.vi'#189 : 'Lib:X.vi'`); the object a node is attached to is the setting `object=` (§7); `=` binds a value (spaced at line level, unspaced inside brackets); `::` reaches into an owner; `.` joins a name path; `..` makes a range; `@k` is a position; `#u` is a uid.
-- **Inside braces, the reading rule**: `Word{…}` reads "a Word of <its unnamed first part>, with <its named parts>"; ` : ` reads "has type"; `=` reads "is". `VIServerRefnum{MCListbox, value : I32}` is a VI Server reference of class `MCListbox`, with `value` of type `I32`; `UserDefinedTagRefnum{'Task', type-name='NIDAQ'}` is a user-defined tag reference of class `'Task'`, with `type-name` being `'NIDAQ'`.
+- **What each form reads as** (the "what does this read as" test, §1): every form, read aloud with these meanings, says one true thing.
+
+  | Form | Reads as |
+  |---|---|
+  | `Word{…}` | "a Word of <its unnamed first part>, with <its named parts>" |
+  | ` : ` | "has type" (for a call, "runs") |
+  | `=` | "takes the value of", at line level and inside brackets |
+  | `::` | "'s": `case-structure#470::in0` is "case-structure 470's in0" |
+  | `.` | a path inside one name: `'Cluster'.'field'` |
+  | `@k` | "at position k of its owner" |
+  | `#u` | "uid u"; one numbering per VI, shared by the front panel and the block diagram |
+  | `'Name'` alone in a type position | the type or VI defined under that name in this text: a `types:` entry, or a `uses:` VI as a call's type |
+  | `; default v` | "when nothing is wired, v" (for a control off the connector pane: its starting value) |
+  | `^` | "to the power", inside a unit's text: `unit="m s^-1"` |
+
+  `VIServerRefnum{MCListbox, value : I32}` is a VI Server reference of class `MCListbox`, with `value` of type `I32`; `UserDefinedTagRefnum{'Task', type-name='NIDAQ'}` is a user-defined tag reference of class `'Task'`, with `type-name` being `'NIDAQ'`.
 - **A uid always carries its kind**: `<kind>#u` as a handle, `<kind>=#u` as a setting, whose name is the kind (`constant=#16859`, `pair=#496`, `terminal=#15619`).
 - **An object's own properties are settings; only its identity is a quoted name**: a label, text or path that is not how the object is referenced is `label="…"`, `text="…"`, `path="…"` (`pane#12 with (label="Pane")`, `free-label#42 with (text="…")`).
 - **A repeated name keeps the name**: `'Exit'@1`, on a terminal and in a value alike.
