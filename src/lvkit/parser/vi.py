@@ -2124,6 +2124,10 @@ def _enum_labels_of(ddo: ET.Element) -> list[str]:
     return []
 
 
+def _is_cluster_ddo(ddo: ET.Element | None) -> bool:
+    return ddo is not None and ddo.get("class") == "stdClust"
+
+
 def _shift_frame(
     frame: tuple[float, float] | None, by: tuple[float, float]
 ) -> tuple[float, float] | None:
@@ -2429,6 +2433,17 @@ def _parse_ddo(
             default_space,
         )
         cluster_geom = _cluster_field_geoms(ddo, frame)
+    elif control_type == "stdRefNum" and _is_cluster_ddo(ddo.find("ddo")):
+        # A data-typed refnum (a User Event, a Queue, ...) holds its registered
+        # data's cluster as a direct ``ddo`` child: its fields are read the way a
+        # cluster's own are, placed inside the cluster's own pane (the geometry a
+        # refnum's payload has on the block diagram).
+        payload = ddo.find("ddo")
+        assert payload is not None
+        children = _parse_cluster_fields(
+            payload, unresolved_uids, None, type_map, None, fonts, default_space
+        )
+        cluster_geom = _cluster_field_geoms(payload)
     elif row_display is not None:
         element = row_display.find("ddo")
         # field_defaults for an array is a list of PER-ELEMENT structured

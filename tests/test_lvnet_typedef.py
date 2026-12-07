@@ -154,6 +154,7 @@ def test_the_cluster_a_new_array_element_holds_is_written_when_it_differs() -> N
         underlying_type="Array",
         element_type=element,
         dimensions=1,
+        dimension_sizes=(None,),
         element_default=template,
     )
     root = LVType(
@@ -179,6 +180,7 @@ def test_an_array_of_clusters_with_the_default_template_writes_none() -> None:
         underlying_type="Array",
         element_type=element,
         dimensions=1,
+        dimension_sizes=(None,),
     )
     root = LVType(
         LVTypeKind.CLUSTER,
@@ -346,6 +348,7 @@ def test_the_named_types_a_control_reaches_are_listed_in_both_modes() -> None:
         underlying_type="Array",
         element_type=named,
         dimensions=1,
+        dimension_sizes=(None,),
     )
     info = _info(root_type=root, saved_default=None)
     for verbose in (False, True):

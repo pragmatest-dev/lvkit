@@ -538,7 +538,10 @@ class TypeTable:
             rest = item[end:]
             number = int(rest[1:]) if rest.startswith("=") else position
             values[name] = EnumValue(value=number, disabled=name in disabled)
-        return LVType(kind=kind, underlying_type=underlying, values=values or None)
+        known = parts[1:] != [UNKNOWN]
+        return LVType(
+            kind=kind, underlying_type=underlying, values=values if known else None
+        )
 
     def _read_generic_refnum(self, parts: list[str]) -> LVType:
         ref_type = GENERIC_BINARY

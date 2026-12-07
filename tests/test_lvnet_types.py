@@ -284,6 +284,17 @@ def test_a_ring_with_sparse_numbers_and_an_enum_with_them_write_each_number() ->
     assert TypeTable().read(type_text(ring)) == ring
 
 
+def test_an_enum_with_no_items_is_written_without_items_not_as_unknown() -> None:
+    """A stored enum with no items (``{}``) is the item list, empty; ``?`` is
+    only for items lvkit does not know (``None``)."""
+    empty = LVType(LVTypeKind.ENUM, underlying_type="UnitUInt16", values={})
+    unknown = LVType(LVTypeKind.ENUM, underlying_type="UnitUInt16")
+    assert type_text(empty) == "Enum{U16}"
+    assert type_text(unknown) == "Enum{U16, ?}"
+    assert TypeTable().read(type_text(empty)) == empty
+    assert TypeTable().read(type_text(unknown)) == unknown
+
+
 def test_a_name_with_brackets_quotes_and_commas_survives() -> None:
     odd = "it's {a}, 'b' : \"c\" = [d]"
     lv_type = _cluster(ClusterField(odd, _prim("NumInt32")))
