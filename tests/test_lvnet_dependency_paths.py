@@ -16,7 +16,10 @@ from lvkit.graph.lvnet_type_read import TypeTable
 from lvkit.graph.lvnet_uses_block import render_lvnet_uses
 from lvkit.graph.netlist_build import _build_dependency_manifest
 from lvkit.graph.netlist_models import NetlistDependency
+from lvkit.load_mode import LoadMode
 from lvkit.stored_path import from_stored, to_stored
+
+from .samples import SAMPLES_ROOT
 
 _FORMS = [
     # (tokens, path type, stored text)
@@ -172,3 +175,29 @@ def test_a_file_name_holding_parentheses_keeps_its_path(tmp_path: Path) -> None:
             "  block-diagram:\n"
         )
         assert [_reconstruct_dependency(d, TypeTable()) for d in parsed.uses] == deps
+
+
+@pytest.mark.needs_samples
+def test_an_llb_member_at_its_stored_path_is_not_found_elsewhere() -> None:
+    """PicoScope5000ExampleBlock.vi calls four members of the PicoScope5000.llb
+    beside it, each where its record points. lvkit reads a member from the copy it
+    extracts into its cache, but the member is named by its archive, so no entry
+    has a ``found`` path (and none names the cache)."""
+    example = SAMPLES_ROOT / (
+        "picosdk-ni-labview-examples/ps5000/64-bit-examples"
+        "/PicoScope5000ExampleBlock.vi"
+    )
+    graph = InMemoryVIGraph()
+    key = graph.load_vi(example, LoadMode.MINIMAL)
+    assert key is not None
+    entries = [
+        (dep.path, dep.missing, dep.found)
+        for dep in _build_dependency_manifest(graph, key)
+        if dep.path is not None and ".llb/" in dep.path
+    ]
+    assert entries == [
+        ("./PicoScope5000.llb/PicoScope5000Close.vi", False, None),
+        ("./PicoScope5000.llb/PicoScope5000GetBlock.vi", False, None),
+        ("./PicoScope5000.llb/PicoScope5000Open.vi", False, None),
+        ("./PicoScope5000.llb/PicoScope5000Settings.vi", False, None),
+    ]

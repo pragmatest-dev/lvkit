@@ -3,6 +3,7 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **Fix: a subVI inside an `.llb` at the path its caller records has no `found=`** — verbose lvnet and JSON wrote a `found` path into lvkit's extraction cache for every `.llb` member; a member is now named by its archive, so one found where the record points has none, and one found elsewhere shows its archive path.
 
 ## [0.9.0] - 2026-12-07
 - **lvnet writes what it left out:** a Bundle / Unbundle By Name, event data and border node says which terminals it acts on and which are its rows (`object=[@0], rows=[@1..@4]`, verbose); verbose text writes the unwired `Void` terminals of Invoke and Call Library nodes, and a subVI's `uses:` entry states the connector-pane `pattern=4815` its calls record, so a call's unused slots round-trip; a .NET node's terminal that is not a .NET reference names its .NET type (`dotnet-type='…'`), and the .NET reference type word is `DotNetRefnum`. The round trip has no exempt field left. A right shift register is no longer also written as a loop input tunnel.
