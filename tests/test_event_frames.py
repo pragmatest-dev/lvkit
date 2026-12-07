@@ -30,7 +30,9 @@ def _frames(project: Project):  # noqa: F811
     project.add(event_loop_vi())
     views = project.views("Events.vi")
     node = next(
-        n for n in views.graph.iter_nodes(views.vi) if isinstance(n, EventStructureNode)
+        n
+        for n in views.graph.iter_nodes(views.vi)
+        if isinstance(n, EventStructureNode)
     )
     return views, node
 
@@ -51,7 +53,8 @@ def test_every_frame_lists_its_events_with_type_code_and_source_control(
 
 
 def test_index_keeps_each_source_in_one_event_frame(
-    project: Project, tmp_path  # noqa: F811
+    project: Project,  # noqa: F811
+    tmp_path,
 ) -> None:
     views, node = _frames(project)
     graph, key = views.graph, views.vi
@@ -60,18 +63,35 @@ def test_index_keeps_each_source_in_one_event_frame(
     save(tmp_path, [project_vi_facts(graph, key, source, tmp_path)])
     rows = run_query(
         tmp_path,
-        "SELECT structure_uid, frame, type_code, source_terminal_id, "
-        "source_ddo_uid FROM event_source ORDER BY ord",
+        "SELECT structure_uid, frame, event, type_code, event_type, "
+        "source_terminal_id, source_object_uid FROM event_source ORDER BY ord",
     ).rows
-    assert [(r[0], r[1], r[2]) for r in rows] == [
-        (node.id, 0, TIMEOUT),
-        (node.id, 1, VALUE_CHANGE),
-        (node.id, 1, VALUE_CHANGE),
-        (node.id, 2, PANEL_CLOSE),
+    assert [(r[0], r[1], r[2], r[3], r[4]) for r in rows] == [
+        (node.id, "0", "Timeout", TIMEOUT, "Timeout"),
+        (node.id, "1", '"Gain": Value Change', VALUE_CHANGE, "Value Change"),
+        (node.id, "1", '"Offset": Value Change', VALUE_CHANGE, "Value Change"),
+        (node.id, "2", "Panel Close?", PANEL_CLOSE, "Panel Close?"),
     ]
-    assert [graph.get_terminal(r[3]).name for r in rows[1:3]] == ["Gain", "Offset"]
-    assert [r[4] for r in rows[1:3]] == [
+    assert [graph.get_terminal(r[5]).name for r in rows[1:3]] == ["Gain", "Offset"]
+    assert [r[6] for r in rows[1:3]] == [
         e.source_ddo_uid for e in node.frames[1].events
+    ]
+    assert [r[6] for r in rows[1:3]] == ["1001", "1031"]
+
+    prefix = node.id.rsplit("::", 1)[0]
+    inside = run_query(
+        tmp_path,
+        "SELECT e.event, n.uid FROM event_source AS e JOIN node AS n "
+        "ON n.vi_path = e.vi_path AND n.parent_uid = e.structure_uid "
+        "AND n.frame = e.frame WHERE n.kind = 'primitive' "
+        "ORDER BY e.ord, n.uid",
+    ).rows
+    assert inside == [
+        ["Timeout", f"{prefix}::140"],
+        ['"Gain": Value Change', f"{prefix}::143"],
+        ['"Offset": Value Change', f"{prefix}::143"],
+        ["Panel Close?", f"{prefix}::150"],
+        ["Panel Close?", f"{prefix}::153"],
     ]
 
 

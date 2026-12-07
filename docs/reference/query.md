@@ -62,7 +62,7 @@ columns of each):
 | `terminal` | connector-pane terminal | `vi_path`, `name`, `direction`, `is_indicator`, `type_descriptor`, `type_kind`, `field_names`, `type_id` |
 | `constant` | block-diagram constant | `vi_path`, `value`, `label`, `type_descriptor`, `type_kind`, `wired_to`, `type_id` |
 | `node` | block-diagram node | `vi_path`, `kind`, `name`, `prim_id`, `qualified_name`, `callee_path`, `parent_uid`, `frame`, `variable_access`, `variable_id` |
-| `event_source` | event handled by an Event Structure frame | `vi_path`, `structure_uid`, `ord`, `frame`, `type_code`, `source_terminal_id`, `source_ddo_uid`, `dynamic_index`, `dynamic_name` |
+| `event_source` | event handled by an Event Structure frame | `vi_path`, `structure_uid`, `ord`, `frame`, `event`, `type_code`, `event_type`, `source_terminal_id`, `source_object_uid`, `dynamic_index`, `dynamic_name` |
 | `type_use` | class / typedef name a VI references | `vi_path`, `type_key` |
 | `type` | distinct type, by structure | `type_id`, `kind`, `descriptor`, `name`, `dimensions`, `element_type_id` |
 | `type_field` | cluster field | `type_id`, `seq`, `name`, `field_type_id` |
@@ -86,11 +86,22 @@ ORDER BY vi_path, ord;
 ```
 
 For locals, use `vi_path` and the control's `variable_id` together. For globals,
-use `callee_key` and `variable_id` (the saved control index). For shared
-variables, use the saved persistent id. An undecoded identity is NULL.
+use `callee_key` and `variable_id`: the control's position in the global VI's
+controls as this caller saved it, so it changes if the global's controls are
+reordered and the caller is re-saved. For shared variables, use the saved
+persistent id. An undecoded identity is NULL. `variable_access` is NULL for a
+control reference, which is a local-variable-class node that is not a variable
+access.
 The query reports sites and containment. It cannot order accesses across
-parallel loops. `event_source` lists each event specification separately,
-including multiple events in one frame. Join to `node` on
+parallel loops.
+
+`event_source` lists each event specification separately, including multiple
+events in one frame. `ord` is the event's position in the structure, in the
+order the file stores them. `event` is the event's name as the frame label shows
+it (`"Pane": Mouse Up`, `Timeout`); `event_type` is the name of the type code,
+NULL when lvkit has no name for the code. `frame` is the same value as
+`node.frame`, so a node inside the frame joins on
+`(vi_path, structure_uid = parent_uid, frame)`. Join to `node` on
 `(vi_path, structure_uid)` and `(vi_path, uid)`.
 
 ### Types and controls

@@ -47,10 +47,11 @@ from ..graph.models import (
 from ..graph.models import FormulaNode as GraphFormulaNode
 from ..graph.models import PrimitiveNode as GraphPrimitiveNode
 from ..graph.node_kinds import NodeType
-from ..graph.operations import shown_frame_value, structure_frames
+from ..graph.operations import frame_key, shown_frame_value, structure_frames
 from ..models import FPTerminal
 from ..parser.constants import NODE_CLASS_CTL_REF_CONST
 from ..parser.node_types import get_display_name
+from ..parser.nodes.event import CONFIRMED_EVENT_TYPES
 from ..run_report import (
     CacheWriteError,
     ProblemStage,
@@ -892,14 +893,18 @@ def _variable_access(node: AnyGraphNode) -> VariableAccess | None:
 def _event_sources(node: EventStructureNode) -> list[EventSourceFact]:
     return [
         EventSourceFact(
-            frame=frame.index,
+            frame=str(shown_frame_value(node.frames, frame_key(frame, position))),
+            event=event.label,
             type_code=event.type_code,
+            event_type=CONFIRMED_EVENT_TYPES.get(event.type_code)
+            if event.type_code is not None
+            else None,
             source_terminal_id=event.source_terminal_id,
-            source_ddo_uid=event.source_ddo_uid,
+            source_object_uid=event.source_ddo_uid,
             dynamic_index=event.dyn_index,
             dynamic_name=event.dynamic_name,
         )
-        for frame in node.frames
+        for position, frame in enumerate(node.frames)
         for event in frame.events
     ]
 

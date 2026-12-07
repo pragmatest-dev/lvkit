@@ -124,11 +124,15 @@ def test_a_frame_with_a_user_event_and_another_event_names_both(
     source = graph.get_vi_source_path(key)
     assert source is not None
     save(source.parent, [project_vi_facts(graph, key, source, source.parent)])
-    assert run_query(
+    rows = run_query(
         source.parent,
-        "SELECT frame, dynamic_index, dynamic_name FROM event_source "
-        "WHERE frame=1 ORDER BY ord",
-    ).rows == [[1, 1, "Start"], [1, None, None]]
+        "SELECT frame, event, type_code, event_type, dynamic_index, dynamic_name "
+        "FROM event_source WHERE frame = '1' ORDER BY ord",
+    ).rows
+    assert rows == [
+        ["1", "<Start>: User Event", 1000, None, 1, "Start"],
+        ["1", "Panel Close?", -2147483645, "Panel Close?", None, None],
+    ]
 
 
 def test_frame_order_need_not_match_row_order(project: Project) -> None:  # noqa: F811

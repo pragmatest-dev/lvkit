@@ -350,7 +350,9 @@ VIEWS: dict[str, _View] = {
             "variable_access": "read or write for a local, global, or shared "
             "variable access; NULL for other nodes and control reference constants",
             "variable_id": "local: control terminal uid scoped by vi_path; global: "
-            "saved control index scoped by callee_key; shared: persistent id from "
+            "the control's position in the global VI's controls as this caller "
+            "saved it (it changes if the global's controls are reordered and the "
+            "caller is re-saved), scoped by callee_key; shared: persistent id from "
             "the link record. NULL when the access or its identity is unavailable.",
         },
     ),
@@ -358,9 +360,11 @@ VIEWS: dict[str, _View] = {
         body=(
             "FROM (SELECT n.vi_path, n.uid AS structure_uid, e.key AS ord, "
             "json_extract(e.value, '$.frame') AS frame, "
+            "json_extract(e.value, '$.event') AS event, "
             "json_extract(e.value, '$.type_code') AS type_code, "
+            "json_extract(e.value, '$.event_type') AS event_type, "
             "json_extract(e.value, '$.source_terminal_id') AS source_terminal_id, "
-            "json_extract(e.value, '$.source_ddo_uid') AS source_ddo_uid, "
+            "json_extract(e.value, '$.source_object_uid') AS source_object_uid, "
             "json_extract(e.value, '$.dynamic_index') AS dynamic_index, "
             "json_extract(e.value, '$.dynamic_name') AS dynamic_name "
             "FROM nodes AS n, json_each(n.event_sources) AS e WHERE n.kind = 'event')"
@@ -369,10 +373,17 @@ VIEWS: dict[str, _View] = {
             "vi_path": "path of the VI owning the Event Structure",
             "structure_uid": "Event Structure uid within vi_path",
             "ord": "event index across the structure in stored order",
-            "frame": "zero-based frame index (several events may select one frame)",
+            "frame": "the frame the event is handled in, the same value as "
+            "node.frame of a node inside that frame (several events may select "
+            "one frame)",
+            "event": "the event's name as the frame label shows it, e.g. "
+            '"Pane": Mouse Up or Timeout',
             "type_code": "LabVIEW event type code, or NULL when absent",
+            "event_type": "name of the event type, or NULL when lvkit has no name "
+            "for the type code",
             "source_terminal_id": "front-panel source terminal, or NULL if unresolved",
-            "source_ddo_uid": "recorded front-panel source object uid, or NULL",
+            "source_object_uid": "uid of the front-panel object the event "
+            "comes from, as the file stores it, or NULL",
             "dynamic_index": "one-based registration row, or NULL for a static event",
             "dynamic_name": "decoded dynamic User Event name, or NULL",
         },

@@ -269,10 +269,12 @@ class VariableAccess(StrEnum):
 class EventSourceFact:
     """One event in a frame, in the order stored in the VI."""
 
-    frame: int
+    frame: str  # the same value as NodeFact.frame of a node in that frame
+    event: str  # the event's part of the frame label, e.g. ``Timeout``
     type_code: int | None
+    event_type: str | None  # name of a confirmed type code, else None
     source_terminal_id: str | None
-    source_ddo_uid: str | None
+    source_object_uid: str | None
     dynamic_index: int | None
     dynamic_name: str | None
 

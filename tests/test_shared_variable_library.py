@@ -286,7 +286,7 @@ def test_lvnet_unreadable_library_reads_back_exactly() -> None:
 
 def test_a_malformed_unreadable_library_is_an_error() -> None:
     for bad in (
-        "?(reason=\"p\"::'V'",
+        '?(reason="p"::\'V\'',
         "?(reason=p)::'V'",
         "?(somewhere)::'V'",
     ):
@@ -428,7 +428,7 @@ def test_an_unreadable_record_reads_back_strictly_from_lvnet(
     text = render_lvnet(module, display_name="SV Sample.vi", verbose=True)
     assert (
         "shared-variable#1033 with (object=?(reason="
-        "\"HpVL record at offset 12: unknown layout flag 0x07\")::'Value'"
+        '"HpVL record at offset 12: unknown layout flag 0x07")::\'Value\''
     ) in text
     _assert_strict_round_trip(text, module)
     item = netlist_to_dict(module)["body"][0]["frames"][0]["body"][0]
