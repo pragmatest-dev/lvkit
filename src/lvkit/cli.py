@@ -15,6 +15,7 @@ from .library_folders import run_folders
 
 if TYPE_CHECKING:
     from .graph import InMemoryVIGraph
+    from .index.model import VIFacts
     from .output_cache import CachedBody
     from .render import ThemeMode
     from .run_report import RunProblems
@@ -54,10 +55,9 @@ from .project_store import (
 )
 from .render_view import VIEW_CHOICES, RenderView, is_control, views_for
 from .run_report import (
-    EXIT_COMPLETE,
-    EXIT_PARTIAL,
     EXIT_USAGE,
     CacheWriteError,
+    Problem,
     ProblemKind,
     ProblemStage,
     declined,
@@ -989,9 +989,7 @@ def cmd_structure(args: argparse.Namespace) -> int:
             # A .lvproj uses the project's explicit member list; a directory is
             # scanned. Both produce the same structure dict, rendered the same.
             if input_path.suffix == ".lvproj":
-                structure = discover_structure_from_lvproj(
-                    input_path, LibraryRoots()
-                )
+                structure = discover_structure_from_lvproj(input_path, LibraryRoots())
             else:
                 structure = discover_project_structure(input_path, LibraryRoots())
 
@@ -1171,6 +1169,41 @@ def _add_graphop_parser(
     add_fail_fast_arg(p)
 
 
+def _record_unindexed(
+    vi_paths: list[Path],
+    facts: list[VIFacts],
+    run: RunProblems,
+    no_refresh: bool,
+) -> int:
+    """Record one problem per project VI the index does not have (a VI missing
+    from the index could itself be a caller), and return how many. Identity is the
+    resolved path, so stale rows cannot make a partial index look complete; a VI
+    that already has a problem in ``run`` (unreadable) is not reported twice."""
+    indexed = {Path(f.path) for f in facts}
+    known = {p.vi for p in run.report().problems}
+    reason = (
+        "not in the index; rerun without --no-refresh"
+        if no_refresh
+        else ("not in the index")
+    )
+    missing = 0
+    for path in sorted({p.resolve() for p in vi_paths} - indexed):
+        missing += 1
+        label = run.settings.label(path)
+        if label in known:
+            continue
+        run.add(
+            Problem(
+                vi=label,
+                key=str(path),
+                stage=ProblemStage.INDEX,
+                kind=ProblemKind.NOT_INDEXED,
+                reason=reason,
+            )
+        )
+    return missing
+
+
 def cmd_graph_op(args: argparse.Namespace) -> int:
     """Handle callers/callees/blast-radius — typed call-graph ops over the
     node-spine call graph (no MCP twin; an MCP client uses `query` over
@@ -1231,6 +1264,9 @@ def cmd_graph_op(args: argparse.Namespace) -> int:
                 )
                 for path in shown.dependents:
                     print(f"  {path}")
+            missing = _record_unindexed(vi_paths, facts, run, args.no_refresh)
+            if missing and not br.dependents:
+                return finish(run, stopped=True)
             if not br.dependents:
                 print(f"note: nothing depends on {args.vi}", file=sys.stderr)
             return finish(run)
@@ -1243,26 +1279,13 @@ def cmd_graph_op(args: argparse.Namespace) -> int:
             print(f"    {label(candidate)}", file=sys.stderr)
         return 1
 
-    incomplete = False
-    if args.command == "callers":
-        # A VI missing from the index could call the requested VI. Compare file
-        # identities so stale rows cannot make a partial index look complete.
-        project_vis = {p.resolve() for p in vi_paths}
-        indexed = project_vis.intersection(Path(f.path) for f in facts)
-        incomplete = indexed != project_vis
-        if incomplete:
-            hint = (
-                "rerun without --no-refresh"
-                if args.no_refresh
-                else "check the index build diagnostics"
-            )
-            print(
-                f"callers: index is incomplete "
-                f"({len(indexed)} of {len(project_vis)} project VIs indexed); {hint}",
-                file=sys.stderr,
-            )
-            if not paths:
-                return finish(run, stopped=True)
+    missing = (
+        _record_unindexed(vi_paths, facts, run, args.no_refresh)
+        if args.command == "callers"
+        else 0
+    )
+    if missing and not paths:
+        return finish(run, stopped=True)
 
     if args.format == "json":
         print(json.dumps(paths))
@@ -1272,7 +1295,7 @@ def cmd_graph_op(args: argparse.Namespace) -> int:
     if not paths:
         what = "no callers" if args.command == "callers" else "no callees"
         print(f"note: {args.vi} has {what} in the index", file=sys.stderr)
-    return finish(run) or (EXIT_PARTIAL if incomplete else EXIT_COMPLETE)
+    return finish(run)
 
 
 def cmd_query(args: argparse.Namespace) -> int:

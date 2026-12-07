@@ -13,9 +13,10 @@ from pathlib import Path
 
 import pytest
 
-from lvkit.cli import cmd_graph_op
+from lvkit.cli import cmd_graph_op, command_run
 from lvkit.index.model import NodeFact, NodeKind, VIFacts
 from lvkit.index.store import save as save_index
+from lvkit.run_report import Problem, ProblemKind, ProblemStage
 
 
 def _args(
@@ -107,30 +108,87 @@ def test_no_index_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
     assert "no index" in capsys.readouterr().err
 
 
-def test_callers_refuses_empty_result_from_partial_index(tmp_path, capsys):
-    # A describe-style warm of the callee does not index its possible callers.
-    # A row from a deleted VI should not count toward current project coverage.
-    caller = tmp_path / "Caller.vi"
-    callee = tmp_path / "Callee.vi"
-    deleted = tmp_path / "Deleted.vi"
-    caller.touch()
-    callee.touch()
-    save_index(
-        tmp_path,
-        [
-            VIFacts(path=str(callee), name=callee.name, content_sha="b"),
-            VIFacts(path=str(deleted), name=deleted.name, content_sha="old"),
-        ],
-    )
+def _partial(root: Path) -> None:
+    """a.vi calls b.vi and is indexed; NotIndexed.vi is a project file with no row."""
+    _seed(root)
+    for name in ("a.vi", "b.vi", "NotIndexed.vi"):
+        (root / name).touch()
 
-    rc = cmd_graph_op(_args("callers", callee, tmp_path, fmt="json"))
+
+def _empty_partial(root: Path) -> None:
+    """Callee.vi is indexed with no callers; Missing.vi has no row."""
+    save_index(
+        root,
+        [VIFacts(path=str(root / "Callee.vi"), name="Callee.vi", content_sha="b")],
+    )
+    for name in ("Callee.vi", "Missing.vi"):
+        (root / name).touch()
+
+
+_MISSING_LINE = (
+    "warning: NotIndexed.vi: index: not in the index; rerun without --no-refresh"
+)
+
+
+def test_callers_partial_index_with_callers_is_partial(tmp_path, capsys):
+    _partial(tmp_path)
+
+    rc = cmd_graph_op(_args("callers", tmp_path / "b.vi", tmp_path, fmt="json"))
+
+    output = capsys.readouterr()
+    assert rc == 3
+    assert json.loads(output.out) == ["a.vi"]
+    assert output.err.splitlines() == [
+        _MISSING_LINE,
+        "Partial: 1 problem(s)",
+        f"  {_MISSING_LINE}",
+    ]
+
+
+def test_callers_partial_index_without_callers_is_stopped(tmp_path, capsys):
+    _empty_partial(tmp_path)
+
+    rc = cmd_graph_op(_args("callers", tmp_path / "Callee.vi", tmp_path, fmt="json"))
 
     output = capsys.readouterr()
     assert rc == 1
     assert output.out == ""
-    assert "index is incomplete (1 of 2 project VIs indexed)" in output.err
-    assert "--no-refresh" in output.err
-    assert "no callers" not in output.err
+    assert output.err.splitlines() == [
+        "warning: Missing.vi: index: not in the index; rerun without --no-refresh",
+        "Stopped: 1 problem(s)",
+        "  warning: Missing.vi: index: not in the index; rerun without --no-refresh",
+    ]
+
+
+def test_blast_radius_partial_index_with_dependents_is_partial(tmp_path, capsys):
+    _partial(tmp_path)
+
+    rc = cmd_graph_op(_args("blast-radius", tmp_path / "b.vi", tmp_path))
+
+    output = capsys.readouterr()
+    assert rc == 3
+    assert output.out.splitlines() == [
+        "1 transitive dependent(s) of b.vi:",
+        "  a.vi",
+    ]
+    assert output.err.splitlines() == [
+        _MISSING_LINE,
+        "Partial: 1 problem(s)",
+        f"  {_MISSING_LINE}",
+    ]
+
+
+def test_blast_radius_partial_index_without_dependents_is_stopped(tmp_path, capsys):
+    _empty_partial(tmp_path)
+
+    rc = cmd_graph_op(_args("blast-radius", tmp_path / "Callee.vi", tmp_path))
+
+    output = capsys.readouterr()
+    assert rc == 1
+    assert output.err.splitlines()[1:] == [
+        "Stopped: 1 problem(s)",
+        "  warning: Missing.vi: index: not in the index; rerun without --no-refresh",
+    ]
 
 
 def test_callers_confirms_empty_result_from_complete_index(tmp_path, capsys):
@@ -139,19 +197,40 @@ def test_callers_confirms_empty_result_from_complete_index(tmp_path, capsys):
     save_index(tmp_path, [VIFacts(path=str(callee), name=callee.name, content_sha="b")])
 
     assert cmd_graph_op(_args("callers", callee, tmp_path, fmt="json")) == 0
-    assert json.loads(capsys.readouterr().out) == []
-
-
-def test_callers_returns_known_paths_with_partial_status(tmp_path, capsys):
-    _seed(tmp_path)
-    for name in ("a.vi", "b.vi", "NotIndexed.vi"):
-        (tmp_path / name).touch()
-
-    assert cmd_graph_op(_args("callers", tmp_path / "b.vi", tmp_path, fmt="json")) == 3
-
     output = capsys.readouterr()
-    assert json.loads(output.out) == ["a.vi"]
-    assert "index is incomplete (2 of 3 project VIs indexed)" in output.err
+    assert json.loads(output.out) == []
+    assert output.err == "note: " + str(callee) + " has no callers in the index\n"
+
+
+def test_a_vi_already_recorded_unreadable_is_not_reported_twice(tmp_path, capsys):
+    _empty_partial(tmp_path)
+    args = _args("callers", tmp_path / "Callee.vi", tmp_path, fmt="json")
+    real = command_run
+
+    def run_with_unreadable(a, input_path=None, root=None):
+        run = real(a, input_path, root)
+        run.add(
+            Problem(
+                vi="Missing.vi",
+                key=str((tmp_path / "Missing.vi").resolve()),
+                stage=ProblemStage.INDEX,
+                kind=ProblemKind.UNREADABLE,
+                reason="could not be read",
+            )
+        )
+        return run
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr("lvkit.cli.command_run", run_with_unreadable)
+        rc = cmd_graph_op(args)
+
+    err = capsys.readouterr().err
+    assert rc == 1
+    assert err.splitlines() == [
+        "warning: Missing.vi: index: could not be read",
+        "Stopped: 1 problem(s)",
+        "  warning: Missing.vi: index: could not be read",
+    ]
 
 
 def test_a_project_relative_path_is_accepted_as_the_vi(
