@@ -51,6 +51,7 @@ from ..parser.constants import (
     NODE_CLASS_CTL_REF_CONST,
     NODE_CLASS_EVENT_DATA_NODE,
     NODE_CLASS_EXPRESSION,
+    OBJECT_ROW_NODE_CLASSES,
     TUNNEL_CLASS_CASE_SEL,
     TUNNEL_CLASS_EVENT_DYNAMIC,
     TUNNEL_CLASS_EVENT_TIMEOUT,
@@ -171,6 +172,7 @@ from .netlist_models import (
     UnresolvedRef,
     WhileLoopSettings,
 )
+from .netlist_object_rows import object_and_rows
 from .netlist_panes import named_panes
 from .netlist_structure_io import (
     FRAME_ONLY_STRUCTURES,
@@ -238,15 +240,14 @@ def _term_ref(node_uid: str, term: Terminal) -> NodeTerminal:
     the real LabVIEW field name, stamped once graph-wide by
     ``op_walk.stamp_nmux_lane_names`` at load time -- see ``construction.py``)
     over the codegen ``name`` -- else ``None``, with ``index`` the terminal's
-    index on the node. ``path`` and ``element`` say it is a Bundle / Unbundle By
-    Name element and under which cluster levels."""
+    index on the node. ``path`` is the cluster levels it sits under when it is a
+    Bundle / Unbundle By Name element."""
     label = _terminal_display_name(term)
     return NodeTerminal(
         node_uid=node_uid,
         name=label or None,
         index=term.index,
         path=term.field_path,
-        element=term.nmux_role == "list",
     )
 
 
@@ -1393,7 +1394,6 @@ def _build_instance_gn(
             lv_type=t.lv_type,
             index=t.index,
             path=t.field_path,
-            element=t.nmux_role == "list",
             hidden=t.hidden,
         )
         for t in terminals
@@ -1440,6 +1440,11 @@ def _build_instance_gn(
         method_name = (node.method_name or "").strip() or None
         method_code = node.method_code
     kind = _instance_kind_gn(graph, node, is_property=is_property, is_invoke=is_invoke)
+    roles = (
+        object_and_rows(terminals)
+        if node.node_type in OBJECT_ROW_NODE_CLASSES
+        else None
+    )
     # Only a subVI call has an identity of its own (the callee's qualified name);
     # every other kind is known by its name.
     qualified_name = (
@@ -1499,6 +1504,8 @@ def _build_instance_gn(
         polymorphic=(
             graph.polymorphic_qualified_name(node) if isinstance(node, VINode) else None
         ),
+        object_terminals=() if roles is None else roles[0],
+        row_terminals=() if roles is None else roles[1],
     )
 
 

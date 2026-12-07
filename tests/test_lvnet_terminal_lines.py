@@ -38,13 +38,12 @@ def _out(
     type_text: str = "I32",
     *,
     path: tuple[str, ...] = (),
-    element: bool = False,
     read: bool = False,
     uid: str = _UID,
 ) -> NetlistOutput:
     return NetlistOutput(
         net=NodeTerminal(
-            node_uid=uid, name=name, index=index, path=path, element=element
+            node_uid=uid, name=name, index=index, path=path
         ),
         type=type_text,
         lv_type=_TYPES[type_text],
@@ -59,7 +58,6 @@ def _in(
     *,
     net: ControlRef | NodeTerminal | None = None,
     path: tuple[str, ...] = (),
-    element: bool = False,
 ) -> NetlistTerminalBinding:
     return NetlistTerminalBinding(
         name=name,
@@ -69,7 +67,6 @@ def _in(
         lv_type=_TYPES[type_text],
         index=index,
         path=path,
-        element=element,
     )
 
 
@@ -255,12 +252,11 @@ def test_an_element_names_its_path() -> None:
     producer = _node(
         inputs=[],
         outputs=[
-            _out(0, "Action", element=True),
+            _out(0, "Action"),
             _out(
                 1,
                 "Mode",
                 path=("Support", "Mode"),
-                element=True,
                 read=True,
             ),
         ],
@@ -272,7 +268,7 @@ def test_an_element_names_its_path() -> None:
                 0,
                 "Action",
                 net=NodeTerminal(
-                    _UID, "Mode", 1, path=("Support", "Mode"), element=True
+                    _UID, "Mode", 1, path=("Support", "Mode")
                 ),
             )
         ],

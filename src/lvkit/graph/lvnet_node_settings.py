@@ -39,7 +39,9 @@ from .netlist_models import (
     NetlistTerminalBinding,
     NodeLabelSettings,
     ObjectNodeSettings,
+    PositionList,
     PropertyNodeSettings,
+    RoleNodeSettings,
     SharedVariableSettings,
     SubviSettings,
 )
@@ -193,6 +195,9 @@ def node_header_settings(
                 instance.library, instance.library_unreadable, instance.name
             )
         )
+    if issubclass(cls, RoleNodeSettings) and verbose and instance.row_terminals:
+        common["object_"] = PositionList(instance.object_terminals)
+        common["rows"] = PositionList(instance.row_terminals)
     return label_settings_as_written(cls(**common), verbose=verbose)
 
 
@@ -260,14 +265,21 @@ def instance_fields(settings: NodeLabelSettings) -> dict[str, Any]:
         fields["script"] = settings.text
     elif isinstance(settings, SharedVariableSettings):
         fields["settings"] = SharedVariableSettings(path=settings.path)
+    if isinstance(settings, RoleNodeSettings):
+        fields["object_terminals"] = tuple(settings.object_ or ())
+        fields["row_terminals"] = tuple(settings.rows or ())
     return fields
 
 
 def instance_settings_to_json(instance: NetlistInstance) -> dict[str, Any]:
     """Every setting of ``instance`` by its lvnet name, as verbose text writes
     them, defaults included. A function's option has its value (its default when
-    text leaves it out); a function without the option has no key for it."""
-    settings = settings_to_json(node_header_settings(instance, verbose=True))
+    text leaves it out); a function without the option has no key for it, and a
+    node with no rows has no ``object`` or ``rows``."""
+    header = node_header_settings(instance, verbose=True)
+    settings = settings_to_json(header)
+    if isinstance(header, RoleNodeSettings) and not instance.row_terminals:
+        del settings["object"], settings["rows"]
     for word in all_option_settings():
         settings.pop(word, None)
     settings.update(instance.options)

@@ -83,7 +83,7 @@ def test_an_event_filter_node_is_its_own_kind_with_its_cluster_hidden(
         "        case this-vi 'Panel Close?':",
         "          event-data-node#150:",
         f"            in @0 : {_FILTER_CLUSTER} unwired ; default ?",
-        "          event-filter-node#153:",
+        "          event-filter-node#153 with (object=[@0, @1], rows=[@2]):",
         f"            out @0 : {_FILTER_CLUSTER} with (hidden=True)",
         f"            in @1 : {_FILTER_CLUSTER} with (hidden=True)",
         "            in 'Discard?'@2 : Boolean with (constant=#180) = False",
@@ -102,7 +102,13 @@ def test_an_event_filter_node_in_json_and_describe(
     project.add(event_loop_vi())
     views = project.views("Events.vi")
     node = _instance_json(views.json["body"], "153")
-    assert node["settings"] == {"label": None, "label-visible": None, "caption": None}
+    assert node["settings"] == {
+        "object": [0, 1],
+        "rows": [2],
+        "label": None,
+        "label-visible": None,
+        "caption": None,
+    }
     assert [i["terminal"] for i in node["inputs"]] == ["Discard?"]
     assert [o["terminal"] for o in node["outputs"]] == ["0"]
     assert views.describe.split("    Frame [2] Panel Close?:\n")[1].splitlines()[

@@ -30,7 +30,6 @@ from .netlist_models import (
     NetlistOutput,
     NetlistPropertyAccess,
     NetlistTerminalBinding,
-    NodeTerminal,
     TunnelType,
 )
 from .typedef import TypedefInfo, TypedefRef
@@ -201,15 +200,6 @@ FIELD_RULES: dict[_Key, FieldRule] = {
         [(NetlistInstance, "occurrence")],
     ),
     # --- known loss ---
-    **_rules(
-        _KL,
-        "§3",
-        "an unnamed Bundle / Unbundle element is written `@k`, as is the node's "
-        "unnamed cluster terminal; which of them is an element is the node's "
-        "field-terminal list in the file, not in the text",
-        [(NodeTerminal, "element"), (NetlistTerminalBinding, "element")],
-        phase="D",
-    ),
     **_rules(
         _KL,
         "§10.2",
