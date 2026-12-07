@@ -31,7 +31,7 @@ from ..refnum_kinds import (
 from ..refnum_tag import TAG_TYPE_NAME
 from ..string_literal import quote_name, quote_string
 from .lvnet_pane_type import FUNCTION_NAME, PANE_WORD, pane_text
-from .lvnet_repeated_types import plain_types, written_type
+from .lvnet_repeated_types import written_type
 from .lvnet_tag_text import TYPE_NAME_KEY, io_name_text, record_parts
 from .lvnet_unknown import (
     CLASS_ID_KEY,
@@ -198,13 +198,6 @@ def type_text(
         lambda: definition_text(lv_type, expand, values),
         lambda: definition_text(lv_type, control, values),
     )
-
-
-def structure_text(lv_type: LVType) -> str:
-    """``definition_text`` of ``lv_type`` with every type in it written in full, for
-    comparing two structures."""
-    with plain_types():
-        return definition_text(lv_type)
 
 
 def naming_word(lv_type: LVType) -> str | None:

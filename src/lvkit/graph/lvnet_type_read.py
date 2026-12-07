@@ -39,7 +39,6 @@ from ..refnum_kinds import (
     RefnumParts,
 )
 from ..refnum_tag import TAG_TYPE_NAME
-from .construction import wire_view
 from .lvnet_lex import (
     find_top_level,
     keyword_part,
@@ -103,6 +102,7 @@ from .lvnet_unknown import (
     read_unknown_event_type,
 )
 from .netlist_models import DependencyKind
+from .type_views import wire_view
 
 _TYPE_QUOTES = "'\""
 _POSITION_LABEL = re.compile(r"^@(\d+)$")

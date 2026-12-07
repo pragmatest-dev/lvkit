@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 
 from lvkit.graph import load_vi_by_path
-from lvkit.graph.construction import wire_view
 from lvkit.graph.lvnet_named_types import collect_named_types
 from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
@@ -30,6 +29,7 @@ from lvkit.graph.netlist_models import (
     NodeTerminal,
     WiringRequirement,
 )
+from lvkit.graph.type_views import wire_view
 from lvkit.load_mode import LoadMode
 from lvkit.models import (
     ClusterField,

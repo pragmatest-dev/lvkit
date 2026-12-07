@@ -12,11 +12,9 @@ from __future__ import annotations
 
 import dataclasses
 from collections.abc import Callable, Iterator, Mapping
-from typing import Any
 
 from ..models import LVType, LVTypeKind, _is_canonical_error_cluster
 from ..string_literal import quote_name
-from .construction import wire_view
 from .lvnet_grammar import (
     _LVNET_INDENT,
     _LVNET_TYPE_SEP,
@@ -32,6 +30,7 @@ from .netlist_models import (
     NetlistModule,
     NetlistScope,
 )
+from .type_views import map_members, wire_view
 
 _TYPE_ENTRY_WORD = "type"
 _ENTRY_INDENT = _LVNET_INDENT * 2
@@ -161,38 +160,13 @@ def control_view(
     object)."""
     identity = named_identity(lv_type)
     if identity is None:
-        return _members_in_control_view(lv_type, entry_of, _open)
+        return map_members(lv_type, lambda m: control_view(m, entry_of, _open))
     if identity not in _open:
         entry = entry_of(identity)
         if entry is not None and types_equal(lv_type, wire_view(entry)):
             return entry
-    return _members_in_control_view(lv_type, entry_of, _open | {identity})
-
-
-def _members_in_control_view(
-    lv_type: LVType, entry_of: Callable[[str], LVType | None], open_: frozenset[str]
-) -> LVType:
-    """``lv_type`` with ``control_view`` applied to the members ``wire_view``
-    reaches: an element, a value and a cluster's fields."""
-    changes: dict[str, Any] = {}
-    if lv_type.element_type is not None:
-        element = control_view(lv_type.element_type, entry_of, open_)
-        if element is not lv_type.element_type:
-            changes["element_type"] = element
-    if lv_type.value_type is not None:
-        value = control_view(lv_type.value_type, entry_of, open_)
-        if value is not lv_type.value_type:
-            changes["value_type"] = value
-    if lv_type.kind in (LVTypeKind.CLUSTER, LVTypeKind.TYPEDEF_REF) and lv_type.fields:
-        fields = [
-            f
-            if f.type is None
-            else dataclasses.replace(f, type=control_view(f.type, entry_of, open_))
-            for f in lv_type.fields
-        ]
-        if any(new.type is not old.type for new, old in zip(fields, lv_type.fields)):
-            changes["fields"] = fields
-    return dataclasses.replace(lv_type, **changes) if changes else lv_type
+    inner = _open | {identity}
+    return map_members(lv_type, lambda m: control_view(m, entry_of, inner))
 
 
 @dataclasses.dataclass(frozen=True)
