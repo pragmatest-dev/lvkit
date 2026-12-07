@@ -143,6 +143,7 @@ def test_terminals_are_in_index_order_across_both_directions() -> None:
             _out(2, "Opened UI?", "Boolean"),
             _out(3, "VI Tester Ref"),
         ],
+        kind=NetlistInstanceKind.SUBVI,
     )
     terse = [
         "      out 'error out' : I32",
@@ -161,6 +162,28 @@ def test_terminals_are_in_index_order_across_both_directions() -> None:
     module = _module(source, node)
     assert _lines(module, verbose=True)[2:] == verbose
     assert _lines(module, verbose=False)[2:] == terse
+    _round_trip(module)
+
+
+def test_a_node_that_is_not_a_vi_call_writes_its_unwired_void_terminals() -> None:
+    """Verbose text writes the unwired `Void` terminals of any node but a subVI call
+    (the callee's connector pane holds a call's); terse text writes none."""
+    node = _node(
+        inputs=[_in(1, None, "Void"), _in(2, "x"), _in(4, None, "Void")],
+        outputs=[_out(0, "r"), _out(3, None, "Void")],
+    )
+    module = _module(node)
+    assert _lines(module, verbose=True) == [
+        "      out 'r'@0 : I32",
+        "      in @1 : Void unwired",
+        "      in 'x'@2 : I32 unwired ; default ?",
+        "      out @3 : Void",
+        "      in @4 : Void unwired",
+    ]
+    assert _lines(module, verbose=False) == [
+        "      out 'r' : I32",
+        "      in 'x' : I32 unwired ; default ?",
+    ]
     _round_trip(module)
 
 

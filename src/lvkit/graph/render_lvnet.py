@@ -24,6 +24,7 @@ from ..vi_files import strip_vi_extension
 from .border_kind import BorderKind, terminal_word
 from .lvnet_case_values import case_header, case_line
 from .lvnet_drives import (
+    VOID_TYPE,
     SourceText,
     drive_line,
     frame_drives,
@@ -148,6 +149,8 @@ def lvnet_unwired_trailing(dv: DefaultValue) -> str:
     value = dv.value
     keyword = _LVNET_DEFAULT_KEYWORD
     if isinstance(value, UnknownDefault):
+        if dv.type_descriptor == VOID_TYPE:
+            return _LVNET_UNWIRED_KEYWORD  # a Void terminal holds no value
         shown = value.value
     elif isinstance(value, DefaultBehavior):
         keyword = _LVNET_DEFAULT_BEHAVIOR_KEYWORD

@@ -17,7 +17,7 @@ from enum import Enum
 from typing import TypeVar
 
 from ..models import LVType
-from .lvnet_drives import is_dead_slot
+from .lvnet_drives import is_unwritten_slot
 from .lvnet_named_types import named_identity
 from .netlist_models import (
     BoundaryOutput,
@@ -280,15 +280,27 @@ def _note(
     found.append(FieldMismatch(path, owner, field, detail, _short(a), _short(b)))
 
 
-def _written_terminals(owner: type, field: str, value: object) -> object:
-    """A node's terminals as the text lists them: an unwired ``Void`` slot has no
-    line (``is_dead_slot``), so it is left out of the comparison."""
-    if owner is NetlistInstance and field == "inputs":
-        assert isinstance(value, list)
-        return [b for b in value if not is_dead_slot(b.type, b.net is not None)]
-    if owner is NetlistInstance and field == "outputs":
-        assert isinstance(value, list)
-        return [o for o in value if not is_dead_slot(o.type, o.read)]
+def _written_terminals(owner: object, field: str) -> object:
+    """The ``field`` of ``owner`` as verbose text lists it: a VI call's unwired
+    ``Void`` terminal has no line (``is_unwritten_slot``), so it is left out of the
+    comparison."""
+    value = getattr(owner, field)
+    if not isinstance(owner, NetlistInstance):
+        return value
+    if field == "inputs":
+        return [
+            b
+            for b in value
+            if not is_unwritten_slot(
+                owner.kind, b.type, b.net is not None, verbose=True
+            )
+        ]
+    if field == "outputs":
+        return [
+            o
+            for o in value
+            if not is_unwritten_slot(owner.kind, o.type, o.read, verbose=True)
+        ]
     return value
 
 
@@ -330,8 +342,8 @@ def _walk(
             if rule is not None and rule.kind is not FieldKind.KNOWN_LOSS:
                 continue
             _walk(
-                _written_terminals(cls, f.name, getattr(a, f.name)),
-                _written_terminals(cls, f.name, getattr(b, f.name)),
+                _written_terminals(a, f.name),
+                _written_terminals(b, f.name),
                 f"{path}.{f.name}",
                 cls,
                 f.name,

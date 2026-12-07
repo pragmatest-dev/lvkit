@@ -22,6 +22,7 @@ from lvkit.graph.netlist_models import (
     NetlistConstant,
     NetlistDependency,
     NetlistInstance,
+    NetlistInstanceKind,
     NetlistModule,
     NetlistOutput,
     NodeTerminal,
@@ -510,10 +511,11 @@ def test_a_flavor_code_the_table_does_not_name_is_measure_data_with_its_code() -
     assert TypeTable().read("MeasureData") == bare
 
 
-def test_an_unwired_void_slot_is_not_compared() -> None:
-    """The text has no line for a node's unwired ``Void`` slot, so the model that
-    holds one and the model rebuilt without it are the same node; a ``Void``
-    output something reads has its line and is compared."""
+def test_an_unwired_void_slot_of_a_subvi_call_is_not_compared() -> None:
+    """The text has no line for a subVI call's unwired ``Void`` slot (the callee's
+    connector pane holds it), so the call that holds one and the call rebuilt
+    without it are the same node; a ``Void`` output something reads has its line and
+    is compared, and any other node's unwired ``Void`` terminal has its line too."""
     error = NetlistOutput(
         net=NodeTerminal(node_uid="5", name="error out", index=0),
         type="Error",
@@ -526,9 +528,16 @@ def test_an_unwired_void_slot_is_not_compared() -> None:
     )
     read_void = dataclasses.replace(spare, read=True)
 
-    def module(*outputs: NetlistOutput) -> NetlistModule:
+    def module(
+        *outputs: NetlistOutput, kind: NetlistInstanceKind = NetlistInstanceKind.SUBVI
+    ) -> NetlistModule:
         node = NetlistInstance(
-            uid="5", name="Parse", occurrence=None, inputs=[], outputs=list(outputs)
+            uid="5",
+            name="Parse",
+            occurrence=None,
+            inputs=[],
+            outputs=list(outputs),
+            kind=kind,
         )
         return NetlistModule(vi_name="T.vi", inputs=[], outputs=[], body=[node])
 
@@ -537,3 +546,8 @@ def test_an_unwired_void_slot_is_not_compared() -> None:
     assert [m for m in compare_models(with_spare, without) if m.rule is None] == []
     kept = [m for m in compare_models(module(error, read_void), without)]
     assert [m.detail for m in kept] == ["length"]
+    function = NetlistInstanceKind.FUNCTION
+    written = compare_models(
+        module(error, spare, kind=function), module(error, kind=function)
+    )
+    assert [m.detail for m in written] == ["length"]
