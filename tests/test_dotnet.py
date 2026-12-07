@@ -271,10 +271,12 @@ def test_the_descriptor_shows_the_dotnet_type() -> None:
     assert enum_parameter.type_descriptor() == "MccDaq.DaqDeviceInterface"
 
 
-def test_a_dotnet_array_terminal_reads_like_a_dotnet_refnum(tmp_path: Path) -> None:
-    """A .NET node's terminals in lvnet: the scalar refnum and the array of .NET
-    objects both name their .NET type in ``.NET refnum{...}``; an ordinary
-    array keeps its ``[I32]`` label."""
+def test_a_dotnet_terminal_names_its_dotnet_type(tmp_path: Path) -> None:
+    """A .NET node's terminals in lvnet: a .NET reference is
+    ``DotNetRefnum{'<.NET type>'}``; every other terminal keeps its own type and
+    names the .NET type in ``dotnet-type=`` (an enum shown as ``I32``, an array of
+    .NET objects); an ordinary array has neither. The text reads back to the same
+    model."""
     vi = str(tmp_path / "DotNet.vi")
     scalar = LVType(
         kind=LVTypeKind.PRIMITIVE,
@@ -284,13 +286,22 @@ def test_a_dotnet_array_terminal_reads_like_a_dotnet_refnum(tmp_path: Path) -> N
     )
     dotnet_array = LVType(
         kind=LVTypeKind.ARRAY,
+        underlying_type="Array",
         dimensions=1,
+        dimension_sizes=(None,),
         element_type=_refnum(),
         dotnet_type=DotNetType.from_qualified(INVENTORY_TYPE),
     )
+    enum_parameter = LVType(
+        kind=LVTypeKind.PRIMITIVE,
+        underlying_type="NumInt32",
+        dotnet_type=DotNetType.from_qualified(INTERFACE_TYPE),
+    )
     ordinary_array = LVType(
         kind=LVTypeKind.ARRAY,
+        underlying_type="Array",
         dimensions=1,
+        dimension_sizes=(None,),
         element_type=LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumInt32"),
     )
     terminals = [
@@ -315,6 +326,13 @@ def test_a_dotnet_array_terminal_reads_like_a_dotnet_refnum(tmp_path: Path) -> N
             display_name="counts",
             lv_type=ordinary_array,
         ),
+        Terminal(
+            id=f"{vi}::14",
+            index=3,
+            direction="input",
+            display_name="interface",
+            lv_type=enum_parameter,
+        ),
     ]
     node = PrimitiveNode(
         id=f"{vi}::10", vi_path=vi, name="Call Library", terminals=terminals
@@ -322,13 +340,29 @@ def test_a_dotnet_array_terminal_reads_like_a_dotnet_refnum(tmp_path: Path) -> N
     vi_node = VINode(id=vi, vi_path=vi, name="DotNet.vi")
     graph = InMemoryVIGraph()
     register_nodes(graph, [vi_node, node], vi_name=vi)
-    text = render_lvnet(build_netlist_from_graph(graph, vi), display_name="DotNet.vi")
+    module = build_netlist_from_graph(graph, vi)
+    inventory = f"with (dotnet-type='{INVENTORY_TYPE}')"
+    interface = f"with (dotnet-type='{INTERFACE_TYPE}')"
+    error_info = f"DotNetRefnum{{'{ERROR_INFO_TYPE}'}}"
+    terse = render_lvnet(module, display_name="DotNet.vi", verbose=False)
     assert (
         "    function 'Call Library'#10:\n"
-        f"      in 'error info' : NETRefnum{{'{ERROR_INFO_TYPE}'}} unwired\n"
-        f"      out 'inventory' : NETRefnum{{'{INVENTORY_TYPE}'}}\n"
-        "      out 'counts' : Array{I32}"
-    ) in text
+        f"      in 'error info' : {error_info} unwired\n"
+        f"      out 'inventory' : Array{{DotNetRefnum}} {inventory}\n"
+        "      out 'counts' : Array{I32}\n"
+        f"      in 'interface' : I32 {interface} unwired ; default ?"
+    ) in terse
+    verbose_text = render_lvnet(module, display_name="DotNet.vi", verbose=True)
+    assert (
+        "    function 'Call Library'#10:\n"
+        f"      in 'error info'@0 : {error_info} unwired\n"
+        f"      out 'inventory'@1 : Array{{DotNetRefnum}} {inventory}\n"
+        "      out 'counts'@2 : Array{I32}\n"
+        f"      in 'interface'@3 : I32 {interface} unwired ; default ?"
+    ) in verbose_text
+    rebuilt = reconstruct_module(parse_lvnet(verbose_text))
+    assert_lossless(module, rebuilt, "DotNet.vi")
+    assert render_lvnet(rebuilt, display_name="DotNet.vi", verbose=True) == verbose_text
 
 
 # --- reading the type from a node's DCO ---
@@ -536,9 +570,7 @@ def test_an_unreadable_record_is_reported_in_every_view(
     } in body["dependencies"]
     for verbose in (False, True):
         text = render_lvnet(module, display_name="SV Sample.vi", verbose=verbose)
-        expected = (
-            '    assembly ?(reason="DNDA record at offset 2: bad \\"name\\"")\n'
-        )
+        expected = '    assembly ?(reason="DNDA record at offset 2: bad \\"name\\"")\n'
         assert expected in text
         parsed = parse_lvnet(text)
         assert [d.unreadable for d in parsed.uses if d.kind == "assembly"] == [reason]

@@ -268,11 +268,11 @@ def test_a_dotnet_class_is_one_name() -> None:
     lv_type = _refnum(
         "DotNet", dotnet_type=DotNetType.from_qualified("System.String, mscorlib")
     )
-    assert type_text(lv_type) == "NETRefnum{'System.String, mscorlib'}"
+    assert type_text(lv_type) == "DotNetRefnum{'System.String, mscorlib'}"
     assert TypeTable().read(type_text(lv_type)) == lv_type
     bare = _refnum("DotNet")
-    assert type_text(bare) == "NETRefnum"
-    assert TypeTable().read("NETRefnum") == bare
+    assert type_text(bare) == "DotNetRefnum"
+    assert TypeTable().read("DotNetRefnum") == bare
 
 
 def test_a_ring_with_sparse_numbers_and_an_enum_with_them_write_each_number() -> None:

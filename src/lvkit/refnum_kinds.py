@@ -154,7 +154,7 @@ REFNUM_KINDS: tuple[RefnumKind, ...] = (
         RefnumParts.NONE,
     ),
     RefnumKind(
-        "DotNet", None, ".NET", _REFNUM_CONTROLS, "NETRefnum", RefnumParts.DOTNET
+        "DotNet", None, ".NET", _REFNUM_CONTROLS, "DotNetRefnum", RefnumParts.DOTNET
     ),
     RefnumKind(
         "AutoRef",

@@ -83,7 +83,7 @@ from .lvnet_terminal_line import (
     terminal_names,
     terminal_token,
 )
-from .lvnet_type_write import structure_text, type_text
+from .lvnet_type_write import dotnet_type_setting, structure_text, type_text
 from .lvnet_uses_block import render_lvnet_uses
 from .lvnet_value_write import value_text
 from .lvnet_vi_header import description_line_text, vi_header_text
@@ -528,7 +528,11 @@ def _render_lvnet_instance(
             line = _node_input_line(planned.binding, planned, handles)
         else:
             assert planned.output is not None
-            line = TerminalLine(planned, type_text(planned.output.lv_type))
+            line = TerminalLine(
+                planned,
+                type_text(planned.output.lv_type),
+                dotnet_type=dotnet_type_setting(planned.output.lv_type),
+            )
         row = rows.get(_row_key(planned.index, planned.line_order))
         if row is not None and (row.direction == "write") == (
             planned.direction == "in"
@@ -557,16 +561,17 @@ def _node_input_line(
     """The Terminal line of an input: wired (``= <source>``, with ``; inverted``
     for a Boolean wired through inversion, §3) or unwired (§4.1)."""
     type_label = type_text(b.lv_type)
+    dotnet = dotnet_type_setting(b.lv_type)
     if b.net is not None:
         net_str = _render_lvnet_source(b.net, handles, b.lv_type)
         if b.inverted:
             net_str = with_inverted(net_str)
-        return TerminalLine(planned, type_label, source=net_str)
+        return TerminalLine(planned, type_label, source=net_str, dotnet_type=dotnet)
     if b.hidden:
-        return TerminalLine(planned, type_label)
+        return TerminalLine(planned, type_label, dotnet_type=dotnet)
     assert b.default is not None
     unwired = lvnet_unwired_trailing(b.default)
-    return TerminalLine(planned, type_label, unwired=unwired)
+    return TerminalLine(planned, type_label, unwired=unwired, dotnet_type=dotnet)
 
 
 def _node_terminal_token(source: NodeTerminal, handles: _LvnetHandles) -> str:

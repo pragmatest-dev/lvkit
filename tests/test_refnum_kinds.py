@@ -90,7 +90,7 @@ _TYPE_WORDS = {
     "UDPNetConn": "UDPNetworkConnectionRefnum",
     "IrdaNetConn": "IrDANetworkConnectionRefnum",
     "BluetoothCon": "BluetoothNetworkConnectionRefnum",
-    "DotNet": "NETRefnum",
+    "DotNet": "DotNetRefnum",
     "AutoRef": "AutomationRefnum",
     "Callback": "EventCallbackRefnum",
     "Imaq": "IMAQSessionRefnum",

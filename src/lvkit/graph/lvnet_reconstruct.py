@@ -65,6 +65,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import replace
 
+from ..dotnet_types import DotNetType
 from ..models import (
     DisableStructureKind,
     LVType,
@@ -474,6 +475,16 @@ def _reconstruct_instance(
     for position, t in enumerate(lines):
         line_order = position if ordered else None
         lv_type = types.read(t.type)
+        terminal_type = lv_type
+        if t.dotnet_type is not None:
+            if lv_type is None:
+                raise LvnetReconstructError(
+                    f"terminal {t.name!r} on {item.handle!r} has a dotnet-type "
+                    f"and no type"
+                )
+            terminal_type = replace(
+                lv_type, dotnet_type=DotNetType.from_qualified(t.dotnet_type)
+            )
         row_net: NetRef | None = None
         if t.direction == "in":
             if t.driver is not None:
@@ -481,7 +492,7 @@ def _reconstruct_instance(
                 default = None
             elif t.default is not None:
                 net = None
-                default = unwired_default(t.default, lv_type)
+                default = unwired_default(t.default, terminal_type)
             elif t.hidden:
                 net = None
                 default = None
@@ -497,7 +508,7 @@ def _reconstruct_instance(
                     net=net,
                     default=default,
                     inverted=t.inverted,
-                    lv_type=lv_type,
+                    lv_type=terminal_type,
                     index=t.index,
                     path=t.path,
                     hidden=t.hidden,
@@ -516,7 +527,7 @@ def _reconstruct_instance(
                 NetlistOutput(
                     net=ref,
                     type=t.type,
-                    lv_type=lv_type,
+                    lv_type=terminal_type,
                     hidden=t.hidden,
                     line_order=line_order,
                 )

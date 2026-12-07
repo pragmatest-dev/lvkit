@@ -20,6 +20,7 @@ from ..string_literal import quote_name
 from .lvnet_drives import is_unwritten_slot
 from .lvnet_settings import lvnet_settings_group
 from .netlist_models import (
+    NameText,
     NetlistInstance,
     NetlistOutput,
     NetlistTerminalBinding,
@@ -146,6 +147,8 @@ class TerminalLine:
     # path, and the row's class type when it differs from the node's reference type.
     property_code: tuple[int, ...] = ()
     class_type: TypeText | None = None
+    # The .NET type of a .NET node's terminal that is not a .NET reference.
+    dotnet_type: NameText | None = None
 
 
 def terminal_line_text(line: TerminalLine) -> str:
@@ -156,6 +159,7 @@ def terminal_line_text(line: TerminalLine) -> str:
             hidden=line.terminal.hidden,
             property_code=line.property_code,
             class_type=line.class_type,
+            dotnet_type=line.dotnet_type,
         )
     )
     if line.source is not None:

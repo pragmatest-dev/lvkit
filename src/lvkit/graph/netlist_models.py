@@ -591,11 +591,14 @@ class TerminalSettings:
     type, the type text of a constant whose type is not the position's. ``hidden``
     marks a node terminal the node does not draw; ``property_code`` is the code of
     each segment of the Property Node row the terminal is, and ``class_type`` the
-    class type the row stores when it differs from the node's reference type."""
+    class type the row stores when it differs from the node's reference type;
+    ``dotnet_type`` is the assembly-qualified .NET type of a .NET node's terminal
+    whose type word does not name it."""
 
     hidden: bool = False
     property_code: tuple[int, ...] = ()
     class_type: TypeText | None = None
+    dotnet_type: NameText | None = None
     inverted: bool = False
     constant: UidText | None = None
     constant_label: str | None = None

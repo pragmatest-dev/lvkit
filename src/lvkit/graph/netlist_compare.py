@@ -75,7 +75,6 @@ def _rules(
 
 _NC = FieldKind.NOT_CARRIED
 _DV = FieldKind.DERIVED
-_KL = FieldKind.KNOWN_LOSS
 
 FIELD_RULES: dict[_Key, FieldRule] = {
     # --- not carried: spec §11.3 ---
@@ -198,15 +197,6 @@ FIELD_RULES: dict[_Key, FieldRule] = {
         "§9",
         "a node's #n count is computed from the module's nodes (``netref_text``)",
         [(NetlistInstance, "occurrence")],
-    ),
-    # --- known loss ---
-    **_rules(
-        _KL,
-        "§10.2",
-        "the .NET type of a type that is neither a .NET reference nor an array is "
-        "not in the text",
-        [(LVType, "dotnet_type")],
-        phase="D",
     ),
 }
 
