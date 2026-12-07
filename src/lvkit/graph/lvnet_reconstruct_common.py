@@ -380,12 +380,15 @@ def parse_source_token(
     head, stated = read_trailing_settings(TerminalSettings, text, "a source")
     if stated is not None:
         text = head
-        if stated.constant_type is not None:
-            holder = registry.get(TYPES_KEY)
-            if holder is None or holder.types is None:
-                raise LvnetReconstructError(f"no type reader for the source {text!r}")
-            lv_type = holder.types.read(stated.constant_type)
+    holder = registry.get(TYPES_KEY)
+    types = holder.types if holder is not None else None
     ref = source_reference(text, registry)
+    if stated is not None and stated.constant_type is not None:
+        if types is None:
+            raise LvnetReconstructError(f"no type reader for the source {text!r}")
+        lv_type = types.read(stated.constant_type)
+    elif isinstance(ref, LiteralToken) and types is not None:
+        lv_type = types.control_view(lv_type)
     if isinstance(ref, LiteralToken):
         return _described(_constant_ref(ref, lv_type, stated), text, registry)
     if isinstance(ref, DefaultValue):

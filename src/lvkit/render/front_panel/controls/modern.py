@@ -12,6 +12,7 @@ the right and bottom.
 from __future__ import annotations
 
 from ....parser.layout import Rect
+from ....parser.models import ParsedFPPart
 from ...backend import Backend
 from ...text_style import TextStyle, draw_styled_text
 
@@ -386,3 +387,15 @@ def draw_inset_bevel(backend: Backend, outer: Rect, inner: Rect, fill: str) -> N
         ba, bb = bottom * a / right, bottom * b / right
         band([(ox2 - a, oy1 + ta), (ox2 - b, oy1 + tb),
               (ox2 - b, oy2 - bb), (ox2 - a, oy2 - ba)], color)
+
+
+def inset_fill(
+    inner_part: ParsedFPPart | None, frame_part: ParsedFPPart | None, theme_fill: str
+) -> str:
+    """The fill of a bevel's inner rect: the inner part's own background, else the
+    frame's stored color, else ``theme_fill``."""
+    return (
+        (inner_part.bg_color if inner_part is not None else None)
+        or (frame_part.fg_color if frame_part is not None else None)
+        or theme_fill
+    )

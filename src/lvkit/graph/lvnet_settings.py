@@ -33,6 +33,7 @@ from .lvnet_lex import (
     split_top_level,
     unescape_name,
 )
+from .lvnet_positions import positions_text, read_positions
 from .lvnet_quoted import (
     LvnetParseError,
     scan_quoted_literal,
@@ -44,6 +45,8 @@ from .netlist_models import (
     NameText,
     NodeLabelSettings,
     NodeSettings,
+    PositionList,
+    RoleNodeSettings,
     TerminalSettings,
     TypeText,
     UidText,
@@ -53,6 +56,10 @@ from .netlist_models import (
 _S = TypeVar("_S", bound=NodeSettings)
 _L = TypeVar("_L", bound=NodeLabelSettings)
 _LABEL_FIELDS = frozenset(f.name for f in dataclasses.fields(NodeLabelSettings))
+# The fields a ``RoleNodeSettings`` adds to the label settings.
+_ROLE_FIELDS = frozenset(f.name for f in dataclasses.fields(RoleNodeSettings)) - (
+    _LABEL_FIELDS
+)
 # The facts a node stores that verbose text adds after its label: a Property or
 # Invoke Node's method code and object-model id.
 _STORED_FACT_FIELDS = frozenset({"method_code", "object_method_id"})
@@ -74,14 +81,16 @@ def _setting_fields(
     settings: NodeSettings,
 ) -> list[tuple[dataclasses.Field[Any], Any]]:
     """The fields of ``settings`` with their values, in the order they are written:
-    a kind's own settings, then the label settings every node kind shares, then the
-    stored facts (``_STORED_FACT_FIELDS``)."""
+    a kind's own settings, then the ``object=`` and ``rows=`` of a node that has
+    them, then the label settings every node kind shares, then the stored facts
+    (``_STORED_FACT_FIELDS``)."""
     fields = [(f, getattr(settings, f.name)) for f in dataclasses.fields(settings)]
     if isinstance(settings, NodeLabelSettings):
         fields.sort(
             key=lambda pair: (
-                (pair[0].name in _LABEL_FIELDS)
-                + 2 * (pair[0].name in _STORED_FACT_FIELDS)
+                (pair[0].name in _ROLE_FIELDS)
+                + 2 * (pair[0].name in _LABEL_FIELDS)
+                + 4 * (pair[0].name in _STORED_FACT_FIELDS)
             )
         )
     return fields
@@ -115,6 +124,8 @@ def _value_token(value: object) -> str:
         return _LVNET_UNWIRED
     if isinstance(value, Enum):
         return str(value.value)
+    if isinstance(value, PositionList):
+        return positions_text(value)
     if isinstance(value, tuple):
         return "[" + ", ".join(_value_token(item) for item in value) + "]"
     if isinstance(value, TypeText | HandleText | ValueText):
@@ -181,13 +192,23 @@ def _all_tokens(settings: NodeSettings | None) -> list[tuple[str, str]]:
     ]
 
 
+def _json_value(value: object) -> object:
+    """A setting's value as JSON holds it: an enum item as its text, a position list
+    as a list of positions."""
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, PositionList):
+        return list(value)
+    return value
+
+
 def settings_to_json(settings: NodeSettings | None) -> dict[str, Any]:
     """Every setting by its lvnet name, defaults included (``{}`` for a node
     with no settings); an enum item as its text."""
     if settings is None:
         return {}
     return {
-        setting_name(f.name): value.value if isinstance(value, Enum) else value
+        setting_name(f.name): _json_value(value)
         for f, value in _setting_fields(settings)
     }
 
@@ -318,7 +339,12 @@ def _read_value(annotation: Any, field: dataclasses.Field[Any], text: str) -> An
     nullable = type(None) in typing.get_args(annotation)
     if text == _LVNET_UNWIRED and nullable and field.default is not None:
         return None
-    if typing.get_origin(kind) is tuple:
+    if kind is PositionList:
+        try:
+            return PositionList(read_positions(text))
+        except LvnetParseError:
+            pass
+    elif typing.get_origin(kind) is tuple:
         if text.startswith("[") and text.endswith("]"):
             parts = split_top_level(text[1:-1], _LVNET_SETTING_ITEM_SEP)
             if all(_INT_RE.match(part) for part in parts):

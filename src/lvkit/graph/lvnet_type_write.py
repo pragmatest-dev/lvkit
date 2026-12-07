@@ -10,6 +10,7 @@ off. The tables of words are shared with ``lvnet_type_read``.
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Protocol
 
 from ..lv_type_codes import BOOLEAN_TYPE_NAMES, is_unit_number_name, plain_number_name
 from ..measure_flavors import flavor_type_word
@@ -19,7 +20,7 @@ from ..models import (
     FixedPointFormat,
     LVType,
     LVTypeKind,
-    _is_error_cluster,
+    _is_canonical_error_cluster,
 )
 from ..physical_units import unit_part_text
 from ..refnum_kinds import (
@@ -30,7 +31,7 @@ from ..refnum_kinds import (
 from ..refnum_tag import TAG_TYPE_NAME
 from ..string_literal import quote_name, quote_string
 from .lvnet_pane_type import FUNCTION_NAME, PANE_WORD, pane_text
-from .lvnet_repeated_types import plain_types, written_type
+from .lvnet_repeated_types import written_type
 from .lvnet_tag_text import TYPE_NAME_KEY, io_name_text, record_parts
 from .lvnet_unknown import (
     CLASS_ID_KEY,
@@ -39,6 +40,7 @@ from .lvnet_unknown import (
     unknown_event_type_text,
     unknown_text,
 )
+from .netlist_models import NameText
 
 SUB_STRING_NAME = "SubString"
 SUB_STRING_WORD = "SubString"
@@ -106,6 +108,20 @@ FIXED_POINT_UNSIGNED = "unsigned"
 # Writes a value of a type (``lvnet_value_write.value_text``): handed to the type
 # writer, as values hold types and types hold values.
 ValueWriter = Callable[[object, LVType | None], str]
+
+
+class Expansion(Protocol):
+    """Says whether a named type is written by its structure where it stands.
+    ``control`` is the same rule for the type of a control, which is how a type that
+    is written more than once is defined (spec §10.2): one definition for every
+    position that writes it."""
+
+    def __call__(self, named: LVType) -> bool: ...
+
+    @property
+    def control(self) -> Expansion: ...
+
+
 # The keywords that name a part of a type (spec §2.3).
 DIMENSIONS_KEY = "dimensions"
 DIMENSION_SIZES_KEY = "dimension-sizes"
@@ -141,31 +157,47 @@ def event_code_text(code: int | None) -> str:
     return unknown_event_type_text(code)
 
 
+class _ExpandAll:
+    """The ``Expansion`` that writes every named type by its structure."""
+
+    def __call__(self, named: LVType) -> bool:
+        return True
+
+    @property
+    def control(self) -> Expansion:
+        return self
+
+
+expand_all: Expansion = _ExpandAll()
+
+
 def type_text(
-    lv_type: LVType | None, expand: bool = False, values: ValueWriter | None = None
+    lv_type: LVType | None,
+    expand: Expansion | None = None,
+    values: ValueWriter | None = None,
 ) -> str:
     """``lv_type`` in a type position: ``?`` for no type, a named type by its
-    identity, anything else by its structure; ``expand`` writes every named type
-    nested in it by its structure too."""
+    identity, anything else by its structure. ``expand`` says which named types
+    (itself and every one nested in it) are written by their structure too:
+    ``TypeDef{'<identity>' : <structure>}``."""
     if lv_type is None:
         return UNKNOWN
     if lv_type.typedef_name:
-        if not expand:
+        if expand is None or not expand(lv_type):
             return _braced(TYPEDEF_WORD, quote_name(lv_type.typedef_name))
-        written = (
-            f"{quote_name(lv_type.typedef_name)} : {definition_text(lv_type, True)}"
+        structure = written_type(
+            _definition_word(lv_type),
+            lambda: definition_text(lv_type, expand, values),
+            lambda: definition_text(lv_type, expand.control, values),
         )
-        return _braced(TYPEDEF_WORD, written)
+        identity = quote_name(lv_type.typedef_name)
+        return _braced(TYPEDEF_WORD, f"{identity} : {structure}")
+    control = None if expand is None else expand.control
     return written_type(
-        naming_word(lv_type), lambda: definition_text(lv_type, expand, values)
+        naming_word(lv_type),
+        lambda: definition_text(lv_type, expand, values),
+        lambda: definition_text(lv_type, control, values),
     )
-
-
-def structure_text(lv_type: LVType) -> str:
-    """``definition_text`` of ``lv_type`` with every type in it written in full, for
-    comparing two structures."""
-    with plain_types():
-        return definition_text(lv_type)
 
 
 def naming_word(lv_type: LVType) -> str | None:
@@ -173,7 +205,15 @@ def naming_word(lv_type: LVType) -> str | None:
     defines once in ``types:`` when a VI's text writes one twice. None for every
     other type (a wrapper of one type, a typedef, a class, an error cluster, a
     scalar)."""
-    if lv_type.unreadable is not None or lv_type.typedef_name:
+    if lv_type.typedef_name:
+        return None
+    return _definition_word(lv_type)
+
+
+def _definition_word(lv_type: LVType) -> str | None:
+    """``naming_word`` of the structure of ``lv_type``, whether or not it is a
+    typedef: the word of the definition a typedef written in full names."""
+    if lv_type.unreadable is not None:
         return None
     kind = lv_type.kind
     if kind in (LVTypeKind.ENUM, LVTypeKind.RING):
@@ -181,7 +221,7 @@ def naming_word(lv_type: LVType) -> str | None:
             return None
         return ENUM_WORD if kind == LVTypeKind.ENUM else RING_WORD
     if kind in (LVTypeKind.CLUSTER, LVTypeKind.TYPEDEF_REF):
-        if _is_error_cluster(lv_type) or not lv_type.fields:
+        if _is_canonical_error_cluster(lv_type) or not lv_type.fields:
             return None
         return CLUSTER_WORD
     if kind != LVTypeKind.PRIMITIVE:
@@ -217,7 +257,7 @@ def _refnum_naming_word(lv_type: LVType) -> str | None:
 
 
 def definition_text(
-    lv_type: LVType, expand: bool = False, values: ValueWriter | None = None
+    lv_type: LVType, expand: Expansion | None = None, values: ValueWriter | None = None
 ) -> str:
     """The structure of ``lv_type``, without its own typedef identity (what a
     ``types:`` entry holds); nested types are written by ``type_text``."""
@@ -242,10 +282,8 @@ def _class_text(classname: str | None) -> str:
 
 
 def _array_text(
-    lv_type: LVType, expand: bool = False, values: ValueWriter | None = None
+    lv_type: LVType, expand: Expansion | None = None, values: ValueWriter | None = None
 ) -> str:
-    if lv_type.dotnet_type is not None:
-        return _dotnet_text(lv_type)
     parts = [type_text(lv_type.element_type, expand, values)]
     dims = lv_type.dimensions
     if dims is None:
@@ -272,7 +310,7 @@ def _array_text(
 
 
 def _item_list_text(
-    lv_type: LVType, expand: bool = False, values: ValueWriter | None = None
+    lv_type: LVType, expand: Expansion | None = None, values: ValueWriter | None = None
 ) -> str:
     is_enum = lv_type.kind == LVTypeKind.ENUM
     word = ENUM_WORD if is_enum else RING_WORD
@@ -283,10 +321,12 @@ def _item_list_text(
         rep = ENUM_REPRESENTATION.get(underlying) or quote_name(underlying)
     else:
         rep = SCALAR_WORDS.get(underlying) or quote_name(underlying)
-    if not lv_type.values:
+    if lv_type.values is None:
         if underlying is None:
             return _braced(word, UNKNOWN)
         return _braced(word, rep, UNKNOWN)
+    if not lv_type.values:
+        return _braced(word, rep)
     items = list(lv_type.values.items())
     ordinal = [ev.value for _, ev in items] == list(range(len(items)))
     parts = [rep]
@@ -302,9 +342,9 @@ def _item_list_text(
 
 
 def _cluster_text(
-    lv_type: LVType, expand: bool = False, values: ValueWriter | None = None
+    lv_type: LVType, expand: Expansion | None = None, values: ValueWriter | None = None
 ) -> str:
-    if _is_error_cluster(lv_type):
+    if _is_canonical_error_cluster(lv_type):
         return ERROR_WORD
     if lv_type.fields is None:
         return _braced(CLUSTER_WORD, UNKNOWN)
@@ -316,7 +356,7 @@ def _cluster_text(
 
 
 def _primitive_text(
-    lv_type: LVType, expand: bool = False, values: ValueWriter | None = None
+    lv_type: LVType, expand: Expansion | None = None, values: ValueWriter | None = None
 ) -> str:
     underlying = lv_type.underlying_type
     if underlying is None:
@@ -370,6 +410,22 @@ def _measure_text(flavor: str | None) -> str:
     return _braced(word, sample_word if sample_word else quote_name(sample))
 
 
+def dotnet_type_setting(lv_type: LVType | None) -> NameText | None:
+    """The ``dotnet-type=`` of a .NET node's terminal: the .NET type its type
+    text does not name, which is every type but a .NET reference (spec §7a)."""
+    if lv_type is None or lv_type.dotnet_type is None:
+        return None
+    kind = refnum_kind_for(lv_type.ref_type)
+    if (
+        lv_type.kind == LVTypeKind.PRIMITIVE
+        and lv_type.underlying_type == "Refnum"
+        and kind is not None
+        and kind.parts == RefnumParts.DOTNET
+    ):
+        return None
+    return NameText(lv_type.dotnet_type.qualified)
+
+
 def _dotnet_text(lv_type: LVType) -> str:
     assert lv_type.dotnet_type is not None
     kind = refnum_kind_for("DotNet")
@@ -380,7 +436,7 @@ def _dotnet_text(lv_type: LVType) -> str:
 def _row_text(
     position: int,
     row: EventRegRow,
-    expand: bool = False,
+    expand: Expansion | None = None,
     values: ValueWriter | None = None,
 ) -> str:
     label = quote_name(row.name) if row.name is not None else f"@{position}"
@@ -392,13 +448,7 @@ def _tagged(text: str, lv_type: LVType) -> str:
     """``text``, a reference type's text, extended with its control's own record."""
     if lv_type.refnum_tag is None:
         return text
-    element = lv_type.element_type
-    nested = (
-        element.tag_code
-        if element is not None and element.underlying_type == TAG_TYPE_NAME
-        else None
-    )
-    parts = record_parts(lv_type.refnum_tag, nested)
+    parts = record_parts(lv_type.refnum_tag, lv_type.io_name_code)
     if not parts:
         return text
     if text.endswith("}"):
@@ -407,7 +457,7 @@ def _tagged(text: str, lv_type: LVType) -> str:
 
 
 def _driver_text(
-    word: str, lv_type: LVType, expand: bool, values: ValueWriter | None
+    word: str, lv_type: LVType, expand: Expansion | None, values: ValueWriter | None
 ) -> str:
     """A reference that names a driver resource: its stored class, its I/O name
     type, then its library (``UserDefinedTagRefnum{'Task', IOName{daqmx-task-name},
@@ -431,7 +481,7 @@ def _unknown_class_text(lv_type: LVType) -> str:
 
 
 def _refnum_text(
-    lv_type: LVType, expand: bool = False, values: ValueWriter | None = None
+    lv_type: LVType, expand: Expansion | None = None, values: ValueWriter | None = None
 ) -> str:
     if lv_type.ref_type == "UDClassInst" or lv_type.classname:
         return (

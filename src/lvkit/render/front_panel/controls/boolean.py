@@ -4,8 +4,9 @@ The heap's value box is the union of the boolean's parts -- the button face,
 its shadow and the divot around it -- so the control is drawn in the body part's
 rect (``partID`` 21), not the whole box. Each kind of Boolean (``style.
 BooleanKind``) has its own drawing (``boolean_kinds.py``); a Boolean whose body
-is none of them, and one with no heap parts, is a slide-switch track and thumb
-that fills the box it is given.
+is none of them, and one with no heap parts, is drawn along its body's long
+axis (a rounded rect when the body is square, else a pill with a thumb) and
+stays inside it.
 """
 
 from __future__ import annotations
@@ -47,8 +48,9 @@ class PartPicture:
 @dataclass(frozen=True)
 class BooleanControlGlyph(ControlGlyph):
     """A front-panel boolean control. A control of no measured kind is a
-    slide-switch track + thumb, clean-room original chrome (never a copy of
-    LabVIEW's own switch art) -- a different, correct visual metaphor from
+    rounded rect (square body) or a pill with a thumb along the body's long
+    axis, clean-room original chrome (never a copy of LabVIEW's own switch
+    art) -- a different, correct visual metaphor from
     ``BooleanConstantGlyph``'s fixed push-button T/F box, which a CONSTANT
     (never resized, never "on/off" as a control is) always uses regardless of
     style.
@@ -117,13 +119,31 @@ class BooleanControlGlyph(ControlGlyph):
             self._draw_generic(backend, body, theme)
 
     def _draw_generic(self, backend: Backend, body: Rect, theme: Theme) -> None:
+        """A Boolean of no known kind, inside ``body``: a rounded rect for a
+        square body; for any other, a pill along the body's long axis with a
+        thumb at the end of the current state (right or top when on, left or
+        bottom when off). The fill is the stored color of the state, else the
+        theme's on or off color, and the caption is centered on the body."""
         x1, y1, x2, y2 = body
-        fill = theme.wire_bool if self.on else theme.fp_panel
-        backend.rect(x1, y1, x2, y2, fill=fill, stroke=theme.struct_border,
-                     stroke_width=1.0, rx=(y2 - y1) / 2)
-        thumb_x = x2 - (y2 - y1) / 2 if self.on else x1 + (y2 - y1) / 2
-        backend.circle(thumb_x, (y1 + y2) / 2, (y2 - y1) / 2 - 3, fill=theme.canvas,
-                        stroke=theme.struct_border, stroke_width=1.0)
+        width, height = x2 - x1, y2 - y1
+        fill = self.state_color or (theme.wire_bool if self.on else theme.fp_panel)
+        short = min(width, height)
+        if width == height:
+            backend.rect(x1, y1, x2, y2, fill=fill, stroke=theme.struct_border,
+                         stroke_width=1.0, rx=short / 4)
+        else:
+            backend.rect(x1, y1, x2, y2, fill=fill, stroke=theme.struct_border,
+                         stroke_width=1.0, rx=short / 2)
+            radius = max(short / 2 - 3, 1.0)
+            if width > height:
+                cx = x2 - short / 2 if self.on else x1 + short / 2
+                cy = (y1 + y2) / 2
+            else:
+                cx = (x1 + x2) / 2
+                cy = y1 + short / 2 if self.on else y2 - short / 2
+            backend.circle(cx, cy, radius, fill=theme.canvas,
+                           stroke=theme.struct_border, stroke_width=1.0)
+        kinds.draw_caption(backend, body, self.caption, self.caption_style)
 
 
 def _state_color(part: ParsedFPPart | None, on: bool) -> str | None:

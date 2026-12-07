@@ -294,6 +294,7 @@ class ParsedTerminalLine:
     hidden: bool = False
     property_code: tuple[int, ...] = ()
     class_type: str | None = None
+    dotnet_type: str | None = None
 
 
 @dataclass(frozen=True)
@@ -589,6 +590,7 @@ def _parse_terminal_line(cursor: Cursor, indent: int) -> ParsedTerminalLine:
         hidden=stated.hidden,
         property_code=stated.property_code,
         class_type=None if stated.class_type is None else str(stated.class_type),
+        dotnet_type=None if stated.dotnet_type is None else str(stated.dotnet_type),
     )
 
 

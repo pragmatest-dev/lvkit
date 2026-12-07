@@ -43,6 +43,7 @@ from .lvnet_scalar import lvnet_typed_scalar, string_text_of_literal
 from .models import AnyGraphNode, PrimitiveNode, VINode
 from .netlist_models import DefaultValue, UnknownDefault
 from .netlist_value import pane_saved_default
+from .op_walk import is_void_slot
 from .terminal_layout import LaidOutTerminal, lay_out_node
 from .type_default_value import (
     default_structured_value,
@@ -216,6 +217,8 @@ def instance_default(
         type_descriptor=label,
         lv_type=lv_type,
     )
+    if isinstance(node, VINode) and is_void_slot(lv_type):
+        return bare
     planned = _index_array_default(graph, node, terminal, label)
     if planned is not None:
         return planned

@@ -74,16 +74,25 @@ class RefnumTag:
 
     ``tag_code`` is ``tagType`` (None when absent); ``dll_name`` is
     ``tagDLLName`` (None for ``[NULL]``); ``dll_path`` is ``tagDLLPath`` as the
-    path text (``path_value``), None when empty; ``variant_index`` is
-    ``variantIndex``, which is also the ``Index`` of the VI's ``STR`` section
-    that annotates the session (``session_class``; None when the VI has no such
-    section)."""
+    path text (``path_value``), None when empty; ``session_class`` is the VI's
+    ``STR`` section annotating the session, the one the file's ``variantIndex``
+    names (None when the VI has no such section)."""
 
     tag_code: int | None = None
     dll_name: str | None = None
     dll_path: str | None = None
-    variant_index: int | None = None
     session_class: SessionClass | None = None
+
+    def has_record(self, io_name_code: int | None) -> bool:
+        """Whether the tag stores something the type does not already say: a kind
+        other than the kind of the reference's nested I/O name type
+        (``io_name_code``), a DLL name or path, or a session annotation."""
+        return (
+            (self.tag_code is not None and self.tag_code != io_name_code)
+            or self.dll_name is not None
+            or self.dll_path is not None
+            or self.session_class is not None
+        )
 
     @property
     def tag_type(self) -> RefnumTagKind | None:

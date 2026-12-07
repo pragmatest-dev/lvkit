@@ -17,6 +17,7 @@ from ..string_literal import quote_name
 from .interface_order import WiringRequirement
 from .lvnet_grammar import _LVNET_TYPE_SEP, _LVNET_UNWIRED
 from .lvnet_lex import read_name, scan_uid
+from .lvnet_positions import positions_text, read_positions
 from .lvnet_quoted import LvnetParseError
 
 NAME_QUOTE = "'"
@@ -33,9 +34,7 @@ REQUIREMENT_WORDS = {
 }
 REQUIREMENT_BY_WORD = {word: req for req, word in REQUIREMENT_WORDS.items()}
 
-_FOLLOWS_PART = re.compile(
-    rf"with \({FOLLOWS_KEY}=\[({INDEX_MARK}\d+(?:, {INDEX_MARK}\d+)*)\]\)"
-)
+_FOLLOWS_PART = re.compile(rf"with \({FOLLOWS_KEY}=(\[.*\])\)")
 
 
 def front_panel_token(name: str, uid: str | None, index: int | None) -> str:
@@ -63,8 +62,7 @@ def follows_text(follows: tuple[int, ...]) -> str:
     for none."""
     if not follows:
         return ""
-    slots = ", ".join(f"{INDEX_MARK}{k}" for k in follows)
-    return f" with ({FOLLOWS_KEY}=[{slots}])"
+    return f" with ({FOLLOWS_KEY}={positions_text(follows)})"
 
 
 def read_follows(text: str) -> tuple[int, ...]:
@@ -75,7 +73,7 @@ def read_follows(text: str) -> tuple[int, ...]:
     found = _FOLLOWS_PART.fullmatch(text.strip())
     if found is None:
         raise LvnetParseError(f"not a 'with (follows=[@k, …])' part: {text!r}")
-    return tuple(int(slot[1:]) for slot in found.group(1).split(", "))
+    return read_positions(found.group(1))
 
 
 def read_token(

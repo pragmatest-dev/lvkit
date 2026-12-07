@@ -40,6 +40,19 @@ def type_id_number(type_ref: str | None) -> int | None:
     return int(match.group(1)) if match else None
 
 
+def recorded_call_pane(
+    type_map: dict[int, LVType] | None, type_id: int | None
+) -> LVType | None:
+    """The Function type a subVI call's ``<connectorTM>`` names (or the one Function
+    a cluster there holds): the callee's connector pane as the calling VI records
+    it. None when the call names none."""
+    recorded = type_map.get(type_id) if type_map and type_id is not None else None
+    if recorded is not None and recorded.pane is None and recorded.fields:
+        functions = [f.type for f in recorded.fields if f.type and f.type.pane]
+        recorded = functions[0] if len(functions) == 1 else None
+    return recorded
+
+
 def resolve_type(type_ref: str, type_map: dict[int, str]) -> str:
     """Resolve TypeID(N) reference to type name.
 
