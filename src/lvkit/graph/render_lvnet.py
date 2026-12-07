@@ -61,9 +61,9 @@ from .lvnet_handles import (
     unmapped_name_handle_text,
 )
 from .lvnet_named_types import (
+    Departing,
     collect_named_types,
-    departing,
-    iter_named_subtypes,
+    control_view,
     render_lvnet_named_types,
 )
 from .lvnet_node_settings import node_header_settings
@@ -88,7 +88,6 @@ from .lvnet_type_write import (
     Expansion,
     dotnet_type_setting,
     expand_all,
-    structure_text,
     type_text,
 )
 from .lvnet_uses_block import render_lvnet_uses
@@ -96,6 +95,7 @@ from .lvnet_value_write import value_text
 from .lvnet_vi_header import description_line_text, vi_header_text
 from .lvnet_wire_description import expand_wire_descriptions, tag_source
 from .netlist_call_patterns import stated_patterns
+from .netlist_compare import types_equal
 from .netlist_models import (
     BorderNodeSettings,
     BoundaryOutput,
@@ -232,6 +232,9 @@ class _LvnetHandles:
     # Which named types are written by their structure where they stand: those
     # whose copy is not the one the ``types:`` section of verbose text holds.
     expansion: Expansion = expand_all
+    # The ``types:`` entries by identity: a constant's own type is the control's,
+    # which its position's wire type is read back to (``control_view``).
+    entries: dict[str, LVType] = field(default_factory=dict)
     # The same for a position a wire carries, whose copy is compared with the
     # entry's wire view.
     wire_expansion: Expansion = expand_all
@@ -364,8 +367,9 @@ def _assign_lvnet_handles(module: NetlistModule, *, verbose: bool) -> _LvnetHand
         output_indices=_collect_output_indices(module.body, verbose=verbose),
         show_ids=verbose,
         entry_patterns=stated_patterns(module.dependencies),
-        expansion=departing(entries),
-        wire_expansion=departing(entries, wire=True),
+        expansion=Departing(entries),
+        entries=entries,
+        wire_expansion=Departing(entries, wire=True),
         shared_names=_shared_labels(module),
         front_panel_uids={
             t.terminal_uid: t.front_panel_uid
@@ -1095,21 +1099,14 @@ def _render_lvnet_document(
     )
 
 
-def _departs_from_types_section(lv_type: LVType, handles: _LvnetHandles) -> bool:
-    """Whether some named type in ``lv_type`` differs from the definition the
-    ``types:`` section holds under its name, so that reading the name would give
-    another type."""
-    return any(handles.expansion(named) for _, named in iter_named_subtypes(lv_type))
-
-
 def _constant_group(
     net: NetRef, site_type: LVType | None, handles: _LvnetHandles
 ) -> str:
     """The settings group of an inline constant: in verbose text its display format,
-    its unit label and its own type when that is not the type of the position that
-    reads it (every position that declares none) or when a name in it would read as
-    another type; in terse text only a shown unit label; empty for any other
-    source."""
+    its unit label and its own type when that is not the type the reader rebuilds
+    for the position (the control's type of the position's wire type,
+    ``control_view``; every position that declares none); in terse text only a shown
+    unit label; empty for any other source."""
     if not isinstance(net, ConstantRef):
         return ""
     if net.constant_uid is not None and net.constant_uid in handles.by_uid:
@@ -1122,11 +1119,8 @@ def _constant_group(
         )
     own: TypeText | None = None
     if net.lv_type is not None:
-        departs = _departs_from_types_section(net.lv_type, handles)
-        if (
-            departs
-            or site_type is None
-            or structure_text(net.lv_type) != structure_text(site_type)
+        if site_type is None or not types_equal(
+            net.lv_type, control_view(site_type, handles.entries.get)
         ):
             own = TypeText(type_text(net.lv_type, expand=handles.expansion))
     return lvnet_settings_group(

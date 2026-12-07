@@ -19,12 +19,14 @@ from lvkit.graph.netlist_compare import compare_models, types_equal, unexplained
 from lvkit.graph.netlist_models import (
     ConnectorPane,
     ConnectorPaneTerminal,
+    ConstantRef,
     DependencyKind,
     NetlistDependency,
     NetlistInstance,
     NetlistInstanceKind,
     NetlistModule,
     NetlistOutput,
+    NetlistTerminalBinding,
     NodeTerminal,
     WiringRequirement,
 )
@@ -401,3 +403,71 @@ def test_an_error_cluster_labelled_in_capitals_is_a_plain_cluster() -> None:
     ) in text
     assert "out 'out'@0 : Error" in text
     assert rebuilt.body[0].outputs[0].lv_type == capitals  # type: ignore[union-attr]
+
+
+def _constant_input(site: LVType, constant: LVType) -> NetlistInstance:
+    return NetlistInstance(
+        uid="9",
+        name="Use Mode",
+        occurrence=None,
+        inputs=[
+            NetlistTerminalBinding(
+                name="mode",
+                type="x",
+                net=ConstantRef(
+                    constant_uid="77", value="0", lv_type=constant, label="m"
+                ),
+                default=None,
+                lv_type=site,
+                index=0,
+            )
+        ],
+        outputs=[],
+        kind=NetlistInstanceKind.SUBVI,
+    )
+
+
+def test_a_constant_holds_its_typedefs_control_view_with_no_type_setting() -> None:
+    ring = _ring("Lib:Mode.ctl")
+    module = _module(
+        body=[_constant_input(wire_view(ring), ring)],
+        dependencies=[_callee(_terminal("mode", "input", 0, ring))],
+    )
+    text, rebuilt = _round_trip(module)
+    assert (
+        "in 'mode'@0 : TypeDef{'Lib:Mode.ctl'} with (constant=#77, "
+        'constant-label="m") = 0' in text
+    )
+    assert "constant-type" not in text
+    assert rebuilt.body[0].inputs[0].net.lv_type == ring  # type: ignore[union-attr]
+    assert rebuilt.body[0].inputs[0].lv_type == wire_view(ring)  # type: ignore[union-attr]
+
+
+def test_a_constant_whose_copy_is_not_the_entrys_writes_its_structure() -> None:
+    ring = _ring("Lib:Mode.ctl")
+    other = _ring("Lib:Mode.ctl")
+    other.values = {"Only": EnumValue(0)}
+    module = _module(
+        body=[_constant_input(wire_view(ring), other)],
+        dependencies=[_callee(_terminal("mode", "input", 0, ring))],
+    )
+    text, rebuilt = _round_trip(module)
+    assert "constant-type=TypeDef{'Lib:Mode.ctl' : Ring{U32, 'Only'=0}}" in text
+    assert rebuilt.body[0].inputs[0].net.lv_type == other  # type: ignore[union-attr]
+
+
+def test_one_structure_is_one_name_at_a_wire_and_in_an_entry() -> None:
+    ring = _ring("Lib:Mode.ctl")
+    spec = _cluster(None, mode=wire_view(ring), x=_scalar("NumInt32"))
+    outer = _cluster("Lib:Outer.ctl", spec=spec)
+    module = _module(
+        body=[_instance(outer, "5"), _instance(spec, "6")],
+        dependencies=[_callee(_terminal("mode", "input", 0, ring))],
+    )
+    text, _ = _round_trip(module)
+    assert (
+        "    type 'Cluster 1' : "
+        "Cluster{'mode' : TypeDef{'Lib:Mode.ctl' : U32}, 'x' : I32}"
+    ) in text
+    assert "    type 'Lib:Outer.ctl' : Cluster{'spec' : 'Cluster 1'}" in text
+    assert text.count("'Cluster 1'") == 3

@@ -47,6 +47,7 @@ from .lvnet_lex import (
     scan_type,
     split_top_level,
 )
+from .lvnet_named_types import control_view
 from .lvnet_pane_type import FUNCTION_NAME, PANE_WORD, read_pane
 from .lvnet_quoted import (
     LvnetParseError,
@@ -299,6 +300,16 @@ class TypeTable:
         a ring is its number and a reference has no record of its control."""
         read = self.read(text)
         return None if read is None else wire_view(read)
+
+    def control_view(self, wire: LVType | None) -> LVType | None:
+        """The type of a control or constant at a position whose wire type is
+        ``wire``: each typedef in it replaced by its ``types:`` entry when it is the
+        entry's wire view (spec §10.2)."""
+        if wire is None:
+            return None
+        return control_view(
+            wire, lambda i: self._named_type(i) if i in self._entries else None
+        )
 
     def _read(self, text: str) -> LVType | None:
         if text.startswith("'"):

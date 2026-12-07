@@ -10,6 +10,7 @@ off. The tables of words are shared with ``lvnet_type_read``.
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Protocol
 
 from ..lv_type_codes import BOOLEAN_TYPE_NAMES, is_unit_number_name, plain_number_name
 from ..measure_flavors import flavor_type_word
@@ -107,8 +108,20 @@ FIXED_POINT_UNSIGNED = "unsigned"
 # Writes a value of a type (``lvnet_value_write.value_text``): handed to the type
 # writer, as values hold types and types hold values.
 ValueWriter = Callable[[object, LVType | None], str]
-# Says whether a named type is written by its structure where it stands.
-Expansion = Callable[[LVType], bool]
+
+
+class Expansion(Protocol):
+    """Says whether a named type is written by its structure where it stands.
+    ``control`` is the same rule for the type of a control, which is how a type that
+    is written more than once is defined (spec §10.2): one definition for every
+    position that writes it."""
+
+    def __call__(self, named: LVType) -> bool: ...
+
+    @property
+    def control(self) -> Expansion: ...
+
+
 # The keywords that name a part of a type (spec §2.3).
 DIMENSIONS_KEY = "dimensions"
 DIMENSION_SIZES_KEY = "dimension-sizes"
@@ -144,9 +157,18 @@ def event_code_text(code: int | None) -> str:
     return unknown_event_type_text(code)
 
 
-def expand_all(_named: LVType) -> bool:
+class _ExpandAll:
     """The ``Expansion`` that writes every named type by its structure."""
-    return True
+
+    def __call__(self, named: LVType) -> bool:
+        return True
+
+    @property
+    def control(self) -> Expansion:
+        return self
+
+
+expand_all: Expansion = _ExpandAll()
 
 
 def type_text(
@@ -166,11 +188,15 @@ def type_text(
         structure = written_type(
             _definition_word(lv_type),
             lambda: definition_text(lv_type, expand, values),
+            lambda: definition_text(lv_type, expand.control, values),
         )
         identity = quote_name(lv_type.typedef_name)
         return _braced(TYPEDEF_WORD, f"{identity} : {structure}")
+    control = None if expand is None else expand.control
     return written_type(
-        naming_word(lv_type), lambda: definition_text(lv_type, expand, values)
+        naming_word(lv_type),
+        lambda: definition_text(lv_type, expand, values),
+        lambda: definition_text(lv_type, control, values),
     )
 
 

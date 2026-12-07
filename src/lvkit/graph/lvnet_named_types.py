@@ -10,7 +10,9 @@ write (it leaves out the connector panes of ``uses:``).
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+import dataclasses
+from collections.abc import Callable, Iterator, Mapping
+from typing import Any
 
 from ..models import LVType, LVTypeKind, _is_canonical_error_cluster
 from ..string_literal import quote_name
@@ -137,7 +139,7 @@ def collect_named_types(module: NetlistModule, *, verbose: bool) -> dict[str, LV
     """Every named type the document of ``module`` needs an entry for, by
     identity, sorted. Each VI file holds its own copy of a typedef, so the entry is
     the VI's own copy (``_entry_copy``); a dependency's copy that differs is
-    written where it stands (``departing``)."""
+    written where it stands (``Departing``)."""
     copies: dict[str, list[LVType]] = {}
     for lv_type in module_types(module, verbose=verbose):
         for identity, named in iter_named_subtypes(lv_type):
@@ -145,21 +147,75 @@ def collect_named_types(module: NetlistModule, *, verbose: bool) -> dict[str, LV
     return {identity: _entry_copy(copies[identity]) for identity in sorted(copies)}
 
 
-def departing(entries: Mapping[str, LVType], *, wire: bool = False) -> Expansion:
+def control_view(
+    lv_type: LVType,
+    entry_of: Callable[[str], LVType | None],
+    _open: frozenset[str] = frozenset(),
+) -> LVType:
+    """``lv_type`` with each typedef in it that is the wire view of its ``types:``
+    entry replaced by that entry: the type of a control or constant, which keeps a
+    ring's items and a reference's record, rebuilt from the wire's type (spec
+    §10.2). A typedef whose copy is not the entry's wire view stays as it is, and so
+    does everything that is not a typedef. ``entry_of`` gives an identity's entry,
+    None for none; a type with nothing to replace comes back unchanged (the same
+    object)."""
+    identity = named_identity(lv_type)
+    if identity is None:
+        return _members_in_control_view(lv_type, entry_of, _open)
+    if identity not in _open:
+        entry = entry_of(identity)
+        if entry is not None and types_equal(lv_type, wire_view(entry)):
+            return entry
+    return _members_in_control_view(lv_type, entry_of, _open | {identity})
+
+
+def _members_in_control_view(
+    lv_type: LVType, entry_of: Callable[[str], LVType | None], open_: frozenset[str]
+) -> LVType:
+    """``lv_type`` with ``control_view`` applied to the members ``wire_view``
+    reaches: an element, a value and a cluster's fields."""
+    changes: dict[str, Any] = {}
+    if lv_type.element_type is not None:
+        element = control_view(lv_type.element_type, entry_of, open_)
+        if element is not lv_type.element_type:
+            changes["element_type"] = element
+    if lv_type.value_type is not None:
+        value = control_view(lv_type.value_type, entry_of, open_)
+        if value is not lv_type.value_type:
+            changes["value_type"] = value
+    if lv_type.kind in (LVTypeKind.CLUSTER, LVTypeKind.TYPEDEF_REF) and lv_type.fields:
+        fields = [
+            f
+            if f.type is None
+            else dataclasses.replace(f, type=control_view(f.type, entry_of, open_))
+            for f in lv_type.fields
+        ]
+        if any(new.type is not old.type for new, old in zip(fields, lv_type.fields)):
+            changes["fields"] = fields
+    return dataclasses.replace(lv_type, **changes) if changes else lv_type
+
+
+@dataclasses.dataclass(frozen=True)
+class Departing:
     """The ``Expansion`` that writes a named type by its structure when its copy
     is not the one its ``types:`` entry holds, so that reading the name would give
     another type (spec §10.2); a copy that equals the entry is written by name.
     The entry is a control's type, so at a position a wire carries (``wire``) the
     copy is compared with the entry's wire view."""
 
-    def expand(named: LVType) -> bool:
+    entries: Mapping[str, LVType]
+    wire: bool = False
+
+    def __call__(self, named: LVType) -> bool:
         identity = named_identity(named)
-        entry = entries.get(identity) if identity is not None else None
+        entry = self.entries.get(identity) if identity is not None else None
         if entry is None or entry is named:
             return False
-        return not types_equal(named, wire_view(entry) if wire else entry)
+        return not types_equal(named, wire_view(entry) if self.wire else entry)
 
-    return expand
+    @property
+    def control(self) -> Expansion:
+        return Departing(self.entries)
 
 
 def render_lvnet_named_types(
