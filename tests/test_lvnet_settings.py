@@ -43,6 +43,7 @@ from lvkit.graph.netlist_models import (
     CallThread,
     CaseSettings,
     CompoundMode,
+    EventNodeSettings,
     ExpressViSettings,
     FeedbackSettings,
     ForLoopSettings,
@@ -53,7 +54,6 @@ from lvkit.graph.netlist_models import (
     LoopCondition,
     MuMerge,
     NameText,
-    NodeLabelSettings,
     NodeSettings,
     NodeTerminal,
     ObjectNodeSettings,
@@ -214,8 +214,8 @@ _SETTING_CASES: list[tuple[str, NodeSettings, str]] = [
         ),
         " with (configuration=Cluster('Auto Reset'=True, 'Time Target (s)'=5))",
     ),
-    ("event-data-node", NodeLabelSettings(), ""),
-    ("event-filter-node", NodeLabelSettings(), ""),
+    ("event-data-node", EventNodeSettings(), ""),
+    ("event-filter-node", EventNodeSettings(), ""),
     ("free-label", FormulaSettings(text="Notes"), ' with (text="Notes")'),
     (
         "call-library",
@@ -702,6 +702,8 @@ def test_json_carries_every_setting_by_its_lvnet_name() -> None:
     assert settings_to_json(FunctionSettings(mode=CompoundMode.UNREAD)) == {
         **_NO_OPTIONS,
         "mode": "?",
+        "object": None,
+        "rows": None,
         **_NO_LABEL,
     }
 

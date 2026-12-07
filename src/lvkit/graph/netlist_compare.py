@@ -17,11 +17,11 @@ from enum import Enum
 from typing import TypeVar
 
 from ..models import LVType
-from .lvnet_drives import is_dead_slot
 from .lvnet_named_types import named_identity
 from .netlist_models import (
     BoundaryOutput,
     ConnectorPaneTerminal,
+    ConstantRef,
     NetlistBoundaryInput,
     NetlistConstant,
     NetlistFrame,
@@ -30,7 +30,6 @@ from .netlist_models import (
     NetlistOutput,
     NetlistPropertyAccess,
     NetlistTerminalBinding,
-    NodeTerminal,
     TunnelType,
 )
 from .typedef import TypedefInfo, TypedefRef
@@ -57,6 +56,17 @@ class FieldRule:
 
 _Key = tuple[type, str]
 
+# The fields that hold a value of the type in the same dataclass's ``lv_type``.
+# A value written for an ambiguous type (spec §10.2) names its fields by the
+# occurrence's structure, which the type's single ``types:`` entry may not be.
+_VALUE_FIELDS: frozenset[_Key] = frozenset(
+    {
+        (ConnectorPaneTerminal, "default"),
+        (ConstantRef, "value"),
+        (NetlistConstant, "value"),
+    }
+)
+
 
 def _rules(
     kind: FieldKind,
@@ -76,7 +86,6 @@ def _rules(
 
 _NC = FieldKind.NOT_CARRIED
 _DV = FieldKind.DERIVED
-_KL = FieldKind.KNOWN_LOSS
 
 FIELD_RULES: dict[_Key, FieldRule] = {
     # --- not carried: spec §11.3 ---
@@ -200,24 +209,6 @@ FIELD_RULES: dict[_Key, FieldRule] = {
         "a node's #n count is computed from the module's nodes (``netref_text``)",
         [(NetlistInstance, "occurrence")],
     ),
-    # --- known loss ---
-    **_rules(
-        _KL,
-        "§3",
-        "an unnamed Bundle / Unbundle element is written `@k`, as is the node's "
-        "unnamed cluster terminal; which of them is an element is the node's "
-        "field-terminal list in the file, not in the text",
-        [(NodeTerminal, "element"), (NetlistTerminalBinding, "element")],
-        phase="D",
-    ),
-    **_rules(
-        _KL,
-        "§10.2",
-        "the .NET type of a type that is neither a .NET reference nor an array is "
-        "not in the text",
-        [(LVType, "dotnet_type")],
-        phase="D",
-    ),
 }
 
 
@@ -290,18 +281,6 @@ def _note(
     found.append(FieldMismatch(path, owner, field, detail, _short(a), _short(b)))
 
 
-def _written_terminals(owner: type, field: str, value: object) -> object:
-    """A node's terminals as the text lists them: an unwired ``Void`` slot has no
-    line (``is_dead_slot``), so it is left out of the comparison."""
-    if owner is NetlistInstance and field == "inputs":
-        assert isinstance(value, list)
-        return [b for b in value if not is_dead_slot(b.type, b.net is not None)]
-    if owner is NetlistInstance and field == "outputs":
-        assert isinstance(value, list)
-        return [o for o in value if not is_dead_slot(o.type, o.read)]
-    return value
-
-
 def _walk(
     a: object,
     b: object,
@@ -335,13 +314,19 @@ def _walk(
             return
     if dataclasses.is_dataclass(a) and not isinstance(a, type):
         cls = type(a)
+        held = getattr(a, "lv_type", None)
+        value_in_ambiguous_type = (
+            isinstance(held, LVType) and named_identity(held) in ambiguous
+        )
         for f in dataclasses.fields(a):
             rule = FIELD_RULES.get((cls, f.name))
             if rule is not None and rule.kind is not FieldKind.KNOWN_LOSS:
                 continue
+            if value_in_ambiguous_type and (cls, f.name) in _VALUE_FIELDS:
+                continue
             _walk(
-                _written_terminals(cls, f.name, getattr(a, f.name)),
-                _written_terminals(cls, f.name, getattr(b, f.name)),
+                getattr(a, f.name),
+                getattr(b, f.name),
                 f"{path}.{f.name}",
                 cls,
                 f.name,

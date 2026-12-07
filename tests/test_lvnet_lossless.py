@@ -47,6 +47,14 @@ def test_every_rule_names_a_dataclass_field() -> None:
             assert rule.phase is None and not rule.tiny, (owner, name)
 
 
+def test_no_field_is_a_known_loss() -> None:
+    """The round trip exempts nothing that lvnet should carry: every field of the
+    model is carried, derived or not carried by the spec's own list (§11.3)."""
+    assert [
+        key for key, rule in FIELD_RULES.items() if rule.kind is FieldKind.KNOWN_LOSS
+    ] == []
+
+
 # ---------------------------------------------------------------------------
 # The comparison, on hand-built models
 # ---------------------------------------------------------------------------

@@ -24,6 +24,7 @@ from ..vi_files import strip_vi_extension
 from .border_kind import BorderKind, terminal_word
 from .lvnet_case_values import case_header, case_line
 from .lvnet_drives import (
+    VOID_TYPE,
     SourceText,
     drive_line,
     frame_drives,
@@ -82,11 +83,12 @@ from .lvnet_terminal_line import (
     terminal_names,
     terminal_token,
 )
-from .lvnet_type_write import structure_text, type_text
+from .lvnet_type_write import dotnet_type_setting, structure_text, type_text
 from .lvnet_uses_block import render_lvnet_uses
 from .lvnet_value_write import value_text
 from .lvnet_vi_header import description_line_text, vi_header_text
 from .lvnet_wire_description import expand_wire_descriptions, tag_source
+from .netlist_call_patterns import stated_patterns
 from .netlist_models import (
     BorderNodeSettings,
     BoundaryOutput,
@@ -148,6 +150,8 @@ def lvnet_unwired_trailing(dv: DefaultValue) -> str:
     value = dv.value
     keyword = _LVNET_DEFAULT_KEYWORD
     if isinstance(value, UnknownDefault):
+        if dv.type_descriptor == VOID_TYPE:
+            return _LVNET_UNWIRED_KEYWORD  # a Void terminal holds no value
         shown = value.value
     elif isinstance(value, DefaultBehavior):
         keyword = _LVNET_DEFAULT_BEHAVIOR_KEYWORD
@@ -212,6 +216,9 @@ class _LvnetHandles:
     # The front-panel uid of every control and indicator, by its block diagram
     # terminal's uid: the ``#<uid>`` of a reference to a control (spec §9).
     front_panel_uids: dict[str, str] = field(default_factory=dict)
+    # The pattern each subVI ``uses:`` entry states, by identity: a call states its
+    # own pattern only when it is another.
+    entry_patterns: dict[str, int] = field(default_factory=dict)
     # Whether this is verbose text: a constant then shows its settings and its own
     # line.
     show_ids: bool = False
@@ -345,6 +352,7 @@ def _assign_lvnet_handles(module: NetlistModule, *, verbose: bool) -> _LvnetHand
         names=net_names(module),
         output_indices=_collect_output_indices(module.body, verbose=verbose),
         show_ids=verbose,
+        entry_patterns=stated_patterns(module.dependencies),
         named_definitions={
             identity: structure_text(named)
             for identity, named in collect_named_types(module, verbose=True).items()
@@ -508,7 +516,10 @@ def _render_lvnet_instance(
         header += f"{_LVNET_TYPE_SEP}{component}"
     header += lvnet_settings_group(
         node_header_settings(
-            instance, verbose=verbose, control_text=handles.control_text
+            instance,
+            verbose=verbose,
+            control_text=handles.control_text,
+            entry_pattern=handles.entry_patterns.get(instance.qualified_name or ""),
         )
     )
     if instance.kind in _SINGLE_LINE_KINDS:
@@ -525,7 +536,11 @@ def _render_lvnet_instance(
             line = _node_input_line(planned.binding, planned, handles)
         else:
             assert planned.output is not None
-            line = TerminalLine(planned, type_text(planned.output.lv_type))
+            line = TerminalLine(
+                planned,
+                type_text(planned.output.lv_type),
+                dotnet_type=dotnet_type_setting(planned.output.lv_type),
+            )
         row = rows.get(_row_key(planned.index, planned.line_order))
         if row is not None and (row.direction == "write") == (
             planned.direction == "in"
@@ -554,16 +569,17 @@ def _node_input_line(
     """The Terminal line of an input: wired (``= <source>``, with ``; inverted``
     for a Boolean wired through inversion, §3) or unwired (§4.1)."""
     type_label = type_text(b.lv_type)
+    dotnet = dotnet_type_setting(b.lv_type)
     if b.net is not None:
         net_str = _render_lvnet_source(b.net, handles, b.lv_type)
         if b.inverted:
             net_str = with_inverted(net_str)
-        return TerminalLine(planned, type_label, source=net_str)
+        return TerminalLine(planned, type_label, source=net_str, dotnet_type=dotnet)
     if b.hidden:
-        return TerminalLine(planned, type_label)
+        return TerminalLine(planned, type_label, dotnet_type=dotnet)
     assert b.default is not None
     unwired = lvnet_unwired_trailing(b.default)
-    return TerminalLine(planned, type_label, unwired=unwired)
+    return TerminalLine(planned, type_label, unwired=unwired, dotnet_type=dotnet)
 
 
 def _node_terminal_token(source: NodeTerminal, handles: _LvnetHandles) -> str:

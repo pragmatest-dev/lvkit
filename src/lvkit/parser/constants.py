@@ -101,6 +101,23 @@ NMUX_BY_NAME_NODE_CLASSES = frozenset({NODE_CLASS_NMUX, "decomposeClusterNode"})
 # position). Used by graph.op_walk's canonical lane-name resolver.
 NMUX_NAMED_LANE_NODE_CLASSES = NMUX_BY_NAME_NODE_CLASSES | {NODE_CLASS_EVENT_DATA_NODE}
 
+# Node classes whose terminals the file marks as the object the node acts on
+# (``dcoAgg``) and as its rows (``dcoList``): Bundle / Unbundle By Name, the
+# structure-boundary bundlers, Event Data and Event Filter Nodes, and the In Place
+# Element Structure's cluster, array and map border nodes. Other classes store the
+# same tags as plain lists of data-flow terminals, not as roles.
+OBJECT_ROW_NODE_CLASSES = frozenset(
+    {
+        NODE_CLASS_NMUX,
+        NODE_CLASS_MUX,
+        NODE_CLASS_DEMUX,
+        NODE_CLASS_EVENT_DATA_NODE,
+        "decomposeClusterNode",
+        "decomposeArrayNode",
+        MAP_ACCESS_NODE_TYPE,
+    }
+)
+
 # Node classes that are explicitly ignored during parsing.
 # These are known LabVIEW elements with no Python equivalent and no dataflow
 # output — they are intentionally not converted to graph nodes.

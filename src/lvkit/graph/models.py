@@ -121,6 +121,8 @@ class VINode(GraphNode):
     # The connector-pane PATTERN number (FPHb ``<conPane><conId>``) — the key
     # into ``connector_pane_geometry`` for the cell grid. None when the
     # VI has no connector pane parsed. LabVIEW stores only this id, not the grid.
+    # On a SubVI-CALL node it is the pattern of the callee's pane as the CALLING VI
+    # recorded it (its ``<connectorTM>`` Function type), None when it names none.
     connector_pattern_id: int | None = None
     # The VI's ownership chain from its own ``<LIBN>`` (owning .lvlib/.lvclass,
     # outermost first). On a SubVI-CALL node it's the CALLEE's chain (copied when

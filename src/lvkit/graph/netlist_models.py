@@ -44,14 +44,13 @@ class NodeTerminal:
     on the node (``None`` for a node written without terminal lines, a local
     variable, whose text does not carry it). ``path`` is the cluster-level names
     down to a nested Bundle / Unbundle By Name element (empty for any other
-    terminal) and ``element`` whether the terminal is one of those elements.
+    terminal).
     The node's name and its ``#n`` count are computed by ``netref_text``."""
 
     node_uid: str
     name: str | None
     index: int | None = None
     path: tuple[str, ...] = ()
-    element: bool = False
     description: str = field(default="", compare=False)
 
 
@@ -159,8 +158,7 @@ class NetlistTerminalBinding:
     terminal's OWN faithful ``LVType.type_descriptor()`` (never a Python type),
     present on every binding wired or not (lvnet §3: "never dropped"). ``index``
     is the terminal's index on its node, ``path`` the cluster-level names down to
-    a nested Bundle / Unbundle By Name element (empty for any other terminal) and
-    ``element`` whether it is one of those elements.
+    a nested Bundle / Unbundle By Name element (empty for any other terminal).
 
     ``default`` is populated ONLY when ``net is None`` -- the value or documented
     behaviour the callee records for the input (``instance_default``), the bare
@@ -193,7 +191,6 @@ class NetlistTerminalBinding:
     # variable), whose text does not carry it.
     index: int | None = None
     path: tuple[str, ...] = ()
-    element: bool = False
     # The terminal is hidden (objFlags bit 0x800000): it cannot be wired, so it has
     # no ``net`` and no ``default`` (spec §3, §4.1).
     hidden: bool = False
@@ -289,6 +286,11 @@ class TypeText(str):
     """The text of a type, as a setting's value: written as it is, never quoted."""
 
 
+class PositionList(tuple[int, ...]):
+    """Terminal positions, as a setting's value: written ``[@0, @2..@4]`` (spec
+    §2.3), a run of three or more consecutive positions as ``@a..@b``."""
+
+
 class NameText(str):
     """A name, as a setting's value: written as a quoted name token ``'…'`` (spec
     §2.2), the way a name is written wherever one stands."""
@@ -321,25 +323,51 @@ class NodeLabelSettings:
     caption: str | None = None
 
 
+@dataclass(frozen=True, kw_only=True)
+class RoleNodeSettings(NodeLabelSettings):
+    """A node whose file marks which terminals are the object it acts on and which
+    are its rows (spec §7): a Bundle or Unbundle By Name, an Event Data or Event
+    Filter Node, the Unbundle / Bundle Elements, Array Index / Replace Elements and
+    Map Get / Replace Value border nodes. ``object_`` (written ``object=``) is the
+    positions of the terminals the node acts on and ``rows`` the positions of its
+    rows; both are written in verbose text only, and both are ``None`` for a node
+    that has no rows."""
+
+    object_: PositionList | None = None
+    rows: PositionList | None = None
+
+
+@dataclass(frozen=True)
+class EventNodeSettings(RoleNodeSettings):
+    """An Event Data Node or an Event Filter Node: the label settings and the
+    ``object=`` / ``rows=`` of a ``RoleNodeSettings``."""
+
+
 @dataclass(frozen=True)
 class SubviSettings(NodeLabelSettings):
     """A subVI call: ``polymorphic`` is the polymorphic VI the call was placed
-    from, when the call runs one of its variants."""
+    from, when the call runs one of its variants. ``pattern`` is the call's own
+    connector-pane pattern id, written (verbose text) only when it differs from the
+    one its ``uses:`` entry states."""
 
     polymorphic: NameText | None = None
+    pattern: int | None = None
 
 
 @dataclass(frozen=True)
 class ExpressViSettings(NodeLabelSettings):
     """An Express VI call (spec §7): ``configuration`` is the value of every control
     of the copy saved in the calling VI that does not hold its type's default, a
-    cluster by the controls' names (``None`` when every control holds its default)."""
+    cluster by the controls' names (``None`` when every control holds its default).
+    ``pattern`` is the call's own connector-pane pattern, written (verbose text)
+    only when it differs from its ``uses:`` entry's (``SubviSettings``)."""
 
     configuration: ValueText | None = None
+    pattern: int | None = None
 
 
 @dataclass(frozen=True)
-class FunctionSettings(NodeLabelSettings):
+class FunctionSettings(RoleNodeSettings):
     """A function: ``primitive_id`` is the id the file stores for it (verbose text
     only) and ``mode`` the operation a Compound Arithmetic node combines its
     inputs with (``CompoundMode.UNREAD`` when the file's mode is not one lvkit
@@ -395,7 +423,7 @@ class InvokeNodeSettings(ObjectNodeSettings):
 
 
 @dataclass(frozen=True)
-class BorderNodeSettings(NodeLabelSettings):
+class BorderNodeSettings(RoleNodeSettings):
     """A border node of an In Place Element structure (spec §7): ``side`` is the half
     of its pair it is (``None`` when the file does not say), ``pair`` the pair
     object the file stores both halves with (``None`` when it stores none) and
@@ -569,11 +597,14 @@ class TerminalSettings:
     type, the type text of a constant whose type is not the position's. ``hidden``
     marks a node terminal the node does not draw; ``property_code`` is the code of
     each segment of the Property Node row the terminal is, and ``class_type`` the
-    class type the row stores when it differs from the node's reference type."""
+    class type the row stores when it differs from the node's reference type;
+    ``dotnet_type`` is the assembly-qualified .NET type of a .NET node's terminal
+    whose type word does not name it."""
 
     hidden: bool = False
     property_code: tuple[int, ...] = ()
     class_type: TypeText | None = None
+    dotnet_type: NameText | None = None
     inverted: bool = False
     constant: UidText | None = None
     constant_label: str | None = None
@@ -824,6 +855,16 @@ class NetlistInstance:
     # A subVI call's polymorphic VI, by its qualified name, when the call runs one
     # of its variants; ``None`` for every other call (``SubviSettings.polymorphic``).
     polymorphic: str | None = None
+    # A subVI or Express VI call's connector-pane pattern id as the calling VI
+    # records it: every slot of the callee's pane, so its unwired ``Void`` terminals
+    # have no line. The call's line states it only when it differs from the one its
+    # ``uses:`` entry states (the entry takes its callee's first call, in uid
+    # order). ``None`` when the VI records none: every ``Void`` terminal is written.
+    pattern: int | None = None
+    # The positions of the terminals the node acts on and of its rows, as the file
+    # marks them (``RoleNodeSettings``); empty for a node with no rows.
+    object_terminals: tuple[int, ...] = ()
+    row_terminals: tuple[int, ...] = ()
 
     def __post_init__(self) -> None:
         if self.qualified_name is None:
@@ -1484,6 +1525,11 @@ class NetlistDependency:
     found: str | None = None
     # The file is a strict type definition (``status=strict-type-def``, §7a).
     strict: bool = False
+    # A subVI's connector-pane pattern id as the calling VI recorded it for its calls
+    # of the callee (``pattern=<id>``, verbose text and JSON): every slot of the
+    # pane, so a call's unused slots are rebuilt from it. ``None`` for any other
+    # dependency and for a call the VI records no pane for.
+    pattern: int | None = None
     # The frames the copy of a malleable VI this entry is the pane of runs (one
     # per Type Specialization Structure, in document order); verbose lvnet and JSON
     # show them. Empty for any other dependency.
