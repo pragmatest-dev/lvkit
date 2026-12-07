@@ -1,7 +1,8 @@
-"""A front-panel cluster in the Modern look: its frame (``partID`` 9) is a bevel
-around the viewport (``partID`` 28), filled with the frame's own color
-(``modern.draw_inset_bevel``); the fields are drawn by the cluster glyph on top
-of it, without a frame of their own."""
+"""A front-panel cluster whose frame (``partID`` 9) is a bevel around the viewport
+(``partID`` 28) (``modern.draw_inset_bevel``): the Modern frame, filled with the
+frame's own color, and any look not measured (``style.py``), filled with the
+viewport's background, so the edge shows on any fill. The fields are drawn by the
+cluster glyph on top of it, without a frame of their own."""
 
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ VIEWPORT_PART_ID = 28
 
 
 @dataclass(frozen=True)
-class ModernClusterGlyph:
+class FramedClusterGlyph:
     """``fields`` drawn by ``inner`` (a cluster glyph with no frame of its own)
     over the bevel from ``frame_local`` to ``viewport_local`` (value-box-local,
     value box of size ``native_size``) filled ``fill``."""
@@ -40,14 +41,15 @@ class ModernClusterGlyph:
         self.inner.draw(backend, bounds, theme)
 
 
-def modern_cluster(
+def framed_cluster(
     ctrl: ParsedFPControl, inner: ClusterConstantGlyph, theme_fill: str
-) -> ModernClusterGlyph | None:
-    """The Modern drawing of ``ctrl``'s cluster, laid out from its frame and
-    viewport parts; None when its frame is not a Modern one or the heap has no
-    viewport. ``inner`` draws the fields; ``theme_fill`` fills the viewport when
-    the frame stores no color."""
-    if numeric_style(ctrl) != ControlStyle.MODERN:
+) -> FramedClusterGlyph | None:
+    """The bevel drawing of ``ctrl``'s cluster, laid out from its frame and
+    viewport parts; None when its frame is a measured look other than Modern
+    (``style.py``) or the heap has no viewport. ``inner`` draws the fields;
+    ``theme_fill`` fills the viewport when the heap stores no color."""
+    style = numeric_style(ctrl)
+    if style not in (ControlStyle.MODERN, ControlStyle.OTHER):
         return None
     frame_part = find_part(ctrl, FRAME_PART_ID)
     x1, y1, x2, y2 = value_extent(ctrl)
@@ -56,10 +58,16 @@ def modern_cluster(
     viewport = local_part_rect(ctrl, VIEWPORT_PART_ID, origin)
     if frame_part is None or frame is None or viewport is None:
         return None
-    return ModernClusterGlyph(
+    return FramedClusterGlyph(
         inner=inner,
         frame_local=frame,
         viewport_local=viewport,
         native_size=(x2 - x1, y2 - y1),
-        fill=frame_part.fg_color or theme_fill,
+        fill=(
+            frame_part.fg_color or theme_fill
+            if style == ControlStyle.MODERN
+            else modern.inset_fill(
+                find_part(ctrl, VIEWPORT_PART_ID), frame_part, theme_fill
+            )
+        ),
     )

@@ -22,6 +22,7 @@ from lvkit.graph.netlist_models import (
     NetlistConstant,
     NetlistDependency,
     NetlistInstance,
+    NetlistInstanceKind,
     NetlistModule,
     NetlistOutput,
     NodeTerminal,
@@ -267,11 +268,11 @@ def test_a_dotnet_class_is_one_name() -> None:
     lv_type = _refnum(
         "DotNet", dotnet_type=DotNetType.from_qualified("System.String, mscorlib")
     )
-    assert type_text(lv_type) == "NETRefnum{'System.String, mscorlib'}"
+    assert type_text(lv_type) == "DotNetRefnum{'System.String, mscorlib'}"
     assert TypeTable().read(type_text(lv_type)) == lv_type
     bare = _refnum("DotNet")
-    assert type_text(bare) == "NETRefnum"
-    assert TypeTable().read("NETRefnum") == bare
+    assert type_text(bare) == "DotNetRefnum"
+    assert TypeTable().read("DotNetRefnum") == bare
 
 
 def test_a_ring_with_sparse_numbers_and_an_enum_with_them_write_each_number() -> None:
@@ -282,6 +283,17 @@ def test_a_ring_with_sparse_numbers_and_an_enum_with_them_write_each_number() ->
     )
     assert type_text(ring) == "Ring{I32, 'a'=5, 'b'=9}"
     assert TypeTable().read(type_text(ring)) == ring
+
+
+def test_an_enum_with_no_items_is_written_without_items_not_as_unknown() -> None:
+    """A stored enum with no items (``{}``) is the item list, empty; ``?`` is
+    only for items lvkit does not know (``None``)."""
+    empty = LVType(LVTypeKind.ENUM, underlying_type="UnitUInt16", values={})
+    unknown = LVType(LVTypeKind.ENUM, underlying_type="UnitUInt16")
+    assert type_text(empty) == "Enum{U16}"
+    assert type_text(unknown) == "Enum{U16, ?}"
+    assert TypeTable().read(type_text(empty)) == empty
+    assert TypeTable().read(type_text(unknown)) == unknown
 
 
 def test_a_name_with_brackets_quotes_and_commas_survives() -> None:
@@ -499,10 +511,10 @@ def test_a_flavor_code_the_table_does_not_name_is_measure_data_with_its_code() -
     assert TypeTable().read("MeasureData") == bare
 
 
-def test_an_unwired_void_slot_is_not_compared() -> None:
-    """The text has no line for a node's unwired ``Void`` slot, so the model that
-    holds one and the model rebuilt without it are the same node; a ``Void``
-    output something reads has its line and is compared."""
+def test_an_unwired_void_slot_of_a_subvi_call_is_compared_like_any_terminal() -> None:
+    """The reader rebuilds a call's unwired ``Void`` slot from its pattern, so the
+    comparison leaves none out: a call that holds one and a call without it differ,
+    as a ``Void`` output something reads and any other node's terminal do."""
     error = NetlistOutput(
         net=NodeTerminal(node_uid="5", name="error out", index=0),
         type="Error",
@@ -515,14 +527,24 @@ def test_an_unwired_void_slot_is_not_compared() -> None:
     )
     read_void = dataclasses.replace(spare, read=True)
 
-    def module(*outputs: NetlistOutput) -> NetlistModule:
+    def module(
+        *outputs: NetlistOutput, kind: NetlistInstanceKind = NetlistInstanceKind.SUBVI
+    ) -> NetlistModule:
         node = NetlistInstance(
-            uid="5", name="Parse", occurrence=None, inputs=[], outputs=list(outputs)
+            uid="5",
+            name="Parse",
+            occurrence=None,
+            inputs=[],
+            outputs=list(outputs),
+            kind=kind,
         )
         return NetlistModule(vi_name="T.vi", inputs=[], outputs=[], body=[node])
 
-    with_spare = module(error, spare)
     without = module(error)
-    assert [m for m in compare_models(with_spare, without) if m.rule is None] == []
-    kept = [m for m in compare_models(module(error, read_void), without)]
-    assert [m.detail for m in kept] == ["length"]
+    assert [m.detail for m in compare_models(module(error, spare), without)] == [
+        "length"
+    ]
+    assert [m.detail for m in compare_models(module(error, read_void), without)] == [
+        "length"
+    ]
+    assert compare_models(module(error, spare), module(error, spare)) == []

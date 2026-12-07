@@ -330,7 +330,7 @@ def test_a_control_record_extends_the_reference_braces(tmp_path: Path) -> None:
     )
     record = (
         "UserDefinedTagRefnum{'Task', IOName{daqmx-task-name}, type-name='NIDAQ', "
-        "variant-index=2, session-class=Session(display-filter=4104)}"
+        "session-class=Session(display-filter=4104)}"
     )
     (line,) = [ln for ln in views.lvnet.splitlines() if "constant-type=" in ln]
     assert f"constant-type={record})" in line
@@ -352,7 +352,7 @@ def test_the_session_type_class_is_written_as_the_file_stores_it(
         )
         assert (
             "constant-type=VISAResourceNameRefnum{'Instr', IOName{visa-resource-name}, "
-            f"variant-index=6, session-class=Session(type-class='{stored}')}})"
+            f"session-class=Session(type-class='{stored}')}})"
         ) in views.lvnet
         _round_trips(views)
 
@@ -408,6 +408,6 @@ def test_a_control_kind_the_reference_has_no_io_name_type_for_is_written_as_kind
     assert (
         "constant-type=VISAResourceNameRefnum{'Instr', "
         "io-name : IOName{visa-resource-name}, "
-        "variant-index=6, session-class=Session(type-class='Instr')})"
+        "session-class=Session(type-class='Instr')})"
     ) in views.lvnet
     _round_trips(views)

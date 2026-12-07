@@ -14,7 +14,7 @@ import math
 import struct
 import warnings
 import xml.etree.ElementTree as ET
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -51,6 +51,7 @@ from lvkit.models import (
 )
 from lvkit.path_value import format_path
 from lvkit.picture_records import PictureData, walk_picture
+from lvkit.session_class import SessionClass
 from lvkit.text_encoding import xml_text_encoding
 from lvkit.timestamp_value import (
     TIMESTAMP_FLAVOR,
@@ -208,10 +209,10 @@ from .property_class_types import resolve_property_class_types
 from .refnum_tag_reader import read_refnum_tag
 from .refnum_value import TAG_FLATTENED_REFNUM_TYPE, TAG_REFNUM_TYPES, handle_text
 from .scanf_dcos import mark_paired_output
-from .session_class import attach_session_classes
+from .session_class import read_session_classes
 from .signal_sources import declared_outputs, source_first
 from .type_mapping import parse_type_map_rich
-from .type_resolution import resolve_type_rich, type_id_number
+from .type_resolution import recorded_call_pane, resolve_type_rich, type_id_number
 from .typedef_ties import tie_typedef_records
 from .utils import (
     decode_xml_entities_to_bytes,
@@ -354,6 +355,11 @@ def parse_vi(
     # does not (see parse_selector_tables / _apply_selector_tables). The same read
     # gives the default data that constants and controls keep their values in.
     selector_tables, default_space = _parse_dataspace(main_xml)
+    sessions = (
+        read_session_classes(parsed_xml(main_xml))
+        if main_xml is not None and Path(main_xml).exists()
+        else {}
+    )
 
     # Parse block diagram (+ optional geometry from the SAME parsed heap)
     block_diagram, bd_layout = _parse_block_diagram(
@@ -365,6 +371,7 @@ def parse_vi(
         main_xml=main_xml,
         table_index_shift=default_space.index_shift or 0,
         default_space=default_space,
+        sessions=sessions,
     )
 
     # Parse front panel
@@ -387,6 +394,7 @@ def parse_vi(
         default_space=default_space,
         fonts=fonts,
         container_local=children_in_container_space(lv_version),
+        sessions=sessions,
     )
 
     # Parse connector pane
@@ -413,7 +421,6 @@ def parse_vi(
     # Both read the main XML this scope already holds.
     wiring_rules: dict[int, int] = {}
     if main_path is not None and main_path.exists() and file_metadata is not None:
-        attach_session_classes(parsed_xml(main_path), front_panel, block_diagram)
         front_panel.lv_version = lv_version
         file_metadata.setdefault("window", {})["window_bounds"] = (
             front_panel.window_bounds
@@ -592,6 +599,7 @@ def _parse_block_diagram(
     main_xml: Path | str | None = None,
     table_index_shift: int = 0,
     default_space: DefaultDataSpace | None = None,
+    sessions: Mapping[int, SessionClass] | None = None,
 ) -> tuple[ParsedBlockDiagram, Layout | None]:
     """Parse block diagram from BD XML.
 
@@ -607,7 +615,7 @@ def _parse_block_diagram(
     resolve_ext_func_calls(nodes, main_xml, type_map)
     resolve_property_class_types(nodes, type_map)
     resolve_xnode_libraries(nodes, main_xml)
-    constants = extract_constants(root, default_space, type_map)
+    constants = extract_constants(root, default_space, type_map, sessions)
     labels = extract_free_labels(root)
     wires = _extract_wires(root)
     fp_terminals = extract_fp_terminals(root, fp_xml, type_map)
@@ -680,6 +688,7 @@ def _parse_front_panel(
     default_space: DefaultDataSpace | None = None,
     fonts: Sequence[ParsedFPFont] = (),
     container_local: bool = True,
+    sessions: Mapping[int, SessionClass] | None = None,
 ) -> ParsedFrontPanel:
     """Parse front panel from FP XML.
 
@@ -805,6 +814,7 @@ def _parse_front_panel(
             frame=(0.0, 0.0),
             fonts=fonts,
             default_space=default_space,
+            sessions=sessions,
         )
         if control:
             control.ddo_uid = ddo.get("uid")
@@ -1413,15 +1423,9 @@ def _recorded_slot_names(
     """The label of each connector-pane slot of the VI a call node calls, as the
     calling VI records it: the Function type its ``<connectorTM>`` names (or the
     one Function a cluster there holds), by slot."""
-    if not type_map:
-        return {}
-    type_id = type_id_number(elem.findtext("connectorTM"))
-    recorded = type_map.get(type_id) if type_id is not None else None
-    if recorded is None:
-        return {}
-    if recorded.pane is None and recorded.fields:
-        functions = [f.type for f in recorded.fields if f.type and f.type.pane]
-        recorded = functions[0] if len(functions) == 1 else None
+    recorded = recorded_call_pane(
+        type_map, type_id_number(elem.findtext("connectorTM"))
+    )
     pane = recorded.pane if recorded is not None else None
     return {slot.index: slot.name for slot in pane or () if slot.name}
 
@@ -2124,6 +2128,10 @@ def _enum_labels_of(ddo: ET.Element) -> list[str]:
     return []
 
 
+def _is_cluster_ddo(ddo: ET.Element | None) -> bool:
+    return ddo is not None and ddo.get("class") == "stdClust"
+
+
 def _shift_frame(
     frame: tuple[float, float] | None, by: tuple[float, float]
 ) -> tuple[float, float] | None:
@@ -2138,6 +2146,7 @@ def _parse_cluster_fields(
     frame: tuple[float, float] | None = None,
     fonts: Sequence[ParsedFPFont] = (),
     default_space: DefaultDataSpace | None = None,
+    sessions: Mapping[int, SessionClass] | None = None,
 ) -> list[ParsedFPControl]:
     """Parse a cluster's DIRECT field controls, in cluster (``ddoList``) order,
     each by its own type -- so a nested cluster field recurses (via ``_parse_ddo``)
@@ -2215,6 +2224,7 @@ def _parse_cluster_fields(
             frame=child_frame,
             fonts=fonts,
             default_space=default_space,
+            sessions=sessions,
         )
         if child:
             # Force the child's own identity to the SAME strict label used for
@@ -2262,6 +2272,7 @@ def _parse_ddo(
     frame: tuple[float, float] | None = None,
     fonts: Sequence[ParsedFPFont] = (),
     default_space: DefaultDataSpace | None = None,
+    sessions: Mapping[int, SessionClass] | None = None,
 ) -> ParsedFPControl | None:
     """Parse a data display object (ddo) into a ParsedFPControl.
 
@@ -2316,6 +2327,7 @@ def _parse_ddo(
                 frame=_shift_frame(frame, stored_top_left(ddo)),
                 fonts=fonts,
                 default_space=default_space,
+                sessions=sessions,
             )
             if inner_control:
                 # The wrapped control's bounds are local to the typeDef: it sits
@@ -2377,7 +2389,7 @@ def _parse_ddo(
     enum_values: list[str] = []
     ring_values: list[int] = []
     ring_disabled: list[int] = []
-    refnum_tag = read_refnum_tag(ddo)
+    refnum_tag = read_refnum_tag(ddo, sessions)
     if control_type in ("stdEnum", "stdRing", "stdComboBox"):
         enum_values = _enum_labels_of(ddo)
     undecoded_strings = (
@@ -2427,8 +2439,27 @@ def _parse_ddo(
             frame,
             fonts,
             default_space,
+            sessions,
         )
         cluster_geom = _cluster_field_geoms(ddo, frame)
+    elif control_type == "stdRefNum" and _is_cluster_ddo(ddo.find("ddo")):
+        # A data-typed refnum (a User Event, a Queue, ...) holds its registered
+        # data's cluster as a direct ``ddo`` child: its fields are read the way a
+        # cluster's own are, placed inside the cluster's own pane (the geometry a
+        # refnum's payload has on the block diagram).
+        payload = ddo.find("ddo")
+        assert payload is not None
+        children = _parse_cluster_fields(
+            payload,
+            unresolved_uids,
+            None,
+            type_map,
+            None,
+            fonts,
+            default_space,
+            sessions,
+        )
+        cluster_geom = _cluster_field_geoms(payload)
     elif row_display is not None:
         element = row_display.find("ddo")
         # field_defaults for an array is a list of PER-ELEMENT structured
@@ -2528,6 +2559,7 @@ def _parse_ddo(
                     element_frame,
                     fonts,
                     default_space,
+                    sessions,
                 )
                 cluster_geom = _cluster_field_geoms(element, element_frame)
             else:
@@ -2536,7 +2568,7 @@ def _parse_ddo(
                 if element_class == "stdRing":
                     ring_values = ring_item_values(element, default_space)
                     ring_disabled = ring_disabled_items(element)
-                refnum_tag = read_refnum_tag(element)
+                refnum_tag = read_refnum_tag(element, sessions)
                 element_default_value = (
                     elem_defaults if isinstance(elem_defaults, str) else None
                 )

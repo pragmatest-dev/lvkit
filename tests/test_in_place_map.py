@@ -452,7 +452,7 @@ def test_the_border_nodes_are_nets_of_the_structure_in_the_views(
         "      tunnel out0 : Map{key : String, value : I32}\n"
         "      tunnel out1 : String\n"
         "      tunnel out2 : Boolean\n"
-        "      border-node 'Map Get / Replace Value'#120 with (side=read, pair=#119):\n"
+        "      border-node 'Map Get / Replace Value'#120 with (side=read, pair=#119, object=[@0], rows=[@1..@4]):\n"  # noqa: E501
         "        in @0 : Map{key : String, value : I32} = front-panel::'m'\n"
         "        out @1 : I32\n"
         "        in @2 : String = front-panel::'k'\n"
@@ -461,7 +461,7 @@ def test_the_border_nodes_are_nets_of_the_structure_in_the_views(
         "      function 'Increment'#150 with (primitive-id=1057):\n"
         "        out 'x+1'@0 : I32\n"
         "        in 'x'@1 : I32 = 'Map Get / Replace Value'#120::@1\n"
-        "      border-node 'Map Get / Replace Value'#130 with (side=write, pair=#119):\n"  # noqa: E501
+        "      border-node 'Map Get / Replace Value'#130 with (side=write, pair=#119, object=[@0], rows=[@1..@4]):\n"  # noqa: E501
         "        out @0 : Map{key : String, value : I32}\n"
         "        in @1 : I32 = 'Increment'#150::'x+1'\n"
         "        out @2 : String\n"

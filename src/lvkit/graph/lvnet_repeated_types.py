@@ -54,12 +54,12 @@ class _Recorder:
         self.roots: list[_Use] = []
         self._open: list[_Use] = []
 
-    def written(self, word: str, write: Write) -> str:
-        use = _Use(word, write)
+    def written(self, word: str, write: Write, define: Write) -> str:
+        use = _Use(word, define)
         (self._open[-1].children if self._open else self.roots).append(use)
         self._open.append(use)
         try:
-            use.text = write()
+            use.text = define()
         finally:
             self._open.pop()
         return use.text
@@ -82,9 +82,9 @@ class Naming:
         self._table = table
         self.used: dict[str, NamedRepeat] = {}
 
-    def written(self, word: str, write: Write) -> str:
+    def written(self, word: str, write: Write, define: Write) -> str:
         with plain_types():
-            plain = write()
+            plain = define()
         named = self._table.get(plain)
         if named is None:
             return write()
@@ -111,13 +111,16 @@ _state: ContextVar[_Recorder | Naming | None] = ContextVar(
 )
 
 
-def written_type(word: str | None, write: Write) -> str:
+def written_type(word: str | None, write: Write, define: Write | None = None) -> str:
     """The text of a type in a type position: ``write()`` unless a recorder or a
-    naming is active and the type is one that can be named (``word`` is not None)."""
+    naming is active and the type is one that can be named (``word`` is not None).
+    ``define`` writes the type as a definition, the way a control's type is written
+    (default ``write``): two uses are one type when their definitions are the same
+    text, whatever their positions write, and a name stands for that definition."""
     state = _state.get()
     if state is None or word is None:
         return write()
-    return state.written(word, write)
+    return state.written(word, write, define or write)
 
 
 @contextmanager

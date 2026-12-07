@@ -51,6 +51,7 @@ from ..parser.constants import (
     NODE_CLASS_CTL_REF_CONST,
     NODE_CLASS_EVENT_DATA_NODE,
     NODE_CLASS_EXPRESSION,
+    OBJECT_ROW_NODE_CLASSES,
     TUNNEL_CLASS_CASE_SEL,
     TUNNEL_CLASS_EVENT_DYNAMIC,
     TUNNEL_CLASS_EVENT_TIMEOUT,
@@ -106,6 +107,7 @@ from .netlist_border_terminals import (
     build_in_place_terminals,
     build_sequence_local_terminals,
 )
+from .netlist_call_patterns import entry_patterns
 from .netlist_events import netlist_event
 from .netlist_fp_placement import (
     FrontPanelPlacements,
@@ -171,6 +173,7 @@ from .netlist_models import (
     UnresolvedRef,
     WhileLoopSettings,
 )
+from .netlist_object_rows import object_and_rows
 from .netlist_panes import named_panes
 from .netlist_structure_io import (
     FRAME_ONLY_STRUCTURES,
@@ -238,15 +241,14 @@ def _term_ref(node_uid: str, term: Terminal) -> NodeTerminal:
     the real LabVIEW field name, stamped once graph-wide by
     ``op_walk.stamp_nmux_lane_names`` at load time -- see ``construction.py``)
     over the codegen ``name`` -- else ``None``, with ``index`` the terminal's
-    index on the node. ``path`` and ``element`` say it is a Bundle / Unbundle By
-    Name element and under which cluster levels."""
+    index on the node. ``path`` is the cluster levels it sits under when it is a
+    Bundle / Unbundle By Name element."""
     label = _terminal_display_name(term)
     return NodeTerminal(
         node_uid=node_uid,
         name=label or None,
         index=term.index,
         path=term.field_path,
-        element=term.nmux_role == "list",
     )
 
 
@@ -1375,30 +1377,32 @@ def _build_instance_gn(
         name = node.ext_func.function
     occurrence = build_ctx.occurrence_by_uid.get(uid)
     terminals = sorted(graph.enriched_terminals(node, vi_name), key=lambda t: t.index)
-    inputs = [
-        NetlistTerminalBinding(
-            name=_terminal_display_name(t) or None,
-            type=t.type_descriptor() or "?",
-            net=(
-                net := _border_aware_input_ref_gn(
-                    graph, ctx, vi_name, build_ctx, node, t
-                )
-            ),
-            default=(
-                None
-                if net is not None or t.hidden
-                else instance_default(graph, node, t, name)
-            ),
-            inverted=t.inverted,
-            lv_type=t.lv_type,
-            index=t.index,
-            path=t.field_path,
-            element=t.nmux_role == "list",
-            hidden=t.hidden,
+    inputs: list[NetlistTerminalBinding] = []
+    for t in terminals:
+        if t.direction != "input":
+            continue
+        net = _border_aware_input_ref_gn(graph, ctx, vi_name, build_ctx, node, t)
+        # A call's unwired ``Void`` terminal is a pane slot the calling VI records no
+        # parameter for: it has no name and the bare default of its type, not those
+        # of the callee's file (which a stale call may use at that slot).
+        unused = isinstance(node, VINode) and net is None and is_void_slot(t.lv_type)
+        inputs.append(
+            NetlistTerminalBinding(
+                name=None if unused else _terminal_display_name(t) or None,
+                type=t.type_descriptor() or "?",
+                net=net,
+                default=(
+                    None
+                    if net is not None or t.hidden
+                    else instance_default(graph, node, t, name)
+                ),
+                inverted=t.inverted,
+                lv_type=t.lv_type,
+                index=t.index,
+                path=t.field_path,
+                hidden=t.hidden,
+            )
         )
-        for t in terminals
-        if t.direction == "input"
-    ]
     outputs = [
         NetlistOutput(
             net=_term_ref(uid, t),
@@ -1440,6 +1444,11 @@ def _build_instance_gn(
         method_name = (node.method_name or "").strip() or None
         method_code = node.method_code
     kind = _instance_kind_gn(graph, node, is_property=is_property, is_invoke=is_invoke)
+    roles = (
+        object_and_rows(terminals)
+        if node.node_type in OBJECT_ROW_NODE_CLASSES
+        else None
+    )
     # Only a subVI call has an identity of its own (the callee's qualified name);
     # every other kind is known by its name.
     qualified_name = (
@@ -1499,6 +1508,9 @@ def _build_instance_gn(
         polymorphic=(
             graph.polymorphic_qualified_name(node) if isinstance(node, VINode) else None
         ),
+        pattern=node.connector_pattern_id if isinstance(node, VINode) else None,
+        object_terminals=() if roles is None else roles[0],
+        row_terminals=() if roles is None else roles[1],
     )
 
 
@@ -2706,6 +2718,7 @@ def _build_dependency_manifest(
                     n.library.qualified_name,
                 )
 
+    patterns = entry_patterns(graph, vi_name)
     saved = saved_copy_calls(graph, vi_name)
     manifest: list[NetlistDependency] = []
     seen: set[str] = set()
@@ -2762,6 +2775,7 @@ def _build_dependency_manifest(
                 found=stored.found,
                 strict=graph.typedef_status(key) is TypedefStatus.STRICT_TYPEDEF,
                 interface=_dependency_interface(graph, kind, pane),
+                pattern=patterns.get(qname) if kind is DependencyKind.SUBVI else None,
                 type_specializations=copy_type_specializations(graph, pane)
                 if pane != key
                 else [],

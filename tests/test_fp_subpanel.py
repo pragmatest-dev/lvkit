@@ -96,10 +96,11 @@ def test_a_modern_subpanel_draws_its_content_area_frame_and_label(
         '<polygon points="60.0,158.0 996.0,158.0 995.0,159.0 61.0,159.0" '
         'fill="rgba(0,0,0,0.14)"/>'
     ) in svg
-    # the caption, at its part's left and vertical middle
+    # the caption, at its part's left and vertical middle, in the theme's text
+    # color (the label's stored foreground color is its border, not its text)
     assert (
         '<text x="61.0" y="152.3" font-size="11.25" text-anchor="start" '
-        'fill="#112233">Sub Panel</text>'
+        'fill="#1a1a1a">Sub Panel</text>'
     ) in svg
 
 
