@@ -90,7 +90,7 @@ jobs:
       - name: Build bundled lvkit binary
         shell: bash
         run: |
-          uv venv
+          uv venv --python 3.14
           uv pip install -e . pyinstaller
           uv run bash editors/vscode/build/build-binary.sh
 
