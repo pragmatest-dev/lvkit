@@ -117,16 +117,27 @@ def stored_class_read(
     return reference_class_word(reference_type)
 
 
+def _stated_pattern(
+    instance: NetlistInstance, entry_pattern: int | None, verbose: bool
+) -> int | None:
+    """The ``pattern=`` of a call's line: its connector-pane pattern when verbose
+    text does not already get it from the call's ``uses:`` entry."""
+    return instance.pattern if verbose and instance.pattern != entry_pattern else None
+
+
 def node_header_settings(
     instance: NetlistInstance,
     *,
     verbose: bool,
     control_text: ControlText = label_only_control_text,
+    entry_pattern: int | None = None,
 ) -> NodeLabelSettings:
     """The settings ``instance`` writes: its label and caption, and its kind's own
     (a subVI's polymorphic VI, a function's primitive id and Compound Arithmetic
     mode, a formula's text, a Shared Variable's path). Terse text leaves out the
-    primitive id and the label's shown flag, and a label that is not shown."""
+    primitive id, the label's shown flag, a label that is not shown and a call's
+    ``pattern``, which verbose text states only when it is not the
+    ``entry_pattern`` its ``uses:`` entry states."""
     common: dict[str, Any] = {
         "label": instance.label,
         "label_visible": instance.label_visible if instance.label is not None else None,
@@ -138,9 +149,11 @@ def node_header_settings(
         common["polymorphic"] = (
             None if instance.polymorphic is None else NameText(instance.polymorphic)
         )
+        common["pattern"] = _stated_pattern(instance, entry_pattern, verbose)
     elif cls is ExpressViSettings:
         if isinstance(kind_settings, ExpressViSettings):
             common["configuration"] = kind_settings.configuration
+        common["pattern"] = _stated_pattern(instance, entry_pattern, verbose)
     elif cls is FunctionSettings:
         common["primitive_id"] = instance.primitive_id if verbose else None
         defaults = {
@@ -237,8 +250,10 @@ def instance_fields(settings: NodeLabelSettings) -> dict[str, Any]:
         fields["polymorphic"] = (
             None if settings.polymorphic is None else str(settings.polymorphic)
         )
+        fields["pattern"] = settings.pattern
     elif isinstance(settings, ExpressViSettings):
         fields["settings"] = ExpressViSettings(configuration=settings.configuration)
+        fields["pattern"] = settings.pattern
     elif isinstance(settings, FunctionSettings):
         fields["primitive_id"] = settings.primitive_id
         fields["options"] = _stated_options(settings)

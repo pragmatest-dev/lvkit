@@ -88,6 +88,7 @@ from .lvnet_uses_block import render_lvnet_uses
 from .lvnet_value_write import value_text
 from .lvnet_vi_header import description_line_text, vi_header_text
 from .lvnet_wire_description import expand_wire_descriptions, tag_source
+from .netlist_call_patterns import stated_patterns
 from .netlist_models import (
     BorderNodeSettings,
     BoundaryOutput,
@@ -215,6 +216,9 @@ class _LvnetHandles:
     # The front-panel uid of every control and indicator, by its block diagram
     # terminal's uid: the ``#<uid>`` of a reference to a control (spec §9).
     front_panel_uids: dict[str, str] = field(default_factory=dict)
+    # The pattern each subVI ``uses:`` entry states, by identity: a call states its
+    # own pattern only when it is another.
+    entry_patterns: dict[str, int] = field(default_factory=dict)
     # Whether this is verbose text: a constant then shows its settings and its own
     # line.
     show_ids: bool = False
@@ -348,6 +352,7 @@ def _assign_lvnet_handles(module: NetlistModule, *, verbose: bool) -> _LvnetHand
         names=net_names(module),
         output_indices=_collect_output_indices(module.body, verbose=verbose),
         show_ids=verbose,
+        entry_patterns=stated_patterns(module.dependencies),
         named_definitions={
             identity: structure_text(named)
             for identity, named in collect_named_types(module, verbose=True).items()
@@ -511,7 +516,10 @@ def _render_lvnet_instance(
         header += f"{_LVNET_TYPE_SEP}{component}"
     header += lvnet_settings_group(
         node_header_settings(
-            instance, verbose=verbose, control_text=handles.control_text
+            instance,
+            verbose=verbose,
+            control_text=handles.control_text,
+            entry_pattern=handles.entry_patterns.get(instance.qualified_name or ""),
         )
     )
     if instance.kind in _SINGLE_LINE_KINDS:

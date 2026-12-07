@@ -3,7 +3,7 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
-- **lvnet writes what it left out:** a Bundle / Unbundle By Name, event data and border node says which terminals it acts on and which are its rows (`object=[@0], rows=[@1..@4]`, verbose); verbose text writes the unwired `Void` terminals of Invoke and Call Library nodes; a .NET node's terminal that is not a .NET reference names its .NET type (`dotnet-type='…'`), and the .NET reference type word is `DotNetRefnum`. The round trip has no exempt field left.
+- **lvnet writes what it left out:** a Bundle / Unbundle By Name, event data and border node says which terminals it acts on and which are its rows (`object=[@0], rows=[@1..@4]`, verbose); verbose text writes the unwired `Void` terminals of Invoke and Call Library nodes, and a subVI's `uses:` entry states the connector-pane `pattern=4815` its calls record, so a call's unused slots round-trip; a .NET node's terminal that is not a .NET reference names its .NET type (`dotnet-type='…'`), and the .NET reference type word is `DotNetRefnum`. The round trip has no exempt field left.
 - **Front-panel free labels draw their box and border colors, Variant controls, clusters and refnums draw a visible bevel frame, a refnum draws its icon at its own size and its data cluster inside, and a Boolean of an unmapped kind stays inside its body.**
 
 ## [0.9.0] - 2026-12-06

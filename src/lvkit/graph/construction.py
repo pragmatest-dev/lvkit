@@ -82,6 +82,7 @@ from .models import (
     VINode,
     WireEnd,
 )
+from .op_walk import is_void_slot
 from .operations import frame_key
 from .terminal_layout import array_rank
 from .terminal_names import NodeSlot, catalog_terminal_names
@@ -1549,6 +1550,7 @@ class ConstructionMixin:
             elif (
                 call_term.lv_type
                 and callee_t.lv_type
+                and not is_void_slot(call_term.lv_type)
                 and not call_term.lv_type.fields
                 and callee_t.lv_type.fields
             ):

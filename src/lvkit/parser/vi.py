@@ -211,7 +211,7 @@ from .scanf_dcos import mark_paired_output
 from .session_class import attach_session_classes
 from .signal_sources import declared_outputs, source_first
 from .type_mapping import parse_type_map_rich
-from .type_resolution import resolve_type_rich, type_id_number
+from .type_resolution import recorded_call_pane, resolve_type_rich, type_id_number
 from .typedef_ties import tie_typedef_records
 from .utils import (
     decode_xml_entities_to_bytes,
@@ -1413,15 +1413,9 @@ def _recorded_slot_names(
     """The label of each connector-pane slot of the VI a call node calls, as the
     calling VI records it: the Function type its ``<connectorTM>`` names (or the
     one Function a cluster there holds), by slot."""
-    if not type_map:
-        return {}
-    type_id = type_id_number(elem.findtext("connectorTM"))
-    recorded = type_map.get(type_id) if type_id is not None else None
-    if recorded is None:
-        return {}
-    if recorded.pane is None and recorded.fields:
-        functions = [f.type for f in recorded.fields if f.type and f.type.pane]
-        recorded = functions[0] if len(functions) == 1 else None
+    recorded = recorded_call_pane(
+        type_map, type_id_number(elem.findtext("connectorTM"))
+    )
     pane = recorded.pane if recorded is not None else None
     return {slot.index: slot.name for slot in pane or () if slot.name}
 

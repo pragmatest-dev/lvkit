@@ -63,6 +63,7 @@ derivation) and §10 (types) for the grammar this reverses, and
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import replace
 
 from ..dotnet_types import DotNetType
@@ -160,6 +161,7 @@ from .lvnet_reconstruct_scopes import (
     selector_source,
     sequence_outputs,
 )
+from .lvnet_reconstruct_slots import unused_slots, uses_entry_patterns
 from .lvnet_subdiagram import disable_frame_fields
 from .lvnet_terminal_line import terminal_names
 from .lvnet_type_read import TypeTable, typedef_paths
@@ -184,6 +186,7 @@ from .netlist import (
     NetlistTerminalBinding,
 )
 from .netlist_models import (
+    ExpressViSettings,
     ForLoopSettings,
     FrameOutputDrive,
     InvokeNodeSettings,
@@ -194,6 +197,7 @@ from .netlist_models import (
     NodeTerminal,
     PropertyNodeSettings,
     ReferenceTarget,
+    SubviSettings,
     WhileLoopSettings,
 )
 from .structure_words import (
@@ -395,6 +399,7 @@ def _reconstruct_instance(
     registry: dict[str, HandleTarget],
     types: TypeTable,
     fresh_uid: _UidSource,
+    entry_patterns: Mapping[str, int],
 ) -> NetlistInstance:
     assert item.handle is not None
     target = registry[item.handle]
@@ -550,6 +555,16 @@ def _reconstruct_instance(
                 )
             )
 
+    assert item.settings is not None
+    fields = instance_fields(item.settings)
+    if isinstance(item.settings, SubviSettings | ExpressViSettings):
+        pattern = item.settings.pattern
+        if pattern is None:
+            pattern = entry_patterns.get(qualified_name or "")
+        if pattern is not None:
+            inputs = unused_slots(pattern, (t.index for t in lines), inputs, types)
+        fields["pattern"] = pattern
+
     if kind_enum is NetlistInstanceKind.VI_SERVER_REFERENCE:
         assert target.value_terminal is not None
         reference_type = item.reference_type or "?"
@@ -584,7 +599,7 @@ def _reconstruct_instance(
             if kind_enum is NetlistInstanceKind.INVOKE_NODE and _is_named(item)
             else None
         ),
-        **instance_fields(item.settings),
+        **fields,
     )
 
 
@@ -659,11 +674,14 @@ def _reconstruct_scope(
     registry: dict[str, HandleTarget],
     types: TypeTable,
     fresh_uid: _UidSource,
+    entry_patterns: Mapping[str, int],
 ) -> NetlistScope:
     """The structure ``item`` says: its Terminal lines, frames and wires."""
 
     def body_of(parsed_body: tuple[ParsedBodyItem, ...]) -> list[NetlistItem]:
-        return _reconstruct_items(parsed_body, registry, types, fresh_uid)
+        return _reconstruct_items(
+            parsed_body, registry, types, fresh_uid, entry_patterns
+        )
 
     tunnels = declared_tunnel_types(item, types.read)
     terminals = scope_terminals(item, registry, types.read)
@@ -876,17 +894,22 @@ def _reconstruct_items(
     registry: dict[str, HandleTarget],
     types: TypeTable,
     fresh_uid: _UidSource,
+    entry_patterns: Mapping[str, int],
 ) -> list[NetlistItem]:
     out: list[NetlistItem] = []
     for item in items:
         if isinstance(item, ParsedNode):
-            out.append(_reconstruct_instance(item, registry, types, fresh_uid))
+            out.append(
+                _reconstruct_instance(item, registry, types, fresh_uid, entry_patterns)
+            )
         elif isinstance(item, ParsedConstant):
             out.append(_reconstruct_constant(item, registry, types))
         elif isinstance(item, ParsedFeedback):
             out.append(_reconstruct_feedback(item, registry, types))
         elif isinstance(item, ParsedScope):
-            out.append(_reconstruct_scope(item, registry, types, fresh_uid))
+            out.append(
+                _reconstruct_scope(item, registry, types, fresh_uid, entry_patterns)
+            )
         elif isinstance(item, ParsedIndicatorDrive):
             out.append(
                 NetlistIndicatorDrive(
@@ -990,6 +1013,7 @@ def _reconstruct_dependency(
         found=d.found,
         strict=d.strict,
         type_specializations=list(d.type_specializations),
+        pattern=d.pattern,
     )
 
 
@@ -1058,7 +1082,9 @@ def reconstruct_module(parsed: ParsedLvnet) -> NetlistModule:
             )
 
     check_shared_references(parsed, registry)
-    body = _reconstruct_items(parsed.body, registry, types, fresh_uid)
+    body = _reconstruct_items(
+        parsed.body, registry, types, fresh_uid, uses_entry_patterns(parsed.uses)
+    )
     mark_read_outputs(body, referenced_terminals(parsed, registry))
 
     # A boundary line with NO ``@<index>`` is an OFF-PANE front-panel

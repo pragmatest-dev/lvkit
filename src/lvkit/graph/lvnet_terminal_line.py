@@ -85,15 +85,22 @@ def plan_terminals(
     instance: NetlistInstance, *, verbose: bool = True
 ) -> list[PlannedTerminal]:
     """The terminals ``instance`` writes: an unwired ``Void`` terminal of a VI call
-    (``is_unwritten_slot``) has no line, and an unwired hidden terminal has its
-    line in verbose text only.
+    that records its pattern (``is_unwritten_slot``) has no line, and an unwired
+    hidden terminal has its line in verbose text only.
     In index order across both directions when every terminal has an index, else in
     the order the lines were read in (``line_order``). Verbose text writes ``@k``
     on every line; terse text only where the name is empty or repeats in its
     direction."""
     facts: list[_Fact] = []
     for b in instance.inputs:
-        if is_unwritten_slot(instance.kind, b.type, b.net is not None, verbose=verbose):
+        if is_unwritten_slot(
+            instance.kind,
+            b.type,
+            b.net is not None,
+            verbose=verbose,
+            pattern=instance.pattern,
+            hidden=b.hidden,
+        ):
             continue
         if b.hidden and b.net is None and not verbose:
             continue
@@ -101,7 +108,14 @@ def plan_terminals(
             _Fact(b.index, "in", b.name, b.path, b.hidden, b.line_order, binding=b)
         )
     for o in instance.outputs:
-        if is_unwritten_slot(instance.kind, o.type, o.read, verbose=verbose):
+        if is_unwritten_slot(
+            instance.kind,
+            o.type,
+            o.read,
+            verbose=verbose,
+            pattern=instance.pattern,
+            hidden=o.hidden,
+        ):
             continue
         if o.hidden and not o.read and not verbose:
             continue

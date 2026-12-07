@@ -50,6 +50,7 @@ class ParsedDependency:
     found: str | None = None
     strict: bool = False
     type_specializations: tuple[TypeSpecialization, ...] = ()
+    pattern: int | None = None
 
 
 def type_specialization_text(specialization: TypeSpecialization) -> str:
@@ -149,6 +150,7 @@ def parse_uses_block(cursor: Cursor) -> tuple[ParsedDependency, ...]:
                 found=entry.found,
                 strict=entry.strict,
                 type_specializations=specializations,
+                pattern=entry.pattern,
             )
         )
     if not entries:

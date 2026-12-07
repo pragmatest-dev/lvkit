@@ -343,6 +343,7 @@ def test_an_express_vi_call_in_json_and_describe(
         "label": None,
         "label-visible": None,
         "caption": None,
+        "pattern": None,
     }
     assert views.describe.split("## Operations\n")[1] == (
         "subElapsed.vi(Time Target (s), Auto Reset, Reset) -> Time has Elapsed"

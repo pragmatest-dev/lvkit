@@ -346,18 +346,24 @@ class EventNodeSettings(RoleNodeSettings):
 @dataclass(frozen=True)
 class SubviSettings(NodeLabelSettings):
     """A subVI call: ``polymorphic`` is the polymorphic VI the call was placed
-    from, when the call runs one of its variants."""
+    from, when the call runs one of its variants. ``pattern`` is the call's own
+    connector-pane pattern id, written (verbose text) only when it differs from the
+    one its ``uses:`` entry states."""
 
     polymorphic: NameText | None = None
+    pattern: int | None = None
 
 
 @dataclass(frozen=True)
 class ExpressViSettings(NodeLabelSettings):
     """An Express VI call (spec §7): ``configuration`` is the value of every control
     of the copy saved in the calling VI that does not hold its type's default, a
-    cluster by the controls' names (``None`` when every control holds its default)."""
+    cluster by the controls' names (``None`` when every control holds its default).
+    ``pattern`` is the call's own connector-pane pattern, written (verbose text)
+    only when it differs from its ``uses:`` entry's (``SubviSettings``)."""
 
     configuration: ValueText | None = None
+    pattern: int | None = None
 
 
 @dataclass(frozen=True)
@@ -849,6 +855,12 @@ class NetlistInstance:
     # A subVI call's polymorphic VI, by its qualified name, when the call runs one
     # of its variants; ``None`` for every other call (``SubviSettings.polymorphic``).
     polymorphic: str | None = None
+    # A subVI or Express VI call's connector-pane pattern id as the calling VI
+    # records it: every slot of the callee's pane, so its unwired ``Void`` terminals
+    # have no line. The call's line states it only when it differs from the one its
+    # ``uses:`` entry states (the entry takes its callee's first call, in uid
+    # order). ``None`` when the VI records none: every ``Void`` terminal is written.
+    pattern: int | None = None
     # The positions of the terminals the node acts on and of its rows, as the file
     # marks them (``RoleNodeSettings``); empty for a node with no rows.
     object_terminals: tuple[int, ...] = ()
@@ -1513,6 +1525,11 @@ class NetlistDependency:
     found: str | None = None
     # The file is a strict type definition (``status=strict-type-def``, §7a).
     strict: bool = False
+    # A subVI's connector-pane pattern id as the calling VI recorded it for its calls
+    # of the callee (``pattern=<id>``, verbose text and JSON): every slot of the
+    # pane, so a call's unused slots are rebuilt from it. ``None`` for any other
+    # dependency and for a call the VI records no pane for.
+    pattern: int | None = None
     # The frames the copy of a malleable VI this entry is the pane of runs (one
     # per Type Specialization Structure, in document order); verbose lvnet and JSON
     # show them. Empty for any other dependency.

@@ -288,14 +288,14 @@ vi 'loadTestsFromTestCase.vi' with (language=0, text-encoding="cp1252"):
     type 'TestSuite.lvclass:suiteStatusChanged--Cluster.ctl' : Cluster{'TestSuite' : Class{'LabVIEW Object'}, 'suiteStatus' : TypeDef{'TestSuite.lvclass:suiteStatus--enum.ctl'}}
   uses:
     class 'TestCase.lvclass' with (path="../TestCase/TestCase.lvclass")
-    subvi 'TestCase.lvclass:TestCase_Init.vi' with (path="../TestCase/TestCase_Init.vi")
+    subvi 'TestCase.lvclass:TestCase_Init.vi' with (path="../TestCase/TestCase_Init.vi", pattern=4815)
       in 'TestCase in'@11 : Class{'TestCase.lvclass'}
       in 'methodName ("runTest")'@10 : String ; default "runTest"
       in 'GUID ("")'@7 : String
       in 'error in (no error)'@8 : Error
       out 'TestCase out'@3 : Class{'TestCase.lvclass'}
       out 'error out'@0 : Error
-    subvi 'TestCase.lvclass:listAllTestMethods.vi' with (path="../TestCase/TestCase.lvclass")
+    subvi 'TestCase.lvclass:listAllTestMethods.vi' with (path="../TestCase/TestCase.lvclass", pattern=4815)
       in 'TestCase in'@11 : Class{'TestCase.lvclass'} required
       in 'error in (no error)'@8 : Error
       out 'TestCase out'@3 : Class{'TestCase.lvclass'}
@@ -303,7 +303,7 @@ vi 'loadTestsFromTestCase.vi' with (language=0, text-encoding="cp1252"):
       out 'error out'@0 : Error
     class 'TestLoader.lvclass' with (path="./TestLoader.lvclass")
     class 'TestSuite.lvclass' with (path="../TestSuite/TestSuite.lvclass")
-    subvi 'TestSuite.lvclass:TestSuite_Init.vi' with (path="../TestSuite/TestSuite_Init.vi")
+    subvi 'TestSuite.lvclass:TestSuite_Init.vi' with (path="../TestSuite/TestSuite_Init.vi", pattern=4815)
       in 'TestSuite in'@11 : Class{'TestSuite.lvclass'}
       in 'tests (none)'@10 : Array{Class{'LabVIEW Object'}}
       in 'GUID ("")'@7 : String

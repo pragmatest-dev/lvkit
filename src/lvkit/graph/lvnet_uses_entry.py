@@ -1,8 +1,8 @@
 """One ``uses:`` entry line (spec §7a): ``<kind> '<identity>' [with (<settings>)]``.
 
-The settings are ``path="<stored path>"``, then ``missing=True`` (both modes) and
-``found="<path>"`` (verbose), then ``status=strict-type-def`` for a strict type
-definition.
+The settings are ``path="<stored path>"``, then ``missing=True`` (both modes),
+``found="<path>"`` and, on a subVI, ``pattern=<id>`` (verbose), then
+``status=strict-type-def`` for a strict type definition.
 An assembly whose link record could not be read is ``assembly ?(reason="…")``.
 One writer and one reader serve a VI's manifest and a ``.ctl`` document's.
 """
@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 from ..string_literal import quote_name, quote_string
 from .lvnet_lex import read_name
+from .lvnet_pane_type import PATTERN_KEY
 from .lvnet_quoted import LvnetParseError, scan_quoted_literal, unescape_lvnet_string
 from .lvnet_settings import settings_group_text, split_settings
 from .lvnet_typedef_status import STATUS_KEY, STRICT_WORD
@@ -22,7 +23,7 @@ from .netlist_models import DependencyKind, NetlistDependency
 PATH_KEY = "path"
 MISSING_KEY = "missing"
 FOUND_KEY = "found"
-_SETTING_NAMES = (PATH_KEY, MISSING_KEY, FOUND_KEY, STATUS_KEY)
+_SETTING_NAMES = (PATH_KEY, MISSING_KEY, FOUND_KEY, PATTERN_KEY, STATUS_KEY)
 _KIND_WORDS = {kind.lvnet_word: kind for kind in DependencyKind}
 
 
@@ -37,6 +38,7 @@ class UsesEntry:
     found: str | None = None
     strict: bool = False
     unreadable: str | None = None
+    pattern: int | None = None
 
 
 def uses_entry_text(dep: NetlistDependency, *, verbose: bool) -> str:
@@ -51,6 +53,8 @@ def uses_entry_text(dep: NetlistDependency, *, verbose: bool) -> str:
         settings.append(f"{MISSING_KEY}=True")
     if verbose and dep.found is not None:
         settings.append(f"{FOUND_KEY}={quote_string(dep.found)}")
+    if verbose and dep.pattern is not None:
+        settings.append(f"{PATTERN_KEY}={dep.pattern}")
     if dep.strict:
         settings.append(f"{STATUS_KEY}={STRICT_WORD}")
     text = f"{word} {quote_name(dep.qualified)}"
@@ -103,11 +107,16 @@ def read_uses_entry(content: str, where: str) -> UsesEntry:
         raise LvnetParseError(f"{where}: not a 'uses:' setting: {unknown}")
     path = given.get(PATH_KEY)
     found = given.get(FOUND_KEY)
+    pattern = given.get(PATTERN_KEY)
     status = given.get(STATUS_KEY)
     if status is not None and status != STRICT_WORD:
         raise LvnetParseError(f"{where}: the status is {STRICT_WORD}: {status!r}")
     if given.get(MISSING_KEY, "True") != "True":
         raise LvnetParseError(f"{where}: missing is True when written: {content!r}")
+    if pattern is not None and not pattern.isdigit():
+        raise LvnetParseError(f"{where}: the pattern is a number: {pattern!r}")
+    if pattern is not None and kind is not DependencyKind.SUBVI:
+        raise LvnetParseError(f"{where}: only a subvi entry has a pattern: {content!r}")
     return UsesEntry(
         kind,
         identity,
@@ -115,4 +124,5 @@ def read_uses_entry(content: str, where: str) -> UsesEntry:
         missing=MISSING_KEY in given,
         found=None if found is None else _string_value(found, where),
         strict=status is not None,
+        pattern=None if pattern is None else int(pattern),
     )

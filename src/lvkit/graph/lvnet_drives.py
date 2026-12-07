@@ -48,9 +48,9 @@ def drive_line(net: str, source: str) -> str:
     return f"{net}{_LVNET_DRIVER_OP}{source}"
 
 
-# The kinds that call a VI: the callee's connector pane holds a spare slot, so the
-# call's unwired ``Void`` terminal is not written. Nothing else holds another
-# node's, so verbose text writes every one.
+# The kinds that call a VI: the pattern of the callee's connector pane the call
+# records gives every slot, so the call's unwired ``Void`` terminal is not written.
+# Nothing else holds another node's, so verbose text writes every one.
 _VI_CALL_KINDS = frozenset({NetlistInstanceKind.SUBVI, NetlistInstanceKind.EXPRESS_VI})
 
 
@@ -65,13 +65,22 @@ def is_dead_slot(type_descriptor: str, wired: bool) -> bool:
 
 
 def is_unwritten_slot(
-    kind: NetlistInstanceKind, type_descriptor: str, wired: bool, *, verbose: bool
+    kind: NetlistInstanceKind,
+    type_descriptor: str,
+    wired: bool,
+    *,
+    verbose: bool,
+    pattern: int | None,
+    hidden: bool,
 ) -> bool:
     """Whether lvnet leaves out a node terminal: an unwired ``Void`` terminal
-    (``is_dead_slot``) in terse text, and in verbose text one of a VI call, whose
-    callee's connector pane holds it. Verbose text writes every other node's."""
+    (``is_dead_slot``) in terse text, and in verbose text one of a VI call that
+    records the ``pattern`` of its callee's connector pane, which gives the slot,
+    unless the terminal is hidden (its line says so). Verbose text writes every
+    other node's, and every one of a call with no pattern."""
     return is_dead_slot(type_descriptor, wired) and (
-        not verbose or kind in _VI_CALL_KINDS
+        not verbose
+        or (kind in _VI_CALL_KINDS and pattern is not None and not hidden)
     )
 
 
