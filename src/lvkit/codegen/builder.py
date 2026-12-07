@@ -162,7 +162,8 @@ def build_module(
     ast.fix_missing_locations(module)
     source = ast.unparse(module)
     if source_map is not None:
-        source_map.extend(source_spans(module, source))
+        label = graph.key_label(vi_name) if graph is not None else vi_name
+        source_map.extend(source_spans(module, source, label))
     return source
 
 

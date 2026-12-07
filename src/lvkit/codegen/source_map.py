@@ -5,9 +5,15 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+
+from lvkit.cache_paths import sha256_file
+from lvkit.graph.llb_members import vi_bytes_file
+from lvkit.run_report import UnreadableVIError
+
+from .errors import CodeGenError
 
 if TYPE_CHECKING:
     from lvkit.graph.models import AnyGraphNode
@@ -15,19 +21,35 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class StatementOrigin:
-    node_uid: str
-    parent_uid: str | None
-    frame: str | int | None
+    """The block-diagram node a statement came from, named as lvnet names it after
+    ``#``: ``structure`` and ``frame`` say where the node sits (the structure's uid
+    and the frame's position in it); ``vi`` is set only in a module that holds the
+    bodies of several VIs, for a VI other than the module's own."""
+
+    node: str
+    structure: str | None
+    frame: str | None
+    vi: str | None = None
 
     @classmethod
     def from_graph(
         cls, uid: str, parent: str | None, frame: str | int | None
     ) -> StatementOrigin:
         return cls(
-            uid.rsplit("::", 1)[-1],
-            parent.rsplit("::", 1)[-1] if parent else None,
-            frame,
+            "#" + uid.rsplit("::", 1)[-1],
+            "#" + parent.rsplit("::", 1)[-1] if parent else None,
+            None if frame is None else str(frame),
         )
+
+    def as_json(self) -> dict[str, str | None]:
+        data: dict[str, str | None] = {
+            "node": self.node,
+            "structure": self.structure,
+            "frame": self.frame,
+        }
+        if self.vi is not None:
+            data["vi"] = self.vi
+        return data
 
 
 @dataclass(frozen=True)
@@ -48,14 +70,18 @@ def mark_origin(statements: list[ast.stmt], origin: StatementOrigin) -> None:
             setattr(statement, "_lvkit_origin", origin)
 
 
-def source_spans(module: ast.Module, source: str) -> list[SourceSpan]:
-    """Use actual emitted line numbers, after AST optimizations and unparsing."""
+def source_spans(module: ast.Module, source: str, vi: str = "") -> list[SourceSpan]:
+    """Use actual emitted line numbers, after AST optimizations and unparsing.
+    ``vi`` names the VI in the error of a module whose statements do not match."""
     original = [node for node in ast.walk(module) if isinstance(node, ast.stmt)]
     emitted = [
         node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.stmt)
     ]
     if [type(node) for node in original] != [type(node) for node in emitted]:
-        raise ValueError("the emitted Python has a different statement structure")
+        raise CodeGenError(
+            f"{vi or 'a VI'}: the emitted Python has a different statement "
+            "structure than the one built"
+        )
     return sorted(
         (
             SourceSpan(written.lineno, written.end_lineno or written.lineno, origin)
@@ -64,21 +90,47 @@ def source_spans(module: ast.Module, source: str) -> list[SourceSpan]:
                 (origin := getattr(node, "_lvkit_origin", None)), StatementOrigin
             )
         ),
-        key=lambda span: (span.line, span.end_line),
+        key=lambda span: (span.line, -span.end_line),
     )
 
 
 def write_source_map(
-    module: Path, vi_path: str, vi_sha256: str, spans: list[SourceSpan]
+    module_path: Path,
+    vi_source_path: Path | None,
+    vi_label: str,
+    spans: list[SourceSpan],
 ) -> None:
-    """Write the sidecar for one ordinary VI module after the module is saved."""
-    data = {
-        "version": 1,
-        "vi": vi_path,
-        "vi_sha256": vi_sha256,
-        "python_sha256": hashlib.sha256(module.read_bytes()).hexdigest(),
-        "spans": [asdict(span) for span in spans],
-    }
-    module.with_suffix(".py.map.json").write_text(
-        json.dumps(data, indent=2) + "\n", encoding="utf-8"
-    )
+    """Write ``<module>.py.map.json`` beside the module written at
+    ``module_path``: the digests of the VI file and of the module, and the
+    spans. A failure leaves no map file."""
+    sidecar = module_path.with_suffix(".py.map.json")
+    try:
+        if vi_source_path is None:
+            raise UnreadableVIError(
+                f"{vi_label} has no file to hash for its source map"
+            )
+        try:
+            vi_sha256 = sha256_file(vi_bytes_file(vi_source_path))
+        except OSError as exc:
+            raise UnreadableVIError(
+                f"could not hash the VI for its source map ({exc.strerror})",
+                path=vi_source_path,
+            ) from exc
+        data: dict[str, Any] = {
+            "version": 1,
+            "vi": vi_label,
+            "vi_sha256": vi_sha256,
+            "python_sha256": hashlib.sha256(module_path.read_bytes()).hexdigest(),
+            "spans": [
+                {
+                    "line": span.line,
+                    "end_line": span.end_line,
+                    "origin": span.origin.as_json(),
+                }
+                for span in spans
+            ],
+        }
+        sidecar.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    except BaseException:
+        sidecar.unlink(missing_ok=True)
+        raise
