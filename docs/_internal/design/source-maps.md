@@ -43,8 +43,11 @@ line came from; and from a node of lvnet finds the lines that run it.
    printed for it; it is not a conversion gap (CLAUDE.md `:77` governs what generation cannot
    convert). A compound statement that has an origin covers its block; the statements inside it that
    have their own origin nest in it, and the innermost entry covering a line is that line's origin. A
-   node whose statement the optimizer merged into the line that reads it has no entry; the line carries
-   the origin of the statement it stayed in.
+   node the generator writes as an expression inside the statement that reads it (an Unbundle By
+   Name, a Build Array feeding a loop output tunnel), or whose statement the optimizer merged into the
+   line that reads it, has no entry; the line carries the origin of the statement it sits in. Every
+   node whose generated code is a statement has an entry: the one place a node's code is generated
+   (`codegen/nodes/__init__.py` `generate`) marks it.
 4. **Joined modules are mapped.** A polymorphic VI's module and the module of a `.vim`'s saved copies
    hold the bodies of several VIs. An origin whose VI differs from the map's top-level `vi` carries
    `"vi"`, named as the top-level one is (rule 5); otherwise `vi` is omitted. `vi_sha256` is of the
@@ -203,8 +206,8 @@ The entry's `"node": "#43"` finds `'Divide'#43`: line 12 is the Divide. Every ot
 - **Tests.** `tests/test_codegen_source_map.py` asserts `"node_uid": "43"` (`:51-52`); it changes to
   `"#43"`, adds the byte-identity check for `real64_divide.vi` (it exists for `SV Sample.vi`, `:77`),
   a case frame's `frame` value, a polymorphic module's origins carrying `vi`, a `.vim` copy's map, no
-  map for a Global VI, class and type module, that every node of a sample VI that emits a statement
-  has an origin or is named as merged away by the optimizer (this guards a forgotten `mark()`;
+  map for a Global VI, class and type module, that every node whose generated code is a statement
+  has a span, with the optimizer off (this guards a forgotten `mark()`;
   code-style: an unknown node is an error, not silence), and that a failed hash leaves the module and records a
   problem (exit 3, as `:56-59`).
 

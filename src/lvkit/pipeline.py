@@ -78,7 +78,7 @@ from lvkit.codegen.scan_module import (
     SCAN_MODULE_SOURCE,
     scan_import,
 )
-from lvkit.codegen.source_map import SourceSpan, source_spans, write_source_map
+from lvkit.codegen.source_map import SourceMapBuild, SourceSpan, write_source_map
 from lvkit.codegen.type_constants import share_type_constants
 from lvkit.codegen.type_module import build_type_module
 from lvkit.codegen.user_events_module import (
@@ -708,7 +708,7 @@ def _write_map(
     graph: InMemoryVIGraph,
     vi_name: str,
     module_path: Path,
-    spans: list[SourceSpan],
+    build: SourceMapBuild,
 ) -> None:
     """Write the source map of the module at ``module_path`` (already written).
     A failure is the VI's problem and leaves no map; the module stays."""
@@ -717,7 +717,7 @@ def _write_map(
             module_path,
             graph.get_vi_source_path(vi_name),
             graph.key_label(vi_name),
-            spans,
+            build,
         )
     except Exception as e:  # noqa: BLE001 — a map failure never removes the module
         _record_failure(graph, vi_name, e)
@@ -794,7 +794,7 @@ def _generate_polymorphic_module(
     function_names: Mapping[str, str] | None = None,
     description: str | None = None,
     instance_functions: InstanceFunctions | None = None,
-    source_map: list[SourceSpan] | None = None,
+    source_map: SourceMapBuild | None = None,
 ) -> str:
     """The module of the polymorphic VI ``wrapper_name``: the functions of its
     ``variants``, each called directly by the calls that record it. Data files
@@ -863,9 +863,7 @@ def _generate_polymorphic_module(
             module_key=wrapper_name,
             instance_functions=instance_functions,
         )
-        variant_spans: list[SourceSpan] | None = (
-            [] if source_map is not None else None
-        )
+        variant_spans = SourceMapBuild() if source_map is not None else None
         code = build_module(
             vi_context,
             vi_name=variant_name,
@@ -880,12 +878,17 @@ def _generate_polymorphic_module(
         # Take the function and result class; collect imports the body needs
         # into the shared header rather than dropping them.
         tree = ast.parse(code)
-        if variant_spans:
-            _attach_origins(
-                tree,
-                variant_spans,
-                None if variant_name == wrapper_name else graph.key_label(variant_name),
-            )
+        if source_map is not None and variant_spans is not None:
+            if variant_spans.error is not None:
+                source_map.error = source_map.error or variant_spans.error
+            else:
+                _attach_origins(
+                    tree,
+                    variant_spans.spans,
+                    None
+                    if variant_name == wrapper_name
+                    else graph.key_label(variant_name),
+                )
         for index, node in enumerate(tree.body):
             if index == 0 and ast.get_docstring(tree) is not None:
                 continue  # the variant module's docstring
@@ -944,8 +947,8 @@ def _generate_polymorphic_module(
     module = share_type_constants(module)
     ast.fix_missing_locations(module)
     source = ast.unparse(module) + "\n"
-    if source_map is not None:
-        source_map.extend(source_spans(module, source, shown))
+    if source_map is not None and source_map.error is None:
+        source_map.read(module, source, shown)
     return source
 
 
@@ -1307,7 +1310,7 @@ def generate_python(
             )
             data_files: dict[str, bytes] = {}
             module_copies = copies.module()
-            spans: list[SourceSpan] | None = [] if source_map else None
+            spans = SourceMapBuild() if source_map else None
             code = _generate_polymorphic_module(
                 home.key,
                 members,
@@ -1474,7 +1477,7 @@ def generate_python(
                 try:
                     data_files: dict[str, bytes] = {}
                     module_copies = copies.module()
-                    spans: list[SourceSpan] | None = [] if source_map else None
+                    spans = SourceMapBuild() if source_map else None
                     code = _generate_polymorphic_module(
                         vi_name,
                         variants,
@@ -1530,8 +1533,8 @@ def generate_python(
                     )
                     data_files: dict[str, bytes] = {}
                     hooks: list[PanelHooks] = []
-                    spans: list[SourceSpan] | None = (
-                        []
+                    spans: SourceMapBuild | None = (
+                        SourceMapBuild()
                         if source_map and not vi_context.properties.is_global_vi
                         else None
                     )
@@ -1601,7 +1604,7 @@ def generate_python(
                     data_files: dict[str, bytes] = {}
                     module_copies = copies.module()
                     wrapper_gaps = GapLog(graph)
-                    spans: list[SourceSpan] | None = [] if source_map else None
+                    spans = SourceMapBuild() if source_map else None
                     code = _generate_polymorphic_module(
                         wrapper_name,
                         variants,

@@ -7,13 +7,16 @@ import hashlib
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from lvkit import cli, pipeline
-from lvkit.graph import InMemoryVIGraph
-from lvkit.graph.models import PrimitiveNode, StructureNode, VINode
-from lvkit.load_mode import LoadMode
+from lvkit.codegen import builder, nodes
+from lvkit.codegen.context import CodeGenContext
+from lvkit.codegen.errors import CodeGenError
+from lvkit.codegen.fragment import CodeFragment
+from lvkit.graph.models import AnyGraphNode
 from tests.samples import sample
 
 _CORPUS = Path(__file__).parent / "corpus"
@@ -168,7 +171,7 @@ def test_a_vim_module_of_saved_copies_is_mapped(
     joined: list[tuple[str, bool, bool]] = []
     original = pipeline._generate_polymorphic_module  # noqa: SLF001
 
-    def spy(wrapper_name: str, variants: list[str], *args: object, **kwargs: object):
+    def spy(wrapper_name: str, variants: list[str], *args: Any, **kwargs: Any) -> str:
         joined.append(
             (
                 Path(wrapper_name).name,
@@ -211,36 +214,39 @@ def test_modules_written_from_a_files_data_have_no_map(
         assert not list(output.rglob("*.map.json")), name
 
 
-def _nodes_of_the_diagram(path: Path) -> dict[str, str]:
-    graph = InMemoryVIGraph()
-    key = graph.load_vi(path, LoadMode.MINIMAL)
-    found = {}
-    for uid in graph._get_vi_nodes(key):  # noqa: SLF001
-        node = graph.get_graph_node(uid)
-        if isinstance(node, (PrimitiveNode, StructureNode)) or (
-            isinstance(node, VINode) and uid != key
-        ):
-            found["#" + uid.rsplit("::", 1)[-1]] = type(node).__name__
-    return found
-
-
 @pytest.mark.parametrize(
-    "path", [_DIVIDE, _CALLER, _VI.parent.parent / "132" / "Run.vi"]
+    "path",
+    [
+        _DIVIDE,
+        _CALLER,
+        _CORPUS / "issues" / "36" / "bundle-unbundle-names.vi",
+        _CORPUS / "issues" / "38" / "auto-concatenating-tunnel.vi",
+    ],
 )
-def test_every_function_subvi_and_structure_has_a_span_before_optimizing(
+def test_every_node_whose_code_is_a_statement_has_a_span(
     path: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("lvkit.codegen.builder.optimize_module", lambda module: module)
+    """With the optimizer off, every node whose generated code holds statements
+    has a span; a node written as an expression in another statement has none."""
+    real = nodes._generate
+    emitted: set[str] = set()
+
+    def recording(node: AnyGraphNode, ctx: CodeGenContext) -> CodeFragment:
+        fragment = real(node, ctx)
+        if fragment.statements:
+            emitted.add("#" + node.id.rsplit("::", 1)[-1])
+        return fragment
+
+    monkeypatch.setattr(nodes, "_generate", recording)
+    monkeypatch.setattr(builder, "optimize_module", lambda module: module)
     _generate(monkeypatch, path, tmp_path, "--source-map")
-    stem = path.stem.lower()
-    receipt = _map_of(next(tmp_path.rglob(f"{stem}.py")))
-    marked = {s["origin"]["node"] for s in receipt["spans"]}
-    unmarked = {
-        uid: kind
-        for uid, kind in _nodes_of_the_diagram(path).items()
-        if uid not in marked
+    marked = {
+        span["origin"]["node"]
+        for found in tmp_path.rglob("*.map.json")
+        for span in json.loads(found.read_text(encoding="utf-8"))["spans"]
     }
-    assert unmarked == {}
+    assert emitted
+    assert emitted - marked == set()
 
 
 def test_a_map_that_cannot_be_written_leaves_the_module_and_a_problem(
@@ -257,3 +263,19 @@ def test_a_map_that_cannot_be_written_leaves_the_module_and_a_problem(
     assert not list(tmp_path.rglob("*.map.json"))
     assert not list(tmp_path.rglob("*.error.py"))
     assert "could not hash the VI for its source map" in capsys.readouterr().err
+
+
+def test_a_failed_statement_check_leaves_the_module_and_an_lvkit_error(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def mismatched(module: object, source: str, vi: str) -> list[object]:
+        raise CodeGenError(f"{vi}: the emitted Python has a different statement")
+
+    monkeypatch.setattr("lvkit.codegen.source_map.source_spans", mismatched)
+    assert _generate(monkeypatch, _DIVIDE, tmp_path, "--source-map") == 1
+    assert next(tmp_path.rglob("real64_divide.py")).is_file()
+    assert not list(tmp_path.rglob("*.map.json"))
+    assert not list(tmp_path.rglob("*.error.py"))
+    assert "different statement" in capsys.readouterr().err

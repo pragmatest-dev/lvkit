@@ -58,7 +58,7 @@ from .panel_hooks import (
 )
 from .panel_names import panel_names
 from .references import REFERENCE_KINDS, generated_nodes
-from .source_map import SourceSpan, StatementOrigin, mark, mark_origin, source_spans
+from .source_map import SourceMapBuild, StatementOrigin, mark, mark_origin
 from .type_constants import share_type_constants
 from .type_default import control_default
 from .variant_values import wrap_if_coerced
@@ -77,7 +77,7 @@ def build_module(
     shared: ModuleParts | None = None,
     hooks_out: list[PanelHooks] | None = None,
     share_types: bool = True,
-    source_map: list[SourceSpan] | None = None,
+    source_map: SourceMapBuild | None = None,
 ) -> str:
     """Build complete Python module from VI context.
 
@@ -163,7 +163,7 @@ def build_module(
     source = ast.unparse(module)
     if source_map is not None:
         label = graph.key_label(vi_name) if graph is not None else vi_name
-        source_map.extend(source_spans(module, source, label))
+        source_map.read(module, source, label)
     return source
 
 

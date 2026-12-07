@@ -5,7 +5,7 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -59,6 +59,23 @@ class SourceSpan:
     origin: StatementOrigin
 
 
+@dataclass
+class SourceMapBuild:
+    """The spans of one module, gathered while it is built. A failed check while
+    reading them is kept in ``error`` and raised when the map is written, after
+    the module: a map problem never costs the module."""
+
+    spans: list[SourceSpan] = field(default_factory=list)
+    error: CodeGenError | None = None
+
+    def read(self, module: ast.Module, source: str, vi: str) -> None:
+        """Add the spans of ``module``, written as ``source``."""
+        try:
+            self.spans.extend(source_spans(module, source, vi))
+        except CodeGenError as exc:
+            self.error = exc
+
+
 def mark(statements: list[ast.stmt], node: AnyGraphNode) -> None:
     origin = StatementOrigin.from_graph(node.id, node.parent, node.frame)
     mark_origin(statements, origin)
@@ -70,7 +87,7 @@ def mark_origin(statements: list[ast.stmt], origin: StatementOrigin) -> None:
             setattr(statement, "_lvkit_origin", origin)
 
 
-def source_spans(module: ast.Module, source: str, vi: str = "") -> list[SourceSpan]:
+def source_spans(module: ast.Module, source: str, vi: str) -> list[SourceSpan]:
     """Use actual emitted line numbers, after AST optimizations and unparsing.
     ``vi`` names the VI in the error of a module whose statements do not match."""
     original = [node for node in ast.walk(module) if isinstance(node, ast.stmt)]
@@ -79,7 +96,7 @@ def source_spans(module: ast.Module, source: str, vi: str = "") -> list[SourceSp
     ]
     if [type(node) for node in original] != [type(node) for node in emitted]:
         raise CodeGenError(
-            f"{vi or 'a VI'}: the emitted Python has a different statement "
+            f"{vi}: the emitted Python has a different statement "
             "structure than the one built"
         )
     return sorted(
@@ -98,11 +115,15 @@ def write_source_map(
     module_path: Path,
     vi_source_path: Path | None,
     vi_label: str,
-    spans: list[SourceSpan],
+    build: SourceMapBuild,
 ) -> None:
     """Write ``<module>.py.map.json`` beside the module written at
     ``module_path``: the digests of the VI file and of the module, and the
-    spans. A failure leaves no map file."""
+    spans. A failure (including a check that failed while the spans were
+    read) leaves no map file."""
+    if build.error is not None:
+        raise build.error
+    spans = build.spans
     sidecar = module_path.with_suffix(".py.map.json")
     try:
         if vi_source_path is None:
