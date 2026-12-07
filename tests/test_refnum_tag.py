@@ -49,9 +49,7 @@ def _refnum(tag: str, uid: str = "431") -> str:
 
 def test_a_user_defined_tag_keeps_its_dll_and_number() -> None:
     tag = read_refnum_tag(ET.fromstring(_refnum(_tag())))
-    assert tag == RefnumTag(
-        tag_code=5, dll_name="imaqcfgc.*", dll_path='Path("")', variant_index=2
-    )
+    assert tag == RefnumTag(tag_code=5, dll_name="imaqcfgc.*", dll_path='Path("")')
     assert tag is not None and tag.tag_type == RefnumTagKind.USER_DEFINED
 
 
@@ -65,7 +63,7 @@ def test_no_name_and_no_path_read_as_none() -> None:
     tag = read_refnum_tag(
         ET.fromstring(_refnum(_tag(tag_type="9", name="[NULL]", path="")))
     )
-    assert tag == RefnumTag(tag_code=9, dll_name=None, dll_path=None, variant_index=2)
+    assert tag == RefnumTag(tag_code=9, dll_name=None, dll_path=None)
     assert tag is not None and tag.tag_type == RefnumTagKind.DAQMX_TASK_NAME
 
 

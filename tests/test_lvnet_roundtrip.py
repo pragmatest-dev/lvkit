@@ -15,7 +15,6 @@ from pathlib import Path
 import pytest
 
 from lvkit.graph.core import InMemoryVIGraph
-from lvkit.graph.lvnet_named_types import lvnet_ambiguous_named_types
 from lvkit.graph.lvnet_parse import (
     LvnetParseError,
     parse_lvnet,
@@ -212,9 +211,6 @@ def test_netlist_round_trips_through_verbose_lvnet(vi_path: Path) -> None:
     module: NetlistModule = build_netlist_from_graph(graph, vi_name)
     text = render_lvnet(module, display_name=vi_path.name, verbose=True)
     rebuilt = reconstruct_module(parse_lvnet(text))
-    # ``assert_lossless`` compares a name that stands for two structures (§10.2,
-    # e.g. a Variant-typed User Event data field, WaveGen.vi's `Event Data.ctl`)
-    # by name alone.
     assert_lossless(module, rebuilt, vi_path.name)
 
 
@@ -361,20 +357,19 @@ _AMBIGUOUS_TYPE_CASES = [
 @pytest.mark.needs_samples
 @pytest.mark.parametrize("vi_path", _AMBIGUOUS_TYPE_CASES)
 def test_ambiguous_named_type_section_re_renders_identically(vi_path: Path) -> None:
-    """A type name that stands for two structures gets one ``types:`` entry; the
-    section lists only the types that entry spells, so the text re-renders
-    byte-identically from its own parse."""
+    """A type name that stands for two structures gets one ``types:`` entry and
+    the other copy is written where it stands, so the text re-renders
+    byte-identically from its own parse and reads back to the same module."""
     loaded = _load(vi_path)
     if loaded is None:
         pytest.skip("sample absent")
     graph, key = loaded
     module = build_netlist_from_graph(graph, key)
-    assert lvnet_ambiguous_named_types(module)
     text = render_lvnet(module, display_name=vi_path.name, verbose=True)
-    again = render_lvnet(
-        reconstruct_module(parse_lvnet(text)), display_name=vi_path.name, verbose=True
-    )
+    rebuilt = reconstruct_module(parse_lvnet(text))
+    again = render_lvnet(rebuilt, display_name=vi_path.name, verbose=True)
     assert again == text
+    assert_lossless(module, rebuilt, vi_path.name)
 
 
 def test_a_typedef_field_named_with_a_semicolon_reads_back() -> None:

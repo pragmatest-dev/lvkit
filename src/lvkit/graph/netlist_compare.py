@@ -17,11 +17,9 @@ from enum import Enum
 from typing import TypeVar
 
 from ..models import LVType
-from .lvnet_named_types import named_identity
 from .netlist_models import (
     BoundaryOutput,
     ConnectorPaneTerminal,
-    ConstantRef,
     NetlistBoundaryInput,
     NetlistConstant,
     NetlistFrame,
@@ -55,18 +53,6 @@ class FieldRule:
 
 
 _Key = tuple[type, str]
-
-# The fields that hold a value of the type in the same dataclass's ``lv_type``.
-# A value written for an ambiguous type (spec §10.2) names its fields by the
-# occurrence's structure, which the type's single ``types:`` entry may not be.
-_VALUE_FIELDS: frozenset[_Key] = frozenset(
-    {
-        (ConnectorPaneTerminal, "default"),
-        (ConstantRef, "value"),
-        (NetlistConstant, "value"),
-    }
-)
-
 
 def _rules(
     kind: FieldKind,
@@ -239,24 +225,25 @@ class FieldMismatch:
 
 
 def compare_models(
-    original: _Model,
-    rebuilt: _Model,
-    ambiguous_named_types: frozenset[str] = frozenset(),
+    original: _Model, rebuilt: _Model
 ) -> list[FieldMismatch]:
     """Every field that differs between ``original`` and ``rebuilt`` (two
     ``NetlistModule``s, or two ``TypedefInfo``s), in walk order
     (dataclass field order, list index, sorted dict keys). A field the table marks
-    not carried or derived is not compared.
-
-    A type whose name is in ``ambiguous_named_types`` (the names
-    ``lvnet_named_types.lvnet_ambiguous_named_types`` finds in ``original``: one name
-    carrying more than one structure, which the one-entry-per-name ``types:``
-    section cannot hold, spec §10.2 "A known lossy corner") is compared by name
-    alone. A type lvkit could not read is written as its reason alone
-    (``?(reason="…")``, spec §10.2), so it is compared by its reason."""
+    not carried or derived is not compared. A type lvkit could not read is
+    written as its reason alone (``?(reason="…")``, spec §10.2), so it is compared
+    by its reason."""
     found: list[FieldMismatch] = []
-    _walk(original, rebuilt, "module", type(original), "", found, ambiguous_named_types)
+    _walk(original, rebuilt, "module", type(original), "", found)
     return found
+
+
+def types_equal(a: LVType, b: LVType) -> bool:
+    """Whether two types are the same type, field by field as ``compare_models``
+    compares them."""
+    found: list[FieldMismatch] = []
+    _walk(a, b, "type", LVType, "", found)
+    return not found
 
 
 def unexplained(mismatches: Iterable[FieldMismatch]) -> list[FieldMismatch]:
@@ -288,7 +275,6 @@ def _walk(
     owner: type,
     field: str,
     found: list[FieldMismatch],
-    ambiguous: frozenset[str],
 ) -> None:
     if type(a) is not type(b):
         _note(found, path, owner, field, "type", a, b)
@@ -307,22 +293,11 @@ def _walk(
                     b.unreadable,
                 )
             return
-        name = named_identity(a)
-        if name is not None and name in ambiguous:
-            if named_identity(b) != name:
-                _note(found, path, owner, field, "value", name, named_identity(b))
-            return
     if dataclasses.is_dataclass(a) and not isinstance(a, type):
         cls = type(a)
-        held = getattr(a, "lv_type", None)
-        value_in_ambiguous_type = (
-            isinstance(held, LVType) and named_identity(held) in ambiguous
-        )
         for f in dataclasses.fields(a):
             rule = FIELD_RULES.get((cls, f.name))
             if rule is not None and rule.kind is not FieldKind.KNOWN_LOSS:
-                continue
-            if value_in_ambiguous_type and (cls, f.name) in _VALUE_FIELDS:
                 continue
             _walk(
                 getattr(a, f.name),
@@ -331,7 +306,6 @@ def _walk(
                 cls,
                 f.name,
                 found,
-                ambiguous,
             )
         return
     if isinstance(a, list | tuple):
@@ -340,7 +314,7 @@ def _walk(
             _note(found, path, owner, field, "length", len(a), len(b))
             return
         for i, (x, y) in enumerate(zip(a, b, strict=True)):
-            _walk(x, y, f"{path}[{i}]", owner, field, found, ambiguous)
+            _walk(x, y, f"{path}[{i}]", owner, field, found)
         return
     if isinstance(a, dict):
         assert isinstance(b, dict)
@@ -349,7 +323,7 @@ def _walk(
             _note(found, path, owner, field, "keys", keys_a, keys_b)
             return
         for key in sorted(a, key=str):
-            _walk(a[key], b[key], f"{path}[{key!r}]", owner, field, found, ambiguous)
+            _walk(a[key], b[key], f"{path}[{key!r}]", owner, field, found)
         return
     if isinstance(a, float) and math.isnan(a) and isinstance(b, float):
         if not math.isnan(b):

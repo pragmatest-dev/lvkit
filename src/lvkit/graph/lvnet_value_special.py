@@ -19,7 +19,7 @@ from .lvnet_lex import find_top_level, read_name, split_top_level
 from .lvnet_quoted import LvnetParseError
 from .lvnet_repeated_types import plain_types
 from .lvnet_type_read import TypeTable
-from .lvnet_type_write import type_text
+from .lvnet_type_write import expand_all, type_text
 
 VARIANT_WORD = "Variant"
 _ITEM_QUOTES = "'\""
@@ -35,7 +35,7 @@ def variant_text(
     items: list[str] = []
     if value.value_type is not None:
         with plain_types():
-            held = type_text(value.value_type, expand=True)
+            held = type_text(value.value_type, expand=expand_all)
         items.append(
             f"{_VALUE_LABEL}{held} {_ASSIGN} {write(value.value, value.value_type)}"
         )

@@ -11,7 +11,7 @@ from enum import Enum, auto
 
 from ..lv_type_codes import COMPLEX_TYPE_NAMES, is_variant_type_name, plain_number_name
 from ..measure_data import measure_data_value_type
-from ..models import LVType, LVTypeKind, _is_error_cluster
+from ..models import LVType, LVTypeKind, _is_canonical_error_cluster
 
 
 class ValueKind(Enum):
@@ -53,7 +53,9 @@ def value_kind(lv_type: LVType) -> ValueKind:
     ):
         return ValueKind.WAVEFORM
     if lv_type.kind in _CLUSTER_KINDS and lv_type.fields is not None:
-        return ValueKind.ERROR if _is_error_cluster(lv_type) else ValueKind.CLUSTER
+        if _is_canonical_error_cluster(lv_type):
+            return ValueKind.ERROR
+        return ValueKind.CLUSTER
     if lv_type.kind == LVTypeKind.ARRAY and lv_type.element_type is not None:
         return ValueKind.ARRAY
     if underlying == "Set":

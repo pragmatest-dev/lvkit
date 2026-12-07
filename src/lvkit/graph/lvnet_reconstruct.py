@@ -479,7 +479,7 @@ def _reconstruct_instance(
     properties: list[NetlistPropertyAccess] = []
     for position, t in enumerate(lines):
         line_order = position if ordered else None
-        lv_type = types.read(t.type)
+        lv_type = types.read_wire(t.type)
         terminal_type = lv_type
         if t.dotnet_type is not None:
             if lv_type is None:
@@ -572,7 +572,7 @@ def _reconstruct_instance(
             NetlistOutput(
                 net=target.value_terminal,
                 type=reference_type,
-                lv_type=types.read(reference_type),
+                lv_type=types.read_wire(reference_type),
             )
         )
     assert item.settings is not None
@@ -639,7 +639,7 @@ def _uninitialized_register(lv_type: LVType | None) -> DefaultValue:
 def _reconstruct_feedback(
     item: ParsedFeedback, registry: dict[str, HandleTarget], types: TypeTable
 ) -> NetlistFeedback:
-    held = types.read(item.type) if item.type is not None else None
+    held = types.read_wire(item.type) if item.type is not None else None
     init = (
         _uninitialized_register(held)
         if item.init == _LVNET_UNWIRED_KEYWORD
@@ -683,8 +683,8 @@ def _reconstruct_scope(
             parsed_body, registry, types, fresh_uid, entry_patterns
         )
 
-    tunnels = declared_tunnel_types(item, types.read)
-    terminals = scope_terminals(item, registry, types.read)
+    tunnels = declared_tunnel_types(item, types.read_wire)
+    terminals = scope_terminals(item, registry, types.read_wire)
     check_outputs_declared(item)
 
     if item.kind == CASE_WORD:

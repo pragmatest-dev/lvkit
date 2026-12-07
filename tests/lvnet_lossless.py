@@ -4,7 +4,6 @@ equals the model built from the graph, field by field, except where
 
 from __future__ import annotations
 
-from lvkit.graph.lvnet_named_types import lvnet_ambiguous_named_types
 from lvkit.graph.netlist_compare import compare_models, unexplained
 from lvkit.graph.netlist_models import NetlistModule
 
@@ -14,7 +13,7 @@ def assert_lossless(
 ) -> None:
     """Fail listing every difference no rule in ``FIELD_RULES`` explains."""
     errors = unexplained(
-        compare_models(original, rebuilt, lvnet_ambiguous_named_types(original))
+        compare_models(original, rebuilt)
     )
     assert not errors, (
         f"lvnet round-trip found {len(errors)} unexplained field mismatch(es) "
