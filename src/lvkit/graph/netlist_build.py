@@ -2728,35 +2728,37 @@ def _build_dependency_manifest(
         node = graph._dep_graph.nodes.get(key, {})
         resolved = graph._dependency_file_path(key)
         stored = dependency_path(graph, key, vi_name)
+        # A variable node's file is named as the node spells it; any other
+        # dependency by its own record: a loaded file by its own name (a VI by
+        # its LIBN chain and file name, a class or library by its file), a stub
+        # by the name its caller records for it.
+        variable = variable_dep_by_key.get(key)
+        qname = (
+            variable[1]
+            if variable is not None
+            else node.get("qname")
+            or (resolved.name if resolved is not None else Path(key).name)
+        )
+        if qname in seen:
+            continue
+        seen.add(qname)
         sha256 = (
             dependency_sha256(graph, key, resolved)
             if dependency_hashes and resolved is not None and not stored.missing
             else None
         )
-        if key in variable_dep_by_key:
-            variable_kind, qname = variable_dep_by_key[key]
-            if qname not in seen:
-                seen.add(qname)
-                manifest.append(
-                    NetlistDependency(
-                        kind=variable_kind,
-                        qualified=qname,
-                        path=stored.stored,
-                        missing=stored.missing,
-                        found=stored.found,
-                        sha256=sha256,
-                    )
+        if variable is not None:
+            manifest.append(
+                NetlistDependency(
+                    kind=variable[0],
+                    qualified=qname,
+                    path=stored.stored,
+                    missing=stored.missing,
+                    found=stored.found,
+                    sha256=sha256,
                 )
+            )
             continue
-        # The dependency's own record names it: a loaded file by its own name
-        # (a VI by its LIBN chain and file name, a class or library by its
-        # file), a stub by the name its caller records for it.
-        qname = node.get("qname") or (
-            resolved.name if resolved is not None else Path(key).name
-        )
-        if qname in seen:
-            continue
-        seen.add(qname)
 
         nt = node.get("node_type")
         hint: DependencyKind | None = None
