@@ -41,7 +41,7 @@ from .lvnet_pane_item import (
 )
 from .lvnet_quoted import LvnetParseError
 from .lvnet_settings import lvnet_settings_group, read_trailing_settings
-from .lvnet_type_write import UNKNOWN, type_text
+from .lvnet_type_write import UNKNOWN, Expansion, type_text
 from .lvnet_value_write import scalar_text, value_text
 from .netlist_models import (
     ConnectorPaneTerminal,
@@ -144,10 +144,15 @@ def pane_default_clause(pane: ConnectorPaneTerminal) -> str | None:
     return default_clause(pane.default, pane.lv_type)
 
 
-def interface_line_text(pane: ConnectorPaneTerminal, uid: str | None = None) -> str:
+def interface_line_text(
+    pane: ConnectorPaneTerminal,
+    uid: str | None = None,
+    expansion: Expansion | None = None,
+) -> str:
     """``in|out '<label>'[#<uid>][@<k>] : <type> [<requirement>]``: a connector-pane
     terminal's line without its settings or default, which is all a ``uses:``
-    entry's connector-pane line holds (§7a)."""
+    entry's connector-pane line holds (§7a). ``expansion`` says which named types
+    are written by their structure."""
     requirement = (
         REQUIREMENT_WORDS.get(pane.wiring_requirement)
         if pane.index is not None
@@ -156,17 +161,21 @@ def interface_line_text(pane: ConnectorPaneTerminal, uid: str | None = None) -> 
     return item_text(
         pane.direction,
         front_panel_token(pane.name, uid, pane.index),
-        type_text(pane.lv_type),
+        type_text(pane.lv_type, expansion),
         requirement,
     )
 
 
 def front_panel_line_text(
-    pane: ConnectorPaneTerminal, uid: str | None, *, verbose: bool
+    pane: ConnectorPaneTerminal,
+    uid: str | None,
+    expansion: Expansion | None = None,
+    *,
+    verbose: bool,
 ) -> str:
     """One front-panel terminal's line; ``uid`` is written when the label is
     shared."""
-    text = interface_line_text(pane, uid)
+    text = interface_line_text(pane, uid, expansion)
     text += lvnet_settings_group(front_panel_settings(pane, verbose=verbose))
     default = pane_default_clause(pane)
     if default is not None:
@@ -174,11 +183,14 @@ def front_panel_line_text(
     return text
 
 
-def dependency_line_text(pane: ConnectorPaneTerminal) -> str:
+def dependency_line_text(
+    pane: ConnectorPaneTerminal, expansion: Expansion | None = None
+) -> str:
     """A ``uses:`` entry's connector-pane line (§7a): what a caller sees of the
     callee's pane, which is the terminal's name, slot, type, requirement and
-    default; the control's own settings and uids belong to the callee's file."""
-    text = interface_line_text(pane)
+    default; the control's own settings and uids belong to the callee's file.
+    ``expansion`` says which named types are written by their structure."""
+    text = interface_line_text(pane, None, expansion)
     default = pane_default_clause(pane)
     if default is not None:
         text += f"{_DEFAULT_CLAUSE}{default}"

@@ -4,6 +4,8 @@ token in every reference to the terminal."""
 
 from __future__ import annotations
 
+import dataclasses
+
 from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import render_lvnet
@@ -38,13 +40,12 @@ def _out(
     type_text: str = "I32",
     *,
     path: tuple[str, ...] = (),
-    element: bool = False,
     read: bool = False,
     uid: str = _UID,
 ) -> NetlistOutput:
     return NetlistOutput(
         net=NodeTerminal(
-            node_uid=uid, name=name, index=index, path=path, element=element
+            node_uid=uid, name=name, index=index, path=path
         ),
         type=type_text,
         lv_type=_TYPES[type_text],
@@ -59,7 +60,6 @@ def _in(
     *,
     net: ControlRef | NodeTerminal | None = None,
     path: tuple[str, ...] = (),
-    element: bool = False,
 ) -> NetlistTerminalBinding:
     return NetlistTerminalBinding(
         name=name,
@@ -69,7 +69,6 @@ def _in(
         lv_type=_TYPES[type_text],
         index=index,
         path=path,
-        element=element,
     )
 
 
@@ -88,6 +87,7 @@ def _node(
     uid: str = _UID,
     name: str = "Thing",
     kind: NetlistInstanceKind = NetlistInstanceKind.FUNCTION,
+    pattern: int | None = None,
 ) -> NetlistInstance:
     return NetlistInstance(
         uid=uid,
@@ -96,6 +96,7 @@ def _node(
         inputs=inputs,
         outputs=outputs,
         kind=kind,
+        pattern=pattern,
     )
 
 
@@ -119,7 +120,8 @@ def _round_trip(module: NetlistModule) -> None:
 
 def test_terminals_are_in_index_order_across_both_directions() -> None:
     """A subVI call's lines in the spec's order: outputs and inputs interleaved by
-    index, `@k` after each gap, an unwired `Void` slot with no line."""
+    index, `@k` after each gap, an unwired `Void` slot with no line (the call records
+    its pattern, which gives the slot)."""
     source = _node(
         inputs=[],
         outputs=[
@@ -146,6 +148,8 @@ def test_terminals_are_in_index_order_across_both_directions() -> None:
             _out(2, "Opened UI?", "Boolean"),
             _out(3, "VI Tester Ref"),
         ],
+        kind=NetlistInstanceKind.SUBVI,
+        pattern=4815,
     )
     terse = [
         "      out 'error out' : I32",
@@ -164,6 +168,55 @@ def test_terminals_are_in_index_order_across_both_directions() -> None:
     module = _module(source, node)
     assert _lines(module, verbose=True)[2:] == verbose
     assert _lines(module, verbose=False)[2:] == terse
+    _round_trip(module)
+
+
+def test_a_call_with_no_pattern_or_a_hidden_void_slot_keeps_its_void_lines() -> None:
+    """A subVI call whose VI records no connector-pane pattern has nothing to give its
+    unwired `Void` slots, so verbose text writes them; a hidden one says so."""
+    hidden = dataclasses.replace(_in(4, None, "Void"), hidden=True, default=None)
+    inputs = [_in(1, None, "Void"), _in(2, "x"), hidden]
+    outputs = [_out(0, "r")]
+    kind = NetlistInstanceKind.SUBVI
+    without = _node(inputs, outputs, kind=kind)
+    assert _lines(_module(without), verbose=True) == [
+        "      out 'r'@0 : I32",
+        "      in @1 : Void unwired",
+        "      in 'x'@2 : I32 unwired ; default ?",
+        "      in @4 : Void with (hidden=True)",
+    ]
+    _round_trip(_module(without))
+    given = _node(inputs, outputs, kind=kind, pattern=4812)
+    assert _lines(_module(given), verbose=True) == [
+        "      out 'r'@0 : I32",
+        "      in 'x'@2 : I32 unwired ; default ?",
+        "      in @4 : Void with (hidden=True)",
+    ]
+    assert _lines(_module(given), verbose=False) == [
+        "      out 'r' : I32",
+        "      in 'x' : I32 unwired ; default ?",
+    ]
+
+
+def test_a_node_that_is_not_a_vi_call_writes_its_unwired_void_terminals() -> None:
+    """Verbose text writes the unwired `Void` terminals of any node but a subVI call
+    that records its pattern; terse text writes none."""
+    node = _node(
+        inputs=[_in(1, None, "Void"), _in(2, "x"), _in(4, None, "Void")],
+        outputs=[_out(0, "r"), _out(3, None, "Void")],
+    )
+    module = _module(node)
+    assert _lines(module, verbose=True) == [
+        "      out 'r'@0 : I32",
+        "      in @1 : Void unwired",
+        "      in 'x'@2 : I32 unwired ; default ?",
+        "      out @3 : Void",
+        "      in @4 : Void unwired",
+    ]
+    assert _lines(module, verbose=False) == [
+        "      out 'r' : I32",
+        "      in 'x' : I32 unwired ; default ?",
+    ]
     _round_trip(module)
 
 
@@ -255,12 +308,11 @@ def test_an_element_names_its_path() -> None:
     producer = _node(
         inputs=[],
         outputs=[
-            _out(0, "Action", element=True),
+            _out(0, "Action"),
             _out(
                 1,
                 "Mode",
                 path=("Support", "Mode"),
-                element=True,
                 read=True,
             ),
         ],
@@ -272,7 +324,7 @@ def test_an_element_names_its_path() -> None:
                 0,
                 "Action",
                 net=NodeTerminal(
-                    _UID, "Mode", 1, path=("Support", "Mode"), element=True
+                    _UID, "Mode", 1, path=("Support", "Mode")
                 ),
             )
         ],

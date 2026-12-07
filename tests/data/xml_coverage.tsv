@@ -497,11 +497,11 @@ BD	SL__arrayElement[stdTag]	partID	EXCLUDED	the pictures and parts a control or 
 BD	SL__arrayElement[stdTag]	partsList	READ	its child SL__arrayElement is read through it	lvkit/parser/fp_heap_type.py:50
 BD	SL__arrayElement[stdTag]	selLabData	EXCLUDED	flags of the node's selector label (Select 109C in 52 nodes, 10DC 24, 10D4 1; Comment 1C; Event 009C): label display bits; identical in every save of an unedited node (127 of 127 select, 8 of 8 event, 10 of 10 stdTag) and the label text is read separately	corpus tally; docs/_internal/design/netlist-language.md 11.3 row 'appearance'
 BD	SL__arrayElement[stdTag]	selLabFlags	EXCLUDED	flags of the node's selector label (Select 109C in 52 nodes, 10DC 24, 10D4 1; Comment 1C; Event 009C): label display bits; identical in every save of an unedited node (127 of 127 select, 8 of 8 event, 10 of 10 stdTag) and the label text is read separately	corpus tally; docs/_internal/design/netlist-language.md 11.3 row 'appearance'
-BD	SL__arrayElement[stdTag]	tagDLLName	READ	the parser reads it	lvkit/parser/refnum_tag_reader.py:31-35
-BD	SL__arrayElement[stdTag]	tagDLLPath	READ	the parser reads it	lvkit/parser/refnum_tag_reader.py:31-35
-BD	SL__arrayElement[stdTag]	tagType	READ	the parser reads it	lvkit/parser/refnum_tag_reader.py:31-35
+BD	SL__arrayElement[stdTag]	tagDLLName	READ	the parser reads it	lvkit/parser/refnum_tag_reader.py:39-44
+BD	SL__arrayElement[stdTag]	tagDLLPath	READ	the parser reads it	lvkit/parser/refnum_tag_reader.py:39-44
+BD	SL__arrayElement[stdTag]	tagType	READ	the parser reads it	lvkit/parser/refnum_tag_reader.py:39-44
 BD	SL__arrayElement[stdTag]	typeDesc	EXCLUDED	the type is the one the parser already reads: in the 33 sample VIs the resolved type of a ddo's typeDesc equals its DCO's in 302 of 302 (resolve_type_rich, compared as values); an object in a cluster's z-plane list equals a field type of the enclosing cluster in 97 of 97; a typedef instance equals its ancestor's type (34 of 34, only the typedef name differs); loop count, loop test and polymorphic selector terminals are Int32 (19), Boolean (9) and UInt16 (7); an array's index display is U32 (17 of 17)	corpus tally (33 sample VIs); src/lvkit/parser/type_resolution.py; src/lvkit/parser/type_mapping.py
-BD	SL__arrayElement[stdTag]	variantIndex	READ	the parser reads it	lvkit/parser/refnum_tag_reader.py:31-35
+BD	SL__arrayElement[stdTag]	variantIndex	READ	the parser reads it	lvkit/parser/refnum_tag_reader.py:39-44
 BD	SL__arrayElement[subset]	bounds	EXCLUDED	bounds, size, position or growth of a drawn object	docs/_internal/design/netlist-language.md 11.3 row 'layout: bounds, positions, sizes, wire routes'
 BD	SL__arrayElement[subset]	clumpNum	EXCLUDED	compile output, recomputed on every save: across consecutive git saves of the same VI, nodes whose class, uid, bounds, objFlags, terminal uids, terminal types and wiring are identical still change clumpNum in 2007 of 3117 cases (it moves by multiples of 0x20000 when the clump layout shifts); not a function of anything the parser reads	corpus tally
 BD	SL__arrayElement[subset]	dcoAgg	READ	the parser reads it	lvkit/parser/vi.py:1217, lvkit/parser/vi.py:1233

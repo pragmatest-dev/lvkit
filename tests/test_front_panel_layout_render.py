@@ -239,7 +239,7 @@ def _rect_fills(svg: str) -> list[str]:
     return re.findall(r'<rect [^>]*fill="([^"]*)"', svg)
 
 
-def test_free_label_text_is_drawn_per_line_in_its_colour(tmp_path: Path) -> None:
+def test_free_label_text_per_line_and_foreground_is_border(tmp_path: Path) -> None:
     panel = _plain(
         tmp_path,
         _label(6, "(10, 20, 40, 220)", "First&#x0A;Second"),
@@ -247,7 +247,8 @@ def test_free_label_text_is_drawn_per_line_in_its_colour(tmp_path: Path) -> None
     svg = render_front_panel_svg(panel)
     assert ">First<" in svg
     assert ">Second<" in svg
-    assert 'fill="#112233"' in svg
+    assert 'stroke="#112233"' in svg
+    assert 'fill="#112233"' not in svg
 
 
 def test_decoration_shapes_come_from_the_table(tmp_path: Path) -> None:

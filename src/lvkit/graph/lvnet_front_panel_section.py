@@ -34,6 +34,7 @@ from .lvnet_settings import (
     read_trailing_settings,
     validate_if_quoted,
 )
+from .lvnet_type_write import Expansion
 from .models import FrontPanelFreeLabel, FrontPanelPane
 from .netlist_models import (
     FormulaSettings,
@@ -96,12 +97,17 @@ def _free_label_text(label: FrontPanelFreeLabel) -> str:
 
 
 def front_panel_section_lines(
-    module: NetlistModule, shared: frozenset[str], *, verbose: bool
+    module: NetlistModule,
+    shared: frozenset[str],
+    expansion: Expansion | None = None,
+    *,
+    verbose: bool,
 ) -> list[str]:
     """The ``front-panel:`` section of ``module`` with its header, or no lines
     when it has nothing to write. ``shared`` holds the labels more than one control
     has: terse text writes ``#<uid>`` on those lines only, verbose text on every
-    line."""
+    line. ``expansion`` says which named types a terminal writes by their
+    structure."""
     indent = " " * _CONTENT_INDENT
     nested = " " * _NESTED_INDENT
     pane = module.connector_pane
@@ -110,7 +116,10 @@ def front_panel_section_lines(
         lines.append(f"{indent}{_PATTERN_PREFIX}{pane.pattern_id}")
     for terminal in pane.terminals:
         uid = terminal.front_panel_uid if verbose or terminal.name in shared else None
-        lines.append(f"{indent}{front_panel_line_text(terminal, uid, verbose=verbose)}")
+        lines.append(
+            f"{indent}"
+            f"{front_panel_line_text(terminal, uid, expansion, verbose=verbose)}"
+        )
         if verbose and terminal.description:
             lines.append(
                 f"{nested}{_DESCRIPTION_PREFIX}"

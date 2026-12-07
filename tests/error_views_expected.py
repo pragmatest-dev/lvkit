@@ -17,7 +17,7 @@ EXPECTED: dict[str, dict[str, str]] = {
     in 'source'#106@2 : String required with (class=Digital, terminal=#107)
     out 'error out'#109@3 : Error with (class=Digital, terminal=#110)
   block-diagram:
-    function 'Bundle By Name'#112:
+    function 'Bundle By Name'#112 with (object=[@0, @1], rows=[@2..@4]):
       out 'output cluster'@0 : Error
       in 'input cluster'@1 : Error with (constant=#122) = Error()
       in 'status'@2 : Boolean = front-panel::'status'
@@ -58,7 +58,7 @@ EXPECTED: dict[str, dict[str, str]] = {
 
 ## Operations
 Bundle By Name""",
-        "json": '[{"inputs":[{"net":{"bare":"Error()","terminal":"Error()"},"terminal":"input cluster"},{"net":{"bare":"status","terminal":"status"},"terminal":"status"},{"net":{"bare":"code","terminal":"code"},"terminal":"code"},{"net":{"bare":"source","terminal":"source"},"terminal":"source"}],"kind":"instance","name":"Bundle By Name","outputs":[{"bare":"output cluster","node":"Bundle By Name","terminal":"output cluster"}],"qualified_name":"Bundle By Name","uid":"112"}]',
+        "json": '[{"inputs":[{"net":{"bare":"Error()","terminal":"Error()"},"terminal":"input cluster"},{"net":{"bare":"status","terminal":"status"},"terminal":"status"},{"net":{"bare":"code","terminal":"code"},"terminal":"code"},{"net":{"bare":"source","terminal":"source"},"terminal":"source"}],"kind":"instance","name":"Bundle By Name","outputs":[{"bare":"output cluster","node":"Bundle By Name","terminal":"output cluster"}],"qualified_name":"Bundle By Name","settings":{"object":[0,1],"rows":[2,3,4]},"uid":"112"}]',
     },
     "catalog_node_runs_despite_error": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -1341,7 +1341,7 @@ Simple Error Handler.vi""",
     in 'error in'#100@0 : Error with (class=Digital, terminal=#101)
     out 'result'#103@1 : I32 with (class=Digital, terminal=#104)
   block-diagram:
-    function 'Unbundle By Name'#106:
+    function 'Unbundle By Name'#106 with (object=[@0], rows=[@1]):
       in 'input cluster'@0 : Error = front-panel::'error in'
       out 'status'@1 : Boolean
     case-structure#111:
@@ -1391,7 +1391,7 @@ Case Structure (2 frames)
     (unnamed): I32 = 1
   Frame "True":
     (unnamed): I32 = 100""",
-        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"input cluster"}],"kind":"instance","name":"Unbundle By Name","outputs":[{"bare":"status","node":"Unbundle By Name","terminal":"status"}],"qualified_name":"Unbundle By Name","uid":"106"},{"frames":[{"label":"False","passthrough":true,"value":"False"},{"label":"True","passthrough":true,"value":"True"}],"kind":"scope","outputs":[{"cases":[{"frame":"False","source":{"bare":"1","terminal":"1"}},{"frame":"True","source":{"bare":"100","terminal":"100"}}],"kind":"tunnel","net":"case-structure#111.out0","selector":{"bare":"status","node":"Unbundle By Name","terminal":"status"}}],"scope_kind":"case","terminals":[{"depth":1,"direction":"in","net":"case-structure#111.selector","source":{"bare":"status","node":"Unbundle By Name","terminal":"status"},"type":"TF"},{"depth":1,"direction":"out","net":"case-structure#111.out0","type":"I32"}],"uid":"111"}]',
+        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"input cluster"}],"kind":"instance","name":"Unbundle By Name","outputs":[{"bare":"status","node":"Unbundle By Name","terminal":"status"}],"qualified_name":"Unbundle By Name","settings":{"object":[0],"rows":[1]},"uid":"106"},{"frames":[{"label":"False","passthrough":true,"value":"False"},{"label":"True","passthrough":true,"value":"True"}],"kind":"scope","outputs":[{"cases":[{"frame":"False","source":{"bare":"1","terminal":"1"}},{"frame":"True","source":{"bare":"100","terminal":"100"}}],"kind":"tunnel","net":"case-structure#111.out0","selector":{"bare":"status","node":"Unbundle By Name","terminal":"status"}}],"scope_kind":"case","terminals":[{"depth":1,"direction":"in","net":"case-structure#111.selector","source":{"bare":"status","node":"Unbundle By Name","terminal":"status"},"type":"TF"},{"depth":1,"direction":"out","net":"case-structure#111.out0","type":"I32"}],"uid":"111"}]',
     },
     "subvi_call": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -1539,7 +1539,7 @@ Step B.vi(x, error in) -> r, error out""",
     out 'failed'#103@1 : Boolean with (class=Digital, mechanical-action=?, terminal=#104)
     out 'code'#106@2 : I32 with (class=Digital, terminal=#107)
   block-diagram:
-    function 'Unbundle By Name'#109:
+    function 'Unbundle By Name'#109 with (object=[@0], rows=[@1, @2]):
       in 'input cluster'@0 : Error = front-panel::'error in'
       out 'status'@1 : Boolean
       out 'code'@2 : I32
@@ -1573,7 +1573,7 @@ Step B.vi(x, error in) -> r, error out""",
 
 ## Operations
 Unbundle By Name""",
-        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"input cluster"}],"kind":"instance","name":"Unbundle By Name","outputs":[{"bare":"status","node":"Unbundle By Name","terminal":"status"},{"bare":"code","node":"Unbundle By Name","terminal":"code"}],"qualified_name":"Unbundle By Name","uid":"109"}]',
+        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"input cluster"}],"kind":"instance","name":"Unbundle By Name","outputs":[{"bare":"status","node":"Unbundle By Name","terminal":"status"},{"bare":"code","node":"Unbundle By Name","terminal":"code"}],"qualified_name":"Unbundle By Name","settings":{"object":[0],"rows":[1,2]},"uid":"109"}]',
     },
     "unwired_error_in": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):

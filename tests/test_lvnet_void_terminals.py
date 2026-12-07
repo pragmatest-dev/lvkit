@@ -4,18 +4,24 @@ is written (#181).
 
 Each case is a tiny diagram of Increment nodes (and a Property Node) written as heap
 XML (``structure_diagrams.py``): what lvnet, JSON and describe print, and that the
-text reads back to the same graph. A ``Void`` terminal nothing is wired to is a dead
-connector-pane slot and stays out.
+text reads back to the same graph. A function writes a ``Void`` terminal nothing is
+wired to as it writes any other.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
+from lvkit.graph import load_vi_by_path
 from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
+from lvkit.graph.netlist_compare import compare_models
+from lvkit.load_mode import LoadMode
 from tests import vi_reference_diagrams as d
+from tests.samples import SAMPLES_ROOT
 from tests.structure_diagrams import (
     I32,
     STUB,
@@ -61,14 +67,16 @@ def _void_chain(tmp_path: Path) -> Views:
     return load(tmp_path, xml, TYPES + VOID_TYPES)
 
 
-def test_a_wired_void_keeps_its_line_and_an_unwired_one_does_not(
+def test_a_function_writes_every_void_terminal_wired_or_not(
     tmp_path: Path,
 ) -> None:
     views = _void_chain(tmp_path)
-    assert views.diagram.splitlines()[:4] == [
+    assert views.diagram.splitlines()[:6] == [
         "    function 'Increment'#10 with (primitive-id=1057):",
         "      out 'x+1'@0 : Void",
+        "      in 'x'@1 : Void unwired",
         "    function 'Increment'#20 with (primitive-id=1057):",
+        "      out 'x+1'@0 : Void",
         "      in 'x'@1 : Void = 'Increment'#10::'x+1'",
     ]
     _round_trips(views)
@@ -78,7 +86,7 @@ def test_a_type_the_file_cannot_read_keeps_its_line_and_says_why(
     tmp_path: Path,
 ) -> None:
     views = _void_chain(tmp_path)
-    assert views.diagram.splitlines()[4:] == [
+    assert views.diagram.splitlines()[6:] == [
         "    function 'Increment'#30 with (primitive-id=1057):",
         f"      out 'x+1'@0 : {_UNREADABLE}",
         "      in 'x'@1 : I32 unwired ; default ?",
@@ -87,14 +95,15 @@ def test_a_type_the_file_cannot_read_keeps_its_line_and_says_why(
         f"      in 'x'@1 : {_UNREADABLE} = 'Increment'#30::'x+1'",
     ]
     out = next(
-        i
-        for i in views.json["body"]
-        if i["name"] == "Increment" and i["uid"] == "30"
+        i for i in views.json["body"] if i["name"] == "Increment" and i["uid"] == "30"
     )["outputs"][0]
     assert out["lv_type"]["unreadable"] == "its type descriptor could not be read"
-    assert "unreadable" not in next(
-        i for i in views.json["body"] if i["uid"] == "10"
-    )["outputs"][0]["lv_type"]
+    assert (
+        "unreadable"
+        not in next(i for i in views.json["body"] if i["uid"] == "10")["outputs"][0][
+            "lv_type"
+        ]
+    )
 
 
 def test_a_terminal_name_is_quoted_in_its_declaration_and_its_readers(
@@ -114,7 +123,7 @@ def test_an_unreadable_reason_is_a_quoted_literal_whatever_it_says() -> None:
     reason = 'cut off : here, default "q"'
     text = (
         "vi 'V.vi':\n  front-panel:\n"
-        f'    in \'x\'@0 : ?(reason="{reason.replace(chr(34), chr(92) + chr(34))}")'
+        f"    in 'x'@0 : ?(reason=\"{reason.replace(chr(34), chr(92) + chr(34))}\")"
         " ; default 0\n  block-diagram:\n"
     )
     row = parse_lvnet(text).boundary[0]
@@ -122,3 +131,60 @@ def test_an_unreadable_reason_is_a_quoted_literal_whatever_it_says() -> None:
     assert row.type.startswith('?(reason="cut off : here, default ')
     assert row.type.endswith('")')
     assert row.index == 0
+
+
+_MAIN_UI = (
+    SAMPLES_ROOT
+    / "JKI-VI-Tester/source/User Interfaces/Graphical Test Runner"
+    / "Graphical Test Runner - Main UI - .vi"
+)
+_POINT_TO_ROW_COLUMN = "invoke-node 'Point To Row Column'#17125"
+
+
+def _terminal_lines(text: str, header: str) -> list[str]:
+    """The Terminal lines of the node whose header starts with ``header``."""
+    lines = text.splitlines()
+    start = next(i for i, ln in enumerate(lines) if ln.lstrip().startswith(header))
+    indent = len(lines[start]) - len(lines[start].lstrip())
+    body = []
+    for line in lines[start + 1 :]:
+        if len(line) - len(line.lstrip()) <= indent:
+            break
+        body.append(line.strip())
+    return body
+
+
+@pytest.mark.needs_samples
+def test_an_invoke_node_writes_its_unwired_void_terminals_in_verbose_only() -> None:
+    graph, vi = load_vi_by_path(_MAIN_UI, LoadMode.MINIMAL, layout=False)
+    module = build_netlist_from_graph(graph, vi)
+    verbose = render_lvnet(module, display_name=_MAIN_UI.name, verbose=True)
+    terse = render_lvnet(module, display_name=_MAIN_UI.name, verbose=False)
+    assert _terminal_lines(verbose, _POINT_TO_ROW_COLUMN) == [
+        "in 'reference'@0 : 'VIServerRefnum 1' with (hidden=True)",
+        "out 'reference out'@1 : 'VIServerRefnum 1' with (hidden=True)",
+        "in 'error in (no error)'@2 : Error unwired",
+        "out 'error out'@3 : Error",
+        "out @5 : Void",
+        "in @6 : TypeDef{'LVPositionTypeDef.ctl'} = event-data-node#17131::'Coords'",
+        "out @7 : Void",
+        "in @8 : Void unwired",
+        "out @9 : Boolean",
+        "in @10 : Void unwired",
+        "out @11 : String",
+        "in @12 : Void unwired",
+        "out @13 : I32",
+        "in @14 : Void unwired",
+        "out @15 : Boolean",
+    ]
+    assert _terminal_lines(terse, _POINT_TO_ROW_COLUMN) == [
+        "in 'error in (no error)' : Error unwired",
+        "out 'error out' : Error",
+        "in @6 : TypeDef{'LVPositionTypeDef.ctl'} = event-data-node#17131::'Coords'",
+        "out @9 : Boolean",
+        "out @11 : String",
+        "out @13 : I32",
+        "out @15 : Boolean",
+    ]
+    rebuilt = reconstruct_module(parse_lvnet(verbose))
+    assert compare_models(module, rebuilt) == []

@@ -113,7 +113,7 @@ def draw_modern_button(
         x1 + 1, y1 + 1, x2 - 1, y2 - 1,
         stops=_MODERN_BUTTON_STOPS, rx=_MODERN_BUTTON_RADIUS - 1,
     )
-    _caption(backend, body, caption, style)
+    draw_caption(backend, body, caption, style)
 
 
 def draw_system_button(
@@ -122,7 +122,7 @@ def draw_system_button(
     """A flat face with a 1 px border."""
     backend.rect(*body, fill=_SYSTEM_BUTTON_FACE, stroke=_SYSTEM_BUTTON_EDGE,
                  stroke_width=1.0)
-    _caption(backend, body, caption, style)
+    draw_caption(backend, body, caption, style)
 
 
 def draw_check_box(backend: Backend, body: Rect, on: bool) -> None:
@@ -177,7 +177,7 @@ def draw_square_led(backend: Backend, body: Rect, color: str) -> None:
     )
 
 
-def _caption(backend: Backend, body: Rect, caption: str, style: TextStyle) -> None:
+def draw_caption(backend: Backend, body: Rect, caption: str, style: TextStyle) -> None:
     """``caption`` centered on the button in its font and stored color (black
     when it stores none)."""
     if not caption:

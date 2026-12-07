@@ -410,6 +410,8 @@ def _dependency_to_dict(dep: NetlistDependency) -> dict[str, Any]:
         d["missing"] = True
     if dep.found is not None:
         d["found"] = dep.found
+    if dep.pattern is not None:
+        d["pattern"] = dep.pattern
     if dep.interface:
         d["interface"] = [_dependency_terminal_to_dict(t) for t in dep.interface]
     if dep.type_specializations:

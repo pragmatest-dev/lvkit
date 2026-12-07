@@ -20,7 +20,7 @@ from .border_kind import BorderKind, terminal_word
 from .lvnet_drives import SourceText, drive_line
 from .lvnet_grammar import _LVNET_DRIVER_OP, _LVNET_TERMINAL_SEP, _LVNET_TYPE_SEP
 from .lvnet_settings import lvnet_settings_group
-from .lvnet_type_write import type_text
+from .lvnet_type_write import Expansion, type_text
 from .netlist_models import (
     DefaultValue,
     NetlistScope,
@@ -103,12 +103,17 @@ def _source_clause(
 
 
 def terminal_line(
-    terminal: ScopeTerminal, render_source: SourceText, unwired_text: UnwiredText
+    terminal: ScopeTerminal,
+    render_source: SourceText,
+    unwired_text: UnwiredText,
+    expansion: Expansion | None = None,
 ) -> str:
     """One Terminal line: ``<head> : <type>[ with (<settings>)]
-    [ = <source> | unwired]``."""
+    [ = <source> | unwired]``; ``expansion`` says which named types in the type are
+    written by their structure."""
+    shown = type_text(terminal.declared.lv_type, expansion)
     line = (
-        f"{terminal_head(terminal)}{_LVNET_TYPE_SEP}{type_text(terminal.declared.lv_type)}"
+        f"{terminal_head(terminal)}{_LVNET_TYPE_SEP}{shown}"
         f"{lvnet_settings_group(terminal_settings(terminal))}"
     )
     if terminal.source is not None:
@@ -143,6 +148,7 @@ def scope_terminal_lines(
     handle: str,
     render_source: SourceText,
     unwired_text: UnwiredText,
+    expansion: Expansion | None = None,
     *,
     verbose: bool,
 ) -> list[str]:
@@ -153,6 +159,6 @@ def scope_terminal_lines(
     for terminal in scope.terminals:
         if terminal.hidden and not verbose and not isinstance(terminal.source, NetRef):
             continue
-        lines.append(terminal_line(terminal, render_source, unwired_text))
+        lines.append(terminal_line(terminal, render_source, unwired_text, expansion))
         lines.extend(init_back_lines(terminal, handle, render_source, unwired_text))
     return lines

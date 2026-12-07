@@ -51,7 +51,7 @@ from .refnum_kinds import (
     refnum_head,
     refnum_kind_words,
 )
-from .refnum_tag import RefnumTag
+from .refnum_tag import TAG_TYPE_NAME, RefnumTag
 from .string_literal import quote_string
 from .timestamp_value import TIMESTAMP_FLAVOR, timestamp_value_text
 from .type_names import derive_python_name, is_enum_member_name
@@ -700,6 +700,15 @@ class LVType:
         ref = self.type_ref()
         return derive_python_name(ref) if ref else None
 
+    @property
+    def io_name_code(self) -> int | None:
+        """The stored kind of the I/O name type nested in this reference; None when
+        it has none."""
+        element = self.element_type
+        if element is not None and element.underlying_type == TAG_TYPE_NAME:
+            return element.tag_code
+        return None
+
     def named_types(self) -> Iterator[LVType]:
         """Every type this type's annotation names by class: this type when it
         has a class name, and each such element type of an array."""
@@ -1075,6 +1084,17 @@ def _is_error_cluster(lv_type: LVType) -> bool:
     (Boolean), ``code`` (I32) and ``source`` (String), in that order. A cluster
     whose fields are unknown is not one."""
     return _has_error_fields(lv_type, blank_labels_match=False)
+
+
+def _is_canonical_error_cluster(lv_type: LVType) -> bool:
+    """Whether a type is the error cluster with its field names exactly
+    ``status``, ``code`` and ``source``: the one cluster lvnet writes as ``Error``
+    (an error cluster that labels its fields otherwise, ``Status``, is a plain
+    cluster there)."""
+    return _is_error_cluster(lv_type) and all(
+        field.name == name
+        for field, (name, _) in zip(lv_type.fields or (), _ERROR_CLUSTER_FIELDS)
+    )
 
 
 def _is_error_shape(lv_type: LVType) -> bool:

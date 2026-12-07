@@ -17,6 +17,7 @@ import networkx as nx
 
 from ..class_property import property_role
 from ..library_folders import library_location
+from ..llb_origin import vi_file_path
 from ..load_mode import LoadMode
 from ..models import (
     ClusterField,
@@ -382,17 +383,19 @@ class QueryMixin:
     def found_elsewhere(self, key: str, caller: str) -> Path | None:
         """Where the file of ``key`` is when it is not at any place ``caller``'s
         record for it points to on this machine (it was found on the VI search
-        path); None when it is there, or the file or the record is missing."""
+        path); None when it is there, or the file or the record is missing. A
+        member of an ``.llb`` is named by its archive (``vi_file_path``), never by
+        the copy extracted from it."""
         ref = self._recorded.recorded_by(key, caller)
         caller_file = self.get_vi_source_path(caller)
         file = self._dependency_file_path(key)
         if ref is None or caller_file is None or file is None or not file.is_file():
             return None
-        resolved = file.resolve()
+        resolved = vi_file_path(file)
         try:
             for candidate in self.recorded_candidates(ref, caller_file):
                 at = self._locate_recorded(candidate, ref.name)
-                if at is not None and at.resolve() == resolved:
+                if at is not None and vi_file_path(at) == resolved:
                     return None
         except AmbiguousVIReferenceError:
             return None
