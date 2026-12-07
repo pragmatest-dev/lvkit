@@ -1551,6 +1551,7 @@ class ConstructionMixin:
                 call_term.lv_type
                 and callee_t.lv_type
                 and not is_void_slot(call_term.lv_type)
+                and call_term.lv_type.kind == callee_t.lv_type.kind
                 and not call_term.lv_type.fields
                 and callee_t.lv_type.fields
             ):

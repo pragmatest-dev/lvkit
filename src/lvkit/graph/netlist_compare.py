@@ -21,6 +21,7 @@ from .lvnet_named_types import named_identity
 from .netlist_models import (
     BoundaryOutput,
     ConnectorPaneTerminal,
+    ConstantRef,
     NetlistBoundaryInput,
     NetlistConstant,
     NetlistFrame,
@@ -54,6 +55,17 @@ class FieldRule:
 
 
 _Key = tuple[type, str]
+
+# The fields that hold a value of the type in the same dataclass's ``lv_type``.
+# A value written for an ambiguous type (spec §10.2) names its fields by the
+# occurrence's structure, which the type's single ``types:`` entry may not be.
+_VALUE_FIELDS: frozenset[_Key] = frozenset(
+    {
+        (ConnectorPaneTerminal, "default"),
+        (ConstantRef, "value"),
+        (NetlistConstant, "value"),
+    }
+)
 
 
 def _rules(
@@ -302,9 +314,15 @@ def _walk(
             return
     if dataclasses.is_dataclass(a) and not isinstance(a, type):
         cls = type(a)
+        held = getattr(a, "lv_type", None)
+        value_in_ambiguous_type = (
+            isinstance(held, LVType) and named_identity(held) in ambiguous
+        )
         for f in dataclasses.fields(a):
             rule = FIELD_RULES.get((cls, f.name))
             if rule is not None and rule.kind is not FieldKind.KNOWN_LOSS:
+                continue
+            if value_in_ambiguous_type and (cls, f.name) in _VALUE_FIELDS:
                 continue
             _walk(
                 getattr(a, f.name),

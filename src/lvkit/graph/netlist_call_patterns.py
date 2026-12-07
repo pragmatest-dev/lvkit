@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
+from .core import _node_order_key
 from .models import VINode
 from .netlist_models import DependencyKind, NetlistDependency
 
@@ -23,11 +24,14 @@ def entry_patterns(graph: InMemoryVIGraph, vi_name: str) -> dict[str, int | None
     """The pattern each callee's ``uses:`` entry states, by the callee's qualified
     name: the one its first call (in uid order) records."""
     patterns: dict[str, int | None] = {}
-    for node in graph.iter_nodes(vi_name):
-        if isinstance(node, VINode):
-            identity = graph.call_qualified_name(node) or node.name
-            if identity is not None and identity not in patterns:
-                patterns[identity] = node.connector_pattern_id
+    calls = sorted(
+        (n for n in graph.iter_nodes(vi_name) if isinstance(n, VINode)),
+        key=lambda n: _node_order_key(n.id),
+    )
+    for node in calls:
+        identity = graph.call_qualified_name(node) or node.name
+        if identity is not None and identity not in patterns:
+            patterns[identity] = node.connector_pattern_id
     return patterns
 
 

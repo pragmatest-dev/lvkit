@@ -21,6 +21,7 @@ from ..parser.constants import (
     TUNNEL_CLASS_LEFT_SR,
     TUNNEL_CLASS_LMAX,
     TUNNEL_CLASS_PARALLEL,
+    TUNNEL_CLASS_RIGHT_SR,
 )
 from .border_kind import BorderKind
 from .core import uid_of
@@ -61,6 +62,7 @@ NON_PLAIN_INPUT_TUNNELS = frozenset(
     {
         TUNNEL_CLASS_CASE_SEL,
         TUNNEL_CLASS_LEFT_SR,
+        TUNNEL_CLASS_RIGHT_SR,
         TUNNEL_CLASS_LMAX,
         TUNNEL_CLASS_PARALLEL,
         TUNNEL_CLASS_INIT_FEEDBACK,

@@ -12,7 +12,9 @@ import pytest
 from lvkit.graph import load_vi_by_path
 from lvkit.graph.lvnet_parse import LvnetParseError, parse_lvnet
 from lvkit.graph.lvnet_reconstruct import LvnetReconstructError, reconstruct_module
+from lvkit.graph.models import VINode
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
+from lvkit.graph.netlist_call_patterns import entry_patterns
 from lvkit.graph.netlist_models import NetlistInstance, NetlistModule
 from lvkit.load_mode import LoadMode
 from tests.lvnet_lossless import assert_lossless
@@ -131,3 +133,19 @@ def test_only_a_subvi_entry_has_a_pattern() -> None:
     text = "vi 'T.vi':\n  uses:\n    type-def 'A.ctl' with (pattern=4812)\n"
     with pytest.raises(LvnetParseError, match="only a subvi entry has a pattern"):
         parse_lvnet(text + "  front-panel:\n    pattern 4815\n  block-diagram:\n")
+
+
+def test_the_entry_takes_the_pattern_of_the_call_with_the_lowest_uid() -> None:
+    calls = [
+        VINode(id="T::20", vi_path="T.vi", name="Sub.vi", connector_pattern_id=4815),
+        VINode(id="T::3", vi_path="T.vi", name="Sub.vi", connector_pattern_id=4812),
+    ]
+
+    class _Graph:
+        def iter_nodes(self, vi_name: str) -> list[VINode]:
+            return calls
+
+        def call_qualified_name(self, node: VINode) -> str | None:
+            return None
+
+    assert entry_patterns(_Graph(), "T.vi") == {"Sub.vi": 4812}  # type: ignore[arg-type]
