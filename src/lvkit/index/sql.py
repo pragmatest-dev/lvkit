@@ -357,22 +357,11 @@ VIEWS: dict[str, _View] = {
         },
     ),
     "event_source": _View(
-        body=(
-            "FROM (SELECT n.vi_path, n.uid AS structure_uid, e.key AS ord, "
-            "json_extract(e.value, '$.frame') AS frame, "
-            "json_extract(e.value, '$.event') AS event, "
-            "json_extract(e.value, '$.type_code') AS type_code, "
-            "json_extract(e.value, '$.event_type') AS event_type, "
-            "json_extract(e.value, '$.source_terminal_id') AS source_terminal_id, "
-            "json_extract(e.value, '$.source_object_uid') AS source_object_uid, "
-            "json_extract(e.value, '$.dynamic_index') AS dynamic_index, "
-            "json_extract(e.value, '$.dynamic_name') AS dynamic_name "
-            "FROM nodes AS n, json_each(n.event_sources) AS e WHERE n.kind = 'event')"
-        ),
+        body="FROM event_sources",
         columns={
             "vi_path": "path of the VI owning the Event Structure",
             "structure_uid": "Event Structure uid within vi_path",
-            "ord": "event index across the structure in stored order",
+            "seq": "event index across the structure in stored order",
             "frame": "the frame the event is handled in, the same value as "
             "node.frame of a node inside that frame (several events may select "
             "one frame)",

@@ -22,7 +22,7 @@ from ..models import (
     TunnelTerminal,
 )
 from ..parser.constants import TUNNEL_CLASS_EVENT_DYNAMIC
-from ..parser.nodes.event import USER_EVENT_TYPE_CODE, frame_label
+from ..parser.nodes.event import USER_EVENT_TYPE_CODE, event_type_name, frame_label
 
 _EVENT_REG = "EventReg"
 
@@ -164,7 +164,9 @@ def with_dynamic_names(
         row = _row_of(event, rows)
         update_event: dict[str, object] = {"dynamic_name": row.name if row else None}
         if row is not None and row.name:
-            update_event["label"] = f"<{row.name}>: User Event"
+            update_event["label"] = (
+                    f"<{row.name}>: {event_type_name(USER_EVENT_TYPE_CODE)}"
+                )
         named.append(event.model_copy(update=update_event))
     update: dict[str, object] = {"events": named}
     if any(event.dynamic_name for event in named) and frame.index != displayed_frame:

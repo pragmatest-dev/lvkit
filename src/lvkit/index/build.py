@@ -51,7 +51,7 @@ from ..graph.operations import frame_key, shown_frame_value, structure_frames
 from ..models import FPTerminal
 from ..parser.constants import NODE_CLASS_CTL_REF_CONST
 from ..parser.node_types import get_display_name
-from ..parser.nodes.event import CONFIRMED_EVENT_TYPES
+from ..parser.nodes.event import event_type_name
 from ..run_report import (
     CacheWriteError,
     ProblemStage,
@@ -896,9 +896,7 @@ def _event_sources(node: EventStructureNode) -> list[EventSourceFact]:
             frame=str(shown_frame_value(node.frames, frame_key(frame, position))),
             event=event.label,
             type_code=event.type_code,
-            event_type=CONFIRMED_EVENT_TYPES.get(event.type_code)
-            if event.type_code is not None
-            else None,
+            event_type=event_type_name(event.type_code),
             source_terminal_id=event.source_terminal_id,
             source_object_uid=event.source_ddo_uid,
             dynamic_index=event.dyn_index,

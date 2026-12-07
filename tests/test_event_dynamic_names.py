@@ -127,10 +127,10 @@ def test_a_frame_with_a_user_event_and_another_event_names_both(
     rows = run_query(
         source.parent,
         "SELECT frame, event, type_code, event_type, dynamic_index, dynamic_name "
-        "FROM event_source WHERE frame = '1' ORDER BY ord",
+        "FROM event_source WHERE frame = '1' ORDER BY seq",
     ).rows
     assert rows == [
-        ["1", "<Start>: User Event", 1000, None, 1, "Start"],
+        ["1", "<Start>: User Event", 1000, "User Event", 1, "Start"],
         ["1", "Panel Close?", -2147483645, "Panel Close?", None, None],
     ]
 

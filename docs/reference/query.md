@@ -62,7 +62,7 @@ columns of each):
 | `terminal` | connector-pane terminal | `vi_path`, `name`, `direction`, `is_indicator`, `type_descriptor`, `type_kind`, `field_names`, `type_id` |
 | `constant` | block-diagram constant | `vi_path`, `value`, `label`, `type_descriptor`, `type_kind`, `wired_to`, `type_id` |
 | `node` | block-diagram node | `vi_path`, `kind`, `name`, `prim_id`, `qualified_name`, `callee_path`, `parent_uid`, `frame`, `variable_access`, `variable_id` |
-| `event_source` | event handled by an Event Structure frame | `vi_path`, `structure_uid`, `ord`, `frame`, `event`, `type_code`, `event_type`, `source_terminal_id`, `source_object_uid`, `dynamic_index`, `dynamic_name` |
+| `event_source` | event handled by an Event Structure frame | `vi_path`, `structure_uid`, `seq`, `frame`, `event`, `type_code`, `event_type`, `source_terminal_id`, `source_object_uid`, `dynamic_index`, `dynamic_name` |
 | `type_use` | class / typedef name a VI references | `vi_path`, `type_key` |
 | `type` | distinct type, by structure | `type_id`, `kind`, `descriptor`, `name`, `dimensions`, `element_type_id` |
 | `type_field` | cluster field | `type_id`, `seq`, `name`, `field_type_id` |

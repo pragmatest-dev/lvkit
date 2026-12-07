@@ -428,7 +428,7 @@ def test_nodes_round_trip(tmp_path: Path):
         tmp_path,
         "SELECT frame, event, type_code, event_type, source_terminal_id, "
         "source_object_uid, dynamic_index, dynamic_name FROM event_source "
-        "WHERE structure_uid = 'ev0' ORDER BY ord",
+        "WHERE structure_uid = 'ev0' ORDER BY seq",
     )
     assert events.rows == [
         [

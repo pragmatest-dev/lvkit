@@ -83,6 +83,7 @@ _EVENT_DATA_NODE_CLASS = "eventDataNode"
 
 # The ``EventSpec.type`` of a User Event (a dynamic event: ``source`` 1).
 USER_EVENT_TYPE_CODE = 1000
+_USER_EVENT_TYPE_NAME = "User Event"
 
 # EventSpec.type codes confirmed clean-room by cross-checking the
 # reconstructed label against the displayed frame's own faithful heap text
@@ -356,6 +357,16 @@ def _resolve_control_caption(
         return None
     typedef = typedef_instance_of(fp_root, control)
     return extract_label(control if typedef is None else typedef)
+
+
+def event_type_name(code: int | None) -> str | None:
+    """The name of event type ``code``: its ``CONFIRMED_EVENT_TYPES`` name,
+    ``User Event`` for ``USER_EVENT_TYPE_CODE``, else ``None``."""
+    if code is None:
+        return None
+    if code == USER_EVENT_TYPE_CODE:
+        return _USER_EVENT_TYPE_NAME
+    return CONFIRMED_EVENT_TYPES.get(code)
 
 
 def frame_label(idx: int, parts: list[str]) -> str:
