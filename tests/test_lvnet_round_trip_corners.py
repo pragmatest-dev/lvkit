@@ -1,14 +1,15 @@
-"""Three corners the round trip of real VIs found: a value of an ambiguous named
-type, a right shift register listed in its loop, and a call terminal whose callee
+"""Corners the round trip of real VIs found: a comparison with no exemption, a
+right shift register listed in its loop, and a call terminal whose callee
 terminal is another kind of type."""
 
 from __future__ import annotations
 
+import inspect
 from pathlib import Path
 
 import pytest
 
-from lvkit.graph import load_vi_by_path
+from lvkit.graph import load_vi_by_path, netlist_compare
 from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.models import LoopNode
@@ -48,11 +49,12 @@ def _pane_item(default: dict[str, str]) -> ConnectorPaneTerminal:
     )
 
 
-def test_a_value_of_an_ambiguous_named_type_is_compared_by_the_type_name() -> None:
+def test_the_comparison_has_no_exemption_for_a_named_type() -> None:
     a = _pane_item({"Channel Array": "0"})
     b = _pane_item({"channel": "0"})
-    assert compare_models(a, b, frozenset({"Lib:Line.ctl"})) == []  # type: ignore[type-var]
     assert [m.key for m in compare_models(a, b)] == ["ConnectorPaneTerminal.default"]  # type: ignore[type-var]
+    assert list(inspect.signature(compare_models).parameters) == ["original", "rebuilt"]
+    assert not hasattr(netlist_compare, "_VALUE_FIELDS")
 
 
 def _tunnel(uid: str, tunnel_type: str, boundary: str) -> TunnelTerminal:

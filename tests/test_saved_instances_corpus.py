@@ -319,7 +319,7 @@ def test_types_entry_names_the_typedefs_own_definition_and_reads_back() -> None:
     assert definition_text(definition) == (
         "Cluster{'connection' : TypeDef{'NI Session Management V1 Client.lvlib:"
         "Session Reservation.lvclass:Connection.ctl'}, "
-        "'session' : IVIRefnum{'niDCPower', IOName{ivi-logical-name}, variant-index=2}}"
+        "'session' : IVIRefnum{'niDCPower', IOName{ivi-logical-name}}}"
     )
     # The saved copy also keeps the session annotation its own VI stores for the
     # tag, which the control's file does not.

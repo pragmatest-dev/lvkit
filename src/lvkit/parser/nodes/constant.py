@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
+from collections.abc import Mapping
 from typing import NamedTuple
 
 from ...models import LVType
+from ...session_class import SessionClass
 from ..class_default import class_default
 from ..constants import CONSTANT_DCO_CLASS, TERMINAL_CLASS
 from ..data_fill import DefaultDataSpace
@@ -196,6 +198,7 @@ def extract_constants(
     root: ET.Element,
     default_space: DefaultDataSpace | None = None,
     type_map: dict[int, LVType] | None = None,
+    sessions: Mapping[int, SessionClass] | None = None,
 ) -> list[ParsedConstant]:
     """Extract constants from the block diagram.
 
@@ -207,6 +210,8 @@ def extract_constants(
         root: XML root element
         default_space: The VI's default data, when it has been read
         type_map: The VI's types, by TypeID
+        sessions: The VI's session annotations, by the index a reference's
+            tag part names
 
     Returns:
         List of ParsedConstant values
@@ -257,7 +262,7 @@ def extract_constants(
                 ring_values=ring_values,
                 ring_disabled=ring_disabled,
                 default_matches_typedef=_extract_default_matches_typedef(dco),
-                refnum_tags=read_refnum_tag_node(dco.find("ddo")),
+                refnum_tags=read_refnum_tag_node(dco.find("ddo"), sessions),
                 value_class=stored_class.value_class if stored_class else None,
                 value_class_version=stored_class.version if stored_class else None,
             )

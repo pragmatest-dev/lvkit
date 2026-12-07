@@ -21,6 +21,7 @@ from .lvnet_grammar import _LVNET_INDENT, _USES_HEADER_LINE
 from .lvnet_handles import kind_handle_text, read_kind_handle
 from .lvnet_quoted import LvnetParseError
 from .lvnet_settings import lvnet_settings_group, read_trailing_settings
+from .lvnet_type_write import Expansion
 from .lvnet_uses_entry import read_uses_entry, uses_entry_text
 from .netlist_models import (
     ConnectorPaneTerminal,
@@ -61,16 +62,27 @@ def type_specialization_text(specialization: TypeSpecialization) -> str:
     )
 
 
-def _interface_lines(interface: list[ConnectorPaneTerminal]) -> list[str]:
-    return [f"{' ' * _INTERFACE_INDENT}{dependency_line_text(t)}" for t in interface]
+def _interface_lines(
+    interface: list[ConnectorPaneTerminal], expansion: Expansion | None
+) -> list[str]:
+    return [
+        f"{' ' * _INTERFACE_INDENT}{dependency_line_text(t, expansion)}"
+        for t in interface
+    ]
 
 
 def render_lvnet_uses(
-    dependencies: list[NetlistDependency], lines: list[str], *, verbose: bool
+    dependencies: list[NetlistDependency],
+    lines: list[str],
+    *,
+    verbose: bool,
+    expansion: Expansion | None = None,
 ) -> None:
     """Append the ``uses:`` section for ``dependencies`` to ``lines``; nothing
     when there are none. Terse text writes one entry for the copies of a file that
-    read alike (it shows no connector pane)."""
+    read alike (it shows no connector pane). A connector pane holds the
+    dependency's own copy of each typedef, written by its structure where
+    ``expansion`` says it differs from the ``types:`` entry (spec §10.2)."""
     if not verbose:
         first: dict[tuple[object, ...], NetlistDependency] = {}
         for d in dependencies:
@@ -82,7 +94,7 @@ def render_lvnet_uses(
     for dep in dependencies:
         lines.append(f"{' ' * _ENTRY_INDENT}{uses_entry_text(dep, verbose=verbose)}")
         if verbose and dep.unreadable is None:
-            lines.extend(_interface_lines(dep.interface))
+            lines.extend(_interface_lines(dep.interface, expansion))
             lines.extend(
                 f"{' ' * _INTERFACE_INDENT}{type_specialization_text(s)}"
                 for s in dep.type_specializations

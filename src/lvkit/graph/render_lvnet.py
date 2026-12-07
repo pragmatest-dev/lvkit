@@ -62,6 +62,7 @@ from .lvnet_handles import (
 )
 from .lvnet_named_types import (
     collect_named_types,
+    departing,
     iter_named_subtypes,
     render_lvnet_named_types,
 )
@@ -83,7 +84,13 @@ from .lvnet_terminal_line import (
     terminal_names,
     terminal_token,
 )
-from .lvnet_type_write import dotnet_type_setting, structure_text, type_text
+from .lvnet_type_write import (
+    Expansion,
+    dotnet_type_setting,
+    expand_all,
+    structure_text,
+    type_text,
+)
 from .lvnet_uses_block import render_lvnet_uses
 from .lvnet_value_write import value_text
 from .lvnet_vi_header import description_line_text, vi_header_text
@@ -222,9 +229,12 @@ class _LvnetHandles:
     # Whether this is verbose text: a constant then shows its settings and its own
     # line.
     show_ids: bool = False
-    # The definition the ``types:`` section of verbose text holds under each
-    # named type's identity.
-    named_definitions: dict[str, str] = field(default_factory=dict)
+    # Which named types are written by their structure where they stand: those
+    # whose copy is not the one the ``types:`` section of verbose text holds.
+    expansion: Expansion = expand_all
+    # The same for a position a wire carries, whose copy is compared with the
+    # entry's wire view.
+    wire_expansion: Expansion = expand_all
     # For every node written with Terminal lines, by uid: the indices of its
     # output terminals whose token carries ``@k``. A node not in it has no
     # Terminal lines, and a reference to it names the terminal by its name.
@@ -347,16 +357,15 @@ def _assign_lvnet_handles(module: NetlistModule, *, verbose: bool) -> _LvnetHand
     stay collision-free)."""
     targets = _collect_lvnet_handle_targets(module.body)
     by_uid = dict(targets)
+    entries = collect_named_types(module, verbose=verbose)
     return _LvnetHandles(
         by_uid=by_uid,
         names=net_names(module),
         output_indices=_collect_output_indices(module.body, verbose=verbose),
         show_ids=verbose,
         entry_patterns=stated_patterns(module.dependencies),
-        named_definitions={
-            identity: structure_text(named)
-            for identity, named in collect_named_types(module, verbose=True).items()
-        },
+        expansion=departing(entries),
+        wire_expansion=departing(entries, wire=True),
         shared_names=_shared_labels(module),
         front_panel_uids={
             t.terminal_uid: t.front_panel_uid
@@ -481,7 +490,7 @@ def _lvnet_component(instance: NetlistInstance, handles: _LvnetHandles) -> str |
         return quote_name(identity)
     if instance.kind == NetlistInstanceKind.VI_SERVER_REFERENCE:
         (output,) = instance.outputs
-        return type_text(output.lv_type)
+        return type_text(output.lv_type, handles.wire_expansion)
     raise AssertionError(f"{instance.kind} has no header component")
 
 
@@ -538,7 +547,7 @@ def _render_lvnet_instance(
             assert planned.output is not None
             line = TerminalLine(
                 planned,
-                type_text(planned.output.lv_type),
+                type_text(planned.output.lv_type, handles.wire_expansion),
                 dotnet_type=dotnet_type_setting(planned.output.lv_type),
             )
         row = rows.get(_row_key(planned.index, planned.line_order))
@@ -568,7 +577,7 @@ def _node_input_line(
 ) -> TerminalLine:
     """The Terminal line of an input: wired (``= <source>``, with ``; inverted``
     for a Boolean wired through inversion, §3) or unwired (§4.1)."""
-    type_label = type_text(b.lv_type)
+    type_label = type_text(b.lv_type, handles.wire_expansion)
     dotnet = dotnet_type_setting(b.lv_type)
     if b.net is not None:
         net_str = _render_lvnet_source(b.net, handles, b.lv_type)
@@ -608,7 +617,7 @@ def _render_lvnet_constant(
     verbose text, its display format and unit label. The value is written from
     ``const.value`` and the type."""
     handle = handles.by_uid[const.uid]
-    type_label = type_text(const.lv_type)
+    type_label = type_text(const.lv_type, handles.expansion)
     value = value_text(const.value, const.lv_type)
     shown_label = const.label if const.label_visible else None
     if handles.show_ids:
@@ -655,6 +664,7 @@ def _render_terminal_lines(
         handle,
         lvnet_source_text(handles),
         lvnet_unwired_trailing,
+        handles.wire_expansion,
         verbose=verbose,
     ):
         lines.append(f"{indent}{line}")
@@ -897,7 +907,11 @@ def _render_lvnet_feedback(
     delay >= 1, so it is never a fabricated count); ``initializer-on`` names the
     loop whose edge holds the initializer."""
     held = feedback.lv_type
-    declared = f"{_LVNET_TYPE_SEP}{type_text(held)}" if held is not None else ""
+    declared = (
+        f"{_LVNET_TYPE_SEP}{type_text(held, handles.wire_expansion)}"
+        if held is not None
+        else ""
+    )
     settings = label_settings_as_written(feedback.settings, verbose=handles.show_ids)
     if feedback.initializer_on is not None:
         settings = replace(
@@ -1038,9 +1052,13 @@ def _render_lvnet_document(
     if module.description is not None:
         lines.append(description_line_text(module.description))
     types_at = len(lines)
-    render_lvnet_uses(module.dependencies, lines, verbose=verbose)
+    render_lvnet_uses(
+        module.dependencies, lines, verbose=verbose, expansion=handles.expansion
+    )
     lines.extend(
-        front_panel_section_lines(module, _shared_labels(module), verbose=verbose)
+        front_panel_section_lines(
+            module, _shared_labels(module), handles.expansion, verbose=verbose
+        )
     )
 
     lines.append(_BLOCK_DIAGRAM_HEADER_LINE)
@@ -1065,7 +1083,10 @@ def _render_lvnet_document(
     # and placed before ``uses:``, whose pane lines name its entries.
     type_lines: list[str] = []
     render_lvnet_named_types(
-        collect_named_types(module, verbose=verbose), type_lines, repeats
+        collect_named_types(module, verbose=verbose),
+        type_lines,
+        repeats,
+        handles.expansion,
     )
     lines[types_at:types_at] = type_lines
 
@@ -1078,10 +1099,7 @@ def _departs_from_types_section(lv_type: LVType, handles: _LvnetHandles) -> bool
     """Whether some named type in ``lv_type`` differs from the definition the
     ``types:`` section holds under its name, so that reading the name would give
     another type."""
-    return any(
-        structure_text(named) != handles.named_definitions.get(identity)
-        for identity, named in iter_named_subtypes(lv_type)
-    )
+    return any(handles.expansion(named) for _, named in iter_named_subtypes(lv_type))
 
 
 def _constant_group(
@@ -1110,7 +1128,7 @@ def _constant_group(
             or site_type is None
             or structure_text(net.lv_type) != structure_text(site_type)
         ):
-            own = TypeText(type_text(net.lv_type, expand=departs))
+            own = TypeText(type_text(net.lv_type, expand=handles.expansion))
     return lvnet_settings_group(
         TerminalSettings(
             constant=UidText(net.constant_uid) if net.constant_uid else None,

@@ -10,17 +10,19 @@ write (it leaves out the connector panes of ``uses:``).
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 
-from ..models import LVType, LVTypeKind, _is_error_cluster
+from ..models import LVType, LVTypeKind, _is_canonical_error_cluster
 from ..string_literal import quote_name
+from .construction import wire_view
 from .lvnet_grammar import (
     _LVNET_INDENT,
     _LVNET_TYPE_SEP,
     _TYPES_HEADER_LINE,
 )
 from .lvnet_repeated_types import Naming
-from .lvnet_type_write import definition_text
+from .lvnet_type_write import Expansion, definition_text
+from .netlist_compare import types_equal
 from .netlist_models import (
     NetlistConstant,
     NetlistInstance,
@@ -43,7 +45,7 @@ def _member_types(lv_type: LVType) -> Iterator[LVType]:
     if lv_type.unreadable is not None or lv_type.dotnet_type is not None:
         return
     if lv_type.kind in (LVTypeKind.CLUSTER, LVTypeKind.TYPEDEF_REF):
-        if not _is_error_cluster(lv_type):
+        if not _is_canonical_error_cluster(lv_type):
             for f in lv_type.fields or ():
                 if f.type is not None:
                     yield f.type
@@ -60,18 +62,13 @@ def _member_types(lv_type: LVType) -> Iterator[LVType]:
 
 
 def iter_named_subtypes(
-    lv_type: LVType,
-    _visited: set[int] | None = None,
-    *,
-    claimed: dict[str, LVType] | None = None,
+    lv_type: LVType, _visited: set[int] | None = None
 ) -> Iterator[tuple[str, LVType]]:
     """Every NAMED type reachable from ``lv_type`` -- itself (if named) plus
     every named type nested inside it, whether or not ``lv_type`` is named. An
     error cluster is opaque (``Error``) and a .NET type is one name, so nothing
     is descended into there. ``_visited`` (by ``id()``) guards a self-referential
-    ``LVType`` graph. ``claimed`` (identity -> the occurrence the caller keeps)
-    makes the walk follow only what the entries spell: a named type another
-    occurrence already holds is neither yielded nor descended into."""
+    ``LVType`` graph."""
     if _visited is None:
         _visited = set()
     if id(lv_type) in _visited:
@@ -79,11 +76,9 @@ def iter_named_subtypes(
     _visited.add(id(lv_type))
     identity = named_identity(lv_type)
     if identity is not None:
-        if claimed is not None and claimed.get(identity, lv_type) is not lv_type:
-            return
         yield identity, lv_type
     for member in _member_types(lv_type):
-        yield from iter_named_subtypes(member, _visited, claimed=claimed)
+        yield from iter_named_subtypes(member, _visited)
 
 
 def _body_types(items: list[NetlistItem]) -> Iterator[LVType]:
@@ -109,41 +104,81 @@ def _body_types(items: list[NetlistItem]) -> Iterator[LVType]:
 
 
 def module_types(module: NetlistModule, *, verbose: bool) -> Iterator[LVType]:
-    """Every type the document of ``module`` writes: the connector pane and the
-    body, and (verbose) the connector pane of each dependency."""
+    """Every type the document of ``module`` writes, the VI's own copies first:
+    the connector pane and the body, then (verbose) the connector pane of each
+    dependency, which holds the dependency's copy."""
     for t in module.connector_pane.terminals:
         if t.lv_type is not None:
             yield t.lv_type
+    yield from _body_types(module.body)
     if verbose:
         for dep in module.dependencies:
             for t in dep.interface:
                 if t.lv_type is not None:
                     yield t.lv_type
-    yield from _body_types(module.body)
+
+
+def _entry_copy(copies: list[LVType]) -> LVType:
+    """The copy of one identity its ``types:`` entry holds: the first (the VI's
+    own before a dependency's). The entry is a control's type, so when the first is
+    a wire's (a ring as its number, a reference without its control's record) a
+    later copy of the same structure that is a control's replaces it."""
+    first = copies[0]
+    if wire_view(first) is not first:
+        return first
+    for copy in copies[1:]:
+        shown = wire_view(copy)
+        if shown is not copy and types_equal(shown, first):
+            return copy
+    return first
 
 
 def collect_named_types(module: NetlistModule, *, verbose: bool) -> dict[str, LVType]:
     """Every named type the document of ``module`` needs an entry for, by
-    identity (the first occurrence wins), sorted."""
-    seen: dict[str, LVType] = {}
+    identity, sorted. Each VI file holds its own copy of a typedef, so the entry is
+    the VI's own copy (``_entry_copy``); a dependency's copy that differs is
+    written where it stands (``departing``)."""
+    copies: dict[str, list[LVType]] = {}
     for lv_type in module_types(module, verbose=verbose):
-        for identity, named in iter_named_subtypes(lv_type, claimed=seen):
-            seen.setdefault(identity, named)
-    return dict(sorted(seen.items()))
+        for identity, named in iter_named_subtypes(lv_type):
+            copies.setdefault(identity, []).append(named)
+    return {identity: _entry_copy(copies[identity]) for identity in sorted(copies)}
+
+
+def departing(entries: Mapping[str, LVType], *, wire: bool = False) -> Expansion:
+    """The ``Expansion`` that writes a named type by its structure when its copy
+    is not the one its ``types:`` entry holds, so that reading the name would give
+    another type (spec §10.2); a copy that equals the entry is written by name.
+    The entry is a control's type, so at a position a wire carries (``wire``) the
+    copy is compared with the entry's wire view."""
+
+    def expand(named: LVType) -> bool:
+        identity = named_identity(named)
+        entry = entries.get(identity) if identity is not None else None
+        if entry is None or entry is named:
+            return False
+        return not types_equal(named, wire_view(entry) if wire else entry)
+
+    return expand
 
 
 def render_lvnet_named_types(
     named: dict[str, LVType],
     lines: list[str],
     repeats: Naming | None = None,
+    expansion: Expansion | None = None,
 ) -> None:
     """The ``types:`` section for ``named`` (identity -> type): one
     ``type '<identity>' : <definition>`` line per entry, in the given
-    order, then one for each generated name ``repeats`` wrote (spec §10.2: an
-    unnamed type written twice), sorted by type word and number. Appends nothing
+    order (a nested named type whose copy is not its own entry is written by its
+    structure, ``expansion``), then one for each generated name ``repeats`` wrote
+    (spec §10.2: an unnamed type written twice), sorted by type word and number.
+    Appends nothing
     (no empty header) when there is no entry. Shared by a VI's section and a
     ``.ctl`` document's, so an entry has one spelling."""
-    entries = [(identity, definition_text(t)) for identity, t in named.items()]
+    entries = [
+        (identity, definition_text(t, expansion)) for identity, t in named.items()
+    ]
     if repeats is not None:
         entries.extend(repeats.entries())
     if not entries:
@@ -154,24 +189,3 @@ def render_lvnet_named_types(
             f"{_ENTRY_INDENT}{_TYPE_ENTRY_WORD} {quote_name(name)}"
             f"{_LVNET_TYPE_SEP}{definition}"
         )
-
-
-def lvnet_ambiguous_named_types(module: NetlistModule) -> frozenset[str]:
-    """Every identity that resolves to MORE THAN ONE DISTINCT structure somewhere
-    in the verbose document of ``module`` -- the same nominal typedef (a User
-    Event's Variant-typed data field) carrying a different concrete structure at
-    different places, observed on a real corpus VI (``WaveGen.vi``'s
-    ``Event Data.ctl``).
-
-    The section holds one entry per identity, so for one of these that entry
-    cannot be faithful to every occurrence. ``compare_models`` takes this set and
-    compares such a name by name alone (spec §10.2, "A known lossy corner")."""
-    seen_defs: dict[str, str] = {}
-    ambiguous: set[str] = set()
-    for lv_type in module_types(module, verbose=True):
-        for identity, named in iter_named_subtypes(lv_type):
-            definition = definition_text(named)
-            prior = seen_defs.setdefault(identity, definition)
-            if prior != definition:
-                ambiguous.add(identity)
-    return frozenset(ambiguous)

@@ -222,7 +222,6 @@ def test_a_reference_controls_own_record_extends_the_reference_braces() -> None:
         element_type=_io_name(4),
         refnum_tag=RefnumTag(
             tag_code=4,
-            variant_index=2,
             dll_name="a'b",
             dll_path="C:/x.dll",
             session_class=SessionClass(
@@ -238,7 +237,6 @@ def test_a_reference_controls_own_record_extends_the_reference_braces() -> None:
         element_type=_io_name(3),
         refnum_tag=RefnumTag(
             tag_code=3,
-            variant_index=4,
             session_class=SessionClass(type_class="niScope"),
         ),
     )
@@ -247,7 +245,7 @@ def test_a_reference_controls_own_record_extends_the_reference_braces() -> None:
         underlying_type="Refnum",
         ref_type="UsrDefndTag",
         element_type=_io_name(99),
-        refnum_tag=RefnumTag(tag_code=99, variant_index=7),
+        refnum_tag=RefnumTag(tag_code=99, dll_name="k.dll"),
     )
     root = LVType(
         LVTypeKind.CLUSTER,
@@ -262,16 +260,16 @@ def test_a_reference_controls_own_record_extends_the_reference_braces() -> None:
     text = _lines(info)[1]
     assert (
         "'Res' : VISAResourceNameRefnum{'Instr', IOName{visa-resource-name}, "
-        "variant-index=2, dll-name='a\\'b', dll-path=\"C:/x.dll\", "
+        "dll-name='a\\'b', dll-path=\"C:/x.dll\", "
         "session-class=Session(type-class='Instr', display-filter=3, "
         "other=['k'=\"say \\\"hi\\\"\"])}"
     ) in text
     assert (
         "'Differs' : IVIRefnum{'niDCPower', IOName{ivi-logical-name}, "
-        "variant-index=4, session-class=Session(type-class='niScope')}"
+        "session-class=Session(type-class='niScope')}"
     ) in text
     assert (
-        "'Other' : UserDefinedTagRefnum{IOName{?(tag-kind=99)}, variant-index=7}"
+        "'Other' : UserDefinedTagRefnum{IOName{?(tag-kind=99)}, dll-name='k.dll'}"
     ) in text
     back = _round_trip(info)
     assert back.root_type.fields[0].type == visa

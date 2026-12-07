@@ -163,6 +163,38 @@ def _ring_type(
     )
 
 
+def wire_view(lv_type: LVType) -> LVType:
+    """The type a wire carries for ``lv_type``, a control's or constant's type.
+
+    A wire carries a ring's number, not its items, and a reference without the
+    record its control stores beside the type (``_ring_type``,
+    ``_with_refnum_tag``): the ring becomes its number type and the reference's
+    own record goes, reaching into cluster fields, array and reference elements
+    and a map's value. A type with neither comes back unchanged (the same
+    object)."""
+    changes: dict[str, Any] = {}
+    if lv_type.kind == LVTypeKind.RING:
+        changes.update(kind=LVTypeKind.PRIMITIVE, values=None)
+    if lv_type.refnum_tag is not None:
+        changes["refnum_tag"] = None
+    if lv_type.element_type is not None:
+        element = wire_view(lv_type.element_type)
+        if element is not lv_type.element_type:
+            changes["element_type"] = element
+    if lv_type.value_type is not None:
+        value = wire_view(lv_type.value_type)
+        if value is not lv_type.value_type:
+            changes["value_type"] = value
+    if lv_type.kind in (LVTypeKind.CLUSTER, LVTypeKind.TYPEDEF_REF) and lv_type.fields:
+        fields = [
+            f if f.type is None else dataclasses.replace(f, type=wire_view(f.type))
+            for f in lv_type.fields
+        ]
+        if any(new.type is not old.type for new, old in zip(fields, lv_type.fields)):
+            changes["fields"] = fields
+    return dataclasses.replace(lv_type, **changes) if changes else lv_type
+
+
 def _with_refnum_tag(lv_type: LVType | None, tag: RefnumTag | None) -> LVType | None:
     """``lv_type`` carrying the tag part of its reference control; for an array,
     its element carries it. Unchanged when there is no tag."""
@@ -181,7 +213,9 @@ def _with_refnum_tags(
         element = _with_refnum_tags(lv_type.element_type, node)
         return dataclasses.replace(lv_type, element_type=element)
     if node.tag is not None:
-        return dataclasses.replace(lv_type, refnum_tag=node.tag)
+        # A tag that stores nothing its type does not say is no record (one text).
+        record = node.tag if node.tag.has_record(lv_type.io_name_code) else None
+        return dataclasses.replace(lv_type, refnum_tag=record)
     if lv_type.kind == LVTypeKind.CLUSTER and lv_type.fields:
         if len(lv_type.fields) != len(node.fields):
             return lv_type

@@ -25,7 +25,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from lvkit.graph import load_vi_by_path
-from lvkit.graph.lvnet_named_types import lvnet_ambiguous_named_types
 from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
@@ -67,7 +66,7 @@ def run_one(vi_path: Path, samples: Path) -> None:
     module = build_netlist_from_graph(graph, vi)
     text = render_lvnet(module, display_name=vi_path.name, verbose=True)
     rebuilt = reconstruct_module(parse_lvnet(text))
-    for m in compare_models(module, rebuilt, lvnet_ambiguous_named_types(module)):
+    for m in compare_models(module, rebuilt):
         rule = m.rule
         print(
             json.dumps(

@@ -39,6 +39,7 @@ from ..refnum_kinds import (
     RefnumParts,
 )
 from ..refnum_tag import TAG_TYPE_NAME
+from .construction import wire_view
 from .lvnet_lex import (
     find_top_level,
     keyword_part,
@@ -293,6 +294,12 @@ class TypeTable:
             raise LvnetParseError(f"text after a type: {text!r}")
         return self._read(text)
 
+    def read_wire(self, text: str) -> LVType | None:
+        """The type a wire carries at a position that ``text`` writes (spec §10.2):
+        a ring is its number and a reference has no record of its control."""
+        read = self.read(text)
+        return None if read is None else wire_view(read)
+
     def _read(self, text: str) -> LVType | None:
         if text.startswith("'"):
             name, _ = read_name(text)
@@ -382,13 +389,7 @@ class TypeTable:
             ):
                 made.event_rows = ()
             if record:
-                element = made.element_type
-                made.refnum_tag = read_record(
-                    record,
-                    element.tag_code
-                    if element is not None and element.underlying_type == TAG_TYPE_NAME
-                    else None,
-                )
+                made.refnum_tag = read_record(record, made.io_name_code)
             return made
         if word == IO_NAME_WORD:
             code, ident = read_io_name(parts)
