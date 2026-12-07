@@ -82,6 +82,7 @@ from .models import (
     VINode,
     WireEnd,
 )
+from .op_walk import is_void_slot
 from .operations import frame_key
 from .terminal_layout import array_rank
 from .terminal_names import NodeSlot, catalog_terminal_names
@@ -180,7 +181,9 @@ def _with_refnum_tags(
         element = _with_refnum_tags(lv_type.element_type, node)
         return dataclasses.replace(lv_type, element_type=element)
     if node.tag is not None:
-        return dataclasses.replace(lv_type, refnum_tag=node.tag)
+        # A tag that stores nothing its type does not say is no record (one text).
+        record = node.tag if node.tag.has_record(lv_type.io_name_code) else None
+        return dataclasses.replace(lv_type, refnum_tag=record)
     if lv_type.kind == LVTypeKind.CLUSTER and lv_type.fields:
         if len(lv_type.fields) != len(node.fields):
             return lv_type
@@ -1549,6 +1552,8 @@ class ConstructionMixin:
             elif (
                 call_term.lv_type
                 and callee_t.lv_type
+                and not is_void_slot(call_term.lv_type)
+                and call_term.lv_type.kind == callee_t.lv_type.kind
                 and not call_term.lv_type.fields
                 and callee_t.lv_type.fields
             ):

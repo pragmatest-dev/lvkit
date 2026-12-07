@@ -16,9 +16,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import TypeVar
 
-from ..models import ClusterField, LVType
-from .lvnet_drives import is_dead_slot
-from .lvnet_named_types import named_identity
+from ..models import LVType
 from .netlist_models import (
     BoundaryOutput,
     ConnectorPaneTerminal,
@@ -30,7 +28,6 @@ from .netlist_models import (
     NetlistOutput,
     NetlistPropertyAccess,
     NetlistTerminalBinding,
-    NodeTerminal,
     TunnelType,
 )
 from .typedef import TypedefInfo, TypedefRef
@@ -57,7 +54,6 @@ class FieldRule:
 
 _Key = tuple[type, str]
 
-
 def _rules(
     kind: FieldKind,
     spec: str,
@@ -76,7 +72,6 @@ def _rules(
 
 _NC = FieldKind.NOT_CARRIED
 _DV = FieldKind.DERIVED
-_KL = FieldKind.KNOWN_LOSS
 
 FIELD_RULES: dict[_Key, FieldRule] = {
     # --- not carried: spec §11.3 ---
@@ -200,59 +195,6 @@ FIELD_RULES: dict[_Key, FieldRule] = {
         "a node's #n count is computed from the module's nodes (``netref_text``)",
         [(NetlistInstance, "occurrence")],
     ),
-    # --- known loss, phase B: structure nets, values ---
-    # --- known loss, phase D: text form and reader ---
-    **_rules(
-        _KL,
-        "§3",
-        "an unnamed Bundle / Unbundle element is written `@k`, as is the node's "
-        "unnamed cluster terminal; which of them is an element is the node's "
-        "field-terminal list in the file, not in the text",
-        [(NodeTerminal, "element"), (NetlistTerminalBinding, "element")],
-        phase="D",
-    ),
-    **_rules(
-        _KL,
-        "§10.2",
-        "a type reads back different from the one written",
-        [
-            (LVType, "kind"),
-            (LVType, "classname"),
-            (LVType, "typedef_name"),
-            (LVType, "ref_type"),
-            (LVType, "fields"),
-            (LVType, "values"),
-            (LVType, "dimensions"),
-            (LVType, "dimension_sizes"),
-            (LVType, "element_default"),
-            (LVType, "fixed_point"),
-            (LVType, "element_type"),
-            (LVType, "server_class"),
-            (LVType, "class_id"),
-            (LVType, "event_rows"),
-            (LVType, "value_type"),
-            (ClusterField, "name"),
-            (NetlistOutput, "lv_type"),
-            (NetlistTerminalBinding, "lv_type"),
-        ],
-        phase="D",
-    ),
-    **_rules(
-        _KL,
-        "§10.2",
-        "the .NET type of a type that is neither a .NET reference nor an array is "
-        "not in the text",
-        [(LVType, "dotnet_type")],
-        phase="D",
-    ),
-    **_rules(
-        _KL,
-        "§9",
-        "a name reads back as its handle's text, except a subvi's and a function's, "
-        "whose handle is the name",
-        [(NetlistInstance, "name")],
-        phase="D",
-    ),
 }
 
 
@@ -283,24 +225,25 @@ class FieldMismatch:
 
 
 def compare_models(
-    original: _Model,
-    rebuilt: _Model,
-    ambiguous_named_types: frozenset[str] = frozenset(),
+    original: _Model, rebuilt: _Model
 ) -> list[FieldMismatch]:
     """Every field that differs between ``original`` and ``rebuilt`` (two
     ``NetlistModule``s, or two ``TypedefInfo``s), in walk order
     (dataclass field order, list index, sorted dict keys). A field the table marks
-    not carried or derived is not compared.
-
-    A type whose name is in ``ambiguous_named_types`` (the names
-    ``lvnet_named_types.lvnet_ambiguous_named_types`` finds in ``original``: one name
-    carrying more than one structure, which the one-entry-per-name ``types:``
-    section cannot hold, spec §10.2 "A known lossy corner") is compared by name
-    alone. A type lvkit could not read is written as its reason alone
-    (``?(reason="…")``, spec §10.2), so it is compared by its reason."""
+    not carried or derived is not compared. A type lvkit could not read is
+    written as its reason alone (``?(reason="…")``, spec §10.2), so it is compared
+    by its reason."""
     found: list[FieldMismatch] = []
-    _walk(original, rebuilt, "module", type(original), "", found, ambiguous_named_types)
+    _walk(original, rebuilt, "module", type(original), "", found)
     return found
+
+
+def types_equal(a: LVType, b: LVType) -> bool:
+    """Whether two types are the same type, field by field as ``compare_models``
+    compares them."""
+    found: list[FieldMismatch] = []
+    _walk(a, b, "type", LVType, "", found)
+    return not found
 
 
 def unexplained(mismatches: Iterable[FieldMismatch]) -> list[FieldMismatch]:
@@ -325,18 +268,6 @@ def _note(
     found.append(FieldMismatch(path, owner, field, detail, _short(a), _short(b)))
 
 
-def _written_terminals(owner: type, field: str, value: object) -> object:
-    """A node's terminals as the text lists them: an unwired ``Void`` slot has no
-    line (``is_dead_slot``), so it is left out of the comparison."""
-    if owner is NetlistInstance and field == "inputs":
-        assert isinstance(value, list)
-        return [b for b in value if not is_dead_slot(b.type, b.net is not None)]
-    if owner is NetlistInstance and field == "outputs":
-        assert isinstance(value, list)
-        return [o for o in value if not is_dead_slot(o.type, o.read)]
-    return value
-
-
 def _walk(
     a: object,
     b: object,
@@ -344,7 +275,6 @@ def _walk(
     owner: type,
     field: str,
     found: list[FieldMismatch],
-    ambiguous: frozenset[str],
 ) -> None:
     if type(a) is not type(b):
         _note(found, path, owner, field, "type", a, b)
@@ -363,11 +293,6 @@ def _walk(
                     b.unreadable,
                 )
             return
-        name = named_identity(a)
-        if name is not None and name in ambiguous:
-            if named_identity(b) != name:
-                _note(found, path, owner, field, "value", name, named_identity(b))
-            return
     if dataclasses.is_dataclass(a) and not isinstance(a, type):
         cls = type(a)
         for f in dataclasses.fields(a):
@@ -375,13 +300,12 @@ def _walk(
             if rule is not None and rule.kind is not FieldKind.KNOWN_LOSS:
                 continue
             _walk(
-                _written_terminals(cls, f.name, getattr(a, f.name)),
-                _written_terminals(cls, f.name, getattr(b, f.name)),
+                getattr(a, f.name),
+                getattr(b, f.name),
                 f"{path}.{f.name}",
                 cls,
                 f.name,
                 found,
-                ambiguous,
             )
         return
     if isinstance(a, list | tuple):
@@ -390,7 +314,7 @@ def _walk(
             _note(found, path, owner, field, "length", len(a), len(b))
             return
         for i, (x, y) in enumerate(zip(a, b, strict=True)):
-            _walk(x, y, f"{path}[{i}]", owner, field, found, ambiguous)
+            _walk(x, y, f"{path}[{i}]", owner, field, found)
         return
     if isinstance(a, dict):
         assert isinstance(b, dict)
@@ -399,7 +323,7 @@ def _walk(
             _note(found, path, owner, field, "keys", keys_a, keys_b)
             return
         for key in sorted(a, key=str):
-            _walk(a[key], b[key], f"{path}[{key!r}]", owner, field, found, ambiguous)
+            _walk(a[key], b[key], f"{path}[{key!r}]", owner, field, found)
         return
     if isinstance(a, float) and math.isnan(a) and isinstance(b, float):
         if not math.isnan(b):

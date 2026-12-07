@@ -244,7 +244,7 @@ def test_express_vi_instances_load_with_their_own_pane() -> None:
     [entry] = [i for i, ln in enumerate(lines) if "    subvi '1D Dbl 1 Channel" in ln]
     assert lines[entry].endswith(
         'with (path="<vilib>/express/express signal manip/ConverttoDDTBlocks.llb/'
-        '1D Dbl 1 Channel to DDT.vi", missing=True)'
+        '1D Dbl 1 Channel to DDT.vi", missing=True, pattern=4831)'
     )
     assert lines[entry + 1 : entry + 3] == [
         "      in 'Array'@2 : Array{DBL}",
@@ -319,7 +319,7 @@ def test_types_entry_names_the_typedefs_own_definition_and_reads_back() -> None:
     assert definition_text(definition) == (
         "Cluster{'connection' : TypeDef{'NI Session Management V1 Client.lvlib:"
         "Session Reservation.lvclass:Connection.ctl'}, "
-        "'session' : IVIRefnum{'niDCPower', IOName{ivi-logical-name}, variant-index=2}}"
+        "'session' : IVIRefnum{'niDCPower', IOName{ivi-logical-name}}}"
     )
     # The saved copy also keeps the session annotation its own VI stores for the
     # tag, which the control's file does not.

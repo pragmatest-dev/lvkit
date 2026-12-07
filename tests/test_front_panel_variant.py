@@ -16,6 +16,7 @@ from lvkit.render.front_panel import render_front_panel_svg
 from lvkit.render.front_panel.controls.leaf import leaf_glyph
 from lvkit.render.front_panel.controls.resolve import resolve_glyph
 from lvkit.render.front_panel.controls.unknown import UnknownControlGlyph
+from lvkit.render.front_panel.controls.variant import VariantControlGlyph
 from lvkit.render.glyph import ClusterConstantGlyph, VariantGlyph
 from lvkit.render.style import DEFAULT_THEME
 
@@ -82,7 +83,7 @@ def test_a_real_corpus_variant_control_renders_not_unknown() -> None:
         c for c in walk(parsed.front_panel.controls) if c.control_type == "stdLvVariant"
     )
     glyph = resolve_glyph(variant, DEFAULT_THEME)
-    assert isinstance(glyph, VariantGlyph)
+    assert isinstance(glyph, VariantControlGlyph)
     assert not isinstance(glyph, UnknownControlGlyph)
     svg = render_front_panel_svg(parsed.front_panel, title=_PACK_FOR_GRPC_VI.name)
     assert "<svg" in svg

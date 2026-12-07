@@ -6,14 +6,9 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from lvkit.parser.models import (
-    ParsedBlockDiagram,
-    ParsedConstant,
-    ParsedFPControl,
-    ParsedFrontPanel,
-)
-from lvkit.parser.session_class import attach_session_classes, read_session_classes
-from lvkit.refnum_tag import RefnumTag, RefnumTagNode
+from lvkit.parser.refnum_tag_reader import read_refnum_tag, read_refnum_tag_node
+from lvkit.parser.session_class import read_session_classes
+from lvkit.refnum_tag import RefnumTagNode
 from lvkit.session_class import SessionClass
 
 _MAIN = """<VI><STR>
@@ -75,60 +70,49 @@ def test_each_non_empty_section_is_read_by_its_index() -> None:
     assert sessions == {2: _FGEN, 3: _SOCKET}
 
 
-def _control(uid: str, index: int | None) -> ParsedFPControl:
-    control = ParsedFPControl(
-        uid=uid,
-        name=uid,
-        control_type="stdRefNum",
-        bounds=(0, 0, 10, 10),
-        is_indicator=False,
+def _refnum(index: int) -> ET.Element:
+    return ET.fromstring(
+        '<ddo class="stdRefNum" uid="1"><partsList>'
+        '<SL__arrayElement class="stdTag" uid="2"><tagType>3</tagType>'
+        f"<variantIndex>{index}</variantIndex><tagDLLPath />"
+        "<tagDLLName>[NULL]</tagDLLName></SL__arrayElement></partsList></ddo>"
     )
-    if index is not None:
-        control.refnum_tag = RefnumTag(tag_code=3, variant_index=index)
-    return control
 
 
 def test_a_tag_takes_the_section_its_variant_index_names() -> None:
-    cluster = _control("c", None)
-    inner = _control("inner", 3)
-    cluster.children = [inner]
-    panel = ParsedFrontPanel(
-        controls=[_control("a", 2), cluster, _control("none", None)],
-        panel_bounds=(0, 0, 100, 100),
+    sessions = read_session_classes(ET.fromstring(_MAIN))
+    tag = read_refnum_tag(_refnum(2), sessions)
+    assert tag is not None and tag.session_class == _FGEN
+    tag = read_refnum_tag(_refnum(3), sessions)
+    assert tag is not None and tag.session_class == _SOCKET
+
+
+def test_a_constants_tag_nodes_take_their_sections() -> None:
+    sessions = read_session_classes(ET.fromstring(_MAIN))
+    field = _refnum(2)
+    field.tag = "SL__arrayElement"
+    field.set("uid", "3")
+    plain = ET.fromstring('<SL__arrayElement class="stdNum" uid="1" />')
+    cluster = ET.fromstring(
+        '<ddo class="stdClust" uid="9"><ddoList><SL__arrayElement uid="1" />'
+        '<SL__arrayElement uid="3" /></ddoList><paneHierarchy class="pane" uid="4">'
+        "<zPlaneList /></paneHierarchy></ddo>"
     )
-    constant = ParsedConstant(uid="k", type_desc="TypeID(1)", value=None)
-    constant.refnum_tags = RefnumTagNode(
-        fields=(
-            RefnumTagNode(),
-            RefnumTagNode(tag=RefnumTag(tag_code=3, variant_index=2)),
-        )
-    )
-    bd = ParsedBlockDiagram(nodes=[], constants=[constant], wires=[])
-    attach_session_classes(ET.fromstring(_MAIN), panel, bd)
-    a, _, none = panel.controls
-    assert a.refnum_tag is not None and a.refnum_tag.session_class == _FGEN
-    assert inner.refnum_tag is not None and inner.refnum_tag.session_class == _SOCKET
-    assert none.refnum_tag is None
-    assert constant.refnum_tags is not None
-    assert constant.refnum_tags.fields[0] == RefnumTagNode()
-    tag = constant.refnum_tags.fields[1].tag
+    zplane = cluster.find("paneHierarchy/zPlaneList")
+    assert zplane is not None
+    zplane.extend([plain, field])
+    node = read_refnum_tag_node(cluster, sessions)
+    assert node is not None
+    assert node.fields[0] == RefnumTagNode()
+    tag = node.fields[1].tag
     assert tag is not None and tag.session_class == _FGEN
 
 
 def test_an_empty_section_and_an_unlisted_index_annotate_nothing() -> None:
-    panel = ParsedFrontPanel(
-        controls=[_control("empty", 4), _control("unlisted", 9)],
-        panel_bounds=(0, 0, 100, 100),
-    )
-    attach_session_classes(
-        ET.fromstring(_MAIN),
-        panel,
-        ParsedBlockDiagram(nodes=[], constants=[], wires=[]),
-    )
-    assert all(
-        c.refnum_tag is not None and c.refnum_tag.session_class is None
-        for c in panel.controls
-    )
+    sessions = read_session_classes(ET.fromstring(_MAIN))
+    for index in (4, 9):
+        tag = read_refnum_tag(_refnum(index), sessions)
+        assert tag is not None and tag.session_class is None
 
 
 def test_parse_vi_joins_the_sections(tmp_path: Path) -> None:
@@ -165,11 +149,5 @@ def test_parse_vi_joins_the_sections(tmp_path: Path) -> None:
 
 
 def test_a_vi_with_no_str_block_is_unchanged() -> None:
-    panel = ParsedFrontPanel(controls=[_control("a", 2)], panel_bounds=(0, 0, 1, 1))
-    attach_session_classes(
-        ET.fromstring("<VI />"),
-        panel,
-        ParsedBlockDiagram(nodes=[], constants=[], wires=[]),
-    )
-    tag = panel.controls[0].refnum_tag
+    tag = read_refnum_tag(_refnum(2), read_session_classes(ET.fromstring("<VI />")))
     assert tag is not None and tag.session_class is None

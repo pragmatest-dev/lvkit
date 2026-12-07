@@ -946,10 +946,11 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "the Python name code generation gives the terminal; not a fact of the VI",
         ),
         nmux_role=carried(
-            "NetlistTerminalBinding.element",
-            f"{_BUILD}:1195",
-            "a list terminal is an element (an output's is NodeTerminal.element, "
-            ":192); the role is also read to find border nodes and to name lanes "
+            "NetlistInstance.object_terminals",
+            f"{_BUILD}:1444",
+            "the node's positions of the terminals it acts on and of its rows "
+            "(NetlistInstance.row_terminals), from the roles of all its terminals; "
+            "the role is also read to find border nodes and to name lanes "
             "(op_walk.py:258-272)",
         ),
         nmux_field_index=known_loss(

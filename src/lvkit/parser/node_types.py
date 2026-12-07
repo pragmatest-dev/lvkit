@@ -67,6 +67,9 @@ class SubVINode(ParsedNode):
     # Dynamic-dispatch call: uid of its ``dynLink`` child, the id the block-diagram
     # link table's ``DyOM`` record lists the call under.
     dyn_link_uid: str | None = None
+    # The TypeID of the call's ``<connectorTM>``: the callee's connector pane as
+    # this VI recorded it (a Function type); None when the call names none.
+    connector_tm_type_id: int | None = None
 
 
 @dataclass
@@ -258,6 +261,9 @@ class CallByRefNode(ParsedNode):
     """
 
     frame_terminal_uids: list[str] = field(default_factory=list)
+    # The TypeID of the node's ``<connectorTM>``: the connector pane of the VI it
+    # calls as this VI recorded it (a Function type); None when it names none.
+    connector_tm_type_id: int | None = None
     save_style: int | None = None
 
 
@@ -378,7 +384,10 @@ class SubVIHandler(NodeTypeHandler):
 
     def parse(self, elem: ET.Element) -> SubVINode:
         common = self._extract_common(elem)
-        return SubVINode(**common)
+        return SubVINode(
+            **common,
+            connector_tm_type_id=type_id_number(elem.findtext("connectorTM")),
+        )
 
 
 class PolySubVIHandler(NodeTypeHandler):
@@ -396,6 +405,7 @@ class PolySubVIHandler(NodeTypeHandler):
         return SubVINode(
             **common,
             poly_variant_name=variant_name,
+            connector_tm_type_id=type_id_number(elem.findtext("connectorTM")),
             poly_selector_disabled=(
                 tuple(ring_disabled_items(selector)) if selector is not None else ()
             ),
@@ -458,7 +468,11 @@ class DynamicDispatchHandler(NodeTypeHandler):
 
     def parse(self, elem: ET.Element) -> SubVINode:
         common = self._extract_common(elem)
-        return SubVINode(**common, dyn_link_uid=_dyn_link_uid(elem))
+        return SubVINode(
+            **common,
+            dyn_link_uid=_dyn_link_uid(elem),
+            connector_tm_type_id=type_id_number(elem.findtext("connectorTM")),
+        )
 
 
 class CallParentHandler(NodeTypeHandler):
@@ -473,7 +487,11 @@ class CallParentHandler(NodeTypeHandler):
 
     def parse(self, elem: ET.Element) -> SubVINode:
         common = self._extract_common(elem)
-        return SubVINode(**common, dyn_link_uid=_dyn_link_uid(elem))
+        return SubVINode(
+            **common,
+            dyn_link_uid=_dyn_link_uid(elem),
+            connector_tm_type_id=type_id_number(elem.findtext("connectorTM")),
+        )
 
 
 class CallByRefHandler(NodeTypeHandler):
@@ -512,6 +530,7 @@ class CallByRefHandler(NodeTypeHandler):
             **common,
             frame_terminal_uids=frame_terminal_uids,
             save_style=int(style_text, 16) if style_text else None,
+            connector_tm_type_id=type_id_number(elem.findtext("connectorTM")),
         )
 
 

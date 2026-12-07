@@ -38,6 +38,7 @@ from lvkit.parser.node_types import (
 from lvkit.parser.node_types import (
     SharedVariableNode as ParserSharedVariableNode,
 )
+from lvkit.parser.type_resolution import recorded_call_pane
 
 from ..models import AnyGraphNode, SharedVariableLibrary, SharedVariableNode, VINode
 from ..models import FormulaNode as GraphFormulaNode
@@ -302,6 +303,12 @@ class SubVIBuildHandler(NodeBuildHandler):
         callee_key, variant_key = callee_keys(
             node.node_type, node.uid, ctx.iuse_to_callee_key, ctx.poly_to_callee_key
         )
+        recorded_pane = recorded_call_pane(
+            ctx.type_map,
+            node.connector_tm_type_id
+            if isinstance(node, SubVINode | CallByRefNode)
+            else None,
+        )
         return VINode(
             id=q_node_uid,
             vi_path=ctx.vi_name,
@@ -312,6 +319,9 @@ class SubVIBuildHandler(NodeBuildHandler):
             node_type=node.node_type,
             terminals=node_terminals,
             description=description,
+            connector_pattern_id=(
+                recorded_pane.pane_pattern if recorded_pane is not None else None
+            ),
             poly_variant_name=poly_variant,
             poly_selector_disabled=(
                 node.poly_selector_disabled if isinstance(node, SubVINode) else ()

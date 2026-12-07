@@ -17,9 +17,10 @@ from collections import Counter
 from dataclasses import dataclass
 
 from ..string_literal import quote_name
-from .lvnet_drives import is_dead_slot
+from .lvnet_drives import is_unwritten_slot
 from .lvnet_settings import lvnet_settings_group
 from .netlist_models import (
+    NameText,
     NetlistInstance,
     NetlistOutput,
     NetlistTerminalBinding,
@@ -83,15 +84,23 @@ class _Fact:
 def plan_terminals(
     instance: NetlistInstance, *, verbose: bool = True
 ) -> list[PlannedTerminal]:
-    """The terminals ``instance`` writes: an unwired ``Void`` slot (``is_dead_slot``)
-    has no line, and an unwired hidden terminal has its line in verbose text only.
+    """The terminals ``instance`` writes: an unwired ``Void`` terminal of a VI call
+    that records its pattern (``is_unwritten_slot``) has no line, and an unwired
+    hidden terminal has its line in verbose text only.
     In index order across both directions when every terminal has an index, else in
     the order the lines were read in (``line_order``). Verbose text writes ``@k``
     on every line; terse text only where the name is empty or repeats in its
     direction."""
     facts: list[_Fact] = []
     for b in instance.inputs:
-        if is_dead_slot(b.type, b.net is not None):
+        if is_unwritten_slot(
+            instance.kind,
+            b.type,
+            b.net is not None,
+            verbose=verbose,
+            pattern=instance.pattern,
+            hidden=b.hidden,
+        ):
             continue
         if b.hidden and b.net is None and not verbose:
             continue
@@ -99,7 +108,14 @@ def plan_terminals(
             _Fact(b.index, "in", b.name, b.path, b.hidden, b.line_order, binding=b)
         )
     for o in instance.outputs:
-        if is_dead_slot(o.type, o.read):
+        if is_unwritten_slot(
+            instance.kind,
+            o.type,
+            o.read,
+            verbose=verbose,
+            pattern=instance.pattern,
+            hidden=o.hidden,
+        ):
             continue
         if o.hidden and not o.read and not verbose:
             continue
@@ -145,6 +161,8 @@ class TerminalLine:
     # path, and the row's class type when it differs from the node's reference type.
     property_code: tuple[int, ...] = ()
     class_type: TypeText | None = None
+    # The .NET type of a .NET node's terminal that is not a .NET reference.
+    dotnet_type: NameText | None = None
 
 
 def terminal_line_text(line: TerminalLine) -> str:
@@ -155,6 +173,7 @@ def terminal_line_text(line: TerminalLine) -> str:
             hidden=line.terminal.hidden,
             property_code=line.property_code,
             class_type=line.class_type,
+            dotnet_type=line.dotnet_type,
         )
     )
     if line.source is not None:

@@ -154,6 +154,7 @@ def test_the_cluster_a_new_array_element_holds_is_written_when_it_differs() -> N
         underlying_type="Array",
         element_type=element,
         dimensions=1,
+        dimension_sizes=(None,),
         element_default=template,
     )
     root = LVType(
@@ -179,6 +180,7 @@ def test_an_array_of_clusters_with_the_default_template_writes_none() -> None:
         underlying_type="Array",
         element_type=element,
         dimensions=1,
+        dimension_sizes=(None,),
     )
     root = LVType(
         LVTypeKind.CLUSTER,
@@ -220,7 +222,6 @@ def test_a_reference_controls_own_record_extends_the_reference_braces() -> None:
         element_type=_io_name(4),
         refnum_tag=RefnumTag(
             tag_code=4,
-            variant_index=2,
             dll_name="a'b",
             dll_path="C:/x.dll",
             session_class=SessionClass(
@@ -236,7 +237,6 @@ def test_a_reference_controls_own_record_extends_the_reference_braces() -> None:
         element_type=_io_name(3),
         refnum_tag=RefnumTag(
             tag_code=3,
-            variant_index=4,
             session_class=SessionClass(type_class="niScope"),
         ),
     )
@@ -245,7 +245,7 @@ def test_a_reference_controls_own_record_extends_the_reference_braces() -> None:
         underlying_type="Refnum",
         ref_type="UsrDefndTag",
         element_type=_io_name(99),
-        refnum_tag=RefnumTag(tag_code=99, variant_index=7),
+        refnum_tag=RefnumTag(tag_code=99, dll_name="k.dll"),
     )
     root = LVType(
         LVTypeKind.CLUSTER,
@@ -260,16 +260,16 @@ def test_a_reference_controls_own_record_extends_the_reference_braces() -> None:
     text = _lines(info)[1]
     assert (
         "'Res' : VISAResourceNameRefnum{'Instr', IOName{visa-resource-name}, "
-        "variant-index=2, dll-name='a\\'b', dll-path=\"C:/x.dll\", "
+        "dll-name='a\\'b', dll-path=\"C:/x.dll\", "
         "session-class=Session(type-class='Instr', display-filter=3, "
         "other=['k'=\"say \\\"hi\\\"\"])}"
     ) in text
     assert (
         "'Differs' : IVIRefnum{'niDCPower', IOName{ivi-logical-name}, "
-        "variant-index=4, session-class=Session(type-class='niScope')}"
+        "session-class=Session(type-class='niScope')}"
     ) in text
     assert (
-        "'Other' : UserDefinedTagRefnum{IOName{?(tag-kind=99)}, variant-index=7}"
+        "'Other' : UserDefinedTagRefnum{IOName{?(tag-kind=99)}, dll-name='k.dll'}"
     ) in text
     back = _round_trip(info)
     assert back.root_type.fields[0].type == visa
@@ -346,6 +346,7 @@ def test_the_named_types_a_control_reaches_are_listed_in_both_modes() -> None:
         underlying_type="Array",
         element_type=named,
         dimensions=1,
+        dimension_sizes=(None,),
     )
     info = _info(root_type=root, saved_default=None)
     for verbose in (False, True):

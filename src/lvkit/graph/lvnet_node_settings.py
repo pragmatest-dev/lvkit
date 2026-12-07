@@ -39,7 +39,9 @@ from .netlist_models import (
     NetlistTerminalBinding,
     NodeLabelSettings,
     ObjectNodeSettings,
+    PositionList,
     PropertyNodeSettings,
+    RoleNodeSettings,
     SharedVariableSettings,
     SubviSettings,
 )
@@ -115,16 +117,27 @@ def stored_class_read(
     return reference_class_word(reference_type)
 
 
+def _stated_pattern(
+    instance: NetlistInstance, entry_pattern: int | None, verbose: bool
+) -> int | None:
+    """The ``pattern=`` of a call's line: its connector-pane pattern when verbose
+    text does not already get it from the call's ``uses:`` entry."""
+    return instance.pattern if verbose and instance.pattern != entry_pattern else None
+
+
 def node_header_settings(
     instance: NetlistInstance,
     *,
     verbose: bool,
     control_text: ControlText = label_only_control_text,
+    entry_pattern: int | None = None,
 ) -> NodeLabelSettings:
     """The settings ``instance`` writes: its label and caption, and its kind's own
     (a subVI's polymorphic VI, a function's primitive id and Compound Arithmetic
     mode, a formula's text, a Shared Variable's path). Terse text leaves out the
-    primitive id and the label's shown flag, and a label that is not shown."""
+    primitive id, the label's shown flag, a label that is not shown and a call's
+    ``pattern``, which verbose text states only when it is not the
+    ``entry_pattern`` its ``uses:`` entry states."""
     common: dict[str, Any] = {
         "label": instance.label,
         "label_visible": instance.label_visible if instance.label is not None else None,
@@ -136,9 +149,11 @@ def node_header_settings(
         common["polymorphic"] = (
             None if instance.polymorphic is None else NameText(instance.polymorphic)
         )
+        common["pattern"] = _stated_pattern(instance, entry_pattern, verbose)
     elif cls is ExpressViSettings:
         if isinstance(kind_settings, ExpressViSettings):
             common["configuration"] = kind_settings.configuration
+        common["pattern"] = _stated_pattern(instance, entry_pattern, verbose)
     elif cls is FunctionSettings:
         common["primitive_id"] = instance.primitive_id if verbose else None
         defaults = {
@@ -193,6 +208,9 @@ def node_header_settings(
                 instance.library, instance.library_unreadable, instance.name
             )
         )
+    if issubclass(cls, RoleNodeSettings) and verbose and instance.row_terminals:
+        common["object_"] = PositionList(instance.object_terminals)
+        common["rows"] = PositionList(instance.row_terminals)
     return label_settings_as_written(cls(**common), verbose=verbose)
 
 
@@ -232,8 +250,10 @@ def instance_fields(settings: NodeLabelSettings) -> dict[str, Any]:
         fields["polymorphic"] = (
             None if settings.polymorphic is None else str(settings.polymorphic)
         )
+        fields["pattern"] = settings.pattern
     elif isinstance(settings, ExpressViSettings):
         fields["settings"] = ExpressViSettings(configuration=settings.configuration)
+        fields["pattern"] = settings.pattern
     elif isinstance(settings, FunctionSettings):
         fields["primitive_id"] = settings.primitive_id
         fields["options"] = _stated_options(settings)
@@ -260,14 +280,21 @@ def instance_fields(settings: NodeLabelSettings) -> dict[str, Any]:
         fields["script"] = settings.text
     elif isinstance(settings, SharedVariableSettings):
         fields["settings"] = SharedVariableSettings(path=settings.path)
+    if isinstance(settings, RoleNodeSettings):
+        fields["object_terminals"] = tuple(settings.object_ or ())
+        fields["row_terminals"] = tuple(settings.rows or ())
     return fields
 
 
 def instance_settings_to_json(instance: NetlistInstance) -> dict[str, Any]:
     """Every setting of ``instance`` by its lvnet name, as verbose text writes
     them, defaults included. A function's option has its value (its default when
-    text leaves it out); a function without the option has no key for it."""
-    settings = settings_to_json(node_header_settings(instance, verbose=True))
+    text leaves it out); a function without the option has no key for it, and a
+    node with no rows has no ``object`` or ``rows``."""
+    header = node_header_settings(instance, verbose=True)
+    settings = settings_to_json(header)
+    if isinstance(header, RoleNodeSettings) and not instance.row_terminals:
+        del settings["object"], settings["rows"]
     for word in all_option_settings():
         settings.pop(word, None)
     settings.update(instance.options)

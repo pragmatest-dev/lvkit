@@ -70,7 +70,7 @@ def _draw_caption(
         return
     x1, y1, _x2, y2 = _shifted(stored_rect(label.bounds), bounds)
     run_colour = label.font_runs[0].color if label.font_runs else None
-    style = text_style(label.font, run_colour or label.fg_color)
+    style = text_style(label.font, run_colour)
     draw_styled_text(
         backend,
         x1 + 1.0,

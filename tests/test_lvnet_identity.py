@@ -44,7 +44,6 @@ from pathlib import Path
 import pytest
 
 from lvkit.graph.core import InMemoryVIGraph
-from lvkit.graph.lvnet_drives import is_dead_slot
 from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.lvnet_value_write import value_text
@@ -435,30 +434,22 @@ def _compare_instance(
                     f"{path}: {attr} mismatch: "
                     f"{getattr(a, attr)!r} vs {getattr(b, attr)!r}"
                 )
-    # A Void-typed binding is a dead pane slot ``render_lvnet`` itself drops
-    # (``is_dead_slot``, md §3/§7: "the one consumer
-    # that must drop a dead pane slot") -- never rendered, so never present
-    # to recover on reconstruction. Filtering the ORIGINAL side the same
-    # way before comparing puts both sides back in the SAME domain: what
-    # actually reached the text. Both sides list a node's terminals by index.
-    a_inputs = [ia for ia in a.inputs if not is_dead_slot(ia.type, ia.net is not None)]
-    if len(a_inputs) != len(b.inputs):
+    if len(a.inputs) != len(b.inputs):
         errors.append(
-            f"{path}: input count mismatch: {len(a_inputs)} vs {len(b.inputs)}"
+            f"{path}: input count mismatch: {len(a.inputs)} vs {len(b.inputs)}"
         )
     else:
-        for i, (ia, ib) in enumerate(zip(a_inputs, b.inputs)):
+        for i, (ia, ib) in enumerate(zip(a.inputs, b.inputs)):
             _compare_net(ia.net, ib.net, f"{path}.in[{i}]({ia.name!r})", errors, ctx)
     # NOTE: an instance's OWN outputs are deliberately NOT compared here --
     # each output's net is the instance declaring ITSELF as producer (its
     # `.node`/`.producer_uid` is this SAME instance, already asserted
     # directly via `.uid` above), never a reference to some OTHER
     # producer. There is no additional identity claim to check there --
-    # only that the same number of (non-Void) outputs survived.
-    a_outputs = [oa for oa in a.outputs if not is_dead_slot(oa.type, oa.read)]
-    if len(a_outputs) != len(b.outputs):
+    # only that the same number of outputs survived.
+    if len(a.outputs) != len(b.outputs):
         errors.append(
-            f"{path}: output count mismatch: {len(a_outputs)} vs {len(b.outputs)}"
+            f"{path}: output count mismatch: {len(a.outputs)} vs {len(b.outputs)}"
         )
 
 
