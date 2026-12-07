@@ -989,7 +989,9 @@ def cmd_structure(args: argparse.Namespace) -> int:
             # A .lvproj uses the project's explicit member list; a directory is
             # scanned. Both produce the same structure dict, rendered the same.
             if input_path.suffix == ".lvproj":
-                structure = discover_structure_from_lvproj(input_path, LibraryRoots())
+                structure = discover_structure_from_lvproj(
+                    input_path, LibraryRoots()
+                )
             else:
                 structure = discover_project_structure(input_path, LibraryRoots())
 
@@ -1184,7 +1186,7 @@ def _record_unindexed(
     reason = (
         "not in the index; rerun without --no-refresh"
         if no_refresh
-        else ("not in the index")
+        else "not in the index"
     )
     missing = 0
     for path in sorted({p.resolve() for p in vi_paths} - indexed):
@@ -1251,6 +1253,9 @@ def cmd_graph_op(args: argparse.Namespace) -> int:
     try:
         if args.command == "blast-radius":
             br = blast_radius(facts, vi, depth=args.depth)
+            missing = _record_unindexed(vi_paths, facts, run, args.no_refresh)
+            if missing and not br.dependents:
+                return finish(run, stopped=True)
             shown = replace(
                 br,
                 vi_key=label(br.vi_key),
@@ -1264,9 +1269,6 @@ def cmd_graph_op(args: argparse.Namespace) -> int:
                 )
                 for path in shown.dependents:
                     print(f"  {path}")
-            missing = _record_unindexed(vi_paths, facts, run, args.no_refresh)
-            if missing and not br.dependents:
-                return finish(run, stopped=True)
             if not br.dependents:
                 print(f"note: nothing depends on {args.vi}", file=sys.stderr)
             return finish(run)

@@ -178,13 +178,17 @@ def test_blast_radius_partial_index_with_dependents_is_partial(tmp_path, capsys)
     ]
 
 
-def test_blast_radius_partial_index_without_dependents_is_stopped(tmp_path, capsys):
+@pytest.mark.parametrize("fmt", ["table", "json"])
+def test_blast_radius_partial_index_without_dependents_is_stopped(
+    tmp_path, capsys, fmt
+):
     _empty_partial(tmp_path)
 
-    rc = cmd_graph_op(_args("blast-radius", tmp_path / "Callee.vi", tmp_path))
+    rc = cmd_graph_op(_args("blast-radius", tmp_path / "Callee.vi", tmp_path, fmt=fmt))
 
     output = capsys.readouterr()
     assert rc == 1
+    assert output.out == ""
     assert output.err.splitlines()[1:] == [
         "Stopped: 1 problem(s)",
         "  warning: Missing.vi: index: not in the index; rerun without --no-refresh",
