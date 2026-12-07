@@ -410,6 +410,8 @@ def _dependency_to_dict(dep: NetlistDependency) -> dict[str, Any]:
         d["missing"] = True
     if dep.found is not None:
         d["found"] = dep.found
+    if dep.sha256 is not None:
+        d["sha256"] = dep.sha256
     if dep.pattern is not None:
         d["pattern"] = dep.pattern
     if dep.interface:

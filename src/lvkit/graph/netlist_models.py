@@ -1523,6 +1523,9 @@ class NetlistDependency:
     unreadable: str | None = None
     missing: bool = False
     found: str | None = None
+    # The SHA-256 of the dependency's file (an ``.llb`` member: the member's
+    # bytes); set only by ``describe --dependency-hashes``.
+    sha256: str | None = None
     # The file is a strict type definition (``status=strict-type-def``, §7a).
     strict: bool = False
     # A subVI's connector-pane pattern id as the calling VI recorded it for its calls

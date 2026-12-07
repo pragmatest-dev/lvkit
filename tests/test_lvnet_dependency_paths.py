@@ -12,14 +12,13 @@ from pathlib import Path
 import pytest
 
 from lvkit.graph import InMemoryVIGraph, NodeType
-from lvkit.graph.dependency_provenance import dependency_provenance
 from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import _reconstruct_dependency
 from lvkit.graph.lvnet_type_read import TypeTable
 from lvkit.graph.lvnet_uses_block import render_lvnet_uses
 from lvkit.graph.netlist_build import _build_dependency_manifest
+from lvkit.graph.netlist_json import _dependency_to_dict
 from lvkit.graph.netlist_models import NetlistDependency
-from lvkit.run_report import Problem, ProblemKind, ProblemStage
 from lvkit.stored_path import from_stored, to_stored
 
 _FORMS = [
@@ -149,46 +148,38 @@ def test_verbose_marks_a_missing_file_and_one_found_elsewhere(tmp_path: Path) ->
     assert _entry(lines, "B.vi") == "subvi 'B.vi' with (path=\"./B.vi\")"
 
 
-def test_dependency_provenance_identifies_same_named_files_and_archive_member(
+def test_hashes_identify_each_file_and_an_archive_member(
     tmp_path: Path,
 ) -> None:
     graph, caller = _graph(tmp_path)
-    for folder, data in [("a", b"first"), ("b", b"second")]:
-        target = tmp_path / folder / "Same.vi"
-        _loaded(graph, caller, target, ["", folder, target.name], 1)
+    for folder, name, data in [("a", "One.vi", b"first"), ("b", "Two.vi", b"second")]:
+        target = tmp_path / folder / name
+        _loaded(graph, caller, target, ["", folder, name], 1)
         target.write_bytes(data)
     archive = tmp_path / "vendor.llb"
     archive.touch()
-    cached = tmp_path / "extraction" / "Member.vi"
+    cached = tmp_path / ".lvkit" / "extraction" / "Member.vi"
     _loaded(graph, caller, cached, ["", archive.name, cached.name], 1)
     cached.write_bytes(b"member")
     (cached.parent / ".extracted").write_text(
         json.dumps({"source": str(archive)}), encoding="utf-8"
     )
     _absent(graph, caller, "Missing.vi", ["", "Missing.vi"])
-    elsewhere = tmp_path / "search" / "Fallback.vi"
-    key = _loaded(graph, caller, elsewhere, ["", "Fallback.vi"], 1)
-    graph.record_problem(
-        key,
-        Problem("Fallback.vi", ProblemStage.LOAD, ProblemKind.VALUE_NOT_READ, "test"),
-    )
 
-    report = dependency_provenance(graph, caller)
-    files = {f["recorded_path"]: f for f in report["files"]}
-    for folder, data in [("a", b"first"), ("b", b"second")]:
-        entry = files[f"./{folder}/Same.vi"]
-        assert entry["resolved_path"] == (tmp_path / folder / "Same.vi").as_posix()
-        assert entry["sha256"] == hashlib.sha256(data).hexdigest()
-        assert entry["status"] == "resolved"
-    member = files["./vendor.llb/Member.vi"]
-    assert member["resolved_path"] == (archive / "Member.vi").as_posix()
+    deps = _build_dependency_manifest(graph, caller, dependency_hashes=True)
+    entries = [_dependency_to_dict(d) for d in deps]
+    by_path = {e["path"]: e for e in entries}
+    assert by_path["./a/One.vi"]["sha256"] == hashlib.sha256(b"first").hexdigest()
+    assert by_path["./b/Two.vi"]["sha256"] == hashlib.sha256(b"second").hexdigest()
+    member = by_path["./vendor.llb/Member.vi"]
     assert member["sha256"] == hashlib.sha256(b"member").hexdigest()
-    assert files["./Missing.vi"]["status"] == "missing"
-    fallback = files["./Fallback.vi"]
-    assert fallback["found_elsewhere"] == "./search/Fallback.vi"
-    assert fallback["resolved_path"] == elsewhere.as_posix()
-    assert fallback["status"] == "resolved"
-    assert fallback["sha256"] == hashlib.sha256(b"").hexdigest()
+    assert "sha256" not in by_path["./Missing.vi"]
+    assert len(entries) == 4
+    assert member["path"] == "./vendor.llb/Member.vi"
+    assert [e for e in entries if e is not member and ".lvkit" in json.dumps(e)] == []
+    assert str(tmp_path) not in json.dumps(entries)
+    plain = _build_dependency_manifest(graph, caller)
+    assert all("sha256" not in _dependency_to_dict(d) for d in plain)
 
 
 def test_every_entry_reads_back_to_the_built_model(tmp_path: Path) -> None:

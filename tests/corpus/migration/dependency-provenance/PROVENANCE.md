@@ -10,6 +10,6 @@ This fixture is contributed under Apache License 2.0.
 | `property_write_read_harness.vi` | `3669415e863cf17c1870e640aa7713e97954659725b1672d0c08b9aad9e51272` |
 | `property_write_read.vi` | `896b63fabfac6d64c982eb9b93e03a59c8cffdb8c145e1f578665893023821e3` |
 
-Run `uv run pytest -q tests/test_cli_stored_path.py -k dependency_provenance`.
+Run `uv run pytest -q tests/test_cli_stored_path.py -k dependency_hashes`.
 The harness records `./property_write_read.vi`. The test moves the subVI to a
-test search path and checks both the saved reference and the actual file's hash.
+test search path and checks the saved reference and the actual file's hash.

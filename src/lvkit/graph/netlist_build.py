@@ -72,6 +72,7 @@ from .border_nodes import (
     structure_port_of,
 )
 from .core import _OPERATION_KINDS, _graph_node_to_op_kind, uid_of
+from .dependency_hash import dependency_sha256
 from .dependency_path import dependency_path
 from .interface_order import requirement_state
 from .lvnet_binding import needs_constant_line
@@ -2668,7 +2669,7 @@ def _dependency_kind_for(
 
 
 def _build_dependency_manifest(
-    graph: InMemoryVIGraph, vi_name: str
+    graph: InMemoryVIGraph, vi_name: str, *, dependency_hashes: bool = False
 ) -> list[NetlistDependency]:
     """The lvnet §7a ``uses:`` manifest: every external file this VI directly
     depends on (subVI calls, referenced classes, referenced typedefs) -- read
@@ -2679,7 +2680,8 @@ def _build_dependency_manifest(
     all handled); its qualified name from its own dep node's ``qname`` (the
     name the loaded file gives itself, or a stub's recorded name); its
     interface from the graph. Empty only when the VI has no dependencies --
-    never a guess, never a filesystem re-resolution.
+    never a guess, never a filesystem re-resolution. ``dependency_hashes`` adds
+    the SHA-256 of each found file.
     """
     assemblies = [
         NetlistDependency(
@@ -2726,6 +2728,11 @@ def _build_dependency_manifest(
         node = graph._dep_graph.nodes.get(key, {})
         resolved = graph._dependency_file_path(key)
         stored = dependency_path(graph, key, vi_name)
+        sha256 = (
+            dependency_sha256(graph, key, resolved)
+            if dependency_hashes and resolved is not None and not stored.missing
+            else None
+        )
         if key in variable_dep_by_key:
             variable_kind, qname = variable_dep_by_key[key]
             if qname not in seen:
@@ -2737,6 +2744,7 @@ def _build_dependency_manifest(
                         path=stored.stored,
                         missing=stored.missing,
                         found=stored.found,
+                        sha256=sha256,
                     )
                 )
             continue
@@ -2773,6 +2781,7 @@ def _build_dependency_manifest(
                 path=stored.stored,
                 missing=stored.missing,
                 found=stored.found,
+                sha256=sha256,
                 strict=graph.typedef_status(key) is TypedefStatus.STRICT_TYPEDEF,
                 interface=_dependency_interface(graph, kind, pane),
                 pattern=patterns.get(qname) if kind is DependencyKind.SUBVI else None,
@@ -2818,13 +2827,15 @@ def _boundary_output(
     )
 
 
-def build_netlist_from_graph(graph: InMemoryVIGraph, vi_name: str) -> NetlistModule:
+def build_netlist_from_graph(
+    graph: InMemoryVIGraph, vi_name: str, *, dependency_hashes: bool = False
+) -> NetlistModule:
     """Walk a VI's ``GraphNode`` graph directly into a ``NetlistModule`` IR:
     same IR, same net names, same byte-for-byte text/JSON output.
 
     The netlist *body* is built by walking the graph nodes directly. Facets
     (inputs/outputs/constants/connector pattern/properties/health) come from
-    ``get_vi_context``.
+    ``get_vi_context``. ``dependency_hashes`` adds each dependency's SHA-256.
     """
     ctx = graph.get_vi_context(vi_name)
 
@@ -2919,7 +2930,9 @@ def build_netlist_from_graph(graph: InMemoryVIGraph, vi_name: str) -> NetlistMod
     )
     build_ctx.placements.check_all_claimed()
     components = _build_components_gn(graph, vi_name, flat)
-    dependencies = _build_dependency_manifest(graph, vi_name)
+    dependencies = _build_dependency_manifest(
+        graph, vi_name, dependency_hashes=dependency_hashes
+    )
 
     return NetlistModule(
         vi_name=vi_name,

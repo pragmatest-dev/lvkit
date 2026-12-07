@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import sys
@@ -88,61 +89,95 @@ def test_describe_takes_a_vi_inside_an_llb(
     assert capsys.readouterr().out == expected
 
 
-def test_dependency_provenance_marks_a_walk_skipped_in_none_mode(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    flags = ["--format", "json", "--load-mode", "none", "--no-auto-vilib"]
-    assert _lvkit(monkeypatch, "describe", str(_VI), *flags) == 0
-    before = json.loads(capsys.readouterr().out)
-    assert (
-        _lvkit(monkeypatch, "describe", str(_VI), *flags, "--dependency-provenance")
-        == 0
-    )
-    after = json.loads(capsys.readouterr().out)
-    assert after.pop("dependency_provenance") == {"walked": False, "files": []}
-    assert after == before
+_HASH_FIXTURE = Path(__file__).parent / "corpus/migration/dependency-provenance"
+_CALLEE_SHA256 = "896b63fabfac6d64c982eb9b93e03a59c8cffdb8c145e1f578665893023821e3"
 
 
-def test_dependency_provenance_reports_fallback_for_native_subvi(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    fixture = Path(__file__).parent / "corpus" / "migration" / "dependency-provenance"
+def _moved_subvi(tmp_path: Path) -> tuple[list[str], Path]:
     caller = tmp_path / "property_write_read_harness.vi"
-    shutil.copyfile(fixture / caller.name, caller)
+    shutil.copyfile(_HASH_FIXTURE / caller.name, caller)
     search = tmp_path / "fallback"
     search.mkdir()
     callee = search / "property_write_read.vi"
-    shutil.copyfile(fixture / callee.name, callee)
+    shutil.copyfile(_HASH_FIXTURE / callee.name, callee)
     flags = [
         "describe",
         str(caller),
         "--format",
         "json",
-        "--dependency-provenance",
+        "-v",
+        "--dependency-hashes",
         "--no-auto-vilib",
         "--search-path",
         str(search),
     ]
+    return flags, callee
+
+
+def test_dependency_hashes_hash_a_subvi_found_on_the_search_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    flags, callee = _moved_subvi(tmp_path)
     assert _lvkit(monkeypatch, *flags) == 0
-    (result,) = json.loads(capsys.readouterr().out)["dependency_provenance"]["files"]
-    assert result["recorded_path"] == "./property_write_read.vi"
-    assert result["resolved_path"] == callee.resolve().as_posix()
-    assert result["found_elsewhere"] == "./fallback/property_write_read.vi"
-    assert result["sha256"] == (
-        "896b63fabfac6d64c982eb9b93e03a59c8cffdb8c145e1f578665893023821e3"
-    )
+    (entry,) = json.loads(capsys.readouterr().out)["dependencies"]
+    assert entry["path"] == "./property_write_read.vi"
+    assert entry["found"] == "./fallback/property_write_read.vi"
+    assert entry["sha256"] == hashlib.sha256(callee.read_bytes()).hexdigest()
+    assert entry["sha256"] == _CALLEE_SHA256
+
+
+def test_without_the_flag_the_dependencies_carry_no_hash(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    flags, _ = _moved_subvi(tmp_path)
+    assert _lvkit(monkeypatch, *flags) == 0
+    hashed = json.loads(capsys.readouterr().out)
+    plain_flags = [f for f in flags if f != "--dependency-hashes"]
+    assert _lvkit(monkeypatch, *plain_flags) == 0
+    plain = json.loads(capsys.readouterr().out)
+    assert "sha256" not in plain["dependencies"][0]
+    del hashed["dependencies"][0]["sha256"]
+    assert plain == hashed
+
+
+@pytest.mark.parametrize(
+    "error", [PermissionError(13, "access denied"), FileNotFoundError(2, "gone")]
+)
+def test_an_unreadable_dependency_has_no_hash_and_is_a_problem(
+    error: OSError,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    flags, _ = _moved_subvi(tmp_path)
 
     def unreadable(path: Path) -> str:
-        raise PermissionError(13, "access denied", path)
+        raise error
 
-    monkeypatch.setattr("lvkit.graph.dependency_provenance.sha256_file", unreadable)
+    monkeypatch.setattr("lvkit.graph.dependency_hash.sha256_file", unreadable)
     assert _lvkit(monkeypatch, *flags) == 3
     captured = capsys.readouterr()
-    (result,) = json.loads(captured.out)["dependency_provenance"]["files"]
-    assert result["status"] == "unreadable"
-    assert result["resolved_path"] == callee.resolve().as_posix()
-    assert result["sha256"] is None
-    assert "dependency could not be hashed" in captured.err
+    (entry,) = json.loads(captured.out)["dependencies"]
+    assert "sha256" not in entry
+    assert captured.err.startswith(
+        "warning: fallback/property_write_read.vi: describe: "
+        f"could not be read to compute its SHA-256 ({error.strerror})\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "flags", [["--format", "json"], ["-v"], ["--format", "lvnet", "-v"]]
+)
+def test_dependency_hashes_need_json_and_verbose(
+    flags: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    argv = ["describe", str(_VI), "--dependency-hashes", *flags]
+    assert _lvkit(monkeypatch, *argv) == 2
+    assert capsys.readouterr().err == (
+        "Error: --dependency-hashes needs --format json -v\n"
+    )
 
 
 def test_callers_names_the_flag_the_command_lacks_when_no_folder_is_found(
