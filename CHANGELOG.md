@@ -3,6 +3,7 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **`lvkit generate --source-map` writes `<module>.py.map.json` beside each module** — it names the block-diagram node (`#43`), its structure and frame for each line of Python, with the SHA-256 of the VI and of the module; polymorphic and `.vim` modules are mapped, naming the variant's VI where it differs (#346).
 - **Fix: a subVI inside an `.llb` at the path its caller records has no `found=`** — verbose lvnet and JSON wrote a `found` path into lvkit's extraction cache for every `.llb` member; a member is now named by its archive, so one found where the record points has none, and one found elsewhere shows its archive path.
 
 ## [0.9.0] - 2026-12-07
