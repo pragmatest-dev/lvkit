@@ -135,6 +135,14 @@ class ArrayControlGlyph(ControlGlyph):
         )
 
     def draw(self, backend: Backend, bounds: Rect, theme: Theme) -> None:
+        """The array inside its own ``lv-array-box`` group: the array
+        controller keeps each drawn array's index on that group, so copies of
+        one array (a field of an array of clusters) scroll on their own."""
+        backend.begin_group(cls="lv-array-box")
+        self._draw_array(backend, bounds, theme)
+        backend.end_group()
+
+    def _draw_array(self, backend: Backend, bounds: Rect, theme: Theme) -> None:
         frame = scale_local(self.frame_local, self.native_size, bounds)
         viewport = scale_local(self.viewport_local, self.native_size, bounds)
         has_parts = frame is not None and viewport is not None

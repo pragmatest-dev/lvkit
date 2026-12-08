@@ -13,6 +13,7 @@ reads the graph.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from ...parser.models import ParsedFPControl, ParsedFrontPanel
@@ -96,7 +97,7 @@ def render_front_panel_svg(
     scripts = []
     if any(box.path for box in boxes):
         scripts.append(_FRAME_CONTROLLER_JS)
-    if _has_array(front_panel.controls):
+    if _has_array([box.obj for box in boxes]):
         scripts.append(_ARRAY_CONTROLLER_JS)
     if interactive and scripts:
         script, root_id = scripted_root(scripts, backend, title or "front-panel")
@@ -111,11 +112,13 @@ def render_front_panel_svg(
     return backend.render(bounds, title=title, style=style, extra_attrs=attrs)
 
 
-def _has_array(controls: list[ParsedFPControl]) -> bool:
-    """True when any control, or any field of a cluster, is an array."""
+def _has_array(objects: Sequence[object]) -> bool:
+    """True when any placed control (``build_boxes`` places those on tab pages
+    and in groupers too), or any field of a cluster among them, is an array."""
     return any(
-        ctrl.control_type == "indArr" or _has_array(ctrl.children)
-        for ctrl in controls
+        isinstance(obj, ParsedFPControl)
+        and (obj.control_type == "indArr" or _has_array(obj.children))
+        for obj in objects
     )
 
 

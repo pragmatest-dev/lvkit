@@ -83,6 +83,14 @@ class ArrayConstantGlyph:
     show_index: bool = True
 
     def draw(self, backend: Backend, bounds: Rect, theme: Theme) -> None:
+        """The array inside its own ``lv-array-box`` group: the array
+        controller keeps each drawn array's index on that group, so copies of
+        one array (a field of an array of clusters) scroll on their own."""
+        backend.begin_group(cls="lv-array-box")
+        self._draw_array(backend, bounds, theme)
+        backend.end_group()
+
+    def _draw_array(self, backend: Backend, bounds: Rect, theme: Theme) -> None:
         x1, y1, x2, y2 = bounds
         backend.rect(
             x1, y1, x2, y2,

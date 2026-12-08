@@ -12,7 +12,13 @@ import re
 import xml.etree.ElementTree as ET
 from dataclasses import replace
 
-from lvkit.parser.models import ParsedFPControl, ParsedFPPart, ParsedFrontPanel
+from lvkit.parser.models import (
+    ParsedFPControl,
+    ParsedFPPane,
+    ParsedFPPart,
+    ParsedFPTabPage,
+    ParsedFrontPanel,
+)
 from lvkit.parser.vi import _parse_ddo
 from lvkit.render.front_panel import render_front_panel_svg
 from lvkit.render.front_panel.controls import resolve_glyph, value_bounds
@@ -313,3 +319,32 @@ def test_scrollbar_thumb_travel_spans_the_track_left_by_the_thumb() -> None:
     values = [str(float(v)) for v in range(30)]
     longer = _svg(_array(_HIDDEN, element_values=values))
     assert 'data-lv-travel="130.67"' in longer
+
+
+def test_array_on_a_tab_page_carries_the_array_controller() -> None:
+    """An array placed on a tab control's page is a placed control too, so its
+    panel carries the array controller."""
+    tab = ParsedFPControl(
+        uid="3",
+        name="Tabs",
+        control_type="tabControl",
+        bounds=(0, 0, 400, 300),
+        tab_pages=[ParsedFPTabPage(name="Page 1", bounds=(20, 0, 400, 300),
+                                   objects=[_array(_SHOWN)])],
+    )
+    panel = ParsedFrontPanel(
+        controls=[tab],
+        panel_bounds=(0, 0, 400, 600),
+        layout=ParsedFPPane(bounds=(0, 0, 400, 600), origin=(0, 0), objects=[tab]),
+    )
+    assert "__lvArrInit" in render_front_panel_svg(panel)
+
+
+def test_each_drawn_array_is_its_own_box() -> None:
+    """Every drawn array is one ``lv-array-box`` group holding its own carrier,
+    so the controller keeps one index per drawn copy."""
+    svg = _svg(_array(_SHOWN))
+    assert svg.count('class="lv-array-box"') == 1
+    box = svg[svg.index('class="lv-array-box"') :]
+    for part in ("lv-array-col", "lv-array-index", "lv-array-scrollbar", "lv-len"):
+        assert part in box

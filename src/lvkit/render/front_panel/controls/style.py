@@ -81,7 +81,7 @@ def _first_style(
 
 
 def numeric_style(ctrl: PartOwner) -> ControlStyle:
-    """A numeric, ring or enum's look, from its frame."""
+    """A numeric, ring, enum, cluster or array's look, from its frame."""
     style = _first_style(find_part(ctrl, FRAME_PART_ID), _FRAME_STYLE)
     return style or ControlStyle.OTHER
 
