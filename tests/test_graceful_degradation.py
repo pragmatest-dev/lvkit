@@ -26,12 +26,18 @@ from lvkit.graph.describe import describe_vi
 from lvkit.graph.diff import format_diff
 from lvkit.graph.loading import LoadMode
 from tests.helpers import vi_key
-from tests.samples import SAMPLES_ROOT
+from tests.samples import SAMPLES_ROOT, missing_sample
 
 SAMPLE_VI = SAMPLES_ROOT.joinpath("lv-flex-channel-examples/DAQmx AO/DAQ AO.vi")
 
 
-pytestmark = pytest.mark.needs_samples
+pytestmark = [
+    pytest.mark.needs_samples,
+    pytest.mark.skipif(
+        missing_sample(SAMPLE_VI) is not None,
+        reason="lv-flex-channel-examples sample not pulled",
+    ),
+]
 
 
 @pytest.fixture

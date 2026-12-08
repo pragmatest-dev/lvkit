@@ -27,7 +27,7 @@ from .time_zone import time_zone  # noqa: F401  (a fixture)
 # scripts/pull_samples.sh) — never committed and absent on a fresh clone or a CI
 # runner that hasn't fetched it. Tests marked `needs_samples` read from it.
 TEST_CACHE_ROOT = SAMPLES_ROOT.parent.parent / "test-cache"
-_HAVE_SAMPLES =SAMPLES_ROOT.is_dir() and any(SAMPLES_ROOT.iterdir())
+_HAVE_SAMPLES = SAMPLES_ROOT.is_dir() and any(SAMPLES_ROOT.iterdir())
 
 
 def pytest_collection_modifyitems(config, items):

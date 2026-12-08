@@ -19,12 +19,18 @@ from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.models import VINode
 from lvkit.load_mode import LoadMode
 from lvkit.structure import parse_lvclass
-from tests.samples import SAMPLES_ROOT
+from tests.samples import SAMPLES_ROOT, missing_sample
 
 SAMPLE_ROOT = SAMPLES_ROOT.joinpath("JKI-VI-Tester/source")
 
 
-pytestmark = pytest.mark.needs_samples
+pytestmark = [
+    pytest.mark.needs_samples,
+    pytest.mark.skipif(
+        missing_sample(SAMPLE_ROOT) is not None,
+        reason="JKI-VI-Tester sample not pulled",
+    ),
+]
 
 
 def test_in_repo_parent_resolves_by_name_no_vilib() -> None:

@@ -13,12 +13,16 @@ import pytest
 from lvkit import cli
 
 from .conftest import SAMPLES_ROOT
+from .samples import missing_sample
 
 _CLASSES = SAMPLES_ROOT / "JKI-VI-Tester/source/Classes"
 _BEFORE = _CLASSES / "TestSuite/suiteStatusChanged--Cluster.ctl"
 _AFTER = _CLASSES / "TestResult/testStarted--Cluster.ctl"
 
 needs_samples = pytest.mark.needs_samples
+sample_pulled = pytest.mark.skipif(
+    missing_sample(_BEFORE) is not None, reason="JKI-VI-Tester sample not pulled"
+)
 
 
 def _diff(monkeypatch: pytest.MonkeyPatch, *argv: object) -> int:
@@ -42,6 +46,7 @@ def test_a_control_against_a_vi_is_a_usage_error(
 
 
 @needs_samples
+@sample_pulled
 def test_two_controls_diff_as_text(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -52,6 +57,7 @@ def test_two_controls_diff_as_text(
 
 
 @needs_samples
+@sample_pulled
 def test_two_controls_diff_as_json(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -64,6 +70,7 @@ def test_two_controls_diff_as_json(
 
 
 @needs_samples
+@sample_pulled
 def test_two_controls_diff_as_the_viewer_page_with_no_tab(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
