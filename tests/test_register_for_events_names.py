@@ -77,6 +77,7 @@ def test_wires_from_the_named_terminals_round_trip(project: Project) -> None:  #
         assert render_lvnet(rebuilt, display_name="Stopper.vi", verbose=verbose) == text
 
 
+@pytest.mark.needs_samples
 def test_corpus_register_for_events_is_named() -> None:
     from lvkit.graph.describe import describe_vi
     from tests.corpus_graphs import load_corpus_vi

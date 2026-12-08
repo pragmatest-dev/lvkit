@@ -23,7 +23,7 @@ from lvkit.models import WireLineStyle
 from lvkit.render import render_vi
 from lvkit.structure import parse_lvclass
 from tests.helpers import vi_key
-from tests.samples import SAMPLES_ROOT
+from tests.samples import SAMPLES_ROOT, missing_sample
 
 AF_ROOT = SAMPLES_ROOT.joinpath("actor-framework/Core/ActorFramework")
 JKI_ROOT = SAMPLES_ROOT.joinpath("JKI-VI-Tester/source")
@@ -35,9 +35,13 @@ TESTLOADER_CLASS = JKI_ROOT / "Classes" / "TestLoader" / "TestLoader.lvclass"
 CONFIG_ACTOR_CLASS = CAF_ROOT / "ConfigurableActor" / "ConfigurableActor.lvclass"
 
 
-pytestmark = pytest.mark.skipif(
-    not ACTOR_CLASS.exists(), reason="actor-framework sample not present"
-)
+pytestmark = [
+    pytest.mark.needs_samples,
+    pytest.mark.skipif(
+        missing_sample(ACTOR_CLASS) is not None,
+        reason="actor-framework sample not pulled",
+    ),
+]
 
 
 def test_class_pen_decodes_to_its_wire_style() -> None:

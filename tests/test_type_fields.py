@@ -77,6 +77,7 @@ class TestGetTypeFields:
     reason="JKI-VI-Tester samples not available",
 )
 class TestGetClassFieldsFromRealFile:
+    @pytest.mark.needs_samples
     def test_load_lvclass_populates_fields(self):
         graph = InMemoryVIGraph()
         graph.load_lvclass(TESTCASE_LVCLASS, mode=LoadMode.NONE)

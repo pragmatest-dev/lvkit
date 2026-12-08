@@ -50,6 +50,7 @@ def test_the_names_round_trip_through_lvnet(project: Project, case) -> None:  # 
         assert render_lvnet(rebuilt, display_name="Err.vi", verbose=verbose) == text
 
 
+@pytest.mark.needs_samples
 def test_corpus_unbundle_by_name_is_named() -> None:
     from lvkit.graph.netlist_build import build_netlist_from_graph
     from tests.corpus_graphs import load_corpus_vi

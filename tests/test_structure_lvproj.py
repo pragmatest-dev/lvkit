@@ -29,6 +29,7 @@ EXAMPLE_LVPROJ = SAMPLES_ROOT.joinpath(
 )
 
 
+@pytest.mark.needs_samples
 def test_lvproj_resolves_member_classes_from_corpus() -> None:
     if not EXAMPLE_LVPROJ.exists():
         pytest.skip(f"Sample not available: {EXAMPLE_LVPROJ}")

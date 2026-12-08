@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import shutil
 import subprocess
 import sys
@@ -26,6 +27,7 @@ from .time_zone import time_zone  # noqa: F401  (a fixture)
 # The sample VI corpus is local-only (gitignored, pulled via
 # scripts/pull_samples.sh) — never committed and absent on a fresh clone or a CI
 # runner that hasn't fetched it. Tests marked `needs_samples` read from it.
+TEST_CACHE_ROOT = SAMPLES_ROOT.parent.parent / "test-cache"
 _HAVE_SAMPLES = SAMPLES_ROOT.is_dir() and any(SAMPLES_ROOT.iterdir())
 
 
@@ -108,12 +110,37 @@ def _sanitize_git_env(monkeypatch):
         monkeypatch.delenv(var, raising=False)
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _one_process_per_pool():
+    """lvkit's extraction pool and parallel parse each use one process in a test
+    worker. pytest already runs its workers in parallel; at their own sizes
+    (up to 8 extraction processes, one parse process per core) a measured run of
+    the corpus tests peaked at 72 spawned processes using 5.2 GB beside the 4
+    workers. A test that starts lvkit in a subprocess gets lvkit's own sizes."""
+    from lvkit import extract_pool
+    from lvkit.graph import loading
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(extract_pool, "_MAX_WORKERS", 1)
+        patch.setattr(
+            loading,
+            "parallel_parse_directory",
+            functools.partial(loading.parallel_parse_directory, max_workers=1),
+        )
+        yield
+
+
 @pytest.fixture(scope="session")
-def _corpus_cache_dir(tmp_path_factory):
-    """One cache per test worker, shared by its corpus tests. Extraction is
-    keyed by each VI's content hash, so a VI one test extracted is reused by the
-    next instead of re-running pylabview."""
-    return tmp_path_factory.mktemp("lvkit-corpus-cache")
+def _corpus_cache_dir():
+    """One cache for every test worker and every run, shared by the corpus
+    tests, in ``<repo>/.lvkit/test-cache`` (gitignored with ``.lvkit/``).
+    Extraction is keyed by each VI's content and by lvkit's extraction-code
+    fingerprint (a level of the cache path), so a VI one test or one earlier run
+    extracted is reused instead of re-running pylabview, and an entry from other
+    code is never read. Concurrent writers are safe: each extraction is
+    published by an atomic rename."""
+    TEST_CACHE_ROOT.mkdir(parents=True, exist_ok=True)
+    return TEST_CACHE_ROOT
 
 
 @pytest.fixture(autouse=True)
@@ -135,10 +162,15 @@ def _mcp_work_in_process(request):
 def _hermetic_cache(request, tmp_path_factory, monkeypatch):
     """Point the cache at a tmp dir so no test ever writes to the real
     ``~/.cache/lvkit`` (or a repo's ``.lvkit/cache``). A corpus test
-    (``needs_samples``) shares its worker's cache; every other test, and a
-    corpus test marked ``cold_cache``, starts with an empty one.
-    ``monkeypatch.setenv`` mutates ``os.environ`` in process, so subprocess-based
-    CLI tests inherit ``LVKIT_CACHE_DIR`` too."""
+    (``needs_samples``) uses the shared corpus cache (``_corpus_cache_dir``);
+    every other test, and a corpus test marked ``cold_cache``, starts with an
+    empty one. ``monkeypatch.setenv`` mutates ``os.environ`` in process, so
+    subprocess-based CLI tests inherit ``LVKIT_CACHE_DIR`` too.
+
+    A test without ``needs_samples`` that extracts a VI of the sample corpus in
+    the test process fails. Every extraction there passes ``_artifact_slot``; a
+    read in a subprocess, or of a corpus file without extracting it, is not
+    checked."""
     node = request.node
     shared = node.get_closest_marker("needs_samples") and not node.get_closest_marker(
         "cold_cache"
@@ -150,7 +182,23 @@ def _hermetic_cache(request, tmp_path_factory, monkeypatch):
     )
     monkeypatch.setenv("LVKIT_CACHE_DIR", str(cache_dir))
 
-    from lvkit import staging
+    from lvkit import extractor, staging
+
+    if not node.get_closest_marker("needs_samples"):
+        real_slot = extractor._artifact_slot
+
+        def checked_slot(vi_path, output_dir, roots):
+            resolved = Path(vi_path).resolve()
+            for root in (SAMPLES_ROOT, SAMPLES_ROOT.resolve()):
+                if resolved.is_relative_to(root):
+                    pytest.fail(
+                        f"{node.nodeid} reads the sample corpus "
+                        f"({resolved.relative_to(root).as_posix()}) but is not "
+                        "marked needs_samples"
+                    )
+            return real_slot(vi_path, output_dir, roots)
+
+        monkeypatch.setattr(extractor, "_artifact_slot", checked_slot)
 
     yield
     staging.release_all()

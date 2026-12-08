@@ -138,6 +138,7 @@ _EXE_TEST = SAMPLES_ROOT / "JKI-VI-Tester/source/User Interfaces/EXE Test.vi"
 
 
 @pytest.mark.slow
+@pytest.mark.needs_samples
 def test_exe_test_front_panel_loads_with_its_subpanel() -> None:
     if not _EXE_TEST.is_file():
         pytest.skip("JKI-VI-Tester sample not pulled")

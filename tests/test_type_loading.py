@@ -29,6 +29,7 @@ TESTCASE_LVCLASS = TESTCASE_DIR / "TestCase.lvclass"
 class TestLoadVIWithTypeDependencies:
     """Loading a VI should pull class/typedef deps into dep_graph."""
 
+    @pytest.mark.needs_samples
     def test_class_dependency_loaded(self):
         """addError.vi references TestResult.lvclass — it should appear in dep_graph."""
         graph = InMemoryVIGraph()
@@ -44,6 +45,7 @@ class TestLoadVIWithTypeDependencies:
             f"Nodes: {list(graph._dep_graph.nodes)}"
         )
 
+    @pytest.mark.needs_samples
     def test_typedef_dependency_loaded(self):
         """addError.vi references .ctl typedefs — they should be in dep_graph."""
         graph = InMemoryVIGraph()
@@ -142,6 +144,7 @@ class TestTypedefRefDoesNotDuplicateStub:
     path-less bare ref must route onto the already-resolved node, not spawn a
     duplicate (``_load_dependency``'s pre-stub caller-scoped guard)."""
 
+    @pytest.mark.needs_samples
     def test_resolvable_typedef_has_no_bare_name_duplicate(self):
         graph = InMemoryVIGraph()
         graph.load_vi(DCAF_VI, mode=LoadMode.MINIMAL)

@@ -404,6 +404,7 @@ class TestIPESDeleteLine:
 class TestClassPrivateDataNmux:
     """E2E: nMux unbundle/bundle of an LVOOP class's own private data."""
 
+    @pytest.mark.needs_samples
     def test_unbundle_generates_and_executes(self):
         """GetTestsRun.vi: single-field Unbundle By Name on private data.
 
@@ -429,6 +430,7 @@ class TestClassPrivateDataNmux:
         assert result.testsrun == 42
         assert result.testresult_out is this
 
+    @pytest.mark.needs_samples
     def test_bundle_generates_and_executes(self):
         """TestResult_Init.vi: multi-field Bundle By Name (constructor)
         writing several fields onto the class's own private data.
@@ -476,6 +478,7 @@ class TestU16ChangedPersistentState:
     repeated calls, not just that it parses.
     """
 
+    @pytest.mark.needs_samples
     def test_generates_module_globals_not_a_constant(self):
         _skip_if_missing(U16_CHANGED_VI)
         graph = InMemoryVIGraph()
@@ -492,6 +495,7 @@ class TestU16ChangedPersistentState:
         # seeded once at module import and never touched again.
         assert code.count("global") >= 2
 
+    @pytest.mark.needs_samples
     def test_first_call_true_only_once_then_persists_previous_value(self):
         """Call the generated function three times with the SAME u16
         value (10, 10, 10). The First Call? term dominates on call 1
@@ -538,6 +542,7 @@ class TestU16ChangedPersistentState:
         func(20)
         assert ns[state_name] == 20
 
+    @pytest.mark.needs_samples
     def test_state_persists_independently_per_generated_module(self):
         """Two SEPARATE exec'd copies of the generated module (simulating
         two independent processes/imports) must not share state -- each
@@ -583,6 +588,7 @@ class TestShiftRegisterAccumulation:
         ns = exec_module(code, "<search_1d_array_i32>").__dict__
         return ns["search_1d_array_i32__ogtk"]
 
+    @pytest.mark.needs_samples
     def test_accumulates_every_matching_index(self):
         """Search must return ALL matching indices, not [] -- the accumulator
         SR (via a case output tunnel) and the search-cursor SR both advance."""
@@ -590,10 +596,12 @@ class TestShiftRegisterAccumulation:
         assert list(func([5, 3, 5, 7, 5], 5).indices_of_elements) == [0, 2, 4]
         assert list(func([1, 2, 3], 2).indices_of_elements) == [1]
 
+    @pytest.mark.needs_samples
     def test_no_match_returns_empty(self):
         func = self._func()
         assert list(func([1, 2, 3], 9).indices_of_elements) == []
 
+    @pytest.mark.needs_samples
     def test_build_is_idempotent(self):
         """A second build over the SAME graph produces byte-identical output:
         var_name scratch is cleared per build, so a re-generation never resolves
@@ -629,12 +637,14 @@ class TestClusterBundleUnbundle:
         ns = exec_module(code, "<sort_1d_array_i32>").__dict__
         return ns["sort_1d_array_i32__ogtk"]
 
+    @pytest.mark.needs_samples
     def test_ascending_sorts_and_tracks_pointers(self):
         func = self._func()
         r = func([3, 1, 2], order=0)  # order 0 = ascending
         assert list(r.sorted_array_out) == [1, 2, 3]
         assert list(r.sorted_pointers) == [1, 2, 0]  # original indices
 
+    @pytest.mark.needs_samples
     def test_descending(self):
         func = self._func()
         r = func([3, 1, 2], order=1)  # order 1 = descending
@@ -660,6 +670,7 @@ class TestTrimWhitespace:
         ns = exec_module(code, "<trim>").__dict__
         return ns["trim_whitespace_string__ogtk"]
 
+    @pytest.mark.needs_samples
     def test_trims_leading_and_trailing_whitespace(self):
         func = self._func()
         mode = "remove_leading_and_trailing"
@@ -674,6 +685,7 @@ class TestTrimWhitespace:
         assert func("  lead", **{mode: 2}).string_out == "lead"
         assert func("trail  ", **{mode: 2}).string_out == "trail"
 
+    @pytest.mark.needs_samples
     def test_trims_one_side_per_mode(self):
         func = self._func()
         mode = "remove_leading_and_trailing"

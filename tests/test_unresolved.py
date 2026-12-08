@@ -160,6 +160,7 @@ _JKI = SAMPLES_ROOT.joinpath(
 
 
 @pytest.mark.slow
+@pytest.mark.needs_samples
 def test_collect_unresolved_on_corpus_vi() -> None:
     """The command surfaces the OpenG terminal-mapping gap in one pass."""
     if not _JKI.exists():
@@ -179,6 +180,7 @@ _TESTCASE_CLASS = SAMPLES_ROOT.joinpath(
 
 
 @pytest.mark.slow
+@pytest.mark.needs_samples
 def test_q33_unresolved_gap_counts_on_testcase_class() -> None:
     """Eval bank Q33 ground truth: `lvkit unresolved` on TestCase.lvclass.
 

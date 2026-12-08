@@ -56,6 +56,7 @@ def _dataflow_section(html: str) -> str:
     return html[start:end]
 
 
+@pytest.mark.needs_samples
 def test_docs_embed_faithful_svg_when_render_succeeds(tmp_path):
     graph, vi_name = _require_sample()
     from lvkit.render import render_vi
@@ -72,6 +73,7 @@ def test_docs_embed_faithful_svg_when_render_succeeds(tmp_path):
     assert "<pre class='mermaid'>" not in section
 
 
+@pytest.mark.needs_samples
 def test_docs_show_note_when_render_fails(tmp_path, monkeypatch):
     graph, vi_name = _require_sample()
 

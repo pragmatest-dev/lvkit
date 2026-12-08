@@ -232,6 +232,7 @@ def test_an_unwired_input_still_reads_back_unwired(
     _assert_same_graph(module, views.terse)
 
 
+@pytest.mark.needs_samples
 def test_corpus_typedef_default_is_one_short_line_and_reads_back() -> None:
     from lvkit.graph.netlist_build import build_netlist_from_graph
     from tests.corpus_graphs import load_corpus_vi
