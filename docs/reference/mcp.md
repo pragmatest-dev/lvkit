@@ -101,7 +101,7 @@ A path may be written as lvkit prints it (`<userlib>/…`, `<vilib>/…`, or a V
 | Argument | Values | Effect |
 |----------|--------|--------|
 | `format` | `"json"` (default), `"lvnet"` | `"json"` returns the structured dict. `"lvnet"` returns `{"lvnet": "<text>"}`, the text `lvkit describe --format lvnet` prints; for `read_ctl` it is the control's `control-file` document. Any other value is an error. |
-| `verbose` | `false` (default), `true` | With `"lvnet"`: each direct SubVI's connector-pane terminals under `uses:` and the `types:` section. With `"json"`: `read_vi` adds `language` and `dependencies` and each terminal's structured type; `read_ctl` adds every type's full structure (`lv_type`, `root_type`). Same meaning as `-v` on [`lvkit describe`](describe.md). |
+| `verbose` | `false` (default), `true` | With `"lvnet"` (`read_vi`): each direct subVI's connector-pane terminals under `uses:`, every stored setting, and every named type the VI reaches in `types:`. With `"json"`: `read_vi` adds `language` and `dependencies` and each terminal's structured type; `read_ctl` adds every type's full structure (`lv_type`, `root_type`). Same meaning as `-v` on [`lvkit describe`](describe.md). |
 
 Both tools also take `vilib`, `userlib`, `instrlib`, `search_path`, `no_auto_vilib`
 (see [SubVI & vi.lib resolution](subvi-resolution.md)) and `timeout` (seconds; default

@@ -55,26 +55,28 @@ wiring is expressed as `port -> source.net` bindings, not source order.
 `components` lists each distinct subVI/primitive's typed port interface
 once. This one call gives you everything — operations, wiring, structures,
 and constants — in one structured tree instead of five separate reads.
-`lvkit describe <vi-path> --format netlist -v`
-prints the same facts as prose for a human instead of JSON for a program (`-v`
-adds the typed `## Components` declarations ahead of the netlist body).
+`lvkit describe <vi-path> --format lvnet` (MCP: `read_vi(vi_path,
+format="lvnet")`) prints the same facts as lvnet text, one item per line;
+read the lvnet reading guide (MCP resource `lvkit://lvnet-guide`, or
+https://pragmatest.com/lvkit/docs/reference/lvnet) before interpreting it.
 
-**A structure's output is a named MERGE net, not a plain wire.** A value
-leaving a case/loop/feedback node is selector- or iteration-dependent, so the
-facts give it a name and a consumer just references that name (`element =
-case2.out1` means "fed by case #2's 2nd output" — there is no node called
-`case2`). Four kinds (Gated-SSA), each with its own port:
-- `case{id}.out{k}` = `gamma(selector; key -> val, …, default -> val)` — a
-  **case/switch output**: port the `if/elif/else` (or `match`) on the selector;
-  an unwired frame's `default` is the type default (`0`/`False`/`""`), never `None`.
-- `loop{id}.shift{k}` = `mu(init -> seed, recur -> next)` — a **shift register**:
-  an accumulator carried across iterations (initial `seed`, each iteration
-  writes `next`).
-- `loop{id}.out{k}` = `eta(index_mode, value)` — a **loop output tunnel**:
-  `array` builds a list one element per iteration (auto-indexing → a
-  comprehension), `last` passes only the final iteration's value.
-- `fb{k}` = `mu[z^-N](init, recur)` — a **Feedback Node**: loop-carried state
-  like a shift register, delayed N iterations.
+**A structure's output is a named net, not a plain wire.** A value leaving a
+structure depends on which case ran or which iteration it was, so the facts
+give the structure's terminal a name and a consumer references that name:
+`<structure>#<uid>.<terminal>` in JSON (`case-structure#139.out0`), and
+`<structure>#<uid>::<terminal>` in lvnet. The kinds, each with its own port:
+- `case-structure#<uid>.out<k>` — a **case output tunnel**: its JSON entry
+  lists each case's source; port the `if/elif/else` (or `match`) on the
+  selector. A case that leaves it unwired passes the type default
+  (`0`/`False`/`""`), never `None`.
+- `while-loop#<uid>.shift<k>` / `for-loop#<uid>.shift<k>` — a **shift
+  register**: an accumulator carried across iterations (initialized from its
+  outside wire, each iteration writes the next value).
+- `for-loop#<uid>.out<k>` / `while-loop#<uid>.out<k>` — a **loop output
+  tunnel**: auto-indexing builds a list one element per iteration (a
+  comprehension); otherwise it passes only the final iteration's value.
+- A **Feedback Node**: loop-carried state like a shift register, delayed by
+  its `delay` setting.
 
 `lvkit render <vi-path> -o <vi>.svg` (CLI-only, no MCP twin) gives the
 faithful block-diagram picture when the netlist alone is ambiguous.
@@ -140,12 +142,11 @@ args), not generally. Don't trust the oracle blindly on a VI with array/
 cluster branches feeding an in-place-mutating operation; verify by
 executing both and asserting the source isn't mutated.
 
-**Loops.** A shift register (the `mu` net above) is an accumulator carried
+**Loops.** A shift register (above) is an accumulator carried
 across iterations — its initial value comes from the outer wire if present,
-else the type default. An auto-indexing output (an `eta` with `index_mode:
-array`) builds one array element per iteration — port to a comprehension /
-indexed iteration, not a manual list-append you invented. A `last`-mode `eta`
-passes only the final iteration through, not every value. For-loop iteration count is `min(len(array), ..., N)` across
+else the type default. An auto-indexing loop output tunnel builds one array element per iteration — port to a comprehension /
+indexed iteration, not a manual list-append you invented. A loop output tunnel that is not
+auto-indexing passes only the final iteration through, not every value. For-loop iteration count is `min(len(array), ..., N)` across
 every auto-indexed input plus the `N` terminal if wired; a while loop's stop
 terminal has a polarity (stop-if-true vs. continue-if-true) — read it, don't
 assume. A For Loop's optional conditional terminal (LabVIEW 2012+) is

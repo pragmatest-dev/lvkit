@@ -493,8 +493,7 @@ def main() -> int:
             "Health, connector-pane pattern and terminal positions, typed "
             "terminals); with --format lvnet, also each direct subVI's "
             "connector-pane terminals, every stored setting, and every "
-            "named type the VI reaches. For a .ctl, adds file paths (text) "
-            "or the `types:` section (lvnet)."
+            "named type the VI reaches. For a .ctl, adds file paths (text)."
         ),
     )
     desc_parser.add_argument(

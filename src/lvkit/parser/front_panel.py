@@ -345,15 +345,15 @@ def parse_connector_pane_types(
     - bit 12 set = Required
     - else bit 11 set = Recommended
     - neither = Optional (a slot with ``Flags="0x0000"`` is Optional)
-    Bit 8 marks an output and bit 15 a Dynamic Dispatch terminal; neither
-    changes the wiring rule.
+    Bit 15 marks a Dynamic Dispatch terminal, whose rule is Dynamic Dispatch;
+    bit 8 marks an output and does not change the wiring rule.
 
     Args:
         main_xml_path: Path to the main .xml file (not BDHb/FPHb)
         fp_conpane: ParsedConnectorPane from FPHb with connected slot indices
 
     Returns:
-        Dict mapping slot index -> ``ParsedWiringRule`` value (1-3); empty
+        Dict mapping slot index -> ``ParsedWiringRule`` value (1-4); empty
         when the VI's connector pane can't be resolved.
     """
     connected_indices = {s.index for s in fp_conpane.slots if s.fp_dco_uid}

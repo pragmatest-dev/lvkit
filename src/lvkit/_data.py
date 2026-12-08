@@ -7,6 +7,10 @@ loader imports ``data_dir()`` instead of recomputing the path.
 
 Centralizing this means a future move (rename, restructure, or
 switch to importlib.resources) only touches one file.
+
+One bundled file is not under ``data/`` in a source checkout: the lvnet
+reading guide, a public docs page (``docs/reference/lvnet.md``) that the wheel
+carries as ``data/lvnet.md`` (see ``lvnet_guide``).
 """
 
 from __future__ import annotations

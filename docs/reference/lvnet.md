@@ -37,7 +37,7 @@ lvkit describe "samples/JKI-VI-Tester/source/Utilities/CheckForLabVIEW_IDE.vi" -
 lvkit describe "<file>.ctl" --format lvnet                                                      # a control
 ```
 
-MCP: `read_vi(vi_path=…, format="lvnet", verbose=False)` returns `{"lvnet": "<text>"}`; `read_ctl(ctl_path=…, format="lvnet")` does the same for a `.ctl`. Both take the [SubVI resolution](subvi-resolution.md) arguments (`vilib`, `userlib`, `instrlib`, `search_path`, `no_auto_vilib`); see [mcp](mcp.md). `-v` / `verbose=True` selects verbose lvnet ([Terse and verbose](#terse-and-verbose)).
+MCP: `read_vi(vi_path=…, format="lvnet", verbose=False)` returns `{"lvnet": "<text>", "status": …, "problems": […]}` (the run's [problems](problems.md) list); `read_ctl(ctl_path=…, format="lvnet")` does the same for a `.ctl`. Both take the [SubVI resolution](subvi-resolution.md) arguments (`vilib`, `userlib`, `instrlib`, `search_path`, `no_auto_vilib`); see [mcp](mcp.md). `-v` / `verbose=True` selects verbose lvnet ([Terse and verbose](#terse-and-verbose)).
 
 Below, a line such as ``From `samples/…/x.vi` `` names the VI whose `lvkit describe … --format lvnet` output the block is taken from (`-v` where marked); `…` marks lines left out of an excerpt.
 
@@ -73,7 +73,7 @@ From `samples/JKI-VI-Tester/source/Classes/TestCase/run.vi`:
     type-def 'TestCase.lvclass:TestCase.ctl' with (path="./TestCase.lvclass/TestCase.ctl", status=strict-type-def)
 ```
 
-The kind word is `subvi` (a `.vim` too), `type-def`, `class`, `global`, `library` or `assembly`. `path="…"` is the path as the VI stores it: relative to the VI (`./`, `../`), or a pseudo path (`<vilib>/…`, `<userlib>/…`). `missing=True` marks a file lvkit did not find. From `samples/JKI-VI-Tester/source/Utilities/Find Project Test Objects.vi`:
+The kind word is `subvi` (a `.vim` too), `type-def`, `class`, `global`, `library` or `assembly`. `path="…"` is the path as the VI stores it: relative to the VI (`./`, `../`), a pseudo path (`<vilib>/…`, `<userlib>/…`, `<instrlib>/…`), or an absolute path. `missing=True` marks a file lvkit did not find; `found="<path>"` marks one found somewhere other than where the stored path points (on the VI search path), relative to the VI's folder. From `samples/JKI-VI-Tester/source/Utilities/Find Project Test Objects.vi`:
 
 ```text
     subvi 'Clear Errors.vi' with (path="<vilib>/Utility/error.llb/Clear Errors.vi", missing=True)
@@ -100,7 +100,7 @@ control-file 'Menu Launch Info - Cluster__jki_lib_application_control -- VI Test
     type-def 'Project Item Info - Cluster__jki_lib_application_control -- VI Tester.ctl' with (path="./Project Item Info - Cluster__jki_lib_application_control -- VI Tester.ctl", status=strict-type-def)
 ```
 
-`status=` is LabVIEW's Type Def. status (`control`, `type-def`, `strict-type-def`). A control whose default differs from its type's default adds `; default <value>` to the `type` line. For this control verbose text is the same as terse; verbose adds the `types:` section to a `.ctl`.
+`status=` is LabVIEW's Type Def. status (`control`, `type-def`, `strict-type-def`). A control whose default differs from its type's default adds `; default <value>` to the `type` line. A `.ctl`'s `types:` section is in terse and verbose alike; for this control verbose text is the same as terse.
 
 ## Terminal lines
 
@@ -122,6 +122,7 @@ From `samples/JKI-VI-Tester/source/Classes/TestCase/run.vi`:
     out 'TestCase out'@3 : Class{'TestCase.lvclass'}
     out 'TestResult out'@2 : Class{'TestResult.lvclass'}
     out 'error out'@0 : Error
+    …
 ```
 
 - **`<terminal>`** is `'<name>'`, `@k`, or `'<name>'@k`. An unlabelled terminal is `@k` alone (`in @2 : …`).
@@ -135,7 +136,7 @@ From `samples/JKI-VI-Tester/source/Classes/TestCase/run.vi`:
     out 'game of life' : 'Cluster 1'
 ```
 
-- **Requirement word.** `required` and `optional` are the connector-pane assignment; a recommended terminal, LabVIEW's default, has no word. `dynamic-dispatch` marks a dynamic dispatch terminal. `?` means the VI does not record one. A node's terminals carry no requirement word.
+- **Requirement word.** `required` and `optional` are the connector-pane assignment; a recommended terminal, LabVIEW's default, has no word. `dynamic-dispatch` marks a Dynamic Dispatch terminal of a class method; it is required on an input and recommended on an output. `?` means the VI does not record one. A node's terminals carry no requirement word.
 - **Order.** A node's terminals are in the node's own terminal order across both directions, so an `out` can come before an `in`.
 - **`with (<settings>)`** holds terminal facts: `caption="…"`, `class=…`, `mechanical-action=…`, `disabled=…`, `mode=indexing`, `hidden=True`. Terse writes a subset; verbose writes every stored setting ([Terse and verbose](#terse-and-verbose)).
 - **`; default <value>`** on a control: its saved default, written when it differs from the type's default.
@@ -190,8 +191,8 @@ A wire is written as the `= <source>` on its destination terminal, and the sourc
 | `case-structure#139::selector` | inside a case: the selector's value |
 | `case-structure#139::out0` | outside the structure: output tunnel 0 |
 | `for-loop#78::shift0`, `::shift0-out` | a shift register: its value inside the loop, and after the loop |
-| `property-node#153::@4` | an unnamed terminal, by position |
-| `'Unbundle By Name'#453::'Node Ref'@1` | `@k` is added only when the name does not single out the terminal |
+| `'Compound Arithmetic'#1504::@0` | an unnamed terminal, by position (`samples/JKI-VI-Tester/source/Classes/TestCase/run.vi`) |
+| `'<node>'#<uid>::'<name>'@k` | a named terminal whose name does not single it out on its node adds `@k` |
 
 `::` reads "'s": `case-structure#139::in0` is "case-structure 139's in0". A structure terminal is always written with the structure's name, also inside that structure.
 
@@ -200,10 +201,10 @@ A wire whose destination is not a terminal declared on its own line gets a line 
 ```text
 front-panel::'LabVIEW IDE' = 'X in Y__jki_lib_array -- VI Tester.vi'#318::'element in array?'
 for-loop#78::shift0-next = for-loop#78::shift0
-case-structure#139::out2 unwired
+case-structure#1663::out1 unwired
 ```
 
-These cover an indicator, an output tunnel written inside a case or frame, a loop's `condition`, and a shift register's `-next`. Everything else is wired on its own terminal line.
+These cover an indicator, an output tunnel written inside a case, frame or loop body, a loop's `condition`, a shift register's `-next` (and a stacked shift register's `-init-back<j>`), an Event Structure's `dynamic-next`, and a Feedback Node's `init` and `next`. Everything else is wired on its own terminal line. (`case-structure#1663::out1 unwired` is from `samples/measurement-plugin-labview/Source/Example Measurements/Game Of Life/Game Of Life/Measurement UI.vi`.)
 
 ## Nodes
 
@@ -219,7 +220,7 @@ A node shows its own typed terminals, wired by `=`. Two calls of one subVI each 
 | `subvi` | `subvi 'openMethodViReference.vi'#1994 : 'TestCase.lvclass:openMethodViReference.vi':` | after ` : `, the qualified identity of the VI it runs; for a polymorphic call, the instance it selected, with `polymorphic='<polymorphic VI>'` |
 | `function` | `function 'Add'#63:` | a primitive; its name is NI's function name. `function ?#u` is a primitive lvkit cannot name |
 | `property-node` | `property-node#68:` | the reference terminal, the error terminals, then one row per property |
-| `invoke-node` | `invoke-node 'Ctrl Val.Set'#183:` | the method name is the node's name |
+| `invoke-node` | `invoke-node 'Ctrl Val.Set'#584:` (`samples/JKI-VI-Tester/source/User Interfaces/EXE Test.vi`) | the method name is the node's name |
 | `call-library` | `call-library 'SetCursorPos'#223 with (convention=stdcall, library="user32.dll", thread=ui):` | a Call Library Function Node |
 | `constant` | `constant#118 : DBL with (label="Low") = -0.5` | a constant with its own line (a shown label or several wires); otherwise inline on the terminal it feeds |
 | `vi-server-reference` | `vi-server-reference#3554 : 'VIServerRefnum 1' with (object=front-panel::'game of life', label="game of life")` | a reference constant |
@@ -261,7 +262,7 @@ A structure declares its own terminals on its own lines, with sources for its in
 
 ### Tunnels
 
-`tunnel in<k>` and `tunnel out<k>` count from 0 in the structure's terminal order, separately for inputs and outputs. An input tunnel's type is its outside type and its source is the outside wire. Inside, it is read as `<structure>::in<k>`; an output tunnel is written inside as `<structure>::out<k> = …` and read outside as `<structure>::out<k>`. On a loop, `with (mode=indexing)` marks an auto-indexing tunnel, one element per iteration; a loop output tunnel with no `mode` passes the last value. Terse declares every tunnel.
+`tunnel in<k>` and `tunnel out<k>` count from 0 in the structure's terminal order, separately for inputs and outputs. An input tunnel's type is its outside type and its source is the outside wire. Inside, it is read as `<structure>::in<k>`; an output tunnel is written inside as `<structure>::out<k> = …` and read outside as `<structure>::out<k>`. On a loop, `with (mode=indexing)` marks an auto-indexing tunnel, one element per iteration; `mode=concatenating` marks an output tunnel that joins the arrays of every iteration; `conditional=True` marks an output tunnel with a conditional terminal (it keeps only the iterations whose condition is True). A loop output tunnel with neither passes the last value. Terse declares every tunnel.
 
 ### Case structures
 
@@ -321,7 +322,7 @@ From `samples/JKI-VI-Tester/source/Utilities/Find Project Test Objects.vi`:
       for-loop#78::out1 = 'Check if Path Is Test Class.vi'#271::'IsTestObject'
 ```
 
-- A loop declares its own terminals: `in N` (For Loop), `in condition` (While Loop), `out i` (iteration). `with (stop=if-true)` is a While Loop's stop condition. `in condition : Boolean` has no `=`; the body wires it with `while-loop#761::condition = …`.
+- A loop declares its own terminals: `in N` (For Loop), `in condition` (While Loop, and a For Loop that shows a conditional terminal), `out i` (iteration). `stop=` says how the condition reads: `stop=if-true` is LabVIEW's Stop if True, `stop=if-false` its Continue if True. `in condition : Boolean` has no `=`; the body wires it with `while-loop#761::condition = …`.
 - A shift register is `shift-register shift<k> : <type> = <initializer>`. Inside the loop, `<loop>::shift<k>` is its value, `<loop>::shift<k>-next = …` sets the next iteration's value, and `<loop>::shift<k>-out` is the value after the loop. `unwired` initializer: not initialized.
 - `parallel=True` on a For Loop adds `in P`.
 
@@ -329,7 +330,7 @@ A While Loop's shift register, condition and output tunnels are wired the same w
 
 ### Sequences
 
-A flat or stacked sequence declares its tunnels, then `frame <i>:` per frame. A Flat Sequence tunnel sits on one frame, written `frame=<i>` (counted from 0). A value passed from one frame to a later one leaves through an output tunnel and comes back in through an input tunnel fed from it (`tunnel in2 : Boolean with (frame=1) = flat-sequence#443::out0`: frame 0's `out0` feeds frame 1):
+A flat or stacked sequence declares its tunnels, then `frame <i>:` per frame. A Stacked Sequence also declares each sequence local, `sequence-local local<k> : <type> with (frame=<i>)` (the frame that writes it), read inside a frame as `<structure>::local<k>`. A Flat Sequence tunnel sits on one frame, written `frame=<i>` (counted from 0). A value passed from one frame to a later one leaves through an output tunnel and comes back in through an input tunnel fed from it (`tunnel in2 : Boolean with (frame=1) = flat-sequence#443::out0`: frame 0's `out0` feeds frame 1):
 
 From `samples/JKI-State-Machine/tests/Test Utilities/Simulate Mouse Click at Position .vi`:
 
@@ -372,7 +373,7 @@ vi 'Keep IE in Memory.vi':
           out 'AppRef' : VIServerRefnum{Application}
 ```
 
-(The long `lveventtype.ctl` line is shortened.) An event case is `case <event source> '<event name>' [with (…)]:`. The source is `front-panel::'<label>'` for a control, `this-application`, `this-vi`, or a registered event `<structure>::dynamic.'<row>'`. `in timeout` is the Event Structure's timeout terminal; unwired, LabVIEW uses -1. `in dynamic` takes the event registration. An Event Data Node lists the running event's data, one `out` terminal per field.
+(The long `lveventtype.ctl` line is shortened.) An event case is `case <event source> '<event name>' [with (…)]:`. The source is `front-panel::'<label>'` for a control (with `#<uid>` when the label is shared), `pane#<uid>` for a front-panel pane, `this-application`, `this-vi`, a registered event `<structure>::dynamic.'<row>'`, or `?(event-source=<n>)` for a stored source lvkit has no word for. `in timeout` is the Event Structure's timeout terminal; unwired, LabVIEW uses -1. `in dynamic` takes the event registration. An Event Data Node lists the running event's data, one `out` terminal per field.
 
 ### Disable structures
 
@@ -445,7 +446,7 @@ Values follow `=`: numbers as stored, `True`, `False`, `"text"`, `Path("../vites
 (One long line shortened.) A `types:` entry is `type '<name>' : <definition>`:
 
 - A typedef or class-owned `.ctl` is named by its identity: `type 'eventsource.ctl' : U32`. Its use is `TypeDef{'eventsource.ctl'}`.
-- An unnamed type that the text writes twice or more (a cluster, enum, ring, `VIServerRefnum` with parts, map) is defined once as `type '<TypeWord> <n>' : …` and written `'<TypeWord> <n>'` at every use (`'Cluster 1'`, `'Enum 1'`), counted from 1 in order of first use. Such a name is not a LabVIEW type and is valid only inside its own text.
+- An unnamed type that the verbose text writes twice or more (a cluster, enum, ring, `VIServerRefnum` with parts, map) is defined once as `type '<TypeWord> <n>' : …` and written `'<TypeWord> <n>'` at every use (`'Cluster 1'`, `'Enum 1'`), counted from 1 in order of first use. Terse uses the same names, so a terse text can show a name used once (`'Enum 1'` above is also in verbose's `constant-type=`) or skip a number. Such a name is not a LabVIEW type and is valid only inside its own text.
 - A bare quoted name in a type position is a `types:` entry. A `uses:` VI after the ` : ` of a call is the VI it runs.
 
 Terse lists the named types its lines use; verbose lists every named type the VI reaches.

@@ -4,6 +4,7 @@ lvkit follows semantic versioning.
 
 ## [Unreleased]
 - **lvnet reading guide** — `docs/reference/lvnet.md` explains how to read `describe --format lvnet` text, with real examples; the MCP server serves it as the resource `lvkit://lvnet-guide`, and `read_vi` / `read_ctl` point to it.
+- **Fix: a class method's Dynamic Dispatch terminals are marked** — lvnet writes `dynamic-dispatch` on them (its own connector pane and its callers' `uses:` lines), JSON's verbose `wiring_rule` says `dynamic-dispatch`, and the connector-pane drawing shows them; they read as plain required/recommended terminals.
 - **Fix: a Flat Sequence tunnel says which frame it sits on in lvnet** — `tunnel in0 : Boolean with (frame=0)`, as the lvnet grammar records; lvnet text and JSON lost it.
 - **Front-panel arrays scroll** — the index's arrows and the scrollbar's arrows step through an array's saved default values and the grayed rows past its end, on the front panel as on the block diagram; the scrollbar's thumb follows the index on both.
 - **Fix: a front-panel array's frame is drawn from its own frame picture** — an array whose elements were not Modern numerics got a flat box in its stored color, invisible on a panel of the same color (JKI VI Tester's `passIfError.vi`); a Modern frame is now the Modern drawing whatever the elements, and a frame of a look not measured yet gets the inset edge a cluster of that look gets.

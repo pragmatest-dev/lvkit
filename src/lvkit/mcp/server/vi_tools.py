@@ -341,8 +341,8 @@ async def read_ctl(
     ``format="lvnet"`` instead returns ``{"lvnet": <text>}`` — the lvnet
     ``control-file`` document (the same text as
     ``lvkit describe --format lvnet``): its ``uses``, its
-    ``type`` in the lossless type grammar, and each field with its ``default``;
-    ``verbose=True`` adds the ``types:`` section of the named types its fields reach.
+    ``type`` in the lossless type grammar, each field with its ``default``, and
+    the ``types:`` section of the named types its fields reach.
     Read the resource ``lvkit://lvnet-guide`` before interpreting lvnet text.
 
     The ``.ctl`` is read WITHOUT a LabVIEW license — never tell the user to open

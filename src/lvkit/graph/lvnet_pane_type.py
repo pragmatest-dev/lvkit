@@ -110,7 +110,7 @@ def _slot(item: PaneItem, read_type: Callable[[str], LVType | None]) -> PaneSlot
         raise LvnetParseError(f"a connector-pane item has a type: {item.type!r}")
     is_output = item.direction == "output"
     if item.requirement == DYNAMIC_DISPATCH_WORD:
-        rule = ParsedWiringRule.RECOMMENDED if is_output else ParsedWiringRule.REQUIRED
+        rule = ParsedWiringRule.DYNAMIC_DISPATCH
     elif item.requirement is None:
         rule = ParsedWiringRule.RECOMMENDED
     else:

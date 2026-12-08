@@ -85,6 +85,7 @@ class WiringRequirement(Enum):
     REQUIRED = "required"
     RECOMMENDED = "recommended"
     OPTIONAL = "optional"
+    DYNAMIC_DISPATCH = "dynamic-dispatch"
     UNKNOWN = "unknown"
 
 
@@ -106,6 +107,8 @@ def requirement_state(terminal: Terminal, direction: str) -> WiringRequirement:
     """
     if terminal.wiring_rule == ParsedWiringRule.INVALID:
         return WiringRequirement.UNKNOWN
+    if terminal.wiring_rule == ParsedWiringRule.DYNAMIC_DISPATCH:
+        return WiringRequirement.DYNAMIC_DISPATCH
     return _RANK_TO_REQUIREMENT[requirement_rank(terminal, direction)]
 
 

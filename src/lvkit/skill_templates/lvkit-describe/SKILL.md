@@ -16,17 +16,17 @@ lvkit describe "<vi-path>"
 
 Prefer the MCP tools when the lvkit MCP server is connected — they take a VI
 path directly, loaded on demand, no session `load`/`clear` step:
-`describe(vi_path)` returns the prose form; `read_vi(vi_path)` returns the
+`read_vi(vi_path)` returns the
 structured netlist (`{vi, inputs, outputs, components, body, properties,
 health}`) in one call — operations, wiring, structures, and constants
 together, not five separate reads.
 
 No MCP server connected? The CLI `lvkit describe` above is the twin of both:
-plain (no `--format`) prints the same prose as MCP `describe`; `-v/--verbose`
+plain (no `--format`) prints prose for a person; `-v/--verbose`
 shows full detail within each section (every VI Property, Health, typed
-terminals) without changing its shape; `--format netlist` prints the VI
-dataflow netlist body on its own (add `-v` for a typed `## Components`
-section first); `--format json` emits the identical structured payload MCP
+terminals) without changing its shape; `--format lvnet` prints the VI as lvnet text (MCP `read_vi(vi_path,
+format="lvnet")`; how to read it: MCP resource `lvkit://lvnet-guide`, or
+https://pragmatest.com/lvkit/docs/reference/lvnet); `--format json` emits the identical structured payload MCP
 `read_vi` returns, for a program instead of a person to parse.
 
 To see the VI's faithful block diagram, render it to SVG (CLI-only, no MCP

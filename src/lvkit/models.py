@@ -472,7 +472,8 @@ class PaneSlot:
     dynamic_dispatch: bool = False
     follows: tuple[int, ...] = ()
     # The slot's wiring rule as ``ParsedWiringRule`` numbers it (1 required,
-    # 2 recommended, 3 optional), from the slot's stored flags.
+    # 2 recommended, 3 optional, 4 Dynamic Dispatch), from the slot's stored
+    # flags.
     wiring_rule: int = 2
 
 

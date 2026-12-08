@@ -25,11 +25,13 @@ Python, or a diff.
 
 ## Getting the facts
 
-lvkit is **understanding-only over MCP** — 6 tools, all read: `index`,
-`query`, `query_schema`, `describe`, `read_vi`, `unresolved`. Each has an
-identical CLI twin (`lvkit index`/`query`/`describe`/`unresolved`; `lvkit
-describe --format json` is the CLI form of `read_vi`'s structured
-netlist). Prefer the MCP tool when the lvkit MCP server (`lvkit mcp`) is
+lvkit is **understanding-only over MCP** — 9 tools: `list_projects`,
+`index`, `query`, `query_schema`, `read_vi`, `read_ctl`, `render`, `diff`,
+`unresolved` (`render` and `diff` write an HTML viewer and return its path;
+the rest only read). The CLI has the same reads (`lvkit index`/`query`/
+`describe`/`render`/`diff`/`unresolved`; `lvkit describe --format json` is
+the CLI form of `read_vi`'s structured netlist, `--format lvnet` its lvnet
+text, read with the MCP resource `lvkit://lvnet-guide`). Prefer the MCP tool when the lvkit MCP server (`lvkit mcp`) is
 connected — structured output, a session-persistent project index, and
 path-defaulting to the client's workspace root — else the CLI.
 

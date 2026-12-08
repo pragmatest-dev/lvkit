@@ -32,10 +32,10 @@ _SAMPLES = SAMPLES_ROOT
     [
         (0x1000, ParsedWiringRule.REQUIRED),
         (0x1200, ParsedWiringRule.REQUIRED),
-        (0x9200, ParsedWiringRule.REQUIRED),  # Dynamic Dispatch input
+        (0x9200, ParsedWiringRule.DYNAMIC_DISPATCH),  # Dynamic Dispatch input
         (0x0800, ParsedWiringRule.RECOMMENDED),
         (0x0A00, ParsedWiringRule.RECOMMENDED),
-        (0x8D0B, ParsedWiringRule.RECOMMENDED),  # Dynamic Dispatch output
+        (0x8D0B, ParsedWiringRule.DYNAMIC_DISPATCH),  # Dynamic Dispatch output
         (0x0D08, ParsedWiringRule.RECOMMENDED),  # output (bit 8) is not Required
         (0x0000, ParsedWiringRule.OPTIONAL),
         (0x0200, ParsedWiringRule.OPTIONAL),  # bit 9 is not a wiring bit
@@ -120,13 +120,13 @@ def test_fail_if_equal_reads_required_recommended_and_optional() -> None:
     0x8D0B, error out 0x0D08 (slots 11, 10, 9, 6, 8, 7, 3, 0)."""
     rules = _rules("JKI-VI-Tester/source/Classes/TestCase/failIfEqual.vi")
     assert rules == {
-        11: R.REQUIRED,
+        11: R.DYNAMIC_DISPATCH,
         10: R.REQUIRED,
         9: R.REQUIRED,
         6: R.RECOMMENDED,
         8: R.RECOMMENDED,
         7: R.OPTIONAL,
-        3: R.RECOMMENDED,
+        3: R.DYNAMIC_DISPATCH,
         0: R.RECOMMENDED,
     }
 
@@ -151,5 +151,5 @@ def test_easy_parse_xml_reads_its_own_pane_not_a_subvi_interface() -> None:
 @pytest.mark.needs_samples
 def test_actor_core_dynamic_dispatch_input_is_required() -> None:
     rules = _rules("actor-framework/Core/ActorFramework/Actor/Actor Core.vi")
-    assert rules[11] == R.REQUIRED  # Actor in 0x9200
+    assert rules[11] == R.DYNAMIC_DISPATCH  # Actor in 0x9200
     assert rules[3] == R.RECOMMENDED  # Actor out
