@@ -35,9 +35,7 @@ TESTLOADER_CLASS = JKI_ROOT / "Classes" / "TestLoader" / "TestLoader.lvclass"
 CONFIG_ACTOR_CLASS = CAF_ROOT / "ConfigurableActor" / "ConfigurableActor.lvclass"
 
 
-pytestmark = pytest.mark.skipif(
-    not ACTOR_CLASS.exists(), reason="actor-framework sample not present"
-)
+pytestmark = pytest.mark.needs_samples
 
 
 def test_class_pen_decodes_to_its_wire_style() -> None:

@@ -42,3 +42,24 @@ def test_sample_skips_only_for_a_sample_that_was_not_pulled(corpus: Path) -> Non
     assert samples.sample("Pulled/Examples/Gone.vi") == (
         corpus / "Pulled" / "Examples" / "Gone.vi"
     )
+
+
+def test_an_unmarked_test_that_extracts_a_corpus_vi_fails() -> None:
+    """The fixture that gives every unmarked test its own cache refuses a VI of
+    the sample corpus: such a test must carry ``needs_samples``."""
+    from lvkit import extractor
+    from lvkit.cache_paths import LibraryRoots
+
+    vi = samples.SAMPLES_ROOT / "Some-Sample" / "A.vi"
+    with pytest.raises(pytest.fail.Exception, match="not marked needs_samples") as e:
+        extractor.extract_vi_xml(vi, roots=LibraryRoots())
+    assert "(Some-Sample/A.vi)" in str(e.value)
+    assert "test_an_unmarked_test_that_extracts_a_corpus_vi_fails" in str(e.value)
+
+
+def test_an_unmarked_test_may_extract_a_vi_outside_the_corpus(tmp_path: Path) -> None:
+    from lvkit import extractor
+    from lvkit.cache_paths import LibraryRoots
+
+    slot = extractor._artifact_slot(tmp_path / "A.vi", None, LibraryRoots())
+    assert slot.bd_xml.name.endswith("_BDHb.xml")

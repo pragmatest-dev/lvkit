@@ -425,6 +425,7 @@ class TestClassPageGeneration:
 
 @pytest.mark.skipif(not _has_sample(), reason="JKI-VI-Tester sample not present")
 class TestRealSampleHierarchy:
+    @pytest.mark.needs_samples
     def test_testrunner_texttestrunner_hierarchy(self):
         g = InMemoryVIGraph()
         parent_key = g.load_lvclass(

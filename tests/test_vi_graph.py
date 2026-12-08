@@ -239,6 +239,7 @@ class TestRealVILoading:
         )
         return path if path.exists() else None
 
+    @pytest.mark.needs_samples
     def test_load_real_vi(self, sample_vi_path: Path | None):
         if sample_vi_path is None:
             pytest.skip("Sample VI not available")
@@ -253,6 +254,7 @@ class TestRealVILoading:
         ctx = graph.get_vi_context(vi_name)
         assert ctx is not None
 
+    @pytest.mark.needs_samples
     def test_load_vi_with_expansion(self, sample_vi_path: Path | None):
         if sample_vi_path is None:
             pytest.skip("Sample VI not available")
@@ -295,6 +297,7 @@ class TestSrnClumpNoFabricatedEdges:
         graph.load_vi(str(_VI_TESTER_ABOUT), mode=LoadMode.NONE)
         return graph, vi_key(graph, "VI Tester About.vi")
 
+    @pytest.mark.needs_samples
     def test_copyrights_indicator_is_unwired(self):
         graph, vi = self._graph()
         touching = [
@@ -305,6 +308,7 @@ class TestSrnClumpNoFabricatedEdges:
         ]
         assert touching == [], f"fabricated wire on copyrights indicator: {touching}"
 
+    @pytest.mark.needs_samples
     def test_no_srn_pairing_edges(self):
         graph, vi = self._graph()
         srn = [
@@ -314,6 +318,7 @@ class TestSrnClumpNoFabricatedEdges:
         ]
         assert srn == [], "sRN index-pairing must not fabricate tunnel edges"
 
+    @pytest.mark.needs_samples
     def test_internal_tunnel_edges_are_type_consistent(self):
         """Every reconstructed tunnel pass-through joins same-typed terminals
         (an auto-indexed element<->array tunnel differs structurally, but none

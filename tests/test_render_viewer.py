@@ -104,6 +104,7 @@ def test_scale_svg_box_scales_viewport_not_viewbox():
 
 
 class TestBuildRenderViewerEndToEnd:
+    @pytest.mark.needs_samples
     def test_html_embeds_auto_svg_and_controls(self):
         _require_vi()
         graph, vi = _load(WD_BASE_VI)
@@ -124,6 +125,7 @@ class TestBuildRenderViewerEndToEnd:
         assert ':root[data-theme="dark"]{--canvas:#1b1c1e}' in html
         assert ':root[data-theme="dark"]{--dpanel' in html
 
+    @pytest.mark.needs_samples
     def test_default_svg_render_is_byte_identical_to_light(self):
         """The ``--format svg`` (default) path renders with ``theme_mode='light'``
         and must stay byte-identical to the legacy default render — the

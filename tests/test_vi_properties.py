@@ -741,21 +741,25 @@ def _context_for(path: Path) -> VIContext:
 
 
 class TestVIPropertiesCorpus:
+    @pytest.mark.needs_samples
     def test_password_protected_vi(self) -> None:
         _skip_if_missing(PASSWORD_PROTECTED_VI)
         props = _context_for(PASSWORD_PROTECTED_VI).properties
         assert props.lock_state == LockState.PASSWORD_PROTECTED
 
+    @pytest.mark.needs_samples
     def test_locked_vi_no_password(self) -> None:
         _skip_if_missing(LOCKED_VI)
         props = _context_for(LOCKED_VI).properties
         assert props.lock_state == LockState.LOCKED
 
+    @pytest.mark.needs_samples
     def test_unlocked_vi(self) -> None:
         _skip_if_missing(UNLOCKED_VI)
         props = _context_for(UNLOCKED_VI).properties
         assert props.lock_state == LockState.UNLOCKED
 
+    @pytest.mark.needs_samples
     def test_reentrant_and_lv_version_parse(self) -> None:
         """Regression guard: reentrancy + lv_version parse to real, non-default
         values on a real sample VI (not just the dataclass default) --
@@ -766,6 +770,7 @@ class TestVIPropertiesCorpus:
         assert props.lv_version == "9.0.0"
         assert props.vi_type == "VI"
 
+    @pytest.mark.needs_samples
     def test_subroutine_vi(self) -> None:
         """A real subroutine VI -- VI Properties -> Execution priority ==
         'subroutine' (LVSR Priority="5", corroborated by IsSubroutine="1")."""
@@ -773,6 +778,7 @@ class TestVIPropertiesCorpus:
         props = _context_for(SUBROUTINE_VI).properties
         assert props.execution.priority == Priority.SUBROUTINE
 
+    @pytest.mark.needs_samples
     def test_shared_clone_reentrant_vi(self) -> None:
         """A real VI with IsReentrant="1" PooledReentrancy="1" ->
         reentrancy == SHARED_CLONE."""
@@ -853,12 +859,14 @@ class TestVIPropertiesCorpus:
         props = _context_for(POLYMORPHIC_VI).properties
         assert props.vi_type == "Polymorphic VI"
 
+    @pytest.mark.needs_samples
     def test_data_acquisition_exec_system_vi(self) -> None:
         """A real VI with PrefExecSyst="3" -> exec_system == DATA_ACQUISITION."""
         _skip_if_missing(DATA_ACQUISITION_VI)
         props = _context_for(DATA_ACQUISITION_VI).properties
         assert props.execution.exec_system == ExecSystem.DATA_ACQUISITION
 
+    @pytest.mark.needs_samples
     def test_hidden_toolbar_buttons_vi(self) -> None:
         """A real VI with Abort/Free-Run hidden but Run NOT hidden --
         exercises per-button granularity, not just 'any flag set'."""
@@ -868,6 +876,7 @@ class TestVIPropertiesCorpus:
         assert props.toolbar.hide_free_run_button is True
         assert props.toolbar.hide_run_button is False
 
+    @pytest.mark.needs_samples
     def test_describe_shows_properties(self) -> None:
         """describe_vi's ## Properties section faithfully surfaces lock_state
         -- the CLI/MCP-visible text path (graph/describe.py). This VI is
@@ -883,6 +892,7 @@ class TestVIPropertiesCorpus:
         assert "lock_state: password_protected" in text
         assert "## Health" not in text
 
+    @pytest.mark.needs_samples
     def test_get_context_json_shows_properties_and_health(self) -> None:
         """netlist_to_dict (the MCP get_context tool's JSON shape) carries
         the FULL nested properties structure through (kind included), plus a

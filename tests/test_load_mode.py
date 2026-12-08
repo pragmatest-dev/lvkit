@@ -16,6 +16,8 @@ from lvkit.graph.loading import LoadMode
 from lvkit.render import render_vi
 from tests.samples import SAMPLES_ROOT
 
+pytestmark = pytest.mark.needs_samples
+
 # A framework VI: ~1 direct SubVI call that transitively pulls ~170 VIs under
 # FULL. MINIMAL should collapse that to the shallow direct fan-out.
 DEEP_VI = SAMPLES_ROOT.joinpath(

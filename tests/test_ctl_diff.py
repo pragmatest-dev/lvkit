@@ -18,9 +18,7 @@ _CLASSES = SAMPLES_ROOT / "JKI-VI-Tester/source/Classes"
 _BEFORE = _CLASSES / "TestSuite/suiteStatusChanged--Cluster.ctl"
 _AFTER = _CLASSES / "TestResult/testStarted--Cluster.ctl"
 
-needs_samples = pytest.mark.skipif(
-    not (_BEFORE.exists() and _AFTER.exists()), reason="JKI VI Tester sample absent"
-)
+needs_samples = pytest.mark.needs_samples
 
 
 def _diff(monkeypatch: pytest.MonkeyPatch, *argv: object) -> int:

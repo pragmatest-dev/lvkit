@@ -24,13 +24,7 @@ from tests.samples import SAMPLES_ROOT
 SAMPLE_ROOT = SAMPLES_ROOT.joinpath("JKI-VI-Tester/source")
 
 
-def _has_sample() -> bool:
-    return SAMPLE_ROOT.exists()
-
-
-pytestmark = pytest.mark.skipif(
-    not _has_sample(), reason="JKI-VI-Tester sample not present"
-)
+pytestmark = pytest.mark.needs_samples
 
 
 def test_in_repo_parent_resolves_by_name_no_vilib() -> None:

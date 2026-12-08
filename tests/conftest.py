@@ -150,7 +150,23 @@ def _hermetic_cache(request, tmp_path_factory, monkeypatch):
     )
     monkeypatch.setenv("LVKIT_CACHE_DIR", str(cache_dir))
 
-    from lvkit import staging
+    from lvkit import extractor, staging
+
+    if not node.get_closest_marker("needs_samples"):
+        real_slot = extractor._artifact_slot
+
+        def checked_slot(vi_path, output_dir, roots):
+            resolved = Path(vi_path).resolve()
+            for root in (SAMPLES_ROOT, SAMPLES_ROOT.resolve()):
+                if resolved.is_relative_to(root):
+                    pytest.fail(
+                        f"{node.nodeid} reads the sample corpus "
+                        f"({resolved.relative_to(root).as_posix()}) but is not "
+                        "marked needs_samples"
+                    )
+            return real_slot(vi_path, output_dir, roots)
+
+        monkeypatch.setattr(extractor, "_artifact_slot", checked_slot)
 
     yield
     staging.release_all()

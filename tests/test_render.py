@@ -762,6 +762,7 @@ def test_draw_cluster_type_panel_renders_tree_with_colored_marks():
     assert b3.render((0.0, 0.0, 100.0, 100.0)).count("<g") == 0
 
 
+@pytest.mark.needs_samples
 def test_gtr_error_cluster_constant_hover_panel_matches_reference():
     """Real-corpus check ("Cluster hover" task): GTR's bare error-cluster
     constant (heap uid 441, fields status/code/source) gets a
@@ -1149,6 +1150,7 @@ def _require_ground_truth() -> tuple[InMemoryVIGraph, str]:
     return loaded
 
 
+@pytest.mark.needs_samples
 def test_iter_nodes_excludes_vi_definition_node():
     graph, vi = _require_ground_truth()
     nodes = graph.iter_nodes(vi)
@@ -1156,6 +1158,7 @@ def test_iter_nodes_excludes_vi_definition_node():
     assert all(n.id != vi for n in nodes)
 
 
+@pytest.mark.needs_samples
 def test_get_terminal_resolves_a_known_terminal():
     graph, vi = _require_ground_truth()
     wires = graph.get_wires(vi, include_internal=True)
@@ -1165,6 +1168,7 @@ def test_get_terminal_resolves_a_known_terminal():
     assert term.id == wires[0].source.terminal_id
 
 
+@pytest.mark.needs_samples
 def test_get_wires_default_excludes_internal_self_loops():
     graph, vi = _require_ground_truth()
     external = graph.get_wires(vi)
@@ -1176,6 +1180,7 @@ def test_get_wires_default_excludes_internal_self_loops():
     assert len(full) > len(external)
 
 
+@pytest.mark.needs_samples
 def test_build_scene_joins_graph_and_geometry():
     graph, vi = _require_ground_truth()
     scene = build_scene(graph, vi)
@@ -1360,6 +1365,7 @@ def test_io_name_tag_is_reference_wire_and_unresolved_class_is_grey_chain():
     assert wire_style(styled).color == "#abcdef"
 
 
+@pytest.mark.needs_samples
 def test_builtin_reference_constants_render():
     """A built-in reference constant ("This Application" / "This VI":
     ``ctlRefConst`` with no ddo_uid) references a VI-server object, not a
@@ -1411,6 +1417,7 @@ def test_builtin_reference_constants_render():
 _SMUI_CLUSTER_TERM_UID = "14625"
 
 
+@pytest.mark.needs_samples
 def test_cluster_constant_scene_uses_real_field_geometry():
     """The SMUI cluster constant's scene node carries REAL per-field geometry
     (issue #45 reopened): every field maps inside the constant's own drawn
@@ -1464,6 +1471,7 @@ def test_cluster_constant_scene_uses_real_field_geometry():
 _SUITES_RUNNING_TERM_UID = "14773"
 
 
+@pytest.mark.needs_samples
 def test_empty_scalar_array_constant_shows_disabled_default_element():
     """ "SuitesRunning" (an empty array of strings) must show a DISABLED
     default-valued element — a real empty-string constant glyph, dimmed —
@@ -1487,6 +1495,7 @@ def test_empty_scalar_array_constant_shows_disabled_default_element():
     assert isinstance(target.glyph.default_element, ConstantGlyph)
 
 
+@pytest.mark.needs_samples
 def test_data_typed_refnum_field_draws_compact_or_expanded_type_never_value_cluster():
     """EVERY refnum field draws as a ``RefnumGlyph`` (dog-ear + kind symbol +
     a TERMINAL showing the registered payload's TYPE) — NEVER a value
@@ -1596,6 +1605,7 @@ _ARRAY_OF_CLUSTER_VI = SAMPLES_ROOT.joinpath(
 _ARRAY_OF_CLUSTER_TERM_UID = "633"
 
 
+@pytest.mark.needs_samples
 def test_array_of_cluster_constant_uses_real_element_geometry():
     """An array constant whose ELEMENT is a cluster gets the element's REAL
     heap geometry reaching the glyph (issue #45's array extension):
@@ -1661,6 +1671,7 @@ def test_array_of_cluster_constant_uses_real_element_geometry():
     assert error_glyph.cluster_geom is error_field.nested
 
 
+@pytest.mark.needs_samples
 def test_wire_color_from_source_terminal_type():
     graph, vi = _require_ground_truth()
     scene = build_scene(graph, vi)
@@ -1675,6 +1686,7 @@ def test_wire_color_from_source_terminal_type():
     assert DEFAULT_THEME.wire_int in colors
 
 
+@pytest.mark.needs_samples
 def test_render_vi_file_matches_ground_truth_shape():
     if not GROUND_TRUTH_VI.exists():
         pytest.skip(f"sample VI not available: {GROUND_TRUTH_VI}")
@@ -1689,6 +1701,7 @@ def test_render_vi_file_matches_ground_truth_shape():
     assert DEFAULT_THEME.wire_float in svg
 
 
+@pytest.mark.needs_samples
 def test_project_local_subvi_hover_shows_real_terminal_names():
     """A project-local SubVI call's connector-pane hover must read the callee's
     real FP control labels (``message``, ``error in (no error)``, ``TestCase
@@ -1739,6 +1752,7 @@ def test_project_local_subvi_hover_shows_real_terminal_names():
         )
 
 
+@pytest.mark.needs_samples
 def test_constant_value_box_shrinks_past_caption_and_renders_owned_label():
     """A captioned numeric constant draws a COMPACT value box (not the
     caption-inflated DDO bounds) plus its VISIBLE owned label as free text —
@@ -1784,6 +1798,7 @@ def test_constant_value_box_shrinks_past_caption_and_renders_owned_label():
     assert not re.search(r">Index</text>(?!\s*<text[^>]*>Array</text>)", svg)
 
 
+@pytest.mark.needs_samples
 def test_render_vi_file_determinism_same_process():
     if not GROUND_TRUTH_VI.exists():
         pytest.skip(f"sample VI not available: {GROUND_TRUTH_VI}")
@@ -1823,6 +1838,7 @@ def test_render_vi_file_determinism_across_hash_seeds():
     assert digests[0] == digests[1]
 
 
+@pytest.mark.needs_samples
 def test_case_structures_render_all_frames_not_just_shown():
     """Roadmap #17: every case frame's nodes are now IN the scene (tagged
     with a frame path), not excluded — the single-frame policy inverted for
@@ -1875,6 +1891,7 @@ def test_case_structures_render_all_frames_not_just_shown():
     )
 
 
+@pytest.mark.needs_samples
 def test_case_svg_has_lv_frame_groups_one_visible_per_struct():
     loaded = _load_graph(CASE_VI)
     if loaded is None:
@@ -1913,6 +1930,7 @@ def test_case_svg_has_lv_frame_groups_one_visible_per_struct():
         assert hidden == visible * (len(values) - 1) if len(values) > 1 else True
 
 
+@pytest.mark.needs_samples
 def test_nested_case_svg_has_compound_data_path():
     """A case genuinely nested inside another case's frame produces a
     ``data-path`` with TWO ``struct:position`` segments (root->leaf), so nested
@@ -1941,6 +1959,7 @@ def test_nested_case_svg_has_compound_data_path():
     assert encoded.count(":") >= 2  # at least two struct:position segments
 
 
+@pytest.mark.needs_samples
 def test_loop_only_vi_has_no_frame_groups():
     """Regression guard: a VI with no interactive structures (no case, no
     stacked sequence — just a For-Loop) produces no lv-frame / lv-selector
@@ -1956,6 +1975,7 @@ def test_loop_only_vi_has_no_frame_groups():
     assert 'class="lv-selector"' not in svg
 
 
+@pytest.mark.needs_samples
 def test_flat_sequence_frames_tile_and_have_dividers():
     """Roadmap: a flat (film-strip) sequence's frames must no longer overlap
     at one origin — each frame's nodes tile by the heap-recorded per-frame
@@ -2012,6 +2032,7 @@ def test_flat_sequence_frames_tile_and_have_dividers():
     assert svg.count(DEFAULT_THEME.film_rail_fill) >= len(structure.dividers)
 
 
+@pytest.mark.needs_samples
 def test_sequence_tunnels_get_geometry_and_render():
     """A sequence's tunnel terminals live in each ``sequenceFrame``'s (or the
     stacked sequence's) own termList — layout must map them so they render as
@@ -2037,6 +2058,7 @@ def test_sequence_tunnels_get_geometry_and_render():
     pytest.skip("no sequence sample VI available")
 
 
+@pytest.mark.needs_samples
 def test_stacked_sequence_svg_has_lv_frame_and_selector():
     """Stacked sequences are now interactive (roadmap: generalized from the
     #17 case machinery): every frame renders (tagged with a frame path),
@@ -2158,6 +2180,7 @@ def test_render_vi_file_determinism_across_hash_seeds_case_vi():
 # --------------------------------------------------------------------------- #
 
 
+@pytest.mark.needs_samples
 def test_compound_arithmetic_renders_box_with_invert_bubble():
     """The stacked-sequence sample's Compound Arithmetic node (id 802) has
     2 Boolean input terminals, operation "add", and one inverted input
@@ -2277,6 +2300,7 @@ def test_render_vi_file_determinism_cpdarith_invert_bubble():
     CORPUS_VIS,
     ids=[p.relative_to(SAMPLES_ROOT).as_posix() for p in CORPUS_VIS],
 )
+@pytest.mark.needs_samples
 def test_corpus_renders_without_exceptions(vi_path: Path):
     loaded = _load_graph(vi_path)
     if loaded is None:
@@ -2340,6 +2364,7 @@ def _count_non_endpoint_crossings(scene: Scene) -> int:
     return crossings
 
 
+@pytest.mark.needs_samples
 def test_no_wire_segment_crosses_a_non_endpoint_node():
     """Regression for the router cutting through unrelated nodes: every
     routed wire segment must clear every node it doesn't start or end at."""
@@ -2447,6 +2472,7 @@ def _count_tunnel_face_mismatches(scene: Scene) -> tuple[int, int]:
     return mismatches, total
 
 
+@pytest.mark.needs_samples
 def test_endpoint_containers_resolves_fp_terminal_endpoint():
     """``_endpoint_containers`` (task #53/#72 coercion-dot fix): an endpoint
     whose terminal is an ``FPTerminal`` — a front-panel control's on-diagram
@@ -2483,6 +2509,7 @@ def test_endpoint_containers_resolves_fp_terminal_endpoint():
     assert _innermost_common_container(w, graph, by_id, vi) == "36"
 
 
+@pytest.mark.needs_samples
 def test_gtr_slide_coercion_dot_frame_scoped_not_root():
     """Real-corpus check (task #53/#72): GTR's "Slide" ``100``->DBL coercion
     dot's ``RenderWireNet`` now gets a real ``container_uid`` (36, the
@@ -2521,6 +2548,7 @@ def test_gtr_slide_coercion_dot_frame_scoped_not_root():
     )
 
 
+@pytest.mark.needs_samples
 def test_no_wire_segment_crosses_a_structure_it_is_not_inside():
     """Structures ARE obstacles: a wire must route AROUND the interior of any
     For/While Loop, Case, or Sequence box it does not LIVE INSIDE — including
@@ -2549,6 +2577,7 @@ def test_no_wire_segment_crosses_a_structure_it_is_not_inside():
     )
 
 
+@pytest.mark.needs_samples
 def test_tunnel_wires_attach_on_the_face_toward_their_other_endpoint():
     """A tunnel/border terminal attaches on its INNER face when the wire's
     other endpoint is inside the structure, OUTER face when outside — checked
@@ -2628,6 +2657,7 @@ def _dist_outside(pt: Point, rect: Rect) -> float:
     return max(dx, dy)
 
 
+@pytest.mark.needs_samples
 def test_contained_wires_stay_inside_their_structure():
     """A fully-contained wire (both endpoints inside a structure) is confined to
     that structure's interior — it never routes out of the frame and back to
@@ -2697,6 +2727,7 @@ def test_format_numeric_const_unrecognized_format_falls_back():
     assert _format_numeric_const(i32, "5", "") is None
 
 
+@pytest.mark.needs_samples
 def test_string_constant_boxes_trimmed_top_left_anchored():
     """String-constant boxes shrink to their wrapped-text height, anchored at
     the heap top-left (x1/y1/width unchanged, only y2 moves up, never past the
@@ -3022,6 +3053,7 @@ def test_while_loop_guarantees_i_and_cond_glyphs():
     assert all(b.terminal is None for b in borders)
 
 
+@pytest.mark.needs_samples
 def test_for_loop_border_glyphs_on_ground_truth_vi():
     graph, vi = _require_ground_truth()
     scene = build_scene(graph, vi)
@@ -3109,6 +3141,7 @@ def test_wrapped_box_glyph_ellipsizes_when_truly_impossible():
     assert "…" in b.render((0.0, 0.0, 18.0, 18.0))
 
 
+@pytest.mark.needs_samples
 def test_subvi_nodes_get_hover_tooltip_titles():
     """SubVI nodes carry a <title> (hover tooltip) with their full name —
     roadmap #12. Uses the flat-seq sample (five SubVI calls, incl. "Parse
@@ -3161,6 +3194,7 @@ def test_node_tooltip_has_no_doc_url_when_unresolved():
     assert node_doc_url(InMemoryVIGraph(), unknown) is None
 
 
+@pytest.mark.needs_samples
 def test_case_vi_svg_is_well_formed_xml_standalone():
     """A case/stacked-seq VI embeds an inline <script> whose JS contains '<'
     (e.g. `i < n`). Opened as a standalone .svg the browser parses strict XML,
@@ -3186,6 +3220,7 @@ LOCALVAR_VI = SAMPLES_ROOT.joinpath(
 )
 
 
+@pytest.mark.needs_samples
 def test_gref_local_variable_wires_to_correct_control():
     """gRef (Local Variable) nodes must be POSITIONED graph nodes (their own
     icon, their own heap bounds) that wire to the control their paramIdx
@@ -3237,6 +3272,7 @@ def test_gref_local_variable_wires_to_correct_control():
         assert term.name == expected_control
 
 
+@pytest.mark.needs_samples
 def test_scanf_nodes_parsed_and_wired():
     """Scan From String (class="scanf") is a variable-terminal operation like
     printf. It was missing from the parser allowlist, so it was never turned
@@ -4513,6 +4549,7 @@ def test_bundle_by_name_arrow_sits_on_cluster_column_and_points_right():
             assert mean_x < 50.0  # Unbundle: cluster column on the LEFT
 
 
+@pytest.mark.needs_samples
 def test_nmux_renders_as_bundle_by_name_and_skips_boundary_mux():
     """nMux with named fields renders as a By-Name box with the field names
     resolved from the wired cluster type; a 1-in/1-out nMux boundary muxer is
@@ -4557,6 +4594,7 @@ def test_nmux_renders_as_bundle_by_name_and_skips_boundary_mux():
         assert _is_boundary_mux(node, graph) is not has_fields
 
 
+@pytest.mark.needs_samples
 def test_nmux_on_class_private_data_draws_field_name():
     """An nMux unbundling an LVOOP class's own private data (the "this" refnum,
     not an anonymous cluster) must ALSO render as a By-Name box with the real
@@ -4617,6 +4655,7 @@ def _daqmx_runtime_paths() -> tuple[Path, Path] | None:
     return vi_path, module_dir
 
 
+@pytest.mark.needs_samples
 def test_parse_private_data_fields_is_authoritative_to_the_class():
     """``structure._parse_private_data_fields`` must return the NAMED class's
     own private-data fields, not the first "class private data" match found
@@ -4783,6 +4822,7 @@ def test_resolve_nmux_field_name_falls_through_multiple_sources():
     assert _resolve_nmux_field_name(5, own, dep) is None
 
 
+@pytest.mark.needs_samples
 def test_bundle_by_name_resolves_nested_class_private_data_field_names():
     """End-to-end: the IPES ``decomposeClusterNode`` border nodes on the real
     DCAF-DAQModule ``input.vi`` (a method of ``Daqmx Module runtime.lvclass``)
@@ -4857,6 +4897,7 @@ def test_bundle_by_name_resolves_class_private_data_with_no_class_on_disk():
             assert glyph.names == ("AI Index", "AI Task", "DI Index", "DI Task")
 
 
+@pytest.mark.needs_samples
 def test_bundle_by_name_class_fields_are_the_class_controls_current_ones():
     """Sibling method VIs of the same class can carry slightly different
     private-data copies (LabVIEW saves a copy per method, as it was when that
@@ -4905,6 +4946,7 @@ def test_bundle_by_name_class_fields_are_the_class_controls_current_ones():
         assert _resolve_nmux_field_name(11, own, dep) == "PWM Freq Index"
 
 
+@pytest.mark.needs_samples
 def test_bundle_by_name_attaches_resolved_names_to_terminals_for_the_panel():
     """The resolved field name must reach the field TERMINAL's
     ``display_name`` (not just the glyph row) so the hover connector-panel
@@ -5684,6 +5726,7 @@ def test_property_node_glyph_draws_bar_only_when_implicit():
     assert svg3.count("<rect") == 1  # the outer box only -- no bar rect drawn
 
 
+@pytest.mark.needs_samples
 def test_gtr_abort_property_node_renders_implicit_with_color_bar():
     """Real-corpus check (task #51 / reference image #69): GTR's "Abort"
     boolean property node (heap uid 16295) renders IMPLICIT — header
@@ -5717,6 +5760,7 @@ def test_gtr_abort_property_node_renders_implicit_with_color_bar():
     assert target.glyph.rows == (("Disabled", False),)
 
 
+@pytest.mark.needs_samples
 def test_explicit_property_node_in_corpus_keeps_class_header():
     """Real-corpus check: "Set Front Panel Object Control Value.vi"'s
     VI-reference property node (heap uid 1110) is EXPLICIT (no bound-control
@@ -5879,6 +5923,7 @@ def test_invoke_node_glyph_draws_bar_only_when_implicit():
     assert svg3.count("<rect") == 1  # the outer box only -- no bar rect drawn
 
 
+@pytest.mark.needs_samples
 def test_gtr_test_hierarchy_tree_invoke_node_renders_implicit():
     """Real-corpus check (task #51/#55 extension, reference image #72): GTR's
     "Test Hierarchy Tree" invoke node (heap uid 11387, method "Custom Item
@@ -5913,6 +5958,7 @@ def test_gtr_test_hierarchy_tree_invoke_node_renders_implicit():
     assert target.glyph.method == "Custom Item Symbols.Revert Symbols"
 
 
+@pytest.mark.needs_samples
 def test_explicit_invoke_node_in_corpus_keeps_class_header():
     """Real-corpus check: GTR's "FP.Open" VI-reference invoke node (heap uid
     982) is EXPLICIT (no bound-control ``<ddo>``) and renders EXACTLY as
@@ -6198,6 +6244,7 @@ def test_event_reg_node_glyph_draws_growable_rows_and_grow_handle():
     assert _event_reg_node_glyph(empty) is None
 
 
+@pytest.mark.needs_samples
 def test_gtr_eventreg_node_renders_with_real_name_and_row_count():
     """Real-corpus check (task #56 / reference image #68): GTR's
     "eventRegNode" (heap uid 11756) renders with its OWN heap-recorded name
@@ -6262,6 +6309,7 @@ def test_compact_array_terminal_brackets_element_type():
     assert ">DBL<" in icon and "[DBL]" not in icon
 
 
+@pytest.mark.needs_samples
 def test_interactive_false_drops_script_and_root_id_keeps_data_attrs():
     """``render_vi(..., interactive=False)`` (increment 1 of the diff-viewer
     plan) must carry NO ``<script>`` and NO root ``<svg id=...>`` — so two
@@ -6298,6 +6346,7 @@ def test_interactive_false_drops_script_and_root_id_keeps_data_attrs():
         assert "data-path" in svg
 
 
+@pytest.mark.needs_samples
 def test_id_less_renders_have_collision_free_clip_ids():
     """Two ``interactive=False`` SVGs inlined on ONE page (the diff viewer's
     before/after panes) must not share any ``<clipPath>`` id. If they did, the
@@ -6345,6 +6394,7 @@ def _theme_mode_graph() -> tuple[InMemoryVIGraph, str]:
     return loaded
 
 
+@pytest.mark.needs_samples
 def test_theme_mode_light_is_byte_identical_and_var_free():
     """``theme_mode='light'`` (the default) must be byte-identical to omitting
     the kwarg — the raw-hex legacy output — carrying NO css-var references and
@@ -6359,6 +6409,7 @@ def test_theme_mode_light_is_byte_identical_and_var_free():
     assert ":root{" not in light_svg
 
 
+@pytest.mark.needs_samples
 def test_theme_mode_dark_embeds_css_var_theme_and_dark_palette():
     """``theme_mode='dark'`` renders with the css-var theme (colors become
     ``var(--lv-*, <light-hex>)``) AND embeds a ``:root`` block that sets those
@@ -6376,6 +6427,7 @@ def test_theme_mode_dark_embeds_css_var_theme_and_dark_palette():
     assert "@media" not in dark_svg
 
 
+@pytest.mark.needs_samples
 def test_theme_mode_auto_wraps_dark_palette_in_media_query():
     """``theme_mode='auto'`` renders with the css-var theme and emits BOTH a
     ``@media (prefers-color-scheme: dark){ :root:not([data-theme]) }`` block

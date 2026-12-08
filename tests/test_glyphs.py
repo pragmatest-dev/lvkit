@@ -483,6 +483,7 @@ def test_cpd_arith_three_inputs_draws_two_horizontal_dividers():
 # --------------------------------------------------------------------------- #
 
 
+@pytest.mark.needs_samples
 def test_ground_truth_add_still_resolves_to_arith_glyph():
     if not GROUND_TRUTH_VI.exists():
         pytest.skip(f"sample VI not available: {GROUND_TRUTH_VI}")

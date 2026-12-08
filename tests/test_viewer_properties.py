@@ -131,6 +131,7 @@ class TestSvgCarriesPropertiesData:
     VIHealth — both the viewer chrome AND a host that only sees the raw
     SVG (e.g. the VS Code extension) read from it."""
 
+    @pytest.mark.needs_samples
     def test_password_protected_reentrant_vi_embeds_expected_json(self):
         vi_path = _require_vitester_item_init()
         graph, vi = _load(vi_path)
@@ -153,6 +154,7 @@ class TestSvgCarriesPropertiesData:
         assert props["kind"]["typedef_status"] == "not_a_typedef"
         assert health["is_broken"] is False
 
+    @pytest.mark.needs_samples
     def test_unloaded_vi_gets_all_default_properties_never_raises(self):
         """A VI the graph doesn't know about (or hasn't parsed the LVSR block
         for) degrades to the all-defaults VIContext — render must never raise
@@ -267,6 +269,7 @@ class TestBuildRenderViewerPropertiesChrome:
 
 
 class TestBuildRenderViewerPropertiesEndToEnd:
+    @pytest.mark.needs_samples
     def test_real_password_protected_vi_html_carries_data_attrs(self):
         vi_path = _require_vitester_item_init()
         graph, vi = _load(vi_path)
@@ -389,6 +392,7 @@ class TestBuildDiffViewerPropertiesEndToEnd:
     to compute over, AND that build_diff_viewer folds the metadata changes
     into the CHANGES list + "modified" tally."""
 
+    @pytest.mark.needs_samples
     def test_before_after_panes_embed_differing_property_json(self):
         _require_run_vi()
         graph_a, vi_a, graph_b, vi_b = _flipped_run_vi_graphs()
@@ -411,6 +415,7 @@ class TestBuildDiffViewerPropertiesEndToEnd:
         assert 'id="lvkitDiffPropsBtn"' in html
         assert before_svg in html and after_svg in html
 
+    @pytest.mark.needs_samples
     def test_metadata_changes_appear_in_changes_list_and_modified_tally(self):
         """Property changes are ordinary ``kind="property"`` ``ElementChange``
         entries INSIDE ``cmap`` now (computed by ``graph.diff.diff_uid``

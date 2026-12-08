@@ -119,6 +119,7 @@ def _tunnel_by_outer(op: LoopNode, outer_uid_suffix: str) -> Tunnel:
 
 
 class TestTunnelMode:
+    @pytest.mark.needs_samples
     def test_indexing(self) -> None:
         """build.vi forLoop 287, lpTun dco uid 1457 (outer terminal uid
         1460, inner 1459) -- INDEXING: outer array[1] String, inner
@@ -129,6 +130,7 @@ class TestTunnelMode:
         assert tunnel.tunnel_type == "lpTun"
         assert tunnel.mode == TunnelMode.INDEXING
 
+    @pytest.mark.needs_samples
     def test_input_no_indexing_is_passthrough(self) -> None:
         """run_diff.vi forLoop 1694 -- its lpTun tunnel (dco uid 1866, outer
         terminal uid 1896) is an INPUT tunnel with indexing OFF: outer==inner
@@ -143,6 +145,7 @@ class TestTunnelMode:
         assert tunnel.mode == TunnelMode.PASSTHROUGH
         assert tunnel.conditional is False
 
+    @pytest.mark.needs_samples
     def test_concatenating(self) -> None:
         """DCAF-DAQModule 'Create Test Configuration.vi' forLoop 1094 --
         MEDIUM confidence (rare in corpus): a bare-dcoFiller-less lpTun with
@@ -153,6 +156,7 @@ class TestTunnelMode:
         assert tunnel.tunnel_type == "lpTun"
         assert tunnel.mode == TunnelMode.CONCATENATING
 
+    @pytest.mark.needs_samples
     def test_conditional(self) -> None:
         """DCAF-DAQModule testing/Config.vi forLoop 167 -- two lpTun tunnels
         (dco uid 180 and 186, outer terminal uids 179 and 185) carry
@@ -171,6 +175,7 @@ class TestTunnelMode:
             # Linked to its own condition terminal, a Boolean input on the loop.
             assert tunnel.condition_terminal_uid in loop_terms
 
+    @pytest.mark.needs_samples
     def test_conditional_output_without_indexing_is_last_value(self) -> None:
         """Force Icon Editor to Unload.vi forLoop 848 -- lpTun dco 1876 (outer
         terminal 1882) is a Conditional OUTPUT tunnel with no indexing record
@@ -187,6 +192,7 @@ class TestTunnelMode:
         assert tunnel.condition_terminal_uid is not None
         assert tunnel.condition_terminal_uid.endswith("::1940")
 
+    @pytest.mark.needs_samples
     def test_get_context_json_shows_condition(self) -> None:
         """The loop's output tunnel entry names the net wired to its
         condition terminal."""
@@ -204,6 +210,7 @@ class TestTunnelMode:
         assert drive["condition"]["node"] == "Not"
         assert drive["condition"]["terminal"] == ".not. x?"
 
+    @pytest.mark.needs_samples
     def test_describe_text_lists_the_loop_tunnels(self) -> None:
         """Plain-text describe lists a loop's tunnels in LabVIEW's words, each
         with what it carries and a Conditional one's condition -- on Config.vi
@@ -220,6 +227,7 @@ class TestTunnelMode:
             "    out conditional indexing tunnel (BusType), condition ← True"
         ) in text
 
+    @pytest.mark.needs_samples
     def test_get_context_json_shows_tunnel_mode(self) -> None:
         """netlist_to_dict (the MCP get_context tool's JSON shape) carries
         the tunnel mode through as a lower-case token."""
@@ -394,6 +402,7 @@ class TestLpTunModeSynthetic:
 
 
 class TestShiftRegister:
+    @pytest.mark.needs_samples
     def test_lsr_initialized(self) -> None:
         """build.vi forLoop 287, lSR uid 1513 -- its outer terminal is wired
         from outside the loop (a signal in the enclosing diagram's
@@ -404,6 +413,7 @@ class TestShiftRegister:
         assert tunnel.tunnel_type == "lSR"
         assert tunnel.sr_initialized is True
 
+    @pytest.mark.needs_samples
     def test_rsr_normal_stack_depth(self) -> None:
         """build.vi forLoop 287's rSR (uid 269, outer terminal uid 1510) is a
         normal, unstacked shift register -- lsrDCOList has exactly 1 entry."""
@@ -413,6 +423,7 @@ class TestShiftRegister:
         assert tunnel.tunnel_type == "rSR"
         assert tunnel.sr_stack_depth == 1
 
+    @pytest.mark.needs_samples
     def test_stacked_shift_register_20_deep(self) -> None:
         """LabVIEW-OOP-Classes 'Filter - Moving Point Average.vi' -- rSR uid
         536 (outer terminal uid 550) lists 20 lSR uids in its lsrDCOList."""
@@ -429,6 +440,7 @@ class TestShiftRegister:
         assert len(rsr_tunnels) == 1
         assert rsr_tunnels[0].sr_stack_depth == 20
 
+    @pytest.mark.needs_samples
     def test_stacked_shift_register_uninitialized_lsrs(self) -> None:
         """Same VI/loop: every lSR in the 20-deep stack is uninitialized --
         none of their outer terminals carry an external wire (spot-checked
@@ -453,6 +465,7 @@ class TestShiftRegister:
         assert len(all_lsr) == 20
         assert all(t.sr_initialized is False for t in all_lsr)
 
+    @pytest.mark.needs_samples
     def test_get_context_json_shows_sr_facts(self) -> None:
         _skip_if_missing(FILTER_MPA_VI)
         g, vi_name = _load(FILTER_MPA_VI)
@@ -490,6 +503,7 @@ def _loop_tunnels(loop: LoopNode) -> list[Tunnel]:
 
 
 class TestForLoopParallelism:
+    @pytest.mark.needs_samples
     def test_parallel_with_static_workers(self) -> None:
         """measurement-plugin-labview 'Run Service.vi' forLoop 2090 --
         <ParForWorkers> present + <ParForNumStaticWorkers>08</...> -> 8."""
@@ -498,6 +512,7 @@ class TestForLoopParallelism:
         assert op.parallel is True
         assert op.parallel_static_workers == 8
 
+    @pytest.mark.needs_samples
     def test_non_parallel_for_loop(self) -> None:
         """A for-loop with no <ParForWorkers> child (the overwhelming common
         case -- build.vi forLoop 287 is a plain serial for-loop) parses
@@ -508,6 +523,7 @@ class TestForLoopParallelism:
         assert op.parallel is False
         assert op.parallel_static_workers is None
 
+    @pytest.mark.needs_samples
     def test_get_context_json_shows_parallel(self) -> None:
         _skip_if_missing(RUN_SERVICE_VI)
         g, vi_name = _load(RUN_SERVICE_VI)
@@ -552,6 +568,7 @@ def _find_scope(items: list[dict], uid: str) -> dict | None:
         (CONFIG_VI, "167", {"179": "194", "185": "198"}),
     ],
 )
+@pytest.mark.needs_samples
 def test_render_draws_each_condition_terminal_under_its_tunnel(
     vi_path: Path, loop_uid: str, expected: dict[str, str]
 ) -> None:

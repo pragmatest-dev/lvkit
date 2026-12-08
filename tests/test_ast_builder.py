@@ -468,6 +468,7 @@ def test_build_module_with_for_loop():
     assert "range" in result
 
 
+@pytest.mark.needs_samples
 def test_build_module_real_vi():
     """Integration test with a real VI from samples."""
 

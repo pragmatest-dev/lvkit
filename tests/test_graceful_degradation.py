@@ -31,14 +31,7 @@ from tests.samples import SAMPLES_ROOT
 SAMPLE_VI = SAMPLES_ROOT.joinpath("lv-flex-channel-examples/DAQmx AO/DAQ AO.vi")
 
 
-def _samples_available() -> bool:
-    return SAMPLE_VI.exists()
-
-
-pytestmark = pytest.mark.skipif(
-    not _samples_available(),
-    reason="Requires .lvkit/cache/samples/lv-flex-channel-examples/DAQmx AO/DAQ AO.vi",
-)
+pytestmark = pytest.mark.needs_samples
 
 
 @pytest.fixture

@@ -38,6 +38,7 @@ def _get_main_xml(vi_path: Path) -> Path:
 class TestParseTypeMapRich:
     """parse_type_map_rich: full type_map from VI main XML."""
 
+    @pytest.mark.needs_samples
     def test_cluster_with_named_fields(self):
         """Error cluster has fields: status, code, source."""
         main_xml = _get_main_xml(ADDERROR_VI)
@@ -59,6 +60,7 @@ class TestParseTypeMapRich:
         ]
         assert len(error_clusters) > 0
 
+    @pytest.mark.needs_samples
     def test_enum_with_labels(self):
         """resultStatus enum has labels for test outcomes."""
         main_xml = _get_main_xml(ADDERROR_VI)
@@ -78,6 +80,7 @@ class TestParseTypeMapRich:
         assert enum.values["testPass"].value == 0
         assert enum.values["testFailure"].value == 1
 
+    @pytest.mark.needs_samples
     def test_array_type(self):
         """errors.ctl is an array typedef."""
         main_xml = _get_main_xml(ADDERROR_VI)
@@ -86,6 +89,7 @@ class TestParseTypeMapRich:
         array_types = [lt for lt in type_map.values() if lt.kind == "array"]
         assert len(array_types) > 0
 
+    @pytest.mark.needs_samples
     def test_typedef_name_populated(self):
         """Typedefs should have typedef_name set (e.g., resultStatus--enum.ctl)."""
         main_xml = _get_main_xml(ADDERROR_VI)
@@ -98,6 +102,7 @@ class TestParseTypeMapRich:
         ]
         assert len(named_typedefs) > 0
 
+    @pytest.mark.needs_samples
     def test_typedef_wrapping_cluster_has_fields(self):
         """resultStatusChanged--Cluster.ctl wraps a cluster with fields."""
         main_xml = _get_main_xml(ADDERROR_VI)
@@ -121,6 +126,7 @@ class TestParseTypeMapRich:
     reason="JKI-VI-Tester samples not available",
 )
 class TestEnumTypedefFromRun:
+    @pytest.mark.needs_samples
     def test_enum_typedef_with_qualified_name(self):
         """run.vi has method--Enum.ctl typedef — should have typedef_name set."""
         main_xml = _get_main_xml(RUN_VI)

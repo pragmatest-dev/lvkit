@@ -576,6 +576,7 @@ class TestViTesterAboutFixture:
       DISPLAYED frame's own faithful heap text exactly (cross-check)
     """
 
+    @pytest.mark.needs_samples
     def test_reconstructed_labels_match_ground_truth(self):
         vi_path = _VI_TESTER_ABOUT_DIR / "VI Tester About.vi"
         bd_xml, fp_xml, _ = resolve_extracted(vi_path, roots=LibraryRoots())

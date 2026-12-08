@@ -2237,6 +2237,7 @@ class TestRealVIParsing:
             return path
         return None
 
+    @pytest.mark.needs_samples
     def test_parse_real_vi(self, sample_vi_path: Path | None):
         """Test parsing a real VI file."""
         if sample_vi_path is None:
@@ -2264,6 +2265,7 @@ class TestRealVIParsing:
             metadata = parse_vi_metadata(main_xml)
             assert "name" in metadata or "qualified_name" in metadata
 
+    @pytest.mark.needs_samples
     def test_issue91_empty_path_no_longer_desyncs_cluster_and_array_fields(
         self, caplog
     ) -> None:

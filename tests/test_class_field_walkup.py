@@ -26,6 +26,7 @@ SUBFOLDER_VI = SAMPLES_ROOT.joinpath(
 )
 
 
+@pytest.mark.needs_samples
 def test_subfolder_class_fields_resolve_without_methods() -> None:
     """A MINIMAL load of a subfolder member VI resolves its class field names
     through the class path the VI records, and pulls in NO method VIs (the
