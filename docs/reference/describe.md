@@ -21,6 +21,8 @@ lvkit describe <input_path> [options]
 
 | Option | Description |
 |--------|-------------|
+| `--format {text,lvnet,json}` | Output serialization. `text` (default) is the report shown in the [example](#example). `lvnet` prints the VI as [lvnet](lvnet.md), the text form of its graph (terse by default); for a `.ctl` it prints the control's `control-file` document. `json` prints the VI's structure as JSON, the same payload the MCP [`read_vi`](mcp.md) tool returns (for a `.ctl`, the `read_ctl` payload). |
+| `-v`, `--verbose` | More detail within the chosen `--format`. `text`: every VI Property and Health flag, the connector-pane pattern (`## Inputs (pattern 4800)`) and each terminal's slot (`[idx 0]`). `lvnet`: each direct SubVI's connector-pane terminals under `uses:`, and the `types:` section ([Terse and verbose](lvnet.md#terse-and-verbose)). `json`: adds `language` and `dependencies` at the top level, and each terminal's `wiring_rule`, `class`, uids and structured `lv_type`. For a `.ctl`, `-v` adds file paths (`text`) or the `types:` section (`lvnet`). |
 | SubVI resolution flags | `--vilib`, `--userlib`, `--instrlib`, `--project-root`, `--no-auto-vilib` — see [SubVI & vi.lib resolution](subvi-resolution.md). |
 
 ## Example
@@ -75,7 +77,7 @@ Case Structure (2 frames)
 - A control's saved default value is written ` = <value>` after its type only
   when it differs from the type's default (0, `False`, the empty string or array,
   a cluster of defaults, no error): a control that holds its type's default
-  prints no default, as a connector-pane line of [`lvnet`](netlist.md) writes
+  prints no default, as a connector-pane line of [`lvnet`](lvnet.md) writes
   `default <value>` only for a default that is not the type's. A control that holds a refnum or a class, alone
   or in a cluster or array, has no literal value and prints none. In `--format
   json` a terminal's `default` is `null` for all three, and

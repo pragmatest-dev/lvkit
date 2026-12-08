@@ -1091,7 +1091,7 @@ class ScopeTerminal:
     has a ``mode``, an output one may be ``conditional``; a shift register has a
     ``depth`` and, when stacked, ``back``: the initializers of its extra left
     elements; a sequence local has the ``frame`` that wires it (``None`` when no
-    frame does)."""
+    frame does); a Flat Sequence tunnel has the ``frame`` it sits on."""
 
     net: StructureTerminal
     direction: str

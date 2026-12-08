@@ -187,12 +187,28 @@ def _declared_input(
     return wires.wire_or_default(outer.id, faces[0] if faces else None, outer)
 
 
+def _flat_sequence_frame(
+    node: AnyGraphNode, outer: TunnelTerminal, faces: list[TunnelTerminal], ordinal: int
+) -> int | None:
+    """The frame a Flat Sequence tunnel sits on: the frame position of its inner
+    faces, which all share one. ``None`` for every other structure."""
+    if not (isinstance(node, SequenceNode) and node.is_flat):
+        return None
+    positions = {face.frame_position for face in faces}
+    if len(positions) != 1 or None in positions:
+        raise ValueError(
+            f"Flat Sequence {node.id} tunnel {ordinal} ({outer.id}): inner faces "
+            f"are on frames {sorted(map(str, positions))}, expected exactly one"
+        )
+    return positions.pop()
+
+
 def build_tunnel_terminals(
     wires: StructureWires, node: AnyGraphNode
 ) -> list[ScopeTerminal]:
     """The input tunnels then the output tunnels of ``node``, each declared with its
     type, a loop tunnel with its mode (and an output one whether it is
-    Conditional)."""
+    Conditional), a Flat Sequence tunnel with its frame."""
     uid = uid_of(node.id)
     is_loop = isinstance(node, LoopNode)
     terminals: list[ScopeTerminal] = []
@@ -205,6 +221,7 @@ def build_tunnel_terminals(
                 declared=tunnel_type_of(outer, *faces),
                 source=_declared_input(wires, outer, faces),
                 mode=outer.mode if is_loop else None,
+                frame=_flat_sequence_frame(node, outer, faces, k),
             )
         )
     for k, outer in enumerate(output_tunnel_outers(node)):
@@ -221,6 +238,7 @@ def build_tunnel_terminals(
                 declared=tunnel_type_of(outer, *faces),
                 mode=outer.mode if is_loop else None,
                 conditional=outer.conditional if is_loop else False,
+                frame=_flat_sequence_frame(node, outer, faces, k),
             )
         )
     return terminals

@@ -15,9 +15,9 @@ For code review or CI, the default text output is usually what you want:
 lvkit diff "path/to/Some VI (old).vi" "path/to/Some VI (new).vi"
 ```
 
-This prints a change summary to stdout: one line per added (`+`), removed (`-`), or modified (`~`) node, structure, or wire, in the VI's own dataflow order — not grouped by change kind. `diff` matches nodes and structures by their stable LabVIEW UID, not by name, so an added instance of a repeated node (e.g. a second `Match Pattern`) is never confused with a rewire of an unrelated one.
+This prints a change summary to stdout: one line per added (`+`), removed (`-`), or modified (`~`) node, structure, constant, wire, or control/indicator, in the VI's own dataflow order — not grouped by change kind. Changes to the front panel, the connector pane and VI properties print under their own headings. `diff` matches nodes and structures by their stable LabVIEW UID, not by name, so an added instance of a repeated node (e.g. a second `Match Pattern`) is never confused with a rewire of an unrelated one.
 
-Add `-v`/`--verbose` for full depth — the same change set, plus a `Signature` section for the VI's own connector-pane interface, old→new detail on modified constant values, and a trailing unchanged-node tally:
+Add `-v`/`--verbose` for full depth — the same change set, plus a `Connector pane:` group for the VI's own connector-pane terminals, the retype and default on control and indicator rows, constant values, and a trailing unchanged-node tally:
 
 ```bash
 lvkit diff "path/to/Some VI (old).vi" "path/to/Some VI (new).vi" --verbose
@@ -45,17 +45,26 @@ This renders a self-contained HTML file (default `outputs/vi-diff/<old-stem>__<n
 
 ## Reading the text change tree
 
-The text output is a netlist — a node's own line reads `name(port=net, ...) -> outNets`, with each wired input shown by its source net's name rather than by position; a structure's own line reads `case (selector):` / `while (...):` / `sequence:`, with its affected frames as quoted sub-headers and their changes indented beneath. An unchanged structure that merely *contains* a change still prints its own scope line, so a nested change always shows its enclosing case/loop context.
+The text output is a change list. A node's own line reads `name(port=net, ...) -> outNets`, with each wired input shown by its source net's name rather than by position. A structure's own line reads `case (selector):` / `while (...):` / `sequence:`, with its affected frames as quoted sub-headers and their changes indented beneath. An unchanged structure that merely *contains* a change still prints its own line, so a nested change always shows its enclosing case/loop context. A control or indicator reads `▭ control <name>` / `▭ indicator <name>`, followed by the facts that changed.
+
+From `lvkit diff "Convert File Extension (String)__ogtk.vi" "Convert File Extension (Path)__ogtk.vi" --userlib "<user.lib folder>"`, with lines left out marked `…`:
 
 ```text
-+ Strip Path(path=file name) -> stripped path, name
-- Match Pattern#1(string=file name, regular expression='\\.[~\\.]*$') -> before substring, match substring, after substring, offset past match
-- case (new ending (none)):
-    "Default":
--     Match Pattern#2(string=new ending (none), regular expression='^\\.') -> before substring, match substring, after substring, offset past match
+  Block Diagram:
++   Strip Path(path=file name) -> stripped path, name
+…
+-   Match Pattern#1(string=file name, regular expression="\\.[~\\.]*$") -> before substring, match substring, after substring, offset past match
+-   case (new ending (none)):
+      "Default":
+-       Match Pattern#2(string=case-structure#60.selector, regular expression="^\\.") -> before substring, match substring, after substring, offset past match
+…
+~   ▭ control file name: moved (21, 63) -> (14, 63); resized (100, 38) -> (130, 38); part 3 background colour default -> #B3B3B3; …
+-   ○ String constant
+  Front Panel:
+~   ▭ control new ending (none): moved (22, 118) -> (14, 118)
 ```
 
-Read the `+`/`-`/`~` gutter the same way at every level: `+`/`-` on a node or structure line means added/removed; `~` (verbose mode) or a value shown inline means modified in place. The full grammar — including how wire-only changes and case-frame changes are shown — is documented once in [Netlist](../reference/netlist.md), since `describe --verbose`'s `## Netlist` section uses the same syntax.
+Read the `+`/`-`/`~` tag in column 0 the same way at every level: `+`/`-` means added/removed, `~` means modified in place (a control that moved, a constant whose value changed). A space in column 0 is a structure or heading that holds changes but is not itself changed. Every line form is documented in [reference/diff](../reference/diff.md#example).
 
 ## Use in CI
 
@@ -74,6 +83,6 @@ lvkit diff "path/to/Some VI (old).vi" "path/to/Some VI (new).vi" --no-auto-vilib
 ## See also
 
 - [reference/diff](../reference/diff.md) — the full flag reference: `--format`, `--verbose`/`--long`, `-o`, `--open`, `--load-mode`, exit codes.
-- [reference/netlist](../reference/netlist.md) — the node-first, named-port grammar the text output and diff viewer's Tree change list both use.
+- [reference/lvnet](../reference/lvnet.md) — the text form `lvkit describe --format lvnet` prints for a single VI or `.ctl`.
 - [View a block diagram](view-a-block-diagram.md) — render a single VI's diagram faithfully, without a comparison.
 - [reference/subvi-resolution](../reference/subvi-resolution.md) — `--vilib`, `--userlib`, `--instrlib`, `--no-auto-vilib`, shared by `diff` and every command that resolves SubVIs.

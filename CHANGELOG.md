@@ -3,6 +3,8 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **lvnet reading guide** — `docs/reference/lvnet.md` explains how to read `describe --format lvnet` text, with real examples; the MCP server serves it as the resource `lvkit://lvnet-guide`, and `read_vi` / `read_ctl` point to it.
+- **Fix: a Flat Sequence tunnel says which frame it sits on in lvnet** — `tunnel in0 : Boolean with (frame=0)`, as the lvnet grammar records; lvnet text and JSON lost it.
 - **Front-panel arrays scroll** — the index's arrows and the scrollbar's arrows step through an array's saved default values and the grayed rows past its end, on the front panel as on the block diagram; the scrollbar's thumb follows the index on both.
 - **Fix: a front-panel array's frame is drawn from its own frame picture** — an array whose elements were not Modern numerics got a flat box in its stored color, invisible on a panel of the same color (JKI VI Tester's `passIfError.vi`); a Modern frame is now the Modern drawing whatever the elements, and a frame of a look not measured yet gets the inset edge a cluster of that look gets.
 - **Fix: a subVI inside an `.llb` at the path its caller records has no `found=`** — verbose lvnet and JSON wrote a `found` path into lvkit's extraction cache for every `.llb` member; a member is now named by its archive, so one found where the record points has none, and one found elsewhere shows its archive path.

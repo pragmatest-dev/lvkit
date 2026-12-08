@@ -54,3 +54,20 @@ def load_primitives(path: Path | None = None) -> dict:
         primitives.update(d.get("primitives", {}))
         node_types.update(d.get("node_types", {}))
     return {"metadata": metadata, "primitives": primitives, "node_types": node_types}
+
+
+# The lvnet reading guide is one page, written for the public docs
+# (``docs/reference/lvnet.md``). A wheel carries it as ``data/lvnet.md``
+# (pyproject ``force-include``); a source checkout reads the docs page itself.
+_LVNET_GUIDE_PATHS = (
+    _DATA_DIR / "lvnet.md",
+    Path(__file__).parents[2] / "docs" / "reference" / "lvnet.md",
+)
+
+
+def lvnet_guide() -> str:
+    """Return the lvnet reading guide (Markdown)."""
+    for path in _LVNET_GUIDE_PATHS:
+        if path.is_file():
+            return path.read_text(encoding="utf-8")
+    raise FileNotFoundError("the lvnet reading guide is not installed with lvkit")

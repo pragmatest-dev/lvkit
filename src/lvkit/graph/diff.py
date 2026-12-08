@@ -2610,12 +2610,11 @@ def _reorder_by_tree(
 # change the viewer doesn't (or vice versa), and the SAME containment
 # locality (``container_uid``/location) drives both the text tree here
 # and the viewer's Tree toggle (``render/templates/diff_viewer.html``), so
-# they can never drift apart. There are no ``Operations:``/``Wiring:``/
-# ``Structures:`` sections any more -- every change reads INLINE (a change
+# they can never drift apart. Every change reads INLINE (a change
 # GUTTER +/-/~ in column 0, then netlist SYNTAX -- an ``instance_line`` for a
 # node, a ``scope_header`` for a structure) at whatever depth its own
 # containment puts it, recursing into structures/frames exactly like the
-# diagram itself nests them (see ``.tmp/netlist-spec.md`` Phase 2). Only the
+# diagram itself nests them. Only the
 # DEPTH differs between tiers:
 #
 #   * concise (default): the tree, changes only.
@@ -2674,7 +2673,7 @@ class NetlistDiffRow:
     text (``rows_to_text``) and non-text consumers (the HTML viewer's Tree
     view -- ``netlist_diff_rows``/``rows_to_json``) project the SAME rows
     instead of the text renderer and the viewer maintaining two parallel
-    tree-builders (see ``.tmp/netlist-spec.md`` Phase 3)."""
+    tree-builders."""
 
     change: str | None  # "added" | "removed" | "modified" | None (context)
     depth: int  # nesting depth -- 2 spaces (text) / one indent (UI)
@@ -2875,8 +2874,8 @@ def _netlist_diff(
     *,
     detailed: bool,
 ) -> list[NetlistDiffRow]:
-    """The recursive containment tree, rendered in NETLIST form (see
-    ``.tmp/netlist-spec.md`` Phase 2) as STRUCTURED rows (Phase 3), grouped
+    """The recursive containment tree, rendered in NETLIST form as
+    STRUCTURED rows, grouped
     by ``by_path``/``child_uids``/``values_of`` over ``_segments``
     -- containment locality is proven and unchanged; the emitted TYPE is a
     ``NetlistDiffRow`` (not a pre-formatted ``str``), and every struct_uid
@@ -3272,14 +3271,12 @@ def format_diff(
 
     Property/Health/Signature changes are ordinary ``ElementChange`` leaves
     inside the ChangeMap now (``kind="property"``/``"health"``/``"signature"``,
-    see ``diff_uid``) -- there are no separate Signature:/Properties:/Health:
-    sections any more. They render at the ROOT of the tree (container-less,
+    see ``diff_uid``). They render at the ROOT of the tree (container-less,
     no location), LEADING every node/structure change (see
     ``_netlist_diff``'s ``_sort_key``). Properties/Health show in BOTH tiers
-    (a VI going protected or broken is high-signal enough to always show,
-    mirroring the netlist header's own "always summarized" positioning,
-    ``docs/reference/netlist.md``); Signature stays verbose-only, so its rows
-    are filtered out of the concise tier here.
+    (a VI going protected or broken is high-signal enough to always show);
+    Signature stays verbose-only, so its rows are filtered out of the concise
+    tier here.
     """
     va, vb = vi_name_a, vi_name_b
     cmap = diff_uid(graph_a, graph_b, va, vb)
@@ -3344,13 +3341,12 @@ def netlist_diff_rows(
     detailed: bool = False,
 ) -> list[NetlistDiffRow]:
     """The SAME structured rows ``format_diff`` renders to text, exposed for
-    NON-text consumers -- today the HTML viewer's Tree view (see
-    ``.tmp/netlist-spec.md`` Phase 3), so the viewer renders the identical
-    netlist-diff tree as ``lvkit diff`` prints, not a client-side
+    NON-text consumers -- the HTML viewer's Tree view, so the viewer renders
+    the identical netlist-diff tree as ``lvkit diff`` prints, not a client-side
     reconstruction of it. Resolves VI names, builds the ``diff_uid`` change
     map exactly like ``format_diff`` does, then returns ``_netlist_diff``'s
     rows unrendered -- Property/Health/Signature rows included alongside
-    every other kind (no separate metadata-rows pass any more)."""
+    every other kind."""
     va, vb = vi_name_a, vi_name_b
     cmap = diff_uid(graph_a, graph_b, va, vb)
     return _netlist_diff(graph_a, graph_b, va, vb, cmap, detailed=detailed)

@@ -490,11 +490,11 @@ def main() -> int:
         action="store_true",
         help=(
             "Show full detail within each section (every VI Property, "
-            "Health, connector-pattern/pane-slot annotations, typed "
-            "terminals); with --format lvnet, also inline each direct "
-            "SubVI's connector-pane interface and a `types:` "
-            "section, making the render type-rehydratable. For a .ctl, "
-            "adds file paths (text) or the `types:` section (lvnet)."
+            "Health, connector-pane pattern and terminal positions, typed "
+            "terminals); with --format lvnet, also each direct subVI's "
+            "connector-pane terminals, every stored setting, and every "
+            "named type the VI reaches. For a .ctl, adds file paths (text) "
+            "or the `types:` section (lvnet)."
         ),
     )
     desc_parser.add_argument(
@@ -503,14 +503,14 @@ def main() -> int:
         default="text",
         help=(
             "'text' (default) prints the human-readable description; "
-            "'lvnet' prints the VI as the lvnet text surface (terse by "
-            "default; -v/--verbose inlines each direct SubVI's connector-"
-            "pane interface plus a `types:` section, making the "
-            "render type-rehydratable — also the git-textconv form, see "
-            "`lvkit setup --git-textconv`); 'json' emits the canonical netlist "
-            "IR — the same structured payload the MCP read_vi tool returns — "
-            "for a program to parse. For a .ctl: 'lvnet' prints its `typedef` "
-            "document and 'json' its structure (the MCP read_ctl payload)."
+            "'lvnet' prints the VI as lvnet text (terse by default; see "
+            "-v; also the git-textconv form, see `lvkit setup "
+            "--git-textconv`); 'json' emits the netlist as JSON, the same "
+            "payload the MCP read_vi tool returns, for a program to parse. "
+            "For a .ctl: 'lvnet' prints its `control-file` document and "
+            "'json' its structure (the MCP read_ctl payload). "
+            "How to read lvnet: "
+            "https://pragmatest.com/lvkit/docs/reference/lvnet"
         ),
     )
     _add_project_root_arg(desc_parser)
@@ -755,7 +755,7 @@ def main() -> int:
         help=(
             "Which `describe` format `--git-textconv` renders in a `git diff`: "
             "'lvnet' (default, the lvnet text surface — most diff-friendly), "
-            "'text' (the human summary), or 'json' (the structured IR). The VS "
+            "'text' (the human summary), or 'json' (the netlist as JSON). The VS "
             "Code extension sets this from the `lvkit.viTextFormat` setting."
         ),
     )
@@ -1386,7 +1386,7 @@ def cmd_describe(args: argparse.Namespace) -> int:
 
         fmt = getattr(args, "format", "text")
         if fmt == "json":
-            # Same structured netlist IR the MCP read_vi tool returns — parity
+            # Same structured netlist the MCP read_vi tool returns — parity
             # so a non-MCP (CLI/CI/skill) consumer gets the structured read too.
             # -v/--verbose additionally surfaces the `uses:` dependency
             # manifest (+ each subVI's interface) and every terminal's

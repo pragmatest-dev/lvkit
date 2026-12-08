@@ -17,7 +17,7 @@ lvkit describe "<vi-path>"
 Prefer the MCP tools when the lvkit MCP server is connected — they take a VI
 path directly, loaded on demand, no session `load`/`clear` step:
 `describe(vi_path)` returns the prose form; `read_vi(vi_path)` returns the
-structured netlist IR (`{vi, inputs, outputs, components, body, properties,
+structured netlist (`{vi, inputs, outputs, components, body, properties,
 health}`) in one call — operations, wiring, structures, and constants
 together, not five separate reads.
 

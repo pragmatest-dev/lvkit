@@ -28,8 +28,8 @@ Python, or a diff.
 lvkit is **understanding-only over MCP** — 6 tools, all read: `index`,
 `query`, `query_schema`, `describe`, `read_vi`, `unresolved`. Each has an
 identical CLI twin (`lvkit index`/`query`/`describe`/`unresolved`; `lvkit
-describe --format json` is the CLI form of `read_vi`'s structured netlist
-IR). Prefer the MCP tool when the lvkit MCP server (`lvkit mcp`) is
+describe --format json` is the CLI form of `read_vi`'s structured
+netlist). Prefer the MCP tool when the lvkit MCP server (`lvkit mcp`) is
 connected — structured output, a session-persistent project index, and
 path-defaulting to the client's workspace root — else the CLI.
 

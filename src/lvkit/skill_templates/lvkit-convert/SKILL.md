@@ -14,7 +14,7 @@ the lvkit MCP server is connected; otherwise its CLI twin:
 lvkit describe "<vi-path>" --format json
 ```
 
-Both return the identical structured netlist IR (see "Getting the facts"
+Both return the identical structured netlist (see "Getting the facts"
 below). Write `<vi-path>.py` by hand from those facts, applying the
 guardrails below.
 
@@ -42,7 +42,7 @@ example below because it's the only language `lvkit generate` emits today.
 ## Getting the facts
 
 **MCP `read_vi(vi_path)`, else CLI `lvkit describe <vi-path> --format
-json`** — both return the identical netlist IR in one call:
+json`** — both return the identical netlist in one call:
 `{vi, inputs, outputs, components, body, properties, health}`.
 Boundary `inputs`/`outputs` carry the FAITHFUL LabVIEW type (`"error
 cluster"`, `"TestCase.lvclass"`, `"MethodEnum{setUp, tearDown}"`), never a
@@ -77,7 +77,7 @@ case2.out1` means "fed by case #2's 2nd output" — there is no node called
   like a shift register, delayed N iterations.
 
 `lvkit render <vi-path> -o <vi>.svg` (CLI-only, no MCP twin) gives the
-faithful block-diagram picture when the netlist IR alone is ambiguous.
+faithful block-diagram picture when the netlist alone is ambiguous.
 
 For facts about how OTHER VIs call this one, or what a typedef's fields are
 project-wide, use `/lvkit-query` (`query` over the `node` view's

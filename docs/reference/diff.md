@@ -49,61 +49,97 @@ migrate to it over time, with `--json` kept as an alias.
 
 ## Example
 
-`text` output is a single recursive containment tree, rendered as a
-**netlist** — the same node-first, named-port syntax `describe --verbose`'s
-`## Netlist` section uses (see [Netlist](netlist.md)). Every change reads
-inline as a change tag (`+`/`-`/`~`) in column 0, followed by netlist syntax
-at whatever depth its own containment puts it: a structure's own line reads
-`case (selector):` (or `while (...):`/`for (...):`/`sequence:`), and a
-node's own line reads `name(port=net, ...) -> outNets` — the node leads,
-each wired input bound to its source net by port name, never by position. A
-structure is a recursion point: its own scope line, then a quoted
-sub-header per affected frame (`"Default":`), with that frame's changes
-indented beneath it on their own lines, recursing into nested structures. An
-unchanged structure that merely CONTAINS a change still prints its own scope
-line (with a space gutter, not a change tag), so nested changes always show
-their enclosing `case (...):` context. There are no
-`Operations:`/`Wiring:`/`Structures:` sections. Siblings inside a container
-print in the VI's own dataflow order (the order the current/head version
-places them), not grouped by change kind — a genuinely new node can print
-before a genuinely removed one, or the reverse, depending on where each one
-falls.
-
 ```bash
 lvkit diff "Convert File Extension (String)__ogtk.vi" "Convert File Extension (Path)__ogtk.vi" \
   --userlib "samples/OpenG/extracted/File Group 0/user.lib"
 ```
 
 ```text
-+ Strip Path(path=file name) -> stripped path, name
-+ Convert File Extension (String)__ogtk.vi(new ending (none)=new ending (none), file name=name) -> prev ending, new filename
-+ Build Path(name or relative path=new filename, base path=stripped path) -> appended path
-- Match Pattern#1(string=file name, regular expression='\\.[~\\.]*$') -> before substring, match substring, after substring, offset past match
-- case (new ending (none)):
-    "Default":
--     Match Pattern#2(string=new ending (none), regular expression='^\\.') -> before substring, match substring, after substring, offset past match
--     Less Than 0?(x=Match Pattern#2.offset past match) -> result
--     Select(f_value='%s', selector=Less Than 0?.result, t_value='.%s') -> result
--     Format String(0=Select.result, 1=Match Pattern#1.before substring, 5=new ending (none)) -> Format String.2, Format String.4
-- = (unnamed str) = "'\\\\.[~\\\\.]*$'"
+  Block Diagram:
++   Strip Path(path=file name) -> stripped path, name
++   Convert File Extension (String)__ogtk.vi(new ending (none)=new ending (none), file name=name) -> prev ending, new filename
++   Build Path(name or relative path=new filename, base path=stripped path) -> appended path
+-   Match Pattern#1(string=file name, regular expression="\\.[~\\.]*$") -> before substring, match substring, after substring, offset past match
+-   case (new ending (none)):
+      "Default":
+-       Match Pattern#2(string=case-structure#60.selector, regular expression="^\\.") -> before substring, match substring, after substring, offset past match
+-       Less Than 0?(x=Match Pattern#2.offset past match) -> x < 0?
+-       Select(f="%s", s=x < 0?, t=".%s") -> s? t:f
+-       Format String(0=s? t:f, 1=Match Pattern#1.before substring, 5=case-structure#60.selector) -> Format String.2, Format String.4
+-       ○ String constant
+-       ○ String constant
+-       ○ String constant
+~   ▭ indicator new filename: part 3 foreground colour #FFFFFF -> default; part 3 state 1 foreground colour default -> #000000; part 3 state 1 background colour default -> #B3B3B3; part 3 state 2 foreground colour #FFFFFF -> #000000; part 5 > body foreground colour default -> #B3B3B3; part 5 > body background colour default -> #B3B3B3
+~   ▭ control file name: moved (21, 63) -> (14, 63); resized (100, 38) -> (130, 38); part 3 background colour default -> #B3B3B3; part 3 state 1 foreground colour default -> #000000; part 3 state 2 foreground colour #FFFFFF -> #000000; part 5 > body foreground colour default -> #B3B3B3; part 5 > body background colour default -> #B3B3B3
+-   ○ String constant
+  Front Panel:
+~   ▭ control new ending (none): moved (22, 118) -> (14, 118)
+~   ▭ free label "…": moved (24, 189) -> (16, 202)
 ```
 
-The renamed VI now calls the old one as a SubVI (`+ Convert File Extension
-(String)__ogtk.vi(new ending (none)=new ending (none), file name=name) ->
-prev ending, new filename`) instead of inlining its old `case (new ending
-(none)):` logic (`- case (new ending (none)):`) — everything the removed
-case used to contain (`Match Pattern#2`, `Less Than 0?`, `Select`, `Format
-String`) nests under its `"Default":` frame, indented beneath the
-structure's own line. The OTHER `Match Pattern` instance (`Match Pattern#1`)
-— the one that lived outside the case and is unrelated to it — sits at the
-top level instead, right alongside the genuinely new/removed nodes. Note the
-ordering: the three ADDED nodes print first — that's where the renamed VI's
-own dataflow places them — then the removed case and the removed `Match
-Pattern#1`, last because they exist only in the OLD version and have no
-position in the new one's order.
+(The free label's text, a long licence notice, is shortened to `…`.)
 
-Pass `-v`/`--verbose` (or its back-compat alias `--long`) for the SAME tree,
-plus more depth:
+`text` output is a tree of change lines. It is a change list with its own line
+forms, not [lvnet](lvnet.md) (the text `describe --format lvnet` prints). Each row
+starts with a change tag (`+` added, `-` removed, `~` modified) in column 0; a row
+that carries no change of its own, such as a structure that only contains
+changes, has a space there. Indentation shows containment.
+
+| Row | Form |
+|-----|------|
+| Node | `name(port=net, ...) -> outNets`: each wired input bound to its source net by port name, then the nets it produces. `Match Pattern#2` is the second `Match Pattern` in the diagram; a net inside a structure may be named by the structure's terminal (`case-structure#60.selector`). |
+| Structure | `case (selector):`, `while (...):`, `for (...):` or `sequence:`, then a quoted sub-header per affected frame (`"Default":`) with that frame's rows indented beneath it. A structure that is unchanged but contains a change prints its own line with a space in column 0. |
+| Constant | `○ String constant`. Terse text shows no value; `--verbose` appends ` = <value>` for an added or removed constant and `: old -> new` for a modified one. A string constant inside a node line is written in double quotes (`regular expression="^\\."`). |
+| Control or indicator | `▭ control <name>` or `▭ indicator <name>`, then `: ` and the facts that changed: `moved (x, y) -> (x, y)`, `resized (w, h) -> (w, h)`, a part's colour (`part 3 state 1 foreground colour default -> #000000`). |
+| Tunnel | `▪ <kind>`, a loop or case tunnel, shift register or count terminal, named in LabVIEW's words. |
+| Property | `▤ <property>: old -> new`, under `Properties:`. |
+
+The renamed VI calls the old one as a subVI (`+ Convert File Extension
+(String)__ogtk.vi(new ending (none)=new ending (none), file name=name) ->
+prev ending, new filename`) instead of containing its logic. The removed `case
+(new ending (none)):` holds everything it used to contain (`Match Pattern#2`,
+`Less Than 0?`, `Select`, `Format String` and three string constants) under its
+`"Default":` frame. `Match Pattern#1`, which sat outside the case, is listed at the
+top level beside the added nodes. Siblings print in the VI's own dataflow order,
+the order of the second VI: the three added nodes come first, then the removed
+`Match Pattern#1` and the removed case, which exist only in the first VI and have
+no position in the second's order. Not grouped by change kind: a new node can
+print before a removed one, or after.
+
+A control or indicator is a terminal on the diagram, so its `▭` rows sit under
+`Block Diagram:`; the `Front Panel:` group lists the other panel changes (see
+[Front panel](#front-panel)). When the diff has a `Front Panel:`, `Connector pane:`
+or `Properties:` group, the diagram changes sit under a `Block Diagram:` heading. A
+diff with only diagram changes prints its rows flush at column 0, with no heading.
+Two `Measurement UI.vi` files that differ only in their controls and indicators:
+
+```bash
+lvkit diff "VISA Measurement/VISA Measurement/Measurement UI.vi" \
+  "NI-DMM Measurement/NIDmmMeasurement/Measurement UI.vi" --no-auto-vilib
+```
+
+```text
++ ▭ control Resolution in Digits
++ ▭ control pin_name
+- ▭ control read byte count
+- ▭ control end read on term char
++ ▭ control Range
++ ▭ indicator Signal Out of Range
++ ▭ indicator Measurement
++ ▭ indicator Absolute Resolution
++ ▭ control Measurement Type
+- ▭ control end write on term char
+- ▭ control pin name
+- ▭ control command
+- ▭ control baud rate
+- ▭ control data bits
+- ▭ control parity
+- ▭ control stop bits
+- ▭ control flow control
+- ▭ indicator response
+```
+
+Pass `-v`/`--verbose` (or its alias `--long`) for the same tree, plus more depth:
 
 ```bash
 lvkit diff "Convert File Extension (String)__ogtk.vi" "Convert File Extension (Path)__ogtk.vi" \
@@ -112,76 +148,52 @@ lvkit diff "Convert File Extension (String)__ogtk.vi" "Convert File Extension (P
 
 ```text
   Connector pane:
-~   ▭ input file name: String -> Path
-~   ▭ output new filename: String -> Path
+~   ▭ input file name: String -> Path; default '' -> default Path("/")
+~   ▭ output new filename: String -> Path; default '' -> default Path("/")
   Block Diagram:
 +   Strip Path(path=file name) -> stripped path, name
 +   Convert File Extension (String)__ogtk.vi(new ending (none)=new ending (none), file name=name) -> prev ending, new filename
 +   Build Path(name or relative path=new filename, base path=stripped path) -> appended path
--   Match Pattern#1(string=file name, regular expression='\\.[~\\.]*$') -> before substring, match substring, after substring, offset past match
+-   Match Pattern#1(string=file name, regular expression="\\.[~\\.]*$") -> before substring, match substring, after substring, offset past match
 -   case (new ending (none)):
       "Default":
--       Match Pattern#2(string=new ending (none), regular expression='^\\.') -> before substring, match substring, after substring, offset past match
--       Less Than 0?(x=Match Pattern#2.offset past match) -> result
--       Select(f_value='%s', selector=Less Than 0?.result, t_value='.%s') -> result
--       Format String(0=Select.result, 1=Match Pattern#1.before substring, 5=new ending (none)) -> Format String.2, Format String.4
+-       Match Pattern#2(string=case-structure#60.selector, regular expression="^\\.") -> before substring, match substring, after substring, offset past match
+-       Less Than 0?(x=Match Pattern#2.offset past match) -> x < 0?
+-       Select(f="%s", s=x < 0?, t=".%s") -> s? t:f
+-       Format String(0=s? t:f, 1=Match Pattern#1.before substring, 5=case-structure#60.selector) -> Format String.2, Format String.4
 -       ○ String constant = '^\\.'
 -       ○ String constant = '.%s'
 -       ○ String constant = '%s'
-~   ▭ indicator new filename: String -> Path
-~   ▭ control file name: String -> Path
+~   ▭ indicator new filename: String -> Path; part 3 foreground colour #FFFFFF -> default; part 3 state 1 foreground colour default -> #000000; part 3 state 1 background colour default -> #B3B3B3; part 3 state 2 foreground colour #FFFFFF -> #000000; part 5 > body foreground colour default -> #B3B3B3; part 5 > body background colour default -> #B3B3B3
+~   ▭ control file name: String -> Path; moved (21, 63) -> (14, 63); resized (100, 38) -> (130, 38); part 3 background colour default -> #B3B3B3; part 3 state 1 foreground colour default -> #000000; part 3 state 2 foreground colour #FFFFFF -> #000000; part 5 > body foreground colour default -> #B3B3B3; part 5 > body background colour default -> #B3B3B3
 -   ○ String constant = '\\.[~\\.]*$'
+  Front Panel:
+~   ▭ control new ending (none): moved (22, 118) -> (14, 118)
+~   ▭ free label "…": moved (24, 189) -> (16, 202)
 ```
 
-When a VI has VI-level changes, the tree reads as three parallel headings,
-each present only if it has changes: **`Connector pane:`** (terminal
-add/remove/retype), **`Properties:`** (VI Properties settings, ordered to match
-the properties popover), then **`Block Diagram:`** (all the node/wire/constant/
-structure changes). Their leaves indent one level under the header. A pure
-block-diagram diff (no VI-level changes) skips the headings and renders its rows
-flush, as before.
+`--verbose` reports the same changes in the same nesting. It adds:
 
-`--verbose` doesn't change WHICH changes are reported, or how they're
-nested — it's the exact same containment tree either way. It only adds:
-`kind="connector_pane"` rows for the VI's own connector-pane interface (a
-distinct concern the change map doesn't cover otherwise) — here, the two
-retyped connector-pane terminals under the `Connector pane:` heading LEADING
-the tree, since the connector pane is the only kind gated to verbose-only
-(Properties rows, when present, show in both tiers — see
-[Options](#options); VI health is never a diff row at all, in either tier —
-see [JSON output](#json-output)); old→new detail on a modified constant's
-value instead of just its name; and, when at least one other change is
-present, a trailing `(N unchanged nodes)` tally AFTER the tree. This pair
-happens to share no unchanged nodes at all, so no tally appears in either
-tier.
+- the `Connector pane:` group (a connector-pane terminal added, removed or retyped), here the two retyped terminals `String -> Path` with their defaults. The connector pane is the one group that only `--verbose` shows; `Properties:` shows in both tiers.
+- the retype and default (`String -> Path; default '' -> default Path("/")`) on a control or indicator row. Terse shows only the panel facts (`moved`, `resized`, colours).
+- the value of an added or removed constant (`○ String constant = '^\\.'`), or `old -> new` for a modified one.
+- a trailing `(N unchanged nodes)` line after the tree when there is at least one other change. This pair prints no tally.
 
-The `+`/`-`/`~` gutter (column 0) is orthogonal to WHAT changed — the same
-tag prefixes a structure's `case (...):` line, a node's `name(port=net, ...)
--> outNets` line, and a constant's `= name = value` line alike. A
-`frame`/`value`-kind change (a whole case/sequence frame added, removed, or
-reselected) has no line of its own: its tag folds straight onto the quoted
-frame header it decorates (e.g. `+ "4":` for a brand-new case value with
-content added inside it) instead of appearing as a separate line — that line
-already says everything a repeated one would. A wire whose sink is otherwise
-unchanged but sits alongside an added/removed node at the same containment
-depth is suppressed outright — that node's own `name(port=net, ...) ->
-outNets` line already shows the net inline, so a standalone wire line would
-just repeat it. A wire change with no such sibling — an unchanged node
-losing or gaining a connection, with no node add/remove alongside it — still
-renders its own `sink = source` line, and a REMOVED wire always renders even
-when nothing else at that containment depth changed; see [Netlist: Diff
-annotations](netlist.md#diff-annotations) for a worked example. (A constant
-edited IN PLACE — same UID, new value or type — reads as its own instance line like
-any other modified node, since it's tracked in the UID-keyed change map by
-its stable UID; only an ADDED or REMOVED constant, which has no UID of its
-own to key on, goes through the separate name/value-matched list and keeps
-the dedicated `=` marker, e.g. `+ = name = value`.)
+VI health is never a diff row in either tier (see [JSON output](#json-output)).
 
-If the two VIs are identical, `--format text` (both the default and
-`--verbose`) prints a single line, `No changes detected.`, instead of an empty
-diff/report. `--format json` and `--format html` still produce output when the
-VIs are identical — an empty `changes` list, or a viewer with nothing in the
-change list to select.
+A `frame` or `value` change (a whole case or sequence frame added, removed or
+reselected) has no line of its own: its tag is on the quoted frame header, such as
+`+ "4":` for a new case value with content inside it. A wire change prints as its own line (the sink and the source it is wired to)
+only when no node with the same change tag is at the same depth; an added wire
+beside an added node is already in that node's `name(port=net, ...) -> outNets`
+line. A removed wire beside an added node still prints, so a deletion always
+shows. A constant edited in place (same uid, new value or type) is an ordinary `~`
+row.
+
+If the two VIs are identical, `--format text` (default and `--verbose`) prints a
+single line, `No changes detected.` `--format json` and `--format html` still
+produce output: an empty `changes` list, or a viewer with nothing in the change
+list to select.
 
 ## Front panel
 
@@ -276,10 +288,9 @@ and opens it in the browser. The file is a single self-contained HTML page —
 no server, no external JS/CSS — so it works equally well opened locally, sent
 in a review, or hosted as a static CI artifact.
 
-- Four view modes, switchable from the toolbar: **overlay** (the default —
-  overlays both VIs with an opacity slider), **before**, **after**, and
-  **split** (two panes — before above, after below — that pan and zoom
-  together).
+- Two view modes, switchable from the toolbar: **Split** (the default — before
+  above, after below, panning and zooming together) and **Overlay** (both
+  versions stacked, with an opacity slider).
 - A numbered change list in the sidebar covers every added/removed/modified
   node or wire; each entry's number is drawn as a badge on the diagram next to
   the element it correlates with.
@@ -291,8 +302,8 @@ in a review, or hosted as a static CI artifact.
   that isn't the one currently showing, the viewer switches that frame into
   view first, in both panes, so a change never hides behind an unselected
   case.
-- Independent zoom (toolbar buttons, `+`/`-` keys, or Ctrl/Cmd+scroll) is
-  shared across all four view modes.
+- Zoom (toolbar buttons, `+`/`-` keys, or Ctrl/Cmd+scroll) is shared across
+  both view modes.
 - A link into the viewer can open a specific change: the viewer reads the
   change, view mode, change-list mode and frames from the URL fragment
   (`#c=N&view=overlay&list=tree&frame=UID:POSITION`, a frame of the after
@@ -343,7 +354,7 @@ is reported and `diff` exits `3`. See [problems](problems.md).
 
 ## See also
 
-- [Netlist](netlist.md) — the node-first, named-port grammar this page's `text` output renders, documented in full (including the diff-specific gutter/suppression rules).
+- [lvnet](lvnet.md) — the text form `describe --format lvnet` prints for a single VI or `.ctl`.
 - [describe](describe.md) — a snapshot of a single VI's signature and operations.
 - [render](render.md) — a faithful diagram of a single VI, for visual comparison.
 - [structure](structure.md) — the same terminal/operation/wiring breakdown for `.lvlib`/`.lvclass` members.
