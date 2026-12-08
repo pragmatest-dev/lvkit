@@ -215,6 +215,15 @@ clean-room. Three sources, by what they cover:
    TD is the connector-pane slot->TD-index map. LV9+ VIs carry an empty 2-byte
    CONP stub (types moved to VCTP), so the decoder is a no-op there. Wired into
    `extract_fp_terminals` as a slot-correlated overlay (commits 632e509, e7ac326).
+   **The `0xf0` TD also carries each slot's wiring flags.** Body: variable-size
+   slot count, one `u16` TD index per slot, `u16` function flags, `u16` pattern,
+   then one `u16` flags word per slot (a pre-LV9 file, so `u16`; LabVIEW 10+
+   writes `u32`), then `u16` thrall count and the rest. The bits are the VCTP
+   slot Flags (bit 8 output, bit 11 recommended, bit 12 required, bit 15 Dynamic
+   Dispatch), decoded by `get_wiring_rule`. *Evidence:* JKI `Queue TestCase/setUp.vi`:
+   count 12, indices `3,4,4,5,4,4,4,4,6,4,4,5` (4 = Void), `0300 0078`, then flags
+   `0d08 0000 0000 0d0b 0000 0000 0000 0000 0a00 0000 0000 1200`, `0000`; non-zero
+   exactly on the used slots 0, 3, 8, 11 (outputs, error in, reference in required).
 2. **CONP is INTERFACE-ONLY.** A front-panel control not wired to the connector
    pane (~37/2192 in JKI) is NOT in CONP -> its type comes from DTHP (item 0); the
    **FP-heap DDO reconstruction**

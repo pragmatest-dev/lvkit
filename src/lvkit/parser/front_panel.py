@@ -339,7 +339,8 @@ def parse_connector_pane_types(
     """Get wiring rules for connected connector pane terminals.
 
     Reads each connected slot's Flags from the VI's OWN connector-pane
-    Function TypeDesc (see ``_resolve_own_connector_pane_function``).
+    Function TypeDesc (see ``_resolve_own_connector_pane_function``); a pre-LV9
+    VI has none, and its slot flags come from the ``CONP`` block.
 
     Wiring rule encoding in TypeDesc Flags (see ``get_wiring_rule``):
     - bit 12 set = Required
@@ -362,7 +363,7 @@ def parse_connector_pane_types(
 
     func_td = _resolve_own_connector_pane_function(parsed_xml(main_xml_path))
     if func_td is None:
-        return {}
+        return _conp_wiring_rules(main_xml_path, connected_indices)
     children = func_td.findall("TypeDesc")
 
     rules: dict[int, int] = {}
@@ -372,6 +373,22 @@ def parse_connector_pane_types(
         flags = int(children[idx].get("Flags", "0x0000"), 16)
         rules[idx] = get_wiring_rule(flags)
     return rules
+
+
+def _conp_wiring_rules(
+    main_xml_path: Path | str, connected_indices: set[int]
+) -> dict[int, int]:
+    """Wiring rules of a pre-LV9 VI, from the slot flags of its ``CONP`` block
+    (the ``*_CONP.bin`` sidecar); empty when the block is absent or has no flags."""
+    conp_bin = conp_sidecar_path(main_xml_path)
+    if not conp_bin.exists():
+        return {}
+    conp = decode_conp_terminals(conp_bin.read_bytes())
+    return {
+        t.slot: get_wiring_rule(t.flags)
+        for t in conp.terminals
+        if t.slot in connected_indices and t.flags is not None
+    }
 
 
 def _flat_type_table(root: ET.Element) -> list[ET.Element]:
