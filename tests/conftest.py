@@ -162,10 +162,15 @@ def _mcp_work_in_process(request):
 def _hermetic_cache(request, tmp_path_factory, monkeypatch):
     """Point the cache at a tmp dir so no test ever writes to the real
     ``~/.cache/lvkit`` (or a repo's ``.lvkit/cache``). A corpus test
-    (``needs_samples``) shares its worker's cache; every other test, and a
-    corpus test marked ``cold_cache``, starts with an empty one.
-    ``monkeypatch.setenv`` mutates ``os.environ`` in process, so subprocess-based
-    CLI tests inherit ``LVKIT_CACHE_DIR`` too."""
+    (``needs_samples``) uses the shared corpus cache (``_corpus_cache_dir``);
+    every other test, and a corpus test marked ``cold_cache``, starts with an
+    empty one. ``monkeypatch.setenv`` mutates ``os.environ`` in process, so
+    subprocess-based CLI tests inherit ``LVKIT_CACHE_DIR`` too.
+
+    A test without ``needs_samples`` that extracts a VI of the sample corpus in
+    the test process fails. Every extraction there passes ``_artifact_slot``; a
+    read in a subprocess, or of a corpus file without extracting it, is not
+    checked."""
     node = request.node
     shared = node.get_closest_marker("needs_samples") and not node.get_closest_marker(
         "cold_cache"
