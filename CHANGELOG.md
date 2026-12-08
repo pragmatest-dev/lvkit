@@ -3,6 +3,7 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **Fix: a front-panel array's frame is drawn from its own frame picture** — an array whose elements were not Modern numerics got a flat box in its stored color, invisible on a panel of the same color (JKI VI Tester's `passIfError.vi`); a Modern frame is now the Modern drawing whatever the elements, and a frame of a look not measured yet gets the inset edge a cluster of that look gets.
 - **Fix: a subVI inside an `.llb` at the path its caller records has no `found=`** — verbose lvnet and JSON wrote a `found` path into lvkit's extraction cache for every `.llb` member; a member is now named by its archive, so one found where the record points has none, and one found elsewhere shows its archive path.
 
 ## [0.9.0] - 2026-12-07
