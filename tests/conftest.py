@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import shutil
 import subprocess
 import sys
@@ -107,6 +108,26 @@ def _sanitize_git_env(monkeypatch):
         "GIT_PREFIX",
     ):
         monkeypatch.delenv(var, raising=False)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _one_process_per_pool():
+    """lvkit's extraction pool and parallel parse each use one process in a test
+    worker. pytest already runs its workers in parallel; at their own sizes
+    (up to 8 extraction processes, one parse process per core) a measured run of
+    the corpus tests peaked at 72 spawned processes using 5.2 GB beside the 4
+    workers. A test that starts lvkit in a subprocess gets lvkit's own sizes."""
+    from lvkit import extract_pool
+    from lvkit.graph import loading
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(extract_pool, "_MAX_WORKERS", 1)
+        patch.setattr(
+            loading,
+            "parallel_parse_directory",
+            functools.partial(loading.parallel_parse_directory, max_workers=1),
+        )
+        yield
 
 
 @pytest.fixture(scope="session")

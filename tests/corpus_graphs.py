@@ -6,6 +6,11 @@ read the same one. ``load_corpus_vi`` returns the same graph to each caller, so
 callers treat it as read-only: a test that changes a graph loads its own with
 ``load_vi_by_path``. Tests of one large VI share an ``xdist_group`` mark so they
 run on the worker that already holds its graph.
+
+A worker keeps the last ``_GRAPHS_KEPT`` graphs, not every graph it loaded. A
+measured run of the corpus tests made 313 calls for 283 different graphs: the
+last 8 graphs keep 27 of the 30 repeat calls, while keeping every graph held
+49-86 graphs per worker (1.4-2.1 GB each).
 """
 
 from __future__ import annotations
@@ -27,8 +32,10 @@ from .samples import SAMPLES_ROOT, missing_sample
 # their recorded ``<userlib>/_OpenG.lib/...`` paths.
 OPENG_USERLIB = SAMPLES_ROOT / "OpenG" / "extracted" / "File Group 0" / "user.lib"
 
+_GRAPHS_KEPT = 8
 
-@functools.cache
+
+@functools.lru_cache(maxsize=_GRAPHS_KEPT)
 def load_corpus_vi(vi_path: Path) -> tuple[InMemoryVIGraph, str]:
     """``(graph, vi key)`` for ``vi_path`` loaded without layout, with the
     corpus's user.lib (``OPENG_USERLIB``) as the ``<userlib>`` root. The key is
