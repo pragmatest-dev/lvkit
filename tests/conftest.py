@@ -26,7 +26,8 @@ from .time_zone import time_zone  # noqa: F401  (a fixture)
 # The sample VI corpus is local-only (gitignored, pulled via
 # scripts/pull_samples.sh) — never committed and absent on a fresh clone or a CI
 # runner that hasn't fetched it. Tests marked `needs_samples` read from it.
-_HAVE_SAMPLES = SAMPLES_ROOT.is_dir() and any(SAMPLES_ROOT.iterdir())
+TEST_CACHE_ROOT = SAMPLES_ROOT.parent.parent / "test-cache"
+_HAVE_SAMPLES =SAMPLES_ROOT.is_dir() and any(SAMPLES_ROOT.iterdir())
 
 
 def pytest_collection_modifyitems(config, items):
@@ -109,11 +110,16 @@ def _sanitize_git_env(monkeypatch):
 
 
 @pytest.fixture(scope="session")
-def _corpus_cache_dir(tmp_path_factory):
-    """One cache per test worker, shared by its corpus tests. Extraction is
-    keyed by each VI's content hash, so a VI one test extracted is reused by the
-    next instead of re-running pylabview."""
-    return tmp_path_factory.mktemp("lvkit-corpus-cache")
+def _corpus_cache_dir():
+    """One cache for every test worker and every run, shared by the corpus
+    tests, in ``<repo>/.lvkit/test-cache`` (gitignored with ``.lvkit/``).
+    Extraction is keyed by each VI's content and by lvkit's extraction-code
+    fingerprint (a level of the cache path), so a VI one test or one earlier run
+    extracted is reused instead of re-running pylabview, and an entry from other
+    code is never read. Concurrent writers are safe: each extraction is
+    published by an atomic rename."""
+    TEST_CACHE_ROOT.mkdir(parents=True, exist_ok=True)
+    return TEST_CACHE_ROOT
 
 
 @pytest.fixture(autouse=True)
