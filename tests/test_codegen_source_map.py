@@ -98,6 +98,7 @@ def test_source_map_matches_written_python_and_original_vi(
         )
 
 
+@pytest.mark.needs_samples
 def test_spans_list_an_enclosing_statement_before_what_it_holds(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -131,6 +132,7 @@ def test_spans_list_an_enclosing_statement_before_what_it_holds(
     ]
 
 
+@pytest.mark.needs_samples
 def test_a_polymorphic_module_keeps_the_origins_of_its_variants(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -164,6 +166,7 @@ def test_a_polymorphic_module_keeps_the_origins_of_its_variants(
         assert 1 <= span["line"] <= span["end_line"] <= len(lines)
 
 
+@pytest.mark.needs_samples
 def test_a_vim_module_of_saved_copies_is_mapped(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -196,6 +199,7 @@ def test_a_vim_module_of_saved_copies_is_mapped(
     assert receipt["spans"]
 
 
+@pytest.mark.needs_samples
 def test_modules_written_from_a_files_data_have_no_map(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
