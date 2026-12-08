@@ -13,10 +13,12 @@ reads the graph.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from ...parser.models import ParsedFrontPanel
+from ...parser.models import ParsedFPControl, ParsedFrontPanel
 from .. import (
+    _ARRAY_CONTROLLER_JS,
     _BASE_CSS,
     _FRAME_CONTROLLER_JS,
     ThemeMode,
@@ -65,9 +67,7 @@ def render_front_panel_svg(
     mask is a fully OPAQUE rect, hiding the real content it's meant to dim.
     The other rules (``.lv-clickable`` cursor, the frame/menu classes) are
     harmless no-ops here -- nothing in a front-panel SVG has those classes
-    except the array index spinner's own click targets, which stay inert
-    (no controller JS) exactly per the array glyphs' documented
-    static-fallback contract.
+    except the array index spinner's own click targets.
 
     ``window_frame`` draws the saved window's edge as a thin frame and keeps it
     in the canvas; a ``.ctl`` control's panel has no window worth showing.
@@ -77,8 +77,11 @@ def render_front_panel_svg(
     window frame's box, when drawn) and ``data-lv-extent`` (every object, hidden
     ones included) so a page can frame either. A tab control's pages are frames:
     with ``interactive`` the SVG carries the frame controller that switches them
-    by a click on a tab; without it (a diff viewer drives them itself) it carries
-    no script."""
+    by a click on a tab, and a panel with an array (a cluster's included) carries
+    the block diagram's array controller, so a click on an array's index spinner
+    scrolls its elements (its saved default values, then the grayed rows past its
+    end) and updates the index; without ``interactive`` (a diff viewer drives
+    them itself) it carries no script."""
     theme, extra_css = resolve_theme_mode(theme_mode, theme)
     boxes = build_boxes(front_panel, window_frame)
     bounds = content_bounds(boxes)
@@ -91,10 +94,13 @@ def render_front_panel_svg(
     draw_front_panel(boxes, backend, theme)
     style = _BASE_CSS + _HIDDEN_CSS + extra_css
     attrs = _box_attrs(boxes)
-    if interactive and any(box.path for box in boxes):
-        script, root_id = scripted_root(
-            [_FRAME_CONTROLLER_JS], backend, title or "front-panel"
-        )
+    scripts = []
+    if any(box.path for box in boxes):
+        scripts.append(_FRAME_CONTROLLER_JS)
+    if _has_array([box.obj for box in boxes]):
+        scripts.append(_ARRAY_CONTROLLER_JS)
+    if interactive and scripts:
+        script, root_id = scripted_root(scripts, backend, title or "front-panel")
         return backend.render(
             bounds,
             title=title,
@@ -104,6 +110,16 @@ def render_front_panel_svg(
             extra_attrs=attrs,
         )
     return backend.render(bounds, title=title, style=style, extra_attrs=attrs)
+
+
+def _has_array(objects: Sequence[object]) -> bool:
+    """True when any placed control (``build_boxes`` places those on tab pages
+    and in groupers too), or any field of a cluster among them, is an array."""
+    return any(
+        isinstance(obj, ParsedFPControl)
+        and (obj.control_type == "indArr" or _has_array(obj.children))
+        for obj in objects
+    )
 
 
 # A hidden object is not drawn until a page asks for it.

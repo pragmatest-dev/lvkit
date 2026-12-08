@@ -1,5 +1,8 @@
 """The array's vertical scrollbar: track, arrow buttons at each end, and a
-thumb sized to the visible/total fraction.
+thumb sized to the visible/total fraction. Each arrow button is a click target
+of the array controller (``lv-action`` prev / next on the array's
+``lv-struct``), the same targets as the index's spinner, so an array whose index
+is hidden still scrolls.
 
 Shared by the block-diagram array constant and the front-panel array control;
 the caller supplies the track rect (the heap's own scrollbar part).
@@ -35,16 +38,28 @@ def draw_array_scrollbar(
     cy_top, cy_bot = ty1 + arrow_h / 2, ty2 - arrow_h / 2
     cx = (tx1 + tx2) / 2
     aw = track_w * 0.3
+    backend.begin_group(
+        cls="lv-selector lv-clickable",
+        data={"lv-action": "prev", "lv-struct": struct_uid},
+    )
+    backend.rect(tx1, ty1, tx2, ty1 + arrow_h, fill="transparent", stroke="none")
     backend.polygon(
         [(cx - aw, cy_top + aw * 0.6), (cx + aw, cy_top + aw * 0.6),
          (cx, cy_top - aw * 0.6)],
         fill=theme.struct_border,
     )
+    backend.end_group()
+    backend.begin_group(
+        cls="lv-selector lv-clickable",
+        data={"lv-action": "next", "lv-struct": struct_uid},
+    )
+    backend.rect(tx1, ty2 - arrow_h, tx2, ty2, fill="transparent", stroke="none")
     backend.polygon(
         [(cx - aw, cy_bot - aw * 0.6), (cx + aw, cy_bot - aw * 0.6),
          (cx, cy_bot + aw * 0.6)],
         fill=theme.struct_border,
     )
+    backend.end_group()
     scroll_y1, scroll_y2 = ty1 + arrow_h, ty2 - arrow_h
     scroll_h = scroll_y2 - scroll_y1
     if scroll_h <= 0:
@@ -52,7 +67,13 @@ def draw_array_scrollbar(
     frac = min(1.0, visible / total) if total > 0 else 1.0
     thumb_h = max(scroll_h * frac, min(scroll_h, 10.0))
     thumb_y2 = min(scroll_y2, scroll_y1 + thumb_h)
-    backend.begin_group(cls="lv-array-scrollbar", data={"lv-struct": struct_uid})
+    # The thumb's travel: the array controller moves it down by this much times
+    # index / (length - 1), so it sits at the bottom at the last element.
+    travel = max(0.0, scroll_y2 - thumb_y2)
+    backend.begin_group(
+        cls="lv-array-scrollbar",
+        data={"lv-struct": struct_uid, "lv-travel": f"{travel:.2f}"},
+    )
     backend.rect(
         tx1 + 1.5, scroll_y1 + 1.0, tx2 - 1.5, thumb_y2 - 1.0,
         fill=theme.fp_index_fill,

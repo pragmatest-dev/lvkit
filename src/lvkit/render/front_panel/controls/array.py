@@ -13,6 +13,13 @@ layout:
 - each index display is a numeric of its own: its sub-parts are drawn by the
   numeric drawing (``numeric.numeric_from_parts``), as is a numeric element,
   so the style tables apply to them as to any numeric;
+- the frame's look is its own picture id (``style.numeric_style``): a Modern
+  frame (``-412``) is ``modern.draw_frame``, measured on Modern arrays; a frame
+  of a look not measured (``-33``, ``-786``, ...) is the inset edge
+  (``modern.draw_inset_bevel``) that a cluster of such a look gets, so the
+  frame shows on a panel of its own color; no public image shows those looks,
+  so that edge is not checked against LabVIEW; a System or Silver frame is a
+  flat box in its stored colors;
 - the elements VIEWPORT (``partID`` 28) lives inside the frame; the vertical
   SCROLLBAR track (``partID`` 39) is drawn only when that part is not flagged
   hidden -- a per-control toggle, like the index;
@@ -41,6 +48,7 @@ from . import modern
 from .base import (
     FRAME_PART_ID,
     ControlGlyph,
+    find_part,
     frame_colors,
     local_part_rect,
     part_hidden,
@@ -50,7 +58,7 @@ from .base import (
     value_extent,
 )
 from .numeric import NumericControlGlyph, numeric_from_parts
-from .style import ControlStyle
+from .style import ControlStyle, numeric_style
 
 _VIEWPORT_PART_ID = 28
 _SCROLLBAR_PART_ID = 39
@@ -105,8 +113,10 @@ class ArrayControlGlyph(ControlGlyph):
     value_origin: tuple[float, float]
     native_size: tuple[float, float]
     frame_local: Rect | None
+    frame_style: ControlStyle
     frame_fill: str | None
     frame_stroke: str | None
+    inset_fill: str | None
     viewport_local: Rect | None
     scrollbar_local: Rect | None
     indices: tuple[IndexDisplay, ...]
@@ -124,27 +134,30 @@ class ArrayControlGlyph(ControlGlyph):
             and glyph.glyph.native_size is not None
         )
 
-    @property
-    def _modern_elements(self) -> bool:
-        """True when the elements are Modern numerics: the frame is then drawn in
-        the Modern look, with no outline."""
-        glyph = self.default_element
-        return (
-            isinstance(glyph, ElementRowGlyph)
-            and glyph.glyph.style == ControlStyle.MODERN
-        )
-
     def draw(self, backend: Backend, bounds: Rect, theme: Theme) -> None:
+        """The array inside its own ``lv-array-box`` group: the array
+        controller keeps each drawn array's index on that group, so copies of
+        one array (a field of an array of clusters) scroll on their own."""
+        backend.begin_group(cls="lv-array-box")
+        self._draw_array(backend, bounds, theme)
+        backend.end_group()
+
+    def _draw_array(self, backend: Backend, bounds: Rect, theme: Theme) -> None:
         frame = scale_local(self.frame_local, self.native_size, bounds)
         viewport = scale_local(self.viewport_local, self.native_size, bounds)
+        has_parts = frame is not None and viewport is not None
         if frame is None or viewport is None:
             # A heap without the array's parts: the whole box, inset.
             frame = bounds
             x1, y1, x2, y2 = bounds
             viewport = (x1 + _INSET, y1 + _INSET, x2 - _INSET, y2 - _INSET)
-        if self._modern_elements:
+        if has_parts and self.frame_style == ControlStyle.MODERN:
             modern.draw_frame(
                 backend, frame, viewport, self.frame_fill or theme.fp_panel
+            )
+        elif has_parts and self.frame_style == ControlStyle.OTHER:
+            modern.draw_inset_bevel(
+                backend, frame, viewport, self.inset_fill or theme.fp_panel
             )
         else:
             backend.rect(
@@ -293,8 +306,12 @@ def array_control(
         value_origin=origin,
         native_size=(ex2 - ex1, ey2 - ey1),
         frame_local=local_part_rect(ctrl, FRAME_PART_ID, origin),
+        frame_style=numeric_style(ctrl),
         frame_fill=frame_fill,
         frame_stroke=frame_stroke,
+        inset_fill=modern.stored_inset_fill(
+            find_part(ctrl, _VIEWPORT_PART_ID), find_part(ctrl, FRAME_PART_ID)
+        ),
         viewport_local=local_part_rect(ctrl, _VIEWPORT_PART_ID, origin),
         scrollbar_local=(
             None

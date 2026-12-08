@@ -10,8 +10,15 @@ from __future__ import annotations
 
 import re
 import xml.etree.ElementTree as ET
+from dataclasses import replace
 
-from lvkit.parser.models import ParsedFPControl, ParsedFPPart, ParsedFrontPanel
+from lvkit.parser.models import (
+    ParsedFPControl,
+    ParsedFPPane,
+    ParsedFPPart,
+    ParsedFPTabPage,
+    ParsedFrontPanel,
+)
 from lvkit.parser.vi import _parse_ddo
 from lvkit.render.front_panel import render_front_panel_svg
 from lvkit.render.front_panel.controls import resolve_glyph, value_bounds
@@ -74,20 +81,86 @@ def test_value_box_is_union_of_non_label_parts() -> None:
 
 
 def test_hidden_index_draws_no_selector_shown_index_does() -> None:
-    assert "lv-array-index" not in _svg(_array(_HIDDEN))
-    assert "lv-array-index" in _svg(_array(_SHOWN))
+    assert 'class="lv-array-index"' not in _svg(_array(_HIDDEN))
+    assert 'class="lv-array-index"' in _svg(_array(_SHOWN))
 
 
-def test_frame_is_the_frame_part_not_the_whole_box() -> None:
-    """One frame rect the size of ``partID`` 9 (115 wide; the backend insets a
-    stroked rect by half its width), not a rect over the whole 174-wide control
-    that would also wrap the index area."""
-    svg = _svg(_array(_HIDDEN))
-    widths = {
+def _with_frame(
+    image_id: int | None, *, viewport_bg: str | None = None
+) -> ParsedFPControl:
+    """``_array(_HIDDEN)`` with its frame (part 9) storing ``image_id`` and
+    colors ``#B3B3B3`` (as JKI VI Tester's passIfError.vi stores them), and its
+    viewport (part 28) background ``viewport_bg``."""
+    ctrl = _array(_HIDDEN)
+    ids = () if image_id is None else (image_id,)
+
+    def stored(part: ParsedFPPart) -> ParsedFPPart:
+        if part.part_id == 9:
+            return replace(part, image_ids=ids, fg_color="#B3B3B3", bg_color="#B3B3B3")
+        if part.part_id == 28:
+            return replace(part, bg_color=viewport_bg)
+        return part
+
+    return replace(ctrl, parts=[stored(p) for p in ctrl.parts])
+
+
+def _bevel_polygons(svg: str) -> list[list[tuple[float, float]]]:
+    return [
+        [(float(x), float(y)) for x, y in re.findall(r"([\d.]+),([\d.]+)", pts)]
+        for pts in re.findall(r'<polygon points="([^"]*)" fill="rgba', svg)
+    ]
+
+
+def _stroked_widths(svg: str) -> set[int]:
+    return {
         round(float(w))
         for w in re.findall(r'<rect [^>]*width="([\d.]+)"[^>]*stroke-width="1.0"', svg)
     }
-    assert 114 in widths and not {173, 174} & widths
+
+
+def test_frame_of_a_look_not_measured_is_the_inset_edge_of_the_frame_part() -> None:
+    """A frame whose picture is in no look table (``-33``, as passIfError.vi's
+    array stores; or none) is the inset edge from the frame part (x 59 to 174,
+    115 wide) to the viewport, dark at the top and light at the bottom, not a
+    flat box in the panel's own color and not a rect over the whole 174-wide
+    control that would also wrap the index area."""
+    for image_id in (-33, None):
+        svg = _svg(_with_frame(image_id))
+        polygons = _bevel_polygons(svg)
+        xs = [x for poly in polygons for x, _y in poly]
+        ys = [y for poly in polygons for _x, y in poly]
+        assert (min(xs), max(xs)) == (59.0, 174.0)
+        assert (min(ys), max(ys)) == (18.0, 265.0)
+        assert 'fill="rgba(0,0,0,' in svg and 'fill="rgba(255,255,255,' in svg
+        assert 114 not in _stroked_widths(svg)
+
+
+def test_inset_edge_fills_with_the_viewport_color_else_the_frame_color() -> None:
+    """The inset edge's inner rect (the viewport, x 66 to 154, y 25 to 255) is
+    filled with the viewport's stored background, else the frame's color."""
+    inner = r'<rect x="66.0" y="25.0" width="88.0" height="230.0" fill="{}"'
+    own = _svg(_with_frame(-33, viewport_bg="#FAFAFA"))
+    assert re.search(inner.format("#FAFAFA"), own)
+    assert re.search(inner.format("#B3B3B3"), _svg(_with_frame(-33)))
+
+
+def test_modern_frame_is_the_measured_modern_drawing() -> None:
+    """A Modern frame (``-412``) is ``modern.draw_frame``: no outline, the fill
+    from the frame's top-left to the viewport's bottom-right, and no light band
+    at the bottom and right."""
+    svg = _svg(_with_frame(-412))
+    fill = r'<rect x="59.0" y="18.0" width="95.0" height="237.0" fill="#B3B3B3"'
+    assert re.search(fill, svg)
+    assert 'fill="rgba(255,255,255,' not in svg
+    assert 114 not in _stroked_widths(svg)
+
+
+def test_silver_frame_stays_a_flat_box_of_the_frame_part() -> None:
+    """A Silver frame (``-766``) is the flat box of ``partID`` 9 in its stored
+    colors (115 wide; the backend insets a stroked rect by half its width)."""
+    svg = _svg(_with_frame(-766))
+    assert 114 in _stroked_widths(svg) and not {173, 174} & _stroked_widths(svg)
+    assert _bevel_polygons(svg) == []
 
 
 def test_saved_elements_draw_as_real_enabled_rows() -> None:
@@ -158,8 +231,8 @@ def test_scrollbar_only_when_its_part_is_not_hidden() -> None:
     """The scrollbar is a per-control toggle (``partID`` 39, objFlags 0x8), the
     same as the index: hidden on some arrays in the reference, visible on
     others."""
-    assert "lv-array-scrollbar" in _svg(_array(_HIDDEN))
-    assert "lv-array-scrollbar" not in _svg(_array(_HIDDEN, 3454))
+    assert 'class="lv-array-scrollbar"' in _svg(_array(_HIDDEN))
+    assert 'class="lv-array-scrollbar"' not in _svg(_array(_HIDDEN, 3454))
 
 
 def _numeric() -> ParsedFPControl:
@@ -198,3 +271,80 @@ def test_numeric_without_parts_is_a_plain_cell_with_no_spinner() -> None:
     svg = _svg(bare)
     assert ">5.0<" in svg
     assert svg.count("<polygon") == 0
+
+
+def test_panel_with_an_array_carries_the_array_controller() -> None:
+    """A panel holding an array, on its own or as a cluster field, carries the
+    script that scrolls an array by its index; a panel without one, or one
+    rendered without ``interactive``, carries none."""
+    array_script = "__lvArrInit"
+    assert array_script in _svg(_array(_SHOWN))
+    in_cluster = ParsedFPControl(
+        uid="9",
+        name="Settings",
+        control_type="stdClust",
+        bounds=(0, 0, 300, 200),
+        children=[_array(_SHOWN)],
+    )
+    panel = ParsedFrontPanel(controls=[in_cluster], panel_bounds=(0, 0, 400, 600))
+    assert array_script in render_front_panel_svg(panel)
+    lone = ParsedFPControl(
+        uid="8", name="Count", control_type="stdNum", bounds=(0, 0, 20, 60)
+    )
+    no_array = ParsedFrontPanel(controls=[lone], panel_bounds=(0, 0, 400, 600))
+    assert array_script not in render_front_panel_svg(no_array)
+    panel = ParsedFrontPanel(controls=[_array(_SHOWN)], panel_bounds=(0, 0, 400, 600))
+    assert array_script not in render_front_panel_svg(panel, interactive=False)
+
+
+def test_index_and_scrollbar_arrows_scroll_the_array() -> None:
+    """The index's spinner and the scrollbar's arrow buttons are the array
+    controller's prev / next targets on the array's own id (uid 7); with the
+    index hidden, the scrollbar's arrows still are."""
+    def targets(svg: str) -> list[tuple[str, str]]:
+        return re.findall(r'data-lv-action="(\w+)" data-lv-struct="(\w+)"', svg)
+
+    assert sorted(targets(_svg(_array(_SHOWN)))) == [
+        ("next", "7"), ("next", "7"), ("prev", "7"), ("prev", "7")
+    ]
+    assert sorted(targets(_svg(_array(_HIDDEN)))) == [("next", "7"), ("prev", "7")]
+
+
+def test_scrollbar_thumb_travel_spans_the_track_left_by_the_thumb() -> None:
+    """The thumb records how far it can move (``data-lv-travel``): none when every
+    element fits the 10 rows shown, and the track left below a 10-of-30 thumb
+    when 30 do not, so the controller puts it at the bottom at the last one."""
+    fits = _svg(_array(_HIDDEN, element_values=["1.0", "2.0", "3.0", "4.0"]))
+    assert 'data-lv-travel="0.00"' in fits
+    values = [str(float(v)) for v in range(30)]
+    longer = _svg(_array(_HIDDEN, element_values=values))
+    assert 'data-lv-travel="130.67"' in longer
+
+
+def test_array_on_a_tab_page_carries_the_array_controller() -> None:
+    """An array placed on a tab control's page is a placed control too, so its
+    panel carries the array controller."""
+    tab = ParsedFPControl(
+        uid="3",
+        name="Tabs",
+        control_type="tabControl",
+        bounds=(0, 0, 400, 300),
+        tab_pages=[ParsedFPTabPage(name="Page 1", bounds=(20, 0, 400, 300),
+                                   objects=[_array(_SHOWN)])],
+    )
+    panel = ParsedFrontPanel(
+        controls=[tab],
+        panel_bounds=(0, 0, 400, 600),
+        layout=ParsedFPPane(bounds=(0, 0, 400, 600), origin=(0, 0), objects=[tab]),
+    )
+    assert "__lvArrInit" in render_front_panel_svg(panel)
+
+
+def test_each_drawn_array_is_its_own_box() -> None:
+    """Every drawn array is one ``lv-array-box`` group holding its own carrier,
+    so the controller keeps one index per drawn copy."""
+    svg = _svg(_array(_SHOWN))
+    assert svg.count('class="lv-array-box"') == 1
+    box = svg[svg.index('class="lv-array-box"') :]
+    for part in ("lv-array-col", "lv-array-index", "lv-array-scrollbar", "lv-len"):
+        assert part in box

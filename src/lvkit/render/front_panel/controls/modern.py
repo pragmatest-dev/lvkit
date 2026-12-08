@@ -389,13 +389,19 @@ def draw_inset_bevel(backend: Backend, outer: Rect, inner: Rect, fill: str) -> N
               (ox2 - b, oy2 - bb), (ox2 - a, oy2 - ba)], color)
 
 
+def stored_inset_fill(
+    inner_part: ParsedFPPart | None, frame_part: ParsedFPPart | None
+) -> str | None:
+    """The stored fill of a bevel's inner rect: the inner part's own background,
+    else the frame's stored color; None when neither stores one."""
+    return (inner_part.bg_color if inner_part is not None else None) or (
+        frame_part.fg_color if frame_part is not None else None
+    )
+
+
 def inset_fill(
     inner_part: ParsedFPPart | None, frame_part: ParsedFPPart | None, theme_fill: str
 ) -> str:
-    """The fill of a bevel's inner rect: the inner part's own background, else the
-    frame's stored color, else ``theme_fill``."""
-    return (
-        (inner_part.bg_color if inner_part is not None else None)
-        or (frame_part.fg_color if frame_part is not None else None)
-        or theme_fill
-    )
+    """The fill of a bevel's inner rect (``stored_inset_fill``), else
+    ``theme_fill``."""
+    return stored_inset_fill(inner_part, frame_part) or theme_fill

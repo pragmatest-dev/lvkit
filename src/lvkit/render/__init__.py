@@ -144,50 +144,69 @@ _FRAME_CONTROLLER_JS = """(function() {
 })();"""
 
 
-# Array-constant index controller — the sibling of the frame controller, for
-# array constants (``ArrayConstantGlyph``). Each array carries an ``lv-array``
-# element with its length + per-row height; the ``▲``/``▼`` targets share the
-# ``lv-action`` prev/next + ``lv-struct`` convention the frame controller uses
-# (guarded there by ``config[s]`` so a non-frame array struct is ignored). The
-# index is clamped to the array (``[0, len-1]``) — you can't page before the
-# first element or past the last. Scrolling translates the inner ``lv-array-col``
-# column so the indexed element sits at the top of its clipped viewport (rows
-# past the array end stay greyed) and updates the ``lv-array-index`` readout.
+# Array index controller, the sibling of the frame controller, for block-diagram
+# array constants and front-panel array controls. Each drawn array is one
+# ``lv-array-box`` group holding its ``lv-array`` carrier (length + row height),
+# its element column, index readout and scrollbar, all tagged with its
+# ``lv-struct``; the ``▲``/``▼`` targets share the ``lv-action`` prev/next +
+# ``lv-struct`` convention the frame controller uses (guarded there by
+# ``config[s]`` so a non-frame array struct is ignored). A click acts on the
+# array box it is in, and the index is kept on that box, so copies of one array
+# (a field of an array of clusters, drawn once per row) each scroll on their own.
+# The index is clamped to the array (``[0, len-1]``). Scrolling translates the
+# inner ``lv-array-col`` column so the indexed element sits at the top of its
+# clipped viewport (rows past the array end stay greyed), updates the
+# ``lv-array-index`` readout, and moves the ``lv-array-scrollbar`` thumb down its
+# ``lv-travel`` in step.
 _ARRAY_CONTROLLER_JS = """(function() {
   var root = document.getElementById(__ROOT_ID__);
   if (!root || root.__lvArrInit) return;
   root.__lvArrInit = true;
-  var cfg = {}, cur = {};
-  var cs = root.querySelectorAll("[data-lv-len]");
-  for (var i = 0; i < cs.length; i++) {
-    var el = cs[i], s = el.getAttribute("data-lv-struct");
-    cfg[s] = { len: parseInt(el.getAttribute("data-lv-len"), 10) || 0,
-               h: parseFloat(el.getAttribute("data-lv-cellh")) || 18 };
-    cur[s] = 0;
+  function boxOf(el) {
+    while (el && el !== root) {
+      if (el.classList && el.classList.contains("lv-array-box")) return el;
+      el = el.parentNode;
+    }
+    return null;
   }
-  function apply(s) {
-    var cols = root.querySelectorAll(".lv-array-col");
-    for (var i = 0; i < cols.length; i++)
-      if (cols[i].getAttribute("data-lv-struct") === s)
-        cols[i].setAttribute("transform", "translate(0 " + (-cur[s] * cfg[s].h) + ")");
-    var labs = root.querySelectorAll(".lv-array-index");
-    for (var j = 0; j < labs.length; j++)
-      if (labs[j].getAttribute("data-lv-struct") === s) {
-        var tx = labs[j].querySelector("text");
-        if (tx) tx.textContent = "" + cur[s];
-      }
+  function own(box, sel, s) {
+    var out = [], els = box.querySelectorAll(sel);
+    for (var i = 0; i < els.length; i++)
+      if (els[i].getAttribute("data-lv-struct") === s && boxOf(els[i]) === box)
+        out.push(els[i]);
+    return out;
   }
   root.addEventListener("click", function(e) {
     var t = e.target;
     while (t && t !== root && t.getAttribute &&
            t.getAttribute("data-lv-action") === null) t = t.parentNode;
     if (!t || t === root || !t.getAttribute) return;
+    var box = boxOf(t);
+    if (!box) return;
     var s = t.getAttribute("data-lv-struct"), a = t.getAttribute("data-lv-action");
-    if (!cfg[s]) return;
-    if (a === "prev") cur[s] = Math.max(0, cur[s] - 1);
-    else if (a === "next") cur[s] = Math.min(Math.max(0, cfg[s].len - 1), cur[s] + 1);
+    var carrier = own(box, "[data-lv-len]", s)[0];
+    if (!carrier) return;
+    var len = parseInt(carrier.getAttribute("data-lv-len"), 10) || 0;
+    var h = parseFloat(carrier.getAttribute("data-lv-cellh")) || 18;
+    var cur = box.__lvCur || 0;
+    if (a === "prev") cur = Math.max(0, cur - 1);
+    else if (a === "next") cur = Math.min(Math.max(0, len - 1), cur + 1);
     else return;
-    apply(s);
+    box.__lvCur = cur;
+    var cols = own(box, ".lv-array-col", s);
+    for (var i = 0; i < cols.length; i++)
+      cols[i].setAttribute("transform", "translate(0 " + (-cur * h) + ")");
+    var bars = own(box, ".lv-array-scrollbar", s);
+    for (var k = 0; k < bars.length; k++) {
+      var travel = parseFloat(bars[k].getAttribute("data-lv-travel")) || 0;
+      var dy = travel * cur / Math.max(1, len - 1);
+      bars[k].setAttribute("transform", "translate(0 " + dy + ")");
+    }
+    var labs = own(box, ".lv-array-index", s);
+    for (var j = 0; j < labs.length; j++) {
+      var tx = labs[j].querySelector("text");
+      if (tx) tx.textContent = "" + cur;
+    }
   });
 })();"""
 
