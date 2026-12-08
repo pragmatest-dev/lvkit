@@ -152,7 +152,8 @@ _FRAME_CONTROLLER_JS = """(function() {
 # index is clamped to the array (``[0, len-1]``) — you can't page before the
 # first element or past the last. Scrolling translates the inner ``lv-array-col``
 # column so the indexed element sits at the top of its clipped viewport (rows
-# past the array end stay greyed) and updates the ``lv-array-index`` readout.
+# past the array end stay greyed), updates the ``lv-array-index`` readout, and
+# moves the ``lv-array-scrollbar`` thumb down its ``lv-travel`` in step.
 _ARRAY_CONTROLLER_JS = """(function() {
   var root = document.getElementById(__ROOT_ID__);
   if (!root || root.__lvArrInit) return;
@@ -170,6 +171,13 @@ _ARRAY_CONTROLLER_JS = """(function() {
     for (var i = 0; i < cols.length; i++)
       if (cols[i].getAttribute("data-lv-struct") === s)
         cols[i].setAttribute("transform", "translate(0 " + (-cur[s] * cfg[s].h) + ")");
+    var bars = root.querySelectorAll(".lv-array-scrollbar");
+    for (var k = 0; k < bars.length; k++)
+      if (bars[k].getAttribute("data-lv-struct") === s) {
+        var travel = parseFloat(bars[k].getAttribute("data-lv-travel")) || 0;
+        var dy = travel * cur[s] / Math.max(1, cfg[s].len - 1);
+        bars[k].setAttribute("transform", "translate(0 " + dy + ")");
+      }
     var labs = root.querySelectorAll(".lv-array-index");
     for (var j = 0; j < labs.length; j++)
       if (labs[j].getAttribute("data-lv-struct") === s) {

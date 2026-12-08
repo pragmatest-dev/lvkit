@@ -75,8 +75,8 @@ def test_value_box_is_union_of_non_label_parts() -> None:
 
 
 def test_hidden_index_draws_no_selector_shown_index_does() -> None:
-    assert "lv-array-index" not in _svg(_array(_HIDDEN))
-    assert "lv-array-index" in _svg(_array(_SHOWN))
+    assert 'class="lv-array-index"' not in _svg(_array(_HIDDEN))
+    assert 'class="lv-array-index"' in _svg(_array(_SHOWN))
 
 
 def _with_frame(
@@ -225,8 +225,8 @@ def test_scrollbar_only_when_its_part_is_not_hidden() -> None:
     """The scrollbar is a per-control toggle (``partID`` 39, objFlags 0x8), the
     same as the index: hidden on some arrays in the reference, visible on
     others."""
-    assert "lv-array-scrollbar" in _svg(_array(_HIDDEN))
-    assert "lv-array-scrollbar" not in _svg(_array(_HIDDEN, 3454))
+    assert 'class="lv-array-scrollbar"' in _svg(_array(_HIDDEN))
+    assert 'class="lv-array-scrollbar"' not in _svg(_array(_HIDDEN, 3454))
 
 
 def _numeric() -> ParsedFPControl:
@@ -265,3 +265,51 @@ def test_numeric_without_parts_is_a_plain_cell_with_no_spinner() -> None:
     svg = _svg(bare)
     assert ">5.0<" in svg
     assert svg.count("<polygon") == 0
+
+
+def test_panel_with_an_array_carries_the_array_controller() -> None:
+    """A panel holding an array, on its own or as a cluster field, carries the
+    script that scrolls an array by its index; a panel without one, or one
+    rendered without ``interactive``, carries none."""
+    array_script = "__lvArrInit"
+    assert array_script in _svg(_array(_SHOWN))
+    in_cluster = ParsedFPControl(
+        uid="9",
+        name="Settings",
+        control_type="stdClust",
+        bounds=(0, 0, 300, 200),
+        children=[_array(_SHOWN)],
+    )
+    panel = ParsedFrontPanel(controls=[in_cluster], panel_bounds=(0, 0, 400, 600))
+    assert array_script in render_front_panel_svg(panel)
+    lone = ParsedFPControl(
+        uid="8", name="Count", control_type="stdNum", bounds=(0, 0, 20, 60)
+    )
+    no_array = ParsedFrontPanel(controls=[lone], panel_bounds=(0, 0, 400, 600))
+    assert array_script not in render_front_panel_svg(no_array)
+    panel = ParsedFrontPanel(controls=[_array(_SHOWN)], panel_bounds=(0, 0, 400, 600))
+    assert array_script not in render_front_panel_svg(panel, interactive=False)
+
+
+def test_index_and_scrollbar_arrows_scroll_the_array() -> None:
+    """The index's spinner and the scrollbar's arrow buttons are the array
+    controller's prev / next targets on the array's own id (uid 7); with the
+    index hidden, the scrollbar's arrows still are."""
+    def targets(svg: str) -> list[tuple[str, str]]:
+        return re.findall(r'data-lv-action="(\w+)" data-lv-struct="(\w+)"', svg)
+
+    assert sorted(targets(_svg(_array(_SHOWN)))) == [
+        ("next", "7"), ("next", "7"), ("prev", "7"), ("prev", "7")
+    ]
+    assert sorted(targets(_svg(_array(_HIDDEN)))) == [("next", "7"), ("prev", "7")]
+
+
+def test_scrollbar_thumb_travel_spans_the_track_left_by_the_thumb() -> None:
+    """The thumb records how far it can move (``data-lv-travel``): none when every
+    element fits the 10 rows shown, and the track left below a 10-of-30 thumb
+    when 30 do not, so the controller puts it at the bottom at the last one."""
+    fits = _svg(_array(_HIDDEN, element_values=["1.0", "2.0", "3.0", "4.0"]))
+    assert 'data-lv-travel="0.00"' in fits
+    values = [str(float(v)) for v in range(30)]
+    longer = _svg(_array(_HIDDEN, element_values=values))
+    assert 'data-lv-travel="130.67"' in longer
