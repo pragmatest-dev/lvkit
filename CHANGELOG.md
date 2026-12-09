@@ -3,6 +3,8 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+
+## [0.9.1] - 2026-12-08
 - **lvnet reading guide** — `docs/reference/lvnet.md` explains how to read `describe --format lvnet` text, with real examples; the MCP server serves it as the resource `lvkit://lvnet-guide`, and `read_vi` / `read_ctl` point to it.
 - **Fix: a VI saved by LabVIEW 8.x shows its connector pane's required / optional terminals** — every terminal printed `?` (wiring rule unknown) in lvnet and `unknown` in JSON; the rule is read from the file's connector-pane block.
 - **Fix: a class method's Dynamic Dispatch terminals are marked** — lvnet writes `dynamic-dispatch` on them (its own connector pane and its callers' `uses:` lines), JSON's verbose `wiring_rule` says `dynamic-dispatch`, and the connector-pane drawing shows them; they read as plain required/recommended terminals.
@@ -10,6 +12,9 @@ lvkit follows semantic versioning.
 - **Front-panel arrays scroll** — the index's arrows and the scrollbar's arrows step through an array's saved default values and the grayed rows past its end, on the front panel as on the block diagram; the scrollbar's thumb follows the index on both.
 - **Fix: a front-panel array's frame is drawn from its own frame picture** — an array whose elements were not Modern numerics got a flat box in its stored color, invisible on a panel of the same color (JKI VI Tester's `passIfError.vi`); a Modern frame is now the Modern drawing whatever the elements, and a frame of a look not measured yet gets the inset edge a cluster of that look gets.
 - **`lvkit generate --source-map` writes `<module>.py.map.json` beside each module** — it names the block-diagram node (`#43`), its structure and frame for each line of Python, with the SHA-256 of the VI and of the module; polymorphic and `.vim` modules are mapped, naming the variant's VI where it differs (#346).
+- **`lvkit describe --format json -v --dependency-hashes` gives the SHA-256 of each direct dependency's file** (an `.llb` member: that member's bytes), so a port can be tied to the exact files it was made from (#345).
+- **`lvkit query` finds variable accesses and event sources** — `node` rows carry `variable_access` (read / write) and `variable_id` for local, global and shared variables, and a new `event_source` table lists each event an Event Structure frame handles, several per frame included (#344).
+- **Fix: `callers` and `blast-radius` no longer answer "none" from an incomplete index** — a project VI missing from the index is a problem in the run; with no callers found the command exits 1 instead of printing an empty answer (#343).
 - **Fix: a subVI inside an `.llb` at the path its caller records has no `found=`** — verbose lvnet and JSON wrote a `found` path into lvkit's extraction cache for every `.llb` member; a member is now named by its archive, so one found where the record points has none, and one found elsewhere shows its archive path.
 
 ## [0.9.0] - 2026-12-07
