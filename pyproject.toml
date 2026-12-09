@@ -90,9 +90,14 @@ packages = ["src/lvkit"]
 # asset can ever be packaged if the directory is reintroduced.
 exclude = ["src/lvkit/data/glyphs/*.png", "src/lvkit/data/glyphs/*.svg"]
 
+[tool.hatch.build.targets.wheel.force-include]
+# The lvnet reading guide is a public docs page; the MCP server serves it.
+"docs/reference/lvnet.md" = "lvkit/data/lvnet.md"
+
 [tool.hatch.build.targets.sdist]
 include = [
     "src/lvkit",
+    "docs/reference/lvnet.md",
     "tests",
     "scripts",
     "README.md",

@@ -169,8 +169,8 @@ def test_a_flat_sequence_drives_a_tunnel_only_in_the_frame_that_wires_it(
     views = load(tmp_path, cases.flat_sequence_xml())
     assert views.diagram == (
         "    flat-sequence#1000:\n"
-        "      tunnel in0 : I32 with (constant=#701) = 7\n"
-        "      tunnel out0 : I32\n"
+        "      tunnel in0 : I32 with (frame=0, constant=#701) = 7\n"
+        "      tunnel out0 : I32 with (frame=1)\n"
         "      frame 0:\n"
         "      frame 1:\n"
         "        flat-sequence#1000::out0 with (constant=#1030) = 3\n"
@@ -439,8 +439,8 @@ def test_a_value_handed_from_one_flat_sequence_frame_to_the_next_is_one_net(
     read = load(tmp_path / "read", cases.flat_sequence_hand_over_xml())
     assert read.diagram == (
         "    flat-sequence#1000:\n"
-        "      tunnel in0 : I32 = flat-sequence#1000::out0\n"
-        "      tunnel out0 : I32\n"
+        "      tunnel in0 : I32 with (frame=1) = flat-sequence#1000::out0\n"
+        "      tunnel out0 : I32 with (frame=0)\n"
         "      frame 0:\n"
         "        flat-sequence#1000::out0 with (constant=#1030) = 3\n"
         "      frame 1:\n"
@@ -455,8 +455,8 @@ def test_a_value_handed_from_one_flat_sequence_frame_to_the_next_is_one_net(
     )
     assert unread.diagram == (
         "    flat-sequence#1000:\n"
-        "      tunnel in0 : I32 = flat-sequence#1000::out0\n"
-        "      tunnel out0 : I32\n"
+        "      tunnel in0 : I32 with (frame=1) = flat-sequence#1000::out0\n"
+        "      tunnel out0 : I32 with (frame=0)\n"
         "      frame 0:\n"
         "        flat-sequence#1000::out0 with (constant=#1030) = 3\n"
         "      frame 1:"

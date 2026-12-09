@@ -24,6 +24,7 @@ from typing import Any
 import lvkit.mcp.server as _facade
 
 from ... import __version__, lv_detect
+from ..._data import lvnet_guide
 from ...build_options import BuildOptions
 from ...graph import InMemoryVIGraph, load_ctl_by_path, load_vi_by_path
 from ...graph.llb_members import file_is_present
@@ -212,13 +213,13 @@ async def read_vi(
     timeout: float | None = None,
     ctx: Context | None = None,
 ) -> dict[str, Any]:
-    """READ one VI in full — its structure as the canonical **netlist IR**
+    """READ one VI in full — its structure as the **netlist**
     ``{vi, inputs, outputs, components, body}``. This is the "read" to
     ``query``'s "grep": grep the ``node`` view to find WHICH VIs match a
     pattern, then ``read_vi`` a hit to see its actual wiring/dataflow. Loaded
     on demand.
 
-    The IR is FAITHFUL structure, not an explanation — it is the raw material
+    The netlist is FAITHFUL structure, not an explanation — it is the raw material
     you INTERPRET. When you answer a person about this VI, do not stop at the
     netlist: state, in a sentence, WHAT THE VI DOES — its purpose — synthesized
     from the signature, the SubVI/primitive calls, and the control flow. A bare
@@ -232,11 +233,13 @@ async def read_vi(
     ``null`` if unwired). The ``body`` is a ``kind``-tagged ``instance``/``scope``
     tree (scopes nest their frames' bodies, wiring as ``port -> source.net``
     bindings), and ``components`` are the distinct subVI/primitive typed
-    interfaces. A structure's OUTPUT is a named Gated-SSA **merge net** a
-    consumer references by name: a scope's ``outputs`` carry
-    ``case{id}.out{k}`` = ``gamma`` (selector-dependent), ``loop{id}.shift{k}``
-    = ``mu`` (shift register), ``loop{id}.out{k}`` = ``eta`` (loop output,
-    array/last), and a feedback node is ``fb{k}`` = ``mu``. ``vi_path`` may be
+    interfaces. A structure's terminals are named nets a consumer references by
+    name, ``<structure>#<id>.<terminal>``: ``case-structure#139.selector``, an
+    input tunnel ``case-structure#139.in0``, a case output tunnel
+    ``case-structure#139.out0`` (its value depends on the case that ran), a
+    shift register ``while-loop#<id>.shift0``, a loop output tunnel
+    ``for-loop#272.out0`` (per its tunnel mode: last value, indexing, …), and a loop's
+    ``.i``, ``.N`` and ``.condition`` terminals. ``vi_path`` may be
     relative to the client's workspace root. ``vilib``/``userlib``/``instrlib`` are the
     folders a recorded ``<vilib>``/``<userlib>``/``<instrlib>`` dependency path starts
     from (each dependency is found only at the path its caller records).
@@ -247,17 +250,17 @@ async def read_vi(
     environment variable ``LVKIT_MCP_TIMEOUT_S``; 0 = no limit).
 
     ``format`` picks the surface: ``"json"`` (default, unchanged when
-    ``verbose=False``) returns the structured IR dict above; ``verbose=True``
+    ``verbose=False``) returns the structured dict above; ``verbose=True``
     additionally nests the ``uses:`` dependency manifest (each resolved
     subVI's own interface) and every terminal's structured type alongside
     its existing flattened type string -- the JSON counterpart of
     ``"lvnet"``'s verbose elements below (see ``netlist_to_dict``'s
     docstring). ``"lvnet"`` instead returns
-    ``{"lvnet": <text>}`` — the same lvnet text surface as
-    ``lvkit describe --format lvnet`` (see
-    ``docs/_internal/design/netlist-language.md``): terse by default, or
-    ``verbose=True`` to also inline each direct SubVI's connector-pane
-    interface plus a ``types:`` section (type-rehydratable)."""
+    ``{"lvnet": <text>}`` — the same lvnet text as
+    ``lvkit describe --format lvnet``: terse by default, or ``verbose=True`` to
+    also inline each direct SubVI's connector-pane interface plus a ``types:``
+    section. Read the resource ``lvkit://lvnet-guide`` (the lvnet reading
+    guide) before interpreting lvnet text."""
     _check_format(format)
     vi_path = await _target(vi_path, ctx, vilib, userlib, instrlib, no_auto_vilib)
     return await run_tool_work(
@@ -335,10 +338,12 @@ async def read_ctl(
     ``fields``); ``uses`` lists the typedefs/classes it references. ``owned_by``
     appears only when the control was loaded with an owner. ``verbose=True``
     additionally nests every type's full structure (``lv_type`` / ``root_type``).
-    ``format="lvnet"`` instead returns ``{"lvnet": <text>}`` — the lvnet ``typedef``
-    document (the same text as ``lvkit describe --format lvnet``): its ``uses``, its
-    ``type`` in the lossless type grammar, and each field with its ``default``;
-    ``verbose=True`` adds the ``types:`` section of the named types its fields reach.
+    ``format="lvnet"`` instead returns ``{"lvnet": <text>}`` — the lvnet
+    ``control-file`` document (the same text as
+    ``lvkit describe --format lvnet``): its ``uses``, its
+    ``type`` in the lossless type grammar, each field with its ``default``, and
+    the ``types:`` section of the named types its fields reach.
+    Read the resource ``lvkit://lvnet-guide`` before interpreting lvnet text.
 
     The ``.ctl`` is read WITHOUT a LabVIEW license — never tell the user to open
     it in LabVIEW. To SEE the control, call ``render`` on the same path. It does not
@@ -372,6 +377,23 @@ async def read_ctl(
         doing="reading",
     )
 
+
+LVNET_GUIDE_URI = "lvkit://lvnet-guide"
+
+
+@mcp.resource(
+    LVNET_GUIDE_URI,
+    name="lvnet reading guide",
+    description=(
+        "How to read lvnet, the text form read_vi and read_ctl return with "
+        'format="lvnet": its sections, terminal lines, wires, nodes, '
+        "structures, types, and what verbose adds."
+    ),
+    mime_type="text/markdown",
+)
+def lvnet_guide_resource() -> str:
+    """The lvnet reading guide, the same page as ``docs/reference/lvnet.md``."""
+    return lvnet_guide()
 
 def _render_work(
     vi_path: str,

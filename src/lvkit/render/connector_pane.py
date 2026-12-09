@@ -22,6 +22,7 @@ from xml.sax.saxutils import escape
 
 from ..connector_pane_geometry import PaneCell, get_pattern
 from ..models import FPTerminal, LVType, Terminal
+from ..parser.models import ParsedWiringRule
 from .style import (
     DEFAULT_THEME,
     Theme,
@@ -186,7 +187,14 @@ def _cell_svg(
     color = wire_style(term.lv_type, theme).color
     fill = _tint(color, 0.72)
     text_color = theme.text
-    width = _RULE_WIDTH.get(term.wiring_rule, 1.2)
+    # A Dynamic Dispatch terminal is required on an input and recommended on an
+    # output (NI: "Dynamic Dispatch Input (Required)" / "Output (Recommended)").
+    rule = (
+        ParsedWiringRule.RECOMMENDED
+        if term.wiring_rule == ParsedWiringRule.DYNAMIC_DISPATCH and term.is_output
+        else term.wiring_rule
+    )
+    width = _RULE_WIDTH.get(rule, 1.2)
     # Same identity handle as the compact grid + the help-panel leader/label group
     # (see _term_id) so the diff viewer can union the SQUARE with the wire + text.
     parts.append(

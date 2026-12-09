@@ -20,9 +20,9 @@ augmenting anything.
 ## Getting the facts
 
 `lvkit docs` is CLI-only — the MCP server has no doc-generation tool (it's
-understanding-only: `index`, `query`, `query_schema`, `describe`, `read_vi`,
-`unresolved`). Run `lvkit docs` as a shell command even with the MCP server
-connected, then use the MCP `describe` tool (or `/lvkit-describe`) for the
+understanding-only: `index`, `query`, `read_vi`, `read_ctl` and the rest;
+`render` and `diff` write HTML viewers, not documentation). Run `lvkit docs` as a shell command even with the MCP server
+connected, then use the MCP `read_vi` tool (or `/lvkit-describe`) for the
 per-VI interpretation in the Augment step below.
 
 ## Augment: add the semantic layer
@@ -39,7 +39,7 @@ VI page's `<section id="summary">` holds exactly one mechanical sentence:
 
 For each VI page (start with the entry points — VIs `/lvkit-query` shows
 with `callers_count = 0` — and work outward through dependencies), get the
-same interpretation `/lvkit-describe` produces (`describe(vi_path)` over
+same interpretation `/lvkit-describe` produces (`read_vi(vi_path)` over
 MCP, or `lvkit describe <vi-path>` on the CLI) and replace that `<p>` with
 1–2 sentences of real purpose — what the VI does, not just its arity. Keep
 the original arity sentence or fold it in; don't just delete information.

@@ -16,7 +16,9 @@ wired to the connector pane is not in CONP (use the heap reconstruction there).
 
 One TD has ``type_code == 0xf0`` -- the connector-pane map: ``u16 nslots`` then
 ``nslots x u16`` TD-index per slot (empty slots point at a ``0x00`` Void TD).
-That array, in slot order, is the terminal list.
+That array, in slot order, is the terminal list. After the slot indices come
+``u16`` function flags, ``u16`` pattern and one ``u16`` flags word per slot; each
+slot's word carries its wiring rule (see ``flags.get_wiring_rule``).
 """
 
 from __future__ import annotations
@@ -27,7 +29,7 @@ from pathlib import Path
 
 from ..lv_type_codes import TD_FULL_TYPE
 from ..models import LVType
-from .td_pool import TdPool, block_sidecar_path, read_td_list
+from .td_pool import TdPool, block_sidecar_path, read_td_list, read_var_size
 
 
 @dataclass(frozen=True)
@@ -38,6 +40,9 @@ class ConpTerminal:
     slot: int
     name: str | None
     lv_type: LVType
+    # The slot's flags word (wiring rule, output, dynamic dispatch); None when
+    # the descriptor ends before the flags.
+    flags: int | None = None
 
 
 @dataclass(frozen=True)
@@ -50,17 +55,24 @@ class ConpTerminals:
     failure: str | None = None
 
 
-def _conpane_slots(body: bytes) -> list[int]:
-    if len(body) < 2:
-        return []
-    (nslots,) = struct.unpack_from(">H", body, 0)
+def _conpane_slots(body: bytes) -> tuple[list[int], list[int] | None]:
+    """The Function descriptor's TD index per slot, and its flags word per slot
+    (None when the body ends before them)."""
+    counted = read_var_size(body, 0)
+    if counted is None:
+        return [], None
+    nslots, pos = counted
     slots: list[int] = []
-    for s in range(nslots):
-        o = 2 + s * 2
-        if o + 2 > len(body):
-            break
-        slots.append(struct.unpack_from(">H", body, o)[0])
-    return slots
+    for _ in range(nslots):
+        if pos + 2 > len(body):
+            return slots, None
+        slots.append(struct.unpack_from(">H", body, pos)[0])
+        pos += 2
+    pos += 4  # function flags and pattern
+    if pos + 2 * nslots > len(body):
+        return slots, None
+    flags = list(struct.unpack_from(f">{nslots}H", body, pos))
+    return slots, flags
 
 
 def _decode(data: bytes) -> ConpTerminals:
@@ -74,9 +86,10 @@ def _decode(data: bytes) -> ConpTerminals:
     tds = listed.tds
     pool = TdPool(tds)
     slot_map: list[int] = []
+    slot_flags: list[int] | None = None
     for td in tds:
         if td.type_code == TD_FULL_TYPE.Function:
-            slot_map = _conpane_slots(td.body)
+            slot_map, slot_flags = _conpane_slots(td.body)
     out: list[ConpTerminal] = []
     for slot, tdi in enumerate(slot_map):
         if tdi >= len(tds):
@@ -90,7 +103,12 @@ def _decode(data: bytes) -> ConpTerminals:
         if tds[tdi].type_code == TD_FULL_TYPE.Void:
             continue  # empty connector-pane slot
         out.append(
-            ConpTerminal(slot=slot, name=pool.names[tdi], lv_type=pool.lvtypes[tdi])
+            ConpTerminal(
+                slot=slot,
+                name=pool.names[tdi],
+                lv_type=pool.lvtypes[tdi],
+                flags=slot_flags[slot] if slot_flags is not None else None,
+            )
         )
     return ConpTerminals(out)
 

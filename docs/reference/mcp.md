@@ -35,14 +35,15 @@ Claude Code, VS Code, Codex, Copilot CLI, and Cursor — see
 
 ## Tools
 
-The server exposes exactly 6 tools, all **understanding-only** — none of them
-writes a file. Artifact generation (a Python package, an HTML docs site, a
-pyvis dependency graph, a diff, an SVG render) is CLI-only
-([generate](generate.md), [docs](docs.md), [visualize](visualize.md),
-[diff](diff.md), [render](render.md)): an agent converts a VI by understanding
-it with `read_vi`/`query` and writing idiomatic Python itself —
-`lvkit generate`'s deterministic AST pipeline is a reference/oracle to verify
-against, not something the agent calls through MCP.
+The server exposes exactly 9 tools. Seven only read: `list_projects`, `index`
+(which writes the project's index), `query`, `query_schema`, `read_vi`,
+`read_ctl` and `unresolved`. `render` and `diff` each write one self-contained
+HTML file and return its path. The other artifacts (a Python package, an HTML
+docs site, a pyvis dependency graph) are CLI-only: [generate](generate.md),
+[docs](docs.md), [visualize](visualize.md). An agent converts a VI by
+understanding it with `read_vi`/`query` and writing idiomatic Python itself;
+`lvkit generate`'s deterministic AST pipeline is a reference to verify against,
+not something the agent calls through MCP.
 
 ### Project index — whole-repo questions in one call
 
@@ -57,6 +58,7 @@ not given, like the command line; `no_auto_vilib` turns that off.
 
 | Tool | Description |
 |------|-------------|
+| `list_projects` | The project roots the server can answer for: `client_roots` (what the client provided) and `configured_roots` (set at install). Pass one as a tool's `project`; when exactly one root is active it is used automatically. |
 | `index` | Build/refresh the index for a repo (VIs and `.ctl` controls). A full build returns the VI count, `controls`, `loaded_alone` (VIs loaded on their own because the whole-project load did not produce them), and ms; `refresh=true` returns `rebuilt`, `deleted`, `total`, `controls` and ms. |
 | `query` | Run one read-only SQL `SELECT`/`WITH` over the index and get back just the answer (a `GROUP BY` histogram, not a row dump). Queries the curated views `vi`, `terminal`, `constant`, `node`, `type_use`, `type`, `type_field`, `type_item`, `vi_used_type`, `typedef`, `typedef_field`, `typedef_ref`, `typedef_use`, `typedef_type`, `class_fact`, `lvproj`. |
 | `query_schema` | List the views and their columns, so a query uses real column names. |
@@ -84,12 +86,30 @@ The same SQL is available on the CLI as [`lvkit query`](query.md).
 
 Each takes the path of a real `.vi` — or, for `read_ctl` and `render`, a `.ctl`
 control — and loads it live (XML already cached) — no `load`/`clear` session state.
+A path may be written as lvkit prints it (`<userlib>/…`, `<vilib>/…`, or a VI inside an
+`.llb`); it is found in the tool's `vilib`, `userlib` and `instrlib` folders.
 
 | Tool | Description |
 |------|-------------|
-| `describe` | Human-readable purpose, signature, SubVI calls, control flow. |
-| `read_vi` | The VI as the canonical **netlist IR** — `{vi, inputs, outputs, components, body}`, faithful type labels, a `kind`-tagged instance/scope body. The structured counterpart to `describe`'s prose. `vi_path` may be a path as lvkit prints it (`<userlib>/…`, `<vilib>/…`, or a VI inside an `.llb`), found in the tool's `vilib`, `userlib` and `instrlib` folders. |
-| `read_ctl` | A `.ctl` typedef / custom control as `{typedef, path, kind, type, default, fields, uses}` — the control's own type, enum items, and every field with its recorded default (nested clusters, arrays and saved values included). `render` on the same path draws its front panel. |
+| `read_vi` | The VI's netlist: `{vi, inputs, outputs, components, body}`, faithful type labels, a `kind`-tagged instance/scope body. `format="lvnet"` returns `{"lvnet": "<text>"}` instead ([below](#read_vi-and-read_ctl-formats)). |
+| `read_ctl` | A `.ctl` typedef / custom control as `{typedef, path, kind, type, default, fields, uses}` — the control's own type, enum items, and every field with its recorded default (nested clusters, arrays and saved values included). `format="lvnet"` returns `{"lvnet": "<text>"}` instead. `render` on the same path draws its front panel. |
+| `render` | Writes one VI's block diagram, its front panel, or both (a `.ctl`: its front panel) to an interactive HTML viewer. `view` is `"block-diagram"`, `"front-panel"`, `"combined"` (default for a VI) or `"both"` (two files). Returns `{render_path, bytes, vi_name, vi_path, status, problems}`; `both` adds `render_paths`. See [render](render.md). |
+| `diff` | Writes a visual HTML diff of `before_vi` and `after_vi`. Returns `{diff_path, bytes, before, after, status, problems}`. See [diff](diff.md). |
+
+#### `read_vi` and `read_ctl` formats
+
+| Argument | Values | Effect |
+|----------|--------|--------|
+| `format` | `"json"` (default), `"lvnet"` | `"json"` returns the structured dict. `"lvnet"` returns `{"lvnet": "<text>"}`, the text `lvkit describe --format lvnet` prints; for `read_ctl` it is the control's `control-file` document. Any other value is an error. |
+| `verbose` | `false` (default), `true` | With `"lvnet"` (`read_vi`): each direct subVI's connector-pane terminals under `uses:`, every stored setting, and every named type the VI reaches in `types:`. With `"json"`: `read_vi` adds `language` and `dependencies` and each terminal's structured type; `read_ctl` adds every type's full structure (`lv_type`, `root_type`). Same meaning as `-v` on [`lvkit describe`](describe.md). |
+
+Both tools also take `vilib`, `userlib`, `instrlib`, `search_path`, `no_auto_vilib`
+(see [SubVI & vi.lib resolution](subvi-resolution.md)) and `timeout` (seconds; default
+120, or the environment variable `LVKIT_MCP_TIMEOUT_S`; `0` is no limit).
+
+The server also serves the resource **`lvkit://lvnet-guide`** (`text/markdown`): the
+[lvnet](lvnet.md) reading guide, the same page. The server's instructions tell an agent to
+read it before interpreting lvnet text.
 
 ### Resolution gaps — triage before converting
 

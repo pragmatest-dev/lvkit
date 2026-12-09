@@ -30,6 +30,7 @@ FOLLOWS_KEY = "follows"
 REQUIREMENT_WORDS = {
     WiringRequirement.REQUIRED: "required",
     WiringRequirement.OPTIONAL: "optional",
+    WiringRequirement.DYNAMIC_DISPATCH: DYNAMIC_DISPATCH_WORD,
     WiringRequirement.UNKNOWN: _LVNET_UNWIRED,
 }
 REQUIREMENT_BY_WORD = {word: req for req, word in REQUIREMENT_WORDS.items()}

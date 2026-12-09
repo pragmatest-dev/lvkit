@@ -1119,7 +1119,10 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         sr_initialized=carried("ScopeTerminal.source", f"{_BUILD}:2206"),
         sr_stack_depth=carried("ScopeTerminal.depth", f"{_BUILD}:2207"),
         frame_position=carried(
-            "FrameOutputDrive.position", "graph/netlist_structure_io.py:197"
+            "ScopeTerminal.frame",
+            "graph/netlist_structure_io.py:190-203",
+            "a Flat Sequence tunnel's frame; a Stacked Sequence's is "
+            "FrameOutputDrive.position",
         ),
     ),
     # ----- VIContext and the facets it holds ----------------------------------

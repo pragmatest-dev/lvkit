@@ -1091,7 +1091,7 @@ class ScopeTerminal:
     has a ``mode``, an output one may be ``conditional``; a shift register has a
     ``depth`` and, when stacked, ``back``: the initializers of its extra left
     elements; a sequence local has the ``frame`` that wires it (``None`` when no
-    frame does)."""
+    frame does); a Flat Sequence tunnel has the ``frame`` it sits on."""
 
     net: StructureTerminal
     direction: str
@@ -1392,10 +1392,11 @@ class ConnectorPaneTerminal:
     @property
     def is_required(self) -> bool:
         """Backward-compat bool view of ``wiring_requirement`` -- caller MUST
-        wire it. Inputs only: ``requirement_state`` already folds a
-        Required/Dynamic-Dispatch OUTPUT down to RECOMMENDED, so this is
-        never ``True`` for an output.
+        wire it. Inputs only: a Required/Dynamic-Dispatch OUTPUT is
+        Recommended, so this is never ``True`` for an output.
         """
+        if self.wiring_requirement == WiringRequirement.DYNAMIC_DISPATCH:
+            return self.direction == "input"
         return self.wiring_requirement == WiringRequirement.REQUIRED
 
 

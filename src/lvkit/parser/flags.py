@@ -177,7 +177,11 @@ def mechanical_action(flags: int) -> int | None:
 
 
 def get_wiring_rule(flags: int) -> ParsedWiringRule:
-    """Decode a connector-pane slot's wiring rule from its TypeDesc Flags."""
+    """Decode a connector-pane slot's wiring rule from its TypeDesc Flags. A
+    Dynamic Dispatch terminal (bit 15) is its own rule: LabVIEW stores it with
+    Required on an input and Recommended on an output."""
+    if flags & CONPANE_FLAG_DYNAMIC_DISPATCH:
+        return ParsedWiringRule.DYNAMIC_DISPATCH
     if flags & CONPANE_FLAG_REQUIRED:
         return ParsedWiringRule.REQUIRED
     if flags & CONPANE_FLAG_RECOMMENDED:

@@ -1163,9 +1163,7 @@ class VIProperties:
 def bool_str(v: bool) -> str:
     """Lowercase display form of a bool VI-Properties/VIHealth flag value
     (``"false"``/``"true"``) -- NOT Python's ``str(bool)`` (``"False"``/
-    ``"True"``), matching the netlist header's own lowercase flag syntax
-    (see ``docs/reference/netlist.md`` "VI properties & structure header").
-    The ONE shared formatter for a curated flag's old/new value, e.g. in
+    ``"True"``). The ONE shared formatter for a curated flag's old/new value, e.g. in
     ``diff._diff_vi_properties``/``_diff_vi_health``."""
     return "true" if v else "false"
 
@@ -1185,8 +1183,7 @@ CURATED_PROPERTY_FLAGS: dict[str, str] = {
 }
 
 # Curated boolean ``KindProps`` (``VIProperties.kind``) flags -> display
-# label, matching the netlist header's own flag vocabulary
-# (``docs/reference/netlist.md`` "VI properties & structure header"). Drives
+# label (lowercase, hyphenated). Drives
 # ``diff.py``'s ``_KIND_BOOL_FIELDS`` and the render-viewer's status chips --
 # one edit changes both surfaces. ``typedef_status`` is handled separately
 # everywhere (an enum transition, not a bool flag).
@@ -1197,9 +1194,8 @@ CURATED_KIND_FLAGS: dict[str, str] = {
     "is_instance_vi": "instance-vi",
 }
 
-# Curated boolean ``VIHealth`` flags -> display label, matching the netlist
-# header's own flag vocabulary (``docs/reference/netlist.md`` "VI properties
-# & structure header"). Drives ``diff.py``'s ``_HEALTH_BOOL_FIELDS`` and the
+# Curated boolean ``VIHealth`` flags -> display label (lowercase,
+# hyphenated). Drives ``diff.py``'s ``_HEALTH_BOOL_FIELDS`` and the
 # render-viewer's status chips -- one edit changes both surfaces.
 CURATED_HEALTH_FLAGS: dict[str, str] = {
     "is_broken": "broken",

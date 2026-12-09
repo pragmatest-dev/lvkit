@@ -63,19 +63,21 @@ def test_a_tunnel_driven_but_not_declared_is_an_error(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "case",
+    ("case", "line"),
     [
-        cases.flat_sequence_xml,
-        cases.stacked_sequence_xml,
-        cases.disable_xml,
-        cases.event_xml,
+        (cases.flat_sequence_xml, "      tunnel out0 : I32 with (frame=1)"),
+        (cases.stacked_sequence_xml, "      tunnel out0 : I32"),
+        (cases.disable_xml, "      tunnel out0 : I32"),
+        (cases.event_xml, "      tunnel out0 : I32"),
     ],
 )
 def test_every_frame_structure_declares_its_output_tunnel(
-    tmp_path: Path, case
+    tmp_path: Path, case, line: str
 ) -> None:
+    """A Flat Sequence tunnel names the frame it sits on; the others do not."""
     views = load(tmp_path, case())
-    assert "      tunnel out0 : I32" in views.diagram.splitlines()
+    declared = [ln for ln in views.diagram.splitlines() if "tunnel out0 :" in ln]
+    assert declared == [line]
     _round_trips(views)
 
 

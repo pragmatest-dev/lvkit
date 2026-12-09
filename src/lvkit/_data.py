@@ -7,6 +7,10 @@ loader imports ``data_dir()`` instead of recomputing the path.
 
 Centralizing this means a future move (rename, restructure, or
 switch to importlib.resources) only touches one file.
+
+One bundled file is not under ``data/`` in a source checkout: the lvnet
+reading guide, a public docs page (``docs/reference/lvnet.md``) that the wheel
+carries as ``data/lvnet.md`` (see ``lvnet_guide``).
 """
 
 from __future__ import annotations
@@ -54,3 +58,20 @@ def load_primitives(path: Path | None = None) -> dict:
         primitives.update(d.get("primitives", {}))
         node_types.update(d.get("node_types", {}))
     return {"metadata": metadata, "primitives": primitives, "node_types": node_types}
+
+
+# The lvnet reading guide is one page, written for the public docs
+# (``docs/reference/lvnet.md``). A wheel carries it as ``data/lvnet.md``
+# (pyproject ``force-include``); a source checkout reads the docs page itself.
+_LVNET_GUIDE_PATHS = (
+    _DATA_DIR / "lvnet.md",
+    Path(__file__).parents[2] / "docs" / "reference" / "lvnet.md",
+)
+
+
+def lvnet_guide() -> str:
+    """Return the lvnet reading guide (Markdown)."""
+    for path in _LVNET_GUIDE_PATHS:
+        if path.is_file():
+            return path.read_text(encoding="utf-8")
+    raise FileNotFoundError("the lvnet reading guide is not installed with lvkit")

@@ -60,10 +60,10 @@ vi 'loadTestsFromTestCase.vi':
     class 'TestSuite.lvclass' with (path="../TestSuite/TestSuite.lvclass")
     subvi 'TestSuite.lvclass:TestSuite_Init.vi' with (path="../TestSuite/TestSuite_Init.vi")
   front-panel:
-    in 'TestLoader in'@11 : Class{'TestLoader.lvclass'} required
+    in 'TestLoader in'@11 : Class{'TestLoader.lvclass'} dynamic-dispatch
     in 'TestCase'@10 : Class{'TestCase.lvclass'} required
     in 'error in (no error)'@8 : Error
-    out 'TestLoader out'@3 : Class{'TestLoader.lvclass'}
+    out 'TestLoader out'@3 : Class{'TestLoader.lvclass'} dynamic-dispatch
     out 'TestSuite'@2 : Class{'TestSuite.lvclass'}
     out 'error out'@0 : Error
     free-label#440 with (text="JKI VI Tester for LabVIEW\\nhttp://jkisoft.com/vi-tester\\nCopyright (C) 2007-2009, JKI <info@jkisoft.com>\\nALL RIGHTS RESERVED\\n")
@@ -296,9 +296,9 @@ vi 'loadTestsFromTestCase.vi' with (language=0, text-encoding="cp1252"):
       out 'TestCase out'@3 : Class{'TestCase.lvclass'}
       out 'error out'@0 : Error
     subvi 'TestCase.lvclass:listAllTestMethods.vi' with (path="../TestCase/TestCase.lvclass", pattern=4815)
-      in 'TestCase in'@11 : Class{'TestCase.lvclass'} required
+      in 'TestCase in'@11 : Class{'TestCase.lvclass'} dynamic-dispatch
       in 'error in (no error)'@8 : Error
-      out 'TestCase out'@3 : Class{'TestCase.lvclass'}
+      out 'TestCase out'@3 : Class{'TestCase.lvclass'} dynamic-dispatch
       out 'test methods'@2 : Array{String}
       out 'error out'@0 : Error
     class 'TestLoader.lvclass' with (path="./TestLoader.lvclass")
@@ -313,11 +313,11 @@ vi 'loadTestsFromTestCase.vi' with (language=0, text-encoding="cp1252"):
       out 'error out'@0 : Error
   front-panel:
     pattern 4815
-    in 'TestLoader in'#215@11 : Class{'TestLoader.lvclass'} required with (stored-class='udClassDDO', terminal=#218)
+    in 'TestLoader in'#215@11 : Class{'TestLoader.lvclass'} dynamic-dispatch with (stored-class='udClassDDO', terminal=#218)
     in 'TestCase'#207@10 : Class{'TestCase.lvclass'} required with (stored-class='udClassDDO', terminal=#212)
     in 'error in (no error)'#51@8 : Error with (class=Cluster, terminal=#133)
       description "The <B>error in</B> cluster can accept error information wired from VIs previously called.  Use this information to decide if any functionality should be bypassed in the event of errors from other VIs.\\n\\nThe pop-up option <B>Explain Error</B> (or Explain Warning) gives more information about the error displayed. "
-    out 'TestLoader out'#259@3 : Class{'TestLoader.lvclass'} with (stored-class='udClassDDO', terminal=#262)
+    out 'TestLoader out'#259@3 : Class{'TestLoader.lvclass'} dynamic-dispatch with (stored-class='udClassDDO', terminal=#262)
     out 'TestSuite'#480@2 : Class{'TestSuite.lvclass'} with (stored-class='udClassDDO', terminal=#482)
     out 'error out'#93@0 : Error with (class=Cluster, terminal=#136)
       description "The <B>error out</B> cluster passes error or warning information out of a VI to be used by other VIs.\\n\\nThe pop-up option <B>Explain Error</B> (or Explain Warning) gives more information about the error displayed."

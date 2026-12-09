@@ -63,7 +63,8 @@ def test_increment_version_number_reads_each_part_of_the_version(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """JKI's Increment Version Number scans one part of the version string with
-    ``%d`` and adds one."""
+    ``%d`` and adds one. Its connector pane (a LabVIEW 8.x file) marks all three
+    inputs required, so every call wires ``error_in``."""
     vi = (
         SAMPLES
         / "JKI-VI-Tester/source/Build Support/Package Builder Utilities"
@@ -79,15 +80,21 @@ def test_increment_version_number_reads_each_part_of_the_version(
     try:
         increment = module.increment_version_number__jki_right_click_build_support
         assert (
-            increment(version_string="1.2.3", action=0).incremented_version_string
+            increment(
+                version_string="1.2.3", action=0, error_in=None
+            ).incremented_version_string
             == "2.0.0"
         )
         assert (
-            increment(version_string="1.2.3", action=1).incremented_version_string
+            increment(
+                version_string="1.2.3", action=1, error_in=None
+            ).incremented_version_string
             == "1.3.0"
         )
         assert (
-            increment(version_string="1.2.3", action=2).incremented_version_string
+            increment(
+                version_string="1.2.3", action=2, error_in=None
+            ).incremented_version_string
             == "1.2.4"
         )
     finally:

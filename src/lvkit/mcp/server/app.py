@@ -92,8 +92,8 @@ For any question about the project, start here:
   For the COUNTS, `vi.callers_count` (0 == no static caller) and
   `vi.impact_score` are precomputed columns — no CTE needed.
 - One VI in depth (pass a path, no load step) — `read_vi` returns its FAITHFUL
-  structure (the netlist IR: signature, SubVI/primitive calls, wiring, control
-  flow). That IR is raw material, not an answer: INTERPRET it and tell the user
+  structure (the netlist: signature, SubVI/primitive calls, wiring, control
+  flow). That netlist is raw material, not an answer: INTERPRET it and tell the user
   what the VI DOES — its purpose — don't just echo operations. `render` draws
   the block diagram as an interactive **HTML viewer** (the faithful visual for
   "show me / draw / what does this look like") and `diff` compares two versions
@@ -101,7 +101,9 @@ For any question about the project, start here:
   `{diff_path}`) — relay that path / open it in a browser, do NOT read the file
   into context or hand-draw one from `read_vi`. NEVER suggest
   opening/screenshotting LabVIEW — these tools ARE how you see it, no license
-  needed.
+  needed. With `format="lvnet"`, `read_vi`/`read_ctl` return lvnet text
+  instead of JSON; read the resource `lvkit://lvnet-guide` (how to read
+  lvnet) before interpreting it.
 - One `.ctl` control / typedef — `read_ctl` returns its type, enum items, and every
   field with its recorded default (nested clusters and arrays included); `render` on
   the same path draws its front panel. Same rules: interpret, relay the path.

@@ -60,7 +60,7 @@ A human-readable signature, inputs/outputs, operations, and control flow — wit
 lvkit describe <path-to.vi> [--userlib <user.lib/>] [--verbose]
 ```
 
-`--verbose` adds a full netlist — a text projection of the block diagram.
+`--format lvnet` prints the VI as lvnet, a text form of its block diagram; see [`docs/reference/lvnet.md`](docs/reference/lvnet.md).
 
 ### Render the block diagram
 Render a VI's block diagram to a faithful, self-contained SVG — nodes, wires, structures, and SubVI icons, all drawn from the parsed graph. No LabVIEW, no screenshots.
@@ -203,6 +203,6 @@ Apache-2.0. See [LICENSE](LICENSE).
 ## Further reading
 
 - [`docs/reference/`](docs/reference/index.md) — per-command reference for the full CLI
-- [`docs/reference/netlist.md`](docs/reference/netlist.md) — the netlist text syntax (`describe --verbose`, `diff`)
+- [`docs/reference/lvnet.md`](docs/reference/lvnet.md) — reading guide to the lvnet text form (`describe --format lvnet`)
 - [`docs/reference/subvi-resolution.md`](docs/reference/subvi-resolution.md) — how lvkit finds SubVIs and libraries
 - [pylabview](https://github.com/mefistotelis/pylabview) — the VI binary parser lvkit builds on
