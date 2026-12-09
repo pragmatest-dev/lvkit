@@ -20,7 +20,12 @@ import pytest
 
 from lvkit.cache_paths import LibraryRoots
 from lvkit.extractor import resolve_extracted
-from lvkit.parser.nodes.event import CONFIRMED_EVENT_TYPES, extract_event_structures
+from lvkit.parser.nodes.event import (
+    CONFIRMED_EVENT_TYPES,
+    USER_EVENT_TYPE_CODE,
+    event_type_name,
+    extract_event_structures,
+)
 from tests.samples import SAMPLES_ROOT
 
 _SAMPLES_ROOT = SAMPLES_ROOT
@@ -657,3 +662,11 @@ def test_confirmed_type_matches_displayed_frame(rel_path: str, code: int) -> Non
         assert CONFIRMED_EVENT_TYPES[signed] == _event_name_of(label), label
         checked += 1
     assert checked, f"{rel_path}: no displayed frame with code 0x{code:08X}"
+
+
+def test_event_type_name_names_confirmed_codes_and_the_user_event() -> None:
+    assert event_type_name(1073741826) == "Value Change"
+    assert event_type_name(USER_EVENT_TYPE_CODE) == "User Event"
+    assert event_type_name(None) is None
+    assert event_type_name(0x12345) is None
+    assert 0x12345 not in CONFIRMED_EVENT_TYPES

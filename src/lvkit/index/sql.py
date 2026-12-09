@@ -347,6 +347,34 @@ VIEWS: dict[str, _View] = {
             "frame": "the selector value of the containing frame (which case/event "
             "frame this node sits in), or NULL. Filter with parent_uid to get a "
             "structure's per-frame contents.",
+            "variable_access": "read or write for a local, global, or shared "
+            "variable access; NULL for other nodes and control reference constants",
+            "variable_id": "local: control terminal uid scoped by vi_path; global: "
+            "the control's position in the global VI's controls as this caller "
+            "saved it (it changes if the global's controls are reordered and the "
+            "caller is re-saved), scoped by callee_key; shared: persistent id from "
+            "the link record. NULL when the access or its identity is unavailable.",
+        },
+    ),
+    "event_source": _View(
+        body="FROM event_sources",
+        columns={
+            "vi_path": "path of the VI owning the Event Structure",
+            "structure_uid": "Event Structure uid within vi_path",
+            "seq": "event index across the structure in stored order",
+            "frame": "the frame the event is handled in, the same value as "
+            "node.frame of a node inside that frame (several events may select "
+            "one frame)",
+            "event": "the event's name as the frame label shows it, e.g. "
+            '"Pane": Mouse Up or Timeout',
+            "type_code": "LabVIEW event type code, or NULL when absent",
+            "event_type": "name of the event type, or NULL when lvkit has no name "
+            "for the type code",
+            "source_terminal_id": "front-panel source terminal, or NULL if unresolved",
+            "source_object_uid": "uid of the front-panel object the event "
+            "comes from, as the file stores it, or NULL",
+            "dynamic_index": "one-based registration row, or NULL for a static event",
+            "dynamic_name": "decoded dynamic User Event name, or NULL",
         },
     ),
     "type_use": _View(

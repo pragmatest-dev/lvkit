@@ -260,6 +260,25 @@ class ConstantFact:
     type_id: str | None = None  # structural id of the constant's type, or None
 
 
+class VariableAccess(StrEnum):
+    READ = "read"
+    WRITE = "write"
+
+
+@dataclass
+class EventSourceFact:
+    """One event in a frame, in the order stored in the VI."""
+
+    frame: str  # the same value as NodeFact.frame of a node in that frame
+    event: str  # the event's part of the frame label, e.g. ``Timeout``
+    type_code: int | None
+    event_type: str | None  # name of a confirmed type code, else None
+    source_terminal_id: str | None
+    source_object_uid: str | None
+    dynamic_index: int | None
+    dynamic_name: str | None
+
+
 @dataclass
 class NodeFact:
     """One block-diagram node — the grep-not-read discovery spine.
@@ -303,6 +322,9 @@ class NodeFact:
     library_unreadable: str | None = None
     parent_uid: str | None = None  # containing structure uid, or None
     frame: str | None = None  # containing frame selector value, or None
+    variable_access: VariableAccess | None = None
+    variable_id: str | None = None
+    event_sources: list[EventSourceFact] = field(default_factory=list)
 
 
 @dataclass

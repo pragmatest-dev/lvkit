@@ -17,6 +17,7 @@ from lvkit.index import store as store_mod
 from lvkit.index.model import (
     OUTPUT,
     ConstantFact,
+    EventSourceFact,
     NodeFact,
     NodeKind,
     TerminalFact,
@@ -196,6 +197,7 @@ def test_describe_schema_lists_all_views():
         "terminal",
         "constant",
         "node",
+        "event_source",
         "type_use",
         "type",
         "type_field",
@@ -327,6 +329,38 @@ def test_nodes_round_trip(tmp_path: Path):
                     kind=NodeKind.EVENT,
                     name="Event Structure",
                     parent_uid="loop0",
+                    event_sources=[
+                        EventSourceFact(
+                            "1",
+                            '"Stop": Value Change',
+                            1073741826,
+                            "Value Change",
+                            "stop",
+                            "20",
+                            None,
+                            None,
+                        ),
+                        EventSourceFact(
+                            "1",
+                            "<Queue.Ready>: User Event",
+                            1000,
+                            None,
+                            None,
+                            None,
+                            2,
+                            "Queue.Ready",
+                        ),
+                        EventSourceFact(
+                            "2",
+                            "Timeout",
+                            1073741825,
+                            "Timeout",
+                            None,
+                            None,
+                            None,
+                            None,
+                        ),
+                    ],
                 ),
                 NodeFact(
                     uid="enq",
@@ -389,6 +423,97 @@ def test_nodes_round_trip(tmp_path: Path):
         ") SELECT uid FROM contained ORDER BY uid",
     )
     assert inside.rows == [["enq"], ["ev0"]]
+
+    events = sql.run_query(
+        tmp_path,
+        "SELECT frame, event, type_code, event_type, source_terminal_id, "
+        "source_object_uid, dynamic_index, dynamic_name FROM event_source "
+        "WHERE structure_uid = 'ev0' ORDER BY seq",
+    )
+    assert events.rows == [
+        [
+            "1",
+            '"Stop": Value Change',
+            1073741826,
+            "Value Change",
+            "stop",
+            "20",
+            None,
+            None,
+        ],
+        ["1", "<Queue.Ready>: User Event", 1000, None, None, None, 2, "Queue.Ready"],
+        ["2", "Timeout", 1073741825, "Timeout", None, None, None, None],
+    ]
+    assert load_index(tmp_path) == facts
+
+
+def test_native_control_reference_is_not_a_variable_read(tmp_path: Path) -> None:
+    from lvkit.graph import InMemoryVIGraph, LoadMode
+    from lvkit.index.build import project_vi_facts
+
+    vi = (
+        Path(__file__).parent
+        / "corpus"
+        / "migration"
+        / "variable-access"
+        / "property_write_read_harness.vi"
+    )
+    graph = InMemoryVIGraph()
+    key = graph.load_vi(vi, LoadMode.NONE)
+    assert key is not None
+    save_index(tmp_path, [project_vi_facts(graph, key, vi, vi.parent)])
+    result = sql.run_query(
+        tmp_path,
+        "SELECT name, variable_access, variable_id FROM node "
+        "WHERE kind='local_variable' AND uid LIKE '%::98'",
+    )
+    assert result.rows == [["target", None, None]]
+
+
+def test_global_variable_identity_is_scoped_by_its_file(tmp_path: Path) -> None:
+    from lvkit.graph import InMemoryVIGraph, LoadMode
+    from lvkit.graph.models import GlobalVariableNode, GlobalVIRef
+    from lvkit.index.build import project_vi_facts
+    from tests.helpers import register_nodes
+
+    vi = (
+        Path(__file__).parent
+        / "corpus"
+        / "migration"
+        / "variable-access"
+        / "property_write_read_harness.vi"
+    )
+    graph = InMemoryVIGraph()
+    key = graph.load_vi(vi, LoadMode.NONE)
+    assert key is not None
+    nodes = []
+    for folder, write in (("a", False), ("b", True)):
+        file = str(tmp_path / folder / "Data.vi")
+        graph._dep_graph.add_node(file)  # noqa: SLF001 — synthetic dependency
+        nodes.append(
+            GlobalVariableNode(
+                id=f"{key}::{folder}",
+                vi_path=key,
+                name="Count",
+                global_vi=GlobalVIRef(
+                    qualified_name="Data.vi", path_tokens=("Data.vi",), key=file
+                ),
+                control_name="Count",
+                param_idx=1,
+                is_write=write,
+            )
+        )
+    register_nodes(graph, nodes, vi_name=key)
+    save_index(tmp_path, [project_vi_facts(graph, key, vi, vi.parent)])
+    result = sql.run_query(
+        tmp_path,
+        "SELECT variable_access, variable_id, callee_key FROM node "
+        "WHERE kind='global_variable' ORDER BY variable_access",
+    )
+    assert result.rows == [
+        ["read", "1", str(tmp_path / "a" / "Data.vi")],
+        ["write", "1", str(tmp_path / "b" / "Data.vi")],
+    ]
 
 
 def test_constant_type_descriptor_round_trips(tmp_path: Path):

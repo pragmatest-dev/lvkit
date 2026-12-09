@@ -46,12 +46,14 @@ from ..models import LVTypeKind
 from .model import (
     ClassFact,
     ConstantFact,
+    EventSourceFact,
     LVProjMemberFact,
     NodeFact,
     NodeKind,
     TerminalFact,
     TypedefFacts,
     TypedefVersionFact,
+    VariableAccess,
     VIFacts,
     WiredTo,
 )
@@ -182,7 +184,9 @@ CREATE TABLE IF NOT EXISTS nodes (
     network_path TEXT,
     library_unreadable TEXT,
     parent_uid TEXT,
-    frame TEXT
+    frame TEXT,
+    variable_access TEXT,
+    variable_id TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_nodes_vi ON nodes(vi_path);
 CREATE INDEX IF NOT EXISTS idx_nodes_kind ON nodes(kind);
@@ -190,6 +194,21 @@ CREATE INDEX IF NOT EXISTS idx_nodes_prim_id ON nodes(prim_id);
 CREATE INDEX IF NOT EXISTS idx_nodes_qualified_name ON nodes(qualified_name);
 CREATE INDEX IF NOT EXISTS idx_nodes_callee_path ON nodes(callee_path);
 CREATE INDEX IF NOT EXISTS idx_nodes_parent_uid ON nodes(parent_uid);
+
+CREATE TABLE IF NOT EXISTS event_sources (
+    vi_path TEXT NOT NULL,
+    structure_uid TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    frame TEXT NOT NULL,
+    event TEXT NOT NULL,
+    type_code INTEGER,
+    event_type TEXT,
+    source_terminal_id TEXT,
+    source_object_uid TEXT,
+    dynamic_index INTEGER,
+    dynamic_name TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_event_sources_vi ON event_sources(vi_path);
 
 -- The closure of types each VI uses: its terminals' and constants' types and
 -- every type nested inside them.
@@ -270,6 +289,7 @@ _CHILD_TABLES = (
     "terminals",
     "constants",
     "nodes",
+    "event_sources",
     "type_uses",
     "vi_types",
     "typedef_uses",
@@ -285,6 +305,7 @@ _ALL_TABLES = (
     "terminals",
     "constants",
     "nodes",
+    "event_sources",
     "type_uses",
     "types",
     "type_fields",
@@ -803,8 +824,8 @@ def _write_vi(conn: sqlite3.Connection, f: VIFacts) -> None:
     conn.executemany(
         "INSERT INTO nodes(vi_path, ord, uid, kind, name, prim_id, "
         "qualified_name, callee_key, callee_path, object_name, method_name, "
-        "network_path, library_unreadable, parent_uid, frame) "
-        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "network_path, library_unreadable, parent_uid, frame, variable_access, "
+        "variable_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         [
             (
                 f.path,
@@ -822,8 +843,32 @@ def _write_vi(conn: sqlite3.Connection, f: VIFacts) -> None:
                 n.library_unreadable,
                 n.parent_uid,
                 n.frame,
+                n.variable_access,
+                n.variable_id,
             )
             for i, n in enumerate(f.nodes)
+        ],
+    )
+    conn.executemany(
+        "INSERT INTO event_sources(vi_path, structure_uid, seq, frame, event, "
+        "type_code, event_type, source_terminal_id, source_object_uid, "
+        "dynamic_index, dynamic_name) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        [
+            (
+                f.path,
+                n.uid,
+                seq,
+                e.frame,
+                e.event,
+                e.type_code,
+                e.event_type,
+                e.source_terminal_id,
+                e.source_object_uid,
+                e.dynamic_index,
+                e.dynamic_name,
+            )
+            for n in f.nodes
+            for seq, e in enumerate(n.event_sources)
         ],
     )
     conn.executemany(
@@ -1100,11 +1145,41 @@ def load(project_root: Path) -> list[VIFacts]:
                 )
             )
 
+        events_by_structure: dict[tuple[str, str], list[EventSourceFact]] = {}
+        for (
+            vi_path,
+            structure_uid,
+            frame,
+            event,
+            type_code,
+            event_type,
+            source_terminal_id,
+            source_object_uid,
+            dynamic_index,
+            dynamic_name,
+        ) in conn.execute(
+            "SELECT vi_path, structure_uid, frame, event, type_code, event_type, "
+            "source_terminal_id, source_object_uid, dynamic_index, dynamic_name "
+            "FROM event_sources ORDER BY vi_path, structure_uid, seq"
+        ):
+            events_by_structure.setdefault((vi_path, structure_uid), []).append(
+                EventSourceFact(
+                    frame=frame,
+                    event=event,
+                    type_code=type_code,
+                    event_type=event_type,
+                    source_terminal_id=source_terminal_id,
+                    source_object_uid=source_object_uid,
+                    dynamic_index=dynamic_index,
+                    dynamic_name=dynamic_name,
+                )
+            )
+
         nodes_by_vi: dict[str, list[NodeFact]] = {}
         for row in conn.execute(
             "SELECT vi_path, uid, kind, name, prim_id, qualified_name, "
             "callee_key, callee_path, object_name, method_name, network_path, "
-            "library_unreadable, parent_uid, frame "
+            "library_unreadable, parent_uid, frame, variable_access, variable_id "
             "FROM nodes ORDER BY vi_path, ord"
         ):
             (
@@ -1122,6 +1197,8 @@ def load(project_root: Path) -> list[VIFacts]:
                 library_unreadable,
                 parent_uid,
                 frame,
+                variable_access,
+                variable_id,
             ) = row
             nodes_by_vi.setdefault(vi_path, []).append(
                 NodeFact(
@@ -1138,6 +1215,13 @@ def load(project_root: Path) -> list[VIFacts]:
                     library_unreadable=library_unreadable,
                     parent_uid=parent_uid,
                     frame=frame,
+                    variable_access=(
+                        VariableAccess(variable_access)
+                        if variable_access is not None
+                        else None
+                    ),
+                    variable_id=variable_id,
+                    event_sources=events_by_structure.get((vi_path, uid), []),
                 )
             )
 

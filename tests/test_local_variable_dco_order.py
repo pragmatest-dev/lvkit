@@ -16,6 +16,7 @@ from pathlib import Path
 
 from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.models import LocalVariableNode
+from lvkit.index.build import project_vi_facts
 from lvkit.parser.models import ParsedBlockDiagram
 from lvkit.parser.vi import _parse_front_panel
 
@@ -125,6 +126,18 @@ def test_local_variables_resolve_through_ddolist(tmp_path: Path) -> None:
     assert locals_by_uid["300"].control_name == "Alpha"
     # no <paramIdx> -> 0 -> <ddoList>[0] -> uid 20 -> "Beta"
     assert locals_by_uid["400"].control_name == "Beta"
+
+    facts = project_vi_facts(graph, vi, bd_xml, tmp_path)
+    accesses = {
+        node.uid.rsplit("::", 1)[-1]: (node.variable_access, node.variable_id)
+        for node in facts.nodes
+        if node.variable_access
+    }
+    assert accesses == {
+        "300": ("write", locals_by_uid["300"].control_terminal_id),
+        "400": ("write", locals_by_uid["400"].control_terminal_id),
+    }
+    assert accesses["300"][1] != accesses["400"][1]
 
 
 def test_terminals_carry_their_place_in_the_tabbing_order(tmp_path: Path) -> None:

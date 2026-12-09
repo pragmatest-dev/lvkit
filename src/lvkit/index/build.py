@@ -47,9 +47,11 @@ from ..graph.models import (
 from ..graph.models import FormulaNode as GraphFormulaNode
 from ..graph.models import PrimitiveNode as GraphPrimitiveNode
 from ..graph.node_kinds import NodeType
-from ..graph.operations import shown_frame_value, structure_frames
+from ..graph.operations import frame_key, shown_frame_value, structure_frames
 from ..models import FPTerminal
+from ..parser.constants import NODE_CLASS_CTL_REF_CONST
 from ..parser.node_types import get_display_name
+from ..parser.nodes.event import event_type_name
 from ..run_report import (
     CacheWriteError,
     ProblemStage,
@@ -62,11 +64,13 @@ from .folder_dependence import folder_sensitive
 from .model import (
     ClassFact,
     ConstantFact,
+    EventSourceFact,
     LVProjMemberFact,
     NodeFact,
     NodeKind,
     TerminalFact,
     TypedefVersionFact,
+    VariableAccess,
     VIFacts,
     WiredTo,
 )
@@ -755,6 +759,11 @@ def project_vi_facts(
             ),
             parent_uid=gn.parent,
             frame=_shown_frame(graph, gn),
+            variable_access=_variable_access(gn),
+            variable_id=_variable_id(gn),
+            event_sources=(
+                _event_sources(gn) if isinstance(gn, EventStructureNode) else []
+            ),
         )
         for gn in graph.iter_nodes(vi_name)
     ]
@@ -869,6 +878,48 @@ def project_vi_facts(
         health_broken_poly=health.broken_poly,
         health_is_broken=health.is_broken,
     )
+
+
+def _variable_access(node: AnyGraphNode) -> VariableAccess | None:
+    if isinstance(node, LocalVariableNode):
+        if node.node_type == NODE_CLASS_CTL_REF_CONST:
+            return None
+        return VariableAccess.WRITE if node.is_write else VariableAccess.READ
+    if isinstance(node, (GlobalVariableNode, SharedVariableNode)):
+        return VariableAccess.WRITE if node.is_write else VariableAccess.READ
+    return None
+
+
+def _event_sources(node: EventStructureNode) -> list[EventSourceFact]:
+    return [
+        EventSourceFact(
+            frame=str(shown_frame_value(node.frames, frame_key(frame, position))),
+            event=event.label,
+            type_code=event.type_code,
+            event_type=event_type_name(event.type_code),
+            source_terminal_id=event.source_terminal_id,
+            source_object_uid=event.source_ddo_uid,
+            dynamic_index=event.dyn_index,
+            dynamic_name=event.dynamic_name,
+        )
+        for position, frame in enumerate(node.frames)
+        for event in frame.events
+    ]
+
+
+def _variable_id(node: AnyGraphNode) -> str | None:
+    """The identity within the variable's owning VI or library, never its label."""
+    if isinstance(node, LocalVariableNode):
+        return (
+            node.control_terminal_id
+            if node.node_type != NODE_CLASS_CTL_REF_CONST
+            else None
+        )
+    if isinstance(node, GlobalVariableNode):
+        return str(node.param_idx)
+    if isinstance(node, SharedVariableNode) and node.library is not None:
+        return node.library.persistent_id or None
+    return None
 
 
 def _shown_frame(graph: InMemoryVIGraph, node: AnyGraphNode) -> str | None:
