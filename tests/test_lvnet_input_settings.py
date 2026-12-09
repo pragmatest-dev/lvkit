@@ -32,7 +32,6 @@ def _source(read: bool = True) -> NetlistInstance:
         outputs=[
             NetlistOutput(
                 net=NodeTerminal("5", "a", 0),
-                type="Boolean",
                 lv_type=_BOOLEAN,
                 read=read,
             )
@@ -45,12 +44,11 @@ def _binding(
 ) -> NetlistTerminalBinding:
     return NetlistTerminalBinding(
         name="x",
-        type="Boolean",
         net=net,
         default=(
             None
             if net is not None
-            else DefaultValue(UnknownDefault.UNKNOWN, "TF", _BOOLEAN)
+            else DefaultValue(UnknownDefault.UNKNOWN, _BOOLEAN)
         ),
         inverted=inverted,
         lv_type=_BOOLEAN,

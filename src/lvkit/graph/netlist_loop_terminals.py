@@ -33,7 +33,7 @@ def _declared(terminal: str, *faces: Terminal | None) -> TunnelType:
     if found.lv_type is not None:
         return found
     fixed = fixed_terminal_type(terminal)
-    return TunnelType(fixed.type_descriptor(), fixed) if fixed is not None else found
+    return TunnelType(fixed) if fixed is not None else found
 
 
 def build_loop_head_terminals(

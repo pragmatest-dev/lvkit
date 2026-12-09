@@ -65,6 +65,7 @@ from .netref_text import (
     ref_terminal,
     structure_terminal_text,
 )
+from .op_walk import ComponentPort, port_type_text
 from .typedef import TypedefField, TypedefInfo, TypedefRef
 
 
@@ -117,7 +118,7 @@ def _merge_source_to_dict(
     if isinstance(source, DefaultValue):
         return {
             "kind": "default",
-            "type": source.type_descriptor,
+            "type": _type_text(source.lv_type, "?"),
             "literal": default_value_text(source),
         }
     return _netref_to_dict(source, names)
@@ -209,7 +210,7 @@ def _terminal_to_dict(terminal: ScopeTerminal, names: NetNames) -> dict[str, Any
     return {
         "net": structure_terminal_text(terminal.net, names),
         "direction": terminal.direction,
-        "type": terminal.declared.label,
+        "type": _type_text(terminal.declared.lv_type, "?"),
         "hidden": terminal.hidden,
         "source": (
             _merge_source_to_dict(terminal.source, names)
@@ -241,8 +242,10 @@ def _merge_to_dict(merge: ScopeOutput, names: NetNames) -> dict[str, Any]:
 def _component_to_dict(comp: NetlistComponent) -> dict[str, Any]:
     return {
         "name": comp.name,
-        "inputs": [{"name": p.name, "type": p.type} for p in comp.inputs],
-        "outputs": [{"name": p.name, "type": p.type} for p in comp.outputs],
+        "inputs": [{"name": p.name, "type": _port_type_text(p)} for p in comp.inputs],
+        "outputs": [
+            {"name": p.name, "type": _port_type_text(p)} for p in comp.outputs
+        ],
     }
 
 
@@ -275,6 +278,18 @@ def _feedback_to_dict(fb: NetlistFeedback, names: NetNames) -> dict[str, Any]:
             _netref_to_dict(fb.recur, names) if fb.recur is not None else None
         ),
     }
+
+
+def _type_text(lv_type: LVType | None, unknown: str) -> str:
+    """The JSON text of a type: its descriptor, or ``unknown`` when none is
+    recorded."""
+    return (lv_type.type_descriptor() if lv_type is not None else "") or unknown
+
+
+def _port_type_text(port: ComponentPort) -> str | None:
+    """The JSON text of a component port's type: ``None`` when the port records
+    none."""
+    return port_type_text(port) if port.recorded else None
 
 
 def _lv_type_to_dict(lv_type: LVType) -> dict[str, Any]:
@@ -386,7 +401,11 @@ def _dependency_terminal_to_dict(t: ConnectorPaneTerminal) -> dict[str, Any]:
     """One ``uses:`` dependency's own interface terminal -- the JSON
     counterpart of its ``uses:`` connector-pane line (``interface_line_text``):
     name, type and direction. ``verbose``-only caller (``_dependency_to_dict``)."""
-    d: dict[str, Any] = {"name": t.name, "type": t.type, "direction": t.direction}
+    d: dict[str, Any] = {
+        "name": t.name,
+        "type": t.type_label(),
+        "direction": t.direction,
+    }
     if t.lv_type is not None:
         d["lv_type"] = _lv_type_to_dict(t.lv_type)
     return d
@@ -599,7 +618,7 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
             "terminals": [
                 {
                     "name": p.name,
-                    "type": p.type,
+                    "type": p.type_label(),
                     "direction": p.direction,
                     "index": p.index,
                     "required": p.is_required,
@@ -643,7 +662,7 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
         "inputs": [
             {
                 "name": inp.name,
-                "type": inp.type_descriptor,
+                "type": _type_text(inp.lv_type, "Any"),
                 "caption": inp.caption,
                 "caption_visible": inp.caption_visible,
                 **_scope_entry(placed.reads.get(inp.terminal_uid or inp.name)),
@@ -658,7 +677,7 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
         "outputs": [
             {
                 "name": o.name,
-                "type": o.type_descriptor,
+                "type": _type_text(o.lv_type, "Any"),
                 "source": _netref_to_dict(o.source, names) if o.source else None,
                 "caption": o.caption,
                 "caption_visible": o.caption_visible,

@@ -570,13 +570,11 @@ class ComponentPort:
     """One named, typed port on a component's declared interface."""
 
     name: str
-    # None when neither the callee nor the call records the port's type.
-    type: str | None
-
-
-def _type_text(lv_type: LVType | None) -> str:
-    """A port's type as lvkit writes it; ``Any`` when none is known."""
-    return lv_type.type_descriptor() if lv_type else "Any"
+    lv_type: LVType | None
+    # False when neither the callee nor the call records the port's type: the
+    # signature then names the port alone. A recorded port whose ``lv_type`` is
+    # ``None`` has a type that did not resolve (``Any``).
+    recorded: bool = True
 
 
 def is_void_slot(lv_type: LVType | None) -> bool:
@@ -586,12 +584,12 @@ def is_void_slot(lv_type: LVType | None) -> bool:
     return lv_type is not None and lv_type.type_descriptor() == "Void"
 
 
-def _recorded_type(lv_type: LVType | None) -> str | None:
+def _recorded_type(lv_type: LVType | None) -> LVType | None:
     """The type a call records for a terminal, None when it records none (no
     type, or a ``Void`` slot)."""
     if lv_type is None or is_void_slot(lv_type):
         return None
-    return lv_type.type_descriptor()
+    return lv_type
 
 
 def _subvi_ports(
@@ -616,11 +614,11 @@ def _subvi_ports(
     if callee_key is not None:
         sctx = graph.get_vi_context(callee_key)
         ins = [
-            ComponentPort(name=t.name or str(t.index), type=_type_text(t.lv_type))
+            ComponentPort(name=t.name or str(t.index), lv_type=t.lv_type)
             for t in sctx.inputs
         ]
         outs = [
-            ComponentPort(name=t.name or str(t.index), type=_type_text(t.lv_type))
+            ComponentPort(name=t.name or str(t.index), lv_type=t.lv_type)
             for t in sctx.outputs
         ]
         return ins, outs
@@ -633,7 +631,7 @@ def _subvi_ports(
             t.index: t for t in call.terminals if t.index is not None and t.index >= 0
         }
         # (position, direction, name, type) of every port, catalog first.
-        placed: dict[int, tuple[TerminalDirection, str, str | None]] = {}
+        placed: dict[int, tuple[TerminalDirection, str, LVType | None]] = {}
         for t in entry.terminals:
             if t.index is None or t.index in placed:
                 continue
@@ -662,8 +660,12 @@ def _subvi_ports(
             TerminalDirection.OUTPUT: [],
         }
         for index in sorted(placed):
-            direction, name, type_text = placed[index]
-            ports[direction].append(ComponentPort(name=name, type=type_text))
+            direction, name, port_type = placed[index]
+            ports[direction].append(
+                ComponentPort(
+                    name=name, lv_type=port_type, recorded=port_type is not None
+                )
+            )
         return ports[TerminalDirection.INPUT], ports[TerminalDirection.OUTPUT]
     return None
 
@@ -677,5 +679,13 @@ def _render_ports(ins: list[ComponentPort], outs: list[ComponentPort]) -> str:
 
 
 def _port_text(port: ComponentPort) -> str:
-    """``name: Type``, or the name alone when its type is not known."""
-    return port.name if port.type is None else f"{port.name}: {port.type}"
+    """``name: Type``, or the name alone when its type is not recorded."""
+    if not port.recorded:
+        return port.name
+    return f"{port.name}: {port_type_text(port)}"
+
+
+def port_type_text(port: ComponentPort) -> str:
+    """A recorded port's type as lvkit writes it; ``Any`` when it did not
+    resolve."""
+    return port.lv_type.type_descriptor() if port.lv_type else "Any"

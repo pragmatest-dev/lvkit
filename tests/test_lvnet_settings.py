@@ -366,10 +366,10 @@ def _function(name: str, settings: FunctionSettings | None, uid: str = "12"):
         occurrence=None,
         inputs=[
             NetlistTerminalBinding(
-                name=None, type="TF", net=_control_ref("a"), lv_type=_BOOLEAN, index=1
+                name=None, net=_control_ref("a"), lv_type=_BOOLEAN, index=1
             )
         ],
-        outputs=[NetlistOutput(net=ref, type="TF", lv_type=_BOOLEAN)],
+        outputs=[NetlistOutput(net=ref, lv_type=_BOOLEAN)],
         kind=NetlistInstanceKind.FUNCTION,
         settings=settings,
     )
@@ -433,7 +433,7 @@ def _loop(uid: str, kind: str, settings, outputs=None, count=None, selector=None
             ScopeTerminal(
                 net=StructureTerminal(uid, BorderKind.COUNT, None),
                 direction="in",
-                declared=TunnelType("I32", _I32),
+                declared=TunnelType(_I32),
                 source=count or unwired_default("unwired", _I32),
             )
         )
@@ -442,7 +442,7 @@ def _loop(uid: str, kind: str, settings, outputs=None, count=None, selector=None
             ScopeTerminal(
                 net=StructureTerminal(uid, BorderKind.PARALLEL_INSTANCES, None),
                 direction="in",
-                declared=TunnelType("I32", _I32),
+                declared=TunnelType(_I32),
                 source=_control_ref("n"),
             )
         )
@@ -451,7 +451,7 @@ def _loop(uid: str, kind: str, settings, outputs=None, count=None, selector=None
             ScopeTerminal(
                 net=StructureTerminal(uid, BorderKind.CONDITION, None),
                 direction="in",
-                declared=TunnelType("TF", _BOOLEAN),
+                declared=TunnelType(_BOOLEAN),
             )
         )
     terminals.append(_iteration(uid))
@@ -528,7 +528,7 @@ def test_case_insensitive_round_trips(insensitive: bool) -> None:
             ScopeTerminal(
                 net=StructureTerminal("5", BorderKind.SELECTOR, None),
                 direction="in",
-                declared=TunnelType("String", _STRING),
+                declared=TunnelType(_STRING),
                 source=_control_ref("sel"),
             )
         ],
@@ -560,7 +560,7 @@ def test_feedback_node_settings_round_trip(
 ) -> None:
     feedback = NetlistFeedback(
         uid="12",
-        init=_control_ref("seed") if initialized else DefaultValue("0.0", "DBL", _DBL),
+        init=_control_ref("seed") if initialized else DefaultValue("0.0", _DBL),
         recur=_control_ref("x"),
         settings=FeedbackSettings(delay=delay),
         lv_type=_DBL,
@@ -576,10 +576,10 @@ def test_feedback_node_settings_round_trip(
 
 @pytest.mark.parametrize("initialized", [True, False])
 def test_shift_register_initialized_round_trips(initialized: bool) -> None:
-    init = _control_ref("seed") if initialized else DefaultValue("0", "TF", _BOOLEAN)
+    init = _control_ref("seed") if initialized else DefaultValue("0", _BOOLEAN)
     net = StructureTerminal("5", BorderKind.SHIFT_REGISTER, 0)
     register = ScopeTerminal(
-        net=net, direction="in", declared=TunnelType("TF", _BOOLEAN), source=init
+        net=net, direction="in", declared=TunnelType(_BOOLEAN), source=init
     )
     loop = _loop(
         "5",
@@ -621,7 +621,7 @@ def _shared_variable(settings: SharedVariableSettings, unreadable: str | None = 
         name="Value",
         occurrence=None,
         inputs=[],
-        outputs=[NetlistOutput(net=ref, type="TF", lv_type=_BOOLEAN)],
+        outputs=[NetlistOutput(net=ref, lv_type=_BOOLEAN)],
         kind=NetlistInstanceKind.SHARED_VARIABLE,
         library=None if unreadable else "SV.lvlib",
         access="read",
@@ -720,8 +720,8 @@ def test_a_shift_register_in_json_carries_its_state() -> None:
         ScopeTerminal(
             net=net,
             direction="in",
-            declared=TunnelType("TF", _BOOLEAN),
-            source=DefaultValue("0", "TF", _BOOLEAN),
+            declared=TunnelType(_BOOLEAN),
+            source=DefaultValue("0", _BOOLEAN),
         )
     )
     scope = netlist_to_dict(_module(["x"], [loop]))["body"][0]

@@ -56,7 +56,6 @@ def unused_slots(
     missing = [
         NetlistTerminalBinding(
             name=None,
-            type=VOID_TYPE,
             net=None,
             default=unwired_default(_LVNET_UNWIRED_KEYWORD, void),
             lv_type=void,

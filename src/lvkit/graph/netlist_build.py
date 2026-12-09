@@ -204,6 +204,7 @@ from .op_walk import (
     _terminal_display_name,
     correlate_property_terminals,
     is_void_slot,
+    port_type_text,
 )
 from .operations import frame_key
 from .queries import ClassContext, collect_class_context
@@ -226,11 +227,9 @@ if TYPE_CHECKING:
 def _type_default(lv_type: LVType | None) -> DefaultValue:
     """What an unwired case-output tunnel holds under "use default if unwired": its
     type's default, or no known value for a type whose default is not read."""
-    label = lv_type.type_descriptor() if lv_type is not None else "?"
     default = default_structured_value(lv_type)
     return DefaultValue(
         value=UnknownDefault.UNKNOWN if default is None else default,
-        type_descriptor=label,
         lv_type=lv_type,
     )
 
@@ -265,12 +264,18 @@ def _component_terminal_name(term: Terminal) -> str:
     return _terminal_display_name(term) or str(term.index)
 
 
+def _port_type_key(port: ComponentPort) -> str | None:
+    """What tells two ports' types apart: the type's descriptor, ``Any`` for a
+    recorded type that did not resolve, ``None`` for a port that records none."""
+    return port_type_text(port) if port.recorded else None
+
+
 def _port_signature(ins: list[ComponentPort], outs: list[ComponentPort]) -> str:
     """Canonical string form of a synthesized interface, used only to
     detect whether two same-identity instances genuinely differ (a real
     polymorphic collision) -- never rendered."""
-    in_str = "|".join(f"{p.name}:{p.type}" for p in ins)
-    out_str = "|".join(f"{p.name}:{p.type}" for p in outs)
+    in_str = "|".join(f"{p.name}:{_port_type_key(p)}" for p in ins)
+    out_str = "|".join(f"{p.name}:{_port_type_key(p)}" for p in outs)
     return f"{in_str}=>{out_str}"
 
 
@@ -380,14 +385,12 @@ def _pane_terminal(
     control_class, stored_class, element_class, element_stored = _control_classes(t)
     return ConnectorPaneTerminal(
         name=t.name or direction,
-        # FAITHFUL label (family-word fallback when unresolved) -- same as
-        # describe's ## Inputs/## Outputs, never the codegen "Any".
-        type=t.type_label(),
         direction=direction,
         index=None if off_pane else t.index,
         wiring_requirement=requirement_state(t, direction),
         default=_pane_default(t),
         lv_type=t.lv_type,
+        type_kind=None if t.lv_type is not None else t.type_kind,
         caption=caption,
         caption_visible=caption_visible,
         unit_label=t.unit_label if isinstance(t, FPTerminal) else None,
@@ -1390,7 +1393,6 @@ def _build_instance_gn(
         inputs.append(
             NetlistTerminalBinding(
                 name=None if unused else _terminal_display_name(t) or None,
-                type=t.type_descriptor() or "?",
                 net=net,
                 default=(
                     None
@@ -1407,7 +1409,6 @@ def _build_instance_gn(
     outputs = [
         NetlistOutput(
             net=_term_ref(uid, t),
-            type=t.type_descriptor() or "?",
             lv_type=t.lv_type,
             read=any(
                 e.terminal_id not in build_ctx.unreadable_local_terminals
@@ -1769,16 +1770,11 @@ def _build_constant_gn(node: ConstantNode) -> NetlistConstant:
     """A constant with its own line (lvnet §10.1), see
     ``_constant_line_items_gn``. Its ``value`` is the same decoded value
     ``_resolve_source_gn``'s inline-literal branch holds."""
-    type_desc = node.lv_type.type_descriptor() if node.lv_type else "?"
     return NetlistConstant(
         uid=uid_of(node.id),
         label=node.label_text,
         label_visible=node.label_visible,
-        type=type_desc,
         value=constant_model_value(node),
-        terse_type=(
-            node.lv_type.type_descriptor(expand_named=False) if node.lv_type else None
-        ),
         lv_type=node.lv_type,
         display_format=node.display_format,
         unit_label=node.unit_label,
@@ -1818,11 +1814,6 @@ def _constant_line_items_gn(
 _STATIC_VI_REFERENCE_NAME = get_display_name(NODE_CLASS_CTL_REF_CONST)
 
 
-def _reference_type_text(ref: StaticVIReferenceNode) -> str:
-    """The type a Static VI Reference's output stores, as the node line writes it."""
-    return ref.lv_type.type_descriptor() if ref.lv_type else "?"
-
-
 def _static_vi_reference_items_gn(
     graph: InMemoryVIGraph,
     child_uids: list[str] | tuple[str, ...],
@@ -1847,7 +1838,6 @@ def _static_vi_reference_items_gn(
                                 name=_STATIC_VI_REFERENCE_NAME,
                                 index=0,
                             ),
-                            type=_reference_type_text(child),
                             lv_type=child.lv_type,
                             read=True,
                         )
@@ -2503,7 +2493,7 @@ def _synthesize_ports_gn(
     for t in sorted(terminals, key=lambda t: t.index):
         port = ComponentPort(
             name=_component_terminal_name(t),
-            type=t.lv_type.type_descriptor() if t.lv_type else "Any",
+            lv_type=t.lv_type,
         )
         (ins if t.direction == "input" else outs).append(port)
     return ins, outs
@@ -2635,7 +2625,6 @@ def _interface_terminal(pane: ConnectorPaneTerminal) -> ConnectorPaneTerminal:
     file."""
     return ConnectorPaneTerminal(
         name=pane.name,
-        type=pane.type,
         direction=pane.direction,
         index=pane.index,
         wiring_requirement=pane.wiring_requirement,
@@ -2803,7 +2792,7 @@ def _manifest_order(dep: NetlistDependency) -> tuple[object, ...]:
     return (
         dep.qualified,
         dep.unreadable or "",
-        tuple((t.direction, t.name, t.type) for t in dep.interface),
+        tuple((t.direction, t.name, t.type_label()) for t in dep.interface),
         tuple((s.frame, s.uid) for s in dep.type_specializations),
     )
 
@@ -2819,7 +2808,6 @@ def _boundary_output(
     when nothing drives it)."""
     return BoundaryOutput(
         name=t.name or "output",
-        type_descriptor=t.lv_type.type_descriptor() if t.lv_type else "Any",
         lv_type=t.lv_type,
         source=_resolve_source_gn(graph, ctx, vi_name, t.id, build_ctx),
         caption=_fp_caption(t)[0],
@@ -2866,7 +2854,6 @@ def build_netlist_from_graph(
     inputs = [
         NetlistBoundaryInput(
             name=t.name or "input",
-            type_descriptor=t.lv_type.type_descriptor() if t.lv_type else "Any",
             lv_type=t.lv_type,
             caption=_fp_caption(t)[0],
             caption_visible=_fp_caption(t)[1],

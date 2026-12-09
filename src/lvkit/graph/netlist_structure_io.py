@@ -94,7 +94,7 @@ def tunnel_type_of(*faces: Terminal | None) -> TunnelType:
     face = next((f for f in faces if f is not None and f.lv_type is not None), None)
     if face is None:
         return TunnelType()
-    return TunnelType(face.type_descriptor() or "?", face.lv_type)
+    return TunnelType(face.lv_type)
 
 
 def frame_output_tunnel_outers(node: AnyGraphNode) -> list[Terminal]:

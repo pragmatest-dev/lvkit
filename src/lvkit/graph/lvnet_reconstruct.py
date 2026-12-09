@@ -509,7 +509,6 @@ def _reconstruct_instance(
             inputs.append(
                 NetlistTerminalBinding(
                     name=t.name,
-                    type=t.type,
                     net=net,
                     default=default,
                     inverted=t.inverted,
@@ -531,7 +530,6 @@ def _reconstruct_instance(
             outputs.append(
                 NetlistOutput(
                     net=ref,
-                    type=t.type,
                     lv_type=terminal_type,
                     hidden=t.hidden,
                     line_order=line_order,
@@ -571,7 +569,6 @@ def _reconstruct_instance(
         outputs.append(
             NetlistOutput(
                 net=target.value_terminal,
-                type=reference_type,
                 lv_type=types.read_wire(reference_type),
             )
         )
@@ -619,7 +616,6 @@ def _reconstruct_constant(
     target = registry[item.handle]
     return NetlistConstant(
         uid=target.uid,
-        type=item.type,
         value=target.constant_value,
         label=target.label,
         label_visible=target.label_visible,
@@ -963,7 +959,6 @@ def _pane_terminal(
     lv_type = types.read(type_text)
     return ConnectorPaneTerminal(
         name=name,
-        type=type_text,
         direction=direction,
         index=index,
         wiring_requirement=requirement,
@@ -1151,7 +1146,6 @@ def reconstruct_module(parsed: ParsedLvnet) -> NetlistModule:
     inputs = [
         NetlistBoundaryInput(
             name=pane.name,
-            type_descriptor=pane.type,
             lv_type=pane.lv_type,
             caption=pane.caption,
             caption_visible=pane.caption_visible,
@@ -1183,7 +1177,6 @@ def _complete_indicator(
     drive: BoundaryOutput, pane: ConnectorPaneTerminal
 ) -> BoundaryOutput:
     """The drive line's indicator with the type and caption of its row."""
-    drive.type_descriptor = pane.type
     drive.lv_type = pane.lv_type
     drive.caption = pane.caption
     drive.caption_visible = pane.caption_visible

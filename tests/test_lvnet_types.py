@@ -401,7 +401,6 @@ def _module(constant_type: LVType, pane_type: LVType | None) -> NetlistModule:
         terminals.append(
             ConnectorPaneTerminal(
                 name="in",
-                type="x",
                 direction="input",
                 index=0,
                 wiring_requirement=WiringRequirement.UNKNOWN,
@@ -416,7 +415,6 @@ def _module(constant_type: LVType, pane_type: LVType | None) -> NetlistModule:
         body=[
             NetlistConstant(
                 uid="7",
-                type="x",
                 value="3",
                 lv_type=constant_type,
             )
@@ -517,12 +515,10 @@ def test_an_unwired_void_slot_of_a_subvi_call_is_compared_like_any_terminal() ->
     as a ``Void`` output something reads and any other node's terminal do."""
     error = NetlistOutput(
         net=NodeTerminal(node_uid="5", name="error out", index=0),
-        type="Error",
         lv_type=_prim("Boolean"),
     )
     spare = NetlistOutput(
         net=NodeTerminal(node_uid="5", name=None, index=1),
-        type="Void",
         read=False,
     )
     read_void = dataclasses.replace(spare, read=True)

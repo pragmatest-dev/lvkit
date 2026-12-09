@@ -34,7 +34,6 @@ def _pane(
 ) -> ConnectorPaneTerminal:
     return ConnectorPaneTerminal(
         name=name,
-        type=type_name,
         direction=direction,
         index=index,
         wiring_requirement=requirement,
@@ -98,10 +97,10 @@ def test_a_line_reads_back_to_its_name_direction_slot_and_requirement() -> None:
     )
     rebuilt = _read(_lines(dep, verbose=True))
     assert [
-        (t.name, t.direction, t.index, t.wiring_requirement, t.type)
+        (t.name, t.direction, t.index, t.wiring_requirement, t.type_label())
         for t in rebuilt.interface
     ] == [
-        (t.name, t.direction, t.index, t.wiring_requirement, t.type)
+        (t.name, t.direction, t.index, t.wiring_requirement, t.type_label())
         for t in dep.interface
     ]
 

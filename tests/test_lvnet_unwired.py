@@ -29,16 +29,16 @@ def _terminal(clause: str):
 
 
 def test_the_empty_value_is_bare_and_an_unknown_value_is_a_question_mark() -> None:
-    assert lvnet_unwired_trailing(DefaultValue("0", "I32", _I32)) == "unwired"
-    unknown = DefaultValue(UnknownDefault.UNKNOWN, "TestCase.lvclass")
+    assert lvnet_unwired_trailing(DefaultValue("0", _I32)) == "unwired"
+    unknown = DefaultValue(UnknownDefault.UNKNOWN)
     assert lvnet_unwired_trailing(unknown) == "unwired ; default ?"
 
 
 def test_another_value_and_a_behaviour_follow_default() -> None:
     assert (
-        lvnet_unwired_trailing(DefaultValue("7", "I32", _I32)) == "unwired ; default 7"
+        lvnet_unwired_trailing(DefaultValue("7", _I32)) == "unwired ; default 7"
     )
-    rest = DefaultValue(DefaultBehavior.REST, "String", _STRING)
+    rest = DefaultValue(DefaultBehavior.REST, _STRING)
     assert lvnet_unwired_trailing(rest) == 'unwired ; default-behavior "rest"'
 
 

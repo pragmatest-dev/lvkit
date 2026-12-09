@@ -45,11 +45,10 @@ def _in(
 ) -> NetlistTerminalBinding:
     return NetlistTerminalBinding(
         name=name,
-        type=lv_type.type_descriptor() or "?",
         net=None,
         default=None
         if hidden
-        else DefaultValue(UnknownDefault.UNKNOWN, lv_type.type_descriptor(), lv_type),
+        else DefaultValue(UnknownDefault.UNKNOWN, lv_type),
         lv_type=lv_type,
         index=index,
         path=path,
@@ -69,7 +68,6 @@ def _out(
 ) -> NetlistOutput:
     return NetlistOutput(
         net=NodeTerminal(uid, name, index, path),
-        type=lv_type.type_descriptor() or "?",
         lv_type=lv_type,
         hidden=hidden,
         read=read,

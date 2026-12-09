@@ -62,7 +62,6 @@ def _module(caption: str | None, *, visible: bool) -> NetlistModule:
         inputs=[
             NetlistBoundaryInput(
                 name="txt",
-                type_descriptor="String",
                 lv_type=string,
                 caption=caption,
                 caption_visible=visible,
@@ -71,7 +70,6 @@ def _module(caption: str | None, *, visible: bool) -> NetlistModule:
         outputs=[
             BoundaryOutput(
                 name="out",
-                type_descriptor="String",
                 source=None,
                 lv_type=string,
                 caption=caption,
@@ -83,7 +81,6 @@ def _module(caption: str | None, *, visible: bool) -> NetlistModule:
             terminals=[
                 ConnectorPaneTerminal(
                     name=name,
-                    type="String",
                     direction=direction,
                     index=index,
                     wiring_requirement=WiringRequirement.UNKNOWN,

@@ -73,7 +73,6 @@ def _pane(
 ) -> ConnectorPaneTerminal:
     return ConnectorPaneTerminal(
         name=name,
-        type=type_label,
         direction=direction,
         index=index,
         wiring_requirement=rule,
@@ -98,11 +97,10 @@ def _node(uid: str, source: ControlRef | None) -> NetlistInstance:
         inputs=[
             NetlistTerminalBinding(
                 name="x",
-                type="I32",
                 net=source,
                 default=None
                 if source is not None
-                else DefaultValue(UnknownDefault.UNKNOWN, "I32", _I32),
+                else DefaultValue(UnknownDefault.UNKNOWN, _I32),
                 lv_type=_I32,
                 index=1,
             )
@@ -110,7 +108,6 @@ def _node(uid: str, source: ControlRef | None) -> NetlistInstance:
         outputs=[
             NetlistOutput(
                 net=NodeTerminal(node_uid=uid, name="x+1", index=0),
-                type="I32",
                 lv_type=_I32,
                 read=False,
             )
@@ -131,7 +128,6 @@ def _module(
     inputs = [
         NetlistBoundaryInput(
             name=p.name,
-            type_descriptor=p.type,
             lv_type=p.lv_type,
             caption=p.caption,
             caption_visible=p.caption_visible,
@@ -143,7 +139,6 @@ def _module(
     outputs = [
         BoundaryOutput(
             name=p.name,
-            type_descriptor=p.type,
             source=drive,
             lv_type=p.lv_type,
             caption=p.caption,
@@ -157,7 +152,6 @@ def _module(
     off_pane = [
         BoundaryOutput(
             name=p.name,
-            type_descriptor=p.type,
             source=None,
             lv_type=p.lv_type,
             caption=p.caption,

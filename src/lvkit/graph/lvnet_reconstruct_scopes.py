@@ -83,7 +83,7 @@ def declared_tunnel_types(
     """The type each Terminal line of the structure declares, by ``(direction,
     id)``."""
     return {
-        (_direction(t), t.id): TunnelType(t.type, attach(t.type))
+        (_direction(t), t.id): TunnelType(attach(t.type))
         for t in scope.terminals
     }
 
@@ -171,7 +171,7 @@ def scope_terminals(
             ScopeTerminal(
                 net=StructureTerminal(scope.uid, kind, ordinal),
                 direction=_direction(t),
-                declared=TunnelType(t.type, lv_type),
+                declared=TunnelType(lv_type),
                 hidden=t.settings.hidden,
                 source=source,
                 mode=_loop_mode(t) if is_loop else None,
@@ -198,7 +198,7 @@ def _hidden_head(
     return ScopeTerminal(
         net=StructureTerminal(scope.uid, kind, None),
         direction=direction,
-        declared=TunnelType(lv_type.type_descriptor(), lv_type),
+        declared=TunnelType(lv_type),
         hidden=True,
         source=unwired_default("unwired", lv_type) if wired else None,
     )

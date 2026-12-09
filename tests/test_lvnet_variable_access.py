@@ -29,7 +29,6 @@ def _source(*, read: bool) -> NetlistInstance:
         outputs=[
             NetlistOutput(
                 net=NodeTerminal("5", "a", 0),
-                type="Boolean",
                 lv_type=_BOOLEAN,
                 read=read,
             )
@@ -45,7 +44,6 @@ def _global(*, write: bool) -> NetlistInstance:
         inputs = [
             NetlistTerminalBinding(
                 name="Debug",
-                type="Boolean",
                 net=NodeTerminal("5", "a", 0),
                 lv_type=_BOOLEAN,
                 index=0,
@@ -54,7 +52,7 @@ def _global(*, write: bool) -> NetlistInstance:
     else:
         outputs = [
             NetlistOutput(
-                net=NodeTerminal("9", "Debug", 0), type="Boolean", lv_type=_BOOLEAN
+                net=NodeTerminal("9", "Debug", 0), lv_type=_BOOLEAN
             )
         ]
     return NetlistInstance(

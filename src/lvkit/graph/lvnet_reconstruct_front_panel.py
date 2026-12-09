@@ -62,7 +62,6 @@ def indicator_drive_output(
     )
     return BoundaryOutput(
         name=item.name,
-        type_descriptor="",
         source=source,
         placed=placed,
         terminal_uid=control_terminal_uid(item.name, item.uid, registry),

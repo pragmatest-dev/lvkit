@@ -47,7 +47,6 @@ def _out(
         net=NodeTerminal(
             node_uid=uid, name=name, index=index, path=path
         ),
-        type=type_text,
         lv_type=_TYPES[type_text],
         read=read,
     )
@@ -63,7 +62,6 @@ def _in(
 ) -> NetlistTerminalBinding:
     return NetlistTerminalBinding(
         name=name,
-        type=type_text,
         net=net,
         default=None if net is not None else _unwired(type_text),
         lv_type=_TYPES[type_text],
@@ -75,7 +73,6 @@ def _in(
 def _unwired(type_text: str) -> DefaultValue:
     return DefaultValue(
         value=UnknownDefault.UNKNOWN,
-        type_descriptor=type_text,
         lv_type=_TYPES[type_text],
     )
 

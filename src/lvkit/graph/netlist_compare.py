@@ -18,17 +18,13 @@ from typing import TypeVar
 
 from ..models import LVType
 from .netlist_models import (
-    BoundaryOutput,
     ConnectorPaneTerminal,
-    NetlistBoundaryInput,
-    NetlistConstant,
     NetlistFrame,
     NetlistInstance,
     NetlistModule,
     NetlistOutput,
     NetlistPropertyAccess,
     NetlistTerminalBinding,
-    TunnelType,
 )
 from .typedef import TypedefInfo, TypedefRef
 
@@ -138,17 +134,8 @@ FIELD_RULES: dict[_Key, FieldRule] = {
     **_rules(
         _DV,
         "§10.2",
-        "the text of the type, which is compared as lv_type",
-        [
-            (NetlistOutput, "type"),
-            (NetlistTerminalBinding, "type"),
-            (ConnectorPaneTerminal, "type"),
-            (BoundaryOutput, "type_descriptor"),
-            (NetlistBoundaryInput, "type_descriptor"),
-            (TunnelType, "label"),
-            (NetlistConstant, "terse_type"),
-            (NetlistConstant, "type"),
-        ],
+        "the kind of a control whose type did not resolve, which text does not write",
+        [(ConnectorPaneTerminal, "type_kind")],
     ),
     **_rules(
         _DV,

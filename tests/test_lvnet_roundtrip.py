@@ -231,7 +231,6 @@ def test_control_char_string_constant_round_trips_on_one_physical_line() -> None
         uid="1",
         label="StatusText",
         label_visible=True,
-        type="String",
         value=repr(control_char_value),
         lv_type=LVType(LVTypeKind.PRIMITIVE, underlying_type="String"),
     )
@@ -260,7 +259,6 @@ def test_an_error_constant_with_a_two_line_message_stays_on_one_line() -> None:
     }
     const = NetlistConstant(
         uid="1",
-        type="Error",
         value=value,
         lv_type=error_cluster_type(),
     )
@@ -384,7 +382,7 @@ def test_a_typedef_field_named_with_a_semicolon_reads_back() -> None:
     module = NetlistModule(
         vi_name="Synthetic.vi",
         inputs=[
-            NetlistBoundaryInput(name="settings", type_descriptor="Cfg", lv_type=named)
+            NetlistBoundaryInput(name="settings", lv_type=named)
         ],
         outputs=[],
         connector_pane=ConnectorPane(
@@ -392,7 +390,6 @@ def test_a_typedef_field_named_with_a_semicolon_reads_back() -> None:
             terminals=[
                 ConnectorPaneTerminal(
                     name="settings",
-                    type="Cfg",
                     direction="input",
                     index=0,
                     wiring_requirement=WiringRequirement.UNKNOWN,

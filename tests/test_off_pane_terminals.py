@@ -370,7 +370,6 @@ def _duplicate_indicator_module(wired: tuple[bool, bool]) -> NetlistModule:
         off_pane_outputs=[
             BoundaryOutput(
                 name="Result",
-                type_descriptor="String",
                 source=source if is_wired else None,
                 lv_type=string,
                 terminal_uid=f"90{n}",
@@ -383,7 +382,6 @@ def _duplicate_indicator_module(wired: tuple[bool, bool]) -> NetlistModule:
             terminals=[
                 ConnectorPaneTerminal(
                     name="Result",
-                    type="String",
                     direction="output",
                     index=None,
                     wiring_requirement=WiringRequirement.UNKNOWN,
@@ -466,7 +464,6 @@ def _label_module(label: str, *, on_pane: bool) -> NetlistModule:
     def pane(direction: str, slot: int | None) -> ConnectorPaneTerminal:
         return ConnectorPaneTerminal(
             name=label,
-            type="String",
             direction=direction,
             index=slot,
             wiring_requirement=WiringRequirement.UNKNOWN,
@@ -479,7 +476,6 @@ def _label_module(label: str, *, on_pane: bool) -> NetlistModule:
     source = ControlRef(name=label, terminal_uid="81", front_panel_uid="71")
     indicator = BoundaryOutput(
         name=label,
-        type_descriptor="String",
         source=source,
         lv_type=string,
         terminal_uid="82",
@@ -491,7 +487,6 @@ def _label_module(label: str, *, on_pane: bool) -> NetlistModule:
             [
                 NetlistBoundaryInput(
                     name=label,
-                    type_descriptor="String",
                     lv_type=string,
                     terminal_uid="81",
                 )

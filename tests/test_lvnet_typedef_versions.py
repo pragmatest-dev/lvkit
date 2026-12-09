@@ -73,7 +73,6 @@ def _terminal(
 ) -> ConnectorPaneTerminal:
     return ConnectorPaneTerminal(
         name=name,
-        type="x",
         direction=direction,
         index=index,
         wiring_requirement=WiringRequirement.UNKNOWN,
@@ -111,7 +110,7 @@ def _instance(lv_type: LVType, uid: str = "7") -> NetlistInstance:
         occurrence=None,
         inputs=[],
         outputs=[
-            NetlistOutput(net=NodeTerminal(uid, "out", 0), type="x", lv_type=lv_type)
+            NetlistOutput(net=NodeTerminal(uid, "out", 0), lv_type=lv_type)
         ],
         kind=NetlistInstanceKind.SUBVI,
     )
@@ -413,7 +412,6 @@ def _constant_input(site: LVType, constant: LVType) -> NetlistInstance:
         inputs=[
             NetlistTerminalBinding(
                 name="mode",
-                type="x",
                 net=ConstantRef(
                     constant_uid="77", value="0", lv_type=constant, label="m"
                 ),

@@ -17,6 +17,7 @@ from ..models import (
     DisableStructureKind,
     InPlaceBorderSide,
     LVType,
+    LVTypeKind,
     SavedTag,
     ScalarValue,
     StructuredValue,
@@ -154,9 +155,9 @@ class NetlistTerminalBinding:
     ``name`` is the input terminal's own name (``display_name or name``, ``None``
     when it has none -- for an nMux/decompose LIST terminal ``display_name`` IS
     the real field name, stamped once at load time; see
-    ``_component_terminal_name``), NOT the source net's name. ``type`` is this
-    terminal's OWN faithful ``LVType.type_descriptor()`` (never a Python type),
-    present on every binding wired or not (lvnet §3: "never dropped"). ``index``
+    ``_component_terminal_name``), NOT the source net's name. ``lv_type`` is this
+    terminal's OWN type (``None`` when the VI records none), present on every
+    binding wired or not (lvnet §3: "never dropped"). ``index``
     is the terminal's index on its node, ``path`` the cluster-level names down to
     a nested Bundle / Unbundle By Name element (empty for any other terminal).
 
@@ -174,19 +175,10 @@ class NetlistTerminalBinding:
     """
 
     name: str | None
-    type: str
     net: NetRef | None
+    lv_type: LVType | None = None
     default: DefaultValue | None = None
     inverted: bool = False
-    # The STRUCTURED type this terminal's ``type`` string was flattened
-    # from -- ``render_lvnet``-ONLY (lvnet §10/§11): lets it tell a NAMED
-    # enum/cluster/typedef from an anonymous one (``LVType.type_descriptor(
-    # expand_named=False)``) without string-guessing the already-flattened
-    # ``type`` label, which the no-string-matching law forbids.
-    # ``render_lvnet`` only ever consumes ``build_netlist_from_graph``'s
-    # output, which always sets it; ``netlist_to_dict`` never reads this
-    # field.
-    lv_type: LVType | None = None
     # ``None`` for a node written without terminal lines (a local or global
     # variable), whose text does not carry it.
     index: int | None = None
@@ -236,7 +228,6 @@ class NetlistOutput:
     """
 
     net: NodeTerminal
-    type: str
     # Mirrors ``NetlistTerminalBinding.lv_type`` -- see there.
     lv_type: LVType | None = None
     # Whether a wire leaves this output. A ``Void`` output nothing reads is a
@@ -936,22 +927,19 @@ class DefaultValue:
     """What an unwired input or tunnel holds (LabVIEW's runtime default, never a
     Python literal): ``value`` is a decoded value of the terminal's type, a
     documented ``DefaultBehavior``, or ``UnknownDefault.UNKNOWN``;
-    ``type_descriptor`` is the type's own faithful label (``LVType.type_descriptor()``,
-    e.g. ``"I32"``) and ``lv_type`` the terminal's type. The text of ``value`` is
+    ``lv_type`` is the terminal's type. The text of ``value`` is
     written with that type (``lvnet_value_write.value_text``), and not at all when
     it is the type's default."""
 
     value: DefaultContent
-    type_descriptor: str
     lv_type: LVType | None = None
 
 
 @dataclass(frozen=True)
 class TunnelType:
-    """The type a structure's tunnel is declared with (lvnet §8.1): the label the
-    declaration line writes and the structured type behind it."""
+    """The type a structure's tunnel is declared with (lvnet §8.1); ``None`` when
+    the file does not say."""
 
-    label: str = "?"
     lv_type: LVType | None = None
 
 
@@ -1215,14 +1203,10 @@ class NetlistConstant:
     """
 
     uid: str
-    type: str
     value: StructuredValue
     label: str | None = None
     label_visible: bool = False
-    # The type label with a named type by its name alone, which terse lvnet
-    # writes in the type column (``None`` reads as ``type``).
-    terse_type: str | None = None
-    # The structured type, whose named types the ``types:`` section lists.
+    # The constant's type, whose named types the ``types:`` section lists.
     lv_type: LVType | None = None
     display_format: str | None = None
     unit_label: str | None = None
@@ -1291,7 +1275,6 @@ class BoundaryOutput:
     """
 
     name: str
-    type_descriptor: str  # FAITHFUL LabVIEW type label, not a Python annotation
     source: NetRef | None
     # Mirrors ``NetlistTerminalBinding.lv_type`` -- see there.
     lv_type: LVType | None = None
@@ -1312,14 +1295,10 @@ class BoundaryOutput:
 @dataclass(frozen=True)
 class NetlistBoundaryInput:
     """One VI boundary control (§2's ``in`` line) -- the input-side mirror
-    of ``BoundaryOutput``. Promoted from a bare ``(name, type_descriptor)``
-    tuple (Phase A) to a proper dataclass so the structured ``LVType`` rides
-    alongside the already-flattened string on the SAME record, never a
-    second parallel lookup keyed by name.
+    of ``BoundaryOutput``: the control's name and its ``LVType`` on one record.
     """
 
     name: str
-    type_descriptor: str  # FAITHFUL LabVIEW type label, not a Python annotation
     # Mirrors ``NetlistTerminalBinding.lv_type`` -- see there.
     lv_type: LVType | None = None
     # The control's front-panel caption and whether it is shown (the same two
@@ -1341,7 +1320,6 @@ class ConnectorPaneTerminal:
     """
 
     name: str
-    type: str  # FAITHFUL LabVIEW type label, not a Python annotation
     direction: str  # "input" | "output"
     index: int | None  # connector-pane slot index (None if unassigned)
     # lvnet §5's tri-state (+ unknown) connector requirement -- the LOSSLESS
@@ -1355,6 +1333,10 @@ class ConnectorPaneTerminal:
     default: ScalarValue | StructuredValue
     # Mirrors ``NetlistTerminalBinding.lv_type`` -- see there.
     lv_type: LVType | None = None
+    # The type KIND of a control whose type did not resolve (``lv_type`` is
+    # ``None``), from its front-panel class; ``None`` when the class is not known
+    # or the type resolved.
+    type_kind: LVTypeKind | None = None
     # The front-panel caption (None when unset) and whether it is shown. The
     # label (``name``) stays the identity; the caption is display text.
     caption: str | None = None
@@ -1388,6 +1370,13 @@ class ConnectorPaneTerminal:
     # The text typed into the control's Description box ("" for none): set on the
     # VI's own controls, not on the pane of a dependency.
     description: str = ""
+
+    def type_label(self) -> str:
+        """The faithful label of the terminal's type: its descriptor when the type
+        resolved, else its kind's word, else ``unknown``."""
+        if self.lv_type is not None:
+            return self.lv_type.type_descriptor()
+        return self.type_kind.value if self.type_kind else "unknown"
 
     @property
     def is_required(self) -> bool:

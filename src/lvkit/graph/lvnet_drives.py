@@ -29,6 +29,7 @@ from .netlist_models import (
     SequenceLocalUnreadable,
     StructureTerminal,
 )
+from .op_walk import is_void_slot
 
 
 class SourceText(Protocol):
@@ -58,15 +59,15 @@ _VI_CALL_KINDS = frozenset({NetlistInstanceKind.SUBVI, NetlistInstanceKind.EXPRE
 VOID_TYPE = "Void"
 
 
-def is_dead_slot(type_descriptor: str, wired: bool) -> bool:
+def is_dead_slot(lv_type: LVType | None, wired: bool) -> bool:
     """Whether a ``Void`` terminal is an unused connector-pane slot. A ``Void``
     terminal with a wire is real -- its type is simply not recorded."""
-    return type_descriptor == VOID_TYPE and not wired
+    return is_void_slot(lv_type) and not wired
 
 
 def is_unwritten_slot(
     kind: NetlistInstanceKind,
-    type_descriptor: str,
+    lv_type: LVType | None,
     wired: bool,
     *,
     verbose: bool,
@@ -78,7 +79,7 @@ def is_unwritten_slot(
     records the ``pattern`` of its callee's connector pane, which gives the slot,
     unless the terminal is hidden (its line says so). Verbose text writes every
     other node's, and every one of a call with no pattern."""
-    return is_dead_slot(type_descriptor, wired) and (
+    return is_dead_slot(lv_type, wired) and (
         not verbose
         or (kind in _VI_CALL_KINDS and pattern is not None and not hidden)
     )

@@ -209,17 +209,15 @@ def instance_default(
     """The default an unwired input of ``node`` shows: the documented value or
     ``(<behaviour>)`` from the catalog, or the called project VI's pane default,
     else what the input's type fixes (``fixed_default``), else unknown."""
-    label = terminal.type_descriptor() or BARE
     lv_type = terminal.lv_type
     fixed = fixed_default(lv_type)
     bare = DefaultValue(
         value=UnknownDefault.UNKNOWN if fixed is None else fixed,
-        type_descriptor=label,
         lv_type=lv_type,
     )
     if isinstance(node, VINode) and is_void_slot(lv_type):
         return bare
-    planned = _index_array_default(graph, node, terminal, label)
+    planned = _index_array_default(graph, node, terminal)
     if planned is not None:
         return planned
     value: DefaultData = None
@@ -231,12 +229,12 @@ def instance_default(
             return bare
         behavior = _behavior(entry, placed, laid_out)
         if behavior is not None:
-            return DefaultValue(value=behavior, type_descriptor=label, lv_type=lv_type)
+            return DefaultValue(value=behavior, lv_type=lv_type)
         if entry.default_of_type:
             held = default_structured_value(lv_type)
             if held is None:
                 return bare
-            return DefaultValue(value=held, type_descriptor=label, lv_type=lv_type)
+            return DefaultValue(value=held, lv_type=lv_type)
         wired = {
             t.index
             for t in node.terminals
@@ -248,14 +246,14 @@ def instance_default(
         if pane is not None and keeps_default_bytes(pane.lv_type):
             held = pane_saved_default(pane)
             if isinstance(held, dict | list):
-                return DefaultValue(value=held, type_descriptor=label, lv_type=lv_type)
+                return DefaultValue(value=held, lv_type=lv_type)
         if pane is not None:
             value, name = pane_default(pane), pane.name
             if value is None and pane.default_value is None:
                 kept = unstored_default(pane.lv_type)
                 if kept is not None:
                     return DefaultValue(
-                        value=kept, type_descriptor=label, lv_type=lv_type
+                        value=kept, lv_type=lv_type
                     )
     if value is None:
         value = _method_parameter_default(node, terminal)
@@ -273,12 +271,11 @@ def instance_default(
                 function,
                 value,
                 name,
-                label,
+                terminal.type_descriptor() or BARE,
             )
         return bare
     return DefaultValue(
         value=typed.structured,
-        type_descriptor=label,
         lv_type=lv_type,
     )
 
@@ -287,7 +284,6 @@ def _index_array_default(
     graph: InMemoryVIGraph | None,
     node: AnyGraphNode,
     terminal: Terminal,
-    label: str,
 ) -> DefaultValue | None:
     """The default of an unwired index of an Index Array on a multi-dimensional
     array, from the plan the generated code follows; the bare default when there is
@@ -311,12 +307,12 @@ def _index_array_default(
     lv_type = terminal.lv_type
     if plan is None or terminal not in plan.indices:
         return DefaultValue(
-            value=UnknownDefault.UNKNOWN, type_descriptor=label, lv_type=lv_type
+            value=UnknownDefault.UNKNOWN, lv_type=lv_type
         )
     if plan.use_of(terminal) == IndexUse.ZERO:
-        return DefaultValue(value="0", type_descriptor=label, lv_type=lv_type)
+        return DefaultValue(value="0", lv_type=lv_type)
     return DefaultValue(
-        value=DefaultBehavior.ENTIRE_DIMENSION, type_descriptor=label, lv_type=lv_type
+        value=DefaultBehavior.ENTIRE_DIMENSION, lv_type=lv_type
     )
 
 

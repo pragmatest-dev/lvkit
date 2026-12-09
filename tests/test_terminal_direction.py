@@ -48,8 +48,12 @@ def test_a_catalog_only_dependency_shows_its_ports_in_pane_order(
         for t in sorted(entry.terminals, key=lambda t: t.index or 0)
         if t.direction is TerminalDirection.INPUT
     ]
-    assert [(p.name, p.type) for p in ins] == [("task in", None)]
-    assert [(p.name, p.type) for p in outs] == [("task out", None)]
+    assert [(p.name, p.lv_type, p.recorded) for p in ins] == [
+        ("task in", None, False)
+    ]
+    assert [(p.name, p.lv_type, p.recorded) for p in outs] == [
+        ("task out", None, False)
+    ]
 
 
 def test_a_catalog_terminal_at_a_position_the_call_marks_unused_is_no_port(
@@ -83,7 +87,7 @@ def test_a_catalog_terminal_at_a_position_the_call_marks_unused_is_no_port(
     names = [p.name for p in ins + outs]
     assert "selection mode" not in names
     assert "selected paths" not in names
-    assert ins[0] == ComponentPort(name="start path", type="Path")
-    assert ComponentPort(name="selected path", type="Path") in outs
+    assert ins[0] == ComponentPort(name="start path", lv_type=path)
+    assert ComponentPort(name="selected path", lv_type=path) in outs
     # A position the call records nothing for keeps the catalog's terminal.
-    assert ComponentPort(name="prompt", type=None) in ins
+    assert ComponentPort(name="prompt", lv_type=None, recorded=False) in ins

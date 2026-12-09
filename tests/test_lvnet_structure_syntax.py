@@ -78,7 +78,6 @@ def _control_ref(name: str) -> ControlRef:
 def _pane(name: str, direction: str, index: int) -> ConnectorPaneTerminal:
     return ConnectorPaneTerminal(
         name=name,
-        type="TF",
         direction=direction,
         index=index,
         wiring_requirement=WiringRequirement.UNKNOWN,
@@ -92,13 +91,12 @@ def _module(
 ) -> NetlistModule:
     """A VI whose Boolean controls each drive an indicator named ``out <i>``."""
     inputs = [
-        NetlistBoundaryInput(name=n, type_descriptor="TF", lv_type=_BOOLEAN)
+        NetlistBoundaryInput(name=n, lv_type=_BOOLEAN)
         for n in controls
     ]
     outputs = [
         BoundaryOutput(
             name=f"out {i}",
-            type_descriptor="TF",
             source=_control_ref(n),
             lv_type=_BOOLEAN,
         )
@@ -192,7 +190,7 @@ def _iteration(uid: str) -> ScopeTerminal:
     return ScopeTerminal(
         net=StructureTerminal(uid, BorderKind.ITERATION, None),
         direction="out",
-        declared=TunnelType("I32", _I32),
+        declared=TunnelType(_I32),
     )
 
 
@@ -212,7 +210,7 @@ def _loop(
             ScopeTerminal(
                 net=StructureTerminal(uid, BorderKind.COUNT, None),
                 direction="in",
-                declared=TunnelType("I32", _I32),
+                declared=TunnelType(_I32),
                 source=count or unwired_default("unwired", _I32),
             )
         )
@@ -221,7 +219,7 @@ def _loop(
             ScopeTerminal(
                 net=StructureTerminal(uid, BorderKind.CONDITION, None),
                 direction="in",
-                declared=TunnelType("TF", _BOOLEAN),
+                declared=TunnelType(_BOOLEAN),
             )
         )
     terminals.append(_iteration(uid))
@@ -328,7 +326,7 @@ def _shift(
     register = ScopeTerminal(
         net=net,
         direction="in",
-        declared=TunnelType("", lv_type or _I32),
+        declared=TunnelType(lv_type or _I32),
         source=init,
     )
     return register, MuMerge(net=net, recur=each)
@@ -336,7 +334,7 @@ def _shift(
 
 def test_an_uninitialized_shift_register_is_unwired() -> None:
     register, merge = _shift(
-        DefaultValue([], "[String]", _STRINGS), _control_ref("x"), _STRINGS
+        DefaultValue([], _STRINGS), _control_ref("x"), _STRINGS
     )
     loop = _loop(
         "5",
@@ -390,7 +388,7 @@ def test_a_feedback_node_marks_an_unwired_initializer(uninitialized: bool) -> No
     feedback = NetlistFeedback(
         uid="12",
         init=(
-            DefaultValue("0.0", "DBL", _DBL) if uninitialized else _control_ref("seed")
+            DefaultValue("0.0", _DBL) if uninitialized else _control_ref("seed")
         ),
         recur=_control_ref("x"),
         settings=FeedbackSettings(delay=1),
@@ -434,7 +432,7 @@ def test_every_unwired_drive_position_says_unwired() -> None:
         selector=_control_ref("sel"),
         cases=[
             GammaCase('"A"', wired_false, 0),
-            GammaCase('"B"', DefaultValue("False", "TF", _BOOLEAN), 1),
+            GammaCase('"B"', DefaultValue("False", _BOOLEAN), 1),
         ],
     )
     scope = NetlistScope(
@@ -445,13 +443,13 @@ def test_every_unwired_drive_position_says_unwired() -> None:
             ScopeTerminal(
                 net=StructureTerminal("5", BorderKind.SELECTOR, None),
                 direction="in",
-                declared=TunnelType("String", _STRING),
+                declared=TunnelType(_STRING),
                 source=_control_ref("sel"),
             ),
             ScopeTerminal(
                 net=StructureTerminal("5", BorderKind.CASE_OUTPUT, 0),
                 direction="out",
-                declared=TunnelType("TF", _BOOLEAN),
+                declared=TunnelType(_BOOLEAN),
             ),
         ],
         frames=frames,
@@ -475,7 +473,7 @@ def test_event_frames_drive_their_tunnels_and_the_dynamic_pair() -> None:
         net=StructureTerminal("70", BorderKind.FRAME_OUTPUT, 0),
         selector=None,
         cases=[
-            GammaCase(labels[0], DefaultValue("False", "TF", _BOOLEAN), 0),
+            GammaCase(labels[0], DefaultValue("False", _BOOLEAN), 0),
             GammaCase(labels[1], _control_ref("v"), 1),
         ],
     )
@@ -494,19 +492,19 @@ def test_event_frames_drive_their_tunnels_and_the_dynamic_pair() -> None:
             ScopeTerminal(
                 net=StructureTerminal("70", BorderKind.EVENT_TIMEOUT, None),
                 direction="in",
-                declared=TunnelType("I32", _I32),
+                declared=TunnelType(_I32),
                 source=_control_ref("t"),
             ),
             ScopeTerminal(
                 net=StructureTerminal("70", BorderKind.EVENT_DYNAMIC, None),
                 direction="in",
-                declared=TunnelType("TF", _BOOLEAN),
+                declared=TunnelType(_BOOLEAN),
                 source=_control_ref("d"),
             ),
             ScopeTerminal(
                 net=StructureTerminal("70", BorderKind.FRAME_OUTPUT, 0),
                 direction="out",
-                declared=TunnelType("TF", _BOOLEAN),
+                declared=TunnelType(_BOOLEAN),
             ),
         ],
     )
@@ -556,13 +554,13 @@ def test_a_sequence_drives_a_tunnel_only_in_the_frame_that_wires_it() -> None:
             ScopeTerminal(
                 net=StructureTerminal("9", BorderKind.STRUCTURE_INPUT, 0),
                 direction="in",
-                declared=TunnelType("TF", _BOOLEAN),
+                declared=TunnelType(_BOOLEAN),
                 source=_control_ref("u"),
             ),
             ScopeTerminal(
                 net=StructureTerminal("9", BorderKind.FRAME_OUTPUT, 0),
                 direction="out",
-                declared=TunnelType("TF", _BOOLEAN),
+                declared=TunnelType(_BOOLEAN),
             ),
         ],
         frames=frames,

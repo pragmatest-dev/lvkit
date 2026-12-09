@@ -62,7 +62,7 @@ def test_no_field_is_a_known_loss() -> None:
 
 def _output(lv_type: LVType | None = None) -> NetlistOutput:
     return NetlistOutput(
-        net=NodeTerminal(node_uid="5", name="x+1"), type="I32", lv_type=lv_type
+        net=NodeTerminal(node_uid="5", name="x+1"), lv_type=lv_type
     )
 
 
@@ -129,7 +129,6 @@ def _pane_module(default: float) -> NetlistModule:
     module.connector_pane.terminals.append(
         ConnectorPaneTerminal(
             name="x",
-            type="DBL",
             direction="input",
             index=0,
             wiring_requirement=WiringRequirement.REQUIRED,

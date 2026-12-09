@@ -101,7 +101,10 @@ def _call(settings: str = 'label="Sub.vi", label-visible=False') -> NetlistInsta
 def test_the_reader_adds_an_unwired_void_input_at_every_slot_the_call_omits() -> None:
     call = _call()
     assert call.pattern == 4812
-    assert [(b.index, b.type, b.net, b.name) for b in call.inputs] == [
+    assert [
+        (b.index, b.lv_type and b.lv_type.type_descriptor(), b.net, b.name)
+        for b in call.inputs
+    ] == [
         (1, "Void", None, None),
         (2, "Void", None, None),
         (3, "I32", None, "x"),

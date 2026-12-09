@@ -307,7 +307,7 @@ def source_reference(
     if text.startswith(f"({_LVNET_SEQUENCE_LOCAL_UNREADABLE} "):
         return LiteralToken(text)
     if text == _LVNET_UNWIRED_KEYWORD:
-        return DefaultValue(value=UnknownDefault.UNKNOWN, type_descriptor="?")
+        return DefaultValue(value=UnknownDefault.UNKNOWN)
     control = control_reference(text, registry)
     if control is not None:
         return control
@@ -406,13 +406,18 @@ def _described(ref: NetRef, text: str, registry: dict[str, HandleTarget]) -> Net
     return replace(ref, description=description) if description else ref
 
 
+def _type_label(lv_type: LVType | None) -> str:
+    """The type as a message names it; ``?`` when none is known."""
+    return lv_type.type_descriptor() if lv_type is not None else "?"
+
+
 def require_netref(source: NetRef | DefaultValue) -> NetRef:
     """``source`` as a net reference, for a position that can only hold a wire or a
     constant (an input terminal's ``=``, a loop count, a shift register's ``init``).
     An unwired tunnel there is an error."""
     if isinstance(source, DefaultValue):
         raise LvnetReconstructError(
-            f"an unwired {source.type_descriptor!r} stands where only a wire or a "
+            f"an unwired {_type_label(source.lv_type)!r} stands where only a wire or a "
             f"constant can"
         )
     return source
@@ -490,16 +495,11 @@ def read_declared_value(text: str, lv_type: LVType | None) -> StructuredValue:
         raise LvnetReconstructError(str(error)) from error
 
 
-def unwired_default(
-    text: str, lv_type: LVType | None, type_descriptor: str | None = None
-) -> DefaultValue:
+def unwired_default(text: str, lv_type: LVType | None) -> DefaultValue:
     """What an unwired terminal of ``lv_type`` holds, from its text: ``unwired``
     alone is the type's default (none known for a type whose default is not read),
     ``unwired ; default <value>`` that value or ``?``, ``unwired ; default-behavior
     "<text>"`` a documented behaviour."""
-    descriptor = type_descriptor
-    if descriptor is None:
-        descriptor = lv_type.type_descriptor() if lv_type is not None else "?"
     content: DefaultContent
     if text == _LVNET_UNWIRED_KEYWORD:
         found = default_structured_value(lv_type)
@@ -520,7 +520,7 @@ def unwired_default(
             content = UnknownDefault.UNKNOWN
         else:
             content = read_declared_value(shown, lv_type)
-    return DefaultValue(value=content, type_descriptor=descriptor, lv_type=lv_type)
+    return DefaultValue(value=content, lv_type=lv_type)
 
 
 def indicator_type_key(name: str) -> str:

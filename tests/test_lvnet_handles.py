@@ -34,7 +34,6 @@ _I32 = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumInt32")
 def _out(uid: str, name: str, index: int = 0, *, read: bool = False) -> NetlistOutput:
     return NetlistOutput(
         net=NodeTerminal(node_uid=uid, name=name, index=index),
-        type="I32",
         lv_type=_I32,
         read=read,
     )
@@ -43,11 +42,10 @@ def _out(uid: str, name: str, index: int = 0, *, read: bool = False) -> NetlistO
 def _in(name: str, index: int, source: NodeTerminal | None) -> NetlistTerminalBinding:
     return NetlistTerminalBinding(
         name=name,
-        type="I32",
         net=source,
         default=None
         if source is not None
-        else DefaultValue(UnknownDefault.UNKNOWN, "I32", _I32),
+        else DefaultValue(UnknownDefault.UNKNOWN, _I32),
         lv_type=_I32,
         index=index,
     )

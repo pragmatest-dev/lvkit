@@ -47,6 +47,7 @@ from lvkit.models import ClusterField, EnumValue, LVType, LVTypeKind, TunnelMode
 
 _I32 = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumInt32")
 _DBL = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumFloat64")
+_ERROR = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="Error")
 
 
 def _control(name):
@@ -65,7 +66,7 @@ def _ref(node_uid, terminal):
 def _out(node_uid, terminal):
     """A ``NetlistOutput`` for ``_ref(...)`` -- these hand-built fixtures don't
     exercise the ``type`` field, so a placeholder is fine."""
-    return NetlistOutput(net=_ref(node_uid, terminal), type="?")
+    return NetlistOutput(net=_ref(node_uid, terminal))
 
 
 def _producer(uid, name, occurrence=None):
@@ -80,7 +81,7 @@ def test_instance_and_scope_are_kind_tagged_and_nested():
         uid="7",
         name="Increment",
         occurrence=None,
-        inputs=[NetlistTerminalBinding(name="x", type="I32", net=_control("n"))],
+        inputs=[NetlistTerminalBinding(name="x", net=_control("n"))],
         outputs=[_out("7", "out")],
     )
     scope = NetlistScope(
@@ -113,13 +114,13 @@ def test_instance_and_scope_are_kind_tagged_and_nested():
     module = NetlistModule(
         vi_name="m.vi",
         inputs=[
-            NetlistBoundaryInput(name="x", type_descriptor="I32"),
-            NetlistBoundaryInput(name="err in", type_descriptor="Error"),
+            NetlistBoundaryInput(name="x", lv_type=_I32),
+            NetlistBoundaryInput(name="err in", lv_type=_ERROR),
         ],
         outputs=[
             BoundaryOutput(
                 name="y",
-                type_descriptor="DBL",
+                lv_type=_DBL,
                 source=_ref("7", "out"),
             )
         ],
@@ -127,8 +128,8 @@ def test_instance_and_scope_are_kind_tagged_and_nested():
         components=[
             NetlistComponent(
                 name="Increment",
-                inputs=[ComponentPort(name="x", type="I32")],
-                outputs=[ComponentPort(name="out", type="I32")],
+                inputs=[ComponentPort(name="x", lv_type=_I32)],
+                outputs=[ComponentPort(name="out", lv_type=_I32)],
             )
         ],
     )
@@ -198,7 +199,7 @@ def test_feedback_item_is_kind_tagged_with_shift_register_shape():
     ``next_value`` (a NetRef or null)."""
     fb = NetlistFeedback(
         uid="3719",
-        init=DefaultValue(value="0.0", type_descriptor="DBL", lv_type=_DBL),
+        init=DefaultValue(value="0.0", lv_type=_DBL),
         recur=_ref("now", "0"),
         settings=FeedbackSettings(delay=1),
     )
@@ -282,7 +283,7 @@ def test_case_scope_outputs_carries_output_tunnel_shape():
                     GammaCase(
                         frame_key="default",
                         source=DefaultValue(
-                            value="0", type_descriptor="I32", lv_type=_I32
+                            value="0", lv_type=_I32
                         ),
                         position=1,
                     ),
@@ -330,7 +331,7 @@ def test_loop_scope_outputs_carries_shift_register_and_tunnel_shape():
             ScopeTerminal(
                 net=StructureTerminal("12", BorderKind.SHIFT_REGISTER, 0),
                 direction="in",
-                source=DefaultValue(value="0", type_descriptor="I32", lv_type=_I32),
+                source=DefaultValue(value="0", lv_type=_I32),
             ),
             ScopeTerminal(
                 net=StructureTerminal("12", BorderKind.SHIFT_REGISTER, 1),
@@ -428,10 +429,10 @@ def test_instance_carries_cpdarith_operation():
         occurrence=1,
         inputs=[
             NetlistTerminalBinding(
-                name="1", type="Boolean", net=_ref("Not Equal?", "result")
+                name="1", net=_ref("Not Equal?", "result")
             ),
             NetlistTerminalBinding(
-                name="2", type="Boolean", net=_ref("Not Equal?", "result")
+                name="2", net=_ref("Not Equal?", "result")
             ),
         ],
         outputs=[_out("12", "0")],
@@ -473,12 +474,10 @@ def test_input_binding_carries_inverted_flag():
         inputs=[
             NetlistTerminalBinding(
                 name="1",
-                type="Boolean",
                 net=_ref("Less?", "result"),
             ),
             NetlistTerminalBinding(
                 name="2",
-                type="Boolean",
                 net=_ref("20", "equal"),
                 inverted=True,
             ),
@@ -527,11 +526,10 @@ def test_property_node_instance_carries_structured_properties_and_object():
         inputs=[
             NetlistTerminalBinding(
                 name="0",
-                type="refnum",
                 net=_ref("Bundle/Unbundle By Name", "ref"),
             ),
             NetlistTerminalBinding(
-                name="Disabled", type="Boolean", net=_control("True")
+                name="Disabled", net=_control("True")
             ),
         ],
         outputs=[
@@ -616,7 +614,7 @@ def test_non_property_instance_has_no_object_and_empty_properties():
         uid="1",
         name="Not Equal?",
         occurrence=None,
-        inputs=[NetlistTerminalBinding(name="x", type="I32", net=_control("n"))],
+        inputs=[NetlistTerminalBinding(name="x", net=_control("n"))],
         outputs=[_out("1", "result")],
     )
     module = NetlistModule(vi_name="p.vi", inputs=[], outputs=[], body=[inst])
@@ -645,12 +643,10 @@ def test_invoke_node_instance_carries_method_and_object():
         inputs=[
             NetlistTerminalBinding(
                 name="0",
-                type="refnum",
                 net=_ref("30", "3"),
             ),
             NetlistTerminalBinding(
                 name="6",
-                type="refnum",
                 net=_ref("30", "4"),
             ),
         ],
@@ -700,7 +696,7 @@ def test_non_invoke_instance_has_no_method():
         uid="1",
         name="Not Equal?",
         occurrence=None,
-        inputs=[NetlistTerminalBinding(name="x", type="I32", net=_control("n"))],
+        inputs=[NetlistTerminalBinding(name="x", net=_control("n"))],
         outputs=[_out("1", "result")],
     )
     module = NetlistModule(vi_name="p.vi", inputs=[], outputs=[], body=[inst])
@@ -782,7 +778,6 @@ def _verbose_fixture_module() -> NetlistModule:
         interface=[
             ConnectorPaneTerminal(
                 name="in1",
-                type="I32",
                 direction="input",
                 index=0,
                 wiring_requirement=WiringRequirement.REQUIRED,
@@ -791,7 +786,6 @@ def _verbose_fixture_module() -> NetlistModule:
             ),
             ConnectorPaneTerminal(
                 name="out1",
-                type="Mode",
                 direction="output",
                 index=1,
                 wiring_requirement=WiringRequirement.RECOMMENDED,
@@ -807,7 +801,6 @@ def _verbose_fixture_module() -> NetlistModule:
         inputs=[
             NetlistTerminalBinding(
                 name="cfg",
-                type="Config",
                 net=ControlRef(name="cfg", terminal_uid=None),
                 lv_type=config_cluster,
             )
@@ -815,7 +808,6 @@ def _verbose_fixture_module() -> NetlistModule:
         outputs=[
             NetlistOutput(
                 net=NodeTerminal(node_uid="1", name="out1", index=1),
-                type="Mode",
                 lv_type=mode_enum,
             )
         ],
@@ -824,13 +816,12 @@ def _verbose_fixture_module() -> NetlistModule:
         vi_name="m.vi",
         inputs=[
             NetlistBoundaryInput(
-                name="cfg", type_descriptor="Config", lv_type=config_cluster
+                name="cfg", lv_type=config_cluster
             )
         ],
         outputs=[
             BoundaryOutput(
                 name="out",
-                type_descriptor="Mode",
                 source=NodeTerminal(node_uid="1", name="out1", index=1),
                 lv_type=mode_enum,
             )
@@ -841,7 +832,6 @@ def _verbose_fixture_module() -> NetlistModule:
             terminals=[
                 ConnectorPaneTerminal(
                     name="cfg",
-                    type="Config",
                     direction="input",
                     index=0,
                     wiring_requirement=WiringRequirement.REQUIRED,
@@ -850,7 +840,6 @@ def _verbose_fixture_module() -> NetlistModule:
                 ),
                 ConnectorPaneTerminal(
                     name="out",
-                    type="Mode",
                     direction="output",
                     index=1,
                     wiring_requirement=WiringRequirement.RECOMMENDED,
@@ -895,7 +884,7 @@ def test_verbose_adds_dependencies_manifest_with_interface():
                 },
                 {
                     "name": "out1",
-                    "type": "Mode",
+                    "type": "Mode{Idle, Run}",
                     "direction": "output",
                     "lv_type": {
                         "kind": "enum",
@@ -1008,12 +997,17 @@ def test_non_verbose_output_omits_all_new_verbose_fields():
     # regress the byte/JSON-identical parity guard -- see
     # tests/test_netlist_from_graph_parity.py).
     assert d["inputs"] == [
-        {"name": "cfg", "type": "Config", "caption": None, "caption_visible": False}
+        {
+            "name": "cfg",
+            "type": "Config{mode, count}",
+            "caption": None,
+            "caption_visible": False,
+        }
     ]
-    assert d["outputs"][0]["type"] == "Mode"
+    assert d["outputs"][0]["type"] == "Mode{Idle, Run}"
     assert d["connector_pane"]["terminals"][0] == {
         "name": "cfg",
-        "type": "Config",
+        "type": "Config{mode, count}",
         "direction": "input",
         "index": 0,
         "required": True,

@@ -42,7 +42,8 @@ def test_a_case_declares_its_output_and_input_tunnels(tmp_path: Path) -> None:
     assert isinstance(scope, NetlistScope)
     assert isinstance(scope.outputs[0], GammaMerge)
     (out,) = [t for t in scope.terminals if t.direction == "out"]
-    assert out.declared.label == "I32"
+    assert out.declared.lv_type is not None
+    assert out.declared.lv_type.type_descriptor() == "I32"
 
 
 def test_a_loop_states_its_tunnel_types_on_their_own_lines(tmp_path: Path) -> None:

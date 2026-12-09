@@ -41,7 +41,6 @@ _POINT = LVType(
 def _terminal(index: int, lv_type: LVType) -> ConnectorPaneTerminal:
     return ConnectorPaneTerminal(
         name=f"t{index}",
-        type="x",
         direction="input",
         index=index,
         wiring_requirement=WiringRequirement.RECOMMENDED,

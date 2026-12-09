@@ -36,17 +36,16 @@ COLOR = LVType(
 
 
 def _module(lv_type: LVType) -> NetlistModule:
-    token = lv_type.type_descriptor(expand_named=False)
     return NetlistModule(
         vi_name="Check Color.vi",
         inputs=[
             NetlistBoundaryInput(
-                name="Color in", type_descriptor=token, lv_type=lv_type
+                name="Color in", lv_type=lv_type
             )
         ],
         outputs=[
             BoundaryOutput(
-                name="Color out", type_descriptor=token, source=None, lv_type=lv_type
+                name="Color out", source=None, lv_type=lv_type
             )
         ],
         connector_pane=ConnectorPane(
@@ -54,7 +53,6 @@ def _module(lv_type: LVType) -> NetlistModule:
             terminals=[
                 ConnectorPaneTerminal(
                     name=name,
-                    type=token,
                     direction=direction,
                     index=index,
                     wiring_requirement=WiringRequirement.UNKNOWN,

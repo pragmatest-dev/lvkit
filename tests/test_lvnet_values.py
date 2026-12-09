@@ -557,7 +557,6 @@ _COMPOSITES = [
 def _constant_module(lv_type: LVType, value: StructuredValue) -> NetlistModule:
     const = NetlistConstant(
         uid="1",
-        type="x",
         value=value,
         lv_type=lv_type,
     )

@@ -369,7 +369,6 @@ def test_requirement_word_required_optional_unknown_and_recommended() -> None:
     def pane(name: str, type_name: str, index: int, rule: WiringRequirement):
         return ConnectorPaneTerminal(
             name=name,
-            type=type_name,
             direction="input",
             index=index,
             wiring_requirement=rule,

@@ -95,7 +95,7 @@ def plan_terminals(
     for b in instance.inputs:
         if is_unwritten_slot(
             instance.kind,
-            b.type,
+            b.lv_type,
             b.net is not None,
             verbose=verbose,
             pattern=instance.pattern,
@@ -110,7 +110,7 @@ def plan_terminals(
     for o in instance.outputs:
         if is_unwritten_slot(
             instance.kind,
-            o.type,
+            o.lv_type,
             o.read,
             verbose=verbose,
             pattern=instance.pattern,
