@@ -93,8 +93,9 @@ def test_a_real_cluster_control_text_and_json():
     text = describe_ctl_file(_CLUSTER_CTL)
     assert isinstance(text, str) and "## Fields" in text and "Text color" in text
     data = describe_ctl_file(_CLUSTER_CTL, fmt="json")
-    assert isinstance(data, dict) and data["kind"] == "cluster"
-    assert {f["name"] for f in data["fields"]} >= {"Font", "Size", "Text color"}
+    assert isinstance(data, dict) and data["type"]["kind"] == "Cluster"
+    names = {f["name"] for f in data["type"]["fields"]}
+    assert names >= {"Font", "Size", "Text color"}
 
 
 @pytest.mark.needs_samples
@@ -107,7 +108,7 @@ def test_the_cli_describes_a_control(monkeypatch, capsys):
         sys, "argv", ["lvkit", "describe", str(_ENUM_CTL), "--format", "json"]
     )
     assert cli.main() == 0
-    assert json.loads(capsys.readouterr().out)["kind"] == "enum"
+    assert json.loads(capsys.readouterr().out)["type"]["kind"] == "Enum"
     monkeypatch.setattr(
         sys, "argv", ["lvkit", "describe", str(_ENUM_CTL), "--format", "lvnet"]
     )

@@ -139,12 +139,19 @@ def test_json_tags_the_instance_with_its_target(tmp_path: Path) -> None:
     (tmp_path / "u").mkdir()
     unknown = _views(tmp_path / "u", "Ref", CONTROL_TYPE)
     assert [
-        [(i["kind"], i["target"], i["control"]) for i in v.json["body"]]
+        [
+            (
+                i["kind"],
+                i["reference"]["kind"],
+                (i["reference"]["control"] or {}).get("control"),
+            )
+            for i in v.json["body"]
+        ]
         for v in (this_vi, control, unknown)
     ] == [
-        [("vi_server_reference", "This VI", None)],
-        [("vi_server_reference", "control", "Tree")],
-        [("vi_server_reference", None, None)],
+        [("vi-server-reference", "This VI", None)],
+        [("vi-server-reference", "control", "Tree")],
+        [("vi-server-reference", "?", None)],
     ]
 
 
@@ -181,7 +188,7 @@ def test_two_controls_with_one_label_say_which_is_referenced(tmp_path: Path) -> 
         "    vi-server-reference#80 : VIServerRefnum{ComboBox} "
         "with (object=front-panel::'Tree'#20, label=\"Ref\", label-visible=True)"
     )
-    assert views.json["body"][0]["control_uid"] == "5020"
+    assert views.json["body"][0]["reference"]["control"]["terminal_uid"] == "5020"
     _round_trips(views)
     instance = reconstruct_module(parse_lvnet(views.lvnet)).body[0]
     assert instance.reference.control.terminal_uid == "5020"  # type: ignore[union-attr]

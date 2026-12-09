@@ -12,27 +12,29 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..embedded_instances import CallerInstances, EmbeddedInstance
-from ..models import LVType
 from ..vi_files import is_malleable_vi_file
 from .control_default import default_for, saved_default
+from .json_record import JsonRecord
+from .json_types import TypeField
+from .json_values import ScalarOrStructuredField, TypedValueRecord
 
 
 @dataclass(frozen=True)
-class ExpressControl:
+class ExpressControl(TypedValueRecord):
     """One input control of an Express VI's copy: its label, its type and the
     default it saves (``None`` when the file records none, so it holds its type's
     default)."""
 
     name: str
-    lv_type: LVType | None
+    lv_type: TypeField
     # A ``ScalarValue`` or ``StructuredValue`` (``control_default.saved_default``),
     # typed ``object`` because graph nodes are validated and the structured value
     # is a recursive type.
-    value: object
+    value: ScalarOrStructuredField
 
 
 @dataclass(frozen=True)
-class ExpressConfiguration:
+class ExpressConfiguration(JsonRecord):
     """The configuration of an Express VI call: the input controls of its saved copy
     in front-panel order. ``unreadable`` is why the copy could not be read, when it
     could not (``controls`` is then empty)."""

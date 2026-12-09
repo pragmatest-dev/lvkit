@@ -204,10 +204,10 @@ class TestTunnelMode:
         conditional = [t for t in scope["terminals"] if t["conditional"]]
         assert len(conditional) == 1
         assert conditional[0]["direction"] == "out"
-        assert conditional[0]["mode"] == "last_value"
+        assert conditional[0]["mode"] == "LAST_VALUE"
         (drive,) = [o for o in scope["outputs"] if o["net"] == conditional[0]["net"]]
-        assert drive["kind"] == "tunnel"
-        assert drive["condition"]["node"] == "Not"
+        assert drive["kind"] == "loop-output-tunnel"
+        assert drive["condition"]["node"] == "2009"
         assert drive["condition"]["terminal"] == ".not. x?"
 
     @pytest.mark.needs_samples
@@ -236,7 +236,7 @@ class TestTunnelMode:
         d = netlist_to_dict(build_netlist_from_graph(g, vi_name))
         scope = _find_scope(d["body"], "287")
         assert scope is not None
-        assert "indexing" in {t["mode"] for t in scope["terminals"]}
+        assert "INDEXING" in {t["mode"] for t in scope["terminals"]}
 
 
 def test_conditional_tunnel_links_its_condition_terminal() -> None:
@@ -474,11 +474,11 @@ class TestShiftRegister:
             t
             for scope in _iter_scopes(d["body"])
             for t in scope.get("terminals", [])
-            if ".shift" in t["net"]
+            if t["net"]["kind"] == "shift register"
         ]
         assert any(t["depth"] == 20 for t in registers)
         stacked = next(t for t in registers if t["depth"] == 20)
-        assert len(stacked["initial_values_back"]) == 19
+        assert len(stacked["back"]) == 19
 
 
 def _collect_loops(
@@ -531,7 +531,7 @@ class TestForLoopParallelism:
         scope = _find_scope(d["body"], "2090")
         assert scope is not None
         assert scope["settings"] == {
-            "stop": None,
+            "kind": "for",
             "parallel": True,
             "parallel-instances": 8,
         }
@@ -546,7 +546,7 @@ def _iter_scopes(items: list[dict]) -> list[dict]:
     """Every scope dict anywhere in a netlist body tree, recursively."""
     found: list[dict] = []
     for item in items:
-        if item["kind"] != "scope":
+        if "frames" not in item:
             continue
         found.append(item)
         for frame in item["frames"]:

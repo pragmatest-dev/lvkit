@@ -24,7 +24,7 @@ def test_unbundle_names_its_input_cluster(project: Project) -> None:  # noqa: F8
         ) in text
     assert "      out 'status'@1 : Boolean\n" in views.lvnet
     assert "      out 'status' : Boolean\n" in views.terse
-    assert '"terminal":"input cluster"' in json.dumps(views.json, separators=(",", ":"))
+    assert '"name":"input cluster"' in json.dumps(views.json, separators=(",", ":"))
 
 
 def test_bundle_names_both_cluster_terminals(project: Project) -> None:  # noqa: F811

@@ -119,7 +119,8 @@ def test_describe_and_json_show_the_stored_type(tmp_path: Path) -> None:
     views = _views(tmp_path, _LABELLED)
     assert "strictly typed VI refnum" in views.describe
     (component,) = views.json["components"]
-    assert component["inputs"][0]["type"] == "strictly typed VI refnum"
+    assert component["inputs"][0]["type"]["kind"] == "VIServerRefnum"
+    assert component["inputs"][0]["type"]["element"]["kind"] == "ConnectorPane"
 
 
 def test_the_reader_rejects_a_name_nothing_defines(tmp_path: Path) -> None:

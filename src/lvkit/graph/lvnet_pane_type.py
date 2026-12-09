@@ -26,10 +26,10 @@ from .lvnet_pane_item import (
     read_pane_item,
 )
 from .lvnet_quoted import LvnetParseError
+from .type_words import FUNCTION_NAME as FUNCTION_NAME
+from .type_words import PANE_WORD as PANE_WORD
 
-PANE_WORD = "ConnectorPane"
 PATTERN_KEY = "pattern"
-FUNCTION_NAME = "Function"
 
 _REQUIREMENT_BY_RULE = {
     int(ParsedWiringRule.REQUIRED): REQUIREMENT_WORDS[WiringRequirement.REQUIRED],

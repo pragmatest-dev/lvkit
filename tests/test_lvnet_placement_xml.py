@@ -1,5 +1,5 @@
 """A control or indicator whose terminal sits inside a structure is a line of that
-structure's body in lvnet, and a ``scope`` of its entry in JSON (#180).
+structure's body in lvnet, and its container in JSON (#180).
 
 Each case is a tiny block diagram written as heap XML (``placement_cases.py``): the
 parser attributes the front-panel terminal to its structure and frame, the graph
@@ -26,6 +26,24 @@ from tests.test_lvnet_identity import _assert_graph_identity
 def _views(tmp_path: Path, xml: str, front_panel: str = cases.FRONT_PANEL) -> Views:
     (tmp_path / "T_FPHb.xml").write_text(front_panel, encoding="utf-8")
     return load(tmp_path, xml)
+
+
+def _placed(views: Views, key: str) -> dict[str, tuple[str, tuple[object, ...]]]:
+    """Where JSON holds each placed terminal: ``(structure uid, frame matches)``,
+    keyed by its ``name`` or its ``terminal_uid``."""
+    found: dict[str, tuple[str, tuple[object, ...]]] = {}
+
+    def walk(items: list[dict]) -> None:
+        for item in items:
+            for frame in item.get("frames", []):
+                for inner in frame["body"]:
+                    terminal = inner.get("output", inner)
+                    if inner["kind"] in ("indicator-write", "control-read"):
+                        found[terminal[key]] = (item["uid"], tuple(frame["matches"]))
+                walk(frame["body"])
+
+    walk(views.json["body"])
+    return found
 
 
 def _round_trips(views: Views) -> None:
@@ -124,31 +142,22 @@ def test_a_terminal_in_a_loop_in_a_frame_is_a_line_of_the_loop(
     _round_trips(views)
 
 
-def test_json_gives_each_placed_terminal_its_scope(tmp_path: Path) -> None:
+def test_json_holds_each_placed_terminal_in_its_scope(tmp_path: Path) -> None:
     (tmp_path / "case").mkdir()
     views = _views(tmp_path / "case", cases.placement_xml("case"))
-    in_false = {"uid": "600", "frame": "False"}
-    in_true = {"uid": "600", "frame": "True"}
-    assert [(o["name"], o.get("scope")) for o in views.json["outputs"]] == [
-        ("Rate", in_true),
-        ("Total", None),
+    in_false = ("600", (False,))
+    in_true = ("600", (True,))
+    placed = _placed(views, "name")
+    assert placed == {"Rate": in_true, "Gain": in_false}
+    assert [(o["name"], o["placed"]) for o in views.json["outputs"]] == [
+        ("Rate", True),
+        ("Total", False),
     ]
-    assert [
-        (t["name"], t.get("scope")) for t in views.json["connector_pane"]["terminals"]
-    ] == [("Rate", in_true), ("Total", None), ("Gain", in_false)]
-    assert [f["body"] for f in views.json["body"][0]["frames"]] == [[], []]
 
 
 def test_a_loop_body_has_no_frame_in_json(tmp_path: Path) -> None:
     views = _views(tmp_path, cases.placement_xml("whileLoop"))
-    scopes = {
-        t["name"]: t.get("scope") for t in views.json["connector_pane"]["terminals"]
-    }
-    assert scopes == {
-        "Rate": {"uid": "400", "frame": None},
-        "Total": None,
-        "Gain": {"uid": "400", "frame": None},
-    }
+    assert _placed(views, "name") == {"Rate": ("400", ()), "Gain": ("400", ())}
 
 
 def test_a_vi_with_no_placed_terminal_prints_what_it_always_did(
@@ -209,9 +218,10 @@ def test_two_indicators_with_one_label_keep_their_own_sources(tmp_path: Path) ->
         for o in rebuilt.outputs
     ] == [("5020", True, "2"), ("5030", False, "1")]
     _assert_graph_identity(module, rebuilt, "T.vi")
-    assert [(o["name"], o.get("scope")) for o in views.json["outputs"]] == [
-        ("x", {"uid": "600", "frame": "True"}),
-        ("x", None),
+    assert _placed(views, "terminal_uid") == {"5020": ("600", (True,))}
+    assert [(o["name"], o["placed"]) for o in views.json["outputs"]] == [
+        ("x", True),
+        ("x", False),
     ]
 
 
@@ -225,10 +235,8 @@ def test_two_controls_with_one_label_say_which_is_read(tmp_path: Path) -> None:
         "        terminal#5020 with (object=front-panel::'x'#20)"
     )
     _round_trips(views)
-    assert [(i["name"], i.get("scope")) for i in views.json["inputs"]] == [
-        ("x", {"uid": "600", "frame": "True"}),
-        ("x", None),
-    ]
+    assert _placed(views, "terminal_uid") == {"5020": ("600", (True,))}
+    assert [i["terminal_uid"] for i in views.json["inputs"]] == ["5020", "5030"]
 
 
 @pytest.mark.parametrize("indicators", [True, False])

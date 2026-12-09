@@ -203,30 +203,6 @@ def _all_tokens(settings: NodeSettings | None) -> list[tuple[str, str]]:
     ]
 
 
-def _json_value(value: object, field: dataclasses.Field[Any]) -> object:
-    """A setting's value as JSON holds it: an enum item as its text, a position list
-    as a list of positions, an Express VI's configuration as its lvnet text."""
-    form = _form_of(field)
-    if form is SettingForm.CONFIGURATION:
-        return None if value is None else _value_token(value, field)
-    if isinstance(value, Enum):
-        return value.value
-    if form is SettingForm.POSITIONS and value is not None:
-        return list(value)  # type: ignore[call-overload]
-    return value
-
-
-def settings_to_json(settings: NodeSettings | None) -> dict[str, Any]:
-    """Every setting by its lvnet name, defaults included (``{}`` for a node
-    with no settings); an enum item as its text."""
-    if settings is None:
-        return {}
-    return {
-        setting_name(f.name): _json_value(value, f)
-        for f, value in _setting_fields(settings)
-    }
-
-
 def _trailing_group_start(text: str) -> int | None:
     """Index of the ``(`` that opens the parenthesised group ending ``text``
     (outside quotes, balanced, and preceded by `` with ``), or ``None``."""

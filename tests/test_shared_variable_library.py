@@ -214,9 +214,9 @@ def test_json_names_the_library() -> None:
         for item in body
         for frame in item.get("frames", [])
         for inner in frame["body"]
-        if inner.get("kind") == "shared_variable"
+        if inner.get("kind") == "shared-variable"
     ]
-    assert {(s["library"], s["variable"]) for s in shared} == {
+    assert {(s["library"], s["name"]) for s in shared} == {
         ("SV Sample.lvlib", "Value")
     }
 
@@ -333,7 +333,7 @@ def test_network_fixture_lvnet_json_and_index_carry_the_path() -> None:
         for item in body
         for frame in item.get("frames", [])
         for inner in frame["body"]
-        if inner.get("kind") == "shared_variable"
+        if inner.get("kind") == "shared-variable"
     ]
     assert {s["settings"]["path"] for s in shared} == {NETWORK_PATH}
     facts = project_vi_facts(graph, vi, SV_NETWORK_SAMPLE, SV_NETWORK_SAMPLE.parent)

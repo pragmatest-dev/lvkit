@@ -206,12 +206,14 @@ def test_the_frame_lines_round_trip_through_the_lvnet_reader() -> None:
     assert again.count("      type-specialization#2171 with (subdiagram=1)") == 1
 
 
-def test_json_puts_the_frame_in_the_entrys_settings() -> None:
+def test_json_puts_the_frame_in_the_entrys_type_specializations() -> None:
     graph, key = load_corpus_vi(_M_CONNECTIONS.resolve())
     data = netlist_to_dict(build_netlist_from_graph(graph, key), verbose=True)
 
-    [entry] = [d for d in data["dependencies"] if "settings" in d]
-    assert entry["settings"] == [{"frame": 0, "id": "2171"}]
+    [entry] = [d for d in data["dependencies"] if d["type_specializations"]]
+    assert [(s["frame"], s["uid"]) for s in entry["type_specializations"]] == [
+        (0, "2171")
+    ]
     assert entry["qualified"].endswith("Assert Connections.vim")
 
 

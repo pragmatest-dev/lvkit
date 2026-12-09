@@ -621,9 +621,7 @@ def test_the_views_of_a_user_event_vi_are_what_they_were_before_code_generation(
     views = project.views("Stopper.vi")
     assert views.describe_body() == _DESCRIBE
     assert inline_named_types(views.terse) == _TERSE
-    assert '"event_rows": [{"name": "Stop", "event_type": 1000}]' in json.dumps(
-        views.json
-    )
+    assert '"rows": [{"name": "Stop", "event": 1000, ' in json.dumps(views.json)
 
 
 def nested_data_vi() -> Vi:

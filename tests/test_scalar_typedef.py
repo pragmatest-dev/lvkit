@@ -137,7 +137,7 @@ def test_lvnet_round_trips_by_bytes_and_graph_identity() -> None:
 
 def test_json_carries_the_typedef_name() -> None:
     data = json.dumps(netlist_to_dict(_module(COLOR), verbose=True))
-    assert '"typedef_name": "IEColor.ctl"' in data
+    assert '"typedef": {"name": "IEColor.ctl"' in data
 
 
 def _generated(lv_type: LVType) -> str:

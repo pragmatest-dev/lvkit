@@ -23,11 +23,22 @@ def test_the_vits_block_beside_the_main_xml_reaches_every_view(
     assert views.json["tags"] == [
         {
             "name": LOCALIZED,
-            "type": "String",
-            "value": '"Don\'t Localize"',
+            "value": {
+                "type": {"kind": "String"},
+                "value": "Don't Localize",
+                "attributes": [],
+            },
             "undecoded": None,
         },
-        {"name": SOURCE_ONLY, "type": "TF", "value": "True", "undecoded": None},
+        {
+            "name": SOURCE_ONLY,
+            "value": {
+                "type": {"kind": "Boolean"},
+                "value": True,
+                "attributes": [],
+            },
+            "undecoded": None,
+        },
     ]
 
 
@@ -37,7 +48,7 @@ def test_a_vi_that_saves_no_tags_shows_none(
     project.add(Vi("Plain.vi"))
     views = project.views("Plain.vi")
     assert "## Tags" not in views.describe
-    assert "tags" not in views.json
+    assert views.json["tags"] == []
     assert ".tags" not in project.generate("Plain.vi").source
 
 

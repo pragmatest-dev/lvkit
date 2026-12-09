@@ -5,7 +5,6 @@ terminal stays unwired (#273). One tiny diagram per case."""
 
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import fields, is_dataclass
 
@@ -102,7 +101,7 @@ def test_a_default_valued_named_cluster_is_an_empty_cluster_in_both_modes(
     assert "    front-panel::'out' = Cluster()\n" in views.terse + "\n"
     assert f"    front-panel::'out' with (constant=#103) = {FULL_PAIR}" in views.lvnet
     assert "Pair()" not in views.lvnet + views.terse
-    assert FULL_PAIR in json.dumps(views.json)
+    assert views.json["outputs"][0]["source"]["value"] == {"code": 0, "source": ""}
 
 
 @pytest.mark.parametrize(

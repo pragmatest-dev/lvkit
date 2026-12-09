@@ -58,7 +58,7 @@ def test_a_ring_with_values_in_its_slot_names_the_selected_item(
     )
     assert "      in 'x' : I32 = 3 'Falling'" in views.terse.splitlines()
     assert "ring{Rising = 2, Falling = 3, Either = 4} = 3 (Falling)" in views.describe
-    assert views.json["body"][0]["inputs"][0]["net"]["bare"] == "3 'Falling'"
+    assert views.json["body"][0]["inputs"][0]["net"]["value"] == 3
     context = views.graph.get_vi_context(views.vi)
     source = build_module(context, views.vi, graph=views.graph)
     namespace: dict[str, object] = {}

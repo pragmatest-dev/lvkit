@@ -147,10 +147,12 @@ def test_the_views_show_the_ring_as_one_node(project: Project) -> None:  # noqa:
         "    front-panel::'error out' = 'Error Ring'#110::'error out'"
     )
     assert json_body(views) == (
-        '[{"inputs":[{"net":{"bare":"name 0","terminal":"name 0"},'
-        '"terminal":"parameter 0"}],"kind":"instance","name":"Error Ring",'
-        '"outputs":[{"bare":"error out","node":"Error Ring","terminal":"error out"}],'
-        '"qualified_name":"Error Ring","uid":"110"}]'
+        '[{"inputs":[{"index":1,"name":"parameter 0","net":{"control"'
+        ':"name 0","description":"","terminal_uid":"104"},"type":"Str'
+        'ing"}],"kind":"function","name":"Error Ring","outputs":[{"ne'
+        't":{"description":"","node":"110","terminal":"error out"},"r'
+        'ead":true,"type":"Error"}],"qualified_name":"Error Ring","ui'
+        'd":"110"}]'
     )
 
 

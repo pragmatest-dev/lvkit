@@ -14,15 +14,21 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from typing import Annotated, ClassVar
+
+from pydantic import Discriminator, Tag
 
 from ..event_source import EventSourceKind
 from ..models import FPTerminal, FrameEvent, Terminal
+from .json_record import JsonRecord, kind_of
 
 
 @dataclass(frozen=True)
-class FrontPanelEventSource:
+class FrontPanelEventSource(JsonRecord):
     """A control of the VI's front panel: its label, the uid of its terminal on the
     block diagram and its object uid on the front panel."""
+
+    json_kind: ClassVar[str | None] = "control"
 
     name: str
     terminal_uid: str | None
@@ -30,52 +36,63 @@ class FrontPanelEventSource:
 
 
 @dataclass(frozen=True)
-class PaneEventSource:
+class PaneEventSource(JsonRecord):
     """A front-panel object that is no control of the VI (the pane): its uid."""
+
+    json_kind: ClassVar[str | None] = "pane"
 
     uid: str
 
 
 @dataclass(frozen=True)
-class ApplicationEventSource:
+class ApplicationEventSource(JsonRecord):
     """The application (the Timeout event, Application Instance Close)."""
 
+    json_kind: ClassVar[str | None] = "application"
+
 
 @dataclass(frozen=True)
-class ThisVIEventSource:
+class ThisVIEventSource(JsonRecord):
     """This VI."""
 
+    json_kind: ClassVar[str | None] = "this-vi"
+
 
 @dataclass(frozen=True)
-class RegisteredEventSource:
+class RegisteredEventSource(JsonRecord):
     """A registered event: ``dyn_index`` is the row of the registration the
     structure's dynamic terminal carries (1-based; ``None`` when the file stores
     none) and ``row`` that row's name, when the registration names it."""
+
+    json_kind: ClassVar[str | None] = "registered"
 
     row: str | None
     dyn_index: int | None
 
 
 @dataclass(frozen=True)
-class UnstoredEventSource:
+class UnstoredEventSource(JsonRecord):
     """An event whose stored source is none of the four lvkit names, or that has
     none; ``code`` is the stored value."""
+
+    json_kind: ClassVar[str | None] = "unstored"
 
     code: int | None
 
 
-EventSource = (
-    FrontPanelEventSource
-    | PaneEventSource
-    | ApplicationEventSource
-    | ThisVIEventSource
-    | RegisteredEventSource
-    | UnstoredEventSource
-)
+EventSource = Annotated[
+    Annotated[FrontPanelEventSource, Tag("control")]
+    | Annotated[PaneEventSource, Tag("pane")]
+    | Annotated[ApplicationEventSource, Tag("application")]
+    | Annotated[ThisVIEventSource, Tag("this-vi")]
+    | Annotated[RegisteredEventSource, Tag("registered")]
+    | Annotated[UnstoredEventSource, Tag("unstored")],
+    Discriminator(kind_of),
+]
 
 
 @dataclass(frozen=True)
-class NetlistEvent:
+class NetlistEvent(JsonRecord):
     """One event of a frame: ``type_code`` is its stored event type (``None`` when
     the file stores none), ``lock_front_panel`` Edit Events' "Lock front panel
     until the event case for this event completes" (bit 0x1 of ``regFlags``, on

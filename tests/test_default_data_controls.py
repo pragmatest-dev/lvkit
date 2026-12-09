@@ -77,7 +77,7 @@ def test_a_control_with_no_default_takes_it_from_the_default_data(
     assert from_fill.lvnet == from_default_data.lvnet
     assert {**from_fill.json, "vi": ""} == {**from_default_data.json, "vi": ""}
     # JSON holds the type's default as a typed value
-    assert from_fill.json["connector_pane"]["terminals"][0]["default"] == "[]"
+    assert from_fill.json["connector_pane"]["terminals"][0]["default"] == []
     # a default equal to the type's is not written
     assert (
         "    in 'indices'#30@0 : Array{I32} ? with (class=Array, terminal=#5030)"
@@ -92,7 +92,7 @@ def test_a_control_whose_slot_holds_its_default_keeps_no_default(
         tmp_path / "none", "<tdOffset>0</tdOffset>", [("array default", None)]
     )
     assert "  indices: [I32] = " not in views.describe
-    assert views.json["connector_pane"]["terminals"][0]["default"] == "[]"
+    assert views.json["connector_pane"]["terminals"][0]["default"] == []
     assert "default" not in views.terse
 
 
@@ -107,7 +107,7 @@ def test_a_control_of_a_vi_saved_before_8_6_reads_its_default_data(
     saved_8_6 = _control_vi(tmp_path / "v86", offset, slots, version=(8, 6))
     saved_9_0 = _control_vi(tmp_path / "v90", offset, slots, version=(9, 0))
     for views in (saved_8_5, saved_8_6):
-        assert views.json["connector_pane"]["terminals"][0]["default"] == "[]"
+        assert views.json["connector_pane"]["terminals"][0]["default"] == []
     # describe writes no default equal to the type's
     assert "  indices: [I32]" in saved_8_5.describe.splitlines()
     assert saved_8_5.describe == saved_8_6.describe == saved_9_0.describe
@@ -129,7 +129,7 @@ def test_an_indicator_with_no_heap_default_holds_its_types_default(
     assert bare.describe == saved.describe
     assert bare.lvnet == saved.lvnet
     assert {**bare.json, "vi": ""} == {**saved.json, "vi": ""}
-    assert bare.json["connector_pane"]["terminals"][0]["default"] == "[]"
+    assert bare.json["connector_pane"]["terminals"][0]["default"] == []
     assert (
         "    in 'indices'#30@0 : Array{I32} ? with (class=Array, terminal=#5030)"
     ) in bare.lvnet.splitlines()
@@ -258,7 +258,8 @@ def test_a_cluster_of_refnums_with_no_saved_default_has_none_in_every_view(
     )
     assert "default" not in views.lvnet
     assert "default" not in views.terse
-    assert views.json["connector_pane"]["terminals"][0]["default"] == "Cluster()"
+    pane = views.json["connector_pane"]["terminals"]
+    assert pane[0]["default"] == {"0": None, "1": None}
 
 
 def test_an_enum_at_its_first_item_with_no_saved_default_holds_the_type_default(
@@ -268,7 +269,7 @@ def test_an_enum_at_its_first_item_with_no_saved_default_holds_the_type_default(
     assert "default" not in views.lvnet
     assert "default" not in views.terse
     assert "  value: enum{first, second}" in views.describe.splitlines()
-    assert views.json["connector_pane"]["terminals"][0]["default"] == 0
+    assert views.json["connector_pane"]["terminals"][0]["default"] == "first"
 
 
 def test_a_vi_with_no_data_space_does_not_claim_the_type_default(

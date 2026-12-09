@@ -125,8 +125,8 @@ def test_regular_expression_on_is_written(project: Project) -> None:  # noqa: F8
         "function 'Search and Replace String'#104 with (regular-expression=True):"
     )
     assert _instance(views).options == {"Regular Expression": True}
-    node = next(n for n in views.json["body"] if n.get("kind") == "instance")
-    assert node["settings"]["regular-expression"] is True
+    node = next(n for n in views.json["body"] if n.get("kind") == "function")
+    assert node["options"] == {"Regular Expression": True}
     assert "Search and Replace String" in views.describe
     _round_trips(views)
 
@@ -198,18 +198,18 @@ def test_the_table_decodes_flags_for_code_generation() -> None:
 def test_json_carries_each_option_the_function_has_defaults_included(
     project: Project,  # noqa: F811
 ) -> None:
-    def settings(views: ErrorViews) -> dict:
-        return next(n for n in views.json["body"] if n.get("kind") == "instance")[
-            "settings"
+    def options(views: ErrorViews) -> dict:
+        return next(n for n in views.json["body"] if n.get("kind") == "function")[
+            "options"
         ]
 
-    assert settings(_search(project, 0))["regular-expression"] is False
-    assert settings(_write(project, BIT_2))["convert-eol"] is True
-    off = settings(_write(project, 0))
-    assert off["convert-eol"] is False
-    assert "read-lines" not in off
-    read = settings(_read(project, BIT_2 | BIT_4))
-    assert (read["convert-eol"], read["read-lines"]) == (True, True)
+    assert options(_search(project, 0)) == {"Regular Expression": False}
+    assert options(_write(project, BIT_2)) == {"Convert EOL": True}
+    assert options(_write(project, 0)) == {"Convert EOL": False}
+    assert options(_read(project, BIT_2 | BIT_4)) == {
+        "Convert EOL": True,
+        "Read Lines": True,
+    }
 
 
 def test_generated_code_follows_regular_expression(

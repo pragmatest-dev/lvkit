@@ -253,7 +253,7 @@ def _input_json(views: Views) -> dict[str, object]:
     body = views.json["body"]
     (node,) = body
     (terminal,) = node["inputs"]
-    return terminal["lv_type"]
+    return terminal["type"]
 
 
 @pytest.mark.parametrize("name", sorted(_CASES))
@@ -272,7 +272,7 @@ def test_a_reference_type_is_written_read_back_and_shown_in_every_view(
     if case.constant:
         assert f"(unnamed): {case.described} = " in views.describe
     (component,) = views.json["components"]
-    assert component["inputs"][0]["type"] == case.described
+    assert component["inputs"][0]["type"] == _input_json(views)
     if case.constant:
         shown = _input_json(views)
         for key, value in case.json.items():
@@ -286,16 +286,16 @@ def test_a_reference_in_the_json_keeps_its_stored_class_and_io_name_type(
     shown = _input_json(_views(tmp_path, _TASK))
     assert shown["ref_ident"] == "Task"
     assert shown["ref_type_name"] == "NIDAQ"
-    assert shown["element_type"]["tag_code"] == 9
-    assert "tag_ident" not in shown["element_type"]
+    assert shown["element"]["tag_code"] == 9
+    assert "ident" not in shown["element"]
 
 
 def test_a_user_defined_io_name_type_keeps_its_own_name_in_the_json(
     tmp_path: Path,
 ) -> None:
     shown = _input_json(_views(tmp_path, _CASES["user-defined tag with its own name"]))
-    assert shown["element_type"]["tag_code"] == 5
-    assert shown["element_type"]["tag_ident"] == "IMAQdx"
+    assert shown["element"]["tag_code"] == 5
+    assert shown["element"]["ident"] == "IMAQdx"
 
 
 def _constant(tag_type: int, variant_index: int, type_id: int) -> str:

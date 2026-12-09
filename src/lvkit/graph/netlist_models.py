@@ -11,23 +11,40 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
-from typing import Any, TypeAlias
+from typing import TYPE_CHECKING, Annotated, Any, ClassVar, TypeAlias
+
+from pydantic import (
+    Discriminator,
+    Field,
+    GetPydanticSchema,
+    Tag,
+    model_serializer,
+    model_validator,
+)
+from pydantic_core import core_schema
 
 from ..models import (
     DisableStructureKind,
     InPlaceBorderSide,
-    LVType,
     LVTypeKind,
-    SavedTag,
     ScalarValue,
     StructuredValue,
     TerminalDirection,
     TunnelMode,
 )
+from ..project_folders import project_relative, project_root
 from ..terminal_default import DefaultBehavior
 from .border_kind import BorderKind
 from .express_vi import ExpressConfiguration
 from .interface_order import WiringRequirement
+from .json_record import JSON_FORMAT, JSON_KEY, JsonRecord, JsonSettings, kind_of
+from .json_types import LVTypeJson, TypeField
+from .json_values import (
+    SavedTagJson,
+    ScalarOrStructuredField,
+    TypedValueRecord,
+    ValueField,
+)
 from .models import FrontPanelFreeLabel, FrontPanelPane, VIHealth, VIProperties
 from .netlist_events import NetlistEvent
 from .node_kinds import NodeType
@@ -38,9 +55,8 @@ from .queries import ClassContext
 # The IR
 # ============================================================
 
-
 @dataclass(frozen=True)
-class NodeTerminal:
+class NodeTerminal(JsonRecord):
     """A wire whose source is a terminal of a node (EDA ``refdes.pin``):
     ``node_uid`` is the node's own uid (``NetlistInstance.uid``), ``name`` the
     terminal's resolved name (``None`` when it has none) and ``index`` its index
@@ -50,15 +66,15 @@ class NodeTerminal:
     terminal).
     The node's name and its ``#n`` count are computed by ``netref_text``."""
 
-    node_uid: str
-    name: str | None
+    node_uid: Annotated[str, Field(alias="node")]
+    name: Annotated[str | None, Field(alias="terminal")]
     index: int | None = None
     path: tuple[str, ...] = ()
     description: str = field(default="", compare=False)
 
 
 @dataclass(frozen=True)
-class StructureTerminal:
+class StructureTerminal(JsonRecord):
     """A wire whose source is a structure's own border: ``structure_uid`` is the
     structure's own uid (``NetlistScope.uid``), ``kind`` which border it is and
     ``ordinal``
@@ -66,7 +82,7 @@ class StructureTerminal:
     The structure's word (``case``, ``loop``, ...) and the text are computed by
     ``netref_text``."""
 
-    structure_uid: str
+    structure_uid: Annotated[str, Field(alias="structure")]
     kind: BorderKind
     ordinal: int | None
     description: str = field(default="", compare=False)
@@ -76,30 +92,30 @@ class StructureTerminal:
 
 
 @dataclass(frozen=True)
-class FeedbackRef:
+class FeedbackRef(JsonRecord):
     """A wire whose source is a Feedback Node's output: ``feedback_uid`` is the
     node's own uid (``NetlistFeedback.uid``). The text is the node's net
     (``fb<k>``), computed by ``netref_text``."""
 
-    feedback_uid: str
+    feedback_uid: Annotated[str, Field(alias="feedback")]
     description: str = field(default="", compare=False)
 
 
 @dataclass(frozen=True)
-class ControlRef:
+class ControlRef(JsonRecord):
     """A wire whose source is a front-panel control: ``name`` is its label,
     ``terminal_uid`` its terminal on the block diagram and ``front_panel_uid`` its
     object on the front panel. Two controls with one label are told apart by
     ``front_panel_uid``, written ``#<uid>`` after the label."""
 
-    name: str
+    name: Annotated[str, Field(alias="control")]
     terminal_uid: str | None
     front_panel_uid: str | None = None
     description: str = field(default="", compare=False)
 
 
 @dataclass(frozen=True)
-class ConstantRef:
+class ConstantRef(TypedValueRecord):
     """A wire whose source is a constant. ``constant_uid`` is the constant's own
     uid (``NetlistConstant.uid``), which the handle of a constant with its own line
     is found by (``None`` for a literal read from text that names no uid).
@@ -110,9 +126,9 @@ class ConstantRef:
     label, shown or hidden; ``unit_label`` the unit a number with units is shown with
     (``mm``), and ``unit_label_visible`` whether it is shown."""
 
-    constant_uid: str | None
-    value: StructuredValue
-    lv_type: LVType | None
+    constant_uid: Annotated[str | None, Field(alias="constant")]
+    value: ValueField
+    lv_type: TypeField
     display_format: str | None = None
     label: str | None = None
     unit_label: str | None = None
@@ -121,17 +137,35 @@ class ConstantRef:
 
 
 @dataclass(frozen=True)
-class UnresolvedRef:
+class UnresolvedRef(JsonRecord):
     """A wire from a producer the diagram names but this module does not hold:
     the node's name and the terminal as the wire carries them."""
 
-    node_name: str
+    node_name: Annotated[str, Field(alias="unresolved")]
     terminal: str
     description: str = field(default="", compare=False)
 
 
 # One net reference: the closed set of things a wire's source can be.
-NetRef = (
+def _net_ref_tag(value: Any) -> str | None:
+    """Which member of ``NetRef`` ``value`` is: the key each member names its
+    producer by."""
+    if isinstance(value, dict):
+        return next((k for k in _NET_REF_KEYS if k in value), None)
+    return _NET_REF_KEYS_BY_CLASS.get(type(value))
+
+
+_NET_REF_KEYS_BY_CLASS: dict[type, str] = {
+    NodeTerminal: "node",
+    StructureTerminal: "structure",
+    FeedbackRef: "feedback",
+    ControlRef: "control",
+    ConstantRef: "constant",
+    UnresolvedRef: "unresolved",
+}
+_NET_REF_KEYS = tuple(_NET_REF_KEYS_BY_CLASS.values())
+# The classes of ``NetRef``, for ``isinstance``.
+NET_REF_CLASSES = (
     NodeTerminal
     | StructureTerminal
     | FeedbackRef
@@ -140,9 +174,19 @@ NetRef = (
     | UnresolvedRef
 )
 
+NetRef = Annotated[
+    Annotated[NodeTerminal, Tag("node")]
+    | Annotated[StructureTerminal, Tag("structure")]
+    | Annotated[FeedbackRef, Tag("feedback")]
+    | Annotated[ControlRef, Tag("control")]
+    | Annotated[ConstantRef, Tag("constant")]
+    | Annotated[UnresolvedRef, Tag("unresolved")],
+    Discriminator(_net_ref_tag),
+]
+
 
 @dataclass(frozen=True)
-class NetlistTerminalBinding:
+class NetlistTerminalBinding(JsonRecord):
     """One input PORT on an instance: its declared name, its own faithful
     type, and how it's bound -- wired to a driver (``net``) or, since Phase A
     (lvnet ``default <value>`` -- see ``docs/_internal/design/netlist-
@@ -178,7 +222,7 @@ class NetlistTerminalBinding:
 
     name: str | None
     net: NetRef | None
-    lv_type: LVType | None = None
+    lv_type: TypeField = None
     default: DefaultValue | None = None
     inverted: bool = False
     # ``None`` for a node written without terminal lines (a local or global
@@ -191,7 +235,7 @@ class NetlistTerminalBinding:
     # The position of this terminal's line among its node's lines in the text it was
     # read from, set by the reader on a node whose lines do not all carry ``@k``;
     # it orders those lines when written again.
-    line_order: int | None = None
+    line_order: int | None = field(default=None, metadata={"json": "omit"})
 
 
 class AccessMode(StrEnum):
@@ -222,7 +266,7 @@ class ScopeKind(StrEnum):
 
 
 @dataclass(frozen=True)
-class NetlistPropertyAccess:
+class NetlistPropertyAccess(JsonRecord):
     """One row of a Property Node: the property it reads or writes, correlated to
     its value terminal (``op_walk.correlate_property_terminals``).
 
@@ -239,13 +283,13 @@ class NetlistPropertyAccess:
     index: int | None = 0
     segments: tuple[str, ...] = ()
     codes: tuple[int, ...] = ()
-    class_type: LVType | None = None
+    class_type: LVTypeJson | None = None
     # See ``NetlistTerminalBinding.line_order``.
-    line_order: int | None = None
+    line_order: int | None = field(default=None, metadata={"json": "omit"})
 
 
 @dataclass(frozen=True)
-class NetlistOutput:
+class NetlistOutput(JsonRecord):
     """One output PORT on an instance: the net it produces, plus its own
     faithful type (lvnet §3/§10 -- a type is shown on EVERY terminal, wired
     or not, output ports included). Split out of a bare ``NetRef`` (Phase A)
@@ -257,14 +301,14 @@ class NetlistOutput:
 
     net: NodeTerminal
     # Mirrors ``NetlistTerminalBinding.lv_type`` -- see there.
-    lv_type: LVType | None = None
+    lv_type: TypeField = None
     # Whether a wire leaves this output. A ``Void`` output nothing reads is a
     # dead connector-pane slot and is not shown; one that is read keeps its line.
     read: bool = False
     # The terminal is hidden (objFlags bit 0x800000), see ``NetlistTerminalBinding``.
     hidden: bool = False
     # See ``NetlistTerminalBinding.line_order``.
-    line_order: int | None = None
+    line_order: int | None = field(default=None, metadata={"json": "omit"})
 
 
 class LoopCondition(StrEnum):
@@ -322,7 +366,7 @@ def _written_as(form: SettingForm) -> Any:
 
 
 @dataclass(frozen=True, kw_only=True)
-class NodeLabelSettings:
+class NodeLabelSettings(JsonSettings):
     """The label and caption of any node (spec §7, "Label settings on every
     kind"): ``label`` is the text of the node's label, ``label_visible`` whether it
     is shown (written in verbose text only; ``None`` reads as shown, the only labels
@@ -373,6 +417,8 @@ class ExpressViSettings(NodeLabelSettings):
     ``pattern`` is the call's own connector-pane pattern, written (verbose text)
     only when it differs from its ``uses:`` entry's (``SubviSettings``)."""
 
+    json_kind: ClassVar[str | None] = "express-vi"
+
     configuration: ExpressConfiguration | None = _written_as(
         SettingForm.CONFIGURATION
     )
@@ -389,6 +435,8 @@ class FunctionSettings(RoleNodeSettings):
     option word is a right-click option the function stores in its own object
     flags (``data/function_options.json``), written when it differs from the value
     of a newly placed node and ``None`` otherwise."""
+
+    json_kind: ClassVar[str | None] = "function"
 
     primitive_id: int | None = None
     mode: CompoundMode | None = None
@@ -442,6 +490,8 @@ class BorderNodeSettings(RoleNodeSettings):
     object the file stores both halves with (``None`` when it stores none) and
     ``stored_class`` the class of a node lvkit does not map."""
 
+    json_kind: ClassVar[str | None] = "border-node"
+
     side: InPlaceBorderSide | None
     pair: str | None = _written_as(SettingForm.UID)
     # The class the file stores, for a border node of a class lvkit does not map
@@ -473,6 +523,8 @@ class CallLibrarySettings(NodeLabelSettings):
     calling convention and ``thread`` where the call runs (``None`` when the file
     gives none)."""
 
+    json_kind: ClassVar[str | None] = "call-library"
+
     convention: CallingConvention
     library: str | None = None
     library_name: str | None = None
@@ -488,20 +540,24 @@ class FormulaSettings(NodeLabelSettings):
 
 
 @dataclass(frozen=True)
-class WhileLoopSettings:
+class WhileLoopSettings(JsonSettings):
     """While Loop: ``stop`` is how its conditional terminal reads its Boolean
     (NI Structures reference, While Loop: "Stop if True" / "Continue if True")."""
+
+    json_kind: ClassVar[str | None] = "while"
 
     stop: LoopCondition
 
 
 @dataclass(frozen=True)
-class ForLoopSettings:
+class ForLoopSettings(JsonSettings):
     """For Loop: ``stop`` is set only when the loop shows a conditional terminal
     (same meaning as on a While Loop). ``parallel`` is NI's "parallel For Loop
     iterations" option and ``parallel_instances`` NI's "Number of generated
     parallel loop instances", unset when the file does not record one (NI
     Structures reference, For Loop)."""
+
+    json_kind: ClassVar[str | None] = "for"
 
     stop: LoopCondition | None = None
     parallel: bool = False
@@ -509,10 +565,12 @@ class ForLoopSettings:
 
 
 @dataclass(frozen=True)
-class CaseSettings:
+class CaseSettings(JsonSettings):
     """Case Structure: ``case_insensitive`` is NI's "Case Insensitive Match"
     option of a string selector (NI LabVIEW manual, "Creating a Case Structure
     to Execute Conditional Code")."""
+
+    json_kind: ClassVar[str | None] = "case"
 
     case_insensitive: bool = False
 
@@ -536,7 +594,7 @@ class FeedbackHeaderSettings(FeedbackSettings):
 
 
 @dataclass(frozen=True)
-class ShiftRegisterSettings:
+class ShiftRegisterSettings(JsonSettings):
     """A shift register's state a diff compares: ``initialized`` is False when its
     initializer is unwired, ``depth`` how many elements it stacks."""
 
@@ -553,7 +611,7 @@ class TunnelModeSetting(StrEnum):
 
 
 @dataclass(frozen=True)
-class StructureTerminalSettings:
+class StructureTerminalSettings(JsonSettings):
     """The settings of a structure's terminal line (spec §8): ``hidden`` is a
     loop terminal hidden by Visible Items; ``mode`` and ``conditional`` are a loop
     tunnel's; ``depth`` a shift register's; ``frame`` the frame of a Stacked
@@ -567,7 +625,7 @@ class StructureTerminalSettings:
 
 
 @dataclass(frozen=True)
-class SubdiagramSettings:
+class SubdiagramSettings(JsonSettings):
     """The settings of a Disable structure's subdiagram line (spec §8.2): ``active``
     marks the subdiagram that runs (a Diagram Disable says it with ``enabled``)."""
 
@@ -575,7 +633,7 @@ class SubdiagramSettings:
 
 
 @dataclass(frozen=True)
-class TypeSpecializationSettings:
+class TypeSpecializationSettings(JsonSettings):
     """The settings of a ``type-specialization`` line of a ``uses:`` entry (spec
     §7a): the subdiagram LabVIEW accepted for the copy's types."""
 
@@ -586,6 +644,8 @@ class TypeSpecializationSettings:
 class SharedVariableSettings(NodeLabelSettings):
     """Shared Variable node: ``path`` is NI's "Path" of a network-published
     variable (Shared Variable Node Properties), unset for a single-process one."""
+
+    json_kind: ClassVar[str | None] = "shared-variable"
 
     path: str | None = None
 
@@ -600,7 +660,7 @@ class SharedVariableHeaderSettings(ObjectNodeSettings):
 
 
 @dataclass(frozen=True)
-class ConstantSettings:
+class ConstantSettings(JsonSettings):
     """A constant line's settings: ``label`` is the text of its label and
     ``label_visible`` whether it is shown (written in verbose text only; ``None``
     reads as shown, the only labels terse text writes); ``format`` is the
@@ -617,7 +677,7 @@ class ConstantSettings:
 
 
 @dataclass(frozen=True)
-class TerminalSettings:
+class TerminalSettings(JsonSettings):
     """The settings of a node input or wire: ``inverted`` marks an input wired
     through its "Not" bubble; ``constant`` is the uid of the inline constant it is
     wired to, ``constant_label`` its hidden label's text, ``constant_format`` the
@@ -666,7 +726,7 @@ class MechanicalAction(StrEnum):
 
 
 @dataclass(frozen=True)
-class FrontPanelSettings:
+class FrontPanelSettings(JsonSettings):
     """The settings of a front-panel terminal line: the control's VI Server class
     (``class_``, or ``stored_class`` when lvkit's table has none for the stored
     front-panel class) and its array element's, the ``caption`` and whether it is
@@ -690,14 +750,14 @@ class FrontPanelSettings:
 
 
 @dataclass(frozen=True)
-class PaneSettings:
+class PaneSettings(JsonSettings):
     """The settings of a ``pane#<uid>`` line: the text of the pane's label."""
 
     label: str | None = None
 
 
 @dataclass(frozen=True)
-class VISettings:
+class VISettings(JsonSettings):
     """The settings of the ``vi`` line: the ``Language`` of the VI's own ``vers``
     resource, as stored (``None`` when the file records none), and the text
     encoding its strings were decoded with."""
@@ -733,6 +793,23 @@ NodeSettings = (
     | PaneSettings
     | TypeSpecializationSettings
 )
+
+
+InstanceSettings = Annotated[
+    Annotated[FunctionSettings, Tag("function")]
+    | Annotated[SharedVariableSettings, Tag("shared-variable")]
+    | Annotated[BorderNodeSettings, Tag("border-node")]
+    | Annotated[CallLibrarySettings, Tag("call-library")]
+    | Annotated[ExpressViSettings, Tag("express-vi")],
+    Discriminator(kind_of),
+]
+
+ScopeSettings = Annotated[
+    Annotated[CaseSettings, Tag("case")]
+    | Annotated[ForLoopSettings, Tag("for")]
+    | Annotated[WhileLoopSettings, Tag("while")],
+    Discriminator(kind_of),
+]
 
 
 class NetlistInstanceKind(StrEnum):
@@ -779,7 +856,7 @@ class ReferenceTargetKind(Enum):
 
 
 @dataclass(frozen=True)
-class ReferenceTarget:
+class ReferenceTarget(JsonRecord):
     """What a VI Server reference constant references: the VI or the application
     (the class its type records), the front-panel ``control``, or, for a Static VI
     Reference, the VI ``vi`` it names."""
@@ -790,7 +867,7 @@ class ReferenceTarget:
 
 
 @dataclass
-class NetlistInstance:
+class NetlistInstance(JsonRecord):
     """One node instance -- a primitive, SubVI call, or other leaf op."""
 
     uid: str  # trailing node UID (matches ElementChange.uid / SVG data-node)
@@ -809,14 +886,7 @@ class NetlistInstance:
     # JSON ``settings``, but never folds into ``name``/``NetRef`` -- net names and
     # occurrence tags stay what they are (an And and an Or Compound Arithmetic are
     # different COMPONENTS but must not become different NET-naming identities).
-    settings: (
-        FunctionSettings
-        | SharedVariableSettings
-        | BorderNodeSettings
-        | CallLibrarySettings
-        | ExpressViSettings
-        | None
-    ) = None
+    settings: InstanceSettings | None = None
     # A Property Node's target object CLASS (e.g. "Bool", "Numeric", "VI" --
     # LabVIEW's own label under the node's icon) -- ``None`` for every other
     # instance kind. An Invoke Node's target object CLASS (e.g. "Library",
@@ -922,9 +992,42 @@ class CaseMatch:
     high: ScalarValue = None
     is_range: bool = False
 
+    @classmethod
+    def __get_pydantic_json_schema__(
+        cls, core_schema: Any, handler: Any
+    ) -> dict[str, Any]:
+        scalar = {"type": ["boolean", "integer", "number", "string", "null"]}
+        return {
+            "anyOf": [
+                scalar,
+                {
+                    "type": "object",
+                    "properties": {"from": scalar, "to": scalar},
+                    "required": ["from", "to"],
+                    "additionalProperties": False,
+                },
+            ]
+        }
+
+    @model_serializer(mode="plain")
+    def _written(self) -> Any:
+        """A value is written as it is, a range as ``{"from": low, "to": high}``."""
+        if self.is_range:
+            return {"from": self.low, "to": self.high}
+        return self.low
+
+    @model_validator(mode="before")
+    @classmethod
+    def _read(cls, data: Any) -> Any:
+        if isinstance(data, cls):
+            return data
+        if isinstance(data, dict):
+            return {"low": data["from"], "high": data["to"], "is_range": True}
+        return {"low": data}
+
 
 @dataclass
-class NetlistFrame:
+class NetlistFrame(JsonRecord):
     """One frame of a scope (a case's frame, an event's frame, a sequence's frame,
     or a loop's single implicit body). A frame is addressed by its place in the
     scope's ``frames``."""
@@ -974,9 +1077,18 @@ class UnknownDefault(Enum):
 # nothing known.
 DefaultContent: TypeAlias = StructuredValue | DefaultBehavior | UnknownDefault
 
+if TYPE_CHECKING:
+    DefaultContentField = DefaultContent
+else:
+    DefaultContentField = Annotated[
+        Any,
+        GetPydanticSchema(lambda _tp, _handler: core_schema.any_schema()),
+        Field(exclude=True),
+    ]
+
 
 @dataclass(frozen=True)
-class DefaultValue:
+class DefaultValue(TypedValueRecord):
     """What an unwired input or tunnel holds (LabVIEW's runtime default, never a
     Python literal): ``value`` is a decoded value of the terminal's type, a
     documented ``DefaultBehavior``, or ``UnknownDefault.UNKNOWN``;
@@ -984,20 +1096,53 @@ class DefaultValue:
     written with that type (``lvnet_value_write.value_text``), and not at all when
     it is the type's default."""
 
-    value: DefaultContent
-    lv_type: LVType | None = None
+    value: DefaultContentField
+    lv_type: TypeField = None
+
+    @classmethod
+    def _shape_schema(cls, written: dict[str, Any]) -> None:
+        super()._shape_schema(written)
+        written["properties"]["kind"] = {"enum": ["value", "behavior", "unknown"]}
+        written["properties"]["behavior"] = {
+            "enum": [behavior.value for behavior in DefaultBehavior]
+        }
+        written["required"] = ["kind"]
+
+    def _written_extra(self, written: dict[str, Any], verbose: bool) -> dict[str, Any]:
+        if isinstance(self.value, DefaultBehavior):
+            return {"kind": "behavior", **written, "behavior": self.value.value}
+        if isinstance(self.value, UnknownDefault):
+            return {"kind": "unknown", **written}
+        return {"kind": "value", **super()._written_extra(written, verbose)}
+
+    @model_validator(mode="before")
+    @classmethod
+    def _read_typed_value(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        kind = data.get("kind")
+        if kind not in ("value", "behavior", "unknown"):
+            raise ValueError("not a default value")
+        read = {k: v for k, v in data.items() if k not in ("kind", "behavior")}
+        if kind == "behavior":
+            read["value"] = DefaultBehavior(data["behavior"])
+        elif kind == "unknown":
+            read["value"] = UnknownDefault.UNKNOWN
+        else:
+            return TypedValueRecord._read_typed_value.__func__(cls, read)  # type: ignore[attr-defined]
+        return read
 
 
 @dataclass(frozen=True)
-class TunnelType:
+class TunnelType(JsonRecord):
     """The type a structure's tunnel is declared with (lvnet §8.1); ``None`` when
     the file does not say."""
 
-    lv_type: LVType | None = None
+    lv_type: TypeField = None
 
 
 @dataclass(frozen=True)
-class GammaCase:
+class GammaCase(JsonRecord):
     """One frame's contribution to a gamma merge (see ``GammaMerge``):
     ``source`` is that frame's real producer net, or the tunnel's type
     ``DefaultValue`` when the frame left it unwired (LabVIEW routes the type default
@@ -1011,7 +1156,7 @@ class GammaCase:
 
 
 @dataclass(frozen=True)
-class GammaMerge:
+class GammaMerge(JsonRecord):
     """A case structure's OUTPUT tunnel, modeled as Gated-SSA's classic
     gamma node: ONE named net (``case{id}.out{k}``) governed by the case's
     selector, carrying exactly one source PER FRAME -- never a single
@@ -1024,13 +1169,15 @@ class GammaMerge:
     the source of the ``in selector`` line of the structure's block.
     """
 
+    json_kind: ClassVar[str | None] = "case-output-tunnel"
+
     net: StructureTerminal
     selector: NetRef | None
     cases: list[GammaCase]
 
 
 @dataclass(frozen=True)
-class MuMerge:
+class MuMerge(JsonRecord):
     """A loop shift register modeled as Gated-SSA's classic mu node: ONE
     named net (``loop{id}.shift{k}``) carrying the recurrence across
     iterations -- ``init`` (the value before the first iteration) and
@@ -1047,12 +1194,14 @@ class MuMerge:
     initializer, its depth) is its ``ScopeTerminal`` in ``NetlistScope.terminals``.
     """
 
+    json_kind: ClassVar[str | None] = "shift-register"
+
     net: StructureTerminal
     recur: NetRef | None
 
 
 @dataclass(frozen=True)
-class EtaMerge:
+class EtaMerge(JsonRecord):
     """A loop's OUTPUT tunnel modeled as Gated-SSA's classic eta node: ONE
     named net (``loop{id}.out{k}``) carrying the value LEAVING the loop --
     never a single hop-through to one iteration's producer (netlist.py's
@@ -1066,18 +1215,22 @@ class EtaMerge:
     the rare unwired/broken-wire case, never omitted.
     """
 
+    json_kind: ClassVar[str | None] = "loop-output-tunnel"
+
     net: StructureTerminal
     value: NetRef | DefaultValue
     condition: NetRef | None = None
 
 
 @dataclass(frozen=True)
-class SequenceLocalDrive:
+class SequenceLocalDrive(JsonRecord):
     """The value a Stacked Sequence frame writes into a sequence local: ONE
     named net (``sequence_<uid>.local<K>``, ``K`` the local's position in the
     structure's list) driven by ``value`` inside the frame at ``position`` of the
     scope's ``frames``. A reader in a later frame references the same
     net, a ``StructureTerminal`` of kind ``SEQUENCE_LOCAL``."""
+
+    json_kind: ClassVar[str | None] = "sequence-local"
 
     net: StructureTerminal
     value: NetRef
@@ -1085,12 +1238,14 @@ class SequenceLocalDrive:
 
 
 @dataclass(frozen=True)
-class SequenceLocalUnreadable:
+class SequenceLocalUnreadable(JsonRecord):
     """A sequence local whose wiring LabVIEW does not allow (see
     ``SequenceLocalLink.unreadable``): the net's reason, shown in the first
     frame where the local has a wired terminal. Readers still
     reference the net. ``position`` is that frame's place in the scope's
     ``frames``."""
+
+    json_kind: ClassVar[str | None] = "sequence-local-unreadable"
 
     net: StructureTerminal
     reason: str
@@ -1098,12 +1253,14 @@ class SequenceLocalUnreadable:
 
 
 @dataclass(frozen=True)
-class FrameOutputDrive:
+class FrameOutputDrive(JsonRecord):
     """The value ONE frame of a Sequence, Disable or Event structure passes out:
     the net (``sequence_<uid>.out<K>``, or ``event_<uid>.dynamic`` for the right
     terminal of an Event Structure's dynamic pair) driven by ``value`` inside the
     frame at ``position`` of the scope's ``frames``. Only a frame that wires
     the tunnel has one -- data leaves each frame as it finishes."""
+
+    json_kind: ClassVar[str | None] = "frame-output"
 
     net: StructureTerminal
     value: NetRef
@@ -1111,7 +1268,7 @@ class FrameOutputDrive:
 
 
 @dataclass(frozen=True)
-class ScopeTerminal:
+class ScopeTerminal(JsonRecord):
     """One terminal a structure declares on its own line (spec §8): ``net`` is its
     identity (the structure's uid and which border it is), ``direction`` ``"in"`` or
     ``"out"``, ``declared`` its type, ``hidden`` whether Visible Items hides it.
@@ -1143,18 +1300,19 @@ class ScopeTerminal:
         )
 
 
-ScopeOutput = (
-    GammaMerge
-    | MuMerge
-    | EtaMerge
-    | SequenceLocalDrive
-    | SequenceLocalUnreadable
-    | FrameOutputDrive
-)
+ScopeOutput = Annotated[
+    Annotated[GammaMerge, Tag("case-output-tunnel")]
+    | Annotated[MuMerge, Tag("shift-register")]
+    | Annotated[EtaMerge, Tag("loop-output-tunnel")]
+    | Annotated[SequenceLocalDrive, Tag("sequence-local")]
+    | Annotated[SequenceLocalUnreadable, Tag("sequence-local-unreadable")]
+    | Annotated[FrameOutputDrive, Tag("frame-output")],
+    Discriminator(kind_of),
+]
 
 
 @dataclass
-class NetlistScope:
+class NetlistScope(JsonRecord):
     """A structure: case / for / while / sequence / disabled / event / inplace.
 
     ``inplace`` is an In Place Element Structure -- like a loop, a single
@@ -1185,7 +1343,7 @@ class NetlistScope:
     disable_kind: DisableStructureKind = DisableStructureKind.DIAGRAM
     # The structure's own settings (``CaseSettings`` / ``ForLoopSettings`` /
     # ``WhileLoopSettings``) -- ``None`` for every other scope kind.
-    settings: CaseSettings | ForLoopSettings | WhileLoopSettings | None = None
+    settings: ScopeSettings | None = None
     # Every terminal the structure declares, in the order its block lists them:
     # selector, count, condition, iteration, timeout, dynamic, the input tunnels,
     # the output tunnels, then the shift registers.
@@ -1205,7 +1363,7 @@ class NetlistScope:
 
 
 @dataclass(frozen=True)
-class NetlistFeedback:
+class NetlistFeedback(JsonRecord):
     """A LabVIEW Feedback Node (z^-N): a STANDALONE body item that holds a value
     across iterations like a loop shift register (see ``MuMerge``). It is its own
     node (it may sit anywhere, even outside a loop, carrying state across VI
@@ -1222,16 +1380,18 @@ class NetlistFeedback:
     initializer, ``None`` when it sits on the node.
     """
 
+    json_kind: ClassVar[str | None] = "feedback-node"
+
     uid: str
     init: NetRef | DefaultValue
     recur: NetRef | None
     settings: FeedbackSettings
-    lv_type: LVType | None = None
+    lv_type: TypeField = None
     initializer_on: str | None = None
 
 
 @dataclass(frozen=True)
-class NetlistConstant:
+class NetlistConstant(TypedValueRecord):
     """A constant with its own line (lvnet §10.1: ``constant#<uid> : <Type> =
     <value>``): one with a shown label or more than one wire
     (``lvnet_binding.needs_constant_line``). Any other constant stays inline, a
@@ -1245,52 +1405,78 @@ class NetlistConstant:
     printf-style format the constant is shown with, when the file stores one.
     """
 
+    json_kind: ClassVar[str | None] = "constant"
+
     uid: str
-    value: StructuredValue
+    value: ValueField
     label: str | None = None
     label_visible: bool = False
     # The constant's type, whose named types the ``types:`` section lists.
-    lv_type: LVType | None = None
+    lv_type: TypeField = None
     display_format: str | None = None
     unit_label: str | None = None
     unit_label_visible: bool = False
 
 
 @dataclass(frozen=True)
-class NetlistIndicatorDrive:
+class NetlistIndicatorDrive(JsonRecord):
     """The drive line of a front-panel indicator whose terminal sits inside a
     structure: ``front-panel::'Rate' = 'Subtract'#3734::'difference'`` as a line
     of the loop body or case frame that holds the terminal. ``output`` is the SAME
     ``BoundaryOutput`` the module lists (its ``placed`` flag is set), so the
     name, type and source are never written twice."""
 
+    json_kind: ClassVar[str | None] = "indicator-write"
+
     output: BoundaryOutput
 
 
 @dataclass(frozen=True)
-class NetlistControlRead:
+class NetlistControlRead(JsonRecord):
     """``read front-panel::'<label>'``: a front-panel control whose terminal sits
     inside a structure is read in that scope -- once per frame run, or every iteration
     of a loop. A control on the VI's own diagram has no such item.
     ``terminal_uid`` is the control's terminal on the block diagram, which tells
     two controls with one label apart."""
 
+    json_kind: ClassVar[str | None] = "control-read"
+
     name: str
     terminal_uid: str | None = None
 
 
-NetlistItem = (
-    NetlistInstance
-    | NetlistScope
-    | NetlistFeedback
-    | NetlistConstant
-    | NetlistIndicatorDrive
-    | NetlistControlRead
-)
+def _item_tag(value: Any) -> str | None:
+    """Which member of ``NetlistItem`` ``value`` is: a node's ``kind`` is one of the
+    node kinds and a structure's one of the structure kinds; every other item
+    carries its own."""
+    if isinstance(value, NetlistInstance):
+        return "node"
+    if isinstance(value, NetlistScope):
+        return "structure"
+    kind = kind_of(value)
+    if kind in _NODE_KIND_WORDS:
+        return "node"
+    if kind in _STRUCTURE_KIND_WORDS:
+        return "structure"
+    return kind
+
+
+_NODE_KIND_WORDS = frozenset(k.value for k in NetlistInstanceKind)
+_STRUCTURE_KIND_WORDS = frozenset(k.value for k in ScopeKind)
+
+NetlistItem = Annotated[
+    Annotated[NetlistInstance, Tag("node")]
+    | Annotated[NetlistScope, Tag("structure")]
+    | Annotated[NetlistFeedback, Tag("feedback-node")]
+    | Annotated[NetlistConstant, Tag("constant")]
+    | Annotated[NetlistIndicatorDrive, Tag("indicator-write")]
+    | Annotated[NetlistControlRead, Tag("control-read")],
+    Discriminator(_item_tag),
+]
 
 
 @dataclass
-class NetlistComponent:
+class NetlistComponent(JsonRecord):
     """One distinct component DECLARATION -- the Verilog-module /
     VHDL-entity half of the netlist: a typed port interface, declared once
     regardless of how many ``NetlistInstance``s call it.
@@ -1308,7 +1494,7 @@ class NetlistComponent:
 
 
 @dataclass
-class BoundaryOutput:
+class BoundaryOutput(JsonRecord):
     """A VI front-panel indicator (boundary output) and the net that drives it.
 
     The producer→indicator wire is real dataflow the graph carries; without
@@ -1320,7 +1506,7 @@ class BoundaryOutput:
     name: str
     source: NetRef | None
     # Mirrors ``NetlistTerminalBinding.lv_type`` -- see there.
-    lv_type: LVType | None = None
+    lv_type: TypeField = None
     # The control's front-panel caption and whether it is shown (the same two
     # facts ``ConnectorPaneTerminal`` carries for this terminal).
     caption: str | None = None
@@ -1336,14 +1522,14 @@ class BoundaryOutput:
 
 
 @dataclass(frozen=True)
-class NetlistBoundaryInput:
+class NetlistBoundaryInput(JsonRecord):
     """One VI boundary control (§2's ``in`` line) -- the input-side mirror
     of ``BoundaryOutput``: the control's name and its ``LVType`` on one record.
     """
 
     name: str
     # Mirrors ``NetlistTerminalBinding.lv_type`` -- see there.
-    lv_type: LVType | None = None
+    lv_type: TypeField = None
     # The control's front-panel caption and whether it is shown (the same two
     # facts ``ConnectorPaneTerminal`` carries for this terminal).
     caption: str | None = None
@@ -1353,7 +1539,7 @@ class NetlistBoundaryInput:
 
 
 @dataclass
-class ConnectorPaneTerminal:
+class ConnectorPaneTerminal(TypedValueRecord):
     """One terminal of a VI's connector pane — the authored CONTRACT for a pane
     slot, distinct from the net that drives/reads it (a ``BoundaryOutput`` carries
     the wiring; this carries the pane terminal). "Connector pane", not
@@ -1367,19 +1553,21 @@ class ConnectorPaneTerminal:
     index: int | None  # connector-pane slot index (None if unassigned)
     # lvnet §5's tri-state (+ unknown) connector requirement -- the LOSSLESS
     # form; ``is_required: bool`` is derived from it below.
-    wiring_requirement: WiringRequirement
+    wiring_requirement: Annotated[WiringRequirement, Field(alias="wiring_rule")] = (
+        field(metadata={"json": "verbose", JSON_KEY: "wiring_rule"})
+    )
     # The control's saved default when it differs from its data type's default
     # (spec §3 writes nothing for the type's own default, so the model holds None
     # for it too): a typed scalar, or for a type whose default is kept as decoded
     # parts (``keeps_default_bytes``: cluster, array, class instance) the decoded
     # value, written by ``value_text`` like every other value.
-    default: ScalarValue | StructuredValue
+    default: ScalarOrStructuredField
     # Mirrors ``NetlistTerminalBinding.lv_type`` -- see there.
-    lv_type: LVType | None = None
+    lv_type: TypeField = None
     # The type KIND of a control whose type did not resolve (``lv_type`` is
     # ``None``), from its front-panel class; ``None`` when the class is not known
     # or the type resolved.
-    type_kind: LVTypeKind | None = None
+    type_kind: LVTypeKind | None = field(default=None, metadata={"json": "omit"})
     # The front-panel caption (None when unset) and whether it is shown. The
     # label (``name``) stays the identity; the caption is display text.
     caption: str | None = None
@@ -1397,21 +1585,39 @@ class ConnectorPaneTerminal:
     mechanical_action: MechanicalAction | None = MechanicalAction.SWITCH_WHEN_PRESSED
     # The control's or indicator's terminal on the block diagram -- see
     # ``BoundaryOutput``.
-    terminal_uid: str | None = None
+    terminal_uid: Annotated[str | None, Field(alias="block_diagram_uid")] = field(
+        default=None, metadata={"json": "verbose", JSON_KEY: "block_diagram_uid"}
+    )
     # The control's VI Server class (``control_classes.json``), or when that table
     # has none for its stored front-panel class the stored class (``stdRefNum``);
     # and the same for an array control's element. None for each that is not
     # recorded or does not apply.
-    control_class: str | None = None
-    stored_class: str | None = None
-    element_control_class: str | None = None
-    element_stored_class: str | None = None
+    control_class: Annotated[str | None, Field(alias="class")] = field(
+        default=None, metadata={"json": "verbose", JSON_KEY: "class"}
+    )
+    stored_class: str | None = field(default=None, metadata={"json": "verbose"})
+    element_control_class: Annotated[str | None, Field(alias="element_class")] = field(
+        default=None, metadata={"json": "verbose", JSON_KEY: "element_class"}
+    )
+    element_stored_class: str | None = field(
+        default=None, metadata={"json": "verbose"}
+    )
     # The control's own object on the front panel (``FPTerminal.fp_dco_uid``), the
     # identity of the same control across two versions of a VI.
-    front_panel_uid: str | None = None
+    front_panel_uid: str | None = field(default=None, metadata={"json": "verbose"})
     # The text typed into the control's Description box ("" for none): set on the
     # VI's own controls, not on the pane of a dependency.
-    description: str = ""
+    description: str = field(default="", metadata={"json": "verbose"})
+
+    value_field: ClassVar[str] = "default"
+    typed_top: ClassVar[bool] = True
+    json_added: ClassVar[dict[str, dict[str, Any]]] = {"required": {"type": "boolean"}}
+
+    def _written_extra(self, written: dict[str, Any], verbose: bool) -> dict[str, Any]:
+        return {
+            **super()._written_extra(written, verbose),
+            "required": self.is_required,
+        }
 
     def type_label(self) -> str:
         """The faithful label of the terminal's type: its descriptor when the type
@@ -1432,10 +1638,11 @@ class ConnectorPaneTerminal:
 
 
 @dataclass
-class ConnectorPane:
+class ConnectorPane(JsonRecord):
     """A VI's connector pane: its wiring pattern plus its ordered terminals."""
 
-    pattern_id: int | None  # the connector pattern (conId), None if unknown
+    # the connector pattern (conId), None if unknown
+    pattern_id: Annotated[int | None, Field(alias="pattern")]
     terminals: list[ConnectorPaneTerminal] = field(default_factory=list)
 
 
@@ -1505,7 +1712,7 @@ _DEPENDENCY_KIND_OF_NODE_TYPE = {
 
 
 @dataclass(frozen=True)
-class TypeSpecialization:
+class TypeSpecialization(JsonRecord):
     """A Type Specialization Structure of a VI saved inside its caller (a
     malleable VI's copy) and the frame LabVIEW accepted for the types the call
     wires: ``frame`` is the index the structure's ``subdiagram <i>`` line numbers,
@@ -1516,7 +1723,7 @@ class TypeSpecialization:
 
 
 @dataclass(frozen=True)
-class NetlistDependency:
+class NetlistDependency(JsonRecord):
     """One external FILE this VI directly depends on -- a subVI call, a
     referenced class (``.lvclass``), or a referenced typedef (``.ctl``).
     This is the lvnet §7a ``uses:`` dependency manifest (docs/_internal/
@@ -1572,10 +1779,20 @@ class NetlistDependency:
 
 
 @dataclass
-class NetlistModule:
+class NetlistModule(JsonRecord):
     """The whole VI as a netlist."""
 
-    vi_name: str
+    json_added: ClassVar[dict[str, dict[str, Any]]] = {"format": {"const": JSON_FORMAT}}
+
+    def _written_extra(self, written: dict[str, Any], verbose: bool) -> dict[str, Any]:
+        """``format`` and the VI named from its project's folder."""
+        return {
+            "format": JSON_FORMAT,
+            **written,
+            "vi": project_relative(self.vi_name, project_root(self.vi_name)),
+        }
+
+    vi_name: Annotated[str, Field(alias="vi")]
     # One entry per boundary control, error clusters included -- see
     # ``NetlistBoundaryInput``.
     inputs: list[NetlistBoundaryInput]
@@ -1601,7 +1818,7 @@ class NetlistModule:
     health: VIHealth = field(default_factory=VIHealth)
     # The tags the VI saves with its file; ``netlist_to_dict``-only carry-through
     # like ``properties`` (``describe.py`` has its own ``## Tags`` section).
-    tags: list[SavedTag] = field(default_factory=list)
+    tags: list[SavedTagJson] = field(default_factory=list)
     # The owning class's context when this VI is a .lvclass method -- the
     # describe.py ``## Class`` section's JSON counterpart. None for a non-
     # method VI. Same netlist_to_dict-only carry-through as the two above.
@@ -1620,10 +1837,12 @@ class NetlistModule:
     # Populated by ``build_netlist_from_graph`` (see
     # ``_build_dependency_manifest``); ``netlist_to_dict`` never reads it --
     # ``render_lvnet`` is its only consumer.
-    dependencies: list[NetlistDependency] = field(default_factory=list)
+    dependencies: list[NetlistDependency] = field(
+        default_factory=list, metadata={"json": "verbose"}
+    )
     # The ``Language`` of the VI's own ``vers`` resource and the VI's description
     # (``None`` when the file stores none).
-    language: int | None = None
+    language: int | None = field(default=None, metadata={"json": "verbose"})
     description: str | None = None
     # The text encoding the VI's strings were decoded with (verbose ``vi`` line).
     text_encoding: str | None = None

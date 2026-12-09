@@ -41,6 +41,7 @@ from .lvnet_structure_write import (
     TUNNEL_WORD,
 )
 from .netlist_models import (
+    NET_REF_CLASSES,
     DefaultValue,
     EtaMerge,
     ForLoopSettings,
@@ -465,7 +466,7 @@ def selector_source(terminals: Sequence[ScopeTerminal]) -> NetRef | None:
     source = next(
         (t.source for t in terminals if t.net.kind is BorderKind.SELECTOR), None
     )
-    return source if isinstance(source, NetRef) else None
+    return source if isinstance(source, NET_REF_CLASSES) else None
 
 
 def event_outputs(

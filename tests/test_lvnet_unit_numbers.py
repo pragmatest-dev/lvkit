@@ -214,7 +214,7 @@ def test_convert_unit_writes_its_unit(project: Project) -> None:  # noqa: F811
     header = "function 'Convert Unit'#100 with (unit-label=\"mm\"):"
     assert header in views.lvnet
     assert header in views.terse
-    assert '"settings":{"unit-label":"mm"}' in json_body(views)
+    assert '"settings":{"kind":"function","unit-label":"mm"}' in json_body(views)
     _round_trips(views.terse, False)
     _round_trips(views.lvnet, True)
 
@@ -236,9 +236,15 @@ def test_a_number_with_units_in_every_view(project: Project) -> None:  # noqa: F
     assert "odd: DBL{unit=?(base-units=[5^1])}" in views.describe
     types = {t["name"]: t["type"] for t in views.json["connector_pane"]["terminals"]}
     assert types == {
-        "length": 'DBL{unit="m"}',
-        "speed": 'DBL{unit="m s^-1"}',
-        "odd": "DBL{unit=?(base-units=[5^1])}",
+        "length": {"kind": "DBL", "unit": [{"base_unit": 3, "power": 1}]},
+        "speed": {
+            "kind": "DBL",
+            "unit": [
+                {"base_unit": 3, "power": 1},
+                {"base_unit": 2, "power": -1},
+            ],
+        },
+        "odd": {"kind": "DBL", "unit": [{"base_unit": 5, "power": 1}]},
     }
     _round_trips(views.terse, False)
     _round_trips(views.lvnet, True)

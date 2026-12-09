@@ -21,7 +21,6 @@ from lvkit.graph.lvnet_settings import (
     read_header_settings,
     settings_absent,
     settings_changes,
-    settings_to_json,
 )
 from lvkit.graph.netlist import (
     DefaultValue,
@@ -699,21 +698,12 @@ def test_json_carries_every_setting_by_its_lvnet_name() -> None:
     )
     body = netlist_to_dict(module)["body"]
     assert [item["settings"] for item in body] == [
-        {"primitive-id": None, "mode": "xor", "unit-label": None, **_NO_LABEL},
-        {"primitive-id": None, "mode": None, "unit-label": None, **_NO_LABEL},
-        {"object": "'SV.lvlib'::'Value'", "path": "p", **_NO_LABEL},
-        {"delay": 2, "initializer-on": None, **_NO_LABEL},
-        {"stop": None, "parallel": True, "parallel-instances": 4},
+        {"kind": "function", "mode": "xor"},
+        None,
+        {"kind": "shared-variable", "path": "p"},
+        {"delay": 2},
+        {"kind": "for", "parallel": True, "parallel-instances": 4},
     ]
-    assert settings_to_json(None) == {}
-    assert settings_to_json(CaseSettings()) == {"case-insensitive": False}
-    assert settings_to_json(FunctionSettings(mode=CompoundMode.UNREAD)) == {
-        **_NO_OPTIONS,
-        "mode": "?",
-        "object": None,
-        "rows": None,
-        **_NO_LABEL,
-    }
 
 
 def test_a_shift_register_in_json_carries_its_state() -> None:
@@ -733,9 +723,11 @@ def test_a_shift_register_in_json_carries_its_state() -> None:
         )
     )
     scope = netlist_to_dict(_module(["x"], [loop]))["body"][0]
-    assert scope["settings"] == {"stop": "if-true"}
-    register = next(t for t in scope["terminals"] if t["net"].endswith("shift0"))
-    assert register["source"]["kind"] == "default"
+    assert scope["settings"] == {"kind": "while", "stop": "if-true"}
+    register = next(
+        t for t in scope["terminals"] if t["net"]["kind"] == "shift register"
+    )
+    assert register["source"]["kind"] == "value"
     assert register["depth"] == 1
 
 

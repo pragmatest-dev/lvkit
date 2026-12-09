@@ -18,6 +18,7 @@ from lvkit.codegen.builder import build_module
 from lvkit.codegen.gaps import Gap
 from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.describe import describe_vi
+from lvkit.graph.json_types import lv_type_to_json
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from lvkit.graph.netlist_json import netlist_to_dict
 from lvkit.models import ComplexValue, EmptyArray, FixedPointFormat, UnreadFixedPoint
@@ -121,7 +122,8 @@ def _shown_type(
     unknown_default: bool = True,
 ) -> None:
     """The type ``text`` is the output ``result``'s type in every view; describe
-    and the JSON show ``described`` when they spell the type their own way. The
+    shows ``described`` when it spells the type its own way, and the JSON the type
+    object of the graph's type. The
     control saves no value: ``unknown_default`` says its type has no default lvkit
     reads (``; default ?``), else it holds its type's default and none is written."""
     default = " ; default ?" if unknown_default else ""
@@ -131,7 +133,7 @@ def _shown_type(
         f"    out 'result'#30@0 : {text} ? with (class=String, "
         f"terminal=#5030){default}"
     ) in views.lvnet.splitlines()
-    assert views.json["outputs"][0]["type"] == (described or text)
+    assert views.json["outputs"][0]["type"] == lv_type_to_json(_output_type(views))
 
 
 # --- MeasureData flavors -----------------------------------------------------

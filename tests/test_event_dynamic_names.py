@@ -5,7 +5,6 @@ registrations. Every view prints the same label."""
 
 from __future__ import annotations
 
-import json
 from dataclasses import replace
 
 import pytest
@@ -20,7 +19,7 @@ from lvkit.index.build import project_vi_facts
 from lvkit.index.sql import run_query
 from lvkit.index.store import save
 from tests.corpus_graphs import load_corpus_vi
-from tests.error_diagrams import Project, project  # noqa: F401
+from tests.error_diagrams import Project, json_event_scopes, project  # noqa: F401
 from tests.event_diagrams import (
     PANEL_CLOSE,
     USER_EVENT,
@@ -62,9 +61,12 @@ def _assert_every_view_shows(views, labels: list[str]) -> None:
     assert _labels(views) == labels
     for label in labels:
         assert f"Frame {label}:" in views.describe
-        assert json.dumps(label)[1:-1] in json.dumps(views.json)
     assert len(_headers(views.lvnet)) == len(labels)
     assert _headers(views.lvnet) == _headers(views.terse)
+    (scope,) = json_event_scopes(views.json["body"])
+    assert [len(f["events"]) for f in scope["frames"]] == [
+        label.count(", ") + 1 for label in labels
+    ]
 
 
 def test_registered_rows_name_their_frames_in_every_view(
@@ -81,10 +83,8 @@ def test_registered_rows_name_their_frames_in_every_view(
         views,
         ["[0] Timeout", "[1] <Start>: User Event", "[2] <Stop>: User Event"],
     )
-    assert (
-        '"event_rows": [{"name": "Start", "event_type": 1000}, '
-        '{"name": "Stop", "event_type": 1000}]'
-    ) in json.dumps(views.json)
+    rows = views.json["inputs"][0]["type"]["rows"]
+    assert [(r["name"], r["event"]) for r in rows] == [("Start", 1000), ("Stop", 1000)]
     start, stop = _headers(views.lvnet)[1:]
     assert start.endswith("::dynamic.'Start' 'User Event':")
     assert stop.endswith("::dynamic.'Stop' 'User Event':")

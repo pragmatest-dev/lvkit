@@ -11,9 +11,9 @@ from __future__ import annotations
 import dataclasses
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, computed_field, model_validator
 
 from ..dotnet_types import DotNetAssembly
 from ..models import (
@@ -1111,6 +1111,16 @@ class VIHealth:
     bad_compile: bool = False  # BadCompile
     broken_poly: bool = False  # BrokenPolyVI
 
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_derived(cls, data: Any) -> Any:
+        """``is_broken`` is written with the flags it follows from; reading it
+        back drops it."""
+        if isinstance(data, dict):
+            return {k: v for k, v in data.items() if k != "is_broken"}
+        return data
+
+    @computed_field  # type: ignore[prop-decorator]
     @property
     def is_broken(self) -> bool:
         return any(

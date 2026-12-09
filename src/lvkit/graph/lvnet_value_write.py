@@ -61,6 +61,7 @@ from .type_default_value import (
     EMPTY_PICTURE_TEXT,
     holds_default_value,
 )
+from .type_words import COMPONENT_TYPE_NAMES as COMPONENT_TYPE_NAMES
 
 NOT_A_REFNUM = "NotARefnum"
 TIMESTAMP_WORD = "TimeStamp"
@@ -70,12 +71,6 @@ ITEM_SEP = ", "
 KEY_ASSIGN = "="
 POSITION_MARK = "@"
 
-# The float a complex number's components are, by the complex type's name.
-COMPONENT_TYPE_NAMES = {
-    "NumComplex64": "NumFloat32",
-    "NumComplex128": "NumFloat64",
-    "NumComplexExt": "NumFloatExt",
-}
 
 
 _WAVEFORM_WORD = "Waveform"

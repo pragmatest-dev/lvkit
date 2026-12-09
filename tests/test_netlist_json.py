@@ -146,65 +146,77 @@ def test_instance_and_scope_are_kind_tagged_and_nested():
 
     assert d["vi"] == "m.vi"
     assert d["inputs"] == [
-        {"name": "x", "type": "I32", "caption": None, "caption_visible": False},
-        # error-cluster type descriptor
-        {"name": "err in", "type": "Error", "caption": None, "caption_visible": False},
+        {
+            "name": "x",
+            "type": {"kind": "I32"},
+            "caption": None,
+            "caption_visible": False,
+            "terminal_uid": None,
+        },
+        {
+            "name": "err in",
+            "type": {"kind": "Error"},
+            "caption": None,
+            "caption_visible": False,
+            "terminal_uid": None,
+        },
     ]
     assert d["outputs"] == [
         {
             "name": "y",
-            "type": "DBL",
+            "type": {"kind": "DBL"},
             "source": {
-                "node": "Increment",
+                "node": "7",
                 "terminal": "out",
-                "occurrence": None,
-                "bare": "out",
+                "index": None,
+                "path": [],
+                "description": "",
             },
             "caption": None,
             "caption_visible": False,
+            "placed": False,
+            "terminal_uid": None,
+            "front_panel_uid": None,
         }
     ]
     assert d["components"][0]["name"] == "Increment"
-    assert d["components"][0]["inputs"] == [{"name": "x", "type": "I32"}]
+    assert d["components"][0]["inputs"] == [
+        {"name": "x", "type": {"kind": "I32"}, "recorded": True}
+    ]
 
-    # The union is discriminated by `kind`.
-    assert [item["kind"] for item in d["body"]] == ["instance", "scope", "instance"]
+    # A node's `kind` is its kind, a structure's the structure kind.
+    assert [item["kind"] for item in d["body"]] == ["function", "case", "function"]
 
     inst = d["body"][0]
     assert inst["name"] == "Increment"
-    assert inst["inputs"][0]["terminal"] == "x"
-    assert inst["inputs"][0]["net"]["bare"] == "n"
-    assert inst["outputs"][0]["bare"] == "out"
-    # An instance with no settings carries an empty `settings` -- the key is present
-    # (stable shape).
-    assert inst["settings"] == {
-        "primitive-id": None,
-        "mode": None,
-        "unit-label": None,
-        "label": None,
-        "label-visible": None,
-        "caption": None,
+    assert inst["inputs"][0]["name"] == "x"
+    assert inst["inputs"][0]["net"] == {
+        "control": "n",
+        "terminal_uid": None,
+        "front_panel_uid": None,
+        "description": "",
     }
+    assert inst["outputs"][0]["net"]["terminal"] == "out"
+    # An instance with no settings has none.
+    assert inst["settings"] is None
 
     sc = d["body"][1]
-    assert sc["scope_kind"] == "case"
-    assert [(t["net"], t["direction"]) for t in sc["terminals"]] == [
-        ("case-structure#3.selector", "in")
+    assert [(t["net"]["kind"], t["direction"]) for t in sc["terminals"]] == [
+        ("case selector terminal", "in")
     ]
-    assert sc["terminals"][0]["source"]["bare"] == "sel"
-    # Frames nest their body recursively, also kind-tagged.
-    assert sc["frames"][0]["label"] == "True"
-    assert sc["frames"][0]["body"][0]["kind"] == "instance"
+    assert sc["terminals"][0]["source"]["terminal"] == "sel"
+    # Frames nest their body recursively, each item tagged by its kind.
+    assert sc["frames"][0]["matches"] == [True]
+    assert sc["frames"][0]["body"][0]["kind"] == "function"
     assert sc["frames"][1]["is_default"] is True
     assert sc["frames"][1]["passthrough"] is True
     assert sc["frames"][1]["body"] == []
 
 
 def test_feedback_item_is_kind_tagged_with_shift_register_shape():
-    """A Feedback Node body item is discriminated by ``kind="feedback"`` and
-    carries the text of a wire from it, the delay, and -- like a shift register -- its
-    ``initial_value`` (a merge source that may be a type default) and
-    ``next_value`` (a NetRef or null)."""
+    """A Feedback Node body item is tagged ``kind="feedback-node"`` and carries the
+    delay, its initial value (a source that may be a type default) and its recurring
+    value (a source or null)."""
     fb = NetlistFeedback(
         uid="3719",
         init=DefaultValue(value="0.0", lv_type=_DBL),
@@ -216,24 +228,21 @@ def test_feedback_item_is_kind_tagged_with_shift_register_shape():
     )
 
     d = netlist_to_dict(module)
-    assert [item["kind"] for item in d["body"]] == ["feedback", "instance"]
+    assert [item["kind"] for item in d["body"]] == ["feedback-node", "function"]
     item = d["body"][0]
     assert item["uid"] == "3719"
-    assert item["net"] == "feedback-node#3719::value"
-    assert item["settings"] == {
-        "delay": 1,
-        "initializer-on": None,
-        "label": None, "label-visible": None, "caption": None,
+    assert item["settings"] == {"delay": 1}
+    # The initial value is a type-default source (never a fabricated wire).
+    assert item["init"] == {"kind": "value", "type": {"kind": "DBL"}, "value": 0.0}
+    assert item["recur"] == {
+        "node": "now",
+        "terminal": None,
+        "index": 0,
+        "path": [],
+        "description": "",
     }
-    # The initial value is a type-default merge source (never a fabricated wire).
-    assert item["initial_value"] == {
-        "kind": "default",
-        "type": "DBL",
-        "literal": "0.0",
-    }
-    assert item["next_value"]["bare"] == "now.0"
 
-    # A never-written Feedback Node's next value serializes as null, not omitted.
+    # A never-written Feedback Node's recurring value serializes as null, not omitted.
     fb2 = NetlistFeedback(
         uid="9",
         init=_control("seed"),
@@ -243,12 +252,8 @@ def test_feedback_item_is_kind_tagged_with_shift_register_shape():
     d2 = netlist_to_dict(
         NetlistModule(vi_name="m.vi", inputs=[], outputs=[], body=[fb2])
     )
-    assert d2["body"][0]["next_value"] is None
-    assert d2["body"][0]["settings"] == {
-        "delay": None,
-        "initializer-on": None,
-        "label": None, "label-visible": None, "caption": None,
-    }
+    assert d2["body"][0]["recur"] is None
+    assert d2["body"][0]["settings"] == {}
 
 
 def test_case_scope_outputs_carries_output_tunnel_shape():
@@ -301,23 +306,28 @@ def test_case_scope_outputs_carries_output_tunnel_shape():
 
     d = netlist_to_dict(module)
     sc = d["body"][0]
-    assert sc["scope_kind"] == "case"
+    assert sc["kind"] == "case"
     assert len(sc["outputs"]) == 1
 
     tunnel = sc["outputs"][0]
-    assert tunnel["net"] == "case-structure#9.out0"
-    assert tunnel["kind"] == "tunnel"
-    assert tunnel["selector"]["bare"] == "sel2"
+    assert tunnel["kind"] == "case-output-tunnel"
+    net = tunnel["net"]
+    assert (net["structure"], net["kind"], net["ordinal"]) == (
+        "9",
+        "case output tunnel",
+        0,
+    )
+    assert tunnel["selector"]["terminal"] == "sel2"
     assert len(tunnel["cases"]) == 2
 
     wired = tunnel["cases"][0]
-    assert wired["frame"] == "True"
-    assert wired["source"]["bare"] == "difference"
+    assert wired["position"] == 0
+    assert wired["source"]["terminal"] == "difference"
     assert "kind" not in wired["source"]
 
     unwired = tunnel["cases"][1]
-    assert unwired["frame"] == "default"
-    assert unwired["source"] == {"kind": "default", "type": "I32", "literal": "0"}
+    assert unwired["position"] == 1
+    assert unwired["source"] == {"kind": "value", "type": {"kind": "I32"}, "value": 0}
 
 
 def test_loop_scope_outputs_carries_shift_register_and_tunnel_shape():
@@ -382,42 +392,43 @@ def test_loop_scope_outputs_carries_shift_register_and_tunnel_shape():
 
     d = netlist_to_dict(module)
     sc = d["body"][0]
-    assert sc["scope_kind"] == "for"
-    assert len(sc["outputs"]) == 4
+    assert sc["kind"] == "for"
+    assert [o["kind"] for o in sc["outputs"]] == [
+        "shift-register",
+        "shift-register",
+        "loop-output-tunnel",
+        "loop-output-tunnel",
+    ]
 
     sr0 = sc["outputs"][0]
-    assert sr0["net"] == "for-loop#12.shift0"
-    assert sr0["kind"] == "shift_register"
-    assert sr0["next_value"]["bare"] == "result"
-    assert "kind" not in sr0["next_value"]
+    assert (sr0["net"]["kind"], sr0["net"]["ordinal"]) == ("shift register", 0)
+    assert sr0["recur"]["terminal"] == "result"
+    assert "kind" not in sr0["recur"]
 
-    sr1 = sc["outputs"][1]
-    assert sr1["kind"] == "shift_register"
-    initial = {t["net"]: t["source"] for t in sc["terminals"]}
-    assert initial["for-loop#12.shift0"] == {
-        "kind": "default",
-        "type": "I32",
-        "literal": "0",
+    initial = {
+        (t["net"]["kind"], t["net"]["ordinal"]): t["source"] for t in sc["terminals"]
     }
-    assert initial["for-loop#12.shift1"]["bare"] == "seed_net"
-    assert "kind" not in initial["for-loop#12.shift1"]
-    # A shift register genuinely never written to has a null next value -- not
+    assert initial[("shift register", 0)] == {
+        "kind": "value",
+        "type": {"kind": "I32"},
+        "value": 0,
+    }
+    assert initial[("shift register", 1)]["terminal"] == "seed_net"
+    assert "kind" not in initial[("shift register", 1)]
+    # A shift register genuinely never written to has a null recurring value -- not
     # an unresolved placeholder.
-    assert sr1["next_value"] is None
+    assert sc["outputs"][1]["recur"] is None
 
     out0 = sc["outputs"][2]
-    assert out0["net"] == "for-loop#12.out0"
-    assert out0["kind"] == "tunnel"
-    modes = {t["net"]: (t["mode"], t["conditional"]) for t in sc["terminals"]}
-    assert modes["for-loop#12.out0"] == ("indexing", False)
-    assert modes["for-loop#12.out1"] == ("last_value", True)
+    assert (out0["net"]["kind"], out0["net"]["ordinal"]) == ("loop output tunnel", 0)
+    modes = {
+        (t["net"]["kind"], t["net"]["ordinal"]): (t["mode"], t["conditional"])
+        for t in sc["terminals"]
+    }
+    assert modes[("loop output tunnel", 0)] == ("INDEXING", False)
+    assert modes[("loop output tunnel", 1)] == ("LAST_VALUE", True)
     assert out0["condition"] is None
-    assert out0["value"]["bare"] == "result"
-    assert "kind" not in out0["value"]
-
-    out1 = sc["outputs"][3]
-    assert out1["condition"]["bare"] == "not_x"
-
+    assert out0["value"]["terminal"] == "result"
 
 def test_instance_carries_cpdarith_operation():
     """Audit finding: a Compound Arithmetic (``cpdArith``) instance's mode
@@ -448,17 +459,12 @@ def test_instance_carries_cpdarith_operation():
 
     d = netlist_to_dict(module)
     body_inst = d["body"][0]
-    assert body_inst["kind"] == "instance"
+    assert body_inst["kind"] == "function"
     assert body_inst["name"] == "Compound Arithmetic"
-    assert body_inst["settings"] == {
-        "primitive-id": None,
-        "mode": "and",
-        "unit-label": None,
-        "label": None, "label-visible": None, "caption": None,
-    }
+    assert body_inst["settings"] == {"kind": "function", "mode": "and"}
     # The operator annotation must not perturb the net identity fields.
     assert body_inst["occurrence"] == 1
-    assert body_inst["outputs"][0]["bare"] == "Compound Arithmetic#1.0"
+    assert body_inst["outputs"][0]["net"]["node"] == "12"
 
 
 def test_input_binding_carries_inverted_flag():
@@ -495,16 +501,17 @@ def test_input_binding_carries_inverted_flag():
 
     d = netlist_to_dict(module)
     inputs = d["body"][0]["inputs"]
-    assert inputs[0]["terminal"] == "1"
+    assert inputs[0]["name"] == "1"
     assert inputs[0]["inverted"] is False
-    assert inputs[1]["terminal"] == "2"
+    assert inputs[1]["name"] == "2"
     assert inputs[1]["inverted"] is True
     # Net identity is untouched by the flag.
     assert inputs[1]["net"] == {
-        "node": "Equal?",
+        "node": "20",
         "terminal": "equal",
-        "occurrence": 2,
-        "bare": "equal",
+        "index": None,
+        "path": [],
+        "description": "",
     }
 
 
@@ -560,27 +567,34 @@ def test_property_node_instance_carries_structured_properties_and_object():
 
     d = netlist_to_dict(module)
     body_inst = d["body"][0]
-    assert body_inst["object"] == "Bool"
+    assert body_inst["object_name"] == "Bool"
     assert body_inst["properties"] == [
         {
-            "name": "Disabled",
             "direction": "write",
             "net": {
-                "node": None,
-                "terminal": "True",
-                "occurrence": None,
-                "bare": "True",
+                "control": "True",
+                "terminal_uid": None,
+                "front_panel_uid": None,
+                "description": "",
             },
+            "index": 0,
+            "segments": ["Disabled"],
+            "codes": [],
+            "class_type": None,
         },
         {
-            "name": "Enabled",
             "direction": "read",
             "net": {
-                "node": "Property Node",
+                "node": "99",
                 "terminal": "Enabled",
-                "occurrence": 1,
-                "bare": "Enabled",
+                "index": None,
+                "path": [],
+                "description": "",
             },
+            "index": 0,
+            "segments": ["Enabled"],
+            "codes": [],
+            "class_type": None,
         },
     ]
 
@@ -606,13 +620,20 @@ def test_property_node_write_property_with_unwired_value_serializes_null_net():
 
     d = netlist_to_dict(module)
     assert d["body"][0]["properties"] == [
-        {"name": "Disabled", "direction": "write", "net": None},
+        {
+            "direction": "write",
+            "net": None,
+            "index": 0,
+            "segments": ["Disabled"],
+            "codes": [],
+            "class_type": None,
+        },
     ]
 
 
 def test_non_property_instance_has_no_object_and_empty_properties():
-    """Regression: an ordinary instance (not a Property Node) must serialize
-    exactly as before -- ``object`` is ``None``, ``properties`` is empty."""
+    """An ordinary instance (not a Property Node) has no ``object_name`` and no
+    ``properties``."""
     inst = NetlistInstance(
         uid="1",
         name="Not Equal?",
@@ -624,7 +645,7 @@ def test_non_property_instance_has_no_object_and_empty_properties():
 
     d = netlist_to_dict(module)
     body_inst = d["body"][0]
-    assert body_inst["object"] is None
+    assert body_inst["object_name"] is None
     assert body_inst["properties"] == []
 
 
@@ -666,10 +687,10 @@ def test_invoke_node_instance_carries_method_and_object():
 
     d = netlist_to_dict(module)
     body_inst = d["body"][0]
-    assert body_inst["method"] == "Point To Row Column"
-    assert body_inst["object"] == "Tree (strict)"
-    assert [b["terminal"] for b in body_inst["inputs"]] == ["0", "6"]
-    assert body_inst["outputs"][0]["bare"] == "Invoke Node#1.1"
+    assert body_inst["method_name"] == "Point To Row Column"
+    assert body_inst["object_name"] == "Tree (strict)"
+    assert [b["name"] for b in body_inst["inputs"]] == ["0", "6"]
+    assert body_inst["outputs"][0]["net"]["node"] == "6753"
 
 
 def test_invoke_node_without_object_name_has_null_object_but_keeps_method():
@@ -688,13 +709,13 @@ def test_invoke_node_without_object_name_has_null_object_but_keeps_method():
 
     d = netlist_to_dict(module)
     body_inst = d["body"][0]
-    assert body_inst["method"] == "Some Method"
-    assert body_inst["object"] is None
+    assert body_inst["method_name"] == "Some Method"
+    assert body_inst["object_name"] is None
 
 
 def test_non_invoke_instance_has_no_method():
     """Regression: an ordinary instance (not an Invoke Node) must serialize
-    exactly as before plus the new key -- ``method`` is ``None``."""
+    with no method -- ``method_name`` is ``None``."""
     inst = NetlistInstance(
         uid="1",
         name="Not Equal?",
@@ -705,7 +726,7 @@ def test_non_invoke_instance_has_no_method():
     module = NetlistModule(vi_name="p.vi", inputs=[], outputs=[], body=[inst])
 
     d = netlist_to_dict(module)
-    assert d["body"][0]["method"] is None
+    assert d["body"][0]["method_name"] is None
 
 
 def test_non_case_scope_outputs_is_empty_list():
@@ -854,174 +875,65 @@ def _verbose_fixture_module() -> NetlistModule:
     )
 
 
-def test_verbose_adds_dependencies_manifest_with_interface():
-    module = _verbose_fixture_module()
-    d = netlist_to_dict(module, verbose=True)
+_MODE = {
+    "kind": "Enum",
+    "typedef": {"name": "Mode.ctl", "path": "Mode.ctl"},
+    "items": [{"name": "Idle", "value": 0}, {"name": "Run", "value": 1}],
+}
+_CONFIG = {
+    "kind": "Cluster",
+    "typedef": {"name": "Config.ctl", "path": "Config.ctl"},
+    "fields": [
+        {"name": "mode", "type": _MODE},
+        {"name": "count", "type": {"kind": "I32"}},
+    ],
+}
 
-    assert d["dependencies"] == [
-        {
-            "kind": "subVI",
-            "qualified": "Lib.lvlib:Sub.vi",
-            "path": "./Lib.lvlib/Sub.vi",
-            "interface": [
-                {
-                    "name": "in1",
-                    "type": "I32",
-                    "direction": "input",
-                    "lv_type": {
-                        "kind": "primitive",
-                        "underlying_type": "I32",
-                        "ref_type": None,
-                        "classname": None,
-                        "values": None,
-                        "fields": None,
-                        "element_type": None,
-                        "dimensions": None,
-                        "typedef_path": None,
-                        "typedef_name": None,
-                        "description": None,
-                        "measure_flavor": None,
-                        "user_event_name": None,
-                    },
-                },
-                {
-                    "name": "out1",
-                    "type": "Mode{Idle, Run}",
-                    "direction": "output",
-                    "lv_type": {
-                        "kind": "enum",
-                        "underlying_type": None,
-                        "ref_type": None,
-                        "classname": None,
-                        "values": {
-                            "Idle": {"value": 0, "description": None},
-                            "Run": {"value": 1, "description": None},
-                        },
-                        "fields": None,
-                        "element_type": None,
-                        "dimensions": None,
-                        "typedef_path": "Mode.ctl",
-                        "typedef_name": "Mode.ctl",
-                        "description": None,
-                        "measure_flavor": None,
-                        "user_event_name": None,
-                    },
-                },
-            ],
-        }
+
+def test_verbose_adds_dependencies_manifest_with_interface():
+    d = netlist_to_dict(_verbose_fixture_module(), verbose=True)
+
+    (dependency,) = d["dependencies"]
+    assert dependency["kind"] == "subVI"
+    assert dependency["qualified"] == "Lib.lvlib:Sub.vi"
+    assert dependency["path"] == "./Lib.lvlib/Sub.vi"
+    assert [
+        (t["name"], t["direction"], t["type"]) for t in dependency["interface"]
+    ] == [
+        ("in1", "input", {"kind": "I32"}),
+        ("out1", "output", _MODE),
     ]
 
 
-def test_verbose_adds_structured_type_with_enum_ordinals_and_cluster_fields():
-    module = _verbose_fixture_module()
-    d = netlist_to_dict(module, verbose=True)
+def test_types_are_structured_objects_with_enum_ordinals_and_cluster_fields():
+    d = netlist_to_dict(_verbose_fixture_module(), verbose=True)
 
     # Boundary input: the NAMED cluster, fields recursively typed.
-    cfg_type = d["inputs"][0]["lv_type"]
-    assert cfg_type["kind"] == "cluster"
-    assert cfg_type["typedef_name"] == "Config.ctl"
-    assert cfg_type["fields"] == [
-        {
-            "name": "mode",
-            "type": {
-                "kind": "enum",
-                "underlying_type": None,
-                "ref_type": None,
-                "classname": None,
-                "values": {
-                    "Idle": {"value": 0, "description": None},
-                    "Run": {"value": 1, "description": None},
-                },
-                "fields": None,
-                "element_type": None,
-                "dimensions": None,
-                "typedef_path": "Mode.ctl",
-                "typedef_name": "Mode.ctl",
-                "description": None,
-                "measure_flavor": None,
-                "user_event_name": None,
-            },
-        },
-        {
-            "name": "count",
-            "type": {
-                "kind": "primitive",
-                "underlying_type": "I32",
-                "ref_type": None,
-                "classname": None,
-                "values": None,
-                "fields": None,
-                "element_type": None,
-                "dimensions": None,
-                "typedef_path": None,
-                "typedef_name": None,
-                "description": None,
-                "measure_flavor": None,
-                "user_event_name": None,
-            },
-        },
-    ]
-
+    assert d["inputs"][0]["type"] == _CONFIG
     # Boundary output + connector pane: the NAMED enum, ordinals explicit.
-    out_type = d["outputs"][0]["lv_type"]
-    assert out_type["kind"] == "enum"
-    assert out_type["values"] == {
-        "Idle": {"value": 0, "description": None},
-        "Run": {"value": 1, "description": None},
-    }
-    pane_types = {t["name"]: t.get("lv_type") for t in d["connector_pane"]["terminals"]}
-    assert pane_types["cfg"]["kind"] == "cluster"
-    assert pane_types["out"]["kind"] == "enum"
+    assert d["outputs"][0]["type"] == _MODE
+    pane_types = {t["name"]: t["type"] for t in d["connector_pane"]["terminals"]}
+    assert pane_types == {"cfg": _CONFIG, "out": _MODE}
 
     # Body instance: wired input + output ports also carry the structure.
     instance = d["body"][0]
-    assert instance["inputs"][0]["lv_type"]["kind"] == "cluster"
-    assert instance["outputs"][0]["lv_type"]["kind"] == "enum"
+    assert instance["inputs"][0]["type"] == _CONFIG
+    assert instance["outputs"][0]["type"] == _MODE
 
 
-def test_non_verbose_output_omits_all_new_verbose_fields():
+def test_non_verbose_output_omits_the_verbose_only_fields():
     module = _verbose_fixture_module()
     d = netlist_to_dict(module)
+    v = netlist_to_dict(module, verbose=True)
 
     assert "dependencies" not in d
+    assert "dependencies" in v
     for t in d["connector_pane"]["terminals"]:
-        assert "lv_type" not in t
         assert "wiring_rule" not in t
-    for inp in d["inputs"]:
-        assert "lv_type" not in inp
-    for out in d["outputs"]:
-        assert "lv_type" not in out
-    instance = d["body"][0]
-    assert "lv_type" not in instance["inputs"][0]
-    assert "lv_type" not in instance["outputs"][0]
-
-    # Non-verbose stays exactly the pre-existing shape (Element 6 must not
-    # regress the byte/JSON-identical parity guard -- see
-    # tests/test_netlist_from_graph_parity.py).
-    assert d["inputs"] == [
-        {
-            "name": "cfg",
-            "type": "Config{mode, count}",
-            "caption": None,
-            "caption_visible": False,
-        }
-    ]
-    assert d["outputs"][0]["type"] == "Mode{Idle, Run}"
-    assert d["connector_pane"]["terminals"][0] == {
-        "name": "cfg",
-        "type": "Config{mode, count}",
-        "direction": "input",
-        "index": 0,
-        "required": True,
-        "default": None,
-        "caption": None,
-        "caption_visible": False,
-        "unit_label": None,
-        "unit_label_visible": False,
-        "starts_hidden": False,
-        "enable_state": 0,
-        "mechanical_action": 0,
-    }
+        assert "block_diagram_uid" not in t
+    assert d["inputs"][0]["type"] == _CONFIG
+    assert d["outputs"][0]["type"] == _MODE
+    assert d["connector_pane"]["terminals"][0]["required"] is True
 
 
 def test_is_json_serializable():

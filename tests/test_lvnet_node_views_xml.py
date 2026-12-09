@@ -44,7 +44,7 @@ from tests.test_embedded_instances import _names_bin
 def _instance_json(body: object, uid: str) -> dict:
     """The JSON entry of the node ``uid``, wherever it sits in the body."""
     if isinstance(body, dict):
-        if body.get("uid") == uid and body.get("kind") == "instance":
+        if body.get("uid") == uid and "occurrence" in body:
             return body
         for item in body.values():
             found = _instance_json(item, uid)
@@ -102,15 +102,10 @@ def test_an_event_filter_node_in_json_and_describe(
     project.add(event_loop_vi())
     views = project.views("Events.vi")
     node = _instance_json(views.json["body"], "153")
-    assert node["settings"] == {
-        "object": [0, 1],
-        "rows": [2],
-        "label": None,
-        "label-visible": None,
-        "caption": None,
-    }
-    assert [i["terminal"] for i in node["inputs"]] == ["Discard?"]
-    assert [o["terminal"] for o in node["outputs"]] == ["0"]
+    assert node["object_terminals"] == [0, 1]
+    assert node["row_terminals"] == [2]
+    assert [i["name"] for i in node["inputs"] if i["net"]] == ["Discard?"]
+    assert [o["net"]["index"] for o in node["outputs"]] == [0]
     assert views.describe.split("    Frame [2] Panel Close?:\n")[1].splitlines()[
         :5
     ] == [
@@ -194,12 +189,9 @@ def test_an_unmapped_border_node_in_json_and_round_trip(tmp_path: Path) -> None:
     node = _instance_json(views.json["body"], "150")
     assert node["name"] == "?"
     assert node["settings"] == {
-        "side": None,
+        "kind": "border-node",
         "pair": "119",
         "stored-class": "prim",
-        "label": None,
-        "label-visible": None,
-        "caption": None,
     }
     module = build_netlist_from_graph(views.graph, views.vi)
     rebuilt = reconstruct_module(parse_lvnet(views.lvnet))
@@ -339,11 +331,15 @@ def test_an_express_vi_call_in_json_and_describe(
     views = _express_views(project, tmp_path, monkeypatch)
     node = _instance_json(views.json["body"], "108")
     assert node["settings"] == {
-        "configuration": "Cluster('Time Target (s)'=5, 'Auto Reset'=True)",
-        "label": None,
-        "label-visible": None,
-        "caption": None,
-        "pattern": None,
+        "kind": "express-vi",
+        "configuration": {
+            "controls": [
+                {"name": "Time Target (s)", "type": {"kind": "I32"}, "value": 5},
+                {"name": "Auto Reset", "type": {"kind": "Boolean"}, "value": True},
+                {"name": "Reset", "type": {"kind": "Boolean"}, "value": False},
+            ],
+            "unreadable": None,
+        },
     }
     assert views.describe.split("## Operations\n")[1] == (
         "subElapsed.vi(Time Target (s), Auto Reset, Reset) -> Time has Elapsed"
@@ -359,7 +355,7 @@ def test_an_express_vi_call_with_every_control_at_its_default_has_no_setting(
     assert views.diagram.splitlines()[0] == "    express-vi 'subElapsed.vi'#108:"
     _assert_round_trips(views, "Caller.vi")
     node = _instance_json(views.json["body"], "108")
-    assert node["settings"]["configuration"] is None
+    assert "configuration" not in (node["settings"] or {})
 
 
 def test_a_call_of_a_malleable_vi_copy_stays_a_subvi(

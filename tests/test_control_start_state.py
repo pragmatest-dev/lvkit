@@ -213,12 +213,12 @@ def test_json_carries_the_start_state(
     project.add(_states_vi())
     terminals = project.views(NAME).json["connector_pane"]["terminals"]
     assert [(t["name"], t["starts_hidden"], t["enable_state"]) for t in terminals] == [
-        ("shown", False, 0),
-        ("hidden", True, 0),
-        ("open", False, 1),
-        ("greyed", False, 2),
-        ("both", True, 2),
-        ("out", False, 0),
+        ("shown", False, "enabled"),
+        ("hidden", True, "enabled"),
+        ("open", False, "disabled"),
+        ("greyed", False, "disabled-and-grayed-out"),
+        ("both", True, "disabled-and-grayed-out"),
+        ("out", False, "enabled"),
     ]
 
 

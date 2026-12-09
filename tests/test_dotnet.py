@@ -543,9 +543,8 @@ def test_json_carries_the_assembly_and_the_full_type(
     _stand_in_types(monkeypatch)
     graph, vi = _load()
     body = netlist_to_dict(build_netlist_from_graph(graph, vi), verbose=True)
-    assert {"kind": "assembly", "qualified": MCCDAQ_ASSEMBLY, "path": None} in body[
-        "dependencies"
-    ]
+    assembly = next(d for d in body["dependencies"] if d["kind"] == "assembly")
+    assert (assembly["qualified"], assembly["path"]) == (MCCDAQ_ASSEMBLY, None)
     dumped = json.dumps(body)
     assert f'"dotnet_type": "{ERROR_INFO_TYPE}"' in dumped
 
@@ -562,12 +561,12 @@ def test_an_unreadable_record_is_reported_in_every_view(
     assert f"(.NET unreadable: {reason})" in describe_vi(graph, vi)
     module = build_netlist_from_graph(graph, vi)
     body = netlist_to_dict(module, verbose=True)
-    assert {
-        "kind": "assembly",
-        "qualified": "",
-        "path": None,
-        "unreadable": reason,
-    } in body["dependencies"]
+    assembly = next(d for d in body["dependencies"] if d["kind"] == "assembly")
+    assert (assembly["qualified"], assembly["path"], assembly["unreadable"]) == (
+        "",
+        None,
+        reason,
+    )
     for verbose in (False, True):
         text = render_lvnet(module, display_name="SV Sample.vi", verbose=verbose)
         expected = '    assembly ?(reason="DNDA record at offset 2: bad \\"name\\"")\n'

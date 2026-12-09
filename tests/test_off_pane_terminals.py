@@ -131,7 +131,8 @@ def test_unwired_pane_wired_indicators_get_drive_lines() -> None:
     block = text.split("block-diagram:")[1]
     assert "front-panel::'String out' = front-panel::'String in'" in block
     assert "front-panel::'x+y' = 'Add'#" in block
-    outputs = netlist_to_dict(module)["outputs"]
+    data = netlist_to_dict(module)
+    outputs = [*data["outputs"], *data["off_pane_outputs"]]
     assert {o["name"] for o in outputs} == {"String out", "x+y"}
     assert all(o["source"] is not None for o in outputs)
 
@@ -206,7 +207,7 @@ def test_partly_wired_vi_drives_its_off_pane_indicator() -> None:
     text = render_lvnet(module, display_name=vi.name, verbose=True)
     assert "front-panel::'Deleted Line' = 'Get Line Name" in text
     payload = json.loads(json.dumps(netlist_to_dict(module)))
-    assert "Deleted Line" in [o["name"] for o in payload["outputs"]]
+    assert "Deleted Line" in [o["name"] for o in payload["off_pane_outputs"]]
     rebuilt = reconstruct_module(parse_lvnet(text))
     assert render_lvnet(rebuilt, display_name=vi.name, verbose=True) == text
     _assert_graph_identity(module, rebuilt, vi.name)

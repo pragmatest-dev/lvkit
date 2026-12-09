@@ -275,11 +275,11 @@ def test_lvnet_shows_each_node_once_in_its_own_frame(tmp_path: Path) -> None:
 def test_json_shows_each_node_once_in_its_own_frame(tmp_path: Path) -> None:
     graph, vi_name = _load(tmp_path, second_value=1)
     data = netlist_to_dict(build_netlist_from_graph(graph, vi_name))
-    (scope,) = [item for item in data["body"] if item["kind"] == "scope"]
+    (scope,) = [item for item in data["body"] if item["kind"] == "case"]
     assert [
-        (frame["label"], [item["uid"] for item in frame["body"]])
+        (frame["matches"], [item["uid"] for item in frame["body"]])
         for frame in scope["frames"]
-    ] == [("1", [_RANDOM, _WAIT_0]), ("1", [_TICK, _WAIT_1])]
+    ] == [([1], [_RANDOM, _WAIT_0]), ([1], [_TICK, _WAIT_1])]
 
 
 _GENERATED_BODY = """\

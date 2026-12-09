@@ -188,8 +188,8 @@ def test_describe_text_and_json(tmp_path: Path) -> None:
 
     body = netlist_to_dict(build_netlist_from_graph(graph, vi))["body"]
     by_uid = {item["uid"]: item for item in body}
-    assert by_uid["100"]["kind"] == "shared_variable"
-    assert by_uid["100"]["variable"] == "TC-32_Out"
+    assert by_uid["100"]["kind"] == "shared-variable"
+    assert by_uid["100"]["name"] == "TC-32_Out"
     assert by_uid["100"]["access"] == "read"
     assert by_uid["200"]["access"] == "write"
 

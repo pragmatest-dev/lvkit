@@ -1418,16 +1418,31 @@ def merge_errors(vi: Vi, inputs: int = 2) -> dict[str, int]:
     return uids
 
 
+def json_event_scopes(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The Event Structures of a JSON body, however deep."""
+    found = []
+    for item in items:
+        if item.get("kind") == "event":
+            found.append(item)
+        for frame in item.get("frames", []):
+            found += json_event_scopes(frame["body"])
+    return found
+
+
 def json_body(views: ErrorViews) -> str:
-    """The JSON view's block diagram, compact: types left out (the type names stay),
+    """The JSON view's block diagram, compact: a type left as its ``kind`` word,
     empty and false fields left out (a group whose every field is empty too)."""
 
     def strip(node: Any) -> Any:
         if isinstance(node, dict):
             kept = {
-                key: strip(value)
+                key: (
+                    value["kind"]
+                    if key == "type" and isinstance(value, dict)
+                    else strip(value)
+                )
                 for key, value in node.items()
-                if key != "lv_type" and value not in (None, [], {}, False)
+                if value not in (None, [], {}, False)
             }
             return {k: v for k, v in kept.items() if v not in (None, [], {}, False)}
         if isinstance(node, list):

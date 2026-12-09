@@ -573,10 +573,10 @@ def test_describe_json_shows_the_global_vi_verbose_and_not() -> None:
     assert "dependencies" not in plain
     for result in (plain, verbose):
         globals_ = [
-            i for i in _flatten(result["body"]) if i["kind"] == "global_variable"
+            i for i in _flatten(result["body"]) if i.get("kind") == "global-variable"
         ]
         assert len(globals_) == 4
-        assert {(g["global_vi"], g["control"]) for g in globals_} == {
+        assert {(g["global_vi"], g["name"]) for g in globals_} == {
             ("Data.vi", "Debug")
         }
     assert {"kind": "global", "qualified": "Data.vi"}.items() <= next(

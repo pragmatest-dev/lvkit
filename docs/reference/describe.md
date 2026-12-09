@@ -21,8 +21,8 @@ lvkit describe <input_path> [options]
 
 | Option | Description |
 |--------|-------------|
-| `--format {text,lvnet,json}` | Output serialization. `text` (default) is the report shown in the [example](#example). `lvnet` prints the VI as [lvnet](lvnet.md), the text form of its graph (terse by default); for a `.ctl` it prints the control's `control-file` document. `json` prints the VI's structure as JSON, the same payload the MCP [`read_vi`](mcp.md) tool returns (for a `.ctl`, the `read_ctl` payload). |
-| `-v`, `--verbose` | More detail within the chosen `--format`. `text`: every VI Property and Health flag, the connector-pane pattern (`## Inputs (pattern 4800)`) and each terminal's slot (`[idx 0]`). `lvnet`: each direct subVI's connector-pane terminals under `uses:`, every stored setting, and every named type the VI reaches in `types:` ([Terse and verbose](lvnet.md#terse-and-verbose)). `json`: adds `language` and `dependencies` at the top level, and each terminal's `wiring_rule`, `class`, uids and structured `lv_type`. For a `.ctl`, `-v` adds file paths (`text`). |
+| `--format {text,lvnet,json}` | Output serialization. `text` (default) is the report shown in the [example](#example). `lvnet` prints the VI as [lvnet](lvnet.md), the text form of its graph (terse by default); for a `.ctl` it prints the control's `control-file` document. `json` prints the VI's structure as plain JSON (`"format": 2`), the same payload the MCP [`read_vi`](mcp.md) tool returns (for a `.ctl`, the `read_ctl` payload). Every terminal and value has one `type` object whose `kind` is LabVIEW's type word, and every constant and default is the JSON value of its type; its JSON Schema is [`schemas/vi.schema.json`](schemas/vi.schema.json) (for a `.ctl`, [`schemas/ctl.schema.json`](schemas/ctl.schema.json)). |
+| `-v`, `--verbose` | More detail within the chosen `--format`. `text`: every VI Property and Health flag, the connector-pane pattern (`## Inputs (pattern 4800)`) and each terminal's slot (`[idx 0]`). `lvnet`: each direct subVI's connector-pane terminals under `uses:`, every stored setting, and every named type the VI reaches in `types:` ([Terse and verbose](lvnet.md#terse-and-verbose)). `json`: makes the JSON lossless, so reading it back gives the same model: adds `language` and `dependencies` at the top level, and each connector-pane terminal's `wiring_rule`, `class`, uids and `description`. For a `.ctl`, `-v` adds file paths (`text`). |
 | SubVI resolution flags | `--vilib`, `--userlib`, `--instrlib`, `--project-root`, `--no-auto-vilib` — see [SubVI & vi.lib resolution](subvi-resolution.md). |
 | `--dependency-hashes` | Needs `--format json -v`. Adds `sha256` to each entry of `dependencies`: the SHA-256 of that dependency's file (a file inside an `.llb`: the bytes of that member). A file that cannot be read has no `sha256` and is a problem in the run (exit 3); a missing dependency has none. |
 
@@ -81,9 +81,9 @@ Case Structure (2 frames)
   prints no default, as a connector-pane line of [`lvnet`](lvnet.md) writes
   `default <value>` only for a default that is not the type's. A control that holds a refnum or a class, alone
   or in a cluster or array, has no literal value and prints none. In `--format
-  json` a terminal's `default` is `null` for all three, and
-  `default_is_type_default` tells them apart: `true` when the default is the
-  type's, `false` when there is none or lvkit cannot read it.
+  json` every terminal's `default` is the JSON value of its type: `true`, `5`,
+  `"text"`, an enum item's name, an object by field name for a cluster, the class's
+  name for a class.
 - `[prim N]` after an operation (e.g. `Match Pattern [prim 1535]`) is the
   primitive's `primResID`, LabVIEW's internal ID for that built-in node.
 - A For or While Loop ends with a `Tunnels:` list, inputs first: each

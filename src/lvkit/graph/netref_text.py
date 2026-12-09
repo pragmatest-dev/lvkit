@@ -16,6 +16,7 @@ from .border_kind import BorderKind, terminal_word
 from .lvnet_handles import feedback_reference_text
 from .lvnet_value_write import value_text
 from .netlist_models import (
+    NET_REF_CLASSES,
     ConstantRef,
     ControlRef,
     FeedbackRef,
@@ -73,7 +74,7 @@ def net_names(module: NetlistModule) -> NetNames:
                     (t.net, t.source)
                     for t in item.terminals
                     if t.net.kind is BorderKind.STRUCTURE_INPUT
-                    and isinstance(t.source, NetRef)
+                    and isinstance(t.source, NET_REF_CLASSES)
                 )
                 for frame in item.frames:
                     walk(frame.body)

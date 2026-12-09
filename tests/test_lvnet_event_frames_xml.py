@@ -62,35 +62,30 @@ def test_terse_leaves_out_the_regflags_bits_it_does_not_decode(
 def test_json_carries_each_event_as_data(tmp_path: Path) -> None:
     views = _sources(tmp_path)
     frames = views.json["body"][0]["frames"]
-    assert [f["value"] for f in frames] == ["0", "1", "2", "3", "4", "5"]
+    assert [f["index"] for f in frames] == [0, 1, 2, 3, 4, 5]
     assert frames[0]["events"] == [
         {
-            "source": {"kind": "ApplicationEventSource"},
+            "source": {"kind": "application"},
             "type_code": 1073741825,
             "lock_front_panel": False,
             "reg_flags_other": 0,
+            "caption": None,
         }
     ]
     assert frames[1]["events"][0]["source"] == {
-        "kind": "FrontPanelEventSource",
+        "kind": "control",
         "name": "stop",
         "terminal_uid": "fp10",
         "front_panel_uid": "10",
     }
     assert frames[2]["events"][0]["reg_flags_other"] == 0x80000000
     assert frames[3]["events"][0]["source"] == {
-        "kind": "RegisteredEventSource",
+        "kind": "registered",
         "row": None,
         "dyn_index": 1,
     }
-    assert frames[4]["events"][0]["source"] == {
-        "kind": "PaneEventSource",
-        "uid": "999",
-    }
-    assert frames[5]["events"][0]["source"] == {
-        "kind": "UnstoredEventSource",
-        "code": None,
-    }
+    assert frames[4]["events"][0]["source"] == {"kind": "pane", "uid": "999"}
+    assert frames[5]["events"][0]["source"] == {"kind": "unstored", "code": None}
 
 
 def test_a_frame_that_handles_no_event_is_a_bare_case(tmp_path: Path) -> None:
@@ -100,7 +95,7 @@ def test_a_frame_that_handles_no_event_is_a_bare_case(tmp_path: Path) -> None:
         "      case this-application 'Timeout':\n"
         "      case:"
     )
-    assert "events" not in views.json["body"][0]["frames"][1]
+    assert views.json["body"][0]["frames"][1]["events"] == []
     _round_trips(views)
 
 

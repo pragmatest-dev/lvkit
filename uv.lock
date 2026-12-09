@@ -1067,6 +1067,7 @@ visualize = [
 dev = [
     { name = "cairosvg" },
     { name = "grpcio" },
+    { name = "jsonschema" },
     { name = "nicegui" },
     { name = "nitypes" },
     { name = "nptdms" },
@@ -1095,6 +1096,7 @@ provides-extras = ["visualize", "panel"]
 dev = [
     { name = "cairosvg", specifier = ">=2.9.0" },
     { name = "grpcio", specifier = ">=1.67.0" },
+    { name = "jsonschema", specifier = ">=4.26.0" },
     { name = "nicegui", specifier = ">=3.12.1" },
     { name = "nitypes", specifier = ">=1.1.0" },
     { name = "nptdms", specifier = ">=1.13.0" },

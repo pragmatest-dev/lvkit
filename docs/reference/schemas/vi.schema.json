@@ -1,0 +1,7318 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/pragmatest-dev/lvkit/docs/reference/schemas/vi.schema.json",
+  "title": "lvkit VI",
+  "description": "A VI as lvkit describes it: its connector pane, its block diagram (nodes, structures, wires) and its front-panel facts.",
+  "$defs": {
+    "AccessMode": {
+      "enum": [
+        "read",
+        "write"
+      ],
+      "type": "string",
+      "description": "Which end of a property or variable a node taps: a read (an output terminal) or a write (an input terminal)."
+    },
+    "ApplicationEventSource": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "application"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object",
+      "description": "An event source that is the application."
+    },
+    "BorderKind": {
+      "enum": [
+        "case output tunnel",
+        "loop output tunnel",
+        "shift register",
+        "shift register output",
+        "iteration terminal",
+        "case selector terminal",
+        "For Loop count terminal",
+        "For Loop parallel instances terminal",
+        "loop conditional terminal",
+        "frame output tunnel",
+        "Event Structure dynamic terminal",
+        "Event Structure timeout terminal",
+        "sequence local",
+        "In Place Element output",
+        "structure input tunnel"
+      ],
+      "type": "string",
+      "description": "What a structure's border value is: a tunnel, a shift register, a loop terminal or another border terminal."
+    },
+    "BorderNodeSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "border-node"
+        },
+        "side": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InPlaceBorderSide"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pair": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "stored-class": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "label-visible": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "object": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "rows": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object",
+      "description": "The settings of an In Place Element Structure's border node: its side and its pair."
+    },
+    "CallLibrarySettings": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "call-library"
+        },
+        "convention": {
+          "$ref": "#/$defs/CallingConvention"
+        },
+        "library": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "library-name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "thread": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CallThread"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "label-visible": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object",
+      "description": "The settings of a Call Library Function Node: calling convention, library, function name and thread."
+    },
+    "CallThread": {
+      "enum": [
+        "ui",
+        "any"
+      ],
+      "type": "string",
+      "description": "The thread a Call Library Function Node runs in."
+    },
+    "CallingConvention": {
+      "enum": [
+        "stdcall",
+        "c"
+      ],
+      "type": "string",
+      "description": "The calling convention of a Call Library Function Node."
+    },
+    "CaseMatch": {
+      "anyOf": [
+        {
+          "type": [
+            "boolean",
+            "integer",
+            "number",
+            "string",
+            "null"
+          ]
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "type": [
+                "boolean",
+                "integer",
+                "number",
+                "string",
+                "null"
+              ]
+            },
+            "to": {
+              "type": [
+                "boolean",
+                "integer",
+                "number",
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "from",
+            "to"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "One value or range a case frame matches: the value itself, or an object with the range's lower and upper end."
+    },
+    "CaseOutputSource": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/NodeTerminalSource"
+                },
+                {
+                  "$ref": "#/$defs/StructureTerminalSource"
+                },
+                {
+                  "$ref": "#/$defs/FeedbackSource"
+                },
+                {
+                  "$ref": "#/$defs/ControlSource"
+                },
+                {
+                  "$ref": "#/$defs/ConstantSource"
+                },
+                {
+                  "$ref": "#/$defs/UnresolvedSource"
+                }
+              ]
+            },
+            {
+              "$ref": "#/$defs/DefaultValue"
+            }
+          ]
+        },
+        "position": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source",
+        "position"
+      ],
+      "type": "object",
+      "description": "What one case frame drives into a case output tunnel: the wire and the frame's place."
+    },
+    "CaseOutputTunnel": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "case-output-tunnel"
+        },
+        "net": {
+          "$ref": "#/$defs/StructureTerminalSource"
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/NodeTerminalSource"
+                },
+                {
+                  "$ref": "#/$defs/StructureTerminalSource"
+                },
+                {
+                  "$ref": "#/$defs/FeedbackSource"
+                },
+                {
+                  "$ref": "#/$defs/ControlSource"
+                },
+                {
+                  "$ref": "#/$defs/ConstantSource"
+                },
+                {
+                  "$ref": "#/$defs/UnresolvedSource"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cases": {
+          "items": {
+            "$ref": "#/$defs/CaseOutputSource"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "net",
+        "selector",
+        "cases"
+      ],
+      "type": "object",
+      "description": "A case output tunnel: the value of the case that ran, with the source each frame drives into it."
+    },
+    "CaseSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "case"
+        },
+        "case-insensitive": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object",
+      "description": "The settings of a Case Structure."
+    },
+    "ClassContext": {
+      "properties": {
+        "owning_class": {
+          "type": "string"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ancestors": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "scope": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "is_static": {
+          "type": "boolean"
+        },
+        "must_override": {
+          "type": "boolean"
+        },
+        "must_call_parent": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "owning_class",
+        "parent",
+        "version",
+        "ancestors",
+        "scope",
+        "is_static",
+        "must_override",
+        "must_call_parent"
+      ],
+      "type": "object",
+      "description": "The LabVIEW class a VI is a method of: its owner, parent, version and the method's scope."
+    },
+    "Component": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/ComponentPort"
+          },
+          "type": "array"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/ComponentPort"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "inputs",
+        "outputs"
+      ],
+      "type": "object",
+      "description": "A subVI or function used by the VI, declared once with its terminals."
+    },
+    "ComponentPort": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Type"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "recorded": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "recorded"
+      ],
+      "type": "object",
+      "description": "One terminal of a component: its name and type, and whether the VI records it."
+    },
+    "CompoundMode": {
+      "enum": [
+        "add",
+        "multiply",
+        "and",
+        "or",
+        "xor",
+        "?"
+      ],
+      "type": "string",
+      "description": "The mode of a Compound Arithmetic function."
+    },
+    "ConnectorPane": {
+      "additionalProperties": false,
+      "properties": {
+        "pattern": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "terminals": {
+          "items": {
+            "$ref": "#/$defs/ConnectorPaneTerminal"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "pattern",
+        "terminals"
+      ],
+      "type": "object",
+      "description": "The VI's connector pane: its pattern and its terminals."
+    },
+    "ConnectorPaneTerminal": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Boolean"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "I16",
+                      "I32",
+                      "I64",
+                      "I8",
+                      "U16",
+                      "U32",
+                      "U64",
+                      "U8"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "DBL",
+                      "EXT",
+                      "SGL"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "NaN",
+                      "Infinity",
+                      "-Infinity"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "CDB",
+                      "CSG",
+                      "CXT"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "re": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "enum": [
+                              "NaN",
+                              "Infinity",
+                              "-Infinity"
+                            ]
+                          }
+                        ]
+                      },
+                      "im": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "enum": [
+                              "NaN",
+                              "Infinity",
+                              "-Infinity"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "re",
+                      "im"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "String",
+                      "SubString"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "bytes": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "bytes"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "TimeStamp"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Enum"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Ring"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Array"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/$defs/Value"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "dimension_sizes": {
+                        "items": {
+                          "type": "integer"
+                        },
+                        "type": "array"
+                      },
+                      "elements": {
+                        "maxItems": 0,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "dimension_sizes",
+                      "elements"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Cluster",
+                      "Error"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/$defs/Value"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "direction": {
+          "$ref": "#/$defs/TerminalDirection"
+        },
+        "index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "wiring_rule": {
+          "$ref": "#/$defs/WiringRequirement",
+          "description": "Whether a caller must wire the terminal: required, recommended, optional, dynamic-dispatch or unknown."
+        },
+        "type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Type"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "caption_visible": {
+          "default": false,
+          "type": "boolean"
+        },
+        "unit_label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "unit_label_visible": {
+          "default": false,
+          "type": "boolean"
+        },
+        "starts_hidden": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": false,
+          "description": "Whether the control is hidden on the front panel."
+        },
+        "enable_state": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DisabledState"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "enabled"
+        },
+        "mechanical_action": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MechanicalAction"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "switch-when-pressed"
+        },
+        "block_diagram_uid": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The control's terminal on the block diagram."
+        },
+        "class": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The class the terminal holds, by name."
+        },
+        "stored_class": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The class name the file stores for the terminal."
+        },
+        "element_class": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "element_stored_class": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "front_panel_uid": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The control or indicator on the front panel."
+        },
+        "description": {
+          "default": "",
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean",
+          "description": "True when a caller must wire the terminal."
+        },
+        "default": {
+          "$ref": "#/$defs/Value",
+          "description": "The control's saved default value, as the JSON value of its type."
+        },
+        "undecoded": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "items": {
+                  "type": [
+                    "integer",
+                    "string"
+                  ]
+                },
+                "type": "array"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "direction",
+        "index",
+        "type",
+        "caption",
+        "caption_visible",
+        "unit_label",
+        "unit_label_visible",
+        "starts_hidden",
+        "enable_state",
+        "mechanical_action",
+        "required",
+        "default"
+      ],
+      "type": "object",
+      "description": "One terminal of a connector pane: the control or indicator, its type and wiring rule, and its saved default value."
+    },
+    "Constant": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Boolean"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "I16",
+                      "I32",
+                      "I64",
+                      "I8",
+                      "U16",
+                      "U32",
+                      "U64",
+                      "U8"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "DBL",
+                      "EXT",
+                      "SGL"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "NaN",
+                      "Infinity",
+                      "-Infinity"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "CDB",
+                      "CSG",
+                      "CXT"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "re": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "enum": [
+                              "NaN",
+                              "Infinity",
+                              "-Infinity"
+                            ]
+                          }
+                        ]
+                      },
+                      "im": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "enum": [
+                              "NaN",
+                              "Infinity",
+                              "-Infinity"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "re",
+                      "im"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "String",
+                      "SubString"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "bytes": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "bytes"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "TimeStamp"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Enum"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Ring"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Array"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/$defs/Value"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "dimension_sizes": {
+                        "items": {
+                          "type": "integer"
+                        },
+                        "type": "array"
+                      },
+                      "elements": {
+                        "maxItems": 0,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "dimension_sizes",
+                      "elements"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Cluster",
+                      "Error"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/$defs/Value"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "kind": {
+          "const": "constant"
+        },
+        "uid": {
+          "type": "string",
+          "description": "The constant's unique id on the diagram."
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "label_visible": {
+          "default": false,
+          "type": "boolean"
+        },
+        "type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Type"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "display_format": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "unit_label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "unit_label_visible": {
+          "default": false,
+          "type": "boolean"
+        },
+        "value": {
+          "$ref": "#/$defs/Value",
+          "description": "The constant's value as the JSON value of its type."
+        },
+        "undecoded": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "items": {
+                  "type": [
+                    "integer",
+                    "string"
+                  ]
+                },
+                "type": "array"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "uid",
+        "label",
+        "label_visible",
+        "type",
+        "display_format",
+        "unit_label",
+        "unit_label_visible",
+        "value"
+      ],
+      "type": "object",
+      "description": "A constant on the block diagram, with its type and its value."
+    },
+    "ConstantSource": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Boolean"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "I16",
+                      "I32",
+                      "I64",
+                      "I8",
+                      "U16",
+                      "U32",
+                      "U64",
+                      "U8"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "DBL",
+                      "EXT",
+                      "SGL"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "NaN",
+                      "Infinity",
+                      "-Infinity"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "CDB",
+                      "CSG",
+                      "CXT"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "re": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "enum": [
+                              "NaN",
+                              "Infinity",
+                              "-Infinity"
+                            ]
+                          }
+                        ]
+                      },
+                      "im": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "enum": [
+                              "NaN",
+                              "Infinity",
+                              "-Infinity"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "re",
+                      "im"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "String",
+                      "SubString"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "bytes": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "bytes"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "TimeStamp"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Enum"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Ring"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Array"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/$defs/Value"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "dimension_sizes": {
+                        "items": {
+                          "type": "integer"
+                        },
+                        "type": "array"
+                      },
+                      "elements": {
+                        "maxItems": 0,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "dimension_sizes",
+                      "elements"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Cluster",
+                      "Error"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/$defs/Value"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "constant": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The constant's uid."
+        },
+        "type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Type"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "display_format": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "unit_label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "unit_label_visible": {
+          "default": false,
+          "type": "boolean"
+        },
+        "description": {
+          "default": "",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Value",
+          "description": "The constant's value as the JSON value of its type."
+        },
+        "undecoded": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "items": {
+                  "type": [
+                    "integer",
+                    "string"
+                  ]
+                },
+                "type": "array"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "constant",
+        "type",
+        "display_format",
+        "label",
+        "unit_label",
+        "unit_label_visible",
+        "description",
+        "value"
+      ],
+      "type": "object",
+      "description": "A wire driven by a constant, carrying the constant's type and value."
+    },
+    "Control": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Type"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "caption_visible": {
+          "default": false,
+          "type": "boolean"
+        },
+        "terminal_uid": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "caption",
+        "caption_visible",
+        "terminal_uid"
+      ],
+      "type": "object",
+      "description": "A control on the VI's front panel that feeds the block diagram."
+    },
+    "ControlRead": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "control-read"
+        },
+        "name": {
+          "type": "string"
+        },
+        "terminal_uid": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "kind",
+        "name",
+        "terminal_uid"
+      ],
+      "type": "object",
+      "description": "The block diagram terminal of a control read inside a structure."
+    },
+    "ControlSource": {
+      "additionalProperties": false,
+      "properties": {
+        "control": {
+          "type": "string",
+          "description": "The control's name."
+        },
+        "terminal_uid": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "front_panel_uid": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "description": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "required": [
+        "control",
+        "terminal_uid",
+        "front_panel_uid",
+        "description"
+      ],
+      "type": "object",
+      "description": "A wire driven by a front-panel control's block diagram terminal."
+    },
+    "DefaultValue": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Boolean"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "I16",
+                      "I32",
+                      "I64",
+                      "I8",
+                      "U16",
+                      "U32",
+                      "U64",
+                      "U8"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "DBL",
+                      "EXT",
+                      "SGL"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "NaN",
+                      "Infinity",
+                      "-Infinity"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "CDB",
+                      "CSG",
+                      "CXT"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "re": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "enum": [
+                              "NaN",
+                              "Infinity",
+                              "-Infinity"
+                            ]
+                          }
+                        ]
+                      },
+                      "im": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "enum": [
+                              "NaN",
+                              "Infinity",
+                              "-Infinity"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "re",
+                      "im"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "String",
+                      "SubString"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "bytes": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "bytes"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "TimeStamp"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Enum"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Ring"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Array"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/$defs/Value"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "dimension_sizes": {
+                        "items": {
+                          "type": "integer"
+                        },
+                        "type": "array"
+                      },
+                      "elements": {
+                        "maxItems": 0,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "dimension_sizes",
+                      "elements"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Cluster",
+                      "Error"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/$defs/Value"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Type"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "value": {
+          "$ref": "#/$defs/Value"
+        },
+        "undecoded": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "items": {
+                  "type": [
+                    "integer",
+                    "string"
+                  ]
+                },
+                "type": "array"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "value",
+            "behavior",
+            "unknown"
+          ],
+          "description": "Whether the default is a value of the type, a documented behavior, or unknown."
+        },
+        "behavior": {
+          "enum": [
+            "rest",
+            "append",
+            "last element",
+            "application of the calling VI",
+            "generic VI reference",
+            "unchanged",
+            "all attributes",
+            "previous index + 1",
+            "entire row or column",
+            "last directory viewed",
+            "current date and time",
+            "file dialog",
+            "new task",
+            "entire image"
+          ],
+          "description": "The documented behavior of the unwired input."
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object",
+      "description": "What an unwired input or tunnel holds: a value of its type, a documented behavior, or unknown."
+    },
+    "Dependency": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/DependencyKind"
+        },
+        "qualified": {
+          "type": "string"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The path the calling file stores for the dependency."
+        },
+        "interface": {
+          "items": {
+            "$ref": "#/$defs/ConnectorPaneTerminal"
+          },
+          "type": "array",
+          "description": "The dependency's own connector pane terminals (verbose)."
+        },
+        "unreadable": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "missing": {
+          "default": false,
+          "type": "boolean",
+          "description": "True when the file was not found."
+        },
+        "found": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The path where the file was found, when it is not where the stored path points."
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The SHA-256 of the file, when asked for."
+        },
+        "strict": {
+          "default": false,
+          "type": "boolean"
+        },
+        "pattern": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The connector pane pattern the calling VI recorded for its calls."
+        },
+        "type_specializations": {
+          "items": {
+            "$ref": "#/$defs/TypeSpecialization"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "qualified",
+        "path",
+        "interface",
+        "unreadable",
+        "missing",
+        "found",
+        "sha256",
+        "strict",
+        "pattern",
+        "type_specializations"
+      ],
+      "type": "object",
+      "description": "A file the VI uses: a subVI, a type definition, a class, a library or an assembly, with its stored path."
+    },
+    "DependencyKind": {
+      "enum": [
+        "subVI",
+        "typedef",
+        "class",
+        "global",
+        "library",
+        "assembly"
+      ],
+      "type": "string",
+      "description": "The kind of file a dependency is."
+    },
+    "DisableStructureKind": {
+      "enum": [
+        "diagram",
+        "conditional",
+        "type_spec"
+      ],
+      "type": "string",
+      "description": "The kind of a Diagram Disable, Conditional Disable or Type Specialization Structure."
+    },
+    "DisabledState": {
+      "enum": [
+        "enabled",
+        "disabled",
+        "disabled-and-grayed-out"
+      ],
+      "type": "string",
+      "description": "Whether a control is enabled, disabled or disabled and grayed out."
+    },
+    "ErrorCase": {
+      "enum": [
+        "no_error",
+        "error"
+      ],
+      "type": "string",
+      "description": "Which case of an error cluster selector a frame is: no error or error."
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/FrontPanelEventSource"
+            },
+            {
+              "$ref": "#/$defs/PaneEventSource"
+            },
+            {
+              "$ref": "#/$defs/ApplicationEventSource"
+            },
+            {
+              "$ref": "#/$defs/ThisVIEventSource"
+            },
+            {
+              "$ref": "#/$defs/RegisteredEventSource"
+            },
+            {
+              "$ref": "#/$defs/UnstoredEventSource"
+            }
+          ]
+        },
+        "type_code": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The event's code as the file stores it."
+        },
+        "lock_front_panel": {
+          "default": true,
+          "type": "boolean"
+        },
+        "reg_flags_other": {
+          "default": 0,
+          "type": "integer",
+          "description": "The registration flags this description does not name."
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "source",
+        "type_code",
+        "lock_front_panel",
+        "reg_flags_other",
+        "caption"
+      ],
+      "type": "object",
+      "description": "One event an Event Structure frame handles."
+    },
+    "ExecSystem": {
+      "enum": [
+        "same_as_caller",
+        "user_interface",
+        "standard",
+        "instrument_io",
+        "data_acquisition",
+        "other_1",
+        "other_2"
+      ],
+      "type": "string",
+      "description": "The execution system a VI runs in."
+    },
+    "ExecutionProps": {
+      "properties": {
+        "priority": {
+          "$ref": "#/$defs/Priority",
+          "default": "normal"
+        },
+        "reentrancy": {
+          "$ref": "#/$defs/Reentrancy",
+          "default": "non_reentrant"
+        },
+        "exec_system": {
+          "$ref": "#/$defs/ExecSystem",
+          "default": "same_as_caller"
+        },
+        "run_when_opened": {
+          "default": false,
+          "type": "boolean"
+        },
+        "show_fp_when_loaded": {
+          "default": false,
+          "type": "boolean"
+        },
+        "show_fp_when_called": {
+          "default": false,
+          "type": "boolean"
+        },
+        "close_fp_after_call": {
+          "default": false,
+          "type": "boolean"
+        },
+        "auto_preallocate_arrays": {
+          "default": false,
+          "type": "boolean"
+        },
+        "inline": {
+          "default": false,
+          "type": "boolean"
+        },
+        "inlinable": {
+          "default": false,
+          "type": "boolean"
+        },
+        "auto_error_handling": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "allow_debugging": {
+          "default": false,
+          "type": "boolean"
+        },
+        "always_calls_parent": {
+          "default": false,
+          "type": "boolean"
+        },
+        "clear_indicators_when_called": {
+          "default": false,
+          "type": "boolean"
+        },
+        "print_after_exec": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "type": "object",
+      "description": "The VI's Execution properties: priority, reentrancy, execution system and run options."
+    },
+    "ExpressConfiguration": {
+      "additionalProperties": false,
+      "properties": {
+        "controls": {
+          "items": {
+            "$ref": "#/$defs/ExpressControl"
+          },
+          "type": "array"
+        },
+        "unreadable": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "controls",
+        "unreadable"
+      ],
+      "type": "object",
+      "description": "An Express VI's saved configuration: its controls and their values."
+    },
+    "ExpressControl": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Boolean"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "I16",
+                      "I32",
+                      "I64",
+                      "I8",
+                      "U16",
+                      "U32",
+                      "U64",
+                      "U8"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "DBL",
+                      "EXT",
+                      "SGL"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "NaN",
+                      "Infinity",
+                      "-Infinity"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "CDB",
+                      "CSG",
+                      "CXT"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "re": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "enum": [
+                              "NaN",
+                              "Infinity",
+                              "-Infinity"
+                            ]
+                          }
+                        ]
+                      },
+                      "im": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "enum": [
+                              "NaN",
+                              "Infinity",
+                              "-Infinity"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "re",
+                      "im"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "String",
+                      "SubString"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "bytes": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "bytes"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "TimeStamp"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Enum"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Ring"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Array"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/$defs/Value"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "dimension_sizes": {
+                        "items": {
+                          "type": "integer"
+                        },
+                        "type": "array"
+                      },
+                      "elements": {
+                        "maxItems": 0,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "dimension_sizes",
+                      "elements"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "Cluster",
+                      "Error"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/$defs/Value"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Type"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "value": {
+          "$ref": "#/$defs/Value"
+        },
+        "undecoded": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "items": {
+                  "type": [
+                    "integer",
+                    "string"
+                  ]
+                },
+                "type": "array"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "value"
+      ],
+      "type": "object",
+      "description": "One control of an Express VI's configuration, with its type and value."
+    },
+    "ExpressViSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "express-vi"
+        },
+        "configuration": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExpressConfiguration"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "pattern": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "label-visible": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object",
+      "description": "The settings of an Express VI node."
+    },
+    "FeedbackNode": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "feedback-node"
+        },
+        "uid": {
+          "type": "string"
+        },
+        "init": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/NodeTerminalSource"
+                },
+                {
+                  "$ref": "#/$defs/StructureTerminalSource"
+                },
+                {
+                  "$ref": "#/$defs/FeedbackSource"
+                },
+                {
+                  "$ref": "#/$defs/ControlSource"
+                },
+                {
+                  "$ref": "#/$defs/ConstantSource"
+                },
+                {
+                  "$ref": "#/$defs/UnresolvedSource"
+                }
+              ]
+            },
+            {
+              "$ref": "#/$defs/DefaultValue"
+            }
+          ]
+        },
+        "recur": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/NodeTerminalSource"
+                },
+                {
+                  "$ref": "#/$defs/StructureTerminalSource"
+                },
+                {
+                  "$ref": "#/$defs/FeedbackSource"
+                },
+                {
+                  "$ref": "#/$defs/ControlSource"
+                },
+                {
+                  "$ref": "#/$defs/ConstantSource"
+                },
+                {
+                  "$ref": "#/$defs/UnresolvedSource"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "settings": {
+          "$ref": "#/$defs/FeedbackSettings"
+        },
+        "type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Type"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "initializer_on": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "kind",
+        "uid",
+        "init",
+        "recur",
+        "settings",
+        "type",
+        "initializer_on"
+      ],
+      "type": "object",
+      "description": "A Feedback Node: its initial value, its recurring input, and its settings."
+    },
+    "FeedbackSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "delay": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "label-visible": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [],
+      "type": "object",
+      "description": "The settings of a Feedback Node: the delay and its label."
+    },
+    "FeedbackSource": {
+      "additionalProperties": false,
+      "properties": {
+        "feedback": {
+          "type": "string",
+          "description": "The Feedback Node's uid."
+        },
+        "description": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "required": [
+        "feedback",
+        "description"
+      ],
+      "type": "object",
+      "description": "A wire driven by a Feedback Node."
+    },
+    "ForLoopSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "for"
+        },
+        "stop": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LoopCondition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "parallel": {
+          "default": false,
+          "type": "boolean"
+        },
+        "parallel-instances": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object",
+      "description": "The settings of a For Loop: its stop condition and parallelism."
+    },
+    "Frame": {
+      "additionalProperties": false,
+      "properties": {
+        "is_default": {
+          "type": "boolean",
+          "description": "Whether this is the case structure's default frame."
+        },
+        "body": {
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/Node"
+              },
+              {
+                "$ref": "#/$defs/Structure"
+              },
+              {
+                "$ref": "#/$defs/FeedbackNode"
+              },
+              {
+                "$ref": "#/$defs/Constant"
+              },
+              {
+                "$ref": "#/$defs/IndicatorWrite"
+              },
+              {
+                "$ref": "#/$defs/ControlRead"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        "passthrough": {
+          "default": false,
+          "type": "boolean",
+          "description": "Whether an empty frame still routes a value through to an output tunnel."
+        },
+        "matches": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/CaseMatch"
+          },
+          "type": "array",
+          "description": "The values and ranges a case frame matches."
+        },
+        "error_case": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCase"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "all_codes": {
+          "default": false,
+          "type": "boolean"
+        },
+        "index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "condition": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "displayed_label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The label text LabVIEW stored for an Event Structure frame."
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/Event"
+          },
+          "type": "array"
+        },
+        "active": {
+          "default": false,
+          "type": "boolean",
+          "description": "Whether a disable structure's frame is the enabled one."
+        }
+      },
+      "required": [
+        "is_default",
+        "body",
+        "passthrough",
+        "matches",
+        "error_case",
+        "all_codes",
+        "index",
+        "condition",
+        "displayed_label",
+        "events",
+        "active"
+      ],
+      "type": "object",
+      "description": "One frame of a structure: a case, an event, a sequence frame, or a loop's body."
+    },
+    "FrameOutputTunnel": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "frame-output"
+        },
+        "net": {
+          "$ref": "#/$defs/StructureTerminalSource"
+        },
+        "value": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/NodeTerminalSource"
+            },
+            {
+              "$ref": "#/$defs/StructureTerminalSource"
+            },
+            {
+              "$ref": "#/$defs/FeedbackSource"
+            },
+            {
+              "$ref": "#/$defs/ControlSource"
+            },
+            {
+              "$ref": "#/$defs/ConstantSource"
+            },
+            {
+              "$ref": "#/$defs/UnresolvedSource"
+            }
+          ]
+        },
+        "position": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "net",
+        "value",
+        "position"
+      ],
+      "type": "object",
+      "description": "What a Stacked Sequence frame writes to an output tunnel."
+    },
+    "FrontPanelEventSource": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "control"
+        },
+        "name": {
+          "type": "string"
+        },
+        "terminal_uid": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "front_panel_uid": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "kind",
+        "name",
+        "terminal_uid",
+        "front_panel_uid"
+      ],
+      "type": "object",
+      "description": "An event source that is a front-panel control."
+    },
+    "FrontPanelFreeLabel": {
+      "properties": {
+        "uid": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "uid",
+        "text"
+      ],
+      "type": "object",
+      "description": "A free label on the front panel."
+    },
+    "FrontPanelPane": {
+      "properties": {
+        "uid": {
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "uid"
+      ],
+      "type": "object",
+      "description": "A pane of the front panel that an event names."
+    },
+    "FunctionSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "function"
+        },
+        "primitive-id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CompoundMode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "unit-label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "regular-expression": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "convert-eol": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "read-lines": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "include-lower-limit": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "include-upper-limit": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "label-visible": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "object": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "rows": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object",
+      "description": "The settings of a function node, with its right-click options by their names."
+    },
+    "InPlaceBorderSide": {
+      "enum": [
+        "read",
+        "write"
+      ],
+      "type": "string",
+      "description": "The side of an In Place Element Structure a border node is on."
+    },
+    "Indicator": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/NodeTerminalSource"
+                },
+                {
+                  "$ref": "#/$defs/StructureTerminalSource"
+                },
+                {
+                  "$ref": "#/$defs/FeedbackSource"
+                },
+                {
+                  "$ref": "#/$defs/ControlSource"
+                },
+                {
+                  "$ref": "#/$defs/ConstantSource"
+                },
+                {
+                  "$ref": "#/$defs/UnresolvedSource"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Type"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "caption_visible": {
+          "default": false,
+          "type": "boolean"
+        },
+        "placed": {
+          "default": false,
+          "type": "boolean"
+        },
+        "terminal_uid": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "front_panel_uid": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "name",
+        "source",
+        "type",
+        "caption",
+        "caption_visible",
+        "placed",
+        "terminal_uid",
+        "front_panel_uid"
+      ],
+      "type": "object",
+      "description": "An indicator on the VI's front panel and the wire that drives it."
+    },
+    "IndicatorWrite": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "indicator-write"
+        },
+        "output": {
+          "$ref": "#/$defs/Indicator"
+        }
+      },
+      "required": [
+        "kind",
+        "output"
+      ],
+      "type": "object",
+      "description": "An indicator written inside a structure."
+    },
+    "InstanceProps": {
+      "properties": {
+        "is_system_vi": {
+          "default": false,
+          "type": "boolean"
+        },
+        "show_poly_selector": {
+          "default": false,
+          "type": "boolean"
+        },
+        "hide_instance_caption": {
+          "default": false,
+          "type": "boolean"
+        },
+        "draw_instance_icon": {
+          "default": false,
+          "type": "boolean"
+        },
+        "remote_panel": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "type": "object",
+      "description": "The Instance properties of a polymorphic VI's instance."
+    },
+    "KindProps": {
+      "properties": {
+        "typedef_status": {
+          "$ref": "#/$defs/TypedefStatus",
+          "default": "not_a_typedef"
+        },
+        "dynamic_dispatch": {
+          "default": false,
+          "type": "boolean"
+        },
+        "source_only": {
+          "default": false,
+          "type": "boolean"
+        },
+        "has_no_block_diagram": {
+          "default": false,
+          "type": "boolean"
+        },
+        "is_instance_vi": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "type": "object",
+      "description": "What kind of VI this is: a type definition, a dynamic dispatch method, source only."
+    },
+    "LockState": {
+      "enum": [
+        "unlocked",
+        "locked",
+        "password_protected"
+      ],
+      "type": "string",
+      "description": "Whether the VI is unlocked, locked or protected by a password."
+    },
+    "LoopCondition": {
+      "enum": [
+        "if-true",
+        "if-false"
+      ],
+      "type": "string",
+      "description": "The condition a loop stops on: if true or if false."
+    },
+    "LoopOutputTunnel": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "loop-output-tunnel"
+        },
+        "net": {
+          "$ref": "#/$defs/StructureTerminalSource"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/NodeTerminalSource"
+                },
+                {
+                  "$ref": "#/$defs/StructureTerminalSource"
+                },
+                {
+                  "$ref": "#/$defs/FeedbackSource"
+                },
+                {
+                  "$ref": "#/$defs/ControlSource"
+                },
+                {
+                  "$ref": "#/$defs/ConstantSource"
+                },
+                {
+                  "$ref": "#/$defs/UnresolvedSource"
+                }
+              ]
+            },
+            {
+              "$ref": "#/$defs/DefaultValue"
+            }
+          ]
+        },
+        "condition": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/NodeTerminalSource"
+                },
+                {
+                  "$ref": "#/$defs/StructureTerminalSource"
+                },
+                {
+                  "$ref": "#/$defs/FeedbackSource"
+                },
+                {
+                  "$ref": "#/$defs/ControlSource"
+                },
+                {
+                  "$ref": "#/$defs/ConstantSource"
+                },
+                {
+                  "$ref": "#/$defs/UnresolvedSource"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "kind",
+        "net",
+        "value",
+        "condition"
+      ],
+      "type": "object",
+      "description": "A loop output tunnel: the value leaving the loop, by the tunnel's mode."
+    },
+    "MechanicalAction": {
+      "enum": [
+        "switch-when-pressed",
+        "switch-when-released",
+        "switch-until-released",
+        "latch-when-pressed",
+        "latch-when-released",
+        "latch-until-released"
+      ],
+      "type": "string",
+      "description": "The mechanical action of a Boolean control."
+    },
+    "Node": {
+      "additionalProperties": false,
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "The node's unique id on the diagram."
+        },
+        "name": {
+          "type": "string"
+        },
+        "occurrence": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Which occurrence of the same function this is on the diagram, when the name repeats."
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/NodeInput"
+          },
+          "type": "array"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/NodeOutput"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "$ref": "#/$defs/NodeKind",
+          "default": "function"
+        },
+        "settings": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/FunctionSettings"
+                },
+                {
+                  "$ref": "#/$defs/SharedVariableSettings"
+                },
+                {
+                  "$ref": "#/$defs/BorderNodeSettings"
+                },
+                {
+                  "$ref": "#/$defs/CallLibrarySettings"
+                },
+                {
+                  "$ref": "#/$defs/ExpressViSettings"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The settings of the node's kind, by their names."
+        },
+        "object_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "object_method_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "method_code": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "method_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "qualified_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "properties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PropertyAccess"
+          }
+        },
+        "global_vi": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "access": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AccessMode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "library": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "library_unreadable": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reference": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReferenceTarget"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "script": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The text of a Formula Node or Expression Node."
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The node's label."
+        },
+        "label_visible": {
+          "default": false,
+          "type": "boolean"
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "primitive_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The function's primitive id (verbose)."
+        },
+        "options": {
+          "additionalProperties": {
+            "type": "boolean"
+          },
+          "type": "object",
+          "description": "The function's right-click options by their names, with their values."
+        },
+        "polymorphic": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The polymorphic VI instance selected."
+        },
+        "pattern": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The connector pane pattern id of a call."
+        },
+        "object_terminals": {
+          "default": [],
+          "items": {
+            "type": "integer"
+          },
+          "type": "array",
+          "description": "The reference terminals of a node that works on a control or reference."
+        },
+        "row_terminals": {
+          "default": [],
+          "items": {
+            "type": "integer"
+          },
+          "type": "array",
+          "description": "The terminals of the rows of a Property or Invoke Node."
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "occurrence",
+        "inputs",
+        "outputs",
+        "kind",
+        "settings",
+        "object_name",
+        "object_method_id",
+        "method_code",
+        "method_name",
+        "qualified_name",
+        "properties",
+        "global_vi",
+        "access",
+        "library",
+        "library_unreadable",
+        "reference",
+        "script",
+        "label",
+        "label_visible",
+        "caption",
+        "primitive_id",
+        "options",
+        "polymorphic",
+        "pattern",
+        "object_terminals",
+        "row_terminals"
+      ],
+      "type": "object",
+      "description": "A node on the block diagram: a subVI call, a function, a property or invoke node and so on, with its terminals."
+    },
+    "NodeInput": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "net": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/NodeTerminalSource"
+                },
+                {
+                  "$ref": "#/$defs/StructureTerminalSource"
+                },
+                {
+                  "$ref": "#/$defs/FeedbackSource"
+                },
+                {
+                  "$ref": "#/$defs/ControlSource"
+                },
+                {
+                  "$ref": "#/$defs/ConstantSource"
+                },
+                {
+                  "$ref": "#/$defs/UnresolvedSource"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The wire's source, or null when the input is unwired."
+        },
+        "type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Type"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "default": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DefaultValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What an unwired input holds."
+        },
+        "inverted": {
+          "default": false,
+          "type": "boolean",
+          "description": "Whether the terminal's wire is inverted."
+        },
+        "index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The terminal's number on the node."
+        },
+        "path": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "For a Bundle or Unbundle By Name element, the cluster path to the element."
+        },
+        "hidden": {
+          "default": false,
+          "type": "boolean",
+          "description": "Whether the terminal is hidden on the node."
+        }
+      },
+      "required": [
+        "name",
+        "net",
+        "type",
+        "default",
+        "inverted",
+        "index",
+        "path",
+        "hidden"
+      ],
+      "type": "object",
+      "description": "One input terminal of a node: its name and type, and the wire that feeds it or its default."
+    },
+    "NodeKind": {
+      "enum": [
+        "subvi",
+        "express-vi",
+        "function",
+        "property-node",
+        "invoke-node",
+        "local-variable",
+        "vi-server-reference",
+        "global-variable",
+        "shared-variable",
+        "in-place-element",
+        "border-node",
+        "call-library",
+        "event-data-node",
+        "event-filter-node",
+        "formula-node",
+        "expression-node",
+        "free-label"
+      ],
+      "type": "string",
+      "description": "The kind of a node: subVI, function, Property Node and so on."
+    },
+    "NodeOutput": {
+      "additionalProperties": false,
+      "properties": {
+        "net": {
+          "$ref": "#/$defs/NodeTerminalSource"
+        },
+        "type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Type"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "read": {
+          "default": false,
+          "type": "boolean",
+          "description": "Whether a consumer reads this output."
+        },
+        "hidden": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "net",
+        "type",
+        "read",
+        "hidden"
+      ],
+      "type": "object",
+      "description": "One output terminal of a node: the wire it drives and its type."
+    },
+    "NodeTerminalSource": {
+      "additionalProperties": false,
+      "properties": {
+        "node": {
+          "type": "string",
+          "description": "The producing node's uid."
+        },
+        "terminal": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The producing terminal's name."
+        },
+        "index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The producing terminal's number on its node."
+        },
+        "path": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "description": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node",
+        "terminal",
+        "index",
+        "path",
+        "description"
+      ],
+      "type": "object",
+      "description": "A wire driven by a terminal of a node."
+    },
+    "PaneEventSource": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "pane"
+        },
+        "uid": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "uid"
+      ],
+      "type": "object",
+      "description": "An event source that is a pane of the front panel."
+    },
+    "Priority": {
+      "enum": [
+        "background",
+        "normal",
+        "above_normal",
+        "high",
+        "time_critical",
+        "subroutine"
+      ],
+      "type": "string",
+      "description": "The priority a VI runs at."
+    },
+    "PropertyAccess": {
+      "additionalProperties": false,
+      "properties": {
+        "direction": {
+          "$ref": "#/$defs/AccessMode"
+        },
+        "net": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/NodeTerminalSource"
+                },
+                {
+                  "$ref": "#/$defs/StructureTerminalSource"
+                },
+                {
+                  "$ref": "#/$defs/FeedbackSource"
+                },
+                {
+                  "$ref": "#/$defs/ControlSource"
+                },
+                {
+                  "$ref": "#/$defs/ConstantSource"
+                },
+                {
+                  "$ref": "#/$defs/UnresolvedSource"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0
+        },
+        "segments": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "codes": {
+          "default": [],
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "class_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Type"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "direction",
+        "net",
+        "index",
+        "segments",
+        "codes",
+        "class_type"
+      ],
+      "type": "object",
+      "description": "One property or method a Property Node or Invoke Node reads or writes."
+    },
+    "Reentrancy": {
+      "enum": [
+        "non_reentrant",
+        "shared_clone",
+        "preallocated_clone"
+      ],
+      "type": "string",
+      "description": "Whether a VI is non reentrant, shares clones or preallocates clones."
+    },
+    "ReferenceTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ReferenceTargetKind"
+        },
+        "control": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ControlSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "vi": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "kind",
+        "control",
+        "vi"
+      ],
+      "type": "object",
+      "description": "What a reference node refers to: this VI, this application, a static VI or a control."
+    },
+    "ReferenceTargetKind": {
+      "enum": [
+        "This VI",
+        "This Application",
+        "static VI",
+        "control",
+        "?"
+      ],
+      "type": "string",
+      "description": "The kind of target a reference node refers to."
+    },
+    "RegisteredEventSource": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "registered"
+        },
+        "row": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dyn_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "row",
+        "dyn_index"
+      ],
+      "type": "object",
+      "description": "An event source that is a registered event."
+    },
+    "SavedTag": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Variant"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The tag's value, a Variant, or null when lvkit does not decode it."
+        },
+        "undecoded": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the tag's value is not decoded."
+        },
+        "undecoded_parts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "integer",
+                    "string"
+                  ]
+                }
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "name",
+        "value",
+        "undecoded"
+      ],
+      "additionalProperties": false,
+      "description": "A tag the VI saves with its file: its name and its value, a Variant."
+    },
+    "SequenceLocal": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "sequence-local"
+        },
+        "net": {
+          "$ref": "#/$defs/StructureTerminalSource"
+        },
+        "value": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/NodeTerminalSource"
+            },
+            {
+              "$ref": "#/$defs/StructureTerminalSource"
+            },
+            {
+              "$ref": "#/$defs/FeedbackSource"
+            },
+            {
+              "$ref": "#/$defs/ControlSource"
+            },
+            {
+              "$ref": "#/$defs/ConstantSource"
+            },
+            {
+              "$ref": "#/$defs/UnresolvedSource"
+            }
+          ]
+        },
+        "position": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "net",
+        "value",
+        "position"
+      ],
+      "type": "object",
+      "description": "What a Stacked Sequence frame writes to a sequence local."
+    },
+    "SequenceLocalUnreadable": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "sequence-local-unreadable"
+        },
+        "net": {
+          "$ref": "#/$defs/StructureTerminalSource"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "position": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "net",
+        "reason",
+        "position"
+      ],
+      "type": "object",
+      "description": "A sequence local whose source lvkit could not read, with the reason."
+    },
+    "SharedVariableSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "shared-variable"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "label-visible": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object",
+      "description": "The settings of a Shared Variable node: the variable's path."
+    },
+    "ShiftRegister": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "shift-register"
+        },
+        "net": {
+          "$ref": "#/$defs/StructureTerminalSource"
+        },
+        "recur": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/NodeTerminalSource"
+                },
+                {
+                  "$ref": "#/$defs/StructureTerminalSource"
+                },
+                {
+                  "$ref": "#/$defs/FeedbackSource"
+                },
+                {
+                  "$ref": "#/$defs/ControlSource"
+                },
+                {
+                  "$ref": "#/$defs/ConstantSource"
+                },
+                {
+                  "$ref": "#/$defs/UnresolvedSource"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "net",
+        "recur"
+      ],
+      "type": "object",
+      "description": "A shift register: the value fed back to the next iteration, and the wire into its right terminal."
+    },
+    "Structure": {
+      "additionalProperties": false,
+      "properties": {
+        "uid": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/StructureKind"
+        },
+        "frames": {
+          "items": {
+            "$ref": "#/$defs/Frame"
+          },
+          "type": "array"
+        },
+        "sequence_is_flat": {
+          "default": true,
+          "type": "boolean",
+          "description": "Whether a sequence is a Flat Sequence Structure."
+        },
+        "disable_kind": {
+          "$ref": "#/$defs/DisableStructureKind",
+          "default": "diagram"
+        },
+        "settings": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/CaseSettings"
+                },
+                {
+                  "$ref": "#/$defs/ForLoopSettings"
+                },
+                {
+                  "$ref": "#/$defs/WhileLoopSettings"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "terminals": {
+          "items": {
+            "$ref": "#/$defs/StructureBorder"
+          },
+          "type": "array",
+          "description": "The structure's border terminals."
+        },
+        "condition": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/NodeTerminalSource"
+                },
+                {
+                  "$ref": "#/$defs/StructureTerminalSource"
+                },
+                {
+                  "$ref": "#/$defs/FeedbackSource"
+                },
+                {
+                  "$ref": "#/$defs/ControlSource"
+                },
+                {
+                  "$ref": "#/$defs/ConstantSource"
+                },
+                {
+                  "$ref": "#/$defs/UnresolvedSource"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The wire driving a loop's condition terminal."
+        },
+        "outputs": {
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/CaseOutputTunnel"
+              },
+              {
+                "$ref": "#/$defs/ShiftRegister"
+              },
+              {
+                "$ref": "#/$defs/LoopOutputTunnel"
+              },
+              {
+                "$ref": "#/$defs/SequenceLocal"
+              },
+              {
+                "$ref": "#/$defs/SequenceLocalUnreadable"
+              },
+              {
+                "$ref": "#/$defs/FrameOutputTunnel"
+              }
+            ]
+          },
+          "type": "array",
+          "description": "The output tunnels, shift registers and sequence locals the frames drive."
+        }
+      },
+      "required": [
+        "uid",
+        "kind",
+        "frames",
+        "sequence_is_flat",
+        "disable_kind",
+        "settings",
+        "terminals",
+        "condition",
+        "outputs"
+      ],
+      "type": "object",
+      "description": "A structure on the block diagram: a case, loop, sequence, event, disable or In Place Element Structure, with its frames, terminals and output tunnels."
+    },
+    "StructureBorder": {
+      "additionalProperties": false,
+      "properties": {
+        "net": {
+          "$ref": "#/$defs/StructureTerminalSource"
+        },
+        "direction": {
+          "$ref": "#/$defs/StructureBorderSide"
+        },
+        "declared": {
+          "$ref": "#/$defs/TunnelType",
+          "default": {
+            "lv_type": null
+          }
+        },
+        "hidden": {
+          "default": false,
+          "type": "boolean"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/NodeTerminalSource"
+                },
+                {
+                  "$ref": "#/$defs/StructureTerminalSource"
+                },
+                {
+                  "$ref": "#/$defs/FeedbackSource"
+                },
+                {
+                  "$ref": "#/$defs/ControlSource"
+                },
+                {
+                  "$ref": "#/$defs/ConstantSource"
+                },
+                {
+                  "$ref": "#/$defs/UnresolvedSource"
+                }
+              ]
+            },
+            {
+              "$ref": "#/$defs/DefaultValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The wire that feeds the terminal from outside."
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TunnelMode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "conditional": {
+          "default": false,
+          "type": "boolean",
+          "description": "Whether a loop output tunnel is conditional."
+        },
+        "depth": {
+          "default": 1,
+          "type": "integer",
+          "description": "The depth of a shift register stack."
+        },
+        "back": {
+          "default": [],
+          "items": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/NodeTerminalSource"
+                  },
+                  {
+                    "$ref": "#/$defs/StructureTerminalSource"
+                  },
+                  {
+                    "$ref": "#/$defs/FeedbackSource"
+                  },
+                  {
+                    "$ref": "#/$defs/ControlSource"
+                  },
+                  {
+                    "$ref": "#/$defs/ConstantSource"
+                  },
+                  {
+                    "$ref": "#/$defs/UnresolvedSource"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/$defs/DefaultValue"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        "frame": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "net",
+        "direction",
+        "declared",
+        "hidden",
+        "source",
+        "mode",
+        "conditional",
+        "depth",
+        "back",
+        "frame"
+      ],
+      "type": "object",
+      "description": "One terminal on a structure's border: a tunnel, a shift register or a loop terminal, with its type and the wire feeding it."
+    },
+    "StructureBorderSide": {
+      "enum": [
+        "in",
+        "out"
+      ],
+      "type": "string",
+      "description": "Whether a structure border terminal is where a value enters or leaves."
+    },
+    "StructureKind": {
+      "enum": [
+        "case",
+        "for",
+        "while",
+        "sequence",
+        "disabled",
+        "event",
+        "inplace"
+      ],
+      "type": "string",
+      "description": "The kind of structure."
+    },
+    "StructureTerminalSource": {
+      "additionalProperties": false,
+      "properties": {
+        "structure": {
+          "type": "string",
+          "description": "The structure's uid."
+        },
+        "kind": {
+          "$ref": "#/$defs/BorderKind"
+        },
+        "ordinal": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Which terminal of that kind on the structure: 0 for the first."
+        },
+        "description": {
+          "default": "",
+          "type": "string"
+        },
+        "back": {
+          "default": 0,
+          "type": "integer",
+          "description": "How many structures out from the reader the terminal is."
+        }
+      },
+      "required": [
+        "structure",
+        "kind",
+        "ordinal",
+        "description",
+        "back"
+      ],
+      "type": "object",
+      "description": "A wire driven by a structure's border terminal, a tunnel or a shift register for example."
+    },
+    "TerminalDirection": {
+      "enum": [
+        "input",
+        "output"
+      ],
+      "type": "string",
+      "description": "Whether a terminal is an input or an output."
+    },
+    "ThisVIEventSource": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "this-vi"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object",
+      "description": "An event source that is this VI."
+    },
+    "ToolbarProps": {
+      "properties": {
+        "hide_run_button": {
+          "default": false,
+          "type": "boolean"
+        },
+        "hide_abort_button": {
+          "default": false,
+          "type": "boolean"
+        },
+        "hide_free_run_button": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "type": "object",
+      "description": "Which toolbar buttons the VI hides."
+    },
+    "TunnelMode": {
+      "enum": [
+        "INDEXING",
+        "LAST_VALUE",
+        "CONCATENATING",
+        "PASSTHROUGH"
+      ],
+      "type": "string",
+      "description": "How a loop output tunnel gathers its values: indexing, last value, concatenating or pass through."
+    },
+    "TunnelType": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Type"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object",
+      "description": "The type a structure's tunnel is declared with."
+    },
+    "Type": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "AlignedBlock",
+            "AlignmentMarker",
+            "Array",
+            "ArrayDataPointer",
+            "ArrayInterface",
+            "AutomationRefnum",
+            "Block",
+            "BluetoothNetworkConnectionRefnum",
+            "Boolean",
+            "ByteStreamFileRefnum",
+            "CDB",
+            "CSG",
+            "CXT",
+            "Class",
+            "Cluster",
+            "ConnectorPane",
+            "DBL",
+            "DataLogFileRefnum",
+            "DataSocketRefnum",
+            "DataValueRefnum",
+            "DigitalData",
+            "DigitalWaveform",
+            "DotNetRefnum",
+            "DynamicData",
+            "EXT",
+            "Enum",
+            "Error",
+            "EventCallbackRefnum",
+            "EventRegistrationRefnum",
+            "ExtData",
+            "FixedPoint",
+            "I16",
+            "I32",
+            "I64",
+            "I8",
+            "IMAQSessionRefnum",
+            "IOName",
+            "IVIRefnum",
+            "InterfaceToData",
+            "IrDANetworkConnectionRefnum",
+            "Map",
+            "MeasureData",
+            "MenuRefnum",
+            "NotifierRefnum",
+            "OccurrenceRefnum",
+            "Path",
+            "Picture",
+            "Pointer",
+            "PointerTo",
+            "QueueRefnum",
+            "Refnum",
+            "RepeatedBlock",
+            "Ring",
+            "SGL",
+            "Set",
+            "String",
+            "SubArray",
+            "SubString",
+            "TCPNetworkConnectionRefnum",
+            "TDMSFileRefnum",
+            "TimeStamp",
+            "TypeBlock",
+            "U16",
+            "U32",
+            "U64",
+            "U8",
+            "UDPNetworkConnectionRefnum",
+            "Unknown",
+            "UserDefinedRefnum",
+            "UserDefinedTagFltRefnum",
+            "UserDefinedTagRefnum",
+            "UserEventRefnum",
+            "VISAResourceNameRefnum",
+            "VIServerRefnum",
+            "Variant",
+            "Void",
+            "VoidBlock",
+            "Waveform"
+          ],
+          "description": "The type's word: a numeric type (I32, DBL), Boolean, String, Path, TimeStamp, Variant, Error, Array, Cluster, Enum, Ring, a refnum kind (QueueRefnum), Class, a waveform kind, or Unknown."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Why lvkit could not read the type."
+        },
+        "typedef": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false,
+          "description": "The type definition this type is a copy of: its name and the path the VI stores for its file."
+        },
+        "class": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false,
+          "description": "The LabVIEW class this type is: its name and the path the VI stores for its file."
+        },
+        "element": {
+          "$ref": "#/$defs/Type",
+          "description": "The element type of an array, a set or a reference."
+        },
+        "key": {
+          "$ref": "#/$defs/Type",
+          "description": "The key type of a map."
+        },
+        "value": {
+          "$ref": "#/$defs/Type",
+          "description": "The value type of a map."
+        },
+        "dimensions": {
+          "type": "integer",
+          "description": "The number of dimensions of an array."
+        },
+        "dimension_sizes": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": "The size of each dimension of an array constant, null where it is not stored."
+        },
+        "element_default": {
+          "$ref": "#/$defs/Value",
+          "description": "The array's saved element value."
+        },
+        "undecoded": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "integer",
+                    "string"
+                  ]
+                }
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The parts of a saved value lvkit does not decode: each is null in the value and listed here with its path and the reason."
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "$ref": "#/$defs/Type"
+              },
+              "labelled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "name",
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The fields of a cluster, in order."
+        },
+        "representation": {
+          "enum": [
+            "AlignedBlock",
+            "AlignmentMarker",
+            "ArrayDataPointer",
+            "ArrayInterface",
+            "Block",
+            "Boolean",
+            "CDB",
+            "CSG",
+            "CXT",
+            "DBL",
+            "EXT",
+            "ExtData",
+            "I16",
+            "I32",
+            "I64",
+            "I8",
+            "InterfaceToData",
+            "Path",
+            "Picture",
+            "Pointer",
+            "PointerTo",
+            "RepeatedBlock",
+            "SGL",
+            "String",
+            "SubString",
+            "TypeBlock",
+            "U16",
+            "U32",
+            "U64",
+            "U8",
+            "Variant",
+            "Void",
+            "VoidBlock"
+          ],
+          "description": "The integer representation of an enum."
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "value": {
+                "type": "integer"
+              },
+              "description": {
+                "type": "string"
+              },
+              "disabled": {
+                "const": true
+              }
+            },
+            "required": [
+              "name",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The items of an enum or ring: each name with its number."
+        },
+        "tag_code": {
+          "type": "integer",
+          "description": "The kind of a tagged reference."
+        },
+        "ident": {
+          "type": "string"
+        },
+        "stored_kind": {
+          "type": "string",
+          "description": "The reference kind as the file stores it, when it has no LabVIEW name."
+        },
+        "server_class": {
+          "type": "string",
+          "description": "The VI Server class of a reference."
+        },
+        "class_id": {
+          "type": "integer"
+        },
+        "event_name": {
+          "type": "string"
+        },
+        "ref_ident": {
+          "type": "string"
+        },
+        "ref_type_name": {
+          "type": "string"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "event": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Type"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "event",
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The events of an Event Registration refnum, one row each."
+        },
+        "dotnet_type": {
+          "type": "string"
+        },
+        "tag": {
+          "type": "object",
+          "properties": {
+            "tag_code": {
+              "type": "integer"
+            },
+            "dll_name": {
+              "type": "string"
+            },
+            "dll_path": {
+              "type": "string"
+            },
+            "session": {
+              "type": "object",
+              "properties": {
+                "type_class": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "display_filter": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "class_string": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "sub_type_class": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "is_rt_context": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "project_filter": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "device": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "other": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "required": [
+                "type_class",
+                "display_filter",
+                "class_string",
+                "sub_type_class",
+                "is_rt_context",
+                "project_filter",
+                "device",
+                "other"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "pattern": {
+          "type": "integer",
+          "description": "The connector pane pattern number."
+        },
+        "slots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "index": {
+                "type": "integer"
+              },
+              "direction": {
+                "enum": [
+                  "input",
+                  "output"
+                ]
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": {
+                "$ref": "#/$defs/Type"
+              },
+              "dynamic_dispatch": {
+                "type": "boolean"
+              },
+              "follows": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "wiring_rule": {
+                "enum": [
+                  "invalid",
+                  "required",
+                  "recommended",
+                  "optional",
+                  "dynamic-dispatch"
+                ]
+              }
+            },
+            "required": [
+              "index",
+              "direction",
+              "name",
+              "type",
+              "dynamic_dispatch",
+              "follows",
+              "wiring_rule"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The used terminals of a connector pane."
+        },
+        "flavor": {
+          "type": "string",
+          "description": "The kind of measurement data, as the file stores it."
+        },
+        "signed": {
+          "type": "boolean",
+          "description": "Whether a fixed-point number is signed."
+        },
+        "word_length": {
+          "type": "integer",
+          "description": "The word length in bits of a fixed-point number."
+        },
+        "integer_word_length": {
+          "type": "integer",
+          "description": "The integer word length in bits of a fixed-point number."
+        },
+        "unit": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "base_unit": {
+                "type": "string"
+              },
+              "power": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "base_unit",
+              "power"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The physical unit of a number: each base unit with its power."
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "Array",
+                  "SubArray"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "element",
+              "dimensions"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "Set"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "element"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "Map"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "key",
+              "value"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "Unknown"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "reason"
+            ]
+          }
+        }
+      ],
+      "description": "A LabVIEW data type. kind is the type's word (Boolean, I32, DBL, String, Array, Cluster, Enum, a refnum kind and so on) and the other keys are the ones that kind uses."
+    },
+    "TypeSpecialization": {
+      "additionalProperties": false,
+      "properties": {
+        "frame": {
+          "type": "integer"
+        },
+        "uid": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "frame",
+        "uid"
+      ],
+      "type": "object",
+      "description": "One accepted subdiagram of a Type Specialization Structure in a malleable VI."
+    },
+    "TypedefStatus": {
+      "enum": [
+        "not_a_typedef",
+        "typedef",
+        "strict_typedef"
+      ],
+      "type": "string",
+      "description": "Whether a control is not a type definition, a type definition or a strict type definition."
+    },
+    "UnresolvedSource": {
+      "additionalProperties": false,
+      "properties": {
+        "unresolved": {
+          "type": "string",
+          "description": "The name of the source node, which is not in this description."
+        },
+        "terminal": {
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "required": [
+        "unresolved",
+        "terminal",
+        "description"
+      ],
+      "type": "object",
+      "description": "A wire whose source node is not in this VI's description."
+    },
+    "UnstoredEventSource": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "unstored"
+        },
+        "code": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "code"
+      ],
+      "type": "object",
+      "description": "An event source the file does not store, given by its event code."
+    },
+    "VIHealth": {
+      "properties": {
+        "bad_node": {
+          "default": false,
+          "type": "boolean"
+        },
+        "bad_subvi": {
+          "default": false,
+          "type": "boolean"
+        },
+        "bad_subvi_link": {
+          "default": false,
+          "type": "boolean"
+        },
+        "bad_compile": {
+          "default": false,
+          "type": "boolean"
+        },
+        "broken_poly": {
+          "default": false,
+          "type": "boolean"
+        },
+        "is_broken": {
+          "readOnly": true,
+          "type": "boolean",
+          "description": "True when the VI cannot run."
+        }
+      },
+      "required": [
+        "is_broken"
+      ],
+      "type": "object",
+      "description": "Whether the VI is broken and the nodes and links that break it."
+    },
+    "VIProperties": {
+      "properties": {
+        "lv_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The LabVIEW version that saved the VI."
+        },
+        "vi_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "help_url": {
+          "default": "",
+          "type": "string"
+        },
+        "lock_state": {
+          "$ref": "#/$defs/LockState",
+          "default": "unlocked"
+        },
+        "execution": {
+          "$ref": "#/$defs/ExecutionProps"
+        },
+        "window": {
+          "$ref": "#/$defs/WindowProps"
+        },
+        "toolbar": {
+          "$ref": "#/$defs/ToolbarProps"
+        },
+        "instance": {
+          "$ref": "#/$defs/InstanceProps"
+        },
+        "kind": {
+          "$ref": "#/$defs/KindProps"
+        }
+      },
+      "type": "object",
+      "description": "The VI's properties: its version and type, locking, and its Execution, Window, Toolbar and Instance properties."
+    },
+    "Value": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Value"
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Value"
+          }
+        }
+      ],
+      "description": "A value as JSON holds it: true or false, a number, a string, a list or an object. The type beside it says which."
+    },
+    "Variant": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Type"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "value": {
+          "$ref": "#/$defs/Value"
+        },
+        "attributes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "value": {
+                "$ref": "#/$defs/Variant"
+              }
+            },
+            "required": [
+              "name",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The Variant's attributes, each a name and another Variant."
+        }
+      },
+      "required": [
+        "type",
+        "value",
+        "attributes"
+      ],
+      "additionalProperties": false,
+      "description": "A LabVIEW Variant: the type and value it holds, and its attributes (each a name and another Variant)."
+    },
+    "WhileLoopSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "while"
+        },
+        "stop": {
+          "$ref": "#/$defs/LoopCondition"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object",
+      "description": "The settings of a While Loop: its stop condition."
+    },
+    "WindowBehavior": {
+      "enum": [
+        "default",
+        "floating",
+        "floating_auto_hide",
+        "modal"
+      ],
+      "type": "string",
+      "description": "The window behavior of the front panel: default, floating, floating auto hide or modal."
+    },
+    "WindowProps": {
+      "properties": {
+        "window_title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "window_bounds": {
+          "anyOf": [
+            {
+              "maxItems": 4,
+              "minItems": 4,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "show_title_bar": {
+          "default": false,
+          "type": "boolean"
+        },
+        "show_menu_bar": {
+          "default": false,
+          "type": "boolean"
+        },
+        "show_toolbar": {
+          "default": false,
+          "type": "boolean"
+        },
+        "show_scrollbar": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "auto_center": {
+          "default": false,
+          "type": "boolean"
+        },
+        "size_to_screen": {
+          "default": false,
+          "type": "boolean"
+        },
+        "no_runtime_popup_menu": {
+          "default": false,
+          "type": "boolean"
+        },
+        "scale_with_window": {
+          "default": false,
+          "type": "boolean"
+        },
+        "mark_return_button": {
+          "default": false,
+          "type": "boolean"
+        },
+        "auto_handle_menus": {
+          "default": false,
+          "type": "boolean"
+        },
+        "can_close": {
+          "default": false,
+          "type": "boolean"
+        },
+        "can_resize": {
+          "default": false,
+          "type": "boolean"
+        },
+        "can_minimize": {
+          "default": false,
+          "type": "boolean"
+        },
+        "transparent": {
+          "default": false,
+          "type": "boolean"
+        },
+        "behavior": {
+          "$ref": "#/$defs/WindowBehavior",
+          "default": "default"
+        }
+      },
+      "type": "object",
+      "description": "The VI's Window Appearance and Window Size properties."
+    },
+    "WiringRequirement": {
+      "enum": [
+        "required",
+        "recommended",
+        "optional",
+        "dynamic-dispatch",
+        "unknown"
+      ],
+      "type": "string",
+      "description": "Whether a terminal is required, recommended or optional, as the connector pane records it."
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "vi": {
+      "type": "string",
+      "description": "The VI's path from its project's folder."
+    },
+    "inputs": {
+      "items": {
+        "$ref": "#/$defs/Control"
+      },
+      "type": "array",
+      "description": "The VI's front-panel controls that feed the block diagram."
+    },
+    "outputs": {
+      "items": {
+        "$ref": "#/$defs/Indicator"
+      },
+      "type": "array",
+      "description": "The VI's front-panel indicators and the wire that drives each one."
+    },
+    "off_pane_outputs": {
+      "items": {
+        "$ref": "#/$defs/Indicator"
+      },
+      "type": "array",
+      "description": "Wired indicators that are not on the connector pane."
+    },
+    "body": {
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/Node"
+          },
+          {
+            "$ref": "#/$defs/Structure"
+          },
+          {
+            "$ref": "#/$defs/FeedbackNode"
+          },
+          {
+            "$ref": "#/$defs/Constant"
+          },
+          {
+            "$ref": "#/$defs/IndicatorWrite"
+          },
+          {
+            "$ref": "#/$defs/ControlRead"
+          }
+        ]
+      },
+      "type": "array",
+      "description": "The block diagram: its nodes, structures, Feedback Nodes and constants."
+    },
+    "components": {
+      "items": {
+        "$ref": "#/$defs/Component"
+      },
+      "type": "array",
+      "description": "Every subVI and function the VI uses, declared once with its terminals."
+    },
+    "properties": {
+      "$ref": "#/$defs/VIProperties",
+      "description": "The VI's properties: version, type, locking, Execution, Window and Toolbar."
+    },
+    "health": {
+      "$ref": "#/$defs/VIHealth",
+      "description": "Whether the VI is broken and what breaks it."
+    },
+    "tags": {
+      "items": {
+        "$ref": "#/$defs/SavedTag"
+      },
+      "type": "array",
+      "description": "The tags the VI saves with its file."
+    },
+    "class_context": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ClassContext"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The LabVIEW class the VI is a method of, or null."
+    },
+    "connector_pane": {
+      "$ref": "#/$defs/ConnectorPane",
+      "description": "The VI's connector pane: its pattern and each terminal."
+    },
+    "dependencies": {
+      "items": {
+        "$ref": "#/$defs/Dependency"
+      },
+      "type": "array",
+      "description": "Verbose only: every file the VI uses, by the path the VI stores."
+    },
+    "language": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Verbose only: the VI's language code."
+    },
+    "description": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The VI's description text."
+    },
+    "text_encoding": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The text encoding the VI's strings were read with."
+    },
+    "panes": {
+      "items": {
+        "$ref": "#/$defs/FrontPanelPane"
+      },
+      "type": "array",
+      "description": "The panes of the front panel that events name."
+    },
+    "front_panel_labels": {
+      "items": {
+        "$ref": "#/$defs/FrontPanelFreeLabel"
+      },
+      "type": "array",
+      "description": "The free labels on the front panel."
+    },
+    "format": {
+      "const": 2,
+      "description": "The version of this JSON form."
+    }
+  },
+  "required": [
+    "vi",
+    "inputs",
+    "outputs",
+    "off_pane_outputs",
+    "body",
+    "components",
+    "properties",
+    "health",
+    "tags",
+    "class_context",
+    "connector_pane",
+    "description",
+    "text_encoding",
+    "panes",
+    "front_panel_labels",
+    "format"
+  ],
+  "type": "object"
+}

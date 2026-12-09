@@ -107,11 +107,11 @@ def test_json_and_lvnet_carry_the_action_and_the_round_trip_keeps_it(
     views = xml_project.views(NAME)
     terminals = views.json["connector_pane"]["terminals"]
     assert [(t["name"], t["mechanical_action"]) for t in terminals] == [
-        ("plain", 0),
-        ("stop", 4),
-        ("go", 1),
-        ("n", 0),
-        ("out", 0),
+        ("plain", "switch-when-pressed"),
+        ("stop", "latch-when-released"),
+        ("go", "switch-when-released"),
+        ("n", "switch-when-pressed"),
+        ("out", "switch-when-pressed"),
     ]
     rows = [
         line.strip()

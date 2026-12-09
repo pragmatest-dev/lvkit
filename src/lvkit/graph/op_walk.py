@@ -32,6 +32,8 @@ from ..models import (
 from ..num_format import format_numeric_const
 from ..parser.constants import NMUX_BY_NAME_NODE_CLASSES, NMUX_NAMED_LANE_NODE_CLASSES
 from ..structure import _fields_from_xml, private_data_field_to_cluster_field
+from .json_record import JsonRecord
+from .json_types import TypeField
 from .lvnet_object_values import (
     class_object_text,
     error_cluster_text,
@@ -566,11 +568,11 @@ def _selector_label(
 
 
 @dataclass(frozen=True)
-class ComponentPort:
+class ComponentPort(JsonRecord):
     """One named, typed port on a component's declared interface."""
 
     name: str
-    lv_type: LVType | None
+    lv_type: TypeField
     # False when neither the callee nor the call records the port's type: the
     # signature then names the port alone. A recorded port whose ``lv_type`` is
     # ``None`` has a type that did not resolve (``Any``).

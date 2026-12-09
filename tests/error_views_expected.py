@@ -58,7 +58,7 @@ EXPECTED: dict[str, dict[str, str]] = {
 
 ## Operations
 Bundle By Name""",
-        "json": '[{"inputs":[{"net":{"bare":"Error()","terminal":"Error()"},"terminal":"input cluster"},{"net":{"bare":"status","terminal":"status"},"terminal":"status"},{"net":{"bare":"code","terminal":"code"},"terminal":"code"},{"net":{"bare":"source","terminal":"source"},"terminal":"source"}],"kind":"instance","name":"Bundle By Name","outputs":[{"bare":"output cluster","node":"Bundle By Name","terminal":"output cluster"}],"qualified_name":"Bundle By Name","settings":{"object":[0,1],"rows":[2,3,4]},"uid":"112"}]',
+        "json": '[{"inputs":[{"index":1,"name":"input cluster","net":{"constant":"122","description":"","type":"Error","value":{"source":""}},"type":"Error"},{"index":2,"name":"status","net":{"control":"status","description":"","terminal_uid":"101"},"type":"Boolean"},{"index":3,"name":"code","net":{"control":"code","description":"","terminal_uid":"104"},"type":"I32"},{"index":4,"name":"source","net":{"control":"source","description":"","terminal_uid":"107"},"type":"String"}],"kind":"function","name":"Bundle By Name","object_terminals":[0,1],"outputs":[{"net":{"description":"","node":"112","terminal":"output cluster"},"read":true,"type":"Error"}],"qualified_name":"Bundle By Name","row_terminals":[2,3,4],"uid":"112"}]',
     },
     "catalog_node_runs_despite_error": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -107,7 +107,7 @@ Bundle By Name""",
 
 ## Operations
 Close File [prim 8052]""",
-        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"},{"net":{"bare":"file","terminal":"file"},"terminal":"refnum"}],"kind":"instance","name":"Close File","outputs":[{"bare":"error out","node":"Close File","terminal":"error out"},{"bare":"path","node":"Close File","terminal":"path"}],"qualified_name":"Close File","settings":{"primitive-id":8052},"uid":"120"}]',
+        "json": '[{"inputs":[{"index":4,"name":"error in","net":{"control":"error in","description":"","terminal_uid":"104"},"type":"Error"},{"index":7,"name":"refnum","net":{"control":"file","description":"","terminal_uid":"101"},"type":"ByteStreamFileRefnum"}],"kind":"function","name":"Close File","outputs":[{"net":{"description":"","node":"120","terminal":"error out"},"read":true,"type":"Error"},{"net":{"description":"","index":3,"node":"120","terminal":"path"},"read":true,"type":"Path"}],"primitive_id":8052,"qualified_name":"Close File","uid":"120"}]',
     },
     "catalog_node_skips": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -158,7 +158,7 @@ Close File [prim 8052]""",
 
 ## Operations
 Get File Size [prim 8063]""",
-        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"},{"net":{"bare":"file","terminal":"file"},"terminal":"file"}],"kind":"instance","name":"Get File Size","outputs":[{"bare":"error out","node":"Get File Size","terminal":"error out"},{"bare":"size (in bytes)","node":"Get File Size","terminal":"size (in bytes)"},{"bare":"refnum out","node":"Get File Size","terminal":"refnum out"}],"qualified_name":"Get File Size","settings":{"primitive-id":8063},"uid":"122"}]',
+        "json": '[{"inputs":[{"index":4,"name":"error in","net":{"control":"error in","description":"","terminal_uid":"104"},"type":"Error"},{"index":7,"name":"file","net":{"control":"file","description":"","terminal_uid":"101"},"type":"ByteStreamFileRefnum"}],"kind":"function","name":"Get File Size","outputs":[{"net":{"description":"","node":"122","terminal":"error out"},"read":true,"type":"Error"},{"net":{"description":"","index":2,"node":"122","terminal":"size (in bytes)"},"read":true,"type":"I64"},{"net":{"description":"","index":3,"node":"122","terminal":"refnum out"},"type":"ByteStreamFileRefnum"}],"primitive_id":8063,"qualified_name":"Get File Size","uid":"122"}]',
     },
     "clear_errors": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -250,7 +250,7 @@ Get File Size [prim 8063]""",
 Step A.vi(x, error in) -> r, error out
 Clear Errors.vi
 Step B.vi(x, error in) -> r, error out""",
-        "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"},{"inputs":[{"net":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"terminal":"error in (no error)"}],"kind":"instance","name":"Clear Errors.vi","outputs":[{"bare":"error out","node":"Clear Errors.vi","terminal":"error out"},{"bare":"specific error cleared?","node":"Clear Errors.vi","terminal":"specific error cleared?"}],"qualified_name":"Clear Errors.vi","uid":"138"},{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error out","node":"Clear Errors.vi","terminal":"error out"},"terminal":"error in"}],"kind":"instance","name":"Step B.vi","outputs":[{"bare":"r","node":"Step B.vi","terminal":"r"},{"bare":"error out","node":"Step B.vi","terminal":"error out"}],"qualified_name":"Step B.vi","uid":"129"}]',
+        "json": '[{"inputs":[{"name":"x","net":{"control":"x","description":"","terminal_uid":"101"},"type":"I32"},{"index":1,"name":"error in","net":{"control":"error in","description":"","terminal_uid":"104"},"type":"Error"}],"kind":"subvi","name":"Step A.vi","outputs":[{"net":{"description":"","index":2,"node":"120","terminal":"r"},"type":"I32"},{"net":{"description":"","index":3,"node":"120","terminal":"error out"},"read":true,"type":"Error"}],"qualified_name":"Step A.vi","uid":"120"},{"inputs":[{"index":4,"name":"error in (no error)","net":{"description":"","index":3,"node":"120","terminal":"error out"},"type":"Error"},{"default":{"kind":"value","type":"I32"},"index":7,"name":"specific error code to clear (0: all)","type":"I32"}],"kind":"subvi","name":"Clear Errors.vi","outputs":[{"net":{"description":"","node":"138","terminal":"error out"},"read":true,"type":"Error"},{"net":{"description":"","index":3,"node":"138","terminal":"specific error cleared?"},"type":"Boolean"}],"qualified_name":"Clear Errors.vi","uid":"138"},{"inputs":[{"name":"x","net":{"control":"x","description":"","terminal_uid":"101"},"type":"I32"},{"index":1,"name":"error in","net":{"description":"","node":"138","terminal":"error out"},"type":"Error"}],"kind":"subvi","name":"Step B.vi","outputs":[{"net":{"description":"","index":2,"node":"129","terminal":"r"},"read":true,"type":"I32"},{"net":{"description":"","index":3,"node":"129","terminal":"error out"},"read":true,"type":"Error"}],"qualified_name":"Step B.vi","uid":"129"}]',
     },
     "clear_errors_code": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -345,7 +345,7 @@ Step B.vi(x, error in) -> r, error out""",
 Step A.vi(x, error in) -> r, error out
 Clear Errors.vi
 Step B.vi(x, error in) -> r, error out""",
-        "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"},{"inputs":[{"net":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"terminal":"error in (no error)"},{"net":{"bare":"7","terminal":"7"},"terminal":"specific error code to clear (0: all)"}],"kind":"instance","name":"Clear Errors.vi","outputs":[{"bare":"error out","node":"Clear Errors.vi","terminal":"error out"},{"bare":"specific error cleared?","node":"Clear Errors.vi","terminal":"specific error cleared?"}],"qualified_name":"Clear Errors.vi","uid":"138"},{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error out","node":"Clear Errors.vi","terminal":"error out"},"terminal":"error in"}],"kind":"instance","name":"Step B.vi","outputs":[{"bare":"r","node":"Step B.vi","terminal":"r"},{"bare":"error out","node":"Step B.vi","terminal":"error out"}],"qualified_name":"Step B.vi","uid":"129"}]',
+        "json": '[{"inputs":[{"name":"x","net":{"control":"x","description":"","terminal_uid":"101"},"type":"I32"},{"index":1,"name":"error in","net":{"control":"error in","description":"","terminal_uid":"104"},"type":"Error"}],"kind":"subvi","name":"Step A.vi","outputs":[{"net":{"description":"","index":2,"node":"120","terminal":"r"},"type":"I32"},{"net":{"description":"","index":3,"node":"120","terminal":"error out"},"read":true,"type":"Error"}],"qualified_name":"Step A.vi","uid":"120"},{"inputs":[{"index":4,"name":"error in (no error)","net":{"description":"","index":3,"node":"120","terminal":"error out"},"type":"Error"},{"index":7,"name":"specific error code to clear (0: all)","net":{"constant":"143","description":"","type":"I32","value":7},"type":"I32"}],"kind":"subvi","name":"Clear Errors.vi","outputs":[{"net":{"description":"","node":"138","terminal":"error out"},"read":true,"type":"Error"},{"net":{"description":"","index":3,"node":"138","terminal":"specific error cleared?"},"type":"Boolean"}],"qualified_name":"Clear Errors.vi","uid":"138"},{"inputs":[{"name":"x","net":{"control":"x","description":"","terminal_uid":"101"},"type":"I32"},{"index":1,"name":"error in","net":{"description":"","node":"138","terminal":"error out"},"type":"Error"}],"kind":"subvi","name":"Step B.vi","outputs":[{"net":{"description":"","index":2,"node":"129","terminal":"r"},"read":true,"type":"I32"},{"net":{"description":"","index":3,"node":"129","terminal":"error out"},"read":true,"type":"Error"}],"qualified_name":"Step B.vi","uid":"129"}]',
     },
     "error_case_codes": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -433,7 +433,7 @@ Case Structure (3 frames)
     (unnamed): I32 = 100
   Frame "Default":
     (unnamed): I32 = 200""",
-        "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"},{"frames":[{"label":"No Error","passthrough":true,"value":"no-error"},{"label":"Error 7","passthrough":true,"value":"7"},{"is_default":true,"label":"Default","passthrough":true,"value":""}],"kind":"scope","outputs":[{"cases":[{"frame":"no-error","source":{"bare":"1","terminal":"1"}},{"frame":"7","source":{"bare":"100","terminal":"100"}},{"frame":"default","source":{"bare":"200","terminal":"200"}}],"kind":"tunnel","net":"case-structure#121.out0","selector":{"bare":"error out","node":"Step A.vi","terminal":"error out"}}],"scope_kind":"case","terminals":[{"depth":1,"direction":"in","net":"case-structure#121.selector","source":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"type":"Error"},{"depth":1,"direction":"out","net":"case-structure#121.out0","type":"I32"}],"uid":"121"}]',
+        "json": '[{"inputs":[{"name":"x","net":{"control":"x","description":"","terminal_uid":"101"},"type":"I32"},{"index":1,"name":"error in","net":{"control":"error in","description":"","terminal_uid":"104"},"type":"Error"}],"kind":"subvi","name":"Step A.vi","outputs":[{"net":{"description":"","index":2,"node":"120","terminal":"r"},"type":"I32"},{"net":{"description":"","index":3,"node":"120","terminal":"error out"},"read":true,"type":"Error"}],"qualified_name":"Step A.vi","uid":"120"},{"disable_kind":"diagram","frames":[{"error_case":"no_error","passthrough":true},{"matches":[7],"passthrough":true},{"is_default":true,"passthrough":true}],"kind":"case","outputs":[{"cases":[{"source":{"constant":"138","description":"","type":"I32","value":1}},{"position":1,"source":{"constant":"140","description":"","type":"I32","value":100}},{"position":2,"source":{"constant":"142","description":"","type":"I32","value":200}}],"kind":"case-output-tunnel","net":{"description":"","kind":"case output tunnel","structure":"121"},"selector":{"description":"","index":3,"node":"120","terminal":"error out"}}],"sequence_is_flat":true,"settings":{"kind":"case"},"terminals":[{"declared":{"type":"Error"},"depth":1,"direction":"in","net":{"description":"","kind":"case selector terminal","structure":"121"},"source":{"description":"","index":3,"node":"120","terminal":"error out"}},{"declared":{"type":"I32"},"depth":1,"direction":"out","net":{"description":"","kind":"case output tunnel","structure":"121"}}],"uid":"121"}]',
     },
     "error_case_panel_fed": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -501,7 +501,7 @@ Case Structure (2 frames)
     Increment [prim 1057]
   Frame "Default":
     (unnamed): I32 = 100""",
-        "json": '[{"frames":[{"body":[{"inputs":[{"net":{"bare":"case-structure#112.in0","terminal":"case-structure#112.in0"},"terminal":"x"}],"kind":"instance","name":"Increment","outputs":[{"bare":"x+1","node":"Increment","terminal":"x+1"}],"qualified_name":"Increment","settings":{"primitive-id":1057},"uid":"133"}],"label":"No Error","passthrough":true,"value":"no-error"},{"is_default":true,"label":"Default","passthrough":true,"value":""}],"kind":"scope","outputs":[{"cases":[{"frame":"no-error","source":{"bare":"x+1","node":"Increment","terminal":"x+1"}},{"frame":"default","source":{"bare":"100","terminal":"100"}}],"kind":"tunnel","net":"case-structure#112.out0","selector":{"bare":"error in","terminal":"error in"}}],"scope_kind":"case","terminals":[{"depth":1,"direction":"in","net":"case-structure#112.selector","source":{"bare":"error in","terminal":"error in"},"type":"Error"},{"depth":1,"direction":"in","net":"case-structure#112.in0","source":{"bare":"x","terminal":"x"},"type":"I32"},{"depth":1,"direction":"out","net":"case-structure#112.out0","type":"I32"}],"uid":"112"}]',
+        "json": '[{"disable_kind":"diagram","frames":[{"body":[{"inputs":[{"index":1,"name":"x","net":{"description":"","kind":"structure input tunnel","structure":"112"},"type":"I32"}],"kind":"function","name":"Increment","outputs":[{"net":{"description":"","node":"133","terminal":"x+1"},"read":true,"type":"I32"}],"primitive_id":1057,"qualified_name":"Increment","uid":"133"}],"error_case":"no_error","passthrough":true},{"is_default":true,"passthrough":true}],"kind":"case","outputs":[{"cases":[{"source":{"description":"","node":"133","terminal":"x+1"}},{"position":1,"source":{"constant":"139","description":"","type":"I32","value":100}}],"kind":"case-output-tunnel","net":{"description":"","kind":"case output tunnel","structure":"112"},"selector":{"control":"error in","description":"","terminal_uid":"104"}}],"sequence_is_flat":true,"settings":{"kind":"case"},"terminals":[{"declared":{"type":"Error"},"depth":1,"direction":"in","net":{"description":"","kind":"case selector terminal","structure":"112"},"source":{"control":"error in","description":"","terminal_uid":"104"}},{"declared":{"type":"I32"},"depth":1,"direction":"in","net":{"description":"","kind":"structure input tunnel","structure":"112"},"source":{"control":"x","description":"","terminal_uid":"101"}},{"declared":{"type":"I32"},"depth":1,"direction":"out","net":{"description":"","kind":"case output tunnel","structure":"112"}}],"uid":"112"}]',
     },
     "error_cluster_from_error_code": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -553,7 +553,7 @@ Case Structure (2 frames)
 
 ## Operations
 Error Cluster From Error Code.vi""",
-        "json": '[{"inputs":[{"net":{"bare":"code","terminal":"code"},"terminal":"error code (0)"}],"kind":"instance","name":"Error Cluster From Error Code.vi","outputs":[{"bare":"error out","node":"Error Cluster From Error Code.vi","terminal":"error out"}],"qualified_name":"Error Cluster From Error Code.vi","uid":"118"}]',
+        "json": '[{"inputs":[{"default":{"kind":"value","type":"Boolean"},"index":4,"name":"is warning? (False)","type":"Boolean"},{"default":{"kind":"value","type":"Boolean"},"index":5,"name":"show call chain? (False)","type":"Boolean"},{"default":{"kind":"value","type":"Error","value":{"source":""}},"index":6,"name":"error in (no error)","type":"Error"},{"default":{"kind":"value","type":"String","value":""},"index":8,"name":"error message (\\"\\")","type":"String"},{"index":9,"name":"error code (0)","net":{"control":"code","description":"","terminal_uid":"101"},"type":"I32"}],"kind":"subvi","name":"Error Cluster From Error Code.vi","outputs":[{"net":{"description":"","node":"118","terminal":"error out"},"read":true,"type":"Error"}],"qualified_name":"Error Cluster From Error Code.vi","uid":"118"}]',
     },
     "error_cluster_from_warning_code": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -608,7 +608,7 @@ Error Cluster From Error Code.vi""",
 
 ## Operations
 Error Cluster From Error Code.vi""",
-        "json": '[{"inputs":[{"net":{"bare":"True","terminal":"True"},"terminal":"is warning? (False)"},{"net":{"bare":"code","terminal":"code"},"terminal":"error code (0)"}],"kind":"instance","name":"Error Cluster From Error Code.vi","outputs":[{"bare":"error out","node":"Error Cluster From Error Code.vi","terminal":"error out"}],"qualified_name":"Error Cluster From Error Code.vi","uid":"118"}]',
+        "json": '[{"inputs":[{"index":4,"name":"is warning? (False)","net":{"constant":"120","description":"","type":"Boolean","value":true},"type":"Boolean"},{"default":{"kind":"value","type":"Boolean"},"index":5,"name":"show call chain? (False)","type":"Boolean"},{"default":{"kind":"value","type":"Error","value":{"source":""}},"index":6,"name":"error in (no error)","type":"Error"},{"default":{"kind":"value","type":"String","value":""},"index":8,"name":"error message (\\"\\")","type":"String"},{"index":9,"name":"error code (0)","net":{"control":"code","description":"","terminal_uid":"101"},"type":"I32"}],"kind":"subvi","name":"Error Cluster From Error Code.vi","outputs":[{"net":{"description":"","node":"118","terminal":"error out"},"read":true,"type":"Error"}],"qualified_name":"Error Cluster From Error Code.vi","uid":"118"}]',
     },
     "error_constant_error": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -639,7 +639,7 @@ Error Cluster From Error Code.vi""",
   (unnamed): Error = {'status': True, 'code': 5, 'source': ''}
 
 ## Operations""",
-        "json": "[]",
+        "json": '[]',
     },
     "error_constant_none": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -670,7 +670,7 @@ Error Cluster From Error Code.vi""",
   (unnamed): Error = {'status': False, 'code': 0, 'source': ''}
 
 ## Operations""",
-        "json": "[]",
+        "json": '[]',
     },
     "error_constant_warning": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -701,7 +701,7 @@ Error Cluster From Error Code.vi""",
   (unnamed): Error = {'status': False, 'code': 5, 'source': ''}
 
 ## Operations""",
-        "json": "[]",
+        "json": '[]',
     },
     "error_local_variable": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -775,7 +775,7 @@ Error Cluster From Error Code.vi""",
 
 ## Operations
 Step A.vi(x, error in) -> r, error out""",
-        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"saved"}],"kind":"instance","name":"saved","occurrence":1,"qualified_name":"saved","settings":{"object":"front-panel::\'saved\'"},"uid":"115"},{"kind":"instance","name":"saved","occurrence":2,"outputs":[{"bare":"saved","node":"saved","occurrence":2,"terminal":"saved"}],"qualified_name":"saved","settings":{"object":"front-panel::\'saved\'"},"uid":"118"},{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"saved","node":"saved","occurrence":2,"terminal":"saved"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"129"}]',
+        "json": '[{"inputs":[{"name":"saved","net":{"control":"error in","description":"","terminal_uid":"104"},"type":"Error"}],"kind":"local-variable","name":"saved","occurrence":1,"qualified_name":"saved","reference":{"control":{"control":"saved","description":""},"kind":"control"},"uid":"115"},{"kind":"local-variable","name":"saved","occurrence":2,"outputs":[{"net":{"description":"","node":"118","terminal":"saved"},"read":true,"type":"Error"}],"qualified_name":"saved","reference":{"control":{"control":"saved","description":""},"kind":"control"},"uid":"118"},{"inputs":[{"name":"x","net":{"control":"x","description":"","terminal_uid":"101"},"type":"I32"},{"index":1,"name":"error in","net":{"description":"","node":"118","terminal":"saved"},"type":"Error"}],"kind":"subvi","name":"Step A.vi","outputs":[{"net":{"description":"","index":2,"node":"129","terminal":"r"},"read":true,"type":"I32"},{"net":{"description":"","index":3,"node":"129","terminal":"error out"},"read":true,"type":"Error"}],"qualified_name":"Step A.vi","uid":"129"}]',
     },
     "error_loop_tunnel": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -859,7 +859,7 @@ For Loop
     in  count terminal
     in  tunnel (error in)
     out last value tunnel (error out)""",
-        "json": '[{"frames":[{"body":[{"inputs":[{"net":{"bare":"1","terminal":"1"},"terminal":"x"},{"net":{"bare":"for-loop#112.in0","terminal":"for-loop#112.in0"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"134"}],"label":"","passthrough":true,"value":""}],"kind":"scope","outputs":[{"kind":"tunnel","net":"for-loop#112.out0","value":{"bare":"error out","node":"Step A.vi","terminal":"error out"}}],"scope_kind":"for","terminals":[{"depth":1,"direction":"in","net":"for-loop#112.N","source":{"bare":"1","terminal":"1"},"type":"I32"},{"depth":1,"direction":"out","net":"for-loop#112.i","type":"I32"},{"depth":1,"direction":"in","mode":"passthrough","net":"for-loop#112.in0","source":{"bare":"error in","terminal":"error in"},"type":"Error"},{"depth":1,"direction":"out","mode":"last_value","net":"for-loop#112.out0","type":"Error"}],"uid":"112"}]',
+        "json": '[{"disable_kind":"diagram","frames":[{"body":[{"inputs":[{"name":"x","net":{"constant":"135","description":"","type":"I32","value":1},"type":"I32"},{"index":1,"name":"error in","net":{"description":"","kind":"structure input tunnel","structure":"112"},"type":"Error"}],"kind":"subvi","name":"Step A.vi","outputs":[{"net":{"description":"","index":2,"node":"134","terminal":"r"},"type":"I32"},{"net":{"description":"","index":3,"node":"134","terminal":"error out"},"read":true,"type":"Error"}],"qualified_name":"Step A.vi","uid":"134"}],"passthrough":true}],"kind":"for","outputs":[{"kind":"loop-output-tunnel","net":{"description":"","kind":"loop output tunnel","structure":"112"},"value":{"description":"","index":3,"node":"134","terminal":"error out"}}],"sequence_is_flat":true,"settings":{"kind":"for"},"terminals":[{"declared":{"type":"I32"},"depth":1,"direction":"in","net":{"description":"","kind":"For Loop count terminal","structure":"112"},"source":{"constant":"124","description":"","type":"I32","value":1}},{"declared":{"type":"I32"},"depth":1,"direction":"out","net":{"description":"","kind":"iteration terminal","structure":"112"}},{"declared":{"type":"Error"},"depth":1,"direction":"in","mode":"PASSTHROUGH","net":{"description":"","kind":"structure input tunnel","structure":"112"},"source":{"control":"error in","description":"","terminal_uid":"104"}},{"declared":{"type":"Error"},"depth":1,"direction":"out","mode":"LAST_VALUE","net":{"description":"","kind":"loop output tunnel","structure":"112"}}],"uid":"112"}]',
     },
     "error_shift_register": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -941,7 +941,7 @@ For Loop
     in  count terminal
     in  shift register (error in)
     out shift register (error out)""",
-        "json": '[{"frames":[{"body":[{"inputs":[{"net":{"bare":"1","terminal":"1"},"terminal":"x"},{"net":{"bare":"for-loop#112.shift0","terminal":"for-loop#112.shift0"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"134"}],"label":"","passthrough":true,"value":""}],"kind":"scope","outputs":[{"kind":"shift_register","net":"for-loop#112.shift0","next_value":{"bare":"error out","node":"Step A.vi","terminal":"error out"}}],"scope_kind":"for","terminals":[{"depth":1,"direction":"in","net":"for-loop#112.N","source":{"bare":"3","terminal":"3"},"type":"I32"},{"depth":1,"direction":"out","net":"for-loop#112.i","type":"I32"},{"depth":1,"direction":"in","net":"for-loop#112.shift0","source":{"bare":"error in","terminal":"error in"},"type":"Error"}],"uid":"112"}]',
+        "json": '[{"disable_kind":"diagram","frames":[{"body":[{"inputs":[{"name":"x","net":{"constant":"135","description":"","type":"I32","value":1},"type":"I32"},{"index":1,"name":"error in","net":{"description":"","kind":"shift register","structure":"112"},"type":"Error"}],"kind":"subvi","name":"Step A.vi","outputs":[{"net":{"description":"","index":2,"node":"134","terminal":"r"},"type":"I32"},{"net":{"description":"","index":3,"node":"134","terminal":"error out"},"read":true,"type":"Error"}],"qualified_name":"Step A.vi","uid":"134"}],"passthrough":true}],"kind":"for","outputs":[{"kind":"shift-register","net":{"description":"","kind":"shift register","structure":"112"},"recur":{"description":"","index":3,"node":"134","terminal":"error out"}}],"sequence_is_flat":true,"settings":{"kind":"for"},"terminals":[{"declared":{"type":"I32"},"depth":1,"direction":"in","net":{"description":"","kind":"For Loop count terminal","structure":"112"},"source":{"constant":"124","description":"","type":"I32","value":3}},{"declared":{"type":"I32"},"depth":1,"direction":"out","net":{"description":"","kind":"iteration terminal","structure":"112"}},{"declared":{"type":"Error"},"depth":1,"direction":"in","net":{"description":"","kind":"shift register","structure":"112"},"source":{"control":"error in","description":"","terminal_uid":"104"}}],"uid":"112"}]',
     },
     "forked_error": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -1029,7 +1029,7 @@ For Loop
 ## Operations
 Step A.vi(x, error in) -> r, error out
 Step B.vi(x, error in) -> r, error out""",
-        "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"126"},{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step B.vi","outputs":[{"bare":"r","node":"Step B.vi","terminal":"r"},{"bare":"error out","node":"Step B.vi","terminal":"error out"}],"qualified_name":"Step B.vi","uid":"135"}]',
+        "json": '[{"inputs":[{"name":"x","net":{"control":"x","description":"","terminal_uid":"101"},"type":"I32"},{"index":1,"name":"error in","net":{"control":"error in","description":"","terminal_uid":"104"},"type":"Error"}],"kind":"subvi","name":"Step A.vi","outputs":[{"net":{"description":"","index":2,"node":"126","terminal":"r"},"read":true,"type":"I32"},{"net":{"description":"","index":3,"node":"126","terminal":"error out"},"read":true,"type":"Error"}],"qualified_name":"Step A.vi","uid":"126"},{"inputs":[{"name":"x","net":{"control":"x","description":"","terminal_uid":"101"},"type":"I32"},{"index":1,"name":"error in","net":{"control":"error in","description":"","terminal_uid":"104"},"type":"Error"}],"kind":"subvi","name":"Step B.vi","outputs":[{"net":{"description":"","index":2,"node":"135","terminal":"r"},"read":true,"type":"I32"},{"net":{"description":"","index":3,"node":"135","terminal":"error out"},"read":true,"type":"Error"}],"qualified_name":"Step B.vi","uid":"135"}]',
     },
     "loop_stops_on_error": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -1108,7 +1108,7 @@ While Loop
   (unnamed): I32 = 1
   Tunnels:
     out last value tunnel (error out)""",
-        "json": '[{"condition":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"frames":[{"body":[{"inputs":[{"net":{"bare":"1","terminal":"1"},"terminal":"x"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"128"}],"label":"","passthrough":true,"value":""}],"kind":"scope","outputs":[{"kind":"tunnel","net":"while-loop#112.out0","value":{"bare":"error out","node":"Step A.vi","terminal":"error out"}}],"scope_kind":"while","settings":{"stop":"if-true"},"terminals":[{"depth":1,"direction":"in","net":"while-loop#112.condition","type":"Error"},{"depth":1,"direction":"out","net":"while-loop#112.i","type":"I32"},{"depth":1,"direction":"out","mode":"last_value","net":"while-loop#112.out0","type":"Error"}],"uid":"112"}]',
+        "json": '[{"condition":{"description":"","index":3,"node":"128","terminal":"error out"},"disable_kind":"diagram","frames":[{"body":[{"inputs":[{"name":"x","net":{"constant":"129","description":"","type":"I32","value":1},"type":"I32"},{"default":{"kind":"value","type":"Error","value":{"source":""}},"index":1,"name":"error in","type":"Error"}],"kind":"subvi","name":"Step A.vi","outputs":[{"net":{"description":"","index":2,"node":"128","terminal":"r"},"type":"I32"},{"net":{"description":"","index":3,"node":"128","terminal":"error out"},"read":true,"type":"Error"}],"qualified_name":"Step A.vi","uid":"128"}],"passthrough":true}],"kind":"while","outputs":[{"kind":"loop-output-tunnel","net":{"description":"","kind":"loop output tunnel","structure":"112"},"value":{"description":"","index":3,"node":"128","terminal":"error out"}}],"sequence_is_flat":true,"settings":{"kind":"while","stop":"if-true"},"terminals":[{"declared":{"type":"Error"},"depth":1,"direction":"in","net":{"description":"","kind":"loop conditional terminal","structure":"112"}},{"declared":{"type":"I32"},"depth":1,"direction":"out","net":{"description":"","kind":"iteration terminal","structure":"112"}},{"declared":{"type":"Error"},"depth":1,"direction":"out","mode":"LAST_VALUE","net":{"description":"","kind":"loop output tunnel","structure":"112"}}],"uid":"112"}]',
     },
     "merge_errors": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -1213,7 +1213,7 @@ Step A.vi(x, error in) -> r, error out
 Step B.vi(x, error in) -> r, error out
 Merge Errors [prim 2147]
 Step C.vi(x, error in) -> r, error out""",
-        "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"},{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step B.vi","outputs":[{"bare":"r","node":"Step B.vi","terminal":"r"},{"bare":"error out","node":"Step B.vi","terminal":"error out"}],"qualified_name":"Step B.vi","uid":"129"},{"inputs":[{"net":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"terminal":"error in"},{"net":{"bare":"error out","node":"Step B.vi","terminal":"error out"},"terminal":"error in"}],"kind":"instance","name":"Merge Errors","outputs":[{"bare":"error out","node":"Merge Errors","terminal":"error out"}],"qualified_name":"Merge Errors","settings":{"primitive-id":2147},"uid":"139"},{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error out","node":"Merge Errors","terminal":"error out"},"terminal":"error in"}],"kind":"instance","name":"Step C.vi","outputs":[{"bare":"r","node":"Step C.vi","terminal":"r"},{"bare":"error out","node":"Step C.vi","terminal":"error out"}],"qualified_name":"Step C.vi","uid":"138"}]',
+        "json": '[{"inputs":[{"name":"x","net":{"control":"x","description":"","terminal_uid":"101"},"type":"I32"},{"index":1,"name":"error in","net":{"control":"error in","description":"","terminal_uid":"104"},"type":"Error"}],"kind":"subvi","name":"Step A.vi","outputs":[{"net":{"description":"","index":2,"node":"120","terminal":"r"},"type":"I32"},{"net":{"description":"","index":3,"node":"120","terminal":"error out"},"read":true,"type":"Error"}],"qualified_name":"Step A.vi","uid":"120"},{"inputs":[{"name":"x","net":{"control":"x","description":"","terminal_uid":"101"},"type":"I32"},{"index":1,"name":"error in","net":{"control":"error in","description":"","terminal_uid":"104"},"type":"Error"}],"kind":"subvi","name":"Step B.vi","outputs":[{"net":{"description":"","index":2,"node":"129","terminal":"r"},"type":"I32"},{"net":{"description":"","index":3,"node":"129","terminal":"error out"},"read":true,"type":"Error"}],"qualified_name":"Step B.vi","uid":"129"},{"inputs":[{"index":1,"name":"error in","net":{"description":"","index":3,"node":"120","terminal":"error out"},"type":"Error"},{"index":2,"name":"error in","net":{"description":"","index":3,"node":"129","terminal":"error out"},"type":"Error"}],"kind":"function","name":"Merge Errors","outputs":[{"net":{"description":"","node":"139","terminal":"error out"},"read":true,"type":"Error"}],"primitive_id":2147,"qualified_name":"Merge Errors","uid":"139"},{"inputs":[{"name":"x","net":{"control":"x","description":"","terminal_uid":"101"},"type":"I32"},{"index":1,"name":"error in","net":{"description":"","node":"139","terminal":"error out"},"type":"Error"}],"kind":"subvi","name":"Step C.vi","outputs":[{"net":{"description":"","index":2,"node":"138","terminal":"r"},"read":true,"type":"I32"},{"net":{"description":"","index":3,"node":"138","terminal":"error out"},"read":true,"type":"Error"}],"qualified_name":"Step C.vi","uid":"138"}]',
     },
     "native_failure": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -1264,7 +1264,7 @@ Step C.vi(x, error in) -> r, error out""",
 
 ## Operations
 Open/Create/Replace File [prim 8050]""",
-        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"},{"net":{"bare":"path","terminal":"path"},"terminal":"file path (use dialog)"}],"kind":"instance","name":"Open/Create/Replace File","outputs":[{"bare":"error out","node":"Open/Create/Replace File","terminal":"error out"},{"bare":"cancelled","node":"Open/Create/Replace File","terminal":"cancelled"},{"bare":"refnum out","node":"Open/Create/Replace File","terminal":"refnum out"}],"qualified_name":"Open/Create/Replace File","settings":{"primitive-id":8050},"uid":"122"}]',
+        "json": '[{"inputs":[{"index":8,"name":"error in","net":{"control":"error in","description":"","terminal_uid":"104"},"type":"Error"},{"index":11,"name":"file path (use dialog)","net":{"control":"path","description":"","terminal_uid":"101"},"type":"Path"}],"kind":"function","name":"Open/Create/Replace File","outputs":[{"net":{"description":"","node":"122","terminal":"error out"},"read":true,"type":"Error"},{"net":{"description":"","index":1,"node":"122","terminal":"cancelled"},"type":"Boolean"},{"net":{"description":"","index":3,"node":"122","terminal":"refnum out"},"read":true,"type":"ByteStreamFileRefnum"}],"primitive_id":8050,"qualified_name":"Open/Create/Replace File","uid":"122"}]',
     },
     "simple_error_handler": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -1332,7 +1332,7 @@ Open/Create/Replace File [prim 8050]""",
 
 ## Operations
 Simple Error Handler.vi""",
-        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in (no error)"}],"kind":"instance","name":"Simple Error Handler.vi","outputs":[{"bare":"error?","node":"Simple Error Handler.vi","terminal":"error?"},{"bare":"code out","node":"Simple Error Handler.vi","terminal":"code out"},{"bare":"source out","node":"Simple Error Handler.vi","terminal":"source out"},{"bare":"error out","node":"Simple Error Handler.vi","terminal":"error out"},{"bare":"message","node":"Simple Error Handler.vi","terminal":"message"}],"qualified_name":"Simple Error Handler.vi","uid":"130"}]',
+        "json": '[{"inputs":[{"default":{"kind":"value","type":"I32"},"index":3,"name":"error code (no error:0)","type":"I32"},{"default":{"kind":"value","type":"String","value":" "},"index":4,"name":"error source (\\" \\")","type":"String"},{"default":{"kind":"value","type":"I32","value":1},"index":8,"name":"type of dialog (OK msg:1)","type":"I32"},{"index":9,"name":"error in (no error)","net":{"control":"error in","description":"","terminal_uid":"101"},"type":"Error"}],"kind":"subvi","name":"Simple Error Handler.vi","outputs":[{"net":{"description":"","node":"130","terminal":"error?"},"read":true,"type":"Boolean"},{"net":{"description":"","index":1,"node":"130","terminal":"code out"},"read":true,"type":"I32"},{"net":{"description":"","index":5,"node":"130","terminal":"source out"},"type":"String"},{"net":{"description":"","index":6,"node":"130","terminal":"error out"},"read":true,"type":"Error"},{"net":{"description":"","index":7,"node":"130","terminal":"message"},"type":"String"}],"qualified_name":"Simple Error Handler.vi","uid":"130"}]',
     },
     "status_selects_case": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -1391,7 +1391,7 @@ Case Structure (2 frames)
     (unnamed): I32 = 1
   Frame "True":
     (unnamed): I32 = 100""",
-        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"input cluster"}],"kind":"instance","name":"Unbundle By Name","outputs":[{"bare":"status","node":"Unbundle By Name","terminal":"status"}],"qualified_name":"Unbundle By Name","settings":{"object":[0],"rows":[1]},"uid":"106"},{"frames":[{"label":"False","passthrough":true,"value":"False"},{"label":"True","passthrough":true,"value":"True"}],"kind":"scope","outputs":[{"cases":[{"frame":"False","source":{"bare":"1","terminal":"1"}},{"frame":"True","source":{"bare":"100","terminal":"100"}}],"kind":"tunnel","net":"case-structure#111.out0","selector":{"bare":"status","node":"Unbundle By Name","terminal":"status"}}],"scope_kind":"case","terminals":[{"depth":1,"direction":"in","net":"case-structure#111.selector","source":{"bare":"status","node":"Unbundle By Name","terminal":"status"},"type":"TF"},{"depth":1,"direction":"out","net":"case-structure#111.out0","type":"I32"}],"uid":"111"}]',
+        "json": '[{"inputs":[{"name":"input cluster","net":{"control":"error in","description":"","terminal_uid":"101"},"type":"Error"}],"kind":"function","name":"Unbundle By Name","object_terminals":[0],"outputs":[{"net":{"description":"","index":1,"node":"106","terminal":"status"},"read":true,"type":"Boolean"}],"qualified_name":"Unbundle By Name","row_terminals":[1],"uid":"106"},{"disable_kind":"diagram","frames":[{"matches":[false],"passthrough":true},{"matches":[true],"passthrough":true}],"kind":"case","outputs":[{"cases":[{"source":{"constant":"124","description":"","type":"I32","value":1}},{"position":1,"source":{"constant":"126","description":"","type":"I32","value":100}}],"kind":"case-output-tunnel","net":{"description":"","kind":"case output tunnel","structure":"111"},"selector":{"description":"","index":1,"node":"106","terminal":"status"}}],"sequence_is_flat":true,"settings":{"kind":"case"},"terminals":[{"declared":{"type":"Boolean"},"depth":1,"direction":"in","net":{"description":"","kind":"case selector terminal","structure":"111"},"source":{"description":"","index":1,"node":"106","terminal":"status"}},{"declared":{"type":"I32"},"depth":1,"direction":"out","net":{"description":"","kind":"case output tunnel","structure":"111"}}],"uid":"111"}]',
     },
     "subvi_call": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -1451,7 +1451,7 @@ Case Structure (2 frames)
 
 ## Operations
 Step A.vi(x, error in) -> r, error out""",
-        "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"}]',
+        "json": '[{"inputs":[{"name":"x","net":{"control":"x","description":"","terminal_uid":"101"},"type":"I32"},{"index":1,"name":"error in","net":{"control":"error in","description":"","terminal_uid":"104"},"type":"Error"}],"kind":"subvi","name":"Step A.vi","outputs":[{"net":{"description":"","index":2,"node":"120","terminal":"r"},"read":true,"type":"I32"},{"net":{"description":"","index":3,"node":"120","terminal":"error out"},"read":true,"type":"Error"}],"qualified_name":"Step A.vi","uid":"120"}]',
     },
     "subvi_chain": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -1529,7 +1529,7 @@ Step A.vi(x, error in) -> r, error out""",
 ## Operations
 Step A.vi(x, error in) -> r, error out
 Step B.vi(x, error in) -> r, error out""",
-        "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"},{"inputs":[{"net":{"bare":"r","node":"Step A.vi","terminal":"r"},"terminal":"x"},{"net":{"bare":"error out","node":"Step A.vi","terminal":"error out"},"terminal":"error in"}],"kind":"instance","name":"Step B.vi","outputs":[{"bare":"r","node":"Step B.vi","terminal":"r"},{"bare":"error out","node":"Step B.vi","terminal":"error out"}],"qualified_name":"Step B.vi","uid":"129"}]',
+        "json": '[{"inputs":[{"name":"x","net":{"control":"x","description":"","terminal_uid":"101"},"type":"I32"},{"index":1,"name":"error in","net":{"control":"error in","description":"","terminal_uid":"104"},"type":"Error"}],"kind":"subvi","name":"Step A.vi","outputs":[{"net":{"description":"","index":2,"node":"120","terminal":"r"},"read":true,"type":"I32"},{"net":{"description":"","index":3,"node":"120","terminal":"error out"},"read":true,"type":"Error"}],"qualified_name":"Step A.vi","uid":"120"},{"inputs":[{"name":"x","net":{"description":"","index":2,"node":"120","terminal":"r"},"type":"I32"},{"index":1,"name":"error in","net":{"description":"","index":3,"node":"120","terminal":"error out"},"type":"Error"}],"kind":"subvi","name":"Step B.vi","outputs":[{"net":{"description":"","index":2,"node":"129","terminal":"r"},"read":true,"type":"I32"},{"net":{"description":"","index":3,"node":"129","terminal":"error out"},"read":true,"type":"Error"}],"qualified_name":"Step B.vi","uid":"129"}]',
     },
     "unbundle_error": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -1573,7 +1573,7 @@ Step B.vi(x, error in) -> r, error out""",
 
 ## Operations
 Unbundle By Name""",
-        "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"input cluster"}],"kind":"instance","name":"Unbundle By Name","outputs":[{"bare":"status","node":"Unbundle By Name","terminal":"status"},{"bare":"code","node":"Unbundle By Name","terminal":"code"}],"qualified_name":"Unbundle By Name","settings":{"object":[0],"rows":[1,2]},"uid":"109"}]',
+        "json": '[{"inputs":[{"name":"input cluster","net":{"control":"error in","description":"","terminal_uid":"101"},"type":"Error"}],"kind":"function","name":"Unbundle By Name","object_terminals":[0],"outputs":[{"net":{"description":"","index":1,"node":"109","terminal":"status"},"read":true,"type":"Boolean"},{"net":{"description":"","index":2,"node":"109","terminal":"code"},"read":true,"type":"I32"}],"qualified_name":"Unbundle By Name","row_terminals":[1,2],"uid":"109"}]',
     },
     "unwired_error_in": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -1651,7 +1651,7 @@ Unbundle By Name""",
 ## Operations
 Step A.vi(x, error in) -> r, error out
 Step B.vi(x, error in) -> r, error out""",
-        "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"},{"net":{"bare":"error in","terminal":"error in"},"terminal":"error in"}],"kind":"instance","name":"Step A.vi","outputs":[{"bare":"r","node":"Step A.vi","terminal":"r"},{"bare":"error out","node":"Step A.vi","terminal":"error out"}],"qualified_name":"Step A.vi","uid":"120"},{"inputs":[{"net":{"bare":"r","node":"Step A.vi","terminal":"r"},"terminal":"x"}],"kind":"instance","name":"Step B.vi","outputs":[{"bare":"r","node":"Step B.vi","terminal":"r"},{"bare":"error out","node":"Step B.vi","terminal":"error out"}],"qualified_name":"Step B.vi","uid":"129"}]',
+        "json": '[{"inputs":[{"name":"x","net":{"control":"x","description":"","terminal_uid":"101"},"type":"I32"},{"index":1,"name":"error in","net":{"control":"error in","description":"","terminal_uid":"104"},"type":"Error"}],"kind":"subvi","name":"Step A.vi","outputs":[{"net":{"description":"","index":2,"node":"120","terminal":"r"},"read":true,"type":"I32"},{"net":{"description":"","index":3,"node":"120","terminal":"error out"},"type":"Error"}],"qualified_name":"Step A.vi","uid":"120"},{"inputs":[{"name":"x","net":{"description":"","index":2,"node":"120","terminal":"r"},"type":"I32"},{"default":{"kind":"value","type":"Error","value":{"source":""}},"index":1,"name":"error in","type":"Error"}],"kind":"subvi","name":"Step B.vi","outputs":[{"net":{"description":"","index":2,"node":"129","terminal":"r"},"read":true,"type":"I32"},{"net":{"description":"","index":3,"node":"129","terminal":"error out"},"read":true,"type":"Error"}],"qualified_name":"Step B.vi","uid":"129"}]',
     },
     "vi_error_in_required": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -1696,7 +1696,7 @@ Step B.vi(x, error in) -> r, error out""",
 
 ## Operations
 Increment [prim 1057]""",
-        "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"}],"kind":"instance","name":"Increment","outputs":[{"bare":"x+1","node":"Increment","terminal":"x+1"}],"qualified_name":"Increment","settings":{"primitive-id":1057},"uid":"116"}]',
+        "json": '[{"inputs":[{"index":1,"name":"x","net":{"control":"x","description":"","terminal_uid":"101"},"type":"I32"}],"kind":"function","name":"Increment","outputs":[{"net":{"description":"","node":"116","terminal":"x+1"},"read":true,"type":"I32"}],"primitive_id":1057,"qualified_name":"Increment","uid":"116"}]',
     },
     "vi_error_terminals": {
         "lvnet": r"""vi 'Err.vi' with (text-encoding="cp1252"):
@@ -1741,6 +1741,6 @@ Increment [prim 1057]""",
 
 ## Operations
 Increment [prim 1057]""",
-        "json": '[{"inputs":[{"net":{"bare":"x","terminal":"x"},"terminal":"x"}],"kind":"instance","name":"Increment","outputs":[{"bare":"x+1","node":"Increment","terminal":"x+1"}],"qualified_name":"Increment","settings":{"primitive-id":1057},"uid":"116"}]',
+        "json": '[{"inputs":[{"index":1,"name":"x","net":{"control":"x","description":"","terminal_uid":"101"},"type":"I32"}],"kind":"function","name":"Increment","outputs":[{"net":{"description":"","node":"116","terminal":"x+1"},"read":true,"type":"I32"}],"primitive_id":1057,"qualified_name":"Increment","uid":"116"}]',
     },
 }

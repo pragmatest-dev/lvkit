@@ -33,7 +33,7 @@ _ICON_API = SAMPLES_ROOT / "ni-labview-icon-editor/vi.lib/LabVIEW Icon API"
 _CLUSTER_CTL = _ICON_API / "API_Test Settings.ctl"
 _ICON_LVLIB = _ICON_API / "LabVIEW Icon API.lvlib"
 
-_I32 = LVType(LVTypeKind.PRIMITIVE, underlying_type="I32")
+_I32 = LVType(LVTypeKind.PRIMITIVE, underlying_type="NumInt32")
 
 
 def _graph_with_typedef(key: str = "/p/Foo.ctl") -> InMemoryVIGraph:
@@ -186,10 +186,20 @@ def test_typedef_to_dict_shape_and_verbose() -> None:
     g = _graph_with_typedef()
     info = g.get_typedef("/p/Foo.ctl")
     plain = typedef_to_dict(info)
-    assert plain["typedef"] == "Foo.ctl" and plain["kind"] == "primitive"
-    # a standalone read has no users or owners: those keys are absent, not []
-    assert {"used_by", "owned_by", "root_type"}.isdisjoint(plain)
-    assert typedef_to_dict(info, verbose=True)["root_type"]["kind"] == "primitive"
+    assert plain["typedef"] == "Foo.ctl" and plain["type"] == {"kind": "I32"}
+    # a standalone read has no users or owners
+    assert plain["uses"] == [] and plain["owned_by"] == []
+    assert set(plain) == {
+        "format",
+        "path",
+        "typedef",
+        "type",
+        "uses",
+        "owned_by",
+        "status",
+        "default",
+    }
+    assert typedef_to_dict(info, verbose=True) == plain
 
 
 # --- real controls --------------------------------------------------------------
@@ -210,7 +220,8 @@ def test_cluster_control_fields_carry_nested_fields_and_defaults():
     assert {"Font", "Size", "Text color"} <= set(by_name)
     assert len(by_name["Text color"].fields) == 4  # the nested cluster
     assert g.get_typedef_front_panel(key) is not None
-    assert typedef_to_dict(info)["fields"][0]["name"] == info.fields[0].name
+    shown = typedef_to_dict(info)
+    assert shown["type"]["fields"][0]["name"] == info.fields[0].name
 
 
 @pytest.mark.needs_samples
@@ -280,7 +291,7 @@ def test_an_array_field_carries_its_saved_elements() -> None:
     cluster = LVType(LVTypeKind.CLUSTER, fields=fields)
     info = _typedef_with_panel(fields, cluster, [ctrl])
     assert field_elements(info.fields[0]) == ("1", "2", "3")
-    assert typedef_to_dict(info)["fields"][0]["elements"] == ["1", "2", "3"]
+    assert typedef_to_dict(info)["default"] == {"Steps": [1, 2, 3]}
 
 
 def test_an_array_of_clusters_exposes_its_element_fields() -> None:

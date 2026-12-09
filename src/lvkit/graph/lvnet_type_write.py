@@ -12,10 +12,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Protocol
 
-from ..lv_type_codes import BOOLEAN_TYPE_NAMES, is_unit_number_name, plain_number_name
+from ..lv_type_codes import is_unit_number_name, plain_number_name
 from ..measure_flavors import flavor_type_word
 from ..models import (
-    SCALAR_TYPE_DESCRIPTOR,
     EventRegRow,
     FixedPointFormat,
     LVType,
@@ -30,7 +29,7 @@ from ..refnum_kinds import (
 )
 from ..refnum_tag import TAG_TYPE_NAME
 from ..string_literal import quote_name, quote_string
-from .lvnet_pane_type import FUNCTION_NAME, PANE_WORD, pane_text
+from .lvnet_pane_type import pane_text
 from .lvnet_repeated_types import written_type
 from .lvnet_tag_text import TYPE_NAME_KEY, io_name_text, record_parts
 from .lvnet_unknown import (
@@ -40,70 +39,88 @@ from .lvnet_unknown import (
     unknown_event_type_text,
     unknown_text,
 )
+from .type_words import (
+    ARRAY_WORD as ARRAY_WORD,
+)
+from .type_words import (
+    CLASS_WORD as CLASS_WORD,
+)
+from .type_words import (
+    CLUSTER_WORD as CLUSTER_WORD,
+)
+from .type_words import (
+    COMPONENT_TYPE_NAMES as COMPONENT_TYPE_NAMES,
+)
+from .type_words import (
+    ENUM_REPRESENTATION as ENUM_REPRESENTATION,
+)
+from .type_words import (
+    ENUM_UNDERLYING_BY_REPRESENTATION as ENUM_UNDERLYING_BY_REPRESENTATION,
+)
+from .type_words import (
+    ENUM_WORD as ENUM_WORD,
+)
+from .type_words import (
+    ERROR_WORD as ERROR_WORD,
+)
+from .type_words import (
+    FIXED_POINT_SIGNED as FIXED_POINT_SIGNED,
+)
+from .type_words import (
+    FIXED_POINT_UNSIGNED as FIXED_POINT_UNSIGNED,
+)
+from .type_words import (
+    FIXED_POINT_WORD as FIXED_POINT_WORD,
+)
+from .type_words import (
+    FUNCTION_NAME as FUNCTION_NAME,
+)
+from .type_words import (
+    MAP_WORD as MAP_WORD,
+)
+from .type_words import (
+    MEASURE_WORD as MEASURE_WORD,
+)
+from .type_words import (
+    PANE_WORD as PANE_WORD,
+)
+from .type_words import (
+    RING_WORD as RING_WORD,
+)
+from .type_words import (
+    SCALAR_WORDS as SCALAR_WORDS,
+)
+from .type_words import (
+    SET_WORD as SET_WORD,
+)
+from .type_words import (
+    STORED_KIND_WORDS as STORED_KIND_WORDS,
+)
+from .type_words import (
+    SUB_ARRAY_NAME as SUB_ARRAY_NAME,
+)
+from .type_words import (
+    SUB_ARRAY_WORD as SUB_ARRAY_WORD,
+)
+from .type_words import (
+    SUB_STRING_NAME as SUB_STRING_NAME,
+)
+from .type_words import (
+    SUB_STRING_WORD as SUB_STRING_WORD,
+)
+from .type_words import (
+    TYPEDEF_WORD as TYPEDEF_WORD,
+)
+from .type_words import (
+    UNDERLYING_BY_WORD as UNDERLYING_BY_WORD,
+)
+from .type_words import (
+    USER_EVENT_CODE as USER_EVENT_CODE,
+)
+from .type_words import (
+    USER_EVENT_NAME as USER_EVENT_NAME,
+)
 
-SUB_STRING_NAME = "SubString"
-SUB_STRING_WORD = "SubString"
-SUB_ARRAY_NAME = "SubArray"
-SUB_ARRAY_WORD = "SubArray"
-
-# A stored type kind NI does not name -> its type word: the kind's own name spelled
-# out.
-STORED_KIND_WORDS: dict[str, str] = {
-    "AlignmntMarker": "AlignmentMarker",
-    "Block": "Block",
-    "TypeBlock": "TypeBlock",
-    "VoidBlock": "VoidBlock",
-    "AlignedBlock": "AlignedBlock",
-    "RepeatedBlock": "RepeatedBlock",
-    "Ptr": "Pointer",
-    "PtrTo": "PointerTo",
-    "ExtData": "ExtData",
-    "ArrayDataPtr": "ArrayDataPointer",
-    "ArrayInterfc": "ArrayInterface",
-    "InterfcToData": "InterfaceToData",
-}
-# Underlying type -> its type word (``I32``, ``DBL``, ``Boolean``, ``String``...).
-SCALAR_WORDS: dict[str, str] = {
-    **SCALAR_TYPE_DESCRIPTOR,
-    **STORED_KIND_WORDS,
-    **{name: "Boolean" for name in BOOLEAN_TYPE_NAMES},
-    "Picture": "Picture",
-    "Void": "Void",
-    SUB_STRING_NAME: SUB_STRING_WORD,
-}
-# Type word -> the underlying type read back. Where several underlying types
-# share a word, the one the parser makes most often.
-UNDERLYING_BY_WORD: dict[str, str] = {
-    **{word: underlying for underlying, word in SCALAR_WORDS.items()},
-    "Boolean": "Boolean",
-    "String": "String",
-    "Variant": "LVVariant",
-}
-ENUM_REPRESENTATION: dict[str, str] = {
-    "UnitUInt8": "U8",
-    "UnitUInt16": "U16",
-    "UnitUInt32": "U32",
-}
-ENUM_UNDERLYING_BY_REPRESENTATION: dict[str, str] = {
-    word: underlying for underlying, word in ENUM_REPRESENTATION.items()
-}
-MEASURE_WORD = "MeasureData"
-
-USER_EVENT_CODE = 1000
-USER_EVENT_NAME = "User Event"
-
-ARRAY_WORD = "Array"
-CLUSTER_WORD = "Cluster"
-ENUM_WORD = "Enum"
-RING_WORD = "Ring"
-SET_WORD = "Set"
-MAP_WORD = "Map"
-ERROR_WORD = "Error"
-TYPEDEF_WORD = "TypeDef"
-CLASS_WORD = "Class"
-FIXED_POINT_WORD = "FixedPoint"
-FIXED_POINT_SIGNED = "signed"
-FIXED_POINT_UNSIGNED = "unsigned"
 # Writes a value of a type (``lvnet_value_write.value_text``): handed to the type
 # writer, as values hold types and types hold values.
 ValueWriter = Callable[[object, LVType | None], str]

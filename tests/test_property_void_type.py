@@ -85,7 +85,7 @@ def test_a_void_terminal_takes_the_declared_type_in_every_view(
     ]
     assert "Void" not in views.lvnet
     out = next(i for i in views.json["body"] if i["uid"] == "60")["outputs"][0]
-    assert out["lv_type"]["underlying_type"] == "NumUInt32"
+    assert out["type"] == {"kind": "U32"}
     assert views.describe.endswith(
         "## Operations\nProperty Node [Property Node]\nIncrement [prim 1057]"
     )
@@ -110,8 +110,8 @@ def test_an_enum_u8_terminal_keeps_its_enum_type_over_the_declared_u8(
         "      out 'NumChans'@0 : Enum{U8, ?} with (property-code=[8577])",
     ]
     out = next(i for i in views.json["body"] if i["uid"] == "60")["outputs"][0]
-    assert out["lv_type"]["underlying_type"] == "UnitUInt8"
-    assert out["lv_type"]["kind"] == "enum"
+    assert out["type"]["kind"] == "Enum"
+    assert out["type"]["representation"] == "U8"
     assert _generated(views) == _GENERATED
 
 

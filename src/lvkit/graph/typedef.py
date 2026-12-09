@@ -16,15 +16,20 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, NamedTuple, cast
+from typing import TYPE_CHECKING, Annotated, Any, ClassVar, NamedTuple, cast
 
 import networkx as nx
+from pydantic import Field
 
-from ..models import ClusterField, LVType, LVTypeKind, ScalarValue, StructuredValue
+from ..models import ClusterField, LVType, LVTypeKind, ScalarValue
 from ..parser.models import ParsedFrontPanel
+from ..project_folders import project_relative, project_root
 from .dependency_path import DependencyPath, dependency_path
+from .json_record import JSON_FORMAT, JsonRecord
+from .json_types import LVTypeJson
+from .json_values import ScalarOrStructuredField, TypedValueRecord
 from .lvnet_scalar import is_string_value_type
 from .models import TypedefStatus, VIProperties
 from .node_kinds import OWNERSHIP_RELS, NodeType, node_type_of
@@ -80,7 +85,7 @@ def walk_typedef_fields(
 
 
 @dataclass(frozen=True)
-class TypedefRef:
+class TypedefRef(JsonRecord):
     """A file this typedef uses, is owned by, or is used by. ``node_type`` is
     the kind of node it is in the graph (a VI, a class, a library, a typedef);
     ``path`` is None for a stub (a file that isn't on disk) -- never a guessed
@@ -89,16 +94,25 @@ class TypedefRef:
     ``stored`` is the path the typedef stores for it (a ``uses`` entry only);
     ``strict`` is whether the file is a strict type definition."""
 
-    node_type: NodeType
+    node_type: Annotated[NodeType, Field(alias="kind")]
     qualified: str
-    path: str | None
-    library: tuple[str, ...] | None = None
-    stored: DependencyPath | None = None
+    path: str | None = field(metadata={"json": "omit"})
+    library: tuple[str, ...] | None = field(default=None, metadata={"json": "omit"})
+    stored: DependencyPath | None = field(default=None, metadata={"json": "omit"})
     strict: bool = False
+
+    json_added: ClassVar[dict[str, dict[str, Any]]] = {
+        "path": {"type": ["string", "null"]}
+    }
+
+    def _written_extra(self, written: dict[str, Any], verbose: bool) -> dict[str, Any]:
+        """The path the typedef stores for the file."""
+        stored = None if self.stored is None else self.stored.stored
+        return {**written, "path": stored}
 
 
 @dataclass(frozen=True)
-class TypedefInfo:
+class TypedefInfo(TypedValueRecord):
     """One loaded ``.ctl`` typedef. ``root_type`` is the control's own type -- a
     cluster (``fields``), an enum/ring (``values``), a scalar, ... --
     ``saved_default`` is the control's saved default as a typed value
@@ -108,15 +122,30 @@ class TypedefInfo:
     the control's file records as its Type Def. Status (None when the graph holds
     no properties for it)."""
 
-    key: str
-    name: str
-    root_type: LVType
-    fields: tuple[TypedefField, ...]
+    key: Annotated[str, Field(alias="path")]
+    name: Annotated[str, Field(alias="typedef")]
+    root_type: Annotated[LVTypeJson, Field(alias="type")]
+    fields: tuple[TypedefField, ...] = field(metadata={"json": "omit"})
     uses: tuple[TypedefRef, ...]
     owned_by: tuple[TypedefRef, ...]
-    used_by: tuple[TypedefRef, ...]
+    used_by: tuple[TypedefRef, ...] = field(metadata={"json": "omit"})
     status: TypedefStatus | None = None
-    saved_default: ScalarValue | StructuredValue = None
+    saved_default: Annotated[ScalarOrStructuredField, Field(alias="default")] = None
+
+    type_field: ClassVar[str] = "root_type"
+    value_field: ClassVar[str] = "saved_default"
+    value_key: ClassVar[str | None] = "default"
+    typed_top: ClassVar[bool] = True
+    json_added: ClassVar[dict[str, dict[str, Any]]] = {"format": {"const": JSON_FORMAT}}
+
+    def _written_extra(self, written: dict[str, Any], verbose: bool) -> dict[str, Any]:
+        """``format``, and the control named from its project's folder."""
+        shown = super()._written_extra(written, verbose)
+        return {
+            "format": JSON_FORMAT,
+            **shown,
+            "path": project_relative(self.key, project_root(self.key)),
+        }
 
 
 def _plain_quote(text: str) -> str:

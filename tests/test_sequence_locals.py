@@ -245,9 +245,9 @@ def test_lvnet_names_the_local_and_round_trips(tmp_path: Path) -> None:
 def test_json_declares_the_sequence_local_with_its_frame(tmp_path: Path) -> None:
     graph, vi_name = _load(tmp_path)
     scope = netlist_to_dict(build_netlist_from_graph(graph, vi_name))["body"][0]
-    (local,) = [t for t in scope["terminals"] if t["net"].endswith("local0")]
+    (local,) = [t for t in scope["terminals"] if t["net"]["kind"] == "sequence local"]
     assert (local["direction"], local["frame"]) == ("out", 0)
-    assert [f["label"] for f in scope["frames"]] == ["0", "1", "2"]
+    assert [f["index"] for f in scope["frames"]] == [0, 1, 2]
 
 
 def test_describe_names_the_sequence_local(tmp_path: Path) -> None:

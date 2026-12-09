@@ -44,12 +44,11 @@ pytestmark = pytest.mark.cold_cache
 def test_read_ctl_returns_the_typedef_structure():
     result = _run(srv.read_ctl(str(_CLUSTER_CTL)))
     assert result["typedef"] == "API_Test Settings.ctl"
-    assert result["kind"] == "cluster"
-    assert {f["name"] for f in result["fields"]} >= {"Font", "Size", "Text color"}
-    assert "root_type" not in result  # only with verbose
+    assert result["type"]["kind"] == "Cluster"
+    names = {f["name"] for f in result["type"]["fields"]}
+    assert names >= {"Font", "Size", "Text color"}
     assert "used_by" not in result  # a lone control has no users loaded
-    verbose = _run(srv.read_ctl(str(_CLUSTER_CTL), verbose=True))
-    assert verbose["root_type"]["kind"] == "cluster"
+    assert _run(srv.read_ctl(str(_CLUSTER_CTL), verbose=True)) == result
 
 
 @pytest.mark.needs_samples
@@ -57,7 +56,7 @@ def test_read_ctl_returns_the_typedef_structure():
 def test_read_ctl_resolves_a_workspace_relative_path(monkeypatch):
     monkeypatch.setattr(srv, "_DEFAULT_ROOTS", [str(_ENUM_CTL.parent)])
     result = _run(srv.read_ctl(_ENUM_CTL.name))
-    assert result["kind"] == "enum"
+    assert result["type"]["kind"] == "Enum"
 
 
 @pytest.mark.needs_samples

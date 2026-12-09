@@ -92,7 +92,7 @@ A path may be written as lvkit prints it (`<userlib>/…`, `<vilib>/…`, or a V
 | Tool | Description |
 |------|-------------|
 | `read_vi` | The VI's netlist: `{vi, inputs, outputs, components, body}`, faithful type labels, a `kind`-tagged instance/scope body. `format="lvnet"` returns `{"lvnet": "<text>"}` instead ([below](#read_vi-and-read_ctl-formats)). |
-| `read_ctl` | A `.ctl` typedef / custom control as `{typedef, path, kind, type, default, fields, uses}` — the control's own type, enum items, and every field with its recorded default (nested clusters, arrays and saved values included). `format="lvnet"` returns `{"lvnet": "<text>"}` instead. `render` on the same path draws its front panel. |
+| `read_ctl` | A `.ctl` typedef / custom control as `{format, path, typedef, type, uses, owned_by, status, default}` — the control's own type (enum items and cluster fields in place) and its saved default as a JSON value of that type (nested clusters, arrays and saved values included). `format="lvnet"` returns `{"lvnet": "<text>"}` instead. `render` on the same path draws its front panel. |
 | `render` | Writes one VI's block diagram, its front panel, or both (a `.ctl`: its front panel) to an interactive HTML viewer. `view` is `"block-diagram"`, `"front-panel"`, `"combined"` (default for a VI) or `"both"` (two files). Returns `{render_path, bytes, vi_name, vi_path, status, problems}`; `both` adds `render_paths`. See [render](render.md). |
 | `diff` | Writes a visual HTML diff of `before_vi` and `after_vi`. Returns `{diff_path, bytes, before, after, status, problems}`. See [diff](diff.md). |
 
@@ -101,7 +101,7 @@ A path may be written as lvkit prints it (`<userlib>/…`, `<vilib>/…`, or a V
 | Argument | Values | Effect |
 |----------|--------|--------|
 | `format` | `"json"` (default), `"lvnet"` | `"json"` returns the structured dict. `"lvnet"` returns `{"lvnet": "<text>"}`, the text `lvkit describe --format lvnet` prints; for `read_ctl` it is the control's `control-file` document. Any other value is an error. |
-| `verbose` | `false` (default), `true` | With `"lvnet"` (`read_vi`): each direct subVI's connector-pane terminals under `uses:`, every stored setting, and every named type the VI reaches in `types:`. With `"json"`: `read_vi` adds `language` and `dependencies` and each terminal's structured type; `read_ctl` adds every type's full structure (`lv_type`, `root_type`). Same meaning as `-v` on [`lvkit describe`](describe.md). |
+| `verbose` | `false` (default), `true` | With `"lvnet"` (`read_vi`): each direct subVI's connector-pane terminals under `uses:`, every stored setting, and every named type the VI reaches in `types:`. With `"json"`: `read_vi` makes the JSON lossless: it adds `language`, `dependencies` and each connector-pane terminal's `wiring_rule`, `class` and uids; `read_ctl` has no extra keys. Same meaning as `-v` on [`lvkit describe`](describe.md). |
 
 Both tools also take `vilib`, `userlib`, `instrlib`, `search_path`, `no_auto_vilib`
 (see [SubVI & vi.lib resolution](subvi-resolution.md)) and `timeout` (seconds; default

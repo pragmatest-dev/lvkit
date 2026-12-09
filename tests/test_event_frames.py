@@ -3,7 +3,6 @@ the terminal of the control it comes from, through every view."""
 
 from __future__ import annotations
 
-import json
 import sqlite3
 from contextlib import closing
 
@@ -16,7 +15,7 @@ from lvkit.index.sql import run_query
 from lvkit.index.store import db_path, save
 from lvkit.load_mode import LoadMode
 from lvkit.models import FPTerminal
-from tests.error_diagrams import Project, project  # noqa: F401
+from tests.error_diagrams import Project, json_event_scopes, project  # noqa: F401
 from tests.event_diagrams import (
     PANEL_CLOSE,
     TIMEOUT,
@@ -110,7 +109,8 @@ def test_the_views_show_the_same_frame_labels(project: Project) -> None:  # noqa
         "[2] Panel Close?",
     ):
         assert f"Frame {label}:" in views.describe
-        assert json.dumps(label)[1:-1] in json.dumps(views.json)
+    (scope,) = json_event_scopes(views.json["body"])
+    assert [len(f["events"]) for f in scope["frames"]] == [1, 2, 1]
     for text in (views.lvnet, views.terse):
         assert "case this-application 'Timeout':" in text
         assert (

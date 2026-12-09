@@ -22,6 +22,7 @@ from .lvnet_grammar import _LVNET_DRIVER_OP, _LVNET_TERMINAL_SEP, _LVNET_TYPE_SE
 from .lvnet_settings import lvnet_settings_group
 from .lvnet_type_write import Expansion, type_text
 from .netlist_models import (
+    NET_REF_CLASSES,
     DefaultValue,
     NetlistScope,
     NetRef,
@@ -157,7 +158,11 @@ def scope_terminal_lines(
     out a hidden terminal that nothing is wired to (§3)."""
     lines: list[str] = []
     for terminal in scope.terminals:
-        if terminal.hidden and not verbose and not isinstance(terminal.source, NetRef):
+        if (
+            terminal.hidden
+            and not verbose
+            and not isinstance(terminal.source, NET_REF_CLASSES)
+        ):
             continue
         lines.append(terminal_line(terminal, render_source, unwired_text, expansion))
         lines.extend(init_back_lines(terminal, handle, render_source, unwired_text))

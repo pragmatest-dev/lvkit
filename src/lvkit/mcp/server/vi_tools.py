@@ -227,19 +227,21 @@ async def read_vi(
     the structure. (The ``.vi`` is read WITHOUT a LabVIEW license — never tell
     the user to open it in LabVIEW to figure out what it does.)
 
-    Boundary ``inputs``/``outputs`` carry the FAITHFUL LabVIEW type descriptor
-    (``Error``, ``TestSuite.lvclass``, ``method--Enum{setUp, tearDown}``); each
-    ``output`` also carries a ``source`` net (which producer drives that indicator, or
-    ``null`` if unwired). The ``body`` is a ``kind``-tagged ``instance``/``scope``
-    tree (scopes nest their frames' bodies, wiring as ``port -> source.net``
-    bindings), and ``components`` are the distinct subVI/primitive typed
-    interfaces. A structure's terminals are named nets a consumer references by
-    name, ``<structure>#<id>.<terminal>``: ``case-structure#139.selector``, an
-    input tunnel ``case-structure#139.in0``, a case output tunnel
-    ``case-structure#139.out0`` (its value depends on the case that ran), a
-    shift register ``while-loop#<id>.shift0``, a loop output tunnel
-    ``for-loop#272.out0`` (per its tunnel mode: last value, indexing, …), and a loop's
-    ``.i``, ``.N`` and ``.condition`` terminals. ``vi_path`` may be
+    The JSON is plain data a ``json.load`` reader understands without lvkit: each
+    terminal and value has one ``type`` object whose ``kind`` is LabVIEW's type
+    word (``Boolean``, ``I32``, ``Array`` with its ``element``, ``Cluster`` with its
+    ``fields``, ``Enum`` with its ``items``, ``Class`` or ``TypeDef`` named by the
+    path the VI stores for its file), and each constant, default and case value is
+    the JSON value of its type (``true``, ``5``, ``"text"``, an enum item's name,
+    nested lists, an object by field name). Boundary ``outputs`` carry a ``source``
+    (which producer drives that indicator, or ``null`` if unwired). A wire's source
+    names its producer by uid: a node terminal ``{node, terminal, index}``, a
+    structure terminal ``{structure, kind, ordinal}`` (``tunnel``,
+    ``shift-register``, ...), a control ``{control, terminal_uid}``, or a constant
+    carrying its own ``value`` and ``type``. The ``body`` is a tree of node,
+    structure (case, loop, sequence, ...), Feedback Node and constant items;
+    structures nest their frames' bodies, and ``components`` are the distinct
+    subVI/primitive typed interfaces. ``vi_path`` may be
     relative to the client's workspace root. ``vilib``/``userlib``/``instrlib`` are the
     folders a recorded ``<vilib>``/``<userlib>``/``<instrlib>`` dependency path starts
     from (each dependency is found only at the path its caller records).
@@ -249,13 +251,11 @@ async def read_vi(
     run before it is stopped and reported as a problem (default 120, or the
     environment variable ``LVKIT_MCP_TIMEOUT_S``; 0 = no limit).
 
-    ``format`` picks the surface: ``"json"`` (default, unchanged when
-    ``verbose=False``) returns the structured dict above; ``verbose=True``
-    additionally nests the ``uses:`` dependency manifest (each resolved
-    subVI's own interface) and every terminal's structured type alongside
-    its existing flattened type string -- the JSON counterpart of
-    ``"lvnet"``'s verbose elements below (see ``netlist_to_dict``'s
-    docstring). ``"lvnet"`` instead returns
+    ``format`` picks the surface: ``"json"`` (default) returns the structured dict
+    above (``format: 2``); ``verbose=True`` makes it lossless: it adds the ``uses:``
+    dependency manifest (each resolved subVI's own interface), the language and each
+    connector-pane terminal's wiring rule, class and uids, so the JSON holds all
+    the model holds. ``"lvnet"`` instead returns
     ``{"lvnet": <text>}`` — the same lvnet text as
     ``lvkit describe --format lvnet``: terse by default, or ``verbose=True`` to
     also inline each direct SubVI's connector-pane interface plus a ``types:``
@@ -330,15 +330,15 @@ async def read_ctl(
     ctx: Context | None = None,
 ) -> dict[str, Any]:
     """READ one ``.ctl`` typedef / custom control in full — its structure as
-    ``{typedef, path, kind, type, default, fields, uses, owned_by?}``. The
-    ``read_vi`` of a control: ``kind`` is the control's own type family (``cluster``,
-    ``enum``, ``ring``, ``primitive``, ``array``, …); a cluster's ``fields`` nest
-    (name, LabVIEW ``type``, the recorded ``default`` — an enum/ring default is the
-    item NAME — and an array's saved ``elements`` or an array-of-clusters' element
-    ``fields``); ``uses`` lists the typedefs/classes it references. ``owned_by``
-    appears only when the control was loaded with an owner. ``verbose=True``
-    additionally nests every type's full structure (``lv_type`` / ``root_type``).
-    ``format="lvnet"`` instead returns ``{"lvnet": <text>}`` — the lvnet
+    ``{format, path, typedef, type, uses, owned_by, status, default}``. The
+    ``read_vi`` of a control: ``type`` is the control's own type object (``kind`` is
+    LabVIEW's type word: ``Cluster`` with its ``fields``, ``Enum`` with its
+    ``items``, ``Array``, ``Boolean``, ...) and ``default`` its saved value as the
+    JSON value of that type (an enum default is the item NAME, a cluster an object
+    by field name); ``uses`` lists the typedefs/classes it references by the path
+    the control stores for each, and ``owned_by`` the files that own it when it was
+    loaded with an owner. ``format="lvnet"`` instead returns
+    ``{"lvnet": <text>}`` — the lvnet
     ``control-file`` document (the same text as
     ``lvkit describe --format lvnet``): its ``uses``, its
     ``type`` in the lossless type grammar, each field with its ``default``, and

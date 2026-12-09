@@ -272,7 +272,7 @@ def test_a_constant_with_no_value_takes_it_from_the_default_data(
     assert f"    front-panel::'result' = {lvnet}" in views.terse.splitlines()
     line = f"    front-panel::'result' with (constant=#701) = {lvnet}"
     assert line in views.diagram.splitlines()
-    assert views.json["outputs"][0]["source"]["bare"] == lvnet
+    assert views.json["outputs"][0]["source"]["value"] == value
     function, source, gaps = _generate(views)
     assert gaps == []
     assert function().result == value  # type: ignore[attr-defined]

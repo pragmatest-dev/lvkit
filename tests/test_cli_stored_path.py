@@ -135,8 +135,8 @@ def test_without_the_flag_the_dependencies_carry_no_hash(
     plain_flags = [f for f in flags if f != "--dependency-hashes"]
     assert _lvkit(monkeypatch, *plain_flags) == 0
     plain = json.loads(capsys.readouterr().out)
-    assert "sha256" not in plain["dependencies"][0]
-    del hashed["dependencies"][0]["sha256"]
+    assert plain["dependencies"][0]["sha256"] is None
+    hashed["dependencies"][0]["sha256"] = None
     assert plain == hashed
 
 
@@ -158,7 +158,7 @@ def test_an_unreadable_dependency_has_no_hash_and_is_a_problem(
     assert _lvkit(monkeypatch, *flags) == 3
     captured = capsys.readouterr()
     (entry,) = json.loads(captured.out)["dependencies"]
-    assert "sha256" not in entry
+    assert entry["sha256"] is None
     assert captured.err.startswith(
         "warning: fallback/property_write_read.vi: describe: "
         f"could not be read to compute its SHA-256 ({error.strerror})\n"

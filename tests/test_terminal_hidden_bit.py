@@ -74,11 +74,11 @@ def test_no_terminal_is_hidden_without_the_bit(tmp_path: Path) -> None:
     assert _hidden_by_index(graph, vi_name) == {1: False, 0: False}
 
 
-def test_describe_and_json_read_the_same_with_the_bit_set_or_clear(
+def test_describe_reads_the_same_and_json_marks_the_hidden_terminal(
     tmp_path: Path,
 ) -> None:
-    """Describe and JSON do not write the bit yet: the hidden terminal changes
-    neither text."""
+    """Describe does not write the bit: the hidden terminal changes no text. JSON
+    marks the terminal ``hidden`` and holds no default for it."""
     shown = _graph(tmp_path / "shown", _prim_xml(SHOWN_FLAGS, SHOWN_FLAGS))
     hidden = _graph(tmp_path / "hidden", _prim_xml(HIDDEN_FLAGS, HIDDEN_FLAGS))
     assert describe_vi(*hidden, verbose=True) == describe_vi(*shown, verbose=True)
@@ -86,9 +86,11 @@ def test_describe_and_json_read_the_same_with_the_bit_set_or_clear(
         netlist_to_dict(build_netlist_from_graph(*pair), verbose=True)
         for pair in (hidden, shown)
     ]
-    for text in texts:
-        text.pop("vi")
-    assert texts[0] == texts[1]
+    marks = [
+        {t["index"]: t["hidden"] for t in text["body"][0]["inputs"]} for text in texts
+    ]
+    assert marks == [{1: True}, {1: False}]
+    assert texts[0]["body"][0]["inputs"][0]["default"] is None
 
 
 def test_a_hidden_terminal_is_not_listed_in_the_connector_panel() -> None:

@@ -17,6 +17,7 @@ from __future__ import annotations
 from .border_kind import BorderKind
 from .lvnet_settings import settings_items
 from .netlist_models import (
+    NET_REF_CLASSES,
     NetlistConstant,
     NetlistControlRead,
     NetlistFeedback,
@@ -74,7 +75,7 @@ def _collect_refs(items: list[NetlistItem], names: NetNames) -> list[NetRef]:
                     hop_input_tunnels(t.source, names)
                     for t in item.terminals
                     if t.net.kind is BorderKind.SELECTOR
-                    and isinstance(t.source, NetRef)
+                    and isinstance(t.source, NET_REF_CLASSES)
                 )
                 for frame in item.frames:
                     refs.extend(_collect_refs(frame.body, names))
@@ -246,7 +247,7 @@ def scope_header(scope: NetlistScope, ambiguous: set[str], names: NetNames) -> s
             t.source
             for t in scope.terminals
             if t.net.kind in (BorderKind.SELECTOR, BorderKind.CONDITION)
-            and isinstance(t.source, NetRef)
+            and isinstance(t.source, NET_REF_CLASSES)
         ),
         None,
     )

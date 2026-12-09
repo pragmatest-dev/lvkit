@@ -1450,12 +1450,11 @@ def cmd_describe(args: argparse.Namespace) -> int:
 
         fmt = getattr(args, "format", "text")
         if fmt == "json":
-            # Same structured netlist the MCP read_vi tool returns — parity
-            # so a non-MCP (CLI/CI/skill) consumer gets the structured read too.
-            # -v/--verbose additionally surfaces the `uses:` dependency
-            # manifest (+ each subVI's interface) and every terminal's
-            # structured type -- the JSON counterpart of `--format lvnet`'s
-            # verbose elements (see `netlist_to_dict`'s docstring).
+            # Same structured netlist the MCP read_vi tool returns: plain JSON
+            # data written by pydantic from the netlist model. -v/--verbose makes
+            # it lossless (the `uses:` dependency manifest with each subVI's
+            # interface, the language, each pane terminal's wiring rule, class
+            # and uids).
             from .graph.netlist import (
                 build_netlist_from_graph,
                 netlist_to_dict,

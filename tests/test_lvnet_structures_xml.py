@@ -79,21 +79,16 @@ def test_an_unwired_case_output_is_a_default_not_a_constant(tmp_path: Path) -> N
     views = load(tmp_path, cases.case_xml())
     (merge,) = views.json["body"][0]["outputs"]
     assert [
-        (c["frame"], c["source"]["kind"] if "kind" in c["source"] else "net")
-        for c in merge["cases"]
-    ] == [("False", "default"), ("True", "net")]
-    assert merge["cases"][0]["source"]["literal"] == "0"
+        (c["position"], c["source"].get("kind", "wire")) for c in merge["cases"]
+    ] == [(0, "value"), (1, "wire")]
+    assert merge["cases"][0]["source"]["value"] == 0
     in0 = next(
         t
         for t in views.json["body"][0]["terminals"]
-        if t["net"] == "case-structure#600.in0"
+        if t["net"]["kind"] == "structure input tunnel" and t["net"]["ordinal"] == 0
     )
-    assert in0["source"] == {
-        "node": None,
-        "terminal": "7",
-        "occurrence": None,
-        "bare": "7",
-    }
+    assert in0["source"]["constant"] == "701"
+    assert in0["source"]["value"] == 7
 
 
 def test_describe_keeps_to_the_frames(tmp_path: Path) -> None:
@@ -118,12 +113,12 @@ def test_a_for_loop_opens_with_its_unread_input_then_its_count(
         "      tunnel in0 : I32 with (constant=#703) = 7"
     )
     terminals = views.json["body"][0]["terminals"]
-    assert [t["net"] for t in terminals] == [
-        "for-loop#400.N",
-        "for-loop#400.i",
-        "for-loop#400.in0",
+    assert [(t["net"]["kind"], t["net"]["ordinal"]) for t in terminals] == [
+        ("For Loop count terminal", None),
+        ("iteration terminal", None),
+        ("structure input tunnel", 0),
     ]
-    assert terminals[0]["source"]["terminal"] == "5"
+    assert terminals[0]["source"]["value"] == 5
     _round_trips(views)
 
 
@@ -141,7 +136,7 @@ def test_a_while_loop_says_how_its_condition_reads(tmp_path: Path) -> None:
     (tmp_path / "go").mkdir()
     go = load(tmp_path / "go", cases.loop_xml("whileLoop", stop_if_true=False))
     assert go.diagram.splitlines()[0] == "    while-loop#400 with (stop=if-false):"
-    assert go.json["body"][0]["settings"] == {"stop": "if-false"}
+    assert go.json["body"][0]["settings"] == {"kind": "while", "stop": "if-false"}
     _round_trips(go)
 
 
@@ -176,14 +171,17 @@ def test_a_flat_sequence_drives_a_tunnel_only_in_the_frame_that_wires_it(
         "        flat-sequence#1000::out0 with (constant=#1030) = 3\n"
         + _INCREMENT.format(net="flat-sequence#1000::out0")
     )
-    assert views.json["body"][0]["outputs"] == [
-        {
-            "net": "flat-sequence#1000.out0",
-            "kind": "frame_output",
-            "frame": "1",
-            "value": {"node": None, "terminal": "3", "occurrence": None, "bare": "3"},
-        }
-    ]
+    (drive,) = views.json["body"][0]["outputs"]
+    assert (drive["kind"], drive["net"]["kind"], drive["net"]["ordinal"]) == (
+        "frame-output",
+        "frame output tunnel",
+        0,
+    )
+    assert (drive["position"], drive["value"]["constant"], drive["value"]["value"]) == (
+        1,
+        "1030",
+        3,
+    )
     _round_trips(views)
 
 
@@ -242,14 +240,16 @@ def test_an_event_structure_has_a_timeout_and_one_dynamic_net(tmp_path: Path) ->
         "      in 'x'@1 : I32 = event-structure#4000::dynamic"
     )
     terminals = views.json["body"][0]["terminals"]
-    assert [t["net"] for t in terminals] == [
-        "event-structure#4000.timeout",
-        "event-structure#4000.dynamic",
-        "event-structure#4000.out0",
+    assert [(t["net"]["kind"], t["net"]["ordinal"]) for t in terminals] == [
+        ("Event Structure timeout terminal", None),
+        ("Event Structure dynamic terminal", None),
+        ("frame output tunnel", 0),
     ]
-    assert [o["net"] for o in views.json["body"][0]["outputs"]] == [
-        "event-structure#4000.out0",
-        "event-structure#4000.dynamic",
+    assert [
+        (o["kind"], o["net"]["kind"]) for o in views.json["body"][0]["outputs"]
+    ] == [
+        ("case-output-tunnel", "frame output tunnel"),
+        ("frame-output", "Event Structure dynamic terminal"),
     ]
     _round_trips(views)
 
@@ -265,12 +265,10 @@ def test_a_conditional_disable_label_is_one_string_literal(tmp_path: Path) -> No
         "        conditional-disable#3000::out0 unwired\n"
         + _INCREMENT.format(net="conditional-disable#3000::out0")
     )
-    labels = [f["label"] for f in views.json["body"][0]["frames"]]
-    assert labels == ['TARGET==a"b', "Default"]
     assert [
-        (f["value"], f["is_default"], f["active"])
+        (f["condition"], f["is_default"], f["active"])
         for f in views.json["body"][0]["frames"]
-    ] == [('TARGET==a"b', False, True), ("", True, False)]
+    ] == [('TARGET==a"b', False, True), (None, True, False)]
     assert 'Frame "TARGET==a"b" (default):' in views.describe
     assert views.graph.problems() == []
     _round_trips(views)
@@ -284,8 +282,8 @@ def test_a_condition_operator_lvkit_cannot_read_shows_and_is_reported(
         "    conditional-disable#3000:\n      tunnel out0 : I32\n"
         '      subdiagram "TARGET ? a\\"b" with (active=True):\n'
     )
-    labels = [f["label"] for f in views.json["body"][0]["frames"]]
-    assert labels == ['TARGET ? a"b', "Default"]
+    conditions = [f["condition"] for f in views.json["body"][0]["frames"]]
+    assert conditions == ['TARGET ? a"b', None]
     assert 'Frame "TARGET ? a"b" (default):' in views.describe
     (problem,) = views.graph.problems()
     assert (problem.stage, problem.kind, problem.reason) == (
@@ -374,8 +372,8 @@ def test_a_condition_reads_by_its_tree_in_every_view(
         "    conditional-disable#3000:\n      tunnel out0 : I32\n"
         f'      subdiagram "{escaped}" with (active=True):\n'
     )
-    labels = [f["label"] for f in views.json["body"][0]["frames"]]
-    assert labels == [label, "Default"]
+    conditions = [f["condition"] for f in views.json["body"][0]["frames"]]
+    assert conditions == [label, None]
     assert f'Frame "{label}" (default):' in views.describe
     assert views.graph.problems() == []
     _round_trips(views)
@@ -428,7 +426,8 @@ def test_an_event_on_a_control_names_the_control(tmp_path: Path) -> None:
         "      case this-application 'Timeout':\n"
         "      case front-panel::'stop' 'Value Change':"
     )
-    assert views.json["body"][0]["frames"][1]["label"] == '[1] "stop": Value Change'
+    (event,) = views.json["body"][0]["frames"][1]["events"]
+    assert (event["source"]["kind"], event["source"]["name"]) == ("control", "stop")
     _round_trips(views)
 
 
