@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 from lvkit.docs.page_names import PageName
 from lvkit.graph.models import MethodAccessInfo, MethodOverrideInfo
 
+from .panel_section import front_panel_section
 from .typedef_page import TypedefPage
 
 
@@ -105,8 +106,10 @@ class ViPageMixin:
         # Build sections with relative links
         controls_html = self._render_controls_table(controls)
         indicators_html = self._render_indicators_table(indicators)
-        front_panel_html = self._render_off_pane_front_panel(
-            off_pane_controls, off_pane_indicators
+        front_panel_html = front_panel_section(
+            vi_data.get("front_panel_svg"),
+            vi_data.get("front_panel_note"),
+            self._render_off_pane_tables(off_pane_controls, off_pane_indicators),
         )
         dependencies_html = self._render_dependencies_section(
             dependencies, relative_link
@@ -278,22 +281,18 @@ class ViPageMixin:
         </table>
         """
 
-    def _render_off_pane_front_panel(
+    def _render_off_pane_tables(
         self, controls: list[dict[str, Any]], indicators: list[dict[str, Any]]
     ) -> str:
-        """Front-panel controls and indicators that are not on the connector
-        pane; empty when there are none."""
-        if not controls and not indicators:
-            return ""
-        parts = ['<section id="front-panel">']
-        parts.append("<h2>Front Panel (not on the connector pane)</h2>")
+        """Tables of the front-panel controls and indicators that are not on the
+        connector pane; empty when there are none."""
+        parts: list[str] = []
         if controls:
-            parts.append("<h3>Controls</h3>")
+            parts.append("<h3>Controls not on the connector pane</h3>")
             parts.append(self._render_controls_table(controls))
         if indicators:
-            parts.append("<h3>Indicators</h3>")
+            parts.append("<h3>Indicators not on the connector pane</h3>")
             parts.append(self._render_indicators_table(indicators))
-        parts.append("</section>")
         return "\n".join(parts)
 
     def _render_indicators_table(self, indicators: list[dict[str, Any]]) -> str:

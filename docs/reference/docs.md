@@ -2,8 +2,8 @@
 
 Generate cross-referenced static HTML documentation for a VI, library, or
 class — one page per VI, linked to its callers and callees, with inputs,
-outputs, operations, and wiring diagrams. Like `describe`, `docs` never
-requires primitive or vi.lib mappings, so it works on any VI out of the box.
+outputs, the VI's front panel, operations, and wiring diagrams. Like
+`describe`, `docs` never requires primitive or vi.lib mappings, so it works on any VI out of the box.
 
 ## Synopsis
 
@@ -33,8 +33,8 @@ lvkit docs "Result Logger.lvclass" outputs/docs \
 ```
 
 This writes a set of cross-linked HTML pages to `outputs/docs/` — one per VI in
-the class, each showing its signature, operations, and wiring diagram, with
-links to any SubVI it calls and any caller that references it. Open
+the class, each showing its signature, front panel, operations, and wiring diagram,
+with links to any SubVI it calls and any caller that references it. Open
 `outputs/docs/index.html` to start browsing.
 
 ## Notes
