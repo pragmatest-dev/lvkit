@@ -3,6 +3,7 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **`lvkit docs` draws each VI's front panel** on its page, as it already did for a `.ctl`; the controls and indicators not on the connector pane are listed under it.
 - **lvnet reading guide** — `docs/reference/lvnet.md` explains how to read `describe --format lvnet` text, with real examples; the MCP server serves it as the resource `lvkit://lvnet-guide`, and `read_vi` / `read_ctl` point to it.
 - **Fix: a VI saved by LabVIEW 8.x shows its connector pane's required / optional terminals** — every terminal printed `?` (wiring rule unknown) in lvnet and `unknown` in JSON; the rule is read from the file's connector-pane block.
 - **Fix: a class method's Dynamic Dispatch terminals are marked** — lvnet writes `dynamic-dispatch` on them (its own connector pane and its callers' `uses:` lines), JSON's verbose `wiring_rule` says `dynamic-dispatch`, and the connector-pane drawing shows them; they read as plain required/recommended terminals.

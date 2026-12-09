@@ -20,6 +20,8 @@ from lvkit.graph.typedef import (
 )
 from lvkit.models import LVType
 
+from .panel_section import front_panel_section
+
 
 def _type_text(lv_type: LVType | None) -> str:
     return escape(lv_type.type_descriptor()) if lv_type is not None else "unknown"
@@ -115,18 +117,9 @@ class TypedefPageMixin:
         root = info.root_type
         name = escape(info.name)
         sections: list[str] = []
-        if front_panel_svg:
-            sections.append(
-                '<section id="front-panel"><h2>Front Panel</h2>'
-                f'<div class="diagram-container" style="overflow:auto">'
-                f"{front_panel_svg}</div></section>"
-            )
-        elif front_panel_note:
-            sections.append(
-                '<section id="front-panel"><h2>Front Panel</h2>'
-                f'<div class="diagram-note">{escape(front_panel_note)}</div>'
-                "</section>"
-            )
+        panel = front_panel_section(front_panel_svg, front_panel_note)
+        if panel:
+            sections.append(panel)
         type_line = f"<p><strong>Type:</strong> <code>{_type_text(root)}</code>"
         if info.default is not None:
             type_line += f" — default <code>{escape(str(info.default))}</code>"

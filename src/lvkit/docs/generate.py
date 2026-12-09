@@ -30,7 +30,7 @@ from lvkit.project_folders import (
     project_root,
 )
 from lvkit.render import render_vi_with_subvis
-from lvkit.render.front_panel import render_ctl_front_panel
+from lvkit.render.front_panel import render_ctl_front_panel, render_vi_front_panel
 from lvkit.render.icons import resolve_icon_png
 from lvkit.run_report import (
     Problem,
@@ -118,6 +118,23 @@ def _collect_directory_vis(dir_path: Path) -> list[Path]:
     return [p.resolve() for p in rglob_vi_files(dir_path) if p.is_file()]
 
 
+def _render_panel(
+    graph: InMemoryVIGraph,
+    key: str,
+    label: str,
+    render: Callable[[], str | None],
+) -> tuple[str | None, str | None]:
+    """A front-panel drawing and, when rendering it failed, the note that takes
+    its place. The failure is recorded as a document problem."""
+    try:
+        return render(), None
+    except Exception as exc:
+        graph.record_problem(
+            key, problem_for_exception(label, ProblemStage.DOCUMENT, exc, key)
+        )
+        return None, "Front panel unavailable: it could not be rendered."
+
+
 def _generate_typedef_pages(
     graph: InMemoryVIGraph,
     generator: HTMLDocGenerator,
@@ -127,17 +144,12 @@ def _generate_typedef_pages(
     can't be rendered leaves a note on the page (and is logged) rather than a
     silently missing section."""
     for info in typedef_infos:
-        note = None
-        try:
-            svg = render_ctl_front_panel(graph, info.key)
-        except Exception as exc:
-            graph.record_problem(
-                info.key,
-                problem_for_exception(
-                    graph.vi_label(info.key), ProblemStage.DOCUMENT, exc, info.key
-                ),
-            )
-            svg, note = None, "Front panel unavailable: it could not be rendered."
+        svg, note = _render_panel(
+            graph,
+            info.key,
+            graph.vi_label(info.key),
+            lambda: render_ctl_front_panel(graph, info.key),
+        )
         generator.generate_typedef_page(info, svg, note)
 
 
@@ -341,6 +353,13 @@ def _prepare_vi_documentation_data(
         )
         diagram_svg, subvi_nodes = None, {}
 
+    front_panel_svg, front_panel_note = _render_panel(
+        graph,
+        vi_name,
+        graph.key_label(vi_name),
+        lambda: render_vi_front_panel(graph, vi_name),
+    )
+
     # Class hierarchy navigation: only set for class method VIs.
     owning_class = graph.get_owning_class(vi_name)
     method_access = graph.get_method_access(vi_name) if owning_class else None
@@ -361,6 +380,8 @@ def _prepare_vi_documentation_data(
         "variant_params": variant_params,
         "icon_path": icon_path,
         "diagram_svg": diagram_svg,
+        "front_panel_svg": front_panel_svg,
+        "front_panel_note": front_panel_note,
         # {diagram data-node id -> target subVI key}; the page turns this into
         # click-to-navigate links (navigation lives in the doc layer).
         "subvi_nodes": subvi_nodes,
