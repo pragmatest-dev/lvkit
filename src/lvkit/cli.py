@@ -15,6 +15,7 @@ from .library_folders import run_folders
 
 if TYPE_CHECKING:
     from .graph import InMemoryVIGraph
+    from .index.model import VIFacts
     from .output_cache import CachedBody
     from .render import ThemeMode
     from .run_report import RunProblems
@@ -56,6 +57,7 @@ from .render_view import VIEW_CHOICES, RenderView, is_control, views_for
 from .run_report import (
     EXIT_USAGE,
     CacheWriteError,
+    Problem,
     ProblemKind,
     ProblemStage,
     declined,
@@ -1169,6 +1171,41 @@ def _add_graphop_parser(
     add_fail_fast_arg(p)
 
 
+def _record_unindexed(
+    vi_paths: list[Path],
+    facts: list[VIFacts],
+    run: RunProblems,
+    no_refresh: bool,
+) -> int:
+    """Record one problem per project VI the index does not have (a VI missing
+    from the index could itself be a caller), and return how many. Identity is the
+    resolved path, so stale rows cannot make a partial index look complete; a VI
+    that already has a problem in ``run`` (unreadable) is not reported twice."""
+    indexed = {Path(f.path) for f in facts}
+    known = {p.vi for p in run.report().problems}
+    reason = (
+        "not in the index; rerun without --no-refresh"
+        if no_refresh
+        else "not in the index"
+    )
+    missing = 0
+    for path in sorted({p.resolve() for p in vi_paths} - indexed):
+        missing += 1
+        label = run.settings.label(path)
+        if label in known:
+            continue
+        run.add(
+            Problem(
+                vi=label,
+                key=str(path),
+                stage=ProblemStage.INDEX,
+                kind=ProblemKind.NOT_INDEXED,
+                reason=reason,
+            )
+        )
+    return missing
+
+
 def cmd_graph_op(args: argparse.Namespace) -> int:
     """Handle callers/callees/blast-radius — typed call-graph ops over the
     node-spine call graph (no MCP twin; an MCP client uses `query` over
@@ -1216,6 +1253,9 @@ def cmd_graph_op(args: argparse.Namespace) -> int:
     try:
         if args.command == "blast-radius":
             br = blast_radius(facts, vi, depth=args.depth)
+            missing = _record_unindexed(vi_paths, facts, run, args.no_refresh)
+            if missing and not br.dependents:
+                return finish(run, stopped=True)
             shown = replace(
                 br,
                 vi_key=label(br.vi_key),
@@ -1240,6 +1280,15 @@ def cmd_graph_op(args: argparse.Namespace) -> int:
         for candidate in exc.candidates:
             print(f"    {label(candidate)}", file=sys.stderr)
         return 1
+
+    missing = (
+        _record_unindexed(vi_paths, facts, run, args.no_refresh)
+        if args.command == "callers"
+        else 0
+    )
+    if missing and not paths:
+        return finish(run, stopped=True)
+
     if args.format == "json":
         print(json.dumps(paths))
     else:

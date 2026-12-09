@@ -94,6 +94,9 @@ class ProblemKind(StrEnum):
     # container's list decides: the VI is a member only when it is listed. A
     # note: both files are read whole.
     MEMBERSHIP = "membership"
+    # A project VI the stored index does not have, so an answer about callers or
+    # dependents may miss it. A problem, not a note: the run is Partial.
+    NOT_INDEXED = "not indexed"
 
 
 class Outcome(StrEnum):
