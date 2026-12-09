@@ -76,7 +76,6 @@ from .dependency_hash import dependency_sha256
 from .dependency_path import dependency_path
 from .interface_order import requirement_state
 from .lvnet_binding import needs_constant_line
-from .lvnet_case_values import case_entries, case_value_text
 from .lvnet_express_configuration import configuration_text
 from .models import (
     AnyGraphNode,
@@ -109,6 +108,7 @@ from .netlist_border_terminals import (
     build_sequence_local_terminals,
 )
 from .netlist_call_patterns import entry_patterns
+from .netlist_case_match import case_frame_matches
 from .netlist_events import netlist_event
 from .netlist_fp_placement import (
     FrontPanelPlacements,
@@ -1895,9 +1895,7 @@ def _build_case_outputs_gn(
     gammas: list[GammaMerge] = []
     for k, outer in enumerate(outers):
         cases: list[GammaCase] = []
-        for i, (raw_frame, nl_frame) in enumerate(
-            zip(node.frames, frames, strict=True)
-        ):
+        for i, raw_frame in enumerate(node.frames):
             key = frame_key(raw_frame, i)
             inner = next(
                 (
@@ -1919,9 +1917,7 @@ def _build_case_outputs_gn(
                 inner,
                 outer,
             )
-            cases.append(
-                GammaCase(frame_key=nl_frame.output_key, source=source, position=i)
-            )
+            cases.append(GammaCase(source=source, position=i))
         gammas.append(
             GammaMerge(
                 net=StructureTerminal(case_uid, BorderKind.CASE_OUTPUT, k),
@@ -1963,13 +1959,12 @@ def _build_case_scope_gn(
     selector = _selector_ref_gn(graph, ctx, vi_name, build_ctx, node.selector_terminal)
     passthrough = _has_output_tunnel_gn(node)
     lv_type, is_error = case_selector_type_gn(node)
-    entries = [case_entries(frame, lv_type, is_error) for frame in node.frames]
     frames = [
         NetlistFrame(
-            label=_selector_label(frame, lv_type, is_error),
-            value=case_value_text(entries[i]),
             is_default=frame.is_default,
-            values=entries[i],
+            error_case=error_case,
+            all_codes=all_codes,
+            matches=matches,
             body=_build_items_gn(
                 graph,
                 ctx,
@@ -1982,6 +1977,9 @@ def _build_case_scope_gn(
             passthrough=passthrough,
         )
         for i, frame in enumerate(node.frames)
+        for error_case, all_codes, matches in [
+            case_frame_matches(frame, lv_type, is_error)
+        ]
     ]
     case_uid = uid_of(node.id)
     outputs: list[ScopeOutput] = [
@@ -2038,8 +2036,7 @@ def _build_disabled_scope_gn(
     conditional = node.kind is DisableStructureKind.CONDITIONAL
     frames = [
         NetlistFrame(
-            label=str(frame.selector_value),
-            value=(frame.condition or "") if conditional else str(i),
+            condition=frame.condition,
             is_default=conditional and frame.condition is None,
             active=frame.is_default,
             body=_build_items_gn(
@@ -2079,8 +2076,8 @@ def _build_event_scope_gn(
     controls = (*ctx.inputs, *ctx.off_pane_inputs, *ctx.outputs, *ctx.off_pane_outputs)
     frames = [
         NetlistFrame(
-            label=frame.event_label,
-            value=str(frame.index),
+            event_label=frame.event_label,
+            index=frame.index,
             is_default=False,
             events=[netlist_event(e, controls, uid_of) for e in frame.events],
             body=_build_items_gn(
@@ -2120,8 +2117,7 @@ def _build_sequence_scope_gn(
     sequence frame, in index order."""
     frames = [
         NetlistFrame(
-            label=str(frame.index),
-            value=str(frame.index),
+            index=frame.index,
             is_default=False,
             body=_build_items_gn(
                 graph,
@@ -2143,7 +2139,6 @@ def _build_sequence_scope_gn(
             drives.append(
                 SequenceLocalUnreadable(
                     net=StructureTerminal(seq_uid, BorderKind.SEQUENCE_LOCAL, k),
-                    frame=frames[link.unreadable_frame].value,
                     reason=link.unreadable,
                     position=link.unreadable_frame,
                 )
@@ -2156,7 +2151,6 @@ def _build_sequence_scope_gn(
             drives.append(
                 SequenceLocalDrive(
                     net=StructureTerminal(seq_uid, BorderKind.SEQUENCE_LOCAL, k),
-                    frame=frames[link.write_frame].value,
                     value=value,
                     position=link.write_frame,
                 )
@@ -2289,8 +2283,6 @@ def _build_loop_scope_gn(
         placement=(node.id, None),
     )
     frame = NetlistFrame(
-        label="",
-        value="",
         is_default=False,
         body=body,
         passthrough=_has_output_tunnel_gn(node),
@@ -2359,8 +2351,6 @@ def _build_inplace_scope_gn(
         placement=(node.id, None),
     )
     frame = NetlistFrame(
-        label="",
-        value="",
         is_default=False,
         body=body,
         passthrough=_has_output_tunnel_gn(node),

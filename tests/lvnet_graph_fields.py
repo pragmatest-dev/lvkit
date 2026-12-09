@@ -520,7 +520,7 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "the type of the local's terminals is the type of its Terminal line",
         ),
         write_terminal=carried("SequenceLocalDrive.value", f"{_BUILD}:2014-2025"),
-        write_frame=carried("SequenceLocalDrive.frame", f"{_BUILD}:2014-2025"),
+        write_frame=carried("SequenceLocalDrive.position", f"{_BUILD}:2014-2025"),
         read_terminals=carried(
             "StructureTerminal.ordinal",
             f"{_BUILD}:935-945",
@@ -528,7 +528,7 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         ),
         unreadable=carried("SequenceLocalUnreadable.reason", f"{_BUILD}:2004-2012"),
         unreadable_frame=carried(
-            "SequenceLocalUnreadable.frame", f"{_BUILD}:2004-2012"
+            "SequenceLocalUnreadable.position", f"{_BUILD}:2004-2012"
         ),
     ),
     **_rows(
@@ -547,7 +547,7 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "Conditional Disable); " + _PHASE_D,
         ),
         active_frame=carried(
-            "NetlistFrame.label",
+            "NetlistFrame.active",
             "graph/models.py:431-433",
             "it drives the frame labels at parse time; for a saved copy it is "
             "NetlistDependency.type_specializations (saved_copy_dependencies.py:67)",
@@ -580,59 +580,59 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
     ),
     **_rows(
         m.CaseFrame,
-        selector_value=carried("NetlistFrame.value", f"{_BUILD}:1842,1908"),
+        selector_value=carried("NetlistFrame.matches", f"{_BUILD}:1842,1908"),
         is_default=carried(
             "NetlistFrame.is_default",
             f"{_BUILD}:1843,1909",
             "a Disable structure's frame carries it as NetlistFrame.active",
         ),
         condition=carried(
-            "NetlistFrame.value",
+            "NetlistFrame.condition",
             f"{_BUILD}:1790",
             "a Conditional Disable frame's condition; none is its default frame",
         ),
         selector_ranges=carried(
-            "NetlistFrame.values",
+            "NetlistFrame.matches",
             f"{_BUILD}:1841,1844",
             "formatted by op_walk.py:414-422",
         ),
         selector_strings=carried(
-            "NetlistFrame.values", f"{_BUILD}:1841,1844", "formatted by op_walk.py:425"
+            "NetlistFrame.matches", f"{_BUILD}:1841,1844", "formatted by op_walk.py:425"
         ),
         selector_string_ranges=carried(
-            "NetlistFrame.values", f"{_BUILD}:1841,1844", "formatted by op_walk.py:426"
+            "NetlistFrame.matches", f"{_BUILD}:1841,1844", "formatted by op_walk.py:426"
         ),
         boolean_value=carried(
-            "NetlistFrame.values", f"{_BUILD}:1844", "op_walk.py:462-463"
+            "NetlistFrame.matches", f"{_BUILD}:1844", "op_walk.py:462-463"
         ),
         is_no_error=carried(
-            "NetlistFrame.values", f"{_BUILD}:1844", "op_walk.py:433,452"
+            "NetlistFrame.error_case", f"{_BUILD}:1844", "op_walk.py:433,452"
         ),
     ),
     **_rows(
         m.SelectorRange,
-        start=carried("NetlistFrame.values", "graph/op_walk.py:352-373"),
-        end=carried("NetlistFrame.values", "graph/op_walk.py:352-373"),
-        open_start=carried("NetlistFrame.values", "graph/op_walk.py:361-364"),
-        open_end=carried("NetlistFrame.values", "graph/op_walk.py:361-366"),
+        start=carried("NetlistFrame.matches", "graph/op_walk.py:352-373"),
+        end=carried("NetlistFrame.matches", "graph/op_walk.py:352-373"),
+        open_start=carried("NetlistFrame.matches", "graph/op_walk.py:361-364"),
+        open_end=carried("NetlistFrame.matches", "graph/op_walk.py:361-366"),
     ),
     **_rows(
         m.StringRange,
-        start=carried("NetlistFrame.values", "graph/op_walk.py:426"),
-        end=carried("NetlistFrame.values", "graph/op_walk.py:426"),
+        start=carried("NetlistFrame.matches", "graph/op_walk.py:426"),
+        end=carried("NetlistFrame.matches", "graph/op_walk.py:426"),
     ),
     **_rows(
         m.SequenceFrame,
-        index=carried("NetlistFrame.label", f"{_BUILD}:1985-1986"),
+        index=carried("NetlistFrame.index", f"{_BUILD}:1985-1986"),
     ),
     **_rows(
         m.EventFrame,
         index=carried(
-            "NetlistFrame.value",
+            "NetlistFrame.index",
             f"{_BUILD}:1829",
             "the frame's position in the structure, written as its value",
         ),
-        event_label=carried("NetlistFrame.label", f"{_BUILD}:1947-1948"),
+        event_label=carried("NetlistFrame.event_label", f"{_BUILD}:1947-1948"),
         events=carried(
             "NetlistFrame.events",
             f"{_BUILD}:1830",

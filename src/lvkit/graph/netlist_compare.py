@@ -128,8 +128,9 @@ FIELD_RULES: dict[_Key, FieldRule] = {
     **_rules(
         _DV,
         "§8.2",
-        "the display text of the frame's values",
-        [(NetlistFrame, "label")],
+        "an event frame's display name, built from its events when the module is "
+        "built; text writes the events",
+        [(NetlistFrame, "event_label")],
     ),
     **_rules(
         _DV,

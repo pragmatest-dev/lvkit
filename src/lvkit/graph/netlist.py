@@ -83,6 +83,9 @@ from .netlist_models import (
     BoundaryOutput as BoundaryOutput,  # noqa: F401 -- re-exported for external callers
 )
 from .netlist_models import (
+    CaseMatch as CaseMatch,  # noqa: F401 -- re-exported for external callers
+)
+from .netlist_models import (
     ConnectorPane as ConnectorPane,  # noqa: F401 -- re-exported for external callers
 )
 from .netlist_models import (

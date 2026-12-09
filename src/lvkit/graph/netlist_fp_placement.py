@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 
 from ..models import FPTerminal, Terminal
 from .core import uid_of
+from .netlist_frame_text import frame_value_text
 from .netlist_models import (
     BoundaryOutput,
     NetlistControlRead,
@@ -124,10 +125,12 @@ def placed_scopes(module: NetlistModule) -> PlacedScopes:
         for item in items:
             if not isinstance(item, NetlistScope):
                 continue
-            for frame in item.frames:
+            for position, frame in enumerate(item.frames):
                 where: Scope = (
                     item.uid,
-                    None if item.kind in _SINGLE_BODY_KINDS else frame.value,
+                    None
+                    if item.kind in _SINGLE_BODY_KINDS
+                    else frame_value_text(item, position),
                 )
                 for inner in frame.body:
                     if isinstance(inner, NetlistControlRead):

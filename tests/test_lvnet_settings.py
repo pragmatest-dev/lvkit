@@ -460,7 +460,7 @@ def _loop(uid: str, kind: str, settings, outputs=None, count=None, selector=None
         kind=kind,
         terminals=terminals,
         condition=selector,
-        frames=[NetlistFrame(label="", value="", is_default=False, body=[])],
+        frames=[NetlistFrame(is_default=False, body=[])],
         outputs=outputs or [],
         settings=settings,
     )
@@ -518,8 +518,6 @@ def test_a_terse_for_loop_keeps_its_settings_and_its_handle() -> None:
 @pytest.mark.parametrize("insensitive", [False, True])
 def test_case_insensitive_round_trips(insensitive: bool) -> None:
     frames = _frames("A", "B")
-    for frame in frames:
-        frame.values = (frame.label,)
     scope = NetlistScope(
         uid="5",
         kind="case",

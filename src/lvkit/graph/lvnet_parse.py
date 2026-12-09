@@ -41,7 +41,7 @@ from dataclasses import dataclass, field, replace
 from enum import Enum
 from typing import TypeVar
 
-from .lvnet_case_values import CASE_FRAME_WORD, case_value_text, read_case_header
+from .lvnet_case_values import CASE_FRAME_WORD, read_case_header
 from .lvnet_cursor import Cursor, indent_len
 from .lvnet_event_write import split_events
 from .lvnet_front_panel_section import (
@@ -448,9 +448,8 @@ class ParsedFrame:
     drives ... inside the frame")."""
 
     # The frame's header text as written: a sequence frame's index, a disable
-    # subdiagram's head (``enabled``, ``default``, an index, a quoted condition), a
-    # case's values joined by ``, `` (empty for a default frame with no value of its
-    # own).
+    # subdiagram's head (``enabled``, ``default``, an index, a quoted condition);
+    # empty for a case frame (its entries are ``values``).
     label: str = ""
     body: tuple[ParsedBodyItem, ...] = ()
     drives: tuple[ParsedDrive, ...] = ()
@@ -993,14 +992,7 @@ def _parse_case_scope(
     frames = []
     for header, frame in framed:
         values, is_default = read_case_header(header)
-        frames.append(
-            replace(
-                frame,
-                label=case_value_text(values),
-                values=values,
-                is_default=is_default,
-            )
-        )
+        frames.append(replace(frame, values=values, is_default=is_default))
     return ParsedScope(
         kind="case-structure",
         uid=uid,

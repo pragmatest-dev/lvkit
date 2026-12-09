@@ -70,6 +70,7 @@ from .netlist import (
     instance_line,
     scope_header,
 )
+from .netlist_frame_text import frame_label_text
 from .netref_text import net_names
 from .op_walk import (
     _const_value_str,
@@ -2999,7 +3000,7 @@ def _netlist_diff(
             raise AssertionError(
                 f"the {side} netlist has no frame {position} of structure {side_uid}"
             )
-        return scope.frames[position].label
+        return frame_label_text(scope, position)
 
     def wire_content(c: ElementChange, siblings: list[ElementChange]) -> str | None:
         """ASCII connectivity line for a standalone wire change, or ``None``

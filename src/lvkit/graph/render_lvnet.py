@@ -22,7 +22,7 @@ from ..string_literal import quote_name, quote_string
 from ..terminal_default import DefaultBehavior
 from ..vi_files import strip_vi_extension
 from .border_kind import BorderKind, terminal_word
-from .lvnet_case_values import case_header, case_line
+from .lvnet_case_values import case_entries, case_header, case_line, selector_type
 from .lvnet_drives import (
     SourceText,
     drive_line,
@@ -761,8 +761,9 @@ def _render_lvnet_case_scope(
         scope, indent + _LVNET_INDENT, lines, handles, verbose=verbose
     )
     body_indent = indent + _LVNET_INDENT * 2
+    selector = selector_type(scope)
     for pos, frame in enumerate(scope.frames):
-        header = case_header(frame.values, frame.is_default)
+        header = case_header(case_entries(frame, selector), frame.is_default)
         lines.append(f"{indent + _LVNET_INDENT}{case_line(header)}")
         _render_lvnet_items(frame.body, body_indent, lines, handles, verbose=verbose)
         for net, source_str in frame_drives(scope, pos, lvnet_source_text(handles)):
@@ -785,7 +786,7 @@ def _render_lvnet_sequence_scope(
     body_indent = indent + _LVNET_INDENT
     _render_terminal_lines(scope, body_indent, lines, handles, verbose=verbose)
     for pos, frame in enumerate(scope.frames):
-        lines.append(f"{body_indent}{FRAME_WORD} {frame.value}{_LVNET_BLOCK_OPEN}")
+        lines.append(f"{body_indent}{FRAME_WORD} {frame.index}{_LVNET_BLOCK_OPEN}")
         _render_lvnet_items(
             frame.body, body_indent + _LVNET_INDENT, lines, handles, verbose=verbose
         )
@@ -809,7 +810,7 @@ def _render_lvnet_disabled_scope(
     body_indent = indent + _LVNET_INDENT
     _render_terminal_lines(scope, body_indent, lines, handles, verbose=verbose)
     for pos, frame in enumerate(scope.frames):
-        header = subdiagram_header(scope.disable_kind, frame)
+        header = subdiagram_header(scope.disable_kind, frame, pos)
         lines.append(f"{body_indent}{header}{_LVNET_BLOCK_OPEN}")
         _render_lvnet_items(
             frame.body, body_indent + _LVNET_INDENT, lines, handles, verbose=verbose

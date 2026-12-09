@@ -21,45 +21,50 @@ TYPE_SPEC = DisableStructureKind.TYPE_SPEC
 
 
 def _frame(
-    value: str, *, is_default: bool = False, active: bool = False
+    condition: str | None = None, *, is_default: bool = False, active: bool = False
 ) -> NetlistFrame:
     return NetlistFrame(
-        label=value, value=value, is_default=is_default, active=active, body=[]
+        condition=condition, is_default=is_default, active=active, body=[]
     )
 
 
 @pytest.mark.parametrize(
-    ("kind", "frame", "text"),
+    ("kind", "frame", "position", "text"),
     [
-        (DIAGRAM, _frame("0", active=True), "subdiagram enabled"),
-        (DIAGRAM, _frame("1"), "subdiagram disabled"),
-        (CONDITIONAL, _frame('A=="x"'), 'subdiagram "A==\\"x\\""'),
+        (DIAGRAM, _frame(active=True), 0, "subdiagram enabled"),
+        (DIAGRAM, _frame(), 1, "subdiagram disabled"),
+        (CONDITIONAL, _frame('A=="x"'), 0, 'subdiagram "A==\\"x\\""'),
         (
             CONDITIONAL,
             _frame("RUN==1", active=True),
+            0,
             'subdiagram "RUN==1" with (active=True)',
         ),
-        (CONDITIONAL, _frame("", is_default=True), "subdiagram default"),
+        (CONDITIONAL, _frame(is_default=True), 0, "subdiagram default"),
         (
             CONDITIONAL,
-            _frame("", is_default=True, active=True),
+            _frame(is_default=True, active=True),
+            0,
             "subdiagram default with (active=True)",
         ),
-        (TYPE_SPEC, _frame("2"), "subdiagram 2"),
-        (TYPE_SPEC, _frame("0", active=True), "subdiagram 0 with (active=True)"),
+        (TYPE_SPEC, _frame(), 2, "subdiagram 2"),
+        (TYPE_SPEC, _frame(active=True), 0, "subdiagram 0 with (active=True)"),
     ],
 )
 def test_a_subdiagram_line_is_read_back_to_the_frame_it_was_written_from(
-    kind: DisableStructureKind, frame: NetlistFrame, text: str
+    kind: DisableStructureKind, frame: NetlistFrame, position: int, text: str
 ) -> None:
-    header = subdiagram_header(kind, frame)
+    header = subdiagram_header(kind, frame, position)
     assert header == text
     head, active = read_subdiagram_header(
         header.removeprefix(SUBDIAGRAM_WORD + " "), "t"
     )
-    position = int(frame.value) if kind is not CONDITIONAL else 0
-    value, is_default, running = disable_frame_fields(kind, head, active, position, "t")
-    assert (value, is_default, running) == (frame.value, frame.is_default, frame.active)
+    condition, is_default, running = disable_frame_fields(kind, head, active, "t")
+    assert (condition, is_default, running) == (
+        frame.condition,
+        frame.is_default,
+        frame.active,
+    )
 
 
 @pytest.mark.parametrize(
@@ -77,4 +82,4 @@ def test_a_head_the_kind_does_not_write_is_an_error(
     kind: DisableStructureKind, head: str, active: bool | None
 ) -> None:
     with pytest.raises(LvnetParseError, match="subdiagram"):
-        disable_frame_fields(kind, head, active, 0, "T")
+        disable_frame_fields(kind, head, active, "T")

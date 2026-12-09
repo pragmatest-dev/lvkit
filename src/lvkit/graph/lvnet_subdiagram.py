@@ -23,10 +23,12 @@ ENABLED_WORD = "enabled"
 DISABLED_WORD = "disabled"
 
 
-def subdiagram_header(kind: DisableStructureKind, frame: NetlistFrame) -> str:
-    """The text of a Disable structure's subdiagram line before its ``:``:
-    ``subdiagram enabled``, ``subdiagram "A==1" with (active=True)``,
-    ``subdiagram 2``."""
+def subdiagram_header(
+    kind: DisableStructureKind, frame: NetlistFrame, position: int
+) -> str:
+    """The text of a Disable structure's subdiagram line before its ``:``, for the
+    frame at ``position``: ``subdiagram enabled``, ``subdiagram "A==1" with
+    (active=True)``, ``subdiagram 2``."""
     if kind is DisableStructureKind.DIAGRAM:
         head = ENABLED_WORD if frame.active else DISABLED_WORD
         return f"{SUBDIAGRAM_WORD} {head}"
@@ -34,10 +36,10 @@ def subdiagram_header(kind: DisableStructureKind, frame: NetlistFrame) -> str:
         head = (
             _LVNET_DEFAULT_KEYWORD
             if frame.is_default
-            else lvnet_literal_token(frame.value)
+            else lvnet_literal_token(frame.condition or "")
         )
     else:
-        head = frame.value
+        head = str(position)
     settings = lvnet_settings_group(SubdiagramSettings(active=frame.active))
     return f"{SUBDIAGRAM_WORD} {head}{settings}"
 
@@ -53,11 +55,11 @@ def disable_frame_fields(
     kind: DisableStructureKind,
     head: str,
     active_setting: bool | None,
-    position: int,
     where: str,
-) -> tuple[str, bool, bool]:
-    """``(value, is_default, active)`` of the subdiagram at ``position`` whose line
-    says ``head`` and ``active_setting``."""
+) -> tuple[str | None, bool, bool]:
+    """``(condition, is_default, active)`` of the subdiagram whose line says ``head``
+    and ``active_setting``: the condition of a Conditional Disable's frame, ``None``
+    for every other."""
     if kind is DisableStructureKind.DIAGRAM:
         if head not in (ENABLED_WORD, DISABLED_WORD) or active_setting is not None:
             raise LvnetParseError(
@@ -65,11 +67,11 @@ def disable_frame_fields(
                 f"{ENABLED_WORD}:' or 'subdiagram {DISABLED_WORD}:', got "
                 f"{head!r}"
             )
-        return str(position), False, head == ENABLED_WORD
+        return None, False, head == ENABLED_WORD
     active = bool(active_setting)
     if kind is DisableStructureKind.CONDITIONAL:
         if head == _LVNET_DEFAULT_KEYWORD:
-            return "", True, active
+            return None, True, active
         if head.startswith('"') and scan_quoted_literal(head, 0) == len(head):
             return unescape_lvnet_string(head), False, active
         raise LvnetParseError(
@@ -82,4 +84,4 @@ def disable_frame_fields(
             f"{where}: a Type Specialization subdiagram is 'subdiagram <index>:', "
             f"got {head!r}"
         )
-    return head, False, active
+    return None, False, active

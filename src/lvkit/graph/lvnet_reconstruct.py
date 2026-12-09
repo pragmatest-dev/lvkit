@@ -84,6 +84,7 @@ from ..parser.constants import (
 from ..parser.node_types import get_display_name
 from .border_kind import BorderKind
 from .interface_order import WiringRequirement
+from .lvnet_case_values import read_case_entries
 from .lvnet_drives import terminal_type
 from .lvnet_event_write import registration_rows_of
 from .lvnet_front_panel_line import PaneFields, pane_fields
@@ -686,17 +687,16 @@ def _reconstruct_scope(
     if item.kind == CASE_WORD:
         frames = [
             NetlistFrame(
-                label=f.label,
-                value=f.label,
                 is_default=f.is_default,
                 body=body_of(f.body),
-                values=f.values,
+                error_case=error_case,
+                matches=matches,
             )
             for f in item.frames
+            for error_case, matches in [read_case_entries(f.values)]
         ]
         outputs = case_outputs(
             item.frames,
-            [f.output_key for f in frames],
             registry,
             tunnels,
             selector_source(terminals),
@@ -711,9 +711,7 @@ def _reconstruct_scope(
         )
 
     if item.kind in LOOP_WORDS:
-        frame = NetlistFrame(
-            label="", value="", is_default=False, body=body_of(item.body)
-        )
+        frame = NetlistFrame(is_default=False, body=body_of(item.body))
         outputs, condition, has_condition = loop_outputs(item, terminals, registry)
         condition_mode = (
             item.settings.stop
@@ -747,12 +745,15 @@ def _reconstruct_scope(
         )
 
     if item.kind in SEQUENCE_WORDS:
-        values = [_sequence_frame_value(f.label, item.uid) for f in item.frames]
         frames = [
-            NetlistFrame(label=v, value=v, is_default=False, body=body_of(f.body))
-            for f, v in zip(item.frames, values, strict=True)
+            NetlistFrame(
+                index=_sequence_frame_index(f.label, item.uid),
+                is_default=False,
+                body=body_of(f.body),
+            )
+            for f in item.frames
         ]
-        outputs = sequence_outputs(item.frames, values, registry, tunnels)
+        outputs = sequence_outputs(item.frames, registry, tunnels)
         check_sequence_local_frames(item.uid, terminals, outputs)
         return NetlistScope(
             uid=item.uid,
@@ -770,68 +771,58 @@ def _reconstruct_scope(
                 disable_kind,
                 f.label,
                 f.active,
-                position,
                 f"{item.kind}#{item.uid}",
             )
-            for position, f in enumerate(item.frames)
+            for f in item.frames
         ]
         frames = [
             NetlistFrame(
-                label=value,
-                value=value,
+                condition=condition,
                 is_default=is_default,
                 active=active,
                 body=body_of(f.body),
             )
-            for f, (value, is_default, active) in zip(item.frames, fields, strict=True)
+            for f, (condition, is_default, active) in zip(
+                item.frames, fields, strict=True
+            )
         ]
         return NetlistScope(
             uid=item.uid,
             kind="disabled",
             frames=frames,
             disable_kind=disable_kind,
-            outputs=case_outputs(
-                item.frames,
-                [f.output_key for f in frames],
-                registry,
-                tunnels,
-            ),
+            outputs=case_outputs(item.frames, registry, tunnels),
             terminals=terminals,
         )
 
     if item.kind == EVENT_WORD:
         rows = registration_rows_of(terminals)
-        keys = [str(position) for position in range(len(item.frames))]
         frames = [
             NetlistFrame(
-                label=key,
-                value=key,
+                index=position,
                 is_default=False,
                 body=body_of(f.body),
                 events=[
                     read_event(text, item.uid, rows, registry) for text in f.events
                 ],
             )
-            for f, key in zip(item.frames, keys, strict=True)
+            for position, f in enumerate(item.frames)
         ]
         return NetlistScope(
             uid=item.uid,
             kind="event",
             frames=frames,
-            outputs=event_outputs(item.frames, keys, registry, tunnels),
+            outputs=event_outputs(item.frames, registry, tunnels),
             terminals=terminals,
         )
 
     if item.kind == IN_PLACE_WORD:
         # A single implicit body, like a loop, plus one drive per
         # ``<handle>::out<k> = <source>`` line.
-        frame = NetlistFrame(
-            label="", value="", is_default=False, body=body_of(item.body)
-        )
+        frame = NetlistFrame(is_default=False, body=body_of(item.body))
         port_drives = [
             FrameOutputDrive(
                 net=structure_terminal(d.net),
-                frame="",
                 value=require_netref(
                     parse_source_token(
                         d.source,
@@ -854,13 +845,13 @@ def _reconstruct_scope(
     raise LvnetReconstructError(f"unrecognized scope kind: {item.kind!r}")
 
 
-def _sequence_frame_value(label: str, uid: str) -> str:
-    """A Sequence frame's value: the index its ``frame <i>:`` line gives."""
+def _sequence_frame_index(label: str, uid: str) -> int:
+    """A Sequence frame's index: the one its ``frame <i>:`` line gives."""
     if not (label.isascii() and label.isdigit()):
         raise LvnetReconstructError(
             f"a sequence frame of #{uid} is 'frame <index>:', got 'frame {label}'"
         )
-    return label
+    return int(label)
 
 
 def _check_terminal_line_order(items: tuple[ParsedBodyItem, ...]) -> None:

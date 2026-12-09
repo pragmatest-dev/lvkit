@@ -326,7 +326,6 @@ def build_frame_output_drives(
                 drives.append(
                     FrameOutputDrive(
                         net=StructureTerminal(uid, BorderKind.FRAME_OUTPUT, k),
-                        frame=frame.value,
                         value=value,
                         position=i,
                     )
@@ -350,9 +349,7 @@ def build_gamma_outputs(
             source = wires.wire_or_default(
                 inner.id if inner is not None else None, inner, outer
             )
-            cases.append(
-                GammaCase(frame_key=frame.output_key, source=source, position=i)
-            )
+            cases.append(GammaCase(source=source, position=i))
         outputs.append(
             GammaMerge(
                 net=StructureTerminal(uid, BorderKind.FRAME_OUTPUT, k),
@@ -380,7 +377,6 @@ def build_event_outputs(
                 outputs.append(
                     FrameOutputDrive(
                         net=StructureTerminal(uid, BorderKind.EVENT_DYNAMIC, None),
-                        frame=frame.value,
                         value=value,
                         position=i,
                     )

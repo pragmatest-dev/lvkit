@@ -15,8 +15,11 @@ import pytest
 from lvkit.codegen.context import CodeGenContext
 from lvkit.codegen.nodes.case import _generate_match_case, generate
 from lvkit.conversion_gap import ConversionGap
-from lvkit.graph.lvnet_case_values import case_entries, case_header, read_case_header
+from lvkit.graph.lvnet_case_values import case_entries as _frame_entries
+from lvkit.graph.lvnet_case_values import case_header, read_case_header
 from lvkit.graph.models import CaseStructureNode
+from lvkit.graph.netlist_case_match import case_frame_matches
+from lvkit.graph.netlist_models import NetlistFrame
 from lvkit.graph.op_walk import _selector_label, selector_frame_values
 from lvkit.models import (
     CaseFrame,
@@ -54,6 +57,19 @@ def _one_case(
 # ---------------------------------------------------------------------------
 # Parser
 # ---------------------------------------------------------------------------
+
+
+def case_entries(frame: CaseFrame, lv_type: LVType | None, is_error: bool):
+    """The header entries of a graph case frame, through the netlist frame."""
+    error_case, all_codes, matches = case_frame_matches(frame, lv_type, is_error)
+    nl = NetlistFrame(
+        is_default=frame.is_default,
+        body=[],
+        error_case=error_case,
+        all_codes=all_codes,
+        matches=matches,
+    )
+    return _frame_entries(nl, lv_type)
 
 
 def test_empty_string_frame_keeps_its_empty_value() -> None:

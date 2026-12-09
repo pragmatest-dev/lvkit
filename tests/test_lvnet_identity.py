@@ -526,19 +526,16 @@ def _compare_scope(
                         f"{frame_path}: is_default mismatch: "
                         f"{fa.is_default!r} vs {fb.is_default!r}"
                     )
-                # Compare the frame's OWN selector value(s). A case frame
-                # lists them as separate values (``values``); a disabled
-                # frame's label is the original's bare text vs the
-                # reconstructed already-quoted text, so both sides are
-                # normalized to the same rendered token first.
+                # Compare the frame's OWN selector value(s).
                 if a.kind == "case":
-                    same_values = (fa.values, fa.value) == (fb.values, fb.value)
+                    mine = (fa.matches, fa.error_case)
+                    theirs = (fb.matches, fb.error_case)
                 else:
-                    same_values = (fa.value, fa.active) == (fb.value, fb.active)
-                if not same_values:
+                    mine = (fa.condition, fa.active)
+                    theirs = (fb.condition, fb.active)
+                if mine != theirs:
                     errors.append(
-                        f"{frame_path}: selector value mismatch: "
-                        f"{fa.values or fa.value!r} vs {fb.values or fb.value!r}"
+                        f"{frame_path}: selector value mismatch: {mine!r} vs {theirs!r}"
                     )
             _compare_items(fa.body, fb.body, frame_path, errors, ctx)
 
@@ -566,10 +563,7 @@ def _compare_scope(
             )
         elif isinstance(ma, FrameOutputDrive):
             assert isinstance(mb, FrameOutputDrive)
-            if (ma.net, ma.frame) != (
-                mb.net,
-                mb.frame,
-            ):
+            if (ma.net, ma.position) != (mb.net, mb.position):
                 errors.append(f"{merge_path}: frame output mismatch: {ma!r} vs {mb!r}")
             _compare_net(ma.value, mb.value, f"{merge_path}.value", errors, ctx)
         elif isinstance(ma, GammaMerge):

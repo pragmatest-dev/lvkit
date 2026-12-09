@@ -71,7 +71,6 @@ def build_in_place_output_drives(
             drives.append(
                 FrameOutputDrive(
                     net=StructureTerminal(uid, BorderKind.IN_PLACE_OUTPUT, k),
-                    frame="",
                     value=value,
                     position=0,
                 )

@@ -21,6 +21,7 @@ from lvkit.graph.lvnet_value_write import value_text
 from lvkit.graph.models import Constant
 from lvkit.graph.netlist import (
     BoundaryOutput,
+    CaseMatch,
     ConnectorPane,
     ConnectorPaneTerminal,
     DefaultValue,
@@ -229,7 +230,7 @@ def _loop(
         kind=kind,
         terminals=terminals,
         condition=selector,
-        frames=[NetlistFrame(label="", value="", is_default=False, body=[])],
+        frames=[NetlistFrame(is_default=False, body=[])],
         outputs=outputs or [],
         settings=(
             WhileLoopSettings(stop=mode)
@@ -410,29 +411,30 @@ def test_a_feedback_node_marks_an_unwired_initializer(uninitialized: bool) -> No
 # ---------------------------------------------------------------------------
 
 
-def _frames(*labels: str, values: list[str] | None = None) -> list[NetlistFrame]:
+def _frames(*strings: str) -> list[NetlistFrame]:
+    """Case frames each matching one string."""
     return [
-        NetlistFrame(
-            label=label, value=(values or list(labels))[i], is_default=False, body=[]
-        )
-        for i, label in enumerate(labels)
+        NetlistFrame(is_default=False, body=[], matches=(CaseMatch(s),))
+        for s in strings
     ]
+
+
+def _indexed_frames(count: int) -> list[NetlistFrame]:
+    return [NetlistFrame(index=i, is_default=False, body=[]) for i in range(count)]
 
 
 def test_every_unwired_drive_position_says_unwired() -> None:
     """A case output left unwired in one frame is ``unwired``, never a bare
     ``False`` that reads as a wired constant; the reconstruction keeps it
     unwired."""
-    frames = _frames('"A"', '"B"')
-    for frame in frames:
-        frame.values = (frame.value,)
+    frames = _frames("A", "B")
     wired_false = ConstantRef(constant_uid=None, value="False", lv_type=_BOOLEAN)
     merge = GammaMerge(
         net=StructureTerminal("5", BorderKind.CASE_OUTPUT, 0),
         selector=_control_ref("sel"),
         cases=[
-            GammaCase('"A"', wired_false, 0),
-            GammaCase('"B"', DefaultValue("False", _BOOLEAN), 1),
+            GammaCase(wired_false, 0),
+            GammaCase(DefaultValue("False", _BOOLEAN), 1),
         ],
     )
     scope = NetlistScope(
@@ -465,21 +467,19 @@ def test_every_unwired_drive_position_says_unwired() -> None:
 
 
 def test_event_frames_drive_their_tunnels_and_the_dynamic_pair() -> None:
-    labels = ["0", "1"]
-    frames = _frames(*labels)
+    frames = _indexed_frames(2)
     frames[0].events = [NetlistEvent(ApplicationEventSource(), 0x40000001)]
     frames[1].events = [NetlistEvent(FrontPanelEventSource("stop", "9"), 0x40000002)]
     out0 = GammaMerge(
         net=StructureTerminal("70", BorderKind.FRAME_OUTPUT, 0),
         selector=None,
         cases=[
-            GammaCase(labels[0], DefaultValue("False", _BOOLEAN), 0),
-            GammaCase(labels[1], _control_ref("v"), 1),
+            GammaCase(DefaultValue("False", _BOOLEAN), 0),
+            GammaCase(_control_ref("v"), 1),
         ],
     )
     dynamic = FrameOutputDrive(
         net=StructureTerminal("70", BorderKind.EVENT_DYNAMIC, None),
-        frame=labels[1],
         value=_control_ref("w"),
         position=1,
     )
@@ -537,7 +537,7 @@ def test_event_frames_drive_their_tunnels_and_the_dynamic_pair() -> None:
     assert text.count("event-structure#70::dynamic = ") == 1
     event = rebuilt.body[0]
     assert isinstance(event, NetlistScope)
-    assert [f.value for f in event.frames] == labels
+    assert [f.index for f in event.frames] == [0, 1]
     assert [f.events for f in event.frames] == [f.events for f in frames]
     assert not any(
         isinstance(o, GammaMerge) and o.net.kind is BorderKind.EVENT_DYNAMIC
@@ -546,7 +546,7 @@ def test_event_frames_drive_their_tunnels_and_the_dynamic_pair() -> None:
 
 
 def test_a_sequence_drives_a_tunnel_only_in_the_frame_that_wires_it() -> None:
-    frames = _frames("0", "1")
+    frames = _indexed_frames(2)
     scope = NetlistScope(
         uid="9",
         kind="sequence",
@@ -567,7 +567,6 @@ def test_a_sequence_drives_a_tunnel_only_in_the_frame_that_wires_it() -> None:
         outputs=[
             FrameOutputDrive(
                 StructureTerminal("9", BorderKind.FRAME_OUTPUT, 0),
-                "1",
                 _control_ref("v"),
                 1,
             )

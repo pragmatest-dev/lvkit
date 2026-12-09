@@ -316,11 +316,10 @@ def _tunnel_type(tunnels: Tunnels, direction: str, net: str) -> LVType | None:
 
 
 def _frame_output_drive(
-    drive: ParsedDrive, frame: str, position: int, registry: Registry, tunnels: Tunnels
+    drive: ParsedDrive, position: int, registry: Registry, tunnels: Tunnels
 ) -> FrameOutputDrive:
     return FrameOutputDrive(
         net=structure_terminal(drive.net),
-        frame=frame,
         value=require_netref(
             parse_source_token(
                 drive.source, registry, _tunnel_type(tunnels, "out", drive.net)
@@ -356,22 +355,17 @@ def _sequence_local_unreadable_reason(source: str) -> str | None:
 
 
 def sequence_outputs(
-    frames: Sequence[ParsedFrame],
-    values: list[str],
-    registry: Registry,
-    tunnels: Tunnels,
+    frames: Sequence[ParsedFrame], registry: Registry, tunnels: Tunnels
 ) -> list[ScopeOutput]:
-    """A Sequence's sequence locals and frame output drives; ``values`` is each
-    frame's value."""
+    """A Sequence's sequence locals and frame output drives."""
     drives: list[FrameDrive] = []
-    for position, (frame, value) in enumerate(zip(frames, values, strict=True)):
+    for position, frame in enumerate(frames):
         for d in frame.drives:
             reason = _sequence_local_unreadable_reason(d.source)
             if reason is not None:
                 drives.append(
                     SequenceLocalUnreadable(
                         net=structure_terminal(d.net),
-                        frame=value,
                         reason=reason,
                         position=position,
                     )
@@ -380,15 +374,12 @@ def sequence_outputs(
                 drives.append(
                     SequenceLocalDrive(
                         net=structure_terminal(d.net),
-                        frame=value,
                         value=require_netref(parse_source_token(d.source, registry)),
                         position=position,
                     )
                 )
             else:
-                drives.append(
-                    _frame_output_drive(d, value, position, registry, tunnels)
-                )
+                drives.append(_frame_output_drive(d, position, registry, tunnels))
     return _in_tunnel_order(drives)
 
 
@@ -431,20 +422,18 @@ def check_outputs_declared(scope: ParsedScope) -> None:
 
 def case_outputs(
     frames: Sequence[ParsedFrame],
-    keys: list[str],
     registry: Registry,
     tunnels: Tunnels,
     selector: NetRef | None = None,
 ) -> list[ScopeOutput]:
     """A Case structure's output tunnels: one ``GammaMerge`` per net, with the
-    source each frame (keyed by ``keys``) drives onto it; ``selector`` is the net
-    wired to the case's selector terminal."""
+    source each frame drives onto it; ``selector`` is the net wired to the case's
+    selector terminal."""
     cases_by_net: dict[StructureTerminal, list[GammaCase]] = {}
-    for position, (frame, key) in enumerate(zip(frames, keys, strict=True)):
+    for position, frame in enumerate(frames):
         for d in frame.drives:
             cases_by_net.setdefault(structure_terminal(d.net), []).append(
                 GammaCase(
-                    frame_key=key,
                     source=parse_source_token(
                         d.source, registry, _tunnel_type(tunnels, "out", d.net)
                     ),
@@ -467,16 +456,13 @@ def selector_source(terminals: Sequence[ScopeTerminal]) -> NetRef | None:
 
 
 def event_outputs(
-    frames: Sequence[ParsedFrame],
-    labels: list[str],
-    registry: Registry,
-    tunnels: Tunnels,
+    frames: Sequence[ParsedFrame], registry: Registry, tunnels: Tunnels
 ) -> list[ScopeOutput]:
     """An Event Structure's output tunnels (a ``GammaMerge`` each) followed by the
     frames that drive the dynamic pair's right terminal."""
     dynamic = [
-        _frame_output_drive(d, label, position, registry, tunnels)
-        for position, (frame, label) in enumerate(zip(frames, labels, strict=True))
+        _frame_output_drive(d, position, registry, tunnels)
+        for position, frame in enumerate(frames)
         for d in frame.drives
         if d.kind is DriveKind.EVENT_DYNAMIC
     ]
@@ -490,7 +476,6 @@ def event_outputs(
             )
             for f in frames
         ],
-        labels,
         registry,
         tunnels,
     )

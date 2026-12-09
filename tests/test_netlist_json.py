@@ -12,6 +12,7 @@ from lvkit.graph.border_kind import BorderKind
 from lvkit.graph.interface_order import WiringRequirement
 from lvkit.graph.netlist import (
     BoundaryOutput,
+    CaseMatch,
     ConnectorPane,
     ConnectorPaneTerminal,
     DefaultValue,
@@ -96,15 +97,12 @@ def test_instance_and_scope_are_kind_tagged_and_nested():
         ],
         frames=[
             NetlistFrame(
-                label="True",
-                value="1",
+                matches=(CaseMatch(True),),
                 is_default=False,
                 body=[inner],
                 passthrough=False,
             ),
             NetlistFrame(
-                label="Default",
-                value="0",
                 is_default=True,
                 body=[],
                 passthrough=True,
@@ -256,15 +254,12 @@ def test_case_scope_outputs_carries_output_tunnel_shape():
         kind="case",
         frames=[
             NetlistFrame(
-                label="True",
-                value="1",
+                matches=(CaseMatch(True),),
                 is_default=False,
                 body=[],
                 passthrough=True,
             ),
             NetlistFrame(
-                label="Default",
-                value="Default",
                 is_default=True,
                 body=[],
                 passthrough=True,
@@ -276,15 +271,11 @@ def test_case_scope_outputs_carries_output_tunnel_shape():
                 selector=_ref("Sel2", "sel2"),
                 cases=[
                     GammaCase(
-                        frame_key="True",
                         source=_ref("Subtract", "difference"),
                         position=0,
                     ),
                     GammaCase(
-                        frame_key="default",
-                        source=DefaultValue(
-                            value="0", lv_type=_I32
-                        ),
+                        source=DefaultValue(value="0", lv_type=_I32),
                         position=1,
                     ),
                 ],
@@ -350,7 +341,7 @@ def test_loop_scope_outputs_carries_shift_register_and_tunnel_shape():
                 conditional=True,
             ),
         ],
-        frames=[NetlistFrame(label="", value="", is_default=False, body=[])],
+        frames=[NetlistFrame(is_default=False, body=[])],
         outputs=[
             MuMerge(
                 net=StructureTerminal("12", BorderKind.SHIFT_REGISTER, 0),
@@ -712,7 +703,7 @@ def test_non_case_scope_outputs_is_empty_list():
     scope = NetlistScope(
         uid="2",
         kind="sequence",
-        frames=[NetlistFrame(label="0", value="0", is_default=False, body=[])],
+        frames=[NetlistFrame(index=0, is_default=False, body=[])],
     )
     module = NetlistModule(vi_name="s2.vi", inputs=[], outputs=[], body=[scope])
     d = netlist_to_dict(module)
@@ -730,8 +721,7 @@ def test_scope_without_terminals_serializes_an_empty_list():
                 kind="sequence",
                 frames=[
                     NetlistFrame(
-                        label="0",
-                        value="0",
+                        index=0,
                         is_default=False,
                         body=[],
                     )

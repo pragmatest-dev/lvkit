@@ -862,27 +862,33 @@ class NetlistInstance:
             self.qualified_name = self.name
 
 
-# What names the default frame in a ``GammaCase`` (``NetlistFrame.output_key``).
-DEFAULT_FRAME_KEY = "default"
+class ErrorCase(StrEnum):
+    """What an error cluster selector's frame matches by its status: ``NO_ERROR``
+    the status False, ``ERROR`` every error (status True)."""
+
+    NO_ERROR = "no_error"
+    ERROR = "error"
+
+
+@dataclass(frozen=True)
+class CaseMatch:
+    """One value or range a case frame matches. ``low`` is the value (or the range's
+    lower end) and ``high`` the range's upper end; a range has ``is_range`` set, with
+    ``None`` for an open end (``..9``, ``7..``, ``..``). A value is an ``int`` for a
+    number, enum or ring item or error code, a ``str`` for a string, and a ``bool``
+    for a Boolean."""
+
+    low: ScalarValue
+    high: ScalarValue = None
+    is_range: bool = False
 
 
 @dataclass
 class NetlistFrame:
     """One frame of a scope (a case's frame, an event's frame, a sequence's frame,
-    or a loop's single implicit body)."""
+    or a loop's single implicit body). A frame is addressed by its place in the
+    scope's ``frames``."""
 
-    # The frame's display text (``op_walk._selector_label``: "No Error", an enum
-    # item name, a range, a quoted string, "True", "Default"; an event's
-    # ``[<n>] <event>`` label; the raw index for a sequence frame). Computed from
-    # the values below and never written.
-    label: str
-    # The frame's stored selector, always text: a case frame's ``values`` joined
-    # by ``, `` (empty for a default frame that matches no value of its own), a
-    # sequence frame's or an event frame's index, a Diagram Disable or Type
-    # Specialization frame's index, a Conditional Disable frame's condition (empty
-    # for its default frame). A frame is addressed by it in ``GammaCase`` and
-    # ``FrameOutputDrive``.
-    value: str
     # A case's default frame, a Conditional Disable's default frame (the one with no
     # condition).
     is_default: bool
@@ -893,22 +899,28 @@ class NetlistFrame:
     # build time via ``_has_output_tunnel_gn`` since the renderer only sees
     # the IR, not the original graph operation.
     passthrough: bool = False
-    # A case frame's selector values, one entry per value or range, each as the
-    # text states it (``lvnet_case_values``: ``5``, ``7..9``, ``3 'Tool'``,
-    # ``"a".."c"``, ``True``, ``no-error``); empty for a default frame that
-    # matches no value of its own and for non-case frames.
-    values: tuple[str, ...] = ()
+    # A case frame's selector values and ranges, in the order the file stores them;
+    # empty for a default frame that matches no value of its own and for non-case
+    # frames. A frame of an error cluster selector matches the codes here and its
+    # status by ``error_case``.
+    matches: tuple[CaseMatch, ...] = ()
+    error_case: ErrorCase | None = None
+    # An error cluster selector's frame that matches every error code (a range open
+    # at both ends).
+    all_codes: bool = False
+    # A Sequence frame's or an Event Structure frame's index.
+    index: int | None = None
+    # A Conditional Disable frame's condition; ``None`` for its default frame and
+    # for every other frame.
+    condition: str | None = None
+    # An Event Structure frame's label as LabVIEW shows it (``[0] "Stop": Value
+    # Change``); empty for every other frame.
+    event_label: str = ""
     # An event frame's events, in the order the file lists them.
     events: list[NetlistEvent] = field(default_factory=list)
     # A Disable structure's running subdiagram (``activeDiag``): a Diagram Disable's
     # enabled one, the one a Conditional Disable or Type Specialization takes.
     active: bool = False
-
-    @property
-    def output_key(self) -> str:
-        """What names this frame in a ``GammaCase``: ``default`` for the default
-        frame, else its ``value``."""
-        return DEFAULT_FRAME_KEY if self.is_default else self.value
 
 
 class UnknownDefault(Enum):
@@ -946,17 +958,13 @@ class TunnelType:
 @dataclass(frozen=True)
 class GammaCase:
     """One frame's contribution to a gamma merge (see ``GammaMerge``):
-    ``frame_key`` is the frame's ``NetlistFrame.output_key`` (``"default"`` for
-    the catch-all default frame, else the frame's stored selector); ``source``
-    is that frame's real producer net, or the tunnel's type ``DefaultValue`` when
-    the frame left it unwired (LabVIEW routes the type default through, per LV's own
-    "use default if unwired" tunnel semantics -- never omitted, never
-    fabricated as a wire that doesn't exist). ``position`` is the frame's
-    place in the scope's ``frames``: it, not the label, says which frame a
-    case belongs to, since two frames can carry one label.
+    ``source`` is that frame's real producer net, or the tunnel's type
+    ``DefaultValue`` when the frame left it unwired (LabVIEW routes the type default
+    through, per LV's own "use default if unwired" tunnel semantics -- never
+    omitted, never fabricated as a wire that doesn't exist). ``position`` is the
+    frame's place in the scope's ``frames``.
     """
 
-    frame_key: str
     source: NetRef | DefaultValue
     position: int
 
@@ -1026,13 +1034,11 @@ class EtaMerge:
 class SequenceLocalDrive:
     """The value a Stacked Sequence frame writes into a sequence local: ONE
     named net (``sequence_<uid>.local<K>``, ``K`` the local's position in the
-    structure's list) driven by ``value`` inside frame ``frame`` (the frame's
-    ``NetlistFrame.value``). A reader in a later frame references the same
-    net, a ``StructureTerminal`` of kind ``SEQUENCE_LOCAL``. ``position`` is
-    that frame's place in the scope's ``frames``."""
+    structure's list) driven by ``value`` inside the frame at ``position`` of the
+    scope's ``frames``. A reader in a later frame references the same
+    net, a ``StructureTerminal`` of kind ``SEQUENCE_LOCAL``."""
 
     net: StructureTerminal
-    frame: str
     value: NetRef
     position: int
 
@@ -1041,12 +1047,11 @@ class SequenceLocalDrive:
 class SequenceLocalUnreadable:
     """A sequence local whose wiring LabVIEW does not allow (see
     ``SequenceLocalLink.unreadable``): the net's reason, shown in the first
-    frame ``frame`` where the local has a wired terminal. Readers still
+    frame where the local has a wired terminal. Readers still
     reference the net. ``position`` is that frame's place in the scope's
     ``frames``."""
 
     net: StructureTerminal
-    frame: str
     reason: str
     position: int
 
@@ -1055,14 +1060,11 @@ class SequenceLocalUnreadable:
 class FrameOutputDrive:
     """The value ONE frame of a Sequence, Disable or Event structure passes out:
     the net (``sequence_<uid>.out<K>``, or ``event_<uid>.dynamic`` for the right
-    terminal of an Event Structure's dynamic pair) driven by ``value`` inside
-    frame ``frame`` (the frame's ``NetlistFrame.value``). Only a frame that wires
-    the tunnel has one -- data leaves each frame as it finishes. ``position`` is
-    that frame's place in the scope's ``frames``: it, not ``frame``, says which
-    frame drives the net, since two frames can carry one value."""
+    terminal of an Event Structure's dynamic pair) driven by ``value`` inside the
+    frame at ``position`` of the scope's ``frames``. Only a frame that wires
+    the tunnel has one -- data leaves each frame as it finishes."""
 
     net: StructureTerminal
-    frame: str
     value: NetRef
     position: int
 

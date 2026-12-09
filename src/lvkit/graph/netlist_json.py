@@ -23,6 +23,7 @@ from .models import (
 )
 from .netlist_events import NetlistEvent
 from .netlist_fp_placement import placed_scopes
+from .netlist_frame_text import frame_key_text, frame_label_text, frame_value_text
 from .netlist_models import (
     ConnectorPaneTerminal,
     DefaultValue,
@@ -37,7 +38,6 @@ from .netlist_models import (
     NetlistControlRead,
     NetlistDependency,
     NetlistFeedback,
-    NetlistFrame,
     NetlistIndicatorDrive,
     NetlistInstance,
     NetlistInstanceKind,
@@ -45,6 +45,7 @@ from .netlist_models import (
     NetlistModule,
     NetlistOutput,
     NetlistPropertyAccess,
+    NetlistScope,
     NetlistTerminalBinding,
     NetRef,
     ReferenceTargetKind,
@@ -89,11 +90,12 @@ def _event_to_dict(event: NetlistEvent) -> dict[str, Any]:
 
 
 def _frame_to_dict(
-    frame: NetlistFrame, names: NetNames, *, verbose: bool = False
+    scope: NetlistScope, position: int, names: NetNames, *, verbose: bool = False
 ) -> dict[str, Any]:
+    frame = scope.frames[position]
     shown: dict[str, Any] = {
-        "label": frame.label,
-        "value": frame.value,
+        "label": frame_label_text(scope, position),
+        "value": frame_value_text(scope, position),
         "is_default": frame.is_default,
         "active": frame.active,
         "passthrough": frame.passthrough,
@@ -124,9 +126,11 @@ def _merge_source_to_dict(
     return _netref_to_dict(source, names)
 
 
-def _gamma_case_to_dict(case: GammaCase, names: NetNames) -> dict[str, Any]:
+def _gamma_case_to_dict(
+    case: GammaCase, scope: NetlistScope, names: NetNames
+) -> dict[str, Any]:
     return {
-        "frame": case.frame_key,
+        "frame": frame_key_text(scope, case.position),
         "source": _merge_source_to_dict(case.source, names),
     }
 
@@ -137,14 +141,16 @@ def _mode_to_json(mode: TunnelMode | None) -> str | None:
     return mode.value.lower() if mode is not None else None
 
 
-def _gamma_to_dict(gamma: GammaMerge, names: NetNames) -> dict[str, Any]:
+def _gamma_to_dict(
+    gamma: GammaMerge, scope: NetlistScope, names: NetNames
+) -> dict[str, Any]:
     return {
         "net": structure_terminal_text(gamma.net, names),
         "kind": "tunnel",
         "selector": (
             _netref_to_dict(gamma.selector, names) if gamma.selector else None
         ),
-        "cases": [_gamma_case_to_dict(c, names) for c in gamma.cases],
+        "cases": [_gamma_case_to_dict(c, scope, names) for c in gamma.cases],
     }
 
 
@@ -170,34 +176,34 @@ def _eta_to_dict(eta: EtaMerge, names: NetNames) -> dict[str, Any]:
 
 
 def _sequence_local_drive_to_dict(
-    drive: SequenceLocalDrive, names: NetNames
+    drive: SequenceLocalDrive, scope: NetlistScope, names: NetNames
 ) -> dict[str, Any]:
     return {
         "net": structure_terminal_text(drive.net, names),
         "kind": "sequence_local",
-        "frame": drive.frame,
+        "frame": frame_value_text(scope, drive.position),
         "value": _netref_to_dict(drive.value, names),
     }
 
 
 def _sequence_local_unreadable_to_dict(
-    unreadable: SequenceLocalUnreadable, names: NetNames
+    unreadable: SequenceLocalUnreadable, scope: NetlistScope, names: NetNames
 ) -> dict[str, Any]:
     return {
         "net": structure_terminal_text(unreadable.net, names),
         "kind": "sequence_local",
-        "frame": unreadable.frame,
+        "frame": frame_value_text(scope, unreadable.position),
         "unreadable": unreadable.reason,
     }
 
 
 def _frame_output_drive_to_dict(
-    drive: FrameOutputDrive, names: NetNames
+    drive: FrameOutputDrive, scope: NetlistScope, names: NetNames
 ) -> dict[str, Any]:
     return {
         "net": structure_terminal_text(drive.net, names),
         "kind": "frame_output",
-        "frame": drive.frame,
+        "frame": frame_value_text(scope, drive.position),
         "value": _netref_to_dict(drive.value, names),
     }
 
@@ -225,17 +231,19 @@ def _terminal_to_dict(terminal: ScopeTerminal, names: NetNames) -> dict[str, Any
     }
 
 
-def _merge_to_dict(merge: ScopeOutput, names: NetNames) -> dict[str, Any]:
+def _merge_to_dict(
+    merge: ScopeOutput, scope: NetlistScope, names: NetNames
+) -> dict[str, Any]:
     if isinstance(merge, GammaMerge):
-        return _gamma_to_dict(merge, names)
+        return _gamma_to_dict(merge, scope, names)
     if isinstance(merge, MuMerge):
         return _mu_to_dict(merge, names)
     if isinstance(merge, SequenceLocalDrive):
-        return _sequence_local_drive_to_dict(merge, names)
+        return _sequence_local_drive_to_dict(merge, scope, names)
     if isinstance(merge, SequenceLocalUnreadable):
-        return _sequence_local_unreadable_to_dict(merge, names)
+        return _sequence_local_unreadable_to_dict(merge, scope, names)
     if isinstance(merge, FrameOutputDrive):
-        return _frame_output_drive_to_dict(merge, names)
+        return _frame_output_drive_to_dict(merge, scope, names)
     return _eta_to_dict(merge, names)
 
 
@@ -552,11 +560,14 @@ def _item_to_dict(
         "scope_kind": item.kind,
         "settings": settings_to_json(item.settings),
         "terminals": [_terminal_to_dict(t, names) for t in item.terminals],
-        "frames": [_frame_to_dict(f, names, verbose=verbose) for f in item.frames],
+        "frames": [
+            _frame_to_dict(item, position, names, verbose=verbose)
+            for position in range(len(item.frames))
+        ],
         # Always present (empty for sequence/disabled/event scopes) -- see
         # NetlistScope.outputs docstring: a case scope's GammaMerge, or a
         # loop scope's MuMerge/EtaMerge, tagged-union by "kind".
-        "outputs": [_merge_to_dict(m, names) for m in item.outputs],
+        "outputs": [_merge_to_dict(m, item, names) for m in item.outputs],
     }
     # Loop-only facts (see NetlistScope docstring) -- omitted for non-loop
     # scope kinds rather than always-present-but-empty, to keep the JSON
