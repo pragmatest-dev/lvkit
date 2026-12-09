@@ -22,6 +22,7 @@ lvkit describe <input_path> [options]
 | Option | Description |
 |--------|-------------|
 | SubVI resolution flags | `--vilib`, `--userlib`, `--instrlib`, `--project-root`, `--no-auto-vilib` — see [SubVI & vi.lib resolution](subvi-resolution.md). |
+| `--dependency-hashes` | Needs `--format json -v`. Adds `sha256` to each entry of `dependencies`: the SHA-256 of that dependency's file (a file inside an `.llb`: the bytes of that member). A file that cannot be read has no `sha256` and is a problem in the run (exit 3); a missing dependency has none. |
 
 ## Example
 

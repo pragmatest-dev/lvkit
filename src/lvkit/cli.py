@@ -516,6 +516,14 @@ def main() -> int:
         ),
     )
     _add_project_root_arg(desc_parser)
+    desc_parser.add_argument(
+        "--dependency-hashes",
+        action="store_true",
+        help=(
+            "Add the SHA-256 of each direct dependency's file to the "
+            "dependencies list; needs --format json -v"
+        ),
+    )
     _add_load_mode_arg(desc_parser)
     _add_original_path_arg(desc_parser)
     _add_library_root_args(desc_parser)
@@ -1398,6 +1406,9 @@ def cmd_describe(args: argparse.Namespace) -> int:
     if isinstance(found, int):
         return found
     input_path = found
+    if args.dependency_hashes and not (args.format == "json" and args.verbose):
+        print("Error: --dependency-hashes needs --format json -v", file=sys.stderr)
+        return 2
     usage = input_usage_error(input_path, DESCRIBE_INPUTS)
     if usage is not None:
         return usage
@@ -1446,7 +1457,9 @@ def cmd_describe(args: argparse.Namespace) -> int:
                 netlist_to_dict,
             )
 
-            module = build_netlist_from_graph(graph, vi_name)
+            module = build_netlist_from_graph(
+                graph, vi_name, dependency_hashes=args.dependency_hashes
+            )
             print(json.dumps(netlist_to_dict(module, verbose=args.verbose), indent=2))
         elif fmt == "lvnet":
             # The lvnet text surface (see docs/_internal/design/netlist-
