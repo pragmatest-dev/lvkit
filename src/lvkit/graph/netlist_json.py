@@ -71,7 +71,15 @@ from .netref_text import (
     structure_terminal_text,
 )
 from .op_walk import ComponentPort, port_type_text
-from .typedef import TypedefField, TypedefInfo, TypedefRef
+from .typedef import (
+    TypedefField,
+    TypedefInfo,
+    TypedefRef,
+    field_default,
+    field_elements,
+    info_default,
+    info_elements,
+)
 
 
 def _netref_to_dict(ref: NetRef, names: NetNames) -> dict[str, Any]:
@@ -761,10 +769,10 @@ def _typedef_field_to_dict(f: TypedefField, verbose: bool) -> dict[str, Any]:
     out: dict[str, Any] = {
         "name": f.name,
         "type": f.lv_type.type_descriptor() if f.lv_type is not None else None,
-        "default": f.default,
+        "default": field_default(f),
     }
-    if f.elements:
-        out["elements"] = list(f.elements)
+    if field_elements(f):
+        out["elements"] = list(field_elements(f))
     if f.fields:
         out["fields"] = [_typedef_field_to_dict(n, verbose) for n in f.fields]
     if verbose and f.lv_type is not None:
@@ -785,12 +793,12 @@ def typedef_to_dict(info: TypedefInfo, *, verbose: bool = False) -> dict[str, An
         "path": info.key,
         "kind": info.root_type.kind.value,
         "type": info.root_type.type_descriptor(),
-        "default": info.default,
+        "default": info_default(info),
         "fields": [_typedef_field_to_dict(f, verbose) for f in info.fields],
         "uses": [_typedef_ref_to_dict(r) for r in info.uses],
     }
-    if info.elements:
-        result["elements"] = list(info.elements)
+    if info_elements(info):
+        result["elements"] = list(info_elements(info))
     if info.owned_by:
         result["owned_by"] = [_typedef_ref_to_dict(r) for r in info.owned_by]
     if verbose:

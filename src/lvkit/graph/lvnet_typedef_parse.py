@@ -5,10 +5,8 @@ The text carries the control's identity, its status, the files it uses (with the
 paths it stores for them), its type and saved default, and the named types the
 type reaches. What the project knows and the file does not say stays unset: the
 control's path (``key``, supplied by the caller), who owns or uses it, the path of
-each file it uses on this machine, and the display text of the saved default
-(``TypedefInfo.default``, ``elements`` and the fields' defaults, derived from
-``saved_default``, the value the text carries). The fields' names, types and
-nesting are those of the type.
+each file it uses on this machine. The fields' names, types and nesting are those
+of the type, and their saved values are parts of ``saved_default``.
 """
 
 from __future__ import annotations
@@ -38,8 +36,6 @@ from .netlist_models import DependencyKind
 from .typedef import (
     TypedefInfo,
     TypedefRef,
-    display_default,
-    saved_elements,
     typedef_fields,
 )
 
@@ -132,8 +128,6 @@ def read_control_file(text: str, key: str) -> TypedefInfo:
         key=key,
         name=identity,
         root_type=root,
-        default=display_default(root, saved, typed=True),
-        elements=saved_elements(root, saved),
         fields=typedef_fields(root.fields, saved),
         uses=tuple(_used_file(d) for d in uses),
         owned_by=(),

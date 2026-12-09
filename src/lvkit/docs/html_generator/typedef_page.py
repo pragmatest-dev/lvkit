@@ -16,6 +16,7 @@ from lvkit.graph.typedef import (
     TypedefInfo,
     TypedefRef,
     field_default_literal,
+    info_default,
     walk_typedef_fields,
 )
 from lvkit.models import LVType
@@ -121,8 +122,9 @@ class TypedefPageMixin:
         if panel:
             sections.append(panel)
         type_line = f"<p><strong>Type:</strong> <code>{_type_text(root)}</code>"
-        if info.default is not None:
-            type_line += f" — default <code>{escape(str(info.default))}</code>"
+        default = info_default(info)
+        if default is not None:
+            type_line += f" — default <code>{escape(str(default))}</code>"
         sections.append(f'<section id="type"><h2>Type</h2>{type_line}</p></section>')
         if root.values:
             sections.append(

@@ -134,7 +134,6 @@ def test_a_ctl_uses_line_and_types_section_show_library_paths() -> None:
         key="/p/Cfg.ctl",
         name="Cfg.ctl",
         root_type=LVType(LVTypeKind.PRIMITIVE, underlying_type="DBL"),
-        default=None,
         fields=(),
         uses=(
             TypedefRef(

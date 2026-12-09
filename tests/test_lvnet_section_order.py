@@ -144,7 +144,6 @@ def _control(root: LVType) -> TypedefInfo:
         key="/p/Cfg.ctl",
         name="Cfg.ctl",
         root_type=root,
-        default=None,
         fields=(),
         uses=(
             TypedefRef(

@@ -16,6 +16,8 @@ from ..graph.typedef import (
     TypedefInfo,
     default_literal,
     field_default_literal,
+    info_default,
+    info_elements,
     walk_typedef_fields,
 )
 from ..run_report import RunProblems
@@ -67,7 +69,9 @@ def _facts_from_info(
         content_sha=sha,
         type_id=root_id,
         kind=info.root_type.kind,
-        default_text=default_literal(info.default, info.root_type, info.elements),
+        default_text=default_literal(
+            info_default(info), info.root_type, info_elements(info)
+        ),
         fields=rows,
         refs=refs,
         types=list(catalog.types.values()),

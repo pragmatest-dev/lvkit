@@ -36,6 +36,6 @@ def test_saved_elements_follow_the_element_types_rule() -> None:
 
 def test_field_default_literal_uses_the_fields_type_and_elements() -> None:
     steps = LVType(LVTypeKind.ARRAY, element_type=_DBL)
-    f = TypedefField("Steps", steps, None, (), ("1",))
+    f = TypedefField("Steps", steps, ["1"], ())
     assert field_default_literal(f) == "[1]"
     assert field_default_literal(TypedefField("N", _DBL, None, ())) is None

@@ -38,18 +38,15 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class TypedefField:
-    """One cluster field of a typedef: its LabVIEW type, the default the
-    control's front panel records for it (an enum/ring default is the item
-    NAME), and -- for a nested cluster, or an array of clusters -- the element's
-    own ``fields``. An array field's saved values are ``elements`` (empty when
-    it has none, or when its elements are clusters, whose values ride on
-    ``fields``)."""
+    """One cluster field of a typedef: its LabVIEW type, ``saved`` -- the part of
+    the control's saved default that is this field's -- and, for a nested cluster
+    or an array of clusters, the element's own ``fields``. :func:`field_default`
+    and :func:`field_elements` are its display text."""
 
     name: str
     lv_type: LVType | None
-    default: ScalarValue
+    saved: object
     fields: tuple[TypedefField, ...]
-    elements: tuple[ScalarValue, ...] = ()
 
 
 class FieldWalk(NamedTuple):
@@ -103,23 +100,21 @@ class TypedefRef:
 @dataclass(frozen=True)
 class TypedefInfo:
     """One loaded ``.ctl`` typedef. ``root_type`` is the control's own type -- a
-    cluster (``fields``), an enum/ring (``values``), a scalar, ... -- and
-    ``default`` its own default (empty for a cluster, whose defaults ride on
-    ``fields``). ``saved_default`` is the control's saved default as a typed value
-    (``control_default.saved_default``), the one value lvnet writes; ``default``,
-    ``elements`` and the fields' defaults are its display text. ``status`` is what
+    cluster (``fields``), an enum/ring (``values``), a scalar, ... --
+    ``saved_default`` is the control's saved default as a typed value
+    (``control_default.saved_default``), the one value lvnet writes; the display
+    text of a default is :func:`info_default` / :func:`info_elements` and
+    :func:`field_default` / :func:`field_elements`. ``status`` is what
     the control's file records as its Type Def. Status (None when the graph holds
     no properties for it)."""
 
     key: str
     name: str
     root_type: LVType
-    default: ScalarValue
     fields: tuple[TypedefField, ...]
     uses: tuple[TypedefRef, ...]
     owned_by: tuple[TypedefRef, ...]
     used_by: tuple[TypedefRef, ...]
-    elements: tuple[ScalarValue, ...] = ()
     status: TypedefStatus | None = None
     saved_default: ScalarValue | StructuredValue = None
 
@@ -178,13 +173,35 @@ def default_literal(
     return _value_literal(str(default), lv_type, quote, word)
 
 
+def field_default(f: TypedefField) -> ScalarValue:
+    """A field's default as display text (see :func:`display_default`)."""
+    return display_default(f.lv_type, f.saved)
+
+
+def field_elements(f: TypedefField) -> tuple[ScalarValue, ...]:
+    """A field's saved array elements as display text."""
+    return saved_elements(f.lv_type, f.saved)
+
+
+def info_default(info: TypedefInfo) -> ScalarValue:
+    """A control's own default as display text."""
+    return display_default(info.root_type, info.saved_default, typed=True)
+
+
+def info_elements(info: TypedefInfo) -> tuple[ScalarValue, ...]:
+    """A control's saved array elements as display text."""
+    return saved_elements(info.root_type, info.saved_default)
+
+
 def field_default_literal(
     f: TypedefField,
     quote: Callable[[str], str] = _plain_quote,
     word: Callable[[str], str] = str,
 ) -> str | None:
     """A field's recorded default as text (see :func:`default_literal`)."""
-    return default_literal(f.default, f.lv_type, f.elements, quote, word)
+    return default_literal(
+        field_default(f), f.lv_type, field_elements(f), quote, word
+    )
 
 
 def _element_type(lv_type: LVType | None) -> LVType | None:
@@ -256,12 +273,11 @@ def typedef_fields(
             TypedefField(
                 f.name,
                 f.type,
-                display_default(f.type, part),
+                part,
                 typedef_fields(
                     inner.fields if inner is not None else None,
                     _nested_default(f.type, part),
                 ),
-                saved_elements(f.type, part),
             )
         )
     return tuple(result)
@@ -382,8 +398,6 @@ class TypedefMixin:
             key=key,
             name=self.typedef_name(key),
             root_type=root,
-            default=display_default(root, saved, typed=True),
-            elements=saved_elements(root, saved),
             status=self.typedef_status(key),
             saved_default=saved,
             fields=typedef_fields(node.get("fields"), saved),

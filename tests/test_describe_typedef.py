@@ -31,7 +31,6 @@ def _info(**kw) -> TypedefInfo:
         "key": "/p/Cfg.ctl",
         "name": "Cfg.ctl",
         "root_type": LVType(LVTypeKind.CLUSTER),
-        "default": None,
         "fields": (),
         "uses": (),
         "owned_by": (),
@@ -47,9 +46,8 @@ def test_a_cluster_lists_its_fields_with_typed_defaults() -> None:
         TypedefField(
             "Steps",
             LVType(LVTypeKind.ARRAY, element_type=_DBL),
-            None,
+            ["1.0", "2.0"],
             (),
-            ("1.0", "2.0"),
         ),
         TypedefField(
             "Sub",
@@ -69,7 +67,7 @@ def test_a_cluster_lists_its_fields_with_typed_defaults() -> None:
 
 def test_an_enum_lists_its_values_and_default() -> None:
     enum = LVType(LVTypeKind.ENUM, values={"Read": EnumValue(0), "Write": EnumValue(1)})
-    text = describe_typedef(_info(root_type=enum, default="Write"))
+    text = describe_typedef(_info(root_type=enum, saved_default=1))
     assert "## Values\n  0: Read\n  1: Write" in text
     assert "  Default = Write" in text  # an enum item is bare, not a string
 

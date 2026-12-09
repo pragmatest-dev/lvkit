@@ -16,6 +16,11 @@ from lvkit.graph.core import InMemoryVIGraph
 from lvkit.graph.loading import LoadMode
 from lvkit.graph.netlist_json import typedef_to_dict
 from lvkit.graph.node_kinds import EdgeRel, NodeType
+from lvkit.graph.typedef import (
+    field_default,
+    field_elements,
+    info_default,
+)
 from lvkit.graph.typedef_defaults import control_file_type
 from lvkit.models import ClusterField, EnumValue, LVType, LVTypeKind
 from lvkit.parser.models import ParsedFPControl, ParsedFrontPanel
@@ -107,7 +112,7 @@ def test_an_enum_default_is_shown_as_its_item_name() -> None:
     )
     g = InMemoryVIGraph()
     _add_control_file(g, "/p/Mode.ctl", enum, root)
-    assert g.get_typedef("/p/Mode.ctl").default == "Write"
+    assert info_default(g.get_typedef("/p/Mode.ctl")) == "Write"
 
 
 def test_cluster_fields_take_their_defaults_by_label() -> None:
@@ -127,7 +132,10 @@ def test_cluster_fields_take_their_defaults_by_label() -> None:
         g, "/p/Cfg.ctl", LVType(LVTypeKind.CLUSTER, fields=fields), root
     )
     info = g.get_typedef("/p/Cfg.ctl")
-    assert [(f.name, f.default) for f in info.fields] == [("Gain", "5"), ("Name", None)]
+    assert [(f.name, field_default(f)) for f in info.fields] == [
+        ("Gain", "5"),
+        ("Name", None),
+    ]
 
 
 def test_stubs_are_not_typedefs() -> None:
@@ -213,7 +221,7 @@ def test_enum_control_without_a_recorded_default_holds_its_first_item():
     assert info.root_type.kind == LVTypeKind.ENUM
     assert info.fields == ()
     # this control's heap records no DefaultData: it holds its type's default
-    assert info.default == "Read from HW"
+    assert info_default(info) == "Read from HW"
 
 
 @pytest.mark.needs_samples
@@ -261,7 +269,7 @@ def test_a_cluster_root_has_no_default_of_its_own() -> None:
     fields = [ClusterField("Gain", _I32)]
     root = LVType(LVTypeKind.CLUSTER, fields=fields)
     info = _typedef_with_panel(fields, root, [_num("Gain", "5")])
-    assert info.default is None and info.fields[0].default == "5"
+    assert info_default(info) is None and field_default(info.fields[0]) == "5"
 
 
 def test_an_array_field_carries_its_saved_elements() -> None:
@@ -271,7 +279,7 @@ def test_an_array_field_carries_its_saved_elements() -> None:
     ctrl.control_type = "indArr"
     cluster = LVType(LVTypeKind.CLUSTER, fields=fields)
     info = _typedef_with_panel(fields, cluster, [ctrl])
-    assert info.fields[0].elements == ("1", "2", "3")
+    assert field_elements(info.fields[0]) == ("1", "2", "3")
     assert typedef_to_dict(info)["fields"][0]["elements"] == ["1", "2", "3"]
 
 
@@ -284,8 +292,10 @@ def test_an_array_of_clusters_exposes_its_element_fields() -> None:
     rows.control_type = "indArr"
     cluster = LVType(LVTypeKind.CLUSTER, fields=fields)
     info = _typedef_with_panel(fields, cluster, [rows])
-    assert [(f.name, f.default) for f in info.fields[0].fields] == [("Gain", "7")]
-    assert not info.fields[0].elements  # its rows' values ride on the fields
+    inner = info.fields[0].fields
+    assert [(f.name, field_default(f)) for f in inner] == [("Gain", "7")]
+    # its rows' values ride on the fields
+    assert not field_elements(info.fields[0])
 
 
 def test_a_ring_shows_the_items_its_panel_records() -> None:
@@ -296,4 +306,4 @@ def test_a_ring_shows_the_items_its_panel_records() -> None:
     ring.control_type = "stdRing"
     cluster = LVType(LVTypeKind.CLUSTER, fields=fields)
     info = _typedef_with_panel(fields, cluster, [ring])
-    assert info.fields[0].default == "5V"
+    assert field_default(info.fields[0]) == "5V"

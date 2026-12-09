@@ -18,6 +18,8 @@ from .typedef import (
     TypedefRef,
     default_literal,
     field_default_literal,
+    info_default,
+    info_elements,
     walk_typedef_fields,
 )
 
@@ -59,7 +61,9 @@ def describe_typedef(info: TypedefInfo, *, verbose: bool = False) -> str:
         lines.append(f"{_INDENT}Cluster ({len(info.fields)} fields)")
     else:
         lines.append(f"{_INDENT}Type: {type_label(root)}")
-    root_default = default_literal(info.default, info.root_type, info.elements)
+    root_default = default_literal(
+        info_default(info), info.root_type, info_elements(info)
+    )
     if root_default is not None:
         lines.append(f"{_INDENT}Default = {root_default}")
     lines.append("")

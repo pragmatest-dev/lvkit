@@ -41,7 +41,6 @@ def _info(**kw) -> TypedefInfo:
         "key": "/p/Cfg.ctl",
         "name": "Cfg.ctl",
         "root_type": LVType(LVTypeKind.CLUSTER),
-        "default": None,
         "fields": (),
         "uses": (),
         "owned_by": (),
@@ -70,7 +69,7 @@ def test_typedef_page_lists_fields_values_and_escapes(tmp_path: Path) -> None:
     fields = (
         TypedefField("<b>Gain</b>", _I32, "3", ()),
         TypedefField(
-            "Steps", LVType(LVTypeKind.ARRAY, element_type=_I32), None, (), ("1", "2")
+            "Steps", LVType(LVTypeKind.ARRAY, element_type=_I32), ["1", "2"], ()
         ),
         TypedefField(
             "Sub",
@@ -84,7 +83,7 @@ def test_typedef_page_lists_fields_values_and_escapes(tmp_path: Path) -> None:
     assert "<svg id='fp'></svg>" in html and "[1, 2]" in html
     assert "Inner" in html and "padding-left:2.5em" in html  # nested one level in
     enum = LVType(LVTypeKind.ENUM, values={"Read": EnumValue(0), "Write": EnumValue(1)})
-    values = gen._render_typedef_page(_info(root_type=enum, default="Write"), None)
+    values = gen._render_typedef_page(_info(root_type=enum, saved_default=1), None)
     assert "<td>1</td><td>Write</td>" in values and "Front Panel" not in values
 
 

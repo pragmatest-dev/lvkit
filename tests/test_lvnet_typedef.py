@@ -19,7 +19,13 @@ from lvkit.graph.lvnet_typedef_parse import read_control_file
 from lvkit.graph.models import TypedefStatus
 from lvkit.graph.netlist_compare import compare_models, unexplained
 from lvkit.graph.node_kinds import NodeType
-from lvkit.graph.typedef import TypedefInfo, TypedefRef, display_default, typedef_fields
+from lvkit.graph.typedef import (
+    TypedefInfo,
+    TypedefRef,
+    field_default,
+    info_default,
+    typedef_fields,
+)
 from lvkit.mcp import server as srv
 from lvkit.models import ClusterField, EnumValue, LVType, LVTypeKind
 from lvkit.refnum_tag import RefnumTag
@@ -41,7 +47,6 @@ def _info(**kw) -> TypedefInfo:
         "key": _KEY,
         "name": "Cfg.ctl",
         "root_type": _DBL,
-        "default": None,
         "fields": (),
         "uses": (),
         "owned_by": (),
@@ -50,11 +55,8 @@ def _info(**kw) -> TypedefInfo:
         "saved_default": 0.0,
     }
     info = TypedefInfo(**{**base, **kw})
-    if "default" in kw:
-        return info
-    shown = display_default(info.root_type, info.saved_default, True)
     fields = info.fields or typedef_fields(info.root_type.fields, info.saved_default)
-    return replace(info, default=shown, fields=fields)
+    return replace(info, fields=fields)
 
 
 def _lines(info: TypedefInfo, *, verbose: bool = False) -> list[str]:
@@ -141,7 +143,7 @@ def test_a_ring_control_writes_its_items_and_the_default_reads_back_as_an_item()
     info = _info(root_type=ring, saved_default=1)
     assert _lines(info)[1].startswith("  type : Ring{U16, 'DC'=0, 'AC'=1}")
     back = _round_trip(info)
-    assert back.default == "AC"
+    assert info_default(back) == "AC"
 
 
 def test_the_cluster_a_new_array_element_holds_is_written_when_it_differs() -> None:
@@ -168,7 +170,7 @@ def test_the_cluster_a_new_array_element_holds_is_written_when_it_differs() -> N
     )
     back = _round_trip(info)
     assert back.root_type.fields[0].type.element_default == template
-    assert [(f.name, f.default) for f in back.fields[0].fields] == [("N", "3")]
+    assert [(f.name, field_default(f)) for f in back.fields[0].fields] == [("N", "3")]
 
 
 def test_an_array_of_clusters_with_the_default_template_writes_none() -> None:
