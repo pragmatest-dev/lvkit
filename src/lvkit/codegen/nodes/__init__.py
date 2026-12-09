@@ -35,6 +35,7 @@ from ..errors import CodeGenError, UnknownNodeError
 from ..fragment import CodeFragment
 from ..gaps import catch_gap
 from ..native_failure import CatalogFailures, catch_failures
+from ..source_map import mark
 
 # Import modules (not classes) for dispatch
 from . import (
@@ -82,8 +83,13 @@ def generate(node: AnyGraphNode, ctx: CodeGenContext) -> CodeFragment:
     ``ConversionGap``) is recorded as a gap and generates the ``raise`` that
     stands where it would run (see ``gaps.py``)."""
     with catch_gap(node, ctx) as caught:
-        return error_flow.guard(node, _generate(node, ctx), ctx)
+        fragment = _generate(node, ctx)
+        if ctx.map_statements:
+            mark(fragment.statements, node)
+        return error_flow.guard(node, fragment, ctx)
     assert caught.fragment is not None
+    if ctx.map_statements:
+        mark(caught.fragment.statements, node)
     return caught.fragment
 
 

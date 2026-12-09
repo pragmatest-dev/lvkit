@@ -39,6 +39,54 @@ lvkit generate "Convert File Extension (String).vi" \
 
 This writes the generated Python to `outputs/convert_file_extension_string/`.
 
+Add `--source-map` to write a source map beside each module that holds
+block-diagram statements: `<module>.py.map.json`, which says which node of the
+block diagram each line of the module came from. The module is the same with
+and without the flag, and it never refers to the map.
+
+```json
+{
+  "version": 1,
+  "vi": "tests/corpus/migration/source-map/real64_divide.vi",
+  "vi_sha256": "e771ed6df3f9932513f423e1c55d7f1b616334be6f3e683651fcf6e0da38ad89",
+  "python_sha256": "<SHA-256 of real64_divide.py as written>",
+  "spans": [
+    {"line": 12, "end_line": 12,
+     "origin": {"node": "#43", "structure": null, "frame": null}}
+  ]
+}
+```
+
+- `vi` is the VI named as every other view names it: relative to the project, or
+  `<vilib>/...`, `<userlib>/...`, `<instrlib>/...`.
+- `line` and `end_line` are one-based lines of the written module, inclusive.
+  Spans are sorted by `line`, then the longer span first, so a statement comes
+  before the statements inside it; the innermost span covering a line is that
+  line's origin. A line no span covers has no node: imports, the `def`, `return`,
+  the `panel` statements.
+- `origin.node` is the node's uid written as lvnet writes it after `#`: find it
+  with `lvkit describe --format lvnet -v` and a search for `#43`, which lands on
+  `'Divide'#43`. `origin.structure` is the uid of the structure the node sits
+  in, `null` on the VI's own diagram. `origin.frame` is the frame's position in
+  that structure (a case, event or disable frame's place in the structure's
+  stored order, a sequence frame's index), `null` when `structure` is `null` or
+  the structure has no frames (a loop). Open the block of the structure in
+  lvnet: its frames follow in stored order, one line each, so frame `"3"` is the
+  fourth. A statement that writes an indicator when a frame is entered has the
+  structure as its `node` and as its `structure`, and the frame.
+- `vi_sha256` is the SHA-256 of the VI file and `python_sha256` that of the module
+  as written. When the VI you hold hashes differently, the VI was saved again and
+  its uids may have changed. When the module on disk hashes differently, it was
+  edited after generation and the line numbers may have moved. Treat the map as
+  stale in either case.
+
+A polymorphic VI's module and the module of a `.vim`'s saved copies hold the
+bodies of several VIs: an origin from a VI other than the map's own carries `vi`,
+named the same way. Global VI, class and type-definition modules are written
+from the file's data, not from nodes, so they have no map. A problem writing the
+map is recorded for the VI like any other problem (a VI that cannot be read ends the run
+with exit code 3, an lvkit error with 1); the module stays written and no map file is left.
+
 ## Output layout
 
 `generate` creates one subfolder per input, directly under `-o`: the package,
