@@ -804,6 +804,17 @@ def main() -> int:
     _add_load_mode_arg(unresolved_parser)
     _add_library_root_args(unresolved_parser)
 
+    verify_parser = subparsers.add_parser(
+        "verify", help="Check a migration against a JSON evidence manifest"
+    )
+    verify_parser.add_argument("manifest", type=Path, help="JSON verification manifest")
+    verify_parser.add_argument(
+        "--run-python", action="store_true", help="Execute trusted generated Python"
+    )
+    _add_project_root_arg(verify_parser)
+    _add_load_mode_arg(verify_parser)
+    _add_library_root_args(verify_parser)
+
     # Detect command
     detect_parser = subparsers.add_parser(
         "detect",
@@ -909,6 +920,7 @@ def main() -> int:
         "diff": cmd_diff,
         "setup": cmd_setup,
         "unresolved": cmd_unresolved,
+        "verify": cmd_verify,
         "detect": cmd_detect,
         "render": cmd_render,
     }
@@ -2250,6 +2262,43 @@ def cmd_generate(args: argparse.Namespace) -> int:
         )
     except Exception as e:
         return stop_on(run, input_path, ProblemStage.GENERATE, e)
+
+
+def cmd_verify(args: argparse.Namespace) -> int:
+    """Check a migration against a versioned JSON manifest."""
+    from dataclasses import asdict
+
+    from pydantic import ValidationError
+
+    from .run_report import EXIT_COMPLETE, EXIT_PARTIAL, EXIT_STOPPED
+    from .verification import VerificationStatus, verify
+    from .verification_manifest import VerificationManifest
+
+    try:
+        manifest = VerificationManifest.model_validate_json(args.manifest.read_bytes())
+    except (OSError, ValidationError) as err:
+        print(f"verify: {err}", file=sys.stderr)
+        return EXIT_USAGE
+    folders = _parse_library_roots(args)
+    results = verify(
+        manifest,
+        args.manifest.resolve().parent,
+        build=BuildOptions(
+            vilib_root=folders.vilib,
+            userlib_root=folders.userlib,
+            instrlib_root=folders.instrlib,
+            search_path=folders.search_path,
+            project_store=project_store_for_args(args),
+        ),
+        mode=_resolve_load_mode(args, LoadMode.FULL),
+        run_python=args.run_python,
+    )
+    print(json.dumps({"checks": [asdict(result) for result in results]}, indent=2))
+    if any(result.status is VerificationStatus.FAILED for result in results):
+        return EXIT_STOPPED
+    if any(result.status is VerificationStatus.SKIPPED for result in results):
+        return EXIT_PARTIAL
+    return EXIT_COMPLETE
 
 
 def cmd_unresolved(args: argparse.Namespace) -> int:
