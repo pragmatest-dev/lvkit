@@ -149,9 +149,9 @@ class TestSvgCarriesPropertiesData:
         props = json.loads(props_json)
         health = json.loads(health_json)
 
-        assert props["lock_state"] == "password_protected"
-        assert props["execution"]["reentrancy"] == "preallocated_clone"
-        assert props["kind"]["typedef_status"] == "not_a_typedef"
+        assert props["lock_state"] == "password-protected"
+        assert props["execution"]["reentrancy"] == "preallocated-clone"
+        assert props["kind"]["typedef_status"] == "not-a-typedef"
         assert health["is_broken"] is False
 
     @pytest.mark.needs_samples
@@ -187,7 +187,7 @@ class TestBuildRenderViewerPropertiesChrome:
     def _html(self) -> str:
         svg = (
             "<svg id='lv-stub' data-lv-properties='{\"lock_state\":"
-            '"password_protected"}\' data-lv-health=\'{"is_broken":'
+            '"password-protected"}\' data-lv-health=\'{"is_broken":'
             "false}'>DIAGRAM-MARKER</svg>"
         )
         return build_render_viewer(svg, title="Stub VI")
@@ -277,7 +277,7 @@ class TestBuildRenderViewerPropertiesEndToEnd:
         assert svg is not None
 
         html = build_render_viewer(svg, title=vi)
-        assert "password_protected" in html
+        assert "password-protected" in html
         assert 'id="lvkitPropsBtn"' in html
         assert 'id="lvkitChips"' not in html
 
@@ -291,7 +291,7 @@ class TestBuildDiffViewerPropertiesChrome:
     def _html(
         self,
         before_props: str = '{"lock_state":"unlocked"}',
-        after_props: str = '{"lock_state":"password_protected"}',
+        after_props: str = '{"lock_state":"password-protected"}',
     ) -> str:
         before_svg = (
             f"<svg id='lv-before' data-lv-properties='{before_props}' "
@@ -400,8 +400,8 @@ class TestBuildDiffViewerPropertiesEndToEnd:
         before_svg = render_vi(graph_a, vi_a, interactive=False, theme_mode="auto")
         after_svg = render_vi(graph_b, vi_b, interactive=False, theme_mode="auto")
         assert before_svg is not None and after_svg is not None
-        assert "password_protected" not in before_svg
-        assert "password_protected" in after_svg
+        assert "password-protected" not in before_svg
+        assert "password-protected" in after_svg
 
         cmap = diff_uid(graph_a, graph_b, vi_a, vi_b)
         html = build_diff_viewer(
@@ -454,9 +454,9 @@ class TestBuildDiffViewerPropertiesEndToEnd:
         assert '"kind": "health"' not in html
         assert '"uid": "property:lock_state"' in html
         assert '"label": "lock"' in html
-        assert '"detail": "unlocked \\u2192 password_protected"' in html
+        assert '"detail": "unlocked \\u2192 password-protected"' in html
         assert '"label": "reentrancy"' in html
-        assert '"detail": "non_reentrant \\u2192 shared_clone"' in html
+        assert '"detail": "non-reentrant \\u2192 shared-clone"' in html
         assert '"label": "priority"' in html
         assert '"detail": "normal \\u2192 subroutine"' in html
         assert '"uid": "health:broken"' not in html
@@ -486,7 +486,7 @@ class TestClickToRevealPropertyRow:
         )
         after_svg = (
             "<svg id='lv-after' data-lv-properties='{\"lock_state\":"
-            "\"password_protected\"}' data-lv-health='{}'>A</svg>"
+            "\"password-protected\"}' data-lv-health='{}'>A</svg>"
         )
         return build_diff_viewer(
             cmap,
@@ -516,7 +516,7 @@ class TestClickToRevealPropertyRow:
                     "property",
                     "modified",
                     "lock",
-                    detail="unlocked → password_protected",
+                    detail="unlocked → password-protected",
                 )
             ],
             common_node_uids=[],
@@ -527,7 +527,7 @@ class TestClickToRevealPropertyRow:
         )
         after_svg = (
             "<svg id='lv-after' data-lv-properties='{\"lock_state\":"
-            "\"password_protected\"}' data-lv-health='{}'>A</svg>"
+            "\"password-protected\"}' data-lv-health='{}'>A</svg>"
         )
         html = build_diff_viewer(
             cmap,

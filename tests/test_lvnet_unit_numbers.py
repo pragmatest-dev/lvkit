@@ -214,7 +214,7 @@ def test_convert_unit_writes_its_unit(project: Project) -> None:  # noqa: F811
     header = "function 'Convert Unit'#100 with (unit-label=\"mm\"):"
     assert header in views.lvnet
     assert header in views.terse
-    assert '"settings":{"kind":"function","unit-label":"mm"}' in json_body(views)
+    assert '"settings":{"kind":"function","unit_label":"mm"}' in json_body(views)
     _round_trips(views.terse, False)
     _round_trips(views.lvnet, True)
 

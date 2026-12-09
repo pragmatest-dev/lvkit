@@ -28,7 +28,6 @@ def test_the_vits_block_beside_the_main_xml_reaches_every_view(
                 "value": "Don't Localize",
                 "attributes": [],
             },
-            "undecoded": None,
         },
         {
             "name": SOURCE_ONLY,
@@ -37,7 +36,6 @@ def test_the_vits_block_beside_the_main_xml_reaches_every_view(
                 "value": True,
                 "attributes": [],
             },
-            "undecoded": None,
         },
     ]
 

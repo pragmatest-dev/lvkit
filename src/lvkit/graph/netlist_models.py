@@ -52,11 +52,13 @@ from .json_record import (
     JSON_KEY,
     OMIT,
     OMIT_DEFAULT,
+    UNDECODED,
     JsonRecord,
     JsonSettings,
     json_for,
     kind_of,
     names_in,
+    reason_field,
     unused_keys,
     verbose_requested,
     word_serializers,
@@ -83,6 +85,7 @@ from .structure_words import (
     structure_word,
     structure_word_parts,
 )
+from .type_words import DIRECTION_WORDS
 
 # ============================================================
 # The IR
@@ -1112,7 +1115,7 @@ class NetlistInstance(JsonRecord):
     # record for it did not decode) -- ``None`` for every other instance kind and
     # for a variable whose library is known.
     library_unreadable: str | None = field(
-        default=None, metadata=_FOR_SHARED
+        default=None, metadata={**_FOR_SHARED, **reason_field(("library",))}
     )
     # What a VI Server reference constant references (``kind`` is
     # ``VI_SERVER_REFERENCE``) -- ``None`` for every other instance kind.
@@ -1284,6 +1287,15 @@ class UnknownDefault(Enum):
     UNKNOWN = "?"
 
 
+def _behavior_word(behavior: DefaultBehavior) -> str:
+    """A documented default's word in JSON: NI's text in lvnet's hyphen style
+    (``entire-row-or-column``, ``previous-index-plus-1``)."""
+    return behavior.value.replace("+", "plus").replace(" ", "-")
+
+
+BEHAVIOR_WORDS = {behavior: _behavior_word(behavior) for behavior in DefaultBehavior}
+BEHAVIOR_BY_WORD = {word: behavior for behavior, word in BEHAVIOR_WORDS.items()}
+
 # What an unwired terminal holds: a value of its type, a documented behaviour, or
 # nothing known.
 DefaultContent: TypeAlias = StructuredValue | DefaultBehavior | UnknownDefault
@@ -1314,16 +1326,15 @@ class DefaultValue(TypedValueRecord):
     def _shape_schema(cls, written: dict[str, Any]) -> None:
         super()._shape_schema(written)
         written["properties"]["kind"] = {"enum": ["value", "behavior", UNKNOWN]}
-        written["properties"]["behavior"] = {
-            "enum": [behavior.value for behavior in DefaultBehavior]
-        }
+        written["properties"]["behavior"] = {"enum": sorted(BEHAVIOR_BY_WORD)}
         written["required"] = ["kind"]
 
     def _written_extra(
         self, written: dict[str, Any], info: SerializationInfo
     ) -> dict[str, Any]:
         if isinstance(self.value, DefaultBehavior):
-            return {"kind": "behavior", **written, "behavior": self.value.value}
+            word = BEHAVIOR_WORDS[self.value]
+            return {"kind": "behavior", **written, "behavior": word}
         if isinstance(self.value, UnknownDefault):
             return {"kind": UNKNOWN, **written}
         return {"kind": "value", **super()._written_extra(written, info)}
@@ -1338,7 +1349,7 @@ class DefaultValue(TypedValueRecord):
             raise ValueError("not a default value")
         read = {k: v for k, v in data.items() if k not in ("kind", "behavior")}
         if kind == "behavior":
-            read["value"] = DefaultBehavior(data["behavior"])
+            read["value"] = BEHAVIOR_BY_WORD[data["behavior"]]
         elif kind == UNKNOWN:
             read["value"] = UnknownDefault.UNKNOWN
         else:
@@ -1461,7 +1472,7 @@ class SequenceLocalUnreadable(JsonRecord):
     json_kind: ClassVar[str | None] = SEQUENCE_LOCAL_WORD
 
     net: StructureTerminal
-    reason: str
+    reason: str = field(metadata=reason_field())
     position: int
 
 
@@ -1576,7 +1587,7 @@ def _output_tag(value: Any) -> str | None:
     for key, tag in (
         ("cases", "case-output"),
         ("recur", "shift-register"),
-        ("reason", "sequence-local-unreadable"),
+        (UNDECODED, "sequence-local-unreadable"),
     ):
         if key in value:
             return tag
@@ -1878,7 +1889,7 @@ class ConnectorPaneTerminal(TypedValueRecord):
     """
 
     name: str
-    direction: TerminalDirection
+    direction: Annotated[TerminalDirection, *word_serializers(DIRECTION_WORDS)]
     index: int | None  # connector-pane slot index (None if unassigned)
     # lvnet §5's tri-state (+ unknown) connector requirement -- the LOSSLESS
     # form; ``is_required: bool`` is derived from it below.
@@ -1921,12 +1932,10 @@ class ConnectorPaneTerminal(TypedValueRecord):
     # has none for its stored front-panel class the stored class (``stdRefNum``);
     # and the same for an array control's element. None for each that is not
     # recorded or does not apply.
-    control_class: Annotated[str | None, Field(alias="class")] = field(
-        default=None, metadata={"json": "verbose", JSON_KEY: "class"}
-    )
+    control_class: str | None = field(default=None, metadata={"json": "verbose"})
     stored_class: str | None = field(default=None, metadata={"json": "verbose"})
-    element_control_class: Annotated[str | None, Field(alias="element_class")] = field(
-        default=None, metadata={"json": "verbose", JSON_KEY: "element_class"}
+    element_control_class: str | None = field(
+        default=None, metadata={"json": "verbose"}
     )
     element_stored_class: str | None = field(
         default=None, metadata={"json": "verbose"}
@@ -2097,7 +2106,7 @@ class NetlistDependency(JsonRecord):
     # Why a link record could not be read (``assembly`` only): the entry then
     # names no assembly (``qualified`` is empty) and lvnet spells it
     # ``assembly ?(reason="<reason>")``.
-    unreadable: str | None = None
+    unreadable: str | None = field(default=None, metadata=reason_field())
     missing: bool = False
     found: str | None = None
     # The SHA-256 of the dependency's file (an ``.llb`` member: the member's

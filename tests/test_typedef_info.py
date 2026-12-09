@@ -186,12 +186,12 @@ def test_typedef_to_dict_shape_and_verbose() -> None:
     g = _graph_with_typedef()
     info = g.get_typedef("/p/Foo.ctl")
     plain = typedef_to_dict(info)
-    assert plain["typedef"] == "Foo.ctl" and plain["type"] == {"kind": "I32"}
+    assert plain["typedef"] == {"name": "Foo.ctl", "path": "Foo.ctl"}
+    assert plain["type"] == {"kind": "I32"}
     # a standalone read has no users or owners
     assert plain["uses"] == [] and plain["owned_by"] == []
     assert set(plain) == {
         "format",
-        "path",
         "typedef",
         "type",
         "uses",

@@ -887,13 +887,13 @@ class TypedefStatus(Enum):
 
     Derived from ``<Execution TypeDefVI>``/``<Execution StrictTypeDefVI>`` --
     see ``parser.metadata._parse_lvsr_properties``: ``(0, 0)`` ->
-    not_a_typedef, ``(1, 0)`` -> typedef, ``(1, 1)`` -> strict_typedef.
+    not-a-typedef, ``(1, 0)`` -> typedef, ``(1, 1)`` -> strict-typedef.
     ``(0, 1)`` never occurs.
     """
 
-    NOT_A_TYPEDEF = "not_a_typedef"
+    NOT_A_TYPEDEF = "not-a-typedef"
     TYPEDEF = "typedef"
-    STRICT_TYPEDEF = "strict_typedef"
+    STRICT_TYPEDEF = "strict-typedef"
 
 
 class Priority(Enum):
@@ -902,16 +902,16 @@ class Priority(Enum):
     enum, NI-doc + corpus verified).
 
     Derived from ``<Execution Priority="N">``: 0=background, 1=normal,
-    2=above_normal, 3=high, 4=time_critical, 5=subroutine (also implies the
+    2=above-normal, 3=high, 4=time-critical, 5=subroutine (also implies the
     legacy ``IsSubroutine`` flag -- redundant, so the parser stops reading
     it). See ``parser.metadata._parse_lvsr_properties``.
     """
 
     BACKGROUND = "background"
     NORMAL = "normal"
-    ABOVE_NORMAL = "above_normal"
+    ABOVE_NORMAL = "above-normal"
     HIGH = "high"
-    TIME_CRITICAL = "time_critical"
+    TIME_CRITICAL = "time-critical"
     SUBROUTINE = "subroutine"
 
 
@@ -923,16 +923,16 @@ class Reentrancy(Enum):
     Derived from ``<Execution IsReentrant>``/``<Execution SaveParallel>``/
     ``<Execution PooledReentrancy>``: LabVIEW records a reentrant VI with
     EITHER ``IsReentrant`` or ``SaveParallel`` (never both). Neither set ->
-    non_reentrant (``PooledReentrancy`` is then IGNORED -- a sticky leftover
-    bit when non-reentrant); either set + ``Pooled=0`` -> preallocated_clone;
-    either set + ``Pooled=1`` -> shared_clone. See
+    non-reentrant (``PooledReentrancy`` is then IGNORED -- a sticky leftover
+    bit when non-reentrant); either set + ``Pooled=0`` -> preallocated-clone;
+    either set + ``Pooled=1`` -> shared-clone. See
     ``parser.metadata._parse_lvsr_properties`` and
     ``docs/_internal/design/labview-binary-format.md``.
     """
 
-    NON_REENTRANT = "non_reentrant"
-    SHARED_CLONE = "shared_clone"
-    PREALLOCATED_CLONE = "preallocated_clone"
+    NON_REENTRANT = "non-reentrant"
+    SHARED_CLONE = "shared-clone"
+    PREALLOCATED_CLONE = "preallocated-clone"
 
 
 class WindowBehavior(Enum):
@@ -948,7 +948,7 @@ class WindowBehavior(Enum):
 
     DEFAULT = "default"
     FLOATING = "floating"
-    FLOATING_AUTO_HIDE = "floating_auto_hide"
+    FLOATING_AUTO_HIDE = "floating-auto-hide"
     MODAL = "modal"
 
 
@@ -956,19 +956,19 @@ class ExecSystem(Enum):
     """VI Properties -> Execution -> Preferred execution system (the LVSR
     ``PrefExecSyst`` attribute, NI-doc + corpus verified).
 
-    Derived from ``<Execution PrefExecSyst="N">``: -1=same_as_caller,
-    0=user_interface, 1=standard, 2=instrument_io, 3=data_acquisition,
-    4=other_1, 5=other_2. Any other/absent value -> same_as_caller (the
+    Derived from ``<Execution PrefExecSyst="N">``: -1=same-as-caller,
+    0=user-interface, 1=standard, 2=instrument-io, 3=data-acquisition,
+    4=other-1, 5=other-2. Any other/absent value -> same-as-caller (the
     default). See ``parser.metadata._parse_lvsr_properties``.
     """
 
-    SAME_AS_CALLER = "same_as_caller"
-    USER_INTERFACE = "user_interface"
+    SAME_AS_CALLER = "same-as-caller"
+    USER_INTERFACE = "user-interface"
     STANDARD = "standard"
-    INSTRUMENT_IO = "instrument_io"
-    DATA_ACQUISITION = "data_acquisition"
-    OTHER_1 = "other_1"
-    OTHER_2 = "other_2"
+    INSTRUMENT_IO = "instrument-io"
+    DATA_ACQUISITION = "data-acquisition"
+    OTHER_1 = "other-1"
+    OTHER_2 = "other-2"
 
 
 class LockState(Enum):
@@ -985,7 +985,7 @@ class LockState(Enum):
 
     UNLOCKED = "unlocked"
     LOCKED = "locked"
-    PASSWORD_PROTECTED = "password_protected"
+    PASSWORD_PROTECTED = "password-protected"
 
 
 @dataclass

@@ -97,9 +97,11 @@ def test_a_type_the_file_cannot_read_keeps_its_line_and_says_why(
     out = next(
         i for i in views.json["body"] if i["name"] == "Increment" and i["uid"] == "30"
     )["outputs"][0]
-    assert out["type"]["reason"] == "its type descriptor could not be read"
+    assert out["type"]["undecoded"] == [
+        {"path": [], "reason": "its type descriptor could not be read"}
+    ]
     assert (
-        "reason"
+        "undecoded"
         not in next(i for i in views.json["body"] if i["uid"] == "10")["outputs"][0][
             "type"
         ]

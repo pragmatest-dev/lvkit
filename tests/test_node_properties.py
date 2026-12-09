@@ -533,7 +533,7 @@ class TestForLoopParallelism:
         assert scope["settings"] == {
             "kind": "for-loop",
             "parallel": True,
-            "parallel-instances": 8,
+            "parallel_instances": 8,
         }
 
 

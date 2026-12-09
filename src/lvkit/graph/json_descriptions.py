@@ -170,7 +170,6 @@ DESCRIPTIONS: dict[str, str] = {
         "A wire driven by a structure's border terminal, a tunnel or a shift register "
         "for example."
     ),
-    "TerminalDirection": "Whether a terminal is an input or an output.",
     "ThisVIEventSource": "An event source that is this VI.",
     "ToolbarProps": "Which toolbar buttons the VI hides.",
     "TunnelType": "The type a structure's tunnel is declared with.",
@@ -240,10 +239,6 @@ PROPERTY_DESCRIPTIONS: dict[str, str] = {
         "The size of each dimension of an array constant, null where it is not stored."
     ),
     "Type.element_default": "The array's saved element value.",
-    "Type.undecoded": (
-        "The parts of a saved value lvkit does not decode: each is null in the value "
-        "and listed here with its path and the reason."
-    ),
     "Type.fields": "The fields of a cluster, in order.",
     "Type.representation": "The integer representation of an enum.",
     "Type.items": "The items of an enum or ring: each name with its number.",
@@ -262,7 +257,6 @@ PROPERTY_DESCRIPTIONS: dict[str, str] = {
     "Type.integer_word_length": (
         "The integer word length in bits of a fixed-point number."
     ),
-    "Type.reason": "Why lvkit could not read the type.",
     "ConnectorPaneTerminal.wiring_rule": (
         "Whether a caller must wire the terminal: required, recommended, optional, "
         "dynamic-dispatch or unknown."
@@ -280,7 +274,13 @@ PROPERTY_DESCRIPTIONS: dict[str, str] = {
     "ConnectorPaneTerminal.front_panel_uid": (
         "The control or indicator on the front panel."
     ),
-    "ConnectorPaneTerminal.class": "The class the terminal holds, by name.",
+    "ConnectorPaneTerminal.control_class": (
+        "The VI Server class of the control or indicator (Numeric, Boolean, Cluster), "
+        "or the front-panel class the file stores when LabVIEW has no name for it."
+    ),
+    "ConnectorPaneTerminal.element_control_class": (
+        "The same for the element of an array control."
+    ),
     "ConnectorPaneTerminal.stored_class": (
         "The class name the file stores for the terminal."
     ),
@@ -361,10 +361,6 @@ PROPERTY_DESCRIPTIONS: dict[str, str] = {
     "Node.library": (
         "The project library a Shared Variable belongs to, by its qualified name. "
         "Written on a Shared Variable node only."
-    ),
-    "Node.library_unreadable": (
-        "Why a Shared Variable's library could not be read. Written on a Shared "
-        "Variable node only."
     ),
     "Node.reference": (
         "What a reference constant, a Local Variable or a node linked to a control "
@@ -500,10 +496,6 @@ PROPERTY_DESCRIPTIONS: dict[str, str] = {
     "ConstantSource.description": (
         "The description typed into the wire. Absent when there is none."
     ),
-    "ConstantSource.undecoded": (
-        "The parts of the constant's value lvkit does not decode: each is null in the "
-        "value and listed here with its path and the reason."
-    ),
     "ControlSource.control": "The control's name.",
     "ControlSource.description": (
         "The description typed into the wire. Absent when there is none."
@@ -523,7 +515,6 @@ PROPERTY_DESCRIPTIONS: dict[str, str] = {
     "SavedTag.value": (
         "The tag's value, a Variant, or null when lvkit does not decode it."
     ),
-    "SavedTag.undecoded": "Why the tag's value is not decoded.",
     "Variant.attributes": "The Variant's attributes, each a name and another Variant.",
     "DefaultValue.kind": (
         "Whether the default is a value of the type, a documented behavior, or "
@@ -533,6 +524,17 @@ PROPERTY_DESCRIPTIONS: dict[str, str] = {
     "LoopOutputTunnel.condition": (
         "The wire into the Boolean condition terminal of a conditional tunnel. Absent "
         "when the tunnel is not conditional or the terminal is unwired."
+    ),
+}
+
+# The meaning of a key every definition that has it shares.
+COMMON_DESCRIPTIONS: dict[str, str] = {
+    "undecoded": (
+        "The parts lvkit could not read, one entry each: path is where the part is "
+        "(the names and numbers that lead to it inside the value this object holds, "
+        "or the name of the key it belongs to; empty when the whole object could not "
+        "be read) and reason says why. The part itself is null in the value. Absent "
+        "when every part was read."
     ),
 }
 
@@ -563,8 +565,9 @@ VI_ROOT: dict[str, str] = {
 
 CTL_ROOT: dict[str, str] = {
     "format": "The version of this JSON form.",
-    "path": "The control's path from its project's folder.",
-    "typedef": "The control's file name.",
+    "typedef": (
+        "The control: its file name and its path from its project's folder."
+    ),
     "type": "The control's own type.",
     "uses": "The type definitions and classes the control uses, by the path it stores.",
     "owned_by": "The files that own the control, when it was loaded with an owner.",

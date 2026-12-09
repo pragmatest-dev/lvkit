@@ -432,7 +432,9 @@ def test_an_unreadable_record_reads_back_strictly_from_lvnet(
     ) in text
     _assert_strict_round_trip(text, module)
     item = netlist_to_dict(module)["body"][0]["frames"][0]["body"][0]
-    assert item["library_unreadable"].startswith("HpVL record at offset 12")
+    (unread,) = item["undecoded"]
+    assert unread["path"] == ["library"]
+    assert unread["reason"].startswith("HpVL record at offset 12")
 
 
 def test_an_unreadable_record_is_a_gap_in_generated_python(

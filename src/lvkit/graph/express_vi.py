@@ -9,12 +9,12 @@ A call's configuration is the copy's input controls with the value each saves.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from ..embedded_instances import CallerInstances, EmbeddedInstance
 from ..vi_files import is_malleable_vi_file
 from .control_default import default_for, saved_default
-from .json_record import JsonRecord
+from .json_record import JsonRecord, reason_field
 from .json_types import TypeField
 from .json_values import ScalarOrStructuredField, TypedValueRecord
 
@@ -40,7 +40,7 @@ class ExpressConfiguration(JsonRecord):
     could not (``controls`` is then empty)."""
 
     controls: tuple[ExpressControl, ...]
-    unreadable: str | None = None
+    unreadable: str | None = field(default=None, metadata=reason_field())
 
 
 def _configuration_of(instance: EmbeddedInstance) -> ExpressConfiguration:

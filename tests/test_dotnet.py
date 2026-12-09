@@ -562,10 +562,10 @@ def test_an_unreadable_record_is_reported_in_every_view(
     module = build_netlist_from_graph(graph, vi)
     body = netlist_to_dict(module, verbose=True)
     assembly = next(d for d in body["dependencies"] if d["kind"] == "assembly")
-    assert (assembly["qualified"], assembly["path"], assembly["unreadable"]) == (
+    assert (assembly["qualified"], assembly["path"], assembly["undecoded"]) == (
         "",
         None,
-        reason,
+        [{"path": [], "reason": reason}],
     )
     for verbose in (False, True):
         text = render_lvnet(module, display_name="SV Sample.vi", verbose=verbose)

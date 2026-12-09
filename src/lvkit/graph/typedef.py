@@ -27,7 +27,7 @@ from ..models import ClusterField, LVType, LVTypeKind, ScalarValue
 from ..parser.models import ParsedFrontPanel
 from ..project_folders import project_relative, project_root
 from .dependency_path import DependencyPath, dependency_path
-from .json_record import JSON_FORMAT, JsonRecord
+from .json_record import JSON_FORMAT, OMIT, JsonRecord
 from .json_types import LVTypeJson
 from .json_values import ScalarOrStructuredField, TypedValueRecord
 from .lvnet_scalar import is_string_value_type
@@ -124,8 +124,8 @@ class TypedefInfo(TypedValueRecord):
     the control's file records as its Type Def. Status (None when the graph holds
     no properties for it)."""
 
-    key: Annotated[str, Field(alias="path")]
-    name: Annotated[str, Field(alias="typedef")]
+    key: str = field(metadata={"json": OMIT})
+    name: str = field(metadata={"json": OMIT})
     root_type: Annotated[LVTypeJson, Field(alias="type")]
     fields: tuple[TypedefField, ...] = field(metadata={"json": "omit"})
     uses: tuple[TypedefRef, ...]
@@ -138,17 +138,29 @@ class TypedefInfo(TypedValueRecord):
     value_field: ClassVar[str] = "saved_default"
     value_key: ClassVar[str | None] = "default"
     typed_top: ClassVar[bool] = True
-    json_added: ClassVar[dict[str, dict[str, Any]]] = {"format": {"const": JSON_FORMAT}}
+    json_added: ClassVar[dict[str, dict[str, Any]]] = {
+        "format": {"const": JSON_FORMAT},
+        "typedef": {
+            "type": "object",
+            "properties": {"name": {"type": "string"}, "path": {"type": "string"}},
+            "required": ["name", "path"],
+            "additionalProperties": False,
+        },
+    }
 
     def _written_extra(
         self, written: dict[str, Any], info: SerializationInfo
     ) -> dict[str, Any]:
-        """``format``, and the control named from its project's folder."""
+        """``format``, and the control named by its file name and its path from its
+        project's folder."""
         shown = super()._written_extra(written, info)
         return {
             "format": JSON_FORMAT,
+            "typedef": {
+                "name": self.name,
+                "path": project_relative(self.key, project_root(self.key)),
+            },
             **shown,
-            "path": project_relative(self.key, project_root(self.key)),
         }
 
 

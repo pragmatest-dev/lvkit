@@ -112,7 +112,7 @@ def test_a_wired_p_is_declared_after_n_and_read_in_the_body(tmp_path: Path) -> N
     assert scope["settings"] == {
         "kind": "for-loop",
         "parallel": True,
-        "parallel-instances": 4,
+        "parallel_instances": 4,
     }
     p = next(
         t

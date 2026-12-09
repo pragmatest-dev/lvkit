@@ -191,7 +191,7 @@ def test_an_unmapped_border_node_in_json_and_round_trip(tmp_path: Path) -> None:
     assert node["settings"] == {
         "kind": "border-node",
         "pair": "119",
-        "stored-class": "prim",
+        "stored_class": "prim",
     }
     module = build_netlist_from_graph(views.graph, views.vi)
     rebuilt = reconstruct_module(parse_lvnet(views.lvnet))
@@ -338,7 +338,6 @@ def test_an_express_vi_call_in_json_and_describe(
                 {"name": "Auto Reset", "type": {"kind": "Boolean"}, "value": True},
                 {"name": "Reset", "type": {"kind": "Boolean"}, "value": False},
             ],
-            "unreadable": None,
         },
     }
     assert views.describe.split("## Operations\n")[1] == (

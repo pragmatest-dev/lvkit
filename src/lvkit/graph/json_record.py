@@ -13,9 +13,12 @@ and reads it without a second walk of the model:
 - a field with ``metadata=json_for(...)`` is written only on a record whose owner
   (``_written_owner``: a node's kind, a structure's kind) is one of those listed, so
   an object holds only the keys its kind uses;
-- ``JsonSettings`` is the base of the settings records: its keys are the setting's
-  name in lvnet (the field's name with ``_`` written ``-``) and a setting that is
-  not set is an absent key.
+- a field marked ``reason_field(path)`` holds why lvkit could not read the part of
+  the record at ``path`` (``None`` when it could): it is written as an entry
+  ``{"path", "reason"}`` of the record's ``undecoded`` list, the one place every
+  unread part is listed, and read back from it;
+- ``JsonSettings`` is the base of the settings records: its keys are the field
+  names and a setting that is not set is an absent key.
 """
 
 from __future__ import annotations
@@ -40,6 +43,8 @@ from pydantic.fields import FieldInfo
 from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import CoreSchema
 
+from .json_schema import UNDECODED_LIST
+
 JSON_FORMAT = 2
 VERBOSE = "verbose"
 OMIT = "omit"
@@ -47,6 +52,8 @@ OMIT_DEFAULT = "omit_default"
 JSON_KEY = "json_key"
 JSON_FOR = "json_for"
 NAMES = "names"
+UNDECODED = "undecoded"
+UNDECODED_PATH = "undecoded_path"
 
 
 class _NoNames:
@@ -61,6 +68,20 @@ _KIND_KEY = "kind"
 def json_for(*owners: Enum) -> dict[str, Any]:
     """The field metadata of a field only the kinds ``owners`` use."""
     return {JSON_FOR: frozenset(owners)}
+
+
+def reason_field(path: tuple[str | int, ...] = ()) -> dict[str, Any]:
+    """The field metadata of a field that holds why the part of its record at
+    ``path`` could not be read (see ``JsonRecord``)."""
+    return {"json": UNDECODED, UNDECODED_PATH: path}
+
+
+def _reason_fields(cls: type) -> list[dataclasses.Field[Any]]:
+    return [
+        f
+        for f in dataclasses.fields(cls)  # type: ignore[arg-type]
+        if f.metadata.get("json") == UNDECODED
+    ]
 
 
 def _default_of(f: dataclasses.Field[Any]) -> Any:
@@ -79,7 +100,7 @@ def unused_keys(
         mark = f.metadata.get("json")
         owners = f.metadata.get(JSON_FOR)
         if (
-            mark == OMIT
+            mark in (OMIT, UNDECODED)
             or (mark == VERBOSE and not verbose)
             or (owners is not None and owner is not None and owner not in owners)
         ):
@@ -115,12 +136,6 @@ def verbose_requested(info: SerializationInfo) -> bool:
     return bool(info.context and info.context.get(VERBOSE))
 
 
-def setting_key(name: str) -> str:
-    """A setting's name in lvnet and JSON: ``label_visible`` is ``label-visible``,
-    ``object_`` is ``object``."""
-    return name.rstrip("_").replace("_", "-")
-
-
 class JsonRecord:
     """A dataclass the netlist's JSON writes and reads by pydantic."""
 
@@ -140,6 +155,13 @@ class JsonRecord:
             if f.metadata.get("json") == OMIT_DEFAULT:
                 if getattr(self, f.name) == _default_of(f):
                     written.pop(f.metadata.get(JSON_KEY, f.name), None)
+        unread = [
+            {"path": list(f.metadata[UNDECODED_PATH]), "reason": getattr(self, f.name)}
+            for f in _reason_fields(type(self))
+            if getattr(self, f.name) is not None
+        ]
+        if unread:
+            written[UNDECODED] = unread
         written = self._written_extra(written, info)
         if self.json_kind is not None:
             return {_KIND_KEY: self.json_kind, **written}
@@ -179,11 +201,13 @@ class JsonRecord:
         for f in dataclasses.fields(cls):  # type: ignore[arg-type]
             key = _json_key(cls, f)
             mark = f.metadata.get("json")
-            if mark == OMIT or key not in properties:
+            if mark in (OMIT, UNDECODED) or key not in properties:
                 properties.pop(key, None)
             elif mark not in (VERBOSE, OMIT_DEFAULT) and JSON_FOR not in f.metadata:
                 required.append(key)
             properties.get(key, {}).pop("title", None)
+        if _reason_fields(cls):
+            properties[UNDECODED] = UNDECODED_LIST
         for key, shown in cls.json_added.items():
             properties[key] = shown
             required.append(key)
@@ -200,15 +224,16 @@ class JsonRecord:
         if isinstance(data, dict):
             added = set(cls.json_added) | ({_KIND_KEY} if cls.json_kind else set())
             data = {k: v for k, v in data.items() if k not in added}
+            data = _read_reasons(cls, data)
         return data
 
 
 class JsonSettings(JsonRecord):
-    """A settings record: each key is the setting's name in lvnet, and a setting
+    """A settings record: each key is the setting's field name, and a setting
     that is not set (``None``) is an absent key; a setting that is set is written
     even when it equals its default."""
 
-    __pydantic_config__ = ConfigDict(extra="forbid", alias_generator=setting_key)
+    __pydantic_config__ = ConfigDict(extra="forbid")
 
     def _written_extra(
         self, written: dict[str, Any], info: SerializationInfo
@@ -252,6 +277,25 @@ def _json_key(cls: type, f: dataclasses.Field[Any]) -> str:
     config = getattr(cls, "__pydantic_config__", {})
     generator = config.get("alias_generator")
     return generator(f.name) if generator else f.name
+
+
+def _read_reasons(cls: type, data: dict[str, Any]) -> dict[str, Any]:
+    """``data`` with the ``undecoded`` entries of ``cls``'s reason fields moved into
+    those fields."""
+    fields = _reason_fields(cls)
+    if not fields or UNDECODED not in data:
+        return data
+    entries = list(data[UNDECODED])
+    read = {k: v for k, v in data.items() if k != UNDECODED}
+    for f in fields:
+        path = list(f.metadata[UNDECODED_PATH])
+        found = next((e for e in entries if e["path"] == path), None)
+        if found is not None:
+            entries.remove(found)
+            read[f.name] = found["reason"]
+    if entries:
+        read[UNDECODED] = entries
+    return read
 
 
 def kind_of(value: Any) -> str | None:

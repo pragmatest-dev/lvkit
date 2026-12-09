@@ -97,7 +97,7 @@ class TestPropertiesTextSection:
         ga, gb, na, nb = _pair()
         gb._vi_properties[nb] = VIProperties(lock_state=LockState.PASSWORD_PROTECTED)
         result = format_diff(ga, gb, na, nb)
-        assert _mod_row(result, "▤ lock: unlocked -> password_protected")
+        assert _mod_row(result, "▤ lock: unlocked -> password-protected")
 
     def test_reentrancy_enum_transition_on(self):
         # Properties are a FIXED schema -- every VI always has a reentrancy
@@ -108,7 +108,7 @@ class TestPropertiesTextSection:
             execution=ExecutionProps(reentrancy=Reentrancy.SHARED_CLONE)
         )
         result = format_diff(ga, gb, na, nb)
-        assert _mod_row(result, "▤ reentrancy: non_reentrant -> shared_clone")
+        assert _mod_row(result, "▤ reentrancy: non-reentrant -> shared-clone")
         assert "+ reentrancy" not in result
         assert "- reentrancy" not in result
 
@@ -118,7 +118,7 @@ class TestPropertiesTextSection:
             execution=ExecutionProps(reentrancy=Reentrancy.PREALLOCATED_CLONE)
         )
         result = format_diff(ga, gb, na, nb)
-        assert _mod_row(result, "▤ reentrancy: preallocated_clone -> non_reentrant")
+        assert _mod_row(result, "▤ reentrancy: preallocated-clone -> non-reentrant")
         assert "+ reentrancy" not in result
         assert "- reentrancy" not in result
 
@@ -143,7 +143,7 @@ class TestPropertiesTextSection:
             kind=KindProps(typedef_status=TypedefStatus.STRICT_TYPEDEF)
         )
         result = format_diff(ga, gb, na, nb)
-        assert _mod_row(result, "▤ typedef_status: not_a_typedef -> strict_typedef")
+        assert _mod_row(result, "▤ typedef_status: not-a-typedef -> strict-typedef")
         assert "+ typedef_status" not in result
         assert "- typedef_status" not in result
 
@@ -175,7 +175,7 @@ class TestPropertiesTextSection:
             execution=ExecutionProps(exec_system=ExecSystem.STANDARD)
         )
         result = format_diff(ga, gb, na, nb)
-        assert _mod_row(result, "▤ exec_system: same_as_caller -> standard")
+        assert _mod_row(result, "▤ exec_system: same-as-caller -> standard")
 
     def test_lv_version_change_is_suppressed(self):
         # lv_version bumps on every save -- pure noise, never diffed.
@@ -288,7 +288,7 @@ class TestNetlistDiffRows:
         assert row.change == "modified"
         assert row.depth == 1  # nested under the Properties: group folder
         assert row.uid == "property:lock_state"
-        assert row.text == "▤ lock: unlocked -> password_protected"
+        assert row.text == "▤ lock: unlocked -> password-protected"
 
     def test_tree_leaf_numbers_are_sequential(self):
         # The badge number a change shows == its index in
@@ -353,7 +353,7 @@ class TestJsonDiff:
         assert lock_change["kind"] == "property"
         assert lock_change["change"] == "modified"
         assert lock_change["label"] == "lock"
-        assert lock_change["detail"] == "unlocked → password_protected"
+        assert lock_change["detail"] == "unlocked → password-protected"
         assert "old" not in lock_change and "new" not in lock_change
         assert "field" not in lock_change
 

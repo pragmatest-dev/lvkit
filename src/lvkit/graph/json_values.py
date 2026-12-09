@@ -698,18 +698,17 @@ class TypedValueRecord(JsonRecord):
 
 
 def saved_tag_to_json(tag: SavedTag) -> dict[str, Any]:
-    """A tag a VI saves: its ``name``, its ``value`` as a Variant (``null`` for a
-    value lvkit does not decode) and the ``undecoded`` reason, with the parts of
-    the Variant not decoded in ``undecoded_parts``."""
+    """A tag a VI saves: its ``name`` and its ``value`` as a Variant (``null`` for a
+    value lvkit does not decode, which ``undecoded`` then explains with an entry of
+    the empty path); the parts of the Variant not decoded follow in ``undecoded``."""
     parts: Undecoded = []
     held = None if tag.value is None else _write_variant(tag.value, [], parts)
-    shown: dict[str, Any] = {
-        "name": tag.name,
-        "value": held,
-        "undecoded": tag.undecoded,
-    }
-    if parts:
-        shown["undecoded_parts"] = parts
+    shown: dict[str, Any] = {"name": tag.name, "value": held}
+    unread = parts
+    if tag.undecoded is not None:
+        unread = [{"path": [], "reason": tag.undecoded}, *parts]
+    if unread:
+        shown[_UNDECODED] = unread
     return shown
 
 
@@ -717,12 +716,14 @@ def saved_tag_from_json(shown: Any) -> SavedTag:
     if isinstance(shown, SavedTag):
         return shown
     held = shown["value"]
-    for entry in shown.get("undecoded_parts", []):
-        held = _mark(held, entry["path"], _Undecoded(entry["reason"]))
+    reason = None
+    for entry in shown.get(_UNDECODED, []):
+        if entry["path"] == []:
+            reason = entry["reason"]
+        else:
+            held = _mark(held, entry["path"], _Undecoded(entry["reason"]))
     return SavedTag(
-        shown["name"],
-        None if held is None else _read_variant(held),
-        shown["undecoded"],
+        shown["name"], None if held is None else _read_variant(held), reason
     )
 
 

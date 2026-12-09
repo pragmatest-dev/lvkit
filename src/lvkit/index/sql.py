@@ -101,19 +101,19 @@ VIEWS: dict[str, _View] = {
             "vi_type": "VI kind from the Instrument record: 'VI', 'Global VI', "
             "'Control', 'Polymorphic VI', or 'unknown (code N)'; NULL if absent",
             "lock_state": "VI Properties -> Protection: 'unlocked', 'locked', "
-            "or 'password_protected'",
+            "or 'password-protected'",
             # -- exec_* : VI Properties -> Execution -------------------------
             "exec_priority": "VI Properties -> Execution priority (LVSR "
             "Priority, faithfully decoded): 'background', 'normal', "
-            "'above_normal', 'high', 'time_critical', or 'subroutine'",
+            "'above-normal', 'high', 'time-critical', or 'subroutine'",
             "reentrancy": "VI Properties -> Execution reentrant-execution "
             "mode (LVSR IsReentrant/SaveParallel + PooledReentrancy, "
-            "faithfully decoded): 'non_reentrant', 'shared_clone', "
-            "or 'preallocated_clone'",
+            "faithfully decoded): 'non-reentrant', 'shared-clone', "
+            "or 'preallocated-clone'",
             "exec_system": "VI Properties -> Execution preferred execution "
             "system (LVSR PrefExecSyst, faithfully decoded): "
-            "'same_as_caller', 'user_interface', 'standard', "
-            "'instrument_io', 'data_acquisition', 'other_1', or 'other_2'",
+            "'same-as-caller', 'user-interface', 'standard', "
+            "'instrument-io', 'data-acquisition', 'other-1', or 'other-2'",
             "exec_run_when_opened": "1 if 'Run when opened' is enabled",
             "exec_show_fp_when_loaded": "1 if the front panel shows when the "
             "VI is loaded into memory",
@@ -171,7 +171,7 @@ VIEWS: dict[str, _View] = {
             # sub-struct of VI Properties, like exec_*/window_*/…) ----------
             "kind_typedef_status": "VI type-definition kind "
             "(LVSR TypeDefVI + StrictTypeDefVI, faithfully decoded): "
-            "'not_a_typedef', 'typedef', or 'strict_typedef'",
+            "'not-a-typedef', 'typedef', or 'strict-typedef'",
             "kind_dynamic_dispatch": "1 if this VI participates in "
             "dynamic dispatch (a class method override point)",
             "kind_source_only": "1 if the VI is source-only/separate "

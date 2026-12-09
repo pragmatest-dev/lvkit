@@ -436,7 +436,7 @@ class VIFacts:
     lv_version: str | None = None
     vi_type: str | None = None  # VI kind: "VI", "Global VI", "Control", ...
     # One of graph.models.LockState's values ("unlocked" / "locked" /
-    # "password_protected") -- kept a plain string here (this module is
+    # "password-protected") -- kept a plain string here (this module is
     # deliberately Pydantic/LVType-free, see the module docstring).
     lock_state: str = "unlocked"
     # exec_* <- graph.models.ExecutionProps. ``exec_priority``/``reentrancy``/
@@ -444,8 +444,8 @@ class VIFacts:
     # Reentrancy/ExecSystem) -- the legacy is_subroutine flag is redundant
     # with exec_priority == "subroutine" and is no longer stored.
     exec_priority: str = "normal"
-    reentrancy: str = "non_reentrant"
-    exec_system: str = "same_as_caller"
+    reentrancy: str = "non-reentrant"
+    exec_system: str = "same-as-caller"
     exec_run_when_opened: bool = False
     exec_show_fp_when_loaded: bool = False
     exec_show_fp_when_called: bool = False
@@ -487,7 +487,7 @@ class VIFacts:
     # VI plays; a sub-struct of VIProperties, like exec_*/window_*/…).
     # ``kind_typedef_status`` is a FAITHFUL enum .value string
     # (graph.models.TypedefStatus).
-    kind_typedef_status: str = "not_a_typedef"
+    kind_typedef_status: str = "not-a-typedef"
     kind_dynamic_dispatch: bool = False
     kind_source_only: bool = False
     kind_has_no_block_diagram: bool = False

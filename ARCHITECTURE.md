@@ -549,7 +549,7 @@ answered by the index, which lists every matching path and never picks one.
 **The one name exception: Open VI Reference's name input.** NI defines that input as the full delimited name of a VI in memory, so a name string is the identity there and nowhere else. `VIReferenceMixin._loaded_by_name` (`graph/vi_reference.py`) matches the string against the full delimited names of the VIs loaded with the caller (never a bare file name) and stops generation when two VIs match. Every other reference is resolved by path: a Static VI Reference by the recorded link, a path input by its normalised path.
 
 **Built copies are stripped** (clean-room binary fact): a built copy is smaller,
-`password_protected`, reports an older `lv_version`, and its controls lose their
+`password-protected`, reports an older `lv_version`, and its controls lose their
 labels — so content richness (BD/labels present) / `.lvproj` membership is the
 signal for "which twin is authoritative," NEVER a `"Built"` folder-name
 heuristic. See [[feedback_graph_not_dicts]], [[feedback_no_string_matching]],

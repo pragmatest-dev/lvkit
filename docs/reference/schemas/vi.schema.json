@@ -52,7 +52,7 @@
           ],
           "default": null
         },
-        "stored-class": {
+        "stored_class": {
           "anyOf": [
             {
               "type": "string"
@@ -74,7 +74,7 @@
           ],
           "default": null
         },
-        "label-visible": {
+        "label_visible": {
           "anyOf": [
             {
               "type": "boolean"
@@ -96,7 +96,7 @@
           ],
           "default": null
         },
-        "object": {
+        "object_": {
           "anyOf": [
             {
               "items": {
@@ -151,7 +151,7 @@
           ],
           "default": null
         },
-        "library-name": {
+        "library_name": {
           "anyOf": [
             {
               "type": "string"
@@ -184,7 +184,7 @@
           ],
           "default": null
         },
-        "label-visible": {
+        "label_visible": {
           "anyOf": [
             {
               "type": "boolean"
@@ -374,7 +374,7 @@
         "kind": {
           "const": "case-structure"
         },
-        "case-insensitive": {
+        "case_insensitive": {
           "default": false,
           "type": "boolean"
         }
@@ -991,7 +991,10 @@
           "type": "string"
         },
         "direction": {
-          "$ref": "#/$defs/TerminalDirection"
+          "enum": [
+            "in",
+            "out"
+          ]
         },
         "index": {
           "anyOf": [
@@ -1094,7 +1097,7 @@
           "default": null,
           "description": "The control's terminal on the block diagram."
         },
-        "class": {
+        "control_class": {
           "anyOf": [
             {
               "type": "string"
@@ -1104,7 +1107,7 @@
             }
           ],
           "default": null,
-          "description": "The class the terminal holds, by name."
+          "description": "The VI Server class of the control or indicator (Numeric, Boolean, Cluster), or the front-panel class the file stores when LabVIEW has no name for it."
         },
         "stored_class": {
           "anyOf": [
@@ -1118,7 +1121,7 @@
           "default": null,
           "description": "The class name the file stores for the terminal."
         },
-        "element_class": {
+        "element_control_class": {
           "anyOf": [
             {
               "type": "string"
@@ -1127,7 +1130,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "The same for the element of an array control."
         },
         "element_stored_class": {
           "anyOf": [
@@ -1187,7 +1191,8 @@
             ],
             "type": "object"
           },
-          "type": "array"
+          "type": "array",
+          "description": "The parts lvkit could not read, one entry each: path is where the part is (the names and numbers that lead to it inside the value this object holds, or the name of the key it belongs to; empty when the whole object could not be read) and reason says why. The part itself is null in the value. Absent when every part was read."
         }
       },
       "required": [
@@ -1737,7 +1742,8 @@
             ],
             "type": "object"
           },
-          "type": "array"
+          "type": "array",
+          "description": "The parts lvkit could not read, one entry each: path is where the part is (the names and numbers that lead to it inside the value this object holds, or the name of the key it belongs to; empty when the whole object could not be read) and reason says why. The part itself is null in the value. Absent when every part was read."
         }
       },
       "required": [
@@ -2288,7 +2294,7 @@
             "type": "object"
           },
           "type": "array",
-          "description": "The parts of the constant's value lvkit does not decode: each is null in the value and listed here with its path and the reason."
+          "description": "The parts lvkit could not read, one entry each: path is where the part is (the names and numbers that lead to it inside the value this object holds, or the name of the key it belongs to; empty when the whole object could not be read) and reason says why. The part itself is null in the value. Absent when every part was read."
         }
       },
       "required": [
@@ -2908,7 +2914,8 @@
             ],
             "type": "object"
           },
-          "type": "array"
+          "type": "array",
+          "description": "The parts lvkit could not read, one entry each: path is where the part is (the names and numbers that lead to it inside the value this object holds, or the name of the key it belongs to; empty when the whole object could not be read) and reason says why. The part itself is null in the value. Absent when every part was read."
         },
         "kind": {
           "enum": [
@@ -2920,20 +2927,20 @@
         },
         "behavior": {
           "enum": [
-            "rest",
+            "all-attributes",
             "append",
-            "last element",
-            "application of the calling VI",
-            "generic VI reference",
-            "unchanged",
-            "all attributes",
-            "previous index + 1",
-            "entire row or column",
-            "last directory viewed",
-            "current date and time",
-            "file dialog",
-            "new task",
-            "entire image"
+            "application-of-the-calling-VI",
+            "current-date-and-time",
+            "entire-image",
+            "entire-row-or-column",
+            "file-dialog",
+            "generic-VI-reference",
+            "last-directory-viewed",
+            "last-element",
+            "new-task",
+            "previous-index-plus-1",
+            "rest",
+            "unchanged"
           ],
           "description": "The documented behavior of the unwired input."
         }
@@ -2977,17 +2984,6 @@
           },
           "type": "array",
           "description": "The dependency's own connector pane terminals (verbose)."
-        },
-        "unreadable": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
         },
         "missing": {
           "default": false,
@@ -3039,6 +3035,32 @@
             "$ref": "#/$defs/TypeSpecialization"
           },
           "type": "array"
+        },
+        "undecoded": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "items": {
+                  "type": [
+                    "integer",
+                    "string"
+                  ]
+                },
+                "type": "array"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "type": "array",
+          "description": "The parts lvkit could not read, one entry each: path is where the part is (the names and numbers that lead to it inside the value this object holds, or the name of the key it belongs to; empty when the whole object could not be read) and reason says why. The part itself is null in the value. Absent when every part was read."
         }
       },
       "required": [
@@ -3046,7 +3068,6 @@
         "qualified",
         "path",
         "interface",
-        "unreadable",
         "missing",
         "found",
         "sha256",
@@ -3143,13 +3164,13 @@
     },
     "ExecSystem": {
       "enum": [
-        "same_as_caller",
-        "user_interface",
+        "same-as-caller",
+        "user-interface",
         "standard",
-        "instrument_io",
-        "data_acquisition",
-        "other_1",
-        "other_2"
+        "instrument-io",
+        "data-acquisition",
+        "other-1",
+        "other-2"
       ],
       "type": "string",
       "description": "The execution system a VI runs in."
@@ -3162,11 +3183,11 @@
         },
         "reentrancy": {
           "$ref": "#/$defs/Reentrancy",
-          "default": "non_reentrant"
+          "default": "non-reentrant"
         },
         "exec_system": {
           "$ref": "#/$defs/ExecSystem",
-          "default": "same_as_caller"
+          "default": "same-as-caller"
         },
         "run_when_opened": {
           "default": false,
@@ -3236,21 +3257,35 @@
           },
           "type": "array"
         },
-        "unreadable": {
-          "anyOf": [
-            {
-              "type": "string"
+        "undecoded": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "items": {
+                  "type": [
+                    "integer",
+                    "string"
+                  ]
+                },
+                "type": "array"
+              },
+              "reason": {
+                "type": "string"
+              }
             },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
+            "required": [
+              "path",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "type": "array",
+          "description": "The parts lvkit could not read, one entry each: path is where the part is (the names and numbers that lead to it inside the value this object holds, or the name of the key it belongs to; empty when the whole object could not be read) and reason says why. The part itself is null in the value. Absent when every part was read."
         }
       },
       "required": [
-        "controls",
-        "unreadable"
+        "controls"
       ],
       "type": "object",
       "description": "An Express VI's saved configuration: its controls and their values."
@@ -3737,7 +3772,8 @@
             ],
             "type": "object"
           },
-          "type": "array"
+          "type": "array",
+          "description": "The parts lvkit could not read, one entry each: path is where the part is (the names and numbers that lead to it inside the value this object holds, or the name of the key it belongs to; empty when the whole object could not be read) and reason says why. The part itself is null in the value. Absent when every part was read."
         }
       },
       "required": [
@@ -3787,7 +3823,7 @@
           ],
           "default": null
         },
-        "label-visible": {
+        "label_visible": {
           "anyOf": [
             {
               "type": "boolean"
@@ -3945,7 +3981,7 @@
           ],
           "default": null
         },
-        "label-visible": {
+        "label_visible": {
           "anyOf": [
             {
               "type": "boolean"
@@ -4012,7 +4048,7 @@
           "default": false,
           "type": "boolean"
         },
-        "parallel-instances": {
+        "parallel_instances": {
           "anyOf": [
             {
               "type": "integer"
@@ -4272,7 +4308,7 @@
         "kind": {
           "const": "function"
         },
-        "primitive-id": {
+        "primitive_id": {
           "anyOf": [
             {
               "type": "integer"
@@ -4294,7 +4330,7 @@
           ],
           "default": null
         },
-        "unit-label": {
+        "unit_label": {
           "anyOf": [
             {
               "type": "string"
@@ -4305,7 +4341,7 @@
           ],
           "default": null
         },
-        "regular-expression": {
+        "regular_expression": {
           "anyOf": [
             {
               "type": "boolean"
@@ -4316,7 +4352,7 @@
           ],
           "default": null
         },
-        "convert-eol": {
+        "convert_eol": {
           "anyOf": [
             {
               "type": "boolean"
@@ -4327,7 +4363,7 @@
           ],
           "default": null
         },
-        "read-lines": {
+        "read_lines": {
           "anyOf": [
             {
               "type": "boolean"
@@ -4338,7 +4374,7 @@
           ],
           "default": null
         },
-        "include-lower-limit": {
+        "include_lower_limit": {
           "anyOf": [
             {
               "type": "boolean"
@@ -4349,7 +4385,7 @@
           ],
           "default": null
         },
-        "include-upper-limit": {
+        "include_upper_limit": {
           "anyOf": [
             {
               "type": "boolean"
@@ -4371,7 +4407,7 @@
           ],
           "default": null
         },
-        "label-visible": {
+        "label_visible": {
           "anyOf": [
             {
               "type": "boolean"
@@ -4393,7 +4429,7 @@
           ],
           "default": null
         },
-        "object": {
+        "object_": {
           "anyOf": [
             {
               "items": {
@@ -4584,7 +4620,7 @@
       "properties": {
         "typedef_status": {
           "$ref": "#/$defs/TypedefStatus",
-          "default": "not_a_typedef"
+          "default": "not-a-typedef"
         },
         "dynamic_dispatch": {
           "default": false,
@@ -4610,7 +4646,7 @@
       "enum": [
         "unlocked",
         "locked",
-        "password_protected"
+        "password-protected"
       ],
       "type": "string",
       "description": "Whether the VI is unlocked, locked or protected by a password."
@@ -4880,18 +4916,6 @@
           "default": null,
           "description": "The project library a Shared Variable belongs to, by its qualified name. Written on a Shared Variable node only."
         },
-        "library_unreadable": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Why a Shared Variable's library could not be read. Written on a Shared Variable node only."
-        },
         "reference": {
           "anyOf": [
             {
@@ -5001,6 +5025,32 @@
           },
           "type": "array",
           "description": "The positions of the terminals that are the node's rows. Written on a function, an Event Data or Event Filter Node and a border node."
+        },
+        "undecoded": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "items": {
+                  "type": [
+                    "integer",
+                    "string"
+                  ]
+                },
+                "type": "array"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "type": "array",
+          "description": "The parts lvkit could not read, one entry each: path is where the part is (the names and numbers that lead to it inside the value this object holds, or the name of the key it belongs to; empty when the whole object could not be read) and reason says why. The part itself is null in the value. Absent when every part was read."
         }
       },
       "required": [
@@ -5262,9 +5312,9 @@
       "enum": [
         "background",
         "normal",
-        "above_normal",
+        "above-normal",
         "high",
-        "time_critical",
+        "time-critical",
         "subroutine"
       ],
       "type": "string",
@@ -5355,9 +5405,9 @@
     },
     "Reentrancy": {
       "enum": [
-        "non_reentrant",
-        "shared_clone",
-        "preallocated_clone"
+        "non-reentrant",
+        "shared-clone",
+        "preallocated-clone"
       ],
       "type": "string",
       "description": "Whether a VI is non reentrant, shares clones or preallocates clones."
@@ -5458,17 +5508,6 @@
           "description": "The tag's value, a Variant, or null when lvkit does not decode it."
         },
         "undecoded": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Why the tag's value is not decoded."
-        },
-        "undecoded_parts": {
           "type": "array",
           "items": {
             "type": "object",
@@ -5491,13 +5530,13 @@
               "reason"
             ],
             "additionalProperties": false
-          }
+          },
+          "description": "The parts lvkit could not read, one entry each: path is where the part is (the names and numbers that lead to it inside the value this object holds, or the name of the key it belongs to; empty when the whole object could not be read) and reason says why. The part itself is null in the value. Absent when every part was read."
         }
       },
       "required": [
         "name",
-        "value",
-        "undecoded"
+        "value"
       ],
       "additionalProperties": false,
       "description": "A tag the VI saves with its file: its name and its value, a Variant."
@@ -5555,17 +5594,39 @@
         "net": {
           "$ref": "#/$defs/StructureTerminalSource"
         },
-        "reason": {
-          "type": "string"
-        },
         "position": {
           "type": "integer"
+        },
+        "undecoded": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "items": {
+                  "type": [
+                    "integer",
+                    "string"
+                  ]
+                },
+                "type": "array"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "type": "array",
+          "description": "The parts lvkit could not read, one entry each: path is where the part is (the names and numbers that lead to it inside the value this object holds, or the name of the key it belongs to; empty when the whole object could not be read) and reason says why. The part itself is null in the value. Absent when every part was read."
         }
       },
       "required": [
         "kind",
         "net",
-        "reason",
         "position"
       ],
       "type": "object",
@@ -5599,7 +5660,7 @@
           ],
           "default": null
         },
-        "label-visible": {
+        "label_visible": {
           "anyOf": [
             {
               "type": "boolean"
@@ -6006,14 +6067,6 @@
       "type": "object",
       "description": "A wire driven by a structure's border terminal, a tunnel or a shift register for example."
     },
-    "TerminalDirection": {
-      "enum": [
-        "input",
-        "output"
-      ],
-      "type": "string",
-      "description": "Whether a terminal is an input or an output."
-    },
     "ThisVIEventSource": {
       "additionalProperties": false,
       "properties": {
@@ -6152,10 +6205,6 @@
           ],
           "description": "The type's word: a numeric type (I32, DBL), Boolean, String, Path, TimeStamp, Variant, Error, Array, Cluster, Enum, Ring, a refnum kind (QueueRefnum), Class, a waveform kind, or Unknown."
         },
-        "reason": {
-          "type": "string",
-          "description": "Why lvkit could not read the type."
-        },
         "typedef": {
           "type": "object",
           "properties": {
@@ -6246,7 +6295,7 @@
             ],
             "additionalProperties": false
           },
-          "description": "The parts of a saved value lvkit does not decode: each is null in the value and listed here with its path and the reason."
+          "description": "The parts lvkit could not read, one entry each: path is where the part is (the names and numbers that lead to it inside the value this object holds, or the name of the key it belongs to; empty when the whole object could not be read) and reason says why. The part itself is null in the value. Absent when every part was read."
         },
         "fields": {
           "type": "array",
@@ -6535,8 +6584,8 @@
               },
               "direction": {
                 "enum": [
-                  "input",
-                  "output"
+                  "in",
+                  "out"
                 ]
               },
               "name": {
@@ -6701,7 +6750,7 @@
           },
           "then": {
             "required": [
-              "reason"
+              "undecoded"
             ]
           }
         }
@@ -6727,9 +6776,9 @@
     },
     "TypedefStatus": {
       "enum": [
-        "not_a_typedef",
+        "not-a-typedef",
         "typedef",
-        "strict_typedef"
+        "strict-typedef"
       ],
       "type": "string",
       "description": "Whether a control is not a type definition, a type definition or a strict type definition."
@@ -6961,7 +7010,7 @@
       "enum": [
         "default",
         "floating",
-        "floating_auto_hide",
+        "floating-auto-hide",
         "modal"
       ],
       "type": "string",

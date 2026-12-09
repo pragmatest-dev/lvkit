@@ -101,10 +101,6 @@
           ],
           "description": "The type's word: a numeric type (I32, DBL), Boolean, String, Path, TimeStamp, Variant, Error, Array, Cluster, Enum, Ring, a refnum kind (QueueRefnum), Class, a waveform kind, or Unknown."
         },
-        "reason": {
-          "type": "string",
-          "description": "Why lvkit could not read the type."
-        },
         "typedef": {
           "type": "object",
           "properties": {
@@ -195,7 +191,7 @@
             ],
             "additionalProperties": false
           },
-          "description": "The parts of a saved value lvkit does not decode: each is null in the value and listed here with its path and the reason."
+          "description": "The parts lvkit could not read, one entry each: path is where the part is (the names and numbers that lead to it inside the value this object holds, or the name of the key it belongs to; empty when the whole object could not be read) and reason says why. The part itself is null in the value. Absent when every part was read."
         },
         "fields": {
           "type": "array",
@@ -484,8 +480,8 @@
               },
               "direction": {
                 "enum": [
-                  "input",
-                  "output"
+                  "in",
+                  "out"
                 ]
               },
               "name": {
@@ -650,7 +646,7 @@
           },
           "then": {
             "required": [
-              "reason"
+              "undecoded"
             ]
           }
         }
@@ -688,9 +684,9 @@
     },
     "TypedefStatus": {
       "enum": [
-        "not_a_typedef",
+        "not-a-typedef",
         "typedef",
-        "strict_typedef"
+        "strict-typedef"
       ],
       "type": "string",
       "description": "Whether a control is not a type definition, a type definition or a strict type definition."
@@ -1167,14 +1163,6 @@
     }
   ],
   "properties": {
-    "path": {
-      "type": "string",
-      "description": "The control's path from its project's folder."
-    },
-    "typedef": {
-      "type": "string",
-      "description": "The control's file name."
-    },
     "type": {
       "$ref": "#/$defs/Type",
       "description": "The control's own type."
@@ -1209,6 +1197,23 @@
       "const": 2,
       "description": "The version of this JSON form."
     },
+    "typedef": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "path"
+      ],
+      "type": "object",
+      "description": "The control: its file name and its path from its project's folder."
+    },
     "default": {
       "$ref": "#/$defs/Value",
       "description": "The control's saved value, as the JSON value of its type."
@@ -1241,13 +1246,12 @@
     }
   },
   "required": [
-    "path",
-    "typedef",
     "type",
     "uses",
     "owned_by",
     "status",
     "format",
+    "typedef",
     "default"
   ],
   "type": "object"

@@ -5,7 +5,15 @@
 from __future__ import annotations
 
 from ..lv_type_codes import BOOLEAN_TYPE_NAMES
-from ..models import SCALAR_TYPE_DESCRIPTOR
+from ..models import SCALAR_TYPE_DESCRIPTOR, TerminalDirection
+from .border_kind import ScopeTerminalSide
+
+DIRECTION_WORDS = {
+    TerminalDirection.INPUT: ScopeTerminalSide.IN.value,
+    TerminalDirection.OUTPUT: ScopeTerminalSide.OUT.value,
+}
+"""The word a terminal's direction is written with: ``in`` or ``out``, as lvnet's
+connector-pane lines (``in 'x'``, ``out 'y'``) and a structure's terminals write it."""
 
 SUB_STRING_NAME = "SubString"
 SUB_STRING_WORD = "SubString"

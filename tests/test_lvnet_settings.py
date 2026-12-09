@@ -702,7 +702,7 @@ def test_json_carries_every_setting_by_its_lvnet_name() -> None:
         None,
         {"kind": "shared-variable", "path": "p"},
         {"delay": 2},
-        {"kind": "for-loop", "parallel": True, "parallel-instances": 4},
+        {"kind": "for-loop", "parallel": True, "parallel_instances": 4},
     ]
 
 

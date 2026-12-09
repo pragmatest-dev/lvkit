@@ -40,43 +40,43 @@ from .utils import clean_labview_string
 # graph layer re-wraps these plain strings into the LockState enum).
 LOCK_UNLOCKED = "unlocked"
 LOCK_LOCKED = "locked"
-LOCK_PASSWORD_PROTECTED = "password_protected"
+LOCK_PASSWORD_PROTECTED = "password-protected"
 
 # priority string values -- MUST mirror graph.models.Priority.value exactly
 # (same parser/graph split as LOCK_* above).
 PRIORITY_BACKGROUND = "background"
 PRIORITY_NORMAL = "normal"
-PRIORITY_ABOVE_NORMAL = "above_normal"
+PRIORITY_ABOVE_NORMAL = "above-normal"
 PRIORITY_HIGH = "high"
-PRIORITY_TIME_CRITICAL = "time_critical"
+PRIORITY_TIME_CRITICAL = "time-critical"
 PRIORITY_SUBROUTINE = "subroutine"
 
 # window behavior string values -- MUST mirror graph.models.WindowBehavior.value
 # exactly.
 WINDOW_BEHAVIOR_DEFAULT = "default"
 WINDOW_BEHAVIOR_FLOATING = "floating"
-WINDOW_BEHAVIOR_FLOATING_AUTO_HIDE = "floating_auto_hide"
+WINDOW_BEHAVIOR_FLOATING_AUTO_HIDE = "floating-auto-hide"
 WINDOW_BEHAVIOR_MODAL = "modal"
 
 # reentrancy string values -- MUST mirror graph.models.Reentrancy.value exactly.
-REENTRANCY_NON_REENTRANT = "non_reentrant"
-REENTRANCY_SHARED_CLONE = "shared_clone"
-REENTRANCY_PREALLOCATED_CLONE = "preallocated_clone"
+REENTRANCY_NON_REENTRANT = "non-reentrant"
+REENTRANCY_SHARED_CLONE = "shared-clone"
+REENTRANCY_PREALLOCATED_CLONE = "preallocated-clone"
 
 # exec_system string values -- MUST mirror graph.models.ExecSystem.value exactly.
-EXEC_SYSTEM_SAME_AS_CALLER = "same_as_caller"
-EXEC_SYSTEM_USER_INTERFACE = "user_interface"
+EXEC_SYSTEM_SAME_AS_CALLER = "same-as-caller"
+EXEC_SYSTEM_USER_INTERFACE = "user-interface"
 EXEC_SYSTEM_STANDARD = "standard"
-EXEC_SYSTEM_INSTRUMENT_IO = "instrument_io"
-EXEC_SYSTEM_DATA_ACQUISITION = "data_acquisition"
-EXEC_SYSTEM_OTHER_1 = "other_1"
-EXEC_SYSTEM_OTHER_2 = "other_2"
+EXEC_SYSTEM_INSTRUMENT_IO = "instrument-io"
+EXEC_SYSTEM_DATA_ACQUISITION = "data-acquisition"
+EXEC_SYSTEM_OTHER_1 = "other-1"
+EXEC_SYSTEM_OTHER_2 = "other-2"
 
 # typedef_status string values -- MUST mirror graph.models.TypedefStatus.value
 # exactly.
-TYPEDEF_STATUS_NOT_A_TYPEDEF = "not_a_typedef"
+TYPEDEF_STATUS_NOT_A_TYPEDEF = "not-a-typedef"
 TYPEDEF_STATUS_TYPEDEF = "typedef"
-TYPEDEF_STATUS_STRICT_TYPEDEF = "strict_typedef"
+TYPEDEF_STATUS_STRICT_TYPEDEF = "strict-typedef"
 
 # Priority: LVSR ``Priority`` is a 0-indexed FILE FORMAT code -- NOT the
 # VI-Server scripting enum -- NI-doc + corpus verified (e.g. JKI-EasyXML's
@@ -92,7 +92,7 @@ _PRIORITY_BY_CODE: dict[int, str] = {
 
 # ExecSystem: LVSR ``PrefExecSyst`` -- NI-doc + corpus verified (e.g.
 # LabVIEW-OOP-Classes' "DAQ/Digital Input/DI_class/Update All.vi" has
-# PrefExecSyst="3" -> data_acquisition).
+# PrefExecSyst="3" -> data-acquisition).
 _EXEC_SYSTEM_BY_CODE: dict[int, str] = {
     -1: EXEC_SYSTEM_SAME_AS_CALLER,
     0: EXEC_SYSTEM_USER_INTERFACE,
@@ -143,7 +143,7 @@ def _window_behavior(flags12: ET.Element | None) -> str:
 
 def _exec_system_from_code(code: int | None) -> str:
     """LVSR ``PrefExecSyst`` code -> faithful string value. Unknown or absent
-    codes fall back to the dataclass default (same_as_caller)."""
+    codes fall back to the dataclass default (same-as-caller)."""
     if code is None:
         return EXEC_SYSTEM_SAME_AS_CALLER
     return _EXEC_SYSTEM_BY_CODE.get(code, EXEC_SYSTEM_SAME_AS_CALLER)
@@ -151,7 +151,7 @@ def _exec_system_from_code(code: int | None) -> str:
 
 def _typedef_status(is_typedef: bool, is_strict: bool) -> str:
     """``TypeDefVI``/``StrictTypeDefVI`` -> faithful string value: (0, 0) ->
-    not_a_typedef, (1, 0) -> typedef, (1, 1) -> strict_typedef. (0, 1) never
+    not-a-typedef, (1, 0) -> typedef, (1, 1) -> strict-typedef. (0, 1) never
     occurs."""
     if is_strict:
         return TYPEDEF_STATUS_STRICT_TYPEDEF
@@ -337,7 +337,7 @@ def _parse_lvsr_properties(root: ET.Element) -> dict[str, Any]:
     library name, a *different* ``<Library>`` element with no ``Protected``
     attribute) plus whether a real BD ``<Password Hash>`` is present.
     ``Protected=0`` -> unlocked; ``Protected=1`` + no real password ->
-    locked; ``Protected=1`` + real password -> password_protected. There is
+    locked; ``Protected=1`` + real password -> password-protected. There is
     no unlocked-with-password state.
 
     ``vi_type`` is the VI kind in LabVIEW's words ("VI", "Global VI", "Control",

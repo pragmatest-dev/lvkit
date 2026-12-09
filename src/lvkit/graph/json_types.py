@@ -28,6 +28,7 @@ from ..models import (
     LVType,
     LVTypeKind,
     PaneSlot,
+    TerminalDirection,
     _is_canonical_error_cluster,
 )
 from ..parser.models import ParsedWiringRule
@@ -48,6 +49,7 @@ from .type_words import (
     ARRAY_WORD,
     CLASS_WORD,
     CLUSTER_WORD,
+    DIRECTION_WORDS,
     ENUM_REPRESENTATION,
     ENUM_UNDERLYING_BY_REPRESENTATION,
     ENUM_WORD,
@@ -74,7 +76,10 @@ def lv_type_to_json(lv_type: LVType | None) -> dict[str, Any] | None:
     if lv_type is None:
         return None
     if lv_type.unreadable is not None:
-        return {KIND: UNKNOWN_WORD, "reason": lv_type.unreadable}
+        return {
+            KIND: UNKNOWN_WORD,
+            "undecoded": [{"path": [], "reason": lv_type.unreadable}],
+        }
     written: dict[str, Any] = {KIND: _word(lv_type)}
     _write_identity(lv_type, written)
     _write_parts(lv_type, written)
@@ -280,7 +285,9 @@ def _write_pane(lv_type: LVType, written: dict[str, Any]) -> None:
 def _slot_to_json(slot: PaneSlot) -> dict[str, Any]:
     return {
         "index": slot.index,
-        "direction": "output" if slot.is_output else "input",
+        "direction": DIRECTION_WORDS[
+            TerminalDirection.OUTPUT if slot.is_output else TerminalDirection.INPUT
+        ],
         "name": slot.name,
         "type": lv_type_to_json(slot.type),
         "dynamic_dispatch": slot.dynamic_dispatch,
@@ -311,7 +318,9 @@ def lv_type_from_json(shown: dict[str, Any] | None) -> LVType | None:
         return None
     word = shown[KIND]
     if word == UNKNOWN_WORD:
-        made = LVType(kind=LVTypeKind.PRIMITIVE, unreadable=shown["reason"])
+        made = LVType(
+            kind=LVTypeKind.PRIMITIVE, unreadable=shown["undecoded"][0]["reason"]
+        )
     else:
         made = _read_word(word, shown)
     typedef = shown.get("typedef")
@@ -538,7 +547,9 @@ def _read_pane(shown: dict[str, Any]) -> LVType:
             else tuple(
                 PaneSlot(
                     index=s["index"],
-                    is_output=s["direction"] == "output",
+                    is_output=(
+                        s["direction"] == DIRECTION_WORDS[TerminalDirection.OUTPUT]
+                    ),
                     type=lv_type_from_json(s["type"]),  # type: ignore[arg-type]
                     name=s["name"],
                     dynamic_dispatch=s["dynamic_dispatch"],

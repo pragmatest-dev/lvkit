@@ -919,8 +919,8 @@ def test_verbose_adds_dependencies_manifest_with_interface():
     assert [
         (t["name"], t["direction"], t["type"]) for t in dependency["interface"]
     ] == [
-        ("in1", "input", {"kind": "I32"}),
-        ("out1", "output", _MODE),
+        ("in1", "in", {"kind": "I32"}),
+        ("out1", "out", _MODE),
     ]
 
 

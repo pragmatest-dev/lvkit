@@ -217,7 +217,7 @@ class TestParseLvsrProperties:
             "</Section></LVSR></RSRC>"
         )
         result = _parse_lvsr_properties(root)
-        # IsReentrant=1 + PooledReentrancy absent(=0) -> preallocated_clone.
+        # IsReentrant=1 + PooledReentrancy absent(=0) -> preallocated-clone.
         assert result["execution"]["reentrancy"] == Reentrancy.PREALLOCATED_CLONE.value
         assert result["execution"]["priority"] == Priority.ABOVE_NORMAL.value
         assert result["execution"]["exec_system"] == ExecSystem.SAME_AS_CALLER.value
@@ -267,7 +267,7 @@ class TestParseLvsrProperties:
 
     def test_reentrancy_pooled_bit_ignored_when_not_reentrant(self) -> None:
         """PooledReentrancy is a sticky leftover bit when IsReentrant=0 --
-        it must NOT flip the result to shared_clone."""
+        it must NOT flip the result to shared-clone."""
         root = self._root(
             "<RSRC><LVSR><Section>"
             '<Execution IsReentrant="0" PooledReentrancy="1"/>'
@@ -447,7 +447,7 @@ class TestParseLvsrProperties:
             ('WndFloatUnk1="1" WndFloatUnk9="1" WndBit2="1"', "floating"),
             (
                 'WndFloatUnk1="1" WndBit2="1" WndFloatUnk9="1" WndBit10="1"',
-                "floating_auto_hide",
+                "floating-auto-hide",
             ),
             ('WndBit10="1"', "default"),
         ],
@@ -641,7 +641,7 @@ class TestDescribeRendering:
         lines = _describe_properties(ctx)
         text = "\n".join(lines)
         assert "priority: subroutine" in text
-        assert "reentrancy: shared_clone" in text
+        assert "reentrancy: shared-clone" in text
         assert "exec_system: standard" in text
 
     def test_describe_properties_shows_kind_group(self) -> None:
@@ -657,7 +657,7 @@ class TestDescribeRendering:
         text = "\n".join(lines)
         assert "## Properties" in text
         assert "kind:" in text
-        assert "typedef_status: strict_typedef" in text
+        assert "typedef_status: strict-typedef" in text
 
     def test_describe_health_shows_broken_causes(self) -> None:
         from lvkit.graph.describe import _describe_health
@@ -763,7 +763,7 @@ class TestVIPropertiesCorpus:
     def test_reentrant_and_lv_version_parse(self) -> None:
         """Regression guard: reentrancy + lv_version parse to real, non-default
         values on a real sample VI (not just the dataclass default) --
-        IsReentrant=1 + PooledReentrancy=0 -> preallocated_clone."""
+        IsReentrant=1 + PooledReentrancy=0 -> preallocated-clone."""
         _skip_if_missing(PASSWORD_PROTECTED_VI)
         props = _context_for(PASSWORD_PROTECTED_VI).properties
         assert props.execution.reentrancy == Reentrancy.PREALLOCATED_CLONE
@@ -889,7 +889,7 @@ class TestVIPropertiesCorpus:
         vi_name = vi_key(g, PASSWORD_PROTECTED_VI.name)
         text = describe_vi(g, vi_name)
         assert "## Properties" in text
-        assert "lock_state: password_protected" in text
+        assert "lock_state: password-protected" in text
         assert "## Health" not in text
 
     @pytest.mark.needs_samples
@@ -905,13 +905,13 @@ class TestVIPropertiesCorpus:
         g.load_vi(str(PASSWORD_PROTECTED_VI), mode=LoadMode.NONE)
         vi_name = vi_key(g, PASSWORD_PROTECTED_VI.name)
         d = netlist_to_dict(build_netlist_from_graph(g, vi_name))
-        assert d["properties"]["lock_state"] == "password_protected"
-        assert d["properties"]["execution"]["reentrancy"] == "preallocated_clone"
+        assert d["properties"]["lock_state"] == "password-protected"
+        assert d["properties"]["execution"]["reentrancy"] == "preallocated-clone"
         assert "window" in d["properties"]
         assert "toolbar" in d["properties"]
         assert "instance" in d["properties"]
         assert "kind" in d["properties"]
-        assert d["properties"]["kind"]["typedef_status"] == "not_a_typedef"
+        assert d["properties"]["kind"]["typedef_status"] == "not-a-typedef"
         assert "health" not in d["properties"]  # lives in its own facet
         assert "health" in d
         assert "is_broken" in d["health"]

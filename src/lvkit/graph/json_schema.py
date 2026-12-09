@@ -28,6 +28,7 @@ from ..measure_flavors import VALID_FLAVORS, flavor_type_word
 from ..models import TIMESTAMP_FLAVOR
 from ..refnum_kinds import GENERIC_TYPE_WORD, KIND_BY_TYPE_WORD
 from .json_descriptions import (
+    COMMON_DESCRIPTIONS,
     DESCRIPTIONS,
     PROPERTY_DESCRIPTIONS,
 )
@@ -37,6 +38,7 @@ from .type_words import (
     ARRAY_WORD,
     CLASS_WORD,
     CLUSTER_WORD,
+    DIRECTION_WORDS,
     ENUM_REPRESENTATION,
     ENUM_WORD,
     ERROR_WORD,
@@ -154,7 +156,7 @@ def type_schema() -> dict[str, Any]:
     slot = _object(
         {
             "index": _INT,
-            "direction": {"enum": ["input", "output"]},
+            "direction": {"enum": sorted(DIRECTION_WORDS.values())},
             "name": _nullable(_STR),
             "type": TYPE_REF,
             "dynamic_dispatch": _BOOL,
@@ -181,7 +183,6 @@ def type_schema() -> dict[str, Any]:
     )
     properties: dict[str, Any] = {
         "kind": {"enum": type_words()},
-        "reason": _STR,
         "typedef": _NAMED,
         "class": _NAMED,
         "element": TYPE_REF,
@@ -249,7 +250,7 @@ def type_schema() -> dict[str, Any]:
             _requires([ARRAY_WORD, SUB_ARRAY_WORD], ["element", "dimensions"]),
             _requires([SET_WORD], ["element"]),
             _requires([MAP_WORD], ["key", "value"]),
-            _requires([UNKNOWN_WORD], ["reason"]),
+            _requires([UNKNOWN_WORD], ["undecoded"]),
         ],
     }
 
@@ -285,10 +286,9 @@ def saved_tag_schema() -> dict[str, Any]:
         {
             "name": _STR,
             "value": _nullable({PLACEHOLDER: "Variant"}),
-            "undecoded": _nullable(_STR),
-            "undecoded_parts": UNDECODED_LIST,
+            "undecoded": UNDECODED_LIST,
         },
-        ["name", "value", "undecoded"],
+        ["name", "value"],
     )
 
 
@@ -461,7 +461,9 @@ class LvkitSchema(GenerateJsonSchema):
         for name, definition in document["$defs"].items():
             definition["description"] = DESCRIPTIONS[name]
             for key, shown in definition.get("properties", {}).items():
-                text = PROPERTY_DESCRIPTIONS.get(f"{name}.{key}")
+                text = PROPERTY_DESCRIPTIONS.get(
+                    f"{name}.{key}", COMMON_DESCRIPTIONS.get(key)
+                )
                 if text is not None:
                     shown["description"] = text
         document.pop("title", None)

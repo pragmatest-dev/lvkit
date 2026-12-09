@@ -7,6 +7,7 @@ writer takes it from; a word that field has no table for fails the test.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -153,3 +154,32 @@ def test_a_border_word_is_the_word_of_the_terminal_line() -> None:
         "dynamic",
         "timeout",
     }
+
+
+_VALUE_KEYS = ("value", "default", "element_default", "options")
+_SNAKE_CASE = re.compile(r"^[a-z][a-z0-9]*(_[a-z0-9]+)*_?$|^[A-Z]$|^[0-9]+$")
+
+
+def _keys(node: Any, user_text: bool = False) -> Iterator[str]:
+    """Every key of ``node``'s objects, except the keys a user chose: the field
+    names of a cluster value."""
+    if isinstance(node, list):
+        for item in node:
+            yield from _keys(item, user_text)
+    elif isinstance(node, dict):
+        for key, value in node.items():
+            if not user_text:
+                yield key
+            yield from _keys(value, user_text or key in _VALUE_KEYS)
+
+
+@pytest.mark.needs_samples
+@pytest.mark.parametrize("vi_path", _ROUND_TRIP_CASES)
+def test_every_key_the_json_writes_is_snake_case(vi_path: Path) -> None:
+    loaded = _load(vi_path)
+    if loaded is None:
+        pytest.skip(f"sample corpus VI not present: {vi_path}")
+    graph, vi_name = loaded
+    module = build_netlist_from_graph(graph, vi_name)
+    document = netlist_to_dict(module, verbose=True)
+    assert not sorted({k for k in _keys(document) if not _SNAKE_CASE.match(k)})
