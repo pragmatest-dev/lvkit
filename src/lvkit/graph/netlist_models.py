@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
-from typing import TypeAlias
+from typing import Any, TypeAlias
 
 from ..models import (
     DisableStructureKind,
@@ -25,6 +25,7 @@ from ..models import (
 )
 from ..terminal_default import DefaultBehavior
 from .border_kind import BorderKind
+from .express_vi import ExpressConfiguration
 from .interface_order import WiringRequirement
 from .models import FrontPanelFreeLabel, FrontPanelPane, VIHealth, VIProperties
 from .netlist_events import NetlistEvent
@@ -273,32 +274,24 @@ class CompoundMode(StrEnum):
 # ============================================================
 
 
-class TypeText(str):
-    """The text of a type, as a setting's value: written as it is, never quoted."""
+class SettingForm(StrEnum):
+    """How a settings field's value is written in lvnet (spec §2.2), declared on the
+    field as ``metadata={"lvnet": <form>}``: a name as a quoted name token ``'…'``,
+    a block-diagram uid as ``#<uid>``, terminal positions as ``[@0, @2..@4]`` (a run
+    of three or more consecutive positions as ``@a..@b``), a type, a handle or an
+    Express VI's configuration as its text, never quoted."""
+
+    NAME = "name"
+    UID = "uid"
+    TYPE = "type"
+    HANDLE = "handle"
+    POSITIONS = "positions"
+    CONFIGURATION = "configuration"
 
 
-class PositionList(tuple[int, ...]):
-    """Terminal positions, as a setting's value: written ``[@0, @2..@4]`` (spec
-    §2.3), a run of three or more consecutive positions as ``@a..@b``."""
-
-
-class NameText(str):
-    """A name, as a setting's value: written as a quoted name token ``'…'`` (spec
-    §2.2), the way a name is written wherever one stands."""
-
-
-class UidText(str):
-    """A block-diagram uid, as a setting's value: written ``#<uid>``, never quoted."""
-
-
-class HandleText(str):
-    """A node or structure handle, as a setting's value: written as it is, never
-    quoted."""
-
-
-class ValueText(str):
-    """The text of a value (spec §10.3), as a setting's value: written as it is,
-    never quoted."""
+def _written_as(form: SettingForm) -> Any:
+    """A settings field that defaults to ``None`` and is written as ``form``."""
+    return field(default=None, metadata={"lvnet": form})
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -324,8 +317,8 @@ class RoleNodeSettings(NodeLabelSettings):
     rows; both are written in verbose text only, and both are ``None`` for a node
     that has no rows."""
 
-    object_: PositionList | None = None
-    rows: PositionList | None = None
+    object_: tuple[int, ...] | None = _written_as(SettingForm.POSITIONS)
+    rows: tuple[int, ...] | None = _written_as(SettingForm.POSITIONS)
 
 
 @dataclass(frozen=True)
@@ -341,7 +334,7 @@ class SubviSettings(NodeLabelSettings):
     connector-pane pattern id, written (verbose text) only when it differs from the
     one its ``uses:`` entry states."""
 
-    polymorphic: NameText | None = None
+    polymorphic: str | None = _written_as(SettingForm.NAME)
     pattern: int | None = None
 
 
@@ -353,7 +346,9 @@ class ExpressViSettings(NodeLabelSettings):
     ``pattern`` is the call's own connector-pane pattern, written (verbose text)
     only when it differs from its ``uses:`` entry's (``SubviSettings``)."""
 
-    configuration: ValueText | None = None
+    configuration: ExpressConfiguration | None = _written_as(
+        SettingForm.CONFIGURATION
+    )
     pattern: int | None = None
 
 
@@ -388,7 +383,7 @@ class ObjectNodeSettings(NodeLabelSettings):
     Variable); ``'<library>'::'<variable>'`` (a Shared Variable). ``None`` for an
     unbound Property or Invoke Node."""
 
-    object: HandleText | None = None
+    object: str | None = _written_as(SettingForm.HANDLE)
 
 
 @dataclass(frozen=True)
@@ -398,7 +393,7 @@ class PropertyNodeSettings(ObjectNodeSettings):
     node's reference type; ``object_method_id`` the object-model id the node stores
     (verbose text only)."""
 
-    stored_class: NameText | None = None
+    stored_class: str | None = _written_as(SettingForm.NAME)
     object_method_id: str | None = None
 
 
@@ -408,7 +403,7 @@ class InvokeNodeSettings(ObjectNodeSettings):
     ``object_method_id`` as on a Property Node (verbose text only); the node's
     method is its handle's name."""
 
-    stored_class: NameText | None = None
+    stored_class: str | None = _written_as(SettingForm.NAME)
     method_code: int | None = None
     object_method_id: str | None = None
 
@@ -421,10 +416,10 @@ class BorderNodeSettings(RoleNodeSettings):
     ``stored_class`` the class of a node lvkit does not map."""
 
     side: InPlaceBorderSide | None
-    pair: UidText | None = None
+    pair: str | None = _written_as(SettingForm.UID)
     # The class the file stores, for a border node of a class lvkit does not map
     # (its name is then ``?``); ``None`` for a mapped one.
-    stored_class: NameText | None = None
+    stored_class: str | None = _written_as(SettingForm.NAME)
 
 
 class CallingConvention(StrEnum):
@@ -498,12 +493,19 @@ class CaseSettings:
 @dataclass(frozen=True)
 class FeedbackSettings(NodeLabelSettings):
     """Feedback Node: ``delay`` is the number of iterations it hands the value
-    back across (``None`` when the file's depth could not be read);
-    ``initializer_on`` is the handle of the enclosing loop whose edge holds its
-    initializer, when it sits there (spec §7)."""
+    back across (``None`` when the file's depth could not be read)."""
 
     delay: int | None
-    initializer_on: HandleText | None = None
+
+
+@dataclass(frozen=True)
+class FeedbackHeaderSettings(FeedbackSettings):
+    """The settings of a ``feedback-node`` line as lvnet writes and reads them:
+    ``initializer_on`` is the handle of the enclosing loop whose edge holds the
+    node's initializer, when it sits there (spec §7). The model holds that loop's
+    uid (``NetlistFeedback.initializer_on``); this view is never stored."""
+
+    initializer_on: str | None = _written_as(SettingForm.HANDLE)
 
 
 @dataclass(frozen=True)
@@ -554,9 +556,18 @@ class TypeSpecializationSettings:
 
 
 @dataclass(frozen=True)
-class SharedVariableSettings(ObjectNodeSettings):
+class SharedVariableSettings(NodeLabelSettings):
     """Shared Variable node: ``path`` is NI's "Path" of a network-published
     variable (Shared Variable Node Properties), unset for a single-process one."""
+
+    path: str | None = None
+
+
+@dataclass(frozen=True)
+class SharedVariableHeaderSettings(ObjectNodeSettings):
+    """The settings of a ``shared-variable`` line as lvnet writes and reads them:
+    ``object`` is the library and variable the node is attached to and ``path`` as on
+    ``SharedVariableSettings``. This view is never stored."""
 
     path: str | None = None
 
@@ -594,15 +605,15 @@ class TerminalSettings:
 
     hidden: bool = False
     property_code: tuple[int, ...] = ()
-    class_type: TypeText | None = None
-    dotnet_type: NameText | None = None
+    class_type: str | None = _written_as(SettingForm.TYPE)
+    dotnet_type: str | None = _written_as(SettingForm.NAME)
     inverted: bool = False
-    constant: UidText | None = None
+    constant: str | None = _written_as(SettingForm.UID)
     constant_label: str | None = None
     constant_format: str | None = None
     constant_unit_label: str | None = None
     constant_unit_label_visible: bool = True
-    constant_type: TypeText | None = None
+    constant_type: str | None = _written_as(SettingForm.TYPE)
 
 
 class DisabledState(StrEnum):
@@ -637,10 +648,10 @@ class FrontPanelSettings:
     ``None`` is a value the file does not record, written ``?`` where a setting has
     a default of its own."""
 
-    class_: TypeText | None = None
-    element_class: TypeText | None = None
-    stored_class: NameText | None = None
-    element_stored_class: NameText | None = None
+    class_: str | None = _written_as(SettingForm.TYPE)
+    element_class: str | None = _written_as(SettingForm.TYPE)
+    stored_class: str | None = _written_as(SettingForm.NAME)
+    element_stored_class: str | None = _written_as(SettingForm.NAME)
     caption: str | None = None
     caption_visible: bool = True
     unit_label: str | None = None
@@ -648,7 +659,7 @@ class FrontPanelSettings:
     visible: bool | None = True
     disabled: DisabledState | None = DisabledState.ENABLED
     mechanical_action: MechanicalAction | None = MechanicalAction.SWITCH_WHEN_PRESSED
-    terminal: UidText | None = None
+    terminal: str | None = _written_as(SettingForm.UID)
 
 
 @dataclass(frozen=True)
@@ -686,6 +697,8 @@ NodeSettings = (
     | StructureTerminalSettings
     | SubdiagramSettings
     | SharedVariableSettings
+    | SharedVariableHeaderSettings
+    | FeedbackHeaderSettings
     | ConstantSettings
     | TerminalSettings
     | FrontPanelSettings

@@ -65,7 +65,7 @@ from .lvnet_named_types import (
     control_view,
     render_lvnet_named_types,
 )
-from .lvnet_node_settings import node_header_settings
+from .lvnet_node_settings import feedback_header_settings, node_header_settings
 from .lvnet_repeated_types import Naming, naming, record_repeats
 from .lvnet_settings import (
     label_settings_as_written,
@@ -105,7 +105,6 @@ from .netlist_models import (
     EtaMerge,
     FeedbackRef,
     ForLoopSettings,
-    HandleText,
     MuMerge,
     NetlistConstant,
     NetlistControlRead,
@@ -122,8 +121,6 @@ from .netlist_models import (
     ObjectNodeSettings,
     StructureTerminal,
     TerminalSettings,
-    TypeText,
-    UidText,
     UnknownDefault,
     UnresolvedRef,
     WhileLoopSettings,
@@ -562,7 +559,7 @@ def _render_lvnet_instance(
                 line,
                 property_code=row.codes if verbose else (),
                 class_type=(
-                    TypeText(type_text(row.class_type))
+                    type_text(row.class_type)
                     if verbose and row.class_type is not None
                     else None
                 ),
@@ -917,14 +914,15 @@ def _render_lvnet_feedback(
         if held is not None
         else ""
     )
-    settings = label_settings_as_written(feedback.settings, verbose=handles.show_ids)
-    if feedback.initializer_on is not None:
-        settings = replace(
-            settings,
-            initializer_on=HandleText(
-                structure_handle_text(feedback.initializer_on, handles.names)
-            ),
-        )
+    settings = label_settings_as_written(
+        feedback_header_settings(
+            feedback.settings,
+            None
+            if feedback.initializer_on is None
+            else structure_handle_text(feedback.initializer_on, handles.names),
+        ),
+        verbose=handles.show_ids,
+    )
     handle = feedback_handle_text(feedback.uid)
     lines.append(f"{indent}{handle}{declared}{lvnet_settings_group(settings)}")
     init = (
@@ -983,7 +981,7 @@ def _render_lvnet_items(
                 control = handles.terminal_control_text(item.name, item.terminal_uid)
                 lines.append(
                     f"{indent}{handle}"
-                    f"{lvnet_settings_group(ObjectNodeSettings(object=HandleText(control)))}"
+                    f"{lvnet_settings_group(ObjectNodeSettings(object=control))}"
                 )
 
 
@@ -1118,15 +1116,15 @@ def _constant_group(
         return lvnet_settings_group(
             TerminalSettings(constant_unit_label=net.unit_label)
         )
-    own: TypeText | None = None
+    own: str | None = None
     if net.lv_type is not None:
         if site_type is None or not types_equal(
             net.lv_type, control_view(site_type, handles.entries.get)
         ):
-            own = TypeText(type_text(net.lv_type, expand=handles.expansion))
+            own = type_text(net.lv_type, expand=handles.expansion)
     return lvnet_settings_group(
         TerminalSettings(
-            constant=UidText(net.constant_uid) if net.constant_uid else None,
+            constant=net.constant_uid or None,
             constant_label=net.label,
             constant_format=net.display_format,
             constant_unit_label=net.unit_label,

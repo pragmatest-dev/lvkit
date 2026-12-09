@@ -104,7 +104,7 @@ from .models import FrontPanelFreeLabel, FrontPanelPane
 from .netlist_models import (
     CaseSettings,
     ConstantSettings,
-    FeedbackSettings,
+    FeedbackHeaderSettings,
     ForLoopSettings,
     NetlistInstanceKind,
     NodeLabelSettings,
@@ -435,7 +435,7 @@ class ParsedFeedback:
     node is not initialized; ``next`` is ``None`` when nothing is written to it."""
 
     uid: str
-    settings: FeedbackSettings
+    settings: FeedbackHeaderSettings
     init: str
     next: str | None
     type: str | None = None
@@ -695,7 +695,7 @@ def _parse_node(
             )
         if kw == _VI_SERVER_REFERENCE_KEYWORD:
             reference_type = component
-        component = str(settings.object)
+        component = settings.object
     terminals = _parse_terminal_block(cursor, indent + _LVNET_INDENT_WIDTH)
     return ParsedNode(
         kind=kw,
@@ -802,7 +802,7 @@ def _parse_feedback(
     head, settings = read_header_settings("feedback-node", content, where)
     if settings is None:
         raise LvnetParseError(f"{where}: feedback-node needs its '(delay=<n>)'")
-    assert isinstance(settings, FeedbackSettings)
+    assert isinstance(settings, FeedbackHeaderSettings)
     handle, type_sep, type_text = head.partition(_LVNET_TYPE_SEP)
     uid = read_feedback_handle(handle)
     if uid is None:
@@ -1152,7 +1152,7 @@ def _parse_terminal_node(content: str, line_no: int) -> ParsedControlRead:
     head, settings = read_header_settings(_LVNET_TERMINAL_NODE_KEYWORD, content, where)
     terminal_uid = read_kind_handle(_LVNET_TERMINAL_NODE_KEYWORD, head)
     what = None if not isinstance(settings, ObjectNodeSettings) else settings.object
-    control = None if what is None else _control_sink(str(what), line_no)
+    control = None if what is None else _control_sink(what, line_no)
     if terminal_uid is None or control is None:
         raise LvnetParseError(
             f"line {line_no}: a terminal node is "

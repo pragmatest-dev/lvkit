@@ -14,7 +14,10 @@ from typing import Any
 
 from ..models import LVType, TunnelMode, keeps_default_bytes
 from .lvnet_grammar import _LVNET_SCRIPT_KINDS
-from .lvnet_node_settings import instance_settings_to_json
+from .lvnet_node_settings import (
+    feedback_header_settings,
+    instance_settings_to_json,
+)
 from .lvnet_settings import settings_to_json
 from .lvnet_value_write import value_text
 from .models import (
@@ -279,7 +282,7 @@ def _feedback_to_dict(fb: NetlistFeedback, names: NetNames) -> dict[str, Any]:
         "net": feedback_ref_text(FeedbackRef(fb.uid)),
         "kind": "feedback",
         "uid": fb.uid,
-        "settings": settings_to_json(fb.settings),
+        "settings": settings_to_json(feedback_header_settings(fb.settings, None)),
         "initializer_on": fb.initializer_on,
         "initial_value": _merge_source_to_dict(fb.init, names),
         "next_value": (

@@ -48,9 +48,6 @@ from .netlist_models import (
     DisabledState,
     FrontPanelSettings,
     MechanicalAction,
-    NameText,
-    TypeText,
-    UidText,
 )
 from .netlist_value import pane_holds_type_default
 
@@ -69,16 +66,16 @@ assert [m.value for m in _MECHANICAL_ACTIONS] == [
 ]
 
 
-def _written_class(class_name: str | None, *, verbose: bool) -> TypeText | None:
+def _written_class(class_name: str | None, *, verbose: bool) -> str | None:
     """A VI Server class as its setting writes it: verbose writes every class,
     terse only one that is not the usual class of its type (§3)."""
     if class_name is None or (not verbose and is_usual_class(class_name)):
         return None
-    return TypeText(class_name)
+    return class_name
 
 
-def _uid(uid: str | None, *, verbose: bool) -> UidText | None:
-    return UidText(uid) if verbose and uid is not None else None
+def _uid(uid: str | None, *, verbose: bool) -> str | None:
+    return uid if verbose else None
 
 
 def front_panel_settings(
@@ -91,16 +88,8 @@ def front_panel_settings(
     return FrontPanelSettings(
         class_=_written_class(pane.control_class, verbose=verbose),
         element_class=_written_class(pane.element_control_class, verbose=verbose),
-        stored_class=(
-            NameText(pane.stored_class)
-            if verbose and pane.stored_class is not None
-            else None
-        ),
-        element_stored_class=(
-            NameText(pane.element_stored_class)
-            if verbose and pane.element_stored_class is not None
-            else None
-        ),
+        stored_class=pane.stored_class if verbose else None,
+        element_stored_class=pane.element_stored_class if verbose else None,
         caption=caption,
         caption_visible=pane.caption_visible if caption is not None else True,
         unit_label=(
@@ -296,11 +285,6 @@ class PaneFields:
     terminal_uid: str | None
 
 
-def _plain(value: str | None) -> str | None:
-    """A setting's text as the plain ``str`` the model holds."""
-    return None if value is None else str(value)
-
-
 def pane_fields(
     settings: FrontPanelSettings,
     front_panel_uid: str | None,
@@ -327,10 +311,10 @@ def pane_fields(
             if settings.mechanical_action is None
             else _MECHANICAL_ACTIONS.index(settings.mechanical_action)
         ),
-        control_class=_plain(settings.class_),
-        stored_class=_plain(settings.stored_class),
-        element_control_class=_plain(settings.element_class),
-        element_stored_class=_plain(settings.element_stored_class),
+        control_class=settings.class_,
+        stored_class=settings.stored_class,
+        element_control_class=settings.element_class,
+        element_stored_class=settings.element_stored_class,
         front_panel_uid=front_panel_uid,
         terminal_uid=terminal_uid,
     )

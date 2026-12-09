@@ -17,6 +17,7 @@ from enum import Enum
 from typing import TypeVar
 
 from ..models import LVType
+from .express_vi import ExpressConfiguration
 from .netlist_models import (
     ConnectorPaneTerminal,
     NetlistFrame,
@@ -176,6 +177,14 @@ FIELD_RULES: dict[_Key, FieldRule] = {
         "where a used file is on this machine comes from the loaded project; the "
         "text writes the path the control stores for it",
         [(TypedefRef, "path"), (TypedefRef, "library")],
+    ),
+    **_rules(
+        _DV,
+        "§7",
+        "an Express VI call's configuration text writes each control that holds a "
+        "value other than its type's default, by name and without its type; "
+        "the round trip compares the text it writes",
+        [(ExpressConfiguration, "controls")],
     ),
     **_rules(
         _DV,

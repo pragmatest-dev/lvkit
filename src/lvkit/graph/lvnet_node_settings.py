@@ -29,19 +29,19 @@ from .netlist_models import (
     BorderNodeSettings,
     CallLibrarySettings,
     ExpressViSettings,
+    FeedbackHeaderSettings,
+    FeedbackSettings,
     FormulaSettings,
     FunctionSettings,
-    HandleText,
     InvokeNodeSettings,
-    NameText,
     NetlistInstance,
     NetlistInstanceKind,
     NetlistTerminalBinding,
     NodeLabelSettings,
     ObjectNodeSettings,
-    PositionList,
     PropertyNodeSettings,
     RoleNodeSettings,
+    SharedVariableHeaderSettings,
     SharedVariableSettings,
     SubviSettings,
 )
@@ -60,18 +60,12 @@ def settings_class(kind: NetlistInstanceKind) -> type[NodeLabelSettings]:
     return cls
 
 
-def _name_text(name: str | None) -> NameText | None:
-    return None if name is None else NameText(name)
-
-
-def _control_text(
-    instance: NetlistInstance, control_text: ControlText
-) -> HandleText | None:
+def _control_text(instance: NetlistInstance, control_text: ControlText) -> str | None:
     """The ``object=`` of a node attached to a control or a VI Server class: what it
     is attached to."""
     if instance.reference is None:
         return None
-    return HandleText(control_target_text(instance.reference, control_text))
+    return control_target_text(instance.reference, control_text)
 
 
 # The input of a Property or Invoke Node that takes the reference (``reference``).
@@ -96,14 +90,14 @@ def reference_input_type(inputs: Sequence[NetlistTerminalBinding]) -> LVType | N
 
 def stored_class_as_written(
     instance: NetlistInstance, *, verbose: bool
-) -> NameText | None:
+) -> str | None:
     """The ``stored-class=`` of a Property or Invoke Node: the class name the node
     stores, in verbose text and only where it differs from the class word of its
     reference type (a node whose reference type names no class always states it)."""
     word = reference_class_word(reference_input_type(instance.inputs))
     if not verbose or instance.object_name == word:
         return None
-    return _name_text(instance.object_name)
+    return instance.object_name
 
 
 def stored_class_read(
@@ -115,6 +109,20 @@ def stored_class_read(
     if settings.stored_class is not None:
         return str(settings.stored_class)
     return reference_class_word(reference_type)
+
+
+def feedback_header_settings(
+    settings: FeedbackSettings, initializer_on: str | None
+) -> FeedbackHeaderSettings:
+    """The settings of a Feedback Node's line: its own, and ``initializer_on`` the
+    handle of the loop whose edge holds the initializer."""
+    return FeedbackHeaderSettings(
+        delay=settings.delay,
+        label=settings.label,
+        label_visible=settings.label_visible,
+        caption=settings.caption,
+        initializer_on=initializer_on,
+    )
 
 
 def _stated_pattern(
@@ -146,9 +154,7 @@ def node_header_settings(
     cls = settings_class(instance.kind)
     kind_settings = instance.settings
     if cls is SubviSettings:
-        common["polymorphic"] = (
-            None if instance.polymorphic is None else NameText(instance.polymorphic)
-        )
+        common["polymorphic"] = instance.polymorphic
         common["pattern"] = _stated_pattern(instance, entry_pattern, verbose)
     elif cls is ExpressViSettings:
         if isinstance(kind_settings, ExpressViSettings):
@@ -176,9 +182,7 @@ def node_header_settings(
     elif cls is ObjectNodeSettings:
         if instance.kind is NetlistInstanceKind.GLOBAL_VARIABLE:
             assert instance.global_vi is not None
-            common["object"] = HandleText(
-                global_target_text(instance.global_vi, instance.name)
-            )
+            common["object"] = global_target_text(instance.global_vi, instance.name)
         else:
             common["object"] = _control_text(instance, control_text)
     elif cls is BorderNodeSettings:
@@ -199,18 +203,16 @@ def node_header_settings(
         )
     elif cls is FormulaSettings:
         common["text"] = instance.script
-    elif cls is SharedVariableSettings and isinstance(
+    elif cls is SharedVariableHeaderSettings and isinstance(
         kind_settings, SharedVariableSettings
     ):
         common["path"] = kind_settings.path
-        common["object"] = HandleText(
-            shared_target_text(
-                instance.library, instance.library_unreadable, instance.name
-            )
+        common["object"] = shared_target_text(
+            instance.library, instance.library_unreadable, instance.name
         )
     if issubclass(cls, RoleNodeSettings) and verbose and instance.row_terminals:
-        common["object_"] = PositionList(instance.object_terminals)
-        common["rows"] = PositionList(instance.row_terminals)
+        common["object_"] = instance.object_terminals
+        common["rows"] = instance.row_terminals
     return label_settings_as_written(cls(**common), verbose=verbose)
 
 
@@ -278,7 +280,7 @@ def instance_fields(settings: NodeLabelSettings) -> dict[str, Any]:
         )
     elif isinstance(settings, FormulaSettings):
         fields["script"] = settings.text
-    elif isinstance(settings, SharedVariableSettings):
+    elif isinstance(settings, SharedVariableHeaderSettings):
         fields["settings"] = SharedVariableSettings(path=settings.path)
     if isinstance(settings, RoleNodeSettings):
         fields["object_terminals"] = tuple(settings.object_ or ())

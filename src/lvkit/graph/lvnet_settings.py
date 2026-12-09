@@ -18,6 +18,7 @@ from enum import Enum
 from typing import Any, TypeVar
 
 from ..string_literal import quote_name
+from .lvnet_express_configuration import configuration_text, read_configuration
 from .lvnet_grammar import (
     _LVNET_DRIVER_OP,
     _LVNET_SETTING_ASSIGN,
@@ -41,16 +42,11 @@ from .lvnet_quoted import (
 )
 from .lvnet_scalar import lvnet_literal_token
 from .netlist_models import (
-    HandleText,
-    NameText,
     NodeLabelSettings,
     NodeSettings,
-    PositionList,
     RoleNodeSettings,
+    SettingForm,
     TerminalSettings,
-    TypeText,
-    UidText,
-    ValueText,
 )
 
 _S = TypeVar("_S", bound=NodeSettings)
@@ -117,23 +113,38 @@ def _has_default(field: dataclasses.Field[Any]) -> bool:
     )
 
 
-def _value_token(value: object) -> str:
+def _form_of(field: dataclasses.Field[Any]) -> SettingForm | None:
+    """How ``field`` is written, when it declares a form."""
+    return field.metadata.get("lvnet")
+
+
+def _value_token(value: object, field: dataclasses.Field[Any]) -> str:
     """A setting's value as a §2.2 literal: ``True``/``False``, a number, a quoted
-    string, a bare enum item, or ``?`` for a value the file did not give."""
+    string, a bare enum item, the form the field declares, or ``?`` for a value the
+    file did not give."""
     if value is None:
         return _LVNET_UNWIRED
+    form = _form_of(field)
+    if form is SettingForm.POSITIONS:
+        assert isinstance(value, tuple)
+        return positions_text(value)
+    if form is SettingForm.NAME:
+        return quote_name(str(value))
+    if form is SettingForm.UID:
+        return f"#{value}"
+    if form is SettingForm.CONFIGURATION:
+        text = configuration_text(value)  # type: ignore[arg-type]
+        return _LVNET_UNWIRED if text is None else text
+    if form is not None:
+        return str(value)
+    return _plain_token(value)
+
+
+def _plain_token(value: object) -> str:
     if isinstance(value, Enum):
         return str(value.value)
-    if isinstance(value, PositionList):
-        return positions_text(value)
     if isinstance(value, tuple):
-        return "[" + ", ".join(_value_token(item) for item in value) + "]"
-    if isinstance(value, TypeText | HandleText | ValueText):
-        return str(value)
-    if isinstance(value, NameText):
-        return quote_name(value)
-    if isinstance(value, UidText):
-        return f"#{value}"
+        return "[" + ", ".join(_plain_token(item) for item in value) + "]"
     if isinstance(value, bool | int | str):
         return lvnet_literal_token(value)
     raise TypeError(f"not a setting value: {value!r}")
@@ -145,7 +156,7 @@ def settings_items(settings: NodeSettings | None) -> list[tuple[str, str]]:
     if settings is None:
         return []
     return [
-        (setting_name(f.name), _value_token(value))
+        (setting_name(f.name), _value_token(value, f))
         for f, value in _setting_fields(settings)
         if not (_has_default(f) and value == f.default)
     ]
@@ -187,18 +198,21 @@ def _all_tokens(settings: NodeSettings | None) -> list[tuple[str, str]]:
     if settings is None:
         return []
     return [
-        (setting_name(f.name), _value_token(value))
+        (setting_name(f.name), _value_token(value, f))
         for f, value in _setting_fields(settings)
     ]
 
 
-def _json_value(value: object) -> object:
+def _json_value(value: object, field: dataclasses.Field[Any]) -> object:
     """A setting's value as JSON holds it: an enum item as its text, a position list
-    as a list of positions."""
+    as a list of positions, an Express VI's configuration as its lvnet text."""
+    form = _form_of(field)
+    if form is SettingForm.CONFIGURATION:
+        return None if value is None else _value_token(value, field)
     if isinstance(value, Enum):
         return value.value
-    if isinstance(value, PositionList):
-        return list(value)
+    if form is SettingForm.POSITIONS and value is not None:
+        return list(value)  # type: ignore[call-overload]
     return value
 
 
@@ -208,7 +222,7 @@ def settings_to_json(settings: NodeSettings | None) -> dict[str, Any]:
     if settings is None:
         return {}
     return {
-        setting_name(f.name): _json_value(value)
+        setting_name(f.name): _json_value(value, f)
         for f, value in _setting_fields(settings)
     }
 
@@ -339,11 +353,24 @@ def _read_value(annotation: Any, field: dataclasses.Field[Any], text: str) -> An
     nullable = type(None) in typing.get_args(annotation)
     if text == _LVNET_UNWIRED and nullable and field.default is not None:
         return None
-    if kind is PositionList:
+    form = _form_of(field)
+    if form is SettingForm.POSITIONS:
         try:
-            return PositionList(read_positions(text))
+            return tuple(read_positions(text))
         except LvnetParseError:
             pass
+    elif form is SettingForm.TYPE or form is SettingForm.HANDLE:
+        if text:
+            return text
+    elif form is SettingForm.CONFIGURATION:
+        if text:
+            return read_configuration(text)
+    elif form is SettingForm.NAME:
+        if text.startswith("'") and scan_name(text, 0) == len(text):
+            return unescape_name(text)
+    elif form is SettingForm.UID:
+        if scan_uid(text, 0) == len(text):
+            return text[1:]
     elif typing.get_origin(kind) is tuple:
         if text.startswith("[") and text.endswith("]"):
             parts = split_top_level(text[1:-1], _LVNET_SETTING_ITEM_SEP)
@@ -355,21 +382,6 @@ def _read_value(annotation: Any, field: dataclasses.Field[Any], text: str) -> An
     elif kind is int:
         if _INT_RE.match(text):
             return int(text)
-    elif kind is TypeText:
-        if text:
-            return TypeText(text)
-    elif kind is HandleText:
-        if text:
-            return HandleText(text)
-    elif kind is ValueText:
-        if text:
-            return ValueText(text)
-    elif kind is NameText:
-        if text.startswith("'") and scan_name(text, 0) == len(text):
-            return NameText(unescape_name(text))
-    elif kind is UidText:
-        if scan_uid(text, 0) == len(text):
-            return UidText(text[1:])
     elif kind is str:
         if text.startswith('"') and scan_quoted_literal(text, 0) == len(text):
             return unescape_lvnet_string(text)

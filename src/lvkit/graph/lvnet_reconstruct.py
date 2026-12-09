@@ -188,6 +188,7 @@ from .netlist import (
 )
 from .netlist_models import (
     ExpressViSettings,
+    FeedbackSettings,
     ForLoopSettings,
     FrameOutputDrive,
     InvokeNodeSettings,
@@ -430,7 +431,7 @@ def _reconstruct_instance(
             NetlistInstanceKind.PROPERTY_NODE,
             NetlistInstanceKind.INVOKE_NODE,
         ):
-            reference = read_control_target(str(target_object), where)
+            reference = read_control_target(target_object, where)
     elif kind_enum in (
         NetlistInstanceKind.FUNCTION,
         NetlistInstanceKind.BORDER_NODE,
@@ -647,20 +648,24 @@ def _reconstruct_feedback(
         if item.next is not None
         else None
     )
-    settings = item.settings
+    read = item.settings
     initializer_on: str | None = None
-    if settings.initializer_on is not None:
-        initializer_on = read_structure_handle(str(settings.initializer_on))
+    if read.initializer_on is not None:
+        initializer_on = read_structure_handle(read.initializer_on)
         if initializer_on is None:
             raise LvnetReconstructError(
-                f"initializer-on={settings.initializer_on} is not a loop handle"
+                f"initializer-on={read.initializer_on} is not a loop handle"
             )
-        settings = replace(settings, initializer_on=None)
     return NetlistFeedback(
         uid=item.uid,
         init=init,
         recur=recur,
-        settings=settings,
+        settings=FeedbackSettings(
+            delay=read.delay,
+            label=read.label,
+            label_visible=read.label_visible,
+            caption=read.caption,
+        ),
         lv_type=held,
         initializer_on=initializer_on,
     )

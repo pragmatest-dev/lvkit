@@ -40,7 +40,6 @@ from .lvnet_unknown import (
     unknown_event_type_text,
     unknown_text,
 )
-from .netlist_models import NameText
 
 SUB_STRING_NAME = "SubString"
 SUB_STRING_WORD = "SubString"
@@ -410,7 +409,7 @@ def _measure_text(flavor: str | None) -> str:
     return _braced(word, sample_word if sample_word else quote_name(sample))
 
 
-def dotnet_type_setting(lv_type: LVType | None) -> NameText | None:
+def dotnet_type_setting(lv_type: LVType | None) -> str | None:
     """The ``dotnet-type=`` of a .NET node's terminal: the .NET type its type
     text does not name, which is every type but a .NET reference (spec §7a)."""
     if lv_type is None or lv_type.dotnet_type is None:
@@ -423,7 +422,7 @@ def dotnet_type_setting(lv_type: LVType | None) -> NameText | None:
         and kind.parts == RefnumParts.DOTNET
     ):
         return None
-    return NameText(lv_type.dotnet_type.qualified)
+    return lv_type.dotnet_type.qualified
 
 
 def _dotnet_text(lv_type: LVType) -> str:

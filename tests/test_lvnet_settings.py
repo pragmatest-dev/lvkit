@@ -11,6 +11,7 @@ from __future__ import annotations
 import pytest
 
 from lvkit.graph.border_kind import BorderKind
+from lvkit.graph.express_vi import ExpressConfiguration, ExpressControl
 from lvkit.graph.lvnet_grammar import LVNET_SETTINGS_BY_KEYWORD
 from lvkit.graph.lvnet_parse import LvnetParseError, parse_lvnet
 from lvkit.graph.lvnet_reconstruct_common import unwired_default
@@ -45,20 +46,20 @@ from lvkit.graph.netlist_models import (
     CompoundMode,
     EventNodeSettings,
     ExpressViSettings,
+    FeedbackHeaderSettings,
     FeedbackSettings,
     ForLoopSettings,
     FormulaSettings,
     FunctionSettings,
-    HandleText,
     InvokeNodeSettings,
     LoopCondition,
     MuMerge,
-    NameText,
     NodeSettings,
     NodeTerminal,
     ObjectNodeSettings,
     PropertyNodeSettings,
     ScopeTerminal,
+    SharedVariableHeaderSettings,
     SharedVariableSettings,
     ShiftRegisterSettings,
     StructureTerminal,
@@ -67,12 +68,10 @@ from lvkit.graph.netlist_models import (
     SubviSettings,
     TunnelModeSetting,
     TunnelType,
-    UidText,
-    ValueText,
     WhileLoopSettings,
 )
 from lvkit.graph.netref_text import net_names
-from lvkit.models import InPlaceBorderSide, LVType, LVTypeKind
+from lvkit.models import InPlaceBorderSide, LVType, LVTypeKind, UntypedValue
 
 from .test_lvnet_identity import _assert_graph_identity
 from .test_lvnet_structure_syntax import (
@@ -130,12 +129,12 @@ _SETTING_CASES: list[tuple[str, NodeSettings, str]] = [
         CaseSettings(case_insensitive=True),
         " with (case-insensitive=True)",
     ),
-    ("feedback-node", FeedbackSettings(delay=1), " with (delay=1)"),
-    ("feedback-node", FeedbackSettings(delay=3), " with (delay=3)"),
-    ("feedback-node", FeedbackSettings(delay=None), " with (delay=?)"),
+    ("feedback-node", FeedbackHeaderSettings(delay=1), " with (delay=1)"),
+    ("feedback-node", FeedbackHeaderSettings(delay=3), " with (delay=3)"),
+    ("feedback-node", FeedbackHeaderSettings(delay=None), " with (delay=?)"),
     (
         "feedback-node",
-        FeedbackSettings(delay=1, initializer_on=HandleText("for-loop#7")),
+        FeedbackHeaderSettings(delay=1, initializer_on="for-loop#7"),
         " with (delay=1, initializer-on=for-loop#7)",
     ),
     ("shift-register", StructureTerminalSettings(), ""),
@@ -158,24 +157,24 @@ _SETTING_CASES: list[tuple[str, NodeSettings, str]] = [
     ("sequence-local", StructureTerminalSettings(frame=2), " with (frame=2)"),
     ("subdiagram", SubdiagramSettings(), ""),
     ("subdiagram", SubdiagramSettings(active=True), " with (active=True)"),
-    ("shared-variable", SharedVariableSettings(), ""),
+    ("shared-variable", SharedVariableHeaderSettings(), ""),
     (
         "shared-variable",
-        SharedVariableSettings(path="\\\\host\\SV Sample\\Value"),
+        SharedVariableHeaderSettings(path="\\\\host\\SV Sample\\Value"),
         ' with (path="\\\\\\\\host\\\\SV Sample\\\\Value")',
     ),
     ("subvi", SubviSettings(), ""),
     (
         "subvi",
-        SubviSettings(polymorphic=NameText("Data Changed.vi")),
+        SubviSettings(polymorphic="Data Changed.vi"),
         " with (polymorphic='Data Changed.vi')",
     ),
     ("function", FunctionSettings(primitive_id=1057), " with (primitive-id=1057)"),
     (
         "property-node",
         PropertyNodeSettings(
-            stored_class=NameText("Bool"),
-            object=HandleText("front-panel::'Abort'"),
+            stored_class="Bool",
+            object="front-panel::'Abort'",
             label="Abort",
             label_visible=True,
             caption="Stop",
@@ -187,7 +186,7 @@ _SETTING_CASES: list[tuple[str, NodeSettings, str]] = [
     (
         "invoke-node",
         InvokeNodeSettings(
-            stored_class=NameText("Tree (strict)"),
+            stored_class="Tree (strict)",
             label="Tree",
             label_visible=False,
             method_code=7,
@@ -204,13 +203,18 @@ _SETTING_CASES: list[tuple[str, NodeSettings, str]] = [
     ("terminal", ObjectNodeSettings(), ""),
     (
         "border-node",
-        BorderNodeSettings(side=InPlaceBorderSide.READ, pair=UidText("4855")),
+        BorderNodeSettings(side=InPlaceBorderSide.READ, pair="4855"),
         " with (side=read, pair=#4855)",
     ),
     (
         "express-vi",
         ExpressViSettings(
-            configuration=ValueText("Cluster('Auto Reset'=True, 'Time Target (s)'=5)")
+            configuration=ExpressConfiguration(
+                (
+                    ExpressControl("Auto Reset", None, UntypedValue("True")),
+                    ExpressControl("Time Target (s)", None, UntypedValue("5")),
+                )
+            )
         ),
         " with (configuration=Cluster('Auto Reset'=True, 'Time Target (s)'=5))",
     ),
@@ -345,7 +349,7 @@ def test_a_settings_group_after_a_quoted_name_is_found_outside_the_quotes() -> N
 
 
 def test_a_path_with_parentheses_in_its_quotes_is_one_value() -> None:
-    settings = SharedVariableSettings(path="a) with (b=c")
+    settings = SharedVariableHeaderSettings(path="a) with (b=c")
     group = lvnet_settings_group(settings)
     assert read_header_settings("shared-variable", f"V{group}", "header") == (
         "V",

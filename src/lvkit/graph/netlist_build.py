@@ -76,7 +76,7 @@ from .dependency_hash import dependency_sha256
 from .dependency_path import dependency_path
 from .interface_order import requirement_state
 from .lvnet_binding import needs_constant_line
-from .lvnet_express_configuration import configuration_text
+from .lvnet_express_configuration import has_held_controls
 from .models import (
     AnyGraphNode,
     CaseStructureNode,
@@ -143,7 +143,6 @@ from .netlist_models import (
     GammaMerge,
     LoopCondition,
     MuMerge,
-    NameText,
     NetlistBoundaryInput,
     NetlistComponent,
     NetlistConstant,
@@ -169,7 +168,6 @@ from .netlist_models import (
     SequenceLocalUnreadable,
     SharedVariableSettings,
     StructureTerminal,
-    UidText,
     UnknownDefault,
     UnresolvedRef,
     WhileLoopSettings,
@@ -1278,16 +1276,18 @@ def _instance_settings_gn(
     Library Function Node or an Express VI call (its configuration); ``None`` for
     every other node."""
     if isinstance(node, VINode) and node.express_vi is not None:
-        return ExpressViSettings(configuration=configuration_text(node.express_vi))
+        return ExpressViSettings(
+            configuration=(
+                node.express_vi if has_held_controls(node.express_vi) else None
+            )
+        )
     if isinstance(node, GraphPrimitiveNode) and is_border_node(graph, node):
         pair = graph.get_poser_uid(node.id)
         return BorderNodeSettings(
             side=border_side(node, graph.get_graph_node(node.parent or "")),
-            pair=None if pair is None else UidText(pair),
+            pair=pair,
             stored_class=(
-                None
-                if border_node_name(node) is not None
-                else NameText(node.node_type or "")
+                None if border_node_name(node) is not None else node.node_type or ""
             ),
         )
     if isinstance(node, GraphPrimitiveNode) and node.ext_func is not None:
