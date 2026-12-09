@@ -51,6 +51,7 @@ from .netlist_models import (
     NetRef,
     ScopeOutput,
     ScopeTerminal,
+    ScopeTerminalSide,
     SequenceLocalDrive,
     SequenceLocalUnreadable,
     StructureTerminal,
@@ -67,14 +68,20 @@ FrameDrive = SequenceLocalDrive | SequenceLocalUnreadable | FrameOutputDrive
 Tunnels = dict[tuple[str, str], TunnelType]
 
 
-def _direction(terminal: ParsedStructureTerminal) -> str:
-    """``"in"`` or ``"out"``: a ``tunnel`` says it with its id (``in0``, ``out0``),
-    a shift register is an input, a sequence local a value the structure supplies."""
+def _direction(terminal: ParsedStructureTerminal) -> ScopeTerminalSide:
+    """A ``tunnel`` says it with its id (``in0``, ``out0``), a shift register is an
+    input, a sequence local a value the structure supplies."""
     if terminal.head == TUNNEL_WORD:
-        return "out" if terminal.id.startswith("out") else "in"
+        return (
+            ScopeTerminalSide.OUT
+            if terminal.id.startswith("out")
+            else ScopeTerminalSide.IN
+        )
     if terminal.head == SHIFT_REGISTER_WORD:
-        return "in"
-    return "out" if terminal.head == SEQUENCE_LOCAL_WORD else terminal.head
+        return ScopeTerminalSide.IN
+    if terminal.head == SEQUENCE_LOCAL_WORD:
+        return ScopeTerminalSide.OUT
+    return ScopeTerminalSide(terminal.head)
 
 
 def declared_tunnel_types(
@@ -162,7 +169,8 @@ def scope_terminals(
         kind, ordinal, _ = parsed
         lv_type = attach(t.type)
         source = _source(t, registry, lv_type)
-        if source is None and _direction(t) == "in" and kind not in _WIRED_IN_THE_BODY:
+        takes_value = _direction(t) is ScopeTerminalSide.IN
+        if source is None and takes_value and kind not in _WIRED_IN_THE_BODY:
             raise LvnetReconstructError(
                 f"{t.head} {t.id} of {scope.kind}#{scope.uid} has no "
                 f"'= <source>' and is not 'unwired'"
@@ -189,7 +197,12 @@ def scope_terminals(
 
 
 def _hidden_head(
-    scope: ParsedScope, kind: BorderKind, direction: str, word: str, *, wired: bool
+    scope: ParsedScope,
+    kind: BorderKind,
+    direction: ScopeTerminalSide,
+    word: str,
+    *,
+    wired: bool,
 ) -> ScopeTerminal:
     """A loop terminal terse text leaves out because it is hidden: present, hidden,
     unwired (a count terminal takes the type's default)."""
@@ -218,10 +231,10 @@ def _with_hidden_loop_terminals(
         settings.stop is not None
     )
     wanted = [
-        (is_for, BorderKind.COUNT, "in", "N", True),
-        (parallel, BorderKind.PARALLEL_INSTANCES, "in", "P", True),
-        (stops, BorderKind.CONDITION, "in", "condition", False),
-        (True, BorderKind.ITERATION, "out", "i", False),
+        (is_for, BorderKind.COUNT, ScopeTerminalSide.IN, "N", True),
+        (parallel, BorderKind.PARALLEL_INSTANCES, ScopeTerminalSide.IN, "P", True),
+        (stops, BorderKind.CONDITION, ScopeTerminalSide.IN, "condition", False),
+        (True, BorderKind.ITERATION, ScopeTerminalSide.OUT, "i", False),
     ]
     head: list[ScopeTerminal] = []
     for needed, kind, direction, word, wired in wanted:

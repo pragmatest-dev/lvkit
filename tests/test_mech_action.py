@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 from lvkit.codegen.gaps import Gap
-from lvkit.graph.lvnet_front_panel_line import pane_fields
+from lvkit.graph.lvnet_front_panel_line import pane_fields, stored_mechanical_action
 from lvkit.graph.lvnet_parse import ParsedLvnet, parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.models import GraphNode, VIContext
@@ -136,7 +136,9 @@ def test_json_and_lvnet_carry_the_action_and_the_round_trip_keeps_it(
     parsed = parse_lvnet(views.lvnet)
     assert isinstance(parsed, ParsedLvnet)
     assert {
-        t.name: pane_fields(t.settings, None, None).mechanical_action
+        t.name: stored_mechanical_action(
+            pane_fields(t.settings, None, None).mechanical_action
+        )
         for t in parsed.boundary
     } == {
         "plain": 0,

@@ -51,6 +51,15 @@ def decode_options(prim_id: int | None, obj_flags: int) -> dict[str, bool]:
     }
 
 
+def decode_options_by_name(prim_id: int | None, obj_flags: int) -> dict[str, bool]:
+    """Each option of the function ``prim_id`` by NI's menu word, as ``obj_flags``
+    states it."""
+    return {
+        option.ni_name: bool(obj_flags & option.bit)
+        for option in function_options(prim_id)
+    }
+
+
 def option_is_on(prim_id: int | None, obj_flags: int, setting: str) -> bool:
     """Whether the option ``setting`` of the function ``prim_id`` is on in
     ``obj_flags``; a function without that option has it off."""
@@ -60,6 +69,25 @@ def option_is_on(prim_id: int | None, obj_flags: int, setting: str) -> bool:
 def option_field(setting: str) -> str:
     """The settings field that carries the option word ``setting``."""
     return setting.replace("-", "_")
+
+
+@lru_cache(maxsize=1)
+def _names_by_setting() -> dict[str, str]:
+    return {
+        option.setting: option.ni_name
+        for options in _table().values()
+        for option in options
+    }
+
+
+def option_name(setting: str) -> str:
+    """NI's menu word of the option the setting word ``setting`` names."""
+    return _names_by_setting()[setting]
+
+
+def option_setting(ni_name: str) -> str:
+    """The setting word of the option NI's menu word ``ni_name`` names."""
+    return next(s for s, n in _names_by_setting().items() if n == ni_name)
 
 
 def all_option_settings() -> tuple[str, ...]:

@@ -17,6 +17,7 @@ from .netlist_models import (
     DefaultValue,
     NetRef,
     ScopeTerminal,
+    ScopeTerminalSide,
     StructureTerminal,
     TunnelType,
 )
@@ -59,7 +60,7 @@ def build_loop_head_terminals(
         terminals.append(
             ScopeTerminal(
                 net=StructureTerminal(uid, BorderKind.COUNT, None),
-                direction="in",
+                direction=ScopeTerminalSide.IN,
                 declared=_declared("N", count),
                 hidden=_HIDDEN_KIND["N"] in hidden,
                 source=wires.wire_or_default(count.id, None, count),
@@ -79,7 +80,7 @@ def build_loop_head_terminals(
         terminals.append(
             ScopeTerminal(
                 net=StructureTerminal(uid, BorderKind.PARALLEL_INSTANCES, None),
-                direction="in",
+                direction=ScopeTerminalSide.IN,
                 declared=_declared("P", parallel),
                 hidden=_HIDDEN_KIND["P"] in hidden,
                 source=wires.wire_or_default(parallel.id, None, parallel),
@@ -92,7 +93,7 @@ def build_loop_head_terminals(
         terminals.append(
             ScopeTerminal(
                 net=StructureTerminal(uid, BorderKind.CONDITION, None),
-                direction="in",
+                direction=ScopeTerminalSide.IN,
                 declared=_declared("condition", face),
                 hidden=_HIDDEN_KIND["condition"] in hidden,
             )
@@ -104,7 +105,7 @@ def build_loop_head_terminals(
         terminals.append(
             ScopeTerminal(
                 net=StructureTerminal(uid, BorderKind.ITERATION, None),
-                direction="out",
+                direction=ScopeTerminalSide.OUT,
                 declared=_declared("i", iteration),
                 hidden=_HIDDEN_KIND["i"] in hidden,
             )
@@ -140,7 +141,7 @@ def build_shift_register_terminals(
         terminals.append(
             ScopeTerminal(
                 net=StructureTerminal(uid, BorderKind.SHIFT_REGISTER, k),
-                direction="in",
+                direction=ScopeTerminalSide.IN,
                 declared=tunnel_type_of(
                     term_by_id.get(first.outer_terminal_uid),
                     term_by_id.get(first.inner_terminal_uid),

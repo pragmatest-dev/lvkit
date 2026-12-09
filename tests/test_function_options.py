@@ -124,7 +124,7 @@ def test_regular_expression_on_is_written(project: Project) -> None:  # noqa: F8
     assert _line(views.terse, "function") == (
         "function 'Search and Replace String'#104 with (regular-expression=True):"
     )
-    assert _instance(views).options == {"regular-expression": True}
+    assert _instance(views).options == {"Regular Expression": True}
     node = next(n for n in views.json["body"] if n.get("kind") == "instance")
     assert node["settings"]["regular-expression"] is True
     assert "Search and Replace String" in views.describe
@@ -134,7 +134,7 @@ def test_regular_expression_on_is_written(project: Project) -> None:  # noqa: F8
 def test_regular_expression_off_is_not_written(project: Project) -> None:  # noqa: F811
     views = _search(project, 0)
     assert "regular-expression" not in views.lvnet + views.terse
-    assert _instance(views).options == {"regular-expression": False}
+    assert _instance(views).options == {"Regular Expression": False}
     _round_trips(views)
 
 
@@ -146,7 +146,7 @@ def test_convert_eol_off_is_written_and_on_is_not(project: Project) -> None:  # 
     _round_trips(off)
     on = _write(project, BIT_2 | 0x280)
     assert "convert-eol" not in on.lvnet
-    assert _instance(on).options == {"convert-eol": True}
+    assert _instance(on).options == {"Convert EOL": True}
     _round_trips(on)
 
 
@@ -155,7 +155,7 @@ def test_read_lines_on_is_written(project: Project) -> None:  # noqa: F811
     assert _line(views.lvnet, "function") == (
         "function 'Read from Text File'#106 with (primitive-id=8070, read-lines=True):"
     )
-    assert _instance(views).options == {"convert-eol": True, "read-lines": True}
+    assert _instance(views).options == {"Convert EOL": True, "Read Lines": True}
     _round_trips(views)
     both = _read(project, BIT_4)
     assert "convert-eol=False, read-lines=True" in both.lvnet

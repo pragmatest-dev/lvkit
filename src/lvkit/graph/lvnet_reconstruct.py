@@ -70,6 +70,7 @@ from ..dotnet_types import DotNetType
 from ..models import (
     DisableStructureKind,
     LVType,
+    TerminalDirection,
 )
 from ..parser.constants import (
     FREE_LABEL_CLASS,
@@ -187,6 +188,7 @@ from .netlist import (
     NetlistTerminalBinding,
 )
 from .netlist_models import (
+    AccessMode,
     ExpressViSettings,
     FeedbackSettings,
     ForLoopSettings,
@@ -199,6 +201,7 @@ from .netlist_models import (
     NodeTerminal,
     PropertyNodeSettings,
     ReferenceTarget,
+    ScopeKind,
     SubviSettings,
     WhileLoopSettings,
 )
@@ -470,7 +473,7 @@ def _reconstruct_instance(
                 ),
             )
     access = (
-        ("write" if writes else "read")
+        (AccessMode.WRITE if writes else AccessMode.READ)
         if kind_enum
         in (NetlistInstanceKind.GLOBAL_VARIABLE, NetlistInstanceKind.SHARED_VARIABLE)
         else None
@@ -542,8 +545,9 @@ def _reconstruct_instance(
             segments = terminal_names(t.name, t.path)
             properties.append(
                 NetlistPropertyAccess(
-                    name=".".join(segments),
-                    direction="write" if t.direction == "in" else "read",
+                    direction=(
+                        AccessMode.WRITE if t.direction == "in" else AccessMode.READ
+                    ),
                     net=row_net,
                     index=t.index,
                     line_order=line_order,
@@ -708,7 +712,7 @@ def _reconstruct_scope(
         )
         return NetlistScope(
             uid=item.uid,
-            kind="case",
+            kind=ScopeKind.CASE,
             frames=frames,
             outputs=outputs,
             terminals=terminals,
@@ -741,7 +745,7 @@ def _reconstruct_scope(
             )
         return NetlistScope(
             uid=item.uid,
-            kind="while" if item.kind == "while-loop" else "for",
+            kind=ScopeKind.WHILE if item.kind == "while-loop" else ScopeKind.FOR,
             frames=[frame],
             outputs=outputs,
             terminals=terminals,
@@ -762,7 +766,7 @@ def _reconstruct_scope(
         check_sequence_local_frames(item.uid, terminals, outputs)
         return NetlistScope(
             uid=item.uid,
-            kind="sequence",
+            kind=ScopeKind.SEQUENCE,
             frames=frames,
             outputs=outputs,
             sequence_is_flat=(item.kind == FLAT_SEQUENCE_WORD),
@@ -793,7 +797,7 @@ def _reconstruct_scope(
         ]
         return NetlistScope(
             uid=item.uid,
-            kind="disabled",
+            kind=ScopeKind.DISABLED,
             frames=frames,
             disable_kind=disable_kind,
             outputs=case_outputs(item.frames, registry, tunnels),
@@ -815,7 +819,7 @@ def _reconstruct_scope(
         ]
         return NetlistScope(
             uid=item.uid,
-            kind="event",
+            kind=ScopeKind.EVENT,
             frames=frames,
             outputs=event_outputs(item.frames, registry, tunnels),
             terminals=terminals,
@@ -841,7 +845,7 @@ def _reconstruct_scope(
         ]
         return NetlistScope(
             uid=item.uid,
-            kind="inplace",
+            kind=ScopeKind.INPLACE,
             frames=[frame],
             outputs=[*port_drives],
             terminals=terminals,
@@ -942,7 +946,7 @@ def _pane_terminal(
     *,
     name: str,
     type_text: str,
-    direction: str,
+    direction: TerminalDirection,
     index: int | None,
     requirement: WiringRequirement,
     default_text: str | None,
@@ -985,7 +989,7 @@ def _reconstruct_dependency(
         _pane_terminal(
             name=t.name,
             type_text=t.type,
-            direction=t.direction,
+            direction=TerminalDirection(t.direction),
             index=t.index,
             requirement=t.requirement,
             default_text=t.default,
@@ -1016,7 +1020,9 @@ def _pane_terminal_of_row(
     return _pane_terminal(
         name=t.name,
         type_text=t.type,
-        direction="input" if t.direction == "in" else "output",
+        direction=(
+            TerminalDirection.INPUT if t.direction == "in" else TerminalDirection.OUTPUT
+        ),
         index=t.index,
         requirement=t.requirement,
         default_text=t.default,

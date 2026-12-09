@@ -50,14 +50,16 @@ from lvkit.graph.netlist_models import (
     ForLoopSettings,
     FrameOutputDrive,
     LoopCondition,
+    ScopeKind,
     ScopeOutput,
     ScopeTerminal,
+    ScopeTerminalSide,
     StructureTerminal,
     TunnelType,
     WhileLoopSettings,
 )
 from lvkit.graph.netlist_value import constant_model_value
-from lvkit.models import LVType, LVTypeKind
+from lvkit.models import LVType, LVTypeKind, TerminalDirection
 
 from .test_lvnet_identity import _assert_graph_identity
 
@@ -79,7 +81,7 @@ def _control_ref(name: str) -> ControlRef:
 def _pane(name: str, direction: str, index: int) -> ConnectorPaneTerminal:
     return ConnectorPaneTerminal(
         name=name,
-        direction=direction,
+        direction=TerminalDirection(direction),
         index=index,
         wiring_requirement=WiringRequirement.UNKNOWN,
         default=None,
@@ -190,7 +192,7 @@ def test_a_boolean_constant_renders_as_a_boolean_not_a_string() -> None:
 def _iteration(uid: str) -> ScopeTerminal:
     return ScopeTerminal(
         net=StructureTerminal(uid, BorderKind.ITERATION, None),
-        direction="out",
+        direction=ScopeTerminalSide.OUT,
         declared=TunnelType(_I32),
     )
 
@@ -210,7 +212,7 @@ def _loop(
         terminals.append(
             ScopeTerminal(
                 net=StructureTerminal(uid, BorderKind.COUNT, None),
-                direction="in",
+                direction=ScopeTerminalSide.IN,
                 declared=TunnelType(_I32),
                 source=count or unwired_default("unwired", _I32),
             )
@@ -219,7 +221,7 @@ def _loop(
         terminals.append(
             ScopeTerminal(
                 net=StructureTerminal(uid, BorderKind.CONDITION, None),
-                direction="in",
+                direction=ScopeTerminalSide.IN,
                 declared=TunnelType(_BOOLEAN),
             )
         )
@@ -227,7 +229,7 @@ def _loop(
     terminals.extend(registers or [])
     return NetlistScope(
         uid=uid,
-        kind=kind,
+        kind=ScopeKind(kind),
         terminals=terminals,
         condition=selector,
         frames=[NetlistFrame(is_default=False, body=[])],
@@ -326,7 +328,7 @@ def _shift(
     net = StructureTerminal("5", BorderKind.SHIFT_REGISTER, 0)
     register = ScopeTerminal(
         net=net,
-        direction="in",
+        direction=ScopeTerminalSide.IN,
         declared=TunnelType(lv_type or _I32),
         source=init,
     )
@@ -439,18 +441,18 @@ def test_every_unwired_drive_position_says_unwired() -> None:
     )
     scope = NetlistScope(
         uid="5",
-        kind="case",
+        kind=ScopeKind.CASE,
         settings=CaseSettings(),
         terminals=[
             ScopeTerminal(
                 net=StructureTerminal("5", BorderKind.SELECTOR, None),
-                direction="in",
+                direction=ScopeTerminalSide.IN,
                 declared=TunnelType(_STRING),
                 source=_control_ref("sel"),
             ),
             ScopeTerminal(
                 net=StructureTerminal("5", BorderKind.CASE_OUTPUT, 0),
-                direction="out",
+                direction=ScopeTerminalSide.OUT,
                 declared=TunnelType(_BOOLEAN),
             ),
         ],
@@ -485,25 +487,25 @@ def test_event_frames_drive_their_tunnels_and_the_dynamic_pair() -> None:
     )
     scope = NetlistScope(
         uid="70",
-        kind="event",
+        kind=ScopeKind.EVENT,
         frames=frames,
         outputs=[out0, dynamic],
         terminals=[
             ScopeTerminal(
                 net=StructureTerminal("70", BorderKind.EVENT_TIMEOUT, None),
-                direction="in",
+                direction=ScopeTerminalSide.IN,
                 declared=TunnelType(_I32),
                 source=_control_ref("t"),
             ),
             ScopeTerminal(
                 net=StructureTerminal("70", BorderKind.EVENT_DYNAMIC, None),
-                direction="in",
+                direction=ScopeTerminalSide.IN,
                 declared=TunnelType(_BOOLEAN),
                 source=_control_ref("d"),
             ),
             ScopeTerminal(
                 net=StructureTerminal("70", BorderKind.FRAME_OUTPUT, 0),
-                direction="out",
+                direction=ScopeTerminalSide.OUT,
                 declared=TunnelType(_BOOLEAN),
             ),
         ],
@@ -549,17 +551,17 @@ def test_a_sequence_drives_a_tunnel_only_in_the_frame_that_wires_it() -> None:
     frames = _indexed_frames(2)
     scope = NetlistScope(
         uid="9",
-        kind="sequence",
+        kind=ScopeKind.SEQUENCE,
         terminals=[
             ScopeTerminal(
                 net=StructureTerminal("9", BorderKind.STRUCTURE_INPUT, 0),
-                direction="in",
+                direction=ScopeTerminalSide.IN,
                 declared=TunnelType(_BOOLEAN),
                 source=_control_ref("u"),
             ),
             ScopeTerminal(
                 net=StructureTerminal("9", BorderKind.FRAME_OUTPUT, 0),
-                direction="out",
+                direction=ScopeTerminalSide.OUT,
                 declared=TunnelType(_BOOLEAN),
             ),
         ],

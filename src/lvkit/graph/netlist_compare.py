@@ -18,6 +18,7 @@ from typing import TypeVar
 
 from ..models import LVType
 from .express_vi import ExpressConfiguration
+from .netlist_events import NetlistEvent
 from .netlist_models import (
     ConnectorPaneTerminal,
     NetlistFrame,
@@ -128,10 +129,18 @@ FIELD_RULES: dict[_Key, FieldRule] = {
     ),
     **_rules(
         _DV,
+        "§8",
+        "whether an error cluster's frame also matches every error code, which its "
+        "label shows; the text's `error` and `no-error` words cover both",
+        [(NetlistFrame, "all_codes")],
+    ),
+    **_rules(
+        _DV,
         "§8.2",
-        "an event frame's display name, built from its events when the module is "
-        "built; text writes the events",
-        [(NetlistFrame, "event_label")],
+        "the label text LabVIEW stores for the event frame it last displayed, and the "
+        "caption of the control an event comes from; text writes the events with the "
+        "control's label",
+        [(NetlistFrame, "displayed_label"), (NetlistEvent, "caption")],
     ),
     **_rules(
         _DV,

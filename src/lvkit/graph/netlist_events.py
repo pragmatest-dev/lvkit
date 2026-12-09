@@ -13,7 +13,7 @@ named by its uid.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from ..event_source import EventSourceKind
 from ..models import FPTerminal, FrameEvent, Terminal
@@ -80,12 +80,16 @@ class NetlistEvent:
     the file stores none), ``lock_front_panel`` Edit Events' "Lock front panel
     until the event case for this event completes" (bit 0x1 of ``regFlags``, on
     unless the file stores it clear) and ``reg_flags_other`` the other bits of
-    ``regFlags``, which lvkit does not decode (0 when none is set)."""
+    ``regFlags``, which lvkit does not decode (0 when none is set). ``caption`` is
+    the caption the front panel shows for the control the event comes from (the
+    text of an lvnet event states the control's label and its terminal, not the
+    caption); ``None`` when the event has no control or the file gives none."""
 
     source: EventSource
     type_code: int | None
     lock_front_panel: bool = True
     reg_flags_other: int = 0
+    caption: str | None = field(default=None, compare=False)
 
 
 def netlist_event(
@@ -122,4 +126,5 @@ def netlist_event(
         event.type_code,
         lock_front_panel=event.lock_panel is not False,
         reg_flags_other=event.reg_flags_other,
+        caption=event.caption,
     )

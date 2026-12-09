@@ -21,6 +21,7 @@ from ..models import (
     SavedTag,
     ScalarValue,
     StructuredValue,
+    TerminalDirection,
     TunnelMode,
 )
 from ..terminal_default import DefaultBehavior
@@ -193,21 +194,47 @@ class NetlistTerminalBinding:
     line_order: int | None = None
 
 
+class AccessMode(StrEnum):
+    """Which end of a property or variable a node taps: a read (an output terminal)
+    or a write (an input terminal)."""
+
+    READ = "read"
+    WRITE = "write"
+
+
+class ScopeTerminalSide(StrEnum):
+    """Whether a structure's terminal takes a value in or hands one out."""
+
+    IN = "in"
+    OUT = "out"
+
+
+class ScopeKind(StrEnum):
+    """The kind of a structure; the value is the word the scope's JSON writes."""
+
+    CASE = "case"
+    FOR = "for"
+    WHILE = "while"
+    SEQUENCE = "sequence"
+    DISABLED = "disabled"
+    EVENT = "event"
+    INPLACE = "inplace"
+
+
 @dataclass(frozen=True)
 class NetlistPropertyAccess:
     """One row of a Property Node: the property it reads or writes, correlated to
     its value terminal (``op_walk.correlate_property_terminals``).
 
     ``segments`` and ``codes`` hold one entry per step of the row's path (``Label``,
-    ``Text``), each with the code the file stores for it; ``name`` is the segments
-    joined with ``.``. ``index`` is the value terminal's index on the node.
-    ``direction`` is ``"read"`` for an output terminal and ``"write"`` for an input
+    ``Text``), each with the code the file stores for it; the segments joined with
+    ``.`` are the property's name. ``index`` is the value terminal's index on the
+    node. ``direction`` is a read for an output terminal and a write for an input
     one. ``net`` is the net the read produces or the write is fed by (``None`` only
     when a write is unwired). ``class_type`` is the class type the row stores when
     it differs from the node's reference type (``None`` when it is the same)."""
 
-    name: str
-    direction: str  # "read" | "write"
+    direction: AccessMode
     net: NetRef | None
     index: int | None = 0
     segments: tuple[str, ...] = ()
@@ -826,9 +853,9 @@ class NetlistInstance:
     # records it (``name`` is the control read or written) -- ``None`` for every
     # other instance kind.
     global_vi: str | None = None
-    # ``"read"`` / ``"write"`` for a global or Shared Variable node (which end of
-    # the variable it taps) -- ``None`` for every other instance kind.
-    access: str | None = None
+    # Which end of the variable a global or Shared Variable node taps -- ``None``
+    # for every other instance kind.
+    access: AccessMode | None = None
     # A Shared Variable's project library, by its qualified name as the calling VI
     # records it (``name`` is the variable) -- ``None`` for every other instance
     # kind, and for a Shared Variable whose library the VI does not record.
@@ -852,9 +879,9 @@ class NetlistInstance:
     # A function's primitive id as the file stores it; ``None`` for every other
     # instance kind (``FunctionSettings.primitive_id``).
     primitive_id: int | None = None
-    # A function's right-click options by setting word, each as its object flags
-    # state it (``data/function_options.json``); empty for a function without any
-    # and for every other instance kind.
+    # A function's right-click options by NI's name for each (``Read Lines``), each
+    # as its object flags state it (``data/function_options.json``); empty for a
+    # function without any and for every other instance kind.
     options: dict[str, bool] = field(default_factory=dict)
     # A subVI call's polymorphic VI, by its qualified name, when the call runs one
     # of its variants; ``None`` for every other call (``SubviSettings.polymorphic``).
@@ -926,9 +953,10 @@ class NetlistFrame:
     # A Conditional Disable frame's condition; ``None`` for its default frame and
     # for every other frame.
     condition: str | None = None
-    # An Event Structure frame's label as LabVIEW shows it (``[0] "Stop": Value
-    # Change``); empty for every other frame.
-    event_label: str = ""
+    # The label text LabVIEW stores for the Event Structure frame it last displayed
+    # (``[1] "Stop", "Quit": Value Change``, which names events of one type
+    # together); ``None`` for every other frame, whose label the events give.
+    displayed_label: str | None = None
     # An event frame's events, in the order the file lists them.
     events: list[NetlistEvent] = field(default_factory=list)
     # A Disable structure's running subdiagram (``activeDiag``): a Diagram Disable's
@@ -1097,7 +1125,7 @@ class ScopeTerminal:
     frame does); a Flat Sequence tunnel has the ``frame`` it sits on."""
 
     net: StructureTerminal
-    direction: str
+    direction: ScopeTerminalSide
     declared: TunnelType = TunnelType()
     hidden: bool = False
     source: NetRef | DefaultValue | None = None
@@ -1138,7 +1166,7 @@ class NetlistScope:
     _render_lvnet_inplace_scope``."""
 
     uid: str
-    kind: str  # "case"|"for"|"while"|"sequence"|"disabled"|"event"|"inplace"
+    kind: ScopeKind
     frames: list[NetlistFrame]
     # Sequence-only (kind == "sequence") sub-kind: the EXPLICIT flat-vs-
     # stacked discriminator surfaced from the parser's XML class
@@ -1335,7 +1363,7 @@ class ConnectorPaneTerminal:
     """
 
     name: str
-    direction: str  # "input" | "output"
+    direction: TerminalDirection
     index: int | None  # connector-pane slot index (None if unassigned)
     # lvnet §5's tri-state (+ unknown) connector requirement -- the LOSSLESS
     # form; ``is_required: bool`` is derived from it below.
@@ -1360,14 +1388,13 @@ class ConnectorPaneTerminal:
     unit_label: str | None = None
     unit_label_visible: bool = False
     # How the control starts (``FPTerminal.starts_hidden`` / ``enable_state``):
-    # hidden, and its Disabled value (0 enabled, 1 disabled, 2 disabled and
-    # grayed out); None where the file does not record it.
+    # hidden, and its Disabled value; None where the file does not record it.
     starts_hidden: bool | None = False
-    enable_state: int | None = 0
-    # A Boolean's Mechanical Action (``FPTerminal.mechanical_action``, NI's 0-5;
-    # 0 Switch When Pressed, also for every control that is not a Boolean); None
-    # for a Boolean whose flags the file does not record.
-    mechanical_action: int | None = 0
+    enable_state: DisabledState | None = DisabledState.ENABLED
+    # A Boolean's Mechanical Action (``FPTerminal.mechanical_action``; Switch When
+    # Pressed also for every control that is not a Boolean); None for a Boolean
+    # whose flags the file does not record.
+    mechanical_action: MechanicalAction | None = MechanicalAction.SWITCH_WHEN_PRESSED
     # The control's or indicator's terminal on the block diagram -- see
     # ``BoundaryOutput``.
     terminal_uid: str | None = None

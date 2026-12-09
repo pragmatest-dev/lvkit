@@ -36,6 +36,7 @@ from lvkit.models import (
     EnumValue,
     LVType,
     LVTypeKind,
+    TerminalDirection,
 )
 from lvkit.refnum_tag import RefnumTag
 from lvkit.session_class import SessionClass
@@ -73,7 +74,7 @@ def _terminal(
 ) -> ConnectorPaneTerminal:
     return ConnectorPaneTerminal(
         name=name,
-        direction=direction,
+        direction=TerminalDirection(direction),
         index=index,
         wiring_requirement=WiringRequirement.UNKNOWN,
         default=None,

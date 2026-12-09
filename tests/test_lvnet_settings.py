@@ -38,6 +38,7 @@ from lvkit.graph.netlist import (
 )
 from lvkit.graph.netlist_diff_helpers import instance_line
 from lvkit.graph.netlist_models import (
+    AccessMode,
     BorderNodeSettings,
     CallingConvention,
     CallLibrarySettings,
@@ -58,7 +59,9 @@ from lvkit.graph.netlist_models import (
     NodeTerminal,
     ObjectNodeSettings,
     PropertyNodeSettings,
+    ScopeKind,
     ScopeTerminal,
+    ScopeTerminalSide,
     SharedVariableHeaderSettings,
     SharedVariableSettings,
     ShiftRegisterSettings,
@@ -436,7 +439,7 @@ def _loop(uid: str, kind: str, settings, outputs=None, count=None, selector=None
         terminals.append(
             ScopeTerminal(
                 net=StructureTerminal(uid, BorderKind.COUNT, None),
-                direction="in",
+                direction=ScopeTerminalSide.IN,
                 declared=TunnelType(_I32),
                 source=count or unwired_default("unwired", _I32),
             )
@@ -445,7 +448,7 @@ def _loop(uid: str, kind: str, settings, outputs=None, count=None, selector=None
         terminals.append(
             ScopeTerminal(
                 net=StructureTerminal(uid, BorderKind.PARALLEL_INSTANCES, None),
-                direction="in",
+                direction=ScopeTerminalSide.IN,
                 declared=TunnelType(_I32),
                 source=_control_ref("n"),
             )
@@ -454,14 +457,14 @@ def _loop(uid: str, kind: str, settings, outputs=None, count=None, selector=None
         terminals.append(
             ScopeTerminal(
                 net=StructureTerminal(uid, BorderKind.CONDITION, None),
-                direction="in",
+                direction=ScopeTerminalSide.IN,
                 declared=TunnelType(_BOOLEAN),
             )
         )
     terminals.append(_iteration(uid))
     return NetlistScope(
         uid=uid,
-        kind=kind,
+        kind=ScopeKind(kind),
         terminals=terminals,
         condition=selector,
         frames=[NetlistFrame(is_default=False, body=[])],
@@ -524,12 +527,12 @@ def test_case_insensitive_round_trips(insensitive: bool) -> None:
     frames = _frames("A", "B")
     scope = NetlistScope(
         uid="5",
-        kind="case",
+        kind=ScopeKind.CASE,
         settings=CaseSettings(case_insensitive=insensitive),
         terminals=[
             ScopeTerminal(
                 net=StructureTerminal("5", BorderKind.SELECTOR, None),
-                direction="in",
+                direction=ScopeTerminalSide.IN,
                 declared=TunnelType(_STRING),
                 source=_control_ref("sel"),
             )
@@ -581,7 +584,10 @@ def test_shift_register_initialized_round_trips(initialized: bool) -> None:
     init = _control_ref("seed") if initialized else DefaultValue("0", _BOOLEAN)
     net = StructureTerminal("5", BorderKind.SHIFT_REGISTER, 0)
     register = ScopeTerminal(
-        net=net, direction="in", declared=TunnelType(_BOOLEAN), source=init
+        net=net,
+        direction=ScopeTerminalSide.IN,
+        declared=TunnelType(_BOOLEAN),
+        source=init,
     )
     loop = _loop(
         "5",
@@ -626,7 +632,7 @@ def _shared_variable(settings: SharedVariableSettings, unreadable: str | None = 
         outputs=[NetlistOutput(net=ref, lv_type=_BOOLEAN)],
         kind=NetlistInstanceKind.SHARED_VARIABLE,
         library=None if unreadable else "SV.lvlib",
-        access="read",
+        access=AccessMode.READ,
         library_unreadable=unreadable,
         settings=settings,
     )
@@ -721,7 +727,7 @@ def test_a_shift_register_in_json_carries_its_state() -> None:
     loop.terminals.append(
         ScopeTerminal(
             net=net,
-            direction="in",
+            direction=ScopeTerminalSide.IN,
             declared=TunnelType(_BOOLEAN),
             source=DefaultValue("0", _BOOLEAN),
         )

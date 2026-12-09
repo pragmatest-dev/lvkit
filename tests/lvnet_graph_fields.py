@@ -632,7 +632,12 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             f"{_BUILD}:1829",
             "the frame's position in the structure, written as its value",
         ),
-        event_label=carried("NetlistFrame.event_label", f"{_BUILD}:1947-1948"),
+        event_label=carried(
+            "NetlistFrame.displayed_label",
+            f"{_BUILD}:2079-2081",
+            "the stored text of the frame LabVIEW last displayed; every other "
+            "frame's label is made from its events",
+        ),
         events=carried(
             "NetlistFrame.events",
             f"{_BUILD}:1830",
@@ -645,6 +650,7 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "type_code",
             "dyn_index",
             "dynamic_name",
+            "caption",
             "source_code",
             "lock_panel",
             "reg_flags_other",
@@ -1411,7 +1417,9 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
     **_rows(
         m.PropertyDef,
         segments=carried(
-            "NetlistPropertyAccess.name", f"{_BUILD}:1212", "the names joined by `.`"
+            "NetlistPropertyAccess.segments",
+            f"{_BUILD}:1212",
+            "the property's name is the names joined by `.`",
         ),
     ),
     **_rows(

@@ -35,16 +35,26 @@ from lvkit.graph.netlist import (
     netlist_to_dict,
 )
 from lvkit.graph.netlist_models import (
+    AccessMode,
     CompoundMode,
     ControlRef,
     FeedbackSettings,
     FunctionSettings,
     NodeTerminal,
+    ScopeKind,
     ScopeTerminal,
+    ScopeTerminalSide,
     StructureTerminal,
 )
 from lvkit.graph.op_walk import ComponentPort
-from lvkit.models import ClusterField, EnumValue, LVType, LVTypeKind, TunnelMode
+from lvkit.models import (
+    ClusterField,
+    EnumValue,
+    LVType,
+    LVTypeKind,
+    TerminalDirection,
+    TunnelMode,
+)
 
 _I32 = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumInt32")
 _DBL = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="NumFloat64")
@@ -87,11 +97,11 @@ def test_instance_and_scope_are_kind_tagged_and_nested():
     )
     scope = NetlistScope(
         uid="3",
-        kind="case",
+        kind=ScopeKind.CASE,
         terminals=[
             ScopeTerminal(
                 net=StructureTerminal("3", BorderKind.SELECTOR, None),
-                direction="in",
+                direction=ScopeTerminalSide.IN,
                 source=_ref("Sel", "sel"),
             )
         ],
@@ -251,7 +261,7 @@ def test_case_scope_outputs_carries_output_tunnel_shape():
     stay distinguishable without inspecting anything but the dict itself."""
     scope = NetlistScope(
         uid="9",
-        kind="case",
+        kind=ScopeKind.CASE,
         frames=[
             NetlistFrame(
                 matches=(CaseMatch(True),),
@@ -317,26 +327,26 @@ def test_loop_scope_outputs_carries_shift_register_and_tunnel_shape():
     condition terminal."""
     scope = NetlistScope(
         uid="12",
-        kind="for",
+        kind=ScopeKind.FOR,
         terminals=[
             ScopeTerminal(
                 net=StructureTerminal("12", BorderKind.SHIFT_REGISTER, 0),
-                direction="in",
+                direction=ScopeTerminalSide.IN,
                 source=DefaultValue(value="0", lv_type=_I32),
             ),
             ScopeTerminal(
                 net=StructureTerminal("12", BorderKind.SHIFT_REGISTER, 1),
-                direction="in",
+                direction=ScopeTerminalSide.IN,
                 source=_ref("Seed", "seed_net"),
             ),
             ScopeTerminal(
                 net=StructureTerminal("12", BorderKind.LOOP_OUTPUT, 0),
-                direction="out",
+                direction=ScopeTerminalSide.OUT,
                 mode=TunnelMode.INDEXING,
             ),
             ScopeTerminal(
                 net=StructureTerminal("12", BorderKind.LOOP_OUTPUT, 1),
-                direction="out",
+                direction=ScopeTerminalSide.OUT,
                 mode=TunnelMode.LAST_VALUE,
                 conditional=True,
             ),
@@ -530,14 +540,14 @@ def test_property_node_instance_carries_structured_properties_and_object():
         object_name="Bool",
         properties=[
             NetlistPropertyAccess(
-                name="Disabled",
-                direction="write",
+                direction=AccessMode.WRITE,
                 net=_control("True"),
+                segments=("Disabled",),
             ),
             NetlistPropertyAccess(
-                name="Enabled",
-                direction="read",
+                direction=AccessMode.READ,
                 net=_ref("99", "Enabled"),
+                segments=("Enabled",),
             ),
         ],
     )
@@ -587,7 +597,9 @@ def test_property_node_write_property_with_unwired_value_serializes_null_net():
         outputs=[],
         object_name="Bool",
         properties=[
-            NetlistPropertyAccess(name="Disabled", direction="write", net=None),
+            NetlistPropertyAccess(
+                direction=AccessMode.WRITE, net=None, segments=("Disabled",)
+            ),
         ],
     )
     module = NetlistModule(vi_name="p.vi", inputs=[], outputs=[], body=[inst])
@@ -702,7 +714,7 @@ def test_non_case_scope_outputs_is_empty_list():
     have gamma merges."""
     scope = NetlistScope(
         uid="2",
-        kind="sequence",
+        kind=ScopeKind.SEQUENCE,
         frames=[NetlistFrame(index=0, is_default=False, body=[])],
     )
     module = NetlistModule(vi_name="s2.vi", inputs=[], outputs=[], body=[scope])
@@ -718,7 +730,7 @@ def test_scope_without_terminals_serializes_an_empty_list():
         body=[
             NetlistScope(
                 uid="1",
-                kind="sequence",
+                kind=ScopeKind.SEQUENCE,
                 frames=[
                     NetlistFrame(
                         index=0,
@@ -768,7 +780,7 @@ def _verbose_fixture_module() -> NetlistModule:
         interface=[
             ConnectorPaneTerminal(
                 name="in1",
-                direction="input",
+                direction=TerminalDirection.INPUT,
                 index=0,
                 wiring_requirement=WiringRequirement.REQUIRED,
                 default=None,
@@ -776,7 +788,7 @@ def _verbose_fixture_module() -> NetlistModule:
             ),
             ConnectorPaneTerminal(
                 name="out1",
-                direction="output",
+                direction=TerminalDirection.OUTPUT,
                 index=1,
                 wiring_requirement=WiringRequirement.RECOMMENDED,
                 default=None,
@@ -822,7 +834,7 @@ def _verbose_fixture_module() -> NetlistModule:
             terminals=[
                 ConnectorPaneTerminal(
                     name="cfg",
-                    direction="input",
+                    direction=TerminalDirection.INPUT,
                     index=0,
                     wiring_requirement=WiringRequirement.REQUIRED,
                     default=None,
@@ -830,7 +842,7 @@ def _verbose_fixture_module() -> NetlistModule:
                 ),
                 ConnectorPaneTerminal(
                     name="out",
-                    direction="output",
+                    direction=TerminalDirection.OUTPUT,
                     index=1,
                     wiring_requirement=WiringRequirement.RECOMMENDED,
                     default=None,

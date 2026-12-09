@@ -7,6 +7,7 @@ from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import render_lvnet
 from lvkit.graph.netlist_models import (
+    AccessMode,
     NetlistInstance,
     NetlistInstanceKind,
     NetlistModule,
@@ -63,7 +64,7 @@ def _global(*, write: bool) -> NetlistInstance:
         outputs=outputs,
         kind=NetlistInstanceKind.GLOBAL_VARIABLE,
         global_vi="Data.vi",
-        access="write" if write else "read",
+        access=AccessMode.WRITE if write else AccessMode.READ,
     )
 
 

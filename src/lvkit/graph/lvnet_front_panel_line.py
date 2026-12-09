@@ -61,6 +61,26 @@ _DISABLED_BY_VALUE = {
 }
 _VALUE_BY_DISABLED = {state: value for value, state in _DISABLED_BY_VALUE.items()}
 _MECHANICAL_ACTIONS = tuple(MechanicalAction)
+
+
+def disabled_state_of(stored: int | None) -> DisabledState | None:
+    """The Disabled value the file's number ``stored`` is (``None`` for none)."""
+    return None if stored is None else _DISABLED_BY_VALUE[stored]
+
+
+def stored_disabled_state(state: DisabledState | None) -> int | None:
+    """The number the file stores for the Disabled value ``state``."""
+    return None if state is None else _VALUE_BY_DISABLED[state]
+
+
+def mechanical_action_of(stored: int | None) -> MechanicalAction | None:
+    """The Mechanical Action the file's number ``stored`` is (``None`` for none)."""
+    return None if stored is None else _MECHANICAL_ACTIONS[stored]
+
+
+def stored_mechanical_action(action: MechanicalAction | None) -> int | None:
+    """The number the file stores for the Mechanical Action ``action``."""
+    return None if action is None else _MECHANICAL_ACTIONS.index(action)
 assert [m.value for m in _MECHANICAL_ACTIONS] == [
     name.lower().replace(" ", "-") for name in MECHANICAL_ACTION_NAMES
 ]
@@ -101,14 +121,8 @@ def front_panel_settings(
             else True
         ),
         visible=None if pane.starts_hidden is None else not pane.starts_hidden,
-        disabled=(
-            None if pane.enable_state is None else _DISABLED_BY_VALUE[pane.enable_state]
-        ),
-        mechanical_action=(
-            None
-            if pane.mechanical_action is None
-            else _MECHANICAL_ACTIONS[pane.mechanical_action]
-        ),
+        disabled=pane.enable_state,
+        mechanical_action=pane.mechanical_action,
         terminal=_uid(pane.terminal_uid, verbose=verbose),
     )
 
@@ -275,8 +289,8 @@ class PaneFields:
     unit_label: str | None
     unit_label_visible: bool
     starts_hidden: bool | None
-    enable_state: int | None
-    mechanical_action: int | None
+    enable_state: DisabledState | None
+    mechanical_action: MechanicalAction | None
     control_class: str | None
     stored_class: str | None
     element_control_class: str | None
@@ -303,14 +317,8 @@ def pane_fields(
             settings.unit_label is not None and settings.unit_label_visible
         ),
         starts_hidden=None if settings.visible is None else not settings.visible,
-        enable_state=(
-            None if settings.disabled is None else _VALUE_BY_DISABLED[settings.disabled]
-        ),
-        mechanical_action=(
-            None
-            if settings.mechanical_action is None
-            else _MECHANICAL_ACTIONS.index(settings.mechanical_action)
-        ),
+        enable_state=settings.disabled,
+        mechanical_action=settings.mechanical_action,
         control_class=settings.class_,
         stored_class=settings.stored_class,
         element_control_class=settings.element_class,

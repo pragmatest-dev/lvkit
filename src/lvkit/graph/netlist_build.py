@@ -30,7 +30,7 @@ from typing import TYPE_CHECKING
 
 from lvkit.vi_files import is_vi_file
 
-from ..function_options import decode_options
+from ..function_options import decode_options_by_name
 from ..models import (
     CaseFrame,
     DisableStructureKind,
@@ -77,6 +77,7 @@ from .dependency_path import dependency_path
 from .interface_order import requirement_state
 from .lvnet_binding import needs_constant_line
 from .lvnet_express_configuration import has_held_controls
+from .lvnet_front_panel_line import disabled_state_of, mechanical_action_of
 from .models import (
     AnyGraphNode,
     CaseStructureNode,
@@ -120,6 +121,7 @@ from .netlist_loop_terminals import (
     build_shift_register_terminals,
 )
 from .netlist_models import (
+    AccessMode,
     BorderNodeSettings,
     BoundaryOutput,
     CallingConvention,
@@ -142,6 +144,7 @@ from .netlist_models import (
     GammaCase,
     GammaMerge,
     LoopCondition,
+    MechanicalAction,
     MuMerge,
     NetlistBoundaryInput,
     NetlistComponent,
@@ -163,6 +166,7 @@ from .netlist_models import (
     NodeTerminal,
     ReferenceTarget,
     ReferenceTargetKind,
+    ScopeKind,
     ScopeOutput,
     SequenceLocalDrive,
     SequenceLocalUnreadable,
@@ -330,14 +334,15 @@ def _fp_caption(t: Terminal) -> tuple[str | None, bool]:
     return None, False
 
 
-def _pane_mechanical_action(t: Terminal) -> int | None:
+def _pane_mechanical_action(t: Terminal) -> MechanicalAction | None:
     """A Boolean's Mechanical Action as the file records it (None when it records
-    none); 0 for a control that is not a Boolean, which has no such property."""
+    none); Switch When Pressed for a control that is not a Boolean, which has no
+    such property."""
     recorded = t.mechanical_action if isinstance(t, FPTerminal) else None
     if recorded is not None:
-        return recorded
+        return mechanical_action_of(recorded)
     is_boolean = t.lv_type is not None and t.lv_type.underlying_type == "Boolean"
-    return None if is_boolean else 0
+    return None if is_boolean else MechanicalAction.SWITCH_WHEN_PRESSED
 
 
 def _control_classes(
@@ -369,7 +374,11 @@ def _pane_default(t: Terminal) -> ScalarValue | StructuredValue:
 
 
 def _pane_terminal(
-    t: Terminal, direction: str, *, off_pane: bool = False, own: bool = False
+    t: Terminal,
+    direction: TerminalDirection,
+    *,
+    off_pane: bool = False,
+    own: bool = False,
 ) -> ConnectorPaneTerminal:
     """One interface terminal -> its ``ConnectorPaneTerminal`` contract record.
 
@@ -382,7 +391,7 @@ def _pane_terminal(
     caption, caption_visible = _fp_caption(t)
     control_class, stored_class, element_class, element_stored = _control_classes(t)
     return ConnectorPaneTerminal(
-        name=t.name or direction,
+        name=t.name or direction.value,
         direction=direction,
         index=None if off_pane else t.index,
         wiring_requirement=requirement_state(t, direction),
@@ -394,7 +403,9 @@ def _pane_terminal(
         unit_label=t.unit_label if isinstance(t, FPTerminal) else None,
         unit_label_visible=t.unit_label_visible if isinstance(t, FPTerminal) else False,
         starts_hidden=t.starts_hidden if isinstance(t, FPTerminal) else None,
-        enable_state=t.enable_state if isinstance(t, FPTerminal) else None,
+        enable_state=(
+            disabled_state_of(t.enable_state) if isinstance(t, FPTerminal) else None
+        ),
         mechanical_action=_pane_mechanical_action(t),
         terminal_uid=_fp_terminal_uid(t),
         control_class=control_class,
@@ -1202,8 +1213,9 @@ def _build_property_accesses_gn(
             net = _input_ref_gn(graph, ctx, vi_name, build_ctx, term)
         accesses.append(
             NetlistPropertyAccess(
-                name=prop_name,
-                direction="read" if term.direction == "output" else "write",
+                direction=(
+                    AccessMode.READ if term.direction == "output" else AccessMode.WRITE
+                ),
                 net=net,
                 index=term.index,
                 segments=tuple(seg.name for seg in prop.segments),
@@ -1478,7 +1490,7 @@ def _build_instance_gn(
             else None
         ),
         access=(
-            ("write" if node.is_write else "read")
+            (AccessMode.WRITE if node.is_write else AccessMode.READ)
             if isinstance(node, GlobalVariableNode | SharedVariableNode)
             else None
         ),
@@ -1502,7 +1514,7 @@ def _build_instance_gn(
             else None
         ),
         options=(
-            decode_options(node.prim_id, node.obj_flags)
+            decode_options_by_name(node.prim_id, node.obj_flags)
             if kind == NetlistInstanceKind.FUNCTION
             and isinstance(node, GraphPrimitiveNode)
             else {}
@@ -1990,7 +2002,7 @@ def _build_case_scope_gn(
     wires = _wires_gn(graph, ctx, vi_name, build_ctx)
     return NetlistScope(
         uid=uid_of(node.id),
-        kind="case",
+        kind=ScopeKind.CASE,
         frames=frames,
         outputs=outputs,
         settings=CaseSettings(case_insensitive=node.case_insensitive),
@@ -2055,7 +2067,7 @@ def _build_disabled_scope_gn(
     wires = _wires_gn(graph, ctx, vi_name, build_ctx)
     return NetlistScope(
         uid=uid_of(node.id),
-        kind="disabled",
+        kind=ScopeKind.DISABLED,
         frames=frames,
         disable_kind=node.kind,
         terminals=build_tunnel_terminals(wires, node),
@@ -2076,7 +2088,9 @@ def _build_event_scope_gn(
     controls = (*ctx.inputs, *ctx.off_pane_inputs, *ctx.outputs, *ctx.off_pane_outputs)
     frames = [
         NetlistFrame(
-            event_label=frame.event_label,
+            displayed_label=(
+                frame.event_label if frame.index == node.displayed_frame else None
+            ),
             index=frame.index,
             is_default=False,
             events=[netlist_event(e, controls, uid_of) for e in frame.events],
@@ -2096,7 +2110,7 @@ def _build_event_scope_gn(
     wires = _wires_gn(graph, ctx, vi_name, build_ctx)
     return NetlistScope(
         uid=uid_of(node.id),
-        kind="event",
+        kind=ScopeKind.EVENT,
         frames=frames,
         terminals=[
             *build_event_terminals(wires, node),
@@ -2158,7 +2172,7 @@ def _build_sequence_scope_gn(
     wires = _wires_gn(graph, ctx, vi_name, build_ctx)
     return NetlistScope(
         uid=seq_uid,
-        kind="sequence",
+        kind=ScopeKind.SEQUENCE,
         frames=frames,
         outputs=[*drives, *build_frame_output_drives(wires, node, frames)],
         sequence_is_flat=node.is_flat,
@@ -2266,7 +2280,7 @@ def _build_loop_scope_gn(
     """Build the ``NetlistScope`` for a For/While loop: its single implicit
     body frame, plus its shift-register (mu) and output-tunnel (eta)
     merges."""
-    kind = "while" if node.loop_type == "whileLoop" else "for"
+    kind = ScopeKind.WHILE if node.loop_type == "whileLoop" else ScopeKind.FOR
     settings = _loop_settings_gn(node)
     condition = (
         _selector_ref_gn(graph, ctx, vi_name, build_ctx, node.stop_condition_terminal)
@@ -2367,7 +2381,7 @@ def _build_inplace_scope_gn(
 
     return NetlistScope(
         uid=uid_of(node.id),
-        kind="inplace",
+        kind=ScopeKind.INPLACE,
         frames=[frame],
         terminals=build_in_place_terminals(uid_of(node.id), outers),
         outputs=[*build_in_place_output_drives(uid_of(node.id), outers, inner_source)],
@@ -2603,8 +2617,12 @@ def _dependency_interface(
         return []
     inputs = graph.pane_terminals(dep_key, TerminalDirection.INPUT)
     outputs = graph.pane_terminals(dep_key, TerminalDirection.OUTPUT)
-    return [_interface_terminal(_pane_terminal(t, "input")) for t in inputs] + [
-        _interface_terminal(_pane_terminal(t, "output")) for t in outputs
+    return [
+        _interface_terminal(_pane_terminal(t, TerminalDirection.INPUT))
+        for t in inputs
+    ] + [
+        _interface_terminal(_pane_terminal(t, TerminalDirection.OUTPUT))
+        for t in outputs
     ]
 
 
@@ -2885,14 +2903,20 @@ def build_netlist_from_graph(
     # display, never round-trip identity.
     connector_pane = ConnectorPane(
         pattern_id=ctx.connector_pattern_id,
-        terminals=[_pane_terminal(t, "input", own=True) for t in on_pane_inputs]
-        + [_pane_terminal(t, "output", own=True) for t in on_pane_outputs]
+        terminals=[
+            _pane_terminal(t, TerminalDirection.INPUT, own=True)
+            for t in on_pane_inputs
+        ]
         + [
-            _pane_terminal(t, "input", off_pane=True, own=True)
+            _pane_terminal(t, TerminalDirection.OUTPUT, own=True)
+            for t in on_pane_outputs
+        ]
+        + [
+            _pane_terminal(t, TerminalDirection.INPUT, off_pane=True, own=True)
             for t in off_pane_input_terminals
         ]
         + [
-            _pane_terminal(t, "output", off_pane=True, own=True)
+            _pane_terminal(t, TerminalDirection.OUTPUT, off_pane=True, own=True)
             for t in off_pane_output_terminals
         ],
     )

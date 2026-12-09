@@ -36,7 +36,7 @@ from lvkit.graph.netlist_models import (
     WiringRequirement,
 )
 from lvkit.load_mode import LoadMode
-from lvkit.models import ClusterField, FPTerminal, LVType, LVTypeKind
+from lvkit.models import ClusterField, FPTerminal, LVType, LVTypeKind, TerminalDirection
 from lvkit.parser.models import ParsedWiringRule
 from lvkit.pipeline import create_import_resolver
 from tests.helpers import GENERATED_PACKAGE, exec_module, install_generated_package
@@ -382,7 +382,7 @@ def _duplicate_indicator_module(wired: tuple[bool, bool]) -> NetlistModule:
             terminals=[
                 ConnectorPaneTerminal(
                     name="Result",
-                    direction="output",
+                    direction=TerminalDirection.OUTPUT,
                     index=None,
                     wiring_requirement=WiringRequirement.UNKNOWN,
                     default=None,
@@ -464,7 +464,7 @@ def _label_module(label: str, *, on_pane: bool) -> NetlistModule:
     def pane(direction: str, slot: int | None) -> ConnectorPaneTerminal:
         return ConnectorPaneTerminal(
             name=label,
-            direction=direction,
+            direction=TerminalDirection(direction),
             index=slot,
             wiring_requirement=WiringRequirement.UNKNOWN,
             default=None,

@@ -13,7 +13,13 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from ..function_options import all_option_settings, function_options, option_field
+from ..function_options import (
+    all_option_settings,
+    function_options,
+    option_field,
+    option_name,
+    option_setting,
+)
 from ..models import LVType
 from .lvnet_grammar import _LVNET_INSTANCE_KEYWORDS, LVNET_SETTINGS_BY_KEYWORD
 from .lvnet_node_target import (
@@ -163,13 +169,13 @@ def node_header_settings(
     elif cls is FunctionSettings:
         common["primitive_id"] = instance.primitive_id if verbose else None
         defaults = {
-            o.setting: o.default for o in function_options(instance.primitive_id)
+            o.ni_name: o.default for o in function_options(instance.primitive_id)
         }
-        for word, value in instance.options.items():
+        for name, value in instance.options.items():
             # An instance read from terse text has no primitive id and holds the
             # options the text stated, each one different from its default.
-            if defaults.get(word) != value:
-                common[option_field(word)] = value
+            if defaults.get(name) != value:
+                common[option_field(option_setting(name))] = value
         if isinstance(kind_settings, FunctionSettings):
             common["mode"] = kind_settings.mode
             common["unit_label"] = kind_settings.unit_label
@@ -222,20 +228,21 @@ def _stated_options(settings: FunctionSettings) -> dict[str, bool]:
     primitive id (terse text) holds the stated ones only. An option the function
     does not have is an error."""
     stated = {
-        word: getattr(settings, option_field(word))
+        option_name(word): getattr(settings, option_field(word))
         for word in all_option_settings()
         if getattr(settings, option_field(word)) is not None
     }
     if settings.primitive_id is None:
         return stated
-    has = {o.setting: o.default for o in function_options(settings.primitive_id)}
-    for word in stated:
-        if word not in has:
+    has = {o.ni_name: o.default for o in function_options(settings.primitive_id)}
+    for name in stated:
+        if name not in has:
             raise LvnetParseError(
                 f"function with primitive-id={settings.primitive_id} has no "
-                f"option {word!r}; it has: {', '.join(has) or 'none'}"
+                f"option {option_setting(name)!r}; it has: "
+                f"{', '.join(option_setting(n) for n in has) or 'none'}"
             )
-    return {word: stated.get(word, default) for word, default in has.items()}
+    return {name: stated.get(name, default) for name, default in has.items()}
 
 
 def instance_fields(settings: NodeLabelSettings) -> dict[str, Any]:
@@ -299,5 +306,7 @@ def instance_settings_to_json(instance: NetlistInstance) -> dict[str, Any]:
         del settings["object"], settings["rows"]
     for word in all_option_settings():
         settings.pop(word, None)
-    settings.update(instance.options)
+    settings.update(
+        {option_setting(name): value for name, value in instance.options.items()}
+    )
     return settings

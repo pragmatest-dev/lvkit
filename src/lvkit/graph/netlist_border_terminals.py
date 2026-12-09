@@ -13,7 +13,13 @@ from ..models import Terminal
 from .border_kind import BorderKind
 from .core import uid_of
 from .models import SequenceNode
-from .netlist_models import FrameOutputDrive, NetRef, ScopeTerminal, StructureTerminal
+from .netlist_models import (
+    FrameOutputDrive,
+    NetRef,
+    ScopeTerminal,
+    ScopeTerminalSide,
+    StructureTerminal,
+)
 from .netlist_structure_io import tunnel_type_of
 
 
@@ -33,7 +39,7 @@ def build_sequence_local_terminals(
         terminals.append(
             ScopeTerminal(
                 net=net,
-                direction="out",
+                direction=ScopeTerminalSide.OUT,
                 declared=tunnel_type_of(*faces),
                 frame=frames.get(net),
             )
@@ -49,7 +55,7 @@ def build_in_place_terminals(
     return [
         ScopeTerminal(
             net=StructureTerminal(uid, BorderKind.IN_PLACE_OUTPUT, k),
-            direction="out",
+            direction=ScopeTerminalSide.OUT,
             declared=tunnel_type_of(terminal),
         )
         for k, terminal in enumerate(outputs)

@@ -35,6 +35,7 @@ from lvkit.models import (
     FixedPointFormat,
     LVType,
     LVTypeKind,
+    TerminalDirection,
 )
 from lvkit.refnum_kinds import ServerClass
 
@@ -401,7 +402,7 @@ def _module(constant_type: LVType, pane_type: LVType | None) -> NetlistModule:
         terminals.append(
             ConnectorPaneTerminal(
                 name="in",
-                direction="input",
+                direction=TerminalDirection.INPUT,
                 index=0,
                 wiring_requirement=WiringRequirement.UNKNOWN,
                 default=None,

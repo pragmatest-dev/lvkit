@@ -13,6 +13,7 @@ from dataclasses import asdict as _dataclass_asdict
 from typing import Any
 
 from ..models import LVType, TunnelMode, keeps_default_bytes
+from .lvnet_front_panel_line import stored_disabled_state, stored_mechanical_action
 from .lvnet_grammar import _LVNET_SCRIPT_KINDS
 from .lvnet_node_settings import (
     feedback_header_settings,
@@ -264,7 +265,7 @@ def _property_access_to_dict(
     access: NetlistPropertyAccess, names: NetNames
 ) -> dict[str, Any]:
     return {
-        "name": access.name,
+        "name": ".".join(access.segments).strip(),
         "direction": access.direction,
         "net": (_netref_to_dict(access.net, names) if access.net is not None else None),
     }
@@ -650,8 +651,8 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
                     "unit_label": p.unit_label,
                     "unit_label_visible": p.unit_label_visible,
                     "starts_hidden": p.starts_hidden,
-                    "enable_state": p.enable_state,
-                    "mechanical_action": p.mechanical_action,
+                    "enable_state": stored_disabled_state(p.enable_state),
+                    "mechanical_action": stored_mechanical_action(p.mechanical_action),
                     **_scope_entry(
                         (placed.reads if p.direction == "input" else placed.drives).get(
                             p.terminal_uid or p.name

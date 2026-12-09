@@ -11,6 +11,7 @@ from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import render_lvnet
 from lvkit.graph.netlist_models import (
+    AccessMode,
     ControlRef,
     DefaultValue,
     NetlistInstance,
@@ -97,16 +98,14 @@ def _property_node(*, class_type: LVType | None = None) -> NetlistInstance:
         label_visible=True,
         properties=[
             NetlistPropertyAccess(
-                "Label.Text",
-                "write",
+                AccessMode.WRITE,
                 None,
                 index=4,
                 segments=("Label", "Text"),
                 codes=(11, 12),
             ),
             NetlistPropertyAccess(
-                "SampClk.Rate",
-                "read",
+                AccessMode.READ,
                 NodeTerminal("16295", "SampClk.Rate", 5),
                 index=5,
                 segments=("SampClk.Rate",),

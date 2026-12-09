@@ -332,7 +332,12 @@ def _extract_event_specs(
                 else None
             ),
         )
-        event.label = _format_event_source(event, fp_root)
+        event.caption = (
+            _resolve_control_caption(fp_root, event.source_ddo_uid)
+            if event.source_ddo_uid
+            else None
+        )
+        event.label = event_label_part(event.caption, event.type_code, None)
         specs.setdefault(int(idx_text), []).append(event)
     return specs
 
@@ -378,28 +383,26 @@ def frame_label(idx: int, parts: list[str]) -> str:
     return f"[{idx}] {sources}" if sources else f"[{idx}]"
 
 
-def _format_event_source(spec: FrameEvent, fp_root: ET.Element | None) -> str:
-    """One event's part of a frame label: ``"<Control>": <EventType>``.
+def event_label_part(
+    caption: str | None, type_code: int | None, dynamic_name: str | None
+) -> str:
+    """One event's part of a frame label: ``"<Control>": <EventType>``, or
+    ``<Row>: User Event`` for a dynamic User Event that names its registered row.
     Degrades honestly — a control that can't be resolved is omitted, and a
     ``type`` code not in the clean-room-verified ``CONFIRMED_EVENT_TYPES``
     table becomes an explicit ``<unknown event 0x...>`` sentinel: never a
     guessed event NAME, but never a silently blank part either, so the label
     states plainly that we don't recognise the event type (and carries the raw
     code for lookup/reporting). Empty when the event has neither."""
-    caption = (
-        _resolve_control_caption(fp_root, spec.source_ddo_uid)
-        if spec.source_ddo_uid
-        else None
-    )
+    if dynamic_name:
+        return f"<{dynamic_name}>: {event_type_name(USER_EVENT_TYPE_CODE)}"
     type_name = (
-        CONFIRMED_EVENT_TYPES.get(spec.type_code)
-        if spec.type_code is not None
-        else None
+        CONFIRMED_EVENT_TYPES.get(type_code) if type_code is not None else None
     )
     # A real type code we haven't clean-room-confirmed: show a sentinel with the
     # raw code, not a fabricated name and not nothing.
-    if type_name is None and spec.type_code is not None:
-        type_name = f"<unknown event 0x{spec.type_code & 0xFFFFFFFF:08X}>"
+    if type_name is None and type_code is not None:
+        type_name = f"<unknown event 0x{type_code & 0xFFFFFFFF:08X}>"
     if caption and type_name:
         return f'"{caption}": {type_name}'
     if caption:

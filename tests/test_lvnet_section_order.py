@@ -24,7 +24,7 @@ from lvkit.graph.netlist_models import (
 )
 from lvkit.graph.node_kinds import NodeType
 from lvkit.graph.typedef import TypedefInfo, TypedefRef
-from lvkit.models import ClusterField, LVType, LVTypeKind
+from lvkit.models import ClusterField, LVType, LVTypeKind, TerminalDirection
 
 _I32 = LVType(LVTypeKind.PRIMITIVE, underlying_type="NumInt32")
 _DBL = LVType(LVTypeKind.PRIMITIVE, underlying_type="NumFloat64")
@@ -41,7 +41,7 @@ _POINT = LVType(
 def _terminal(index: int, lv_type: LVType) -> ConnectorPaneTerminal:
     return ConnectorPaneTerminal(
         name=f"t{index}",
-        direction="input",
+        direction=TerminalDirection.INPUT,
         index=index,
         wiring_requirement=WiringRequirement.RECOMMENDED,
         default=None,

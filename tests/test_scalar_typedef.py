@@ -21,7 +21,14 @@ from lvkit.graph.netlist_models import (
     NetlistModule,
     WiringRequirement,
 )
-from lvkit.models import ClusterField, EnumValue, FPTerminal, LVType, LVTypeKind
+from lvkit.models import (
+    ClusterField,
+    EnumValue,
+    FPTerminal,
+    LVType,
+    LVTypeKind,
+    TerminalDirection,
+)
 from tests.helpers import build_graph, exec_generated, without_panel_attributes
 from tests.lvnet_lossless import assert_lossless
 from tests.test_lvnet_identity import _assert_graph_identity
@@ -53,7 +60,7 @@ def _module(lv_type: LVType) -> NetlistModule:
             terminals=[
                 ConnectorPaneTerminal(
                     name=name,
-                    direction=direction,
+                    direction=TerminalDirection(direction),
                     index=index,
                     wiring_requirement=WiringRequirement.UNKNOWN,
                     default=None,

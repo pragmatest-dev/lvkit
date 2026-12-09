@@ -27,7 +27,7 @@ from lvkit.graph.netlist_models import (
     NetlistOutput,
     NodeTerminal,
 )
-from lvkit.models import LVType, LVTypeKind
+from lvkit.models import LVType, LVTypeKind, TerminalDirection
 from tests import placement_cases as placement
 from tests import structure_xml_cases as structures
 from tests.lvnet_lossless import assert_lossless
@@ -129,7 +129,7 @@ def _pane_module(default: float) -> NetlistModule:
     module.connector_pane.terminals.append(
         ConnectorPaneTerminal(
             name="x",
-            direction="input",
+            direction=TerminalDirection.INPUT,
             index=0,
             wiring_requirement=WiringRequirement.REQUIRED,
             default=default,

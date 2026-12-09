@@ -42,6 +42,7 @@ from .netlist_models import (
     NetRef,
     ScopeOutput,
     ScopeTerminal,
+    ScopeTerminalSide,
     StructureTerminal,
     TunnelType,
 )
@@ -217,7 +218,7 @@ def build_tunnel_terminals(
         terminals.append(
             ScopeTerminal(
                 net=StructureTerminal(uid, BorderKind.STRUCTURE_INPUT, k),
-                direction="in",
+                direction=ScopeTerminalSide.IN,
                 declared=tunnel_type_of(outer, *faces),
                 source=_declared_input(wires, outer, faces),
                 mode=outer.mode if is_loop else None,
@@ -234,7 +235,7 @@ def build_tunnel_terminals(
         terminals.append(
             ScopeTerminal(
                 net=StructureTerminal(uid, kind, k),
-                direction="out",
+                direction=ScopeTerminalSide.OUT,
                 declared=tunnel_type_of(outer, *faces),
                 mode=outer.mode if is_loop else None,
                 conditional=outer.conditional if is_loop else False,
@@ -265,7 +266,7 @@ def build_selector_terminal(
     return [
         ScopeTerminal(
             net=StructureTerminal(uid_of(node.id), BorderKind.SELECTOR, None),
-            direction="in",
+            direction=ScopeTerminalSide.IN,
             declared=tunnel_type_of(face),
             source=wires.wire_or_default(node.selector_terminal, face, None),
         )
@@ -291,7 +292,7 @@ def build_event_terminals(
             terminals.append(
                 ScopeTerminal(
                     net=StructureTerminal(uid, kind, None),
-                    direction="in",
+                    direction=ScopeTerminalSide.IN,
                     declared=tunnel_type_of(outer, *faces),
                     source=source,
                 )

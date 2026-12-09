@@ -35,6 +35,7 @@ from lvkit.graph.render_lvnet import (
     render_lvnet,
 )
 from lvkit.load_mode import LoadMode
+from lvkit.models import TerminalDirection
 from tests.lvnet_names import inline_named_types
 from tests.samples import SAMPLES_ROOT
 
@@ -369,7 +370,7 @@ def test_requirement_word_required_optional_unknown_and_recommended() -> None:
     def pane(name: str, type_name: str, index: int, rule: WiringRequirement):
         return ConnectorPaneTerminal(
             name=name,
-            direction="input",
+            direction=TerminalDirection.INPUT,
             index=index,
             wiring_requirement=rule,
             default=None,

@@ -35,7 +35,7 @@ from lvkit.graph.netlist_models import (
     WiringRequirement,
 )
 from lvkit.graph.render_lvnet import render_lvnet
-from lvkit.models import ClusterField, LVType, LVTypeKind
+from lvkit.models import ClusterField, LVType, LVTypeKind, TerminalDirection
 from tests.corpus_graphs import load_corpus_vi
 from tests.helpers import error_cluster_type
 from tests.lvnet_lossless import assert_lossless
@@ -390,7 +390,7 @@ def test_a_typedef_field_named_with_a_semicolon_reads_back() -> None:
             terminals=[
                 ConnectorPaneTerminal(
                     name="settings",
-                    direction="input",
+                    direction=TerminalDirection.INPUT,
                     index=0,
                     wiring_requirement=WiringRequirement.UNKNOWN,
                     default=None,

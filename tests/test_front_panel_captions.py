@@ -25,7 +25,7 @@ from lvkit.graph.netlist_models import (
     WiringRequirement,
 )
 from lvkit.load_mode import LoadMode
-from lvkit.models import FPTerminal, LVType, LVTypeKind
+from lvkit.models import FPTerminal, LVType, LVTypeKind, TerminalDirection
 from tests.lvnet_lossless import assert_lossless
 from tests.samples import SAMPLES_ROOT
 from tests.test_lvnet_identity import _assert_graph_identity
@@ -81,7 +81,7 @@ def _module(caption: str | None, *, visible: bool) -> NetlistModule:
             terminals=[
                 ConnectorPaneTerminal(
                     name=name,
-                    direction=direction,
+                    direction=TerminalDirection(direction),
                     index=index,
                     wiring_requirement=WiringRequirement.UNKNOWN,
                     default="fallback" if name == "txt" else None,

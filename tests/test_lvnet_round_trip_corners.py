@@ -40,7 +40,7 @@ _GET_CONNECTIONS = (
 def _pane_item(default: dict[str, str]) -> ConnectorPaneTerminal:
     return ConnectorPaneTerminal(
         name="x",
-        direction="input",
+        direction=TerminalDirection.INPUT,
         index=3,
         wiring_requirement=WiringRequirement.RECOMMENDED,
         default=default,

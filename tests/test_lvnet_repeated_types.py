@@ -23,7 +23,14 @@ from lvkit.graph.netlist_models import (
     NetlistModule,
     WiringRequirement,
 )
-from lvkit.models import ClusterField, EnumValue, LVType, LVTypeKind, PaneSlot
+from lvkit.models import (
+    ClusterField,
+    EnumValue,
+    LVType,
+    LVTypeKind,
+    PaneSlot,
+    TerminalDirection,
+)
 
 
 def _scalar(underlying: str) -> LVType:
@@ -63,7 +70,7 @@ def _array(element: LVType) -> LVType:
 def _terminal(index: int, lv_type: LVType) -> ConnectorPaneTerminal:
     return ConnectorPaneTerminal(
         name=f"t{index}",
-        direction="input",
+        direction=TerminalDirection.INPUT,
         index=index,
         wiring_requirement=WiringRequirement.RECOMMENDED,
         default=None,

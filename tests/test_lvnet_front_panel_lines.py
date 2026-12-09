@@ -14,8 +14,10 @@ import pytest
 
 from lvkit.graph.interface_order import WiringRequirement
 from lvkit.graph.lvnet_front_panel_line import (
+    disabled_state_of,
     front_panel_line_text,
     front_panel_settings,
+    mechanical_action_of,
     pane_fields,
     read_front_panel_line,
 )
@@ -73,7 +75,7 @@ def _pane(
 ) -> ConnectorPaneTerminal:
     return ConnectorPaneTerminal(
         name=name,
-        direction=direction,
+        direction=TerminalDirection(direction),
         index=index,
         wiring_requirement=rule,
         default=pane_type_default(lv_type) if default is _TYPE_DEFAULT else default,
@@ -81,8 +83,8 @@ def _pane(
         caption=caption,
         caption_visible=caption_visible,
         starts_hidden=starts_hidden,
-        enable_state=enable_state,
-        mechanical_action=mechanical_action,
+        enable_state=disabled_state_of(enable_state),
+        mechanical_action=mechanical_action_of(mechanical_action),
         terminal_uid=uid,
         front_panel_uid=None if uid is None else f"9{uid}",
     )
@@ -562,7 +564,7 @@ def test_a_front_panel_control_whose_flags_name_none_records_none() -> None:
             **fields,  # type: ignore[arg-type]
         )
 
-    unread = _pane_terminal(control(_BOOLEAN), "input")
+    unread = _pane_terminal(control(_BOOLEAN), TerminalDirection.INPUT)
     assert (unread.starts_hidden, unread.enable_state, unread.mechanical_action) == (
         None,
         None,
@@ -570,12 +572,15 @@ def test_a_front_panel_control_whose_flags_name_none_records_none() -> None:
     )
     read = _pane_terminal(
         control(_BOOLEAN, starts_hidden=True, enable_state=2, mechanical_action=4),
-        "input",
+        TerminalDirection.INPUT,
     )
     assert (read.starts_hidden, read.enable_state, read.mechanical_action) == (
         True,
-        2,
-        4,
+        DisabledState.DISABLED_AND_GRAYED_OUT,
+        MechanicalAction.LATCH_WHEN_RELEASED,
     )
     # Mechanical Action is a Boolean's property: any other control has none to record.
-    assert _pane_terminal(control(_I32), "input").mechanical_action == 0
+    assert (
+        _pane_terminal(control(_I32), TerminalDirection.INPUT).mechanical_action
+        is MechanicalAction.SWITCH_WHEN_PRESSED
+    )

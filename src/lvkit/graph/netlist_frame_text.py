@@ -12,8 +12,16 @@ from ..models import (
     SelectorRange,
 )
 from ..models import _is_error_cluster as is_error_cluster
+from ..parser.nodes.event import event_label_part, frame_label
 from .lvnet_case_values import ENTRY_SEPARATOR, case_entries, selector_type
-from .netlist_models import CaseMatch, ErrorCase, NetlistFrame, NetlistScope
+from .netlist_events import RegisteredEventSource
+from .netlist_models import (
+    CaseMatch,
+    ErrorCase,
+    NetlistFrame,
+    NetlistScope,
+    ScopeKind,
+)
 from .op_walk import _double_quote, _format_ranges, _range_tokens
 from .selector_text import StringRangeText, quote_selector_value
 
@@ -28,11 +36,11 @@ def frame_value_text(scope: NetlistScope, position: int) -> str:
     condition (empty for its default frame), and empty for a loop's or an In Place
     Element's single body."""
     frame = scope.frames[position]
-    if scope.kind == "case":
+    if scope.kind == ScopeKind.CASE:
         return ENTRY_SEPARATOR.join(case_entries(frame, selector_type(scope)))
-    if scope.kind in ("sequence", "event"):
+    if scope.kind in (ScopeKind.SEQUENCE, ScopeKind.EVENT):
         return str(frame.index)
-    if scope.kind == "disabled":
+    if scope.kind == ScopeKind.DISABLED:
         if scope.disable_kind is DisableStructureKind.CONDITIONAL:
             return frame.condition or ""
         return str(position)
@@ -54,15 +62,34 @@ def frame_label_text(scope: NetlistScope, position: int) -> str:
     frame's index, a Disable frame's ``Enabled`` / ``Disabled`` / ``[<n>]`` /
     condition, and empty for a loop's or an In Place Element's single body."""
     frame = scope.frames[position]
-    if scope.kind == "case":
+    if scope.kind == ScopeKind.CASE:
         return _case_label(frame, selector_type(scope))
-    if scope.kind == "sequence":
+    if scope.kind == ScopeKind.SEQUENCE:
         return str(frame.index)
-    if scope.kind == "event":
-        return frame.event_label
-    if scope.kind == "disabled":
+    if scope.kind == ScopeKind.EVENT:
+        return _event_label(frame, position)
+    if scope.kind == ScopeKind.DISABLED:
         return _disable_label(scope, position)
     return ""
+
+
+def _event_label(frame: NetlistFrame, position: int) -> str:
+    """An Event Structure frame's label as LabVIEW shows it: the text it stores for
+    the frame it last displayed, else ``[<index>]`` and each event's part
+    (``"Stop": Value Change``) in the order the file lists them."""
+    if frame.displayed_label is not None:
+        return frame.displayed_label
+    parts = [
+        event_label_part(
+            event.caption,
+            event.type_code,
+            event.source.row
+            if isinstance(event.source, RegisteredEventSource)
+            else None,
+        )
+        for event in frame.events
+    ]
+    return frame_label(position, parts)
 
 
 def _disable_label(scope: NetlistScope, position: int) -> str:
