@@ -27,6 +27,7 @@ from pydantic import (
     GetPydanticSchema,
     PlainSerializer,
     PlainValidator,
+    SerializationInfo,
     WithJsonSchema,
     model_validator,
 )
@@ -650,7 +651,9 @@ class TypedValueRecord(JsonRecord):
     type_key: ClassVar[str] = "type"
     typed_top: ClassVar[bool] = False
 
-    def _written_extra(self, written: dict[str, Any], verbose: bool) -> dict[str, Any]:
+    def _written_extra(
+        self, written: dict[str, Any], info: SerializationInfo
+    ) -> dict[str, Any]:
         value, undecoded = encode_typed(
             getattr(self, self.value_field),
             getattr(self, self.type_field),

@@ -25,6 +25,9 @@ from .lvnet_lex import split_top_level
 from .lvnet_settings import settings_group_text
 from .lvnet_unknown import EVENT_SOURCE_KEY, UNKNOWN, unknown_text
 from .netlist_events import (
+    PANE_WORD,
+    THIS_APPLICATION_WORD,
+    THIS_VI_WORD,
     ApplicationEventSource,
     EventSource,
     FrontPanelEventSource,
@@ -36,9 +39,6 @@ from .netlist_events import (
 )
 from .netlist_models import ScopeTerminal
 
-THIS_APPLICATION_WORD = "this-application"
-THIS_VI_WORD = "this-vi"
-PANE_WORD = "pane"
 DYNAMIC_WORD = "dynamic"
 LOCK_SETTING = "lock-front-panel"
 REG_FLAGS_FIELD = "regFlags"

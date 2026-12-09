@@ -16,7 +16,7 @@
       "additionalProperties": false,
       "properties": {
         "kind": {
-          "const": "application"
+          "const": "this-application"
         }
       },
       "required": [
@@ -24,27 +24,6 @@
       ],
       "type": "object",
       "description": "An event source that is the application."
-    },
-    "BorderKind": {
-      "enum": [
-        "case output tunnel",
-        "loop output tunnel",
-        "shift register",
-        "shift register output",
-        "iteration terminal",
-        "case selector terminal",
-        "For Loop count terminal",
-        "For Loop parallel instances terminal",
-        "loop conditional terminal",
-        "frame output tunnel",
-        "Event Structure dynamic terminal",
-        "Event Structure timeout terminal",
-        "sequence local",
-        "In Place Element output",
-        "structure input tunnel"
-      ],
-      "type": "string",
-      "description": "What a structure's border value is: a tunnel, a shift register, a loop terminal or another border terminal."
     },
     "BorderNodeSettings": {
       "additionalProperties": false,
@@ -339,7 +318,7 @@
       "additionalProperties": false,
       "properties": {
         "kind": {
-          "const": "case-output-tunnel"
+          "const": "tunnel"
         },
         "net": {
           "$ref": "#/$defs/StructureTerminalSource"
@@ -393,7 +372,7 @@
       "additionalProperties": false,
       "properties": {
         "kind": {
-          "const": "case"
+          "const": "case-structure"
         },
         "case-insensitive": {
           "default": false,
@@ -2278,7 +2257,8 @@
         },
         "description": {
           "default": "",
-          "type": "string"
+          "type": "string",
+          "description": "The description typed into the wire. Absent when there is none."
         },
         "value": {
           "$ref": "#/$defs/Value",
@@ -2307,7 +2287,8 @@
             ],
             "type": "object"
           },
-          "type": "array"
+          "type": "array",
+          "description": "The parts of the constant's value lvkit does not decode: each is null in the value and listed here with its path and the reason."
         }
       },
       "required": [
@@ -2317,7 +2298,6 @@
         "label",
         "unit_label",
         "unit_label_visible",
-        "description",
         "value"
       ],
       "type": "object",
@@ -2436,14 +2416,14 @@
         },
         "description": {
           "default": "",
-          "type": "string"
+          "type": "string",
+          "description": "The description typed into the wire. Absent when there is none."
         }
       },
       "required": [
         "control",
         "terminal_uid",
-        "front_panel_uid",
-        "description"
+        "front_panel_uid"
       ],
       "type": "object",
       "description": "A wire driven by a front-panel control's block diagram terminal."
@@ -2934,7 +2914,7 @@
           "enum": [
             "value",
             "behavior",
-            "unknown"
+            "?"
           ],
           "description": "Whether the default is a value of the type, a documented behavior, or unknown."
         },
@@ -2968,7 +2948,14 @@
       "additionalProperties": false,
       "properties": {
         "kind": {
-          "$ref": "#/$defs/DependencyKind"
+          "enum": [
+            "assembly",
+            "class",
+            "global",
+            "library",
+            "subvi",
+            "type-def"
+          ]
         },
         "qualified": {
           "type": "string"
@@ -3070,27 +3057,6 @@
       "type": "object",
       "description": "A file the VI uses: a subVI, a type definition, a class, a library or an assembly, with its stored path."
     },
-    "DependencyKind": {
-      "enum": [
-        "subVI",
-        "typedef",
-        "class",
-        "global",
-        "library",
-        "assembly"
-      ],
-      "type": "string",
-      "description": "The kind of file a dependency is."
-    },
-    "DisableStructureKind": {
-      "enum": [
-        "diagram",
-        "conditional",
-        "type_spec"
-      ],
-      "type": "string",
-      "description": "The kind of a Diagram Disable, Conditional Disable or Type Specialization Structure."
-    },
     "DisabledState": {
       "enum": [
         "enabled",
@@ -3102,7 +3068,7 @@
     },
     "ErrorCase": {
       "enum": [
-        "no_error",
+        "no-error",
         "error"
       ],
       "type": "string",
@@ -4015,12 +3981,12 @@
         },
         "description": {
           "default": "",
-          "type": "string"
+          "type": "string",
+          "description": "The description typed into the wire. Absent when there is none."
         }
       },
       "required": [
-        "feedback",
-        "description"
+        "feedback"
       ],
       "type": "object",
       "description": "A wire driven by a Feedback Node."
@@ -4029,7 +3995,7 @@
       "additionalProperties": false,
       "properties": {
         "kind": {
-          "const": "for"
+          "const": "for-loop"
         },
         "stop": {
           "anyOf": [
@@ -4067,10 +4033,6 @@
     "Frame": {
       "additionalProperties": false,
       "properties": {
-        "is_default": {
-          "type": "boolean",
-          "description": "Whether this is the case structure's default frame."
-        },
         "body": {
           "items": {
             "oneOf": [
@@ -4096,10 +4058,10 @@
           },
           "type": "array"
         },
-        "passthrough": {
+        "is_default": {
           "default": false,
           "type": "boolean",
-          "description": "Whether an empty frame still routes a value through to an output tunnel."
+          "description": "Whether this is the case structure's default frame, or the Conditional Disable structure's frame with no condition. Written on a case or disable frame only."
         },
         "matches": {
           "default": [],
@@ -4107,7 +4069,7 @@
             "$ref": "#/$defs/CaseMatch"
           },
           "type": "array",
-          "description": "The values and ranges a case frame matches."
+          "description": "The values and ranges a case frame matches. Written on a case frame only."
         },
         "error_case": {
           "anyOf": [
@@ -4118,11 +4080,13 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Which case of an error cluster selector the frame is: no-error or error. Written on a case frame whose selector is an error cluster."
         },
         "all_codes": {
           "default": false,
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Whether an error cluster selector's frame matches every error code. Written on a case frame only."
         },
         "index": {
           "anyOf": [
@@ -4133,7 +4097,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "The frame's number, from 0. Written on a sequence or event frame only."
         },
         "condition": {
           "anyOf": [
@@ -4144,7 +4109,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "A Conditional Disable structure's condition text. Written on a disable frame only; null for the default frame."
         },
         "displayed_label": {
           "anyOf": [
@@ -4156,32 +4122,23 @@
             }
           ],
           "default": null,
-          "description": "The label text LabVIEW stored for an Event Structure frame."
+          "description": "The label text LabVIEW stored for an Event Structure frame. Written on an event frame only."
         },
         "events": {
           "items": {
             "$ref": "#/$defs/Event"
           },
-          "type": "array"
+          "type": "array",
+          "description": "The events the frame handles, in the order the file lists them. Written on an event frame only."
         },
         "active": {
           "default": false,
           "type": "boolean",
-          "description": "Whether a disable structure's frame is the enabled one."
+          "description": "Whether a disable structure's frame is the enabled one. Written on a disable frame only."
         }
       },
       "required": [
-        "is_default",
-        "body",
-        "passthrough",
-        "matches",
-        "error_case",
-        "all_codes",
-        "index",
-        "condition",
-        "displayed_label",
-        "events",
-        "active"
+        "body"
       ],
       "type": "object",
       "description": "One frame of a structure: a case, an event, a sequence frame, or a loop's body."
@@ -4190,7 +4147,7 @@
       "additionalProperties": false,
       "properties": {
         "kind": {
-          "const": "frame-output"
+          "const": "tunnel"
         },
         "net": {
           "$ref": "#/$defs/StructureTerminalSource"
@@ -4670,7 +4627,7 @@
       "additionalProperties": false,
       "properties": {
         "kind": {
-          "const": "loop-output-tunnel"
+          "const": "tunnel"
         },
         "net": {
           "$ref": "#/$defs/StructureTerminalSource"
@@ -4732,14 +4689,14 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "The wire into the Boolean condition terminal of a conditional tunnel. Absent when the tunnel is not conditional or the terminal is unwired."
         }
       },
       "required": [
         "kind",
         "net",
-        "value",
-        "condition"
+        "value"
       ],
       "type": "object",
       "description": "A loop output tunnel: the value leaving the loop, by the tunnel's mode."
@@ -4819,7 +4776,7 @@
             }
           ],
           "default": null,
-          "description": "The settings of the node's kind, by their names."
+          "description": "The settings of the node's kind, by their names. Written on a function, Shared Variable, border node, Call Library Function Node and Express VI only."
         },
         "object_name": {
           "anyOf": [
@@ -4830,7 +4787,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "The class of the object a Property or Invoke Node works on. Written on those nodes only."
         },
         "object_method_id": {
           "anyOf": [
@@ -4841,7 +4799,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "The object-model id a Property or Invoke Node stores. Written on those nodes only."
         },
         "method_code": {
           "anyOf": [
@@ -4852,7 +4811,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "The code of the method an Invoke Node calls. Written on an Invoke Node only."
         },
         "method_name": {
           "anyOf": [
@@ -4863,7 +4823,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "The name of the method an Invoke Node calls. Written on an Invoke Node only."
         },
         "qualified_name": {
           "anyOf": [
@@ -4880,7 +4841,8 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/PropertyAccess"
-          }
+          },
+          "description": "The properties a Property Node reads or writes, one row each. Written on a Property Node only."
         },
         "global_vi": {
           "anyOf": [
@@ -4891,7 +4853,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "The Global VI a global variable node reads or writes, by its qualified name. Written on a global variable node only."
         },
         "access": {
           "anyOf": [
@@ -4902,7 +4865,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Whether a global or Shared Variable node reads or writes the variable. Written on those nodes only."
         },
         "library": {
           "anyOf": [
@@ -4913,7 +4877,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "The project library a Shared Variable belongs to, by its qualified name. Written on a Shared Variable node only."
         },
         "library_unreadable": {
           "anyOf": [
@@ -4924,7 +4889,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Why a Shared Variable's library could not be read. Written on a Shared Variable node only."
         },
         "reference": {
           "anyOf": [
@@ -4935,7 +4901,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "What a reference constant, a Local Variable or a node linked to a control refers to. Written on those nodes only."
         },
         "script": {
           "anyOf": [
@@ -4947,7 +4914,7 @@
             }
           ],
           "default": null,
-          "description": "The text of a Formula Node or Expression Node."
+          "description": "The text of a Formula Node, an Expression Node or a free label. Written on those nodes only."
         },
         "label": {
           "anyOf": [
@@ -4986,14 +4953,14 @@
             }
           ],
           "default": null,
-          "description": "The function's primitive id (verbose)."
+          "description": "NI's id of the function (its primResID). Written on a function only."
         },
         "options": {
           "additionalProperties": {
             "type": "boolean"
           },
           "type": "object",
-          "description": "The function's right-click options by their names, with their values."
+          "description": "The function's right-click options by their names, with their values. Written on a function only."
         },
         "polymorphic": {
           "anyOf": [
@@ -5005,7 +4972,7 @@
             }
           ],
           "default": null,
-          "description": "The polymorphic VI instance selected."
+          "description": "The polymorphic VI the call was placed from, by its qualified name. Written on a subVI call only."
         },
         "pattern": {
           "anyOf": [
@@ -5017,7 +4984,7 @@
             }
           ],
           "default": null,
-          "description": "The connector pane pattern id of a call."
+          "description": "The connector pane pattern id of a call. Written on a subVI or Express VI call only."
         },
         "object_terminals": {
           "default": [],
@@ -5025,7 +4992,7 @@
             "type": "integer"
           },
           "type": "array",
-          "description": "The reference terminals of a node that works on a control or reference."
+          "description": "The positions of the terminals the node acts on. Written on a function, an Event Data or Event Filter Node and a border node."
         },
         "row_terminals": {
           "default": [],
@@ -5033,7 +5000,7 @@
             "type": "integer"
           },
           "type": "array",
-          "description": "The terminals of the rows of a Property or Invoke Node."
+          "description": "The positions of the terminals that are the node's rows. Written on a function, an Event Data or Event Filter Node and a border node."
         }
       },
       "required": [
@@ -5043,28 +5010,10 @@
         "inputs",
         "outputs",
         "kind",
-        "settings",
-        "object_name",
-        "object_method_id",
-        "method_code",
-        "method_name",
         "qualified_name",
-        "properties",
-        "global_vi",
-        "access",
-        "library",
-        "library_unreadable",
-        "reference",
-        "script",
         "label",
         "label_visible",
-        "caption",
-        "primitive_id",
-        "options",
-        "polymorphic",
-        "pattern",
-        "object_terminals",
-        "row_terminals"
+        "caption"
       ],
       "type": "object",
       "description": "A node on the block diagram: a subVI call, a function, a property or invoke node and so on, with its terminals."
@@ -5158,7 +5107,7 @@
             "type": "string"
           },
           "type": "array",
-          "description": "For a Bundle or Unbundle By Name element, the cluster path to the element."
+          "description": "For a Bundle or Unbundle By Name element, the cluster path to the element. Absent for any other terminal."
         },
         "hidden": {
           "default": false,
@@ -5173,7 +5122,6 @@
         "default",
         "inverted",
         "index",
-        "path",
         "hidden"
       ],
       "type": "object",
@@ -5190,7 +5138,6 @@
         "vi-server-reference",
         "global-variable",
         "shared-variable",
-        "in-place-element",
         "border-node",
         "call-library",
         "event-data-node",
@@ -5245,6 +5192,10 @@
           "type": "string",
           "description": "The producing node's uid."
         },
+        "name": {
+          "type": "string",
+          "description": "The name of the node the wire comes from, as the node's own entry writes it."
+        },
         "terminal": {
           "anyOf": [
             {
@@ -5273,19 +5224,19 @@
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "description": "For a Bundle or Unbundle By Name element, the cluster path to the element. Absent for any other terminal."
         },
         "description": {
           "default": "",
-          "type": "string"
+          "type": "string",
+          "description": "The description typed into the wire. Absent when there is none."
         }
       },
       "required": [
         "node",
         "terminal",
-        "index",
-        "path",
-        "description"
+        "index"
       ],
       "type": "object",
       "description": "A wire driven by a terminal of a node."
@@ -5415,7 +5366,13 @@
       "additionalProperties": false,
       "properties": {
         "kind": {
-          "$ref": "#/$defs/ReferenceTargetKind"
+          "enum": [
+            "?",
+            "control",
+            "static-vi",
+            "this-application",
+            "this-vi"
+          ]
         },
         "control": {
           "anyOf": [
@@ -5447,17 +5404,6 @@
       ],
       "type": "object",
       "description": "What a reference node refers to: this VI, this application, a static VI or a control."
-    },
-    "ReferenceTargetKind": {
-      "enum": [
-        "This VI",
-        "This Application",
-        "static VI",
-        "control",
-        "?"
-      ],
-      "type": "string",
-      "description": "The kind of target a reference node refers to."
     },
     "RegisteredEventSource": {
       "additionalProperties": false,
@@ -5604,7 +5550,7 @@
       "additionalProperties": false,
       "properties": {
         "kind": {
-          "const": "sequence-local-unreadable"
+          "const": "sequence-local"
         },
         "net": {
           "$ref": "#/$defs/StructureTerminalSource"
@@ -5736,22 +5682,24 @@
           "type": "string"
         },
         "kind": {
-          "$ref": "#/$defs/StructureKind"
+          "enum": [
+            "case-structure",
+            "conditional-disable",
+            "diagram-disable",
+            "event-structure",
+            "flat-sequence",
+            "for-loop",
+            "in-place-element",
+            "stacked-sequence",
+            "type-specialization",
+            "while-loop"
+          ]
         },
         "frames": {
           "items": {
             "$ref": "#/$defs/Frame"
           },
           "type": "array"
-        },
-        "sequence_is_flat": {
-          "default": true,
-          "type": "boolean",
-          "description": "Whether a sequence is a Flat Sequence Structure."
-        },
-        "disable_kind": {
-          "$ref": "#/$defs/DisableStructureKind",
-          "default": "diagram"
         },
         "settings": {
           "anyOf": [
@@ -5772,7 +5720,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "The settings of a case structure, for loop or while loop. Written on those structures only."
         },
         "terminals": {
           "items": {
@@ -5810,7 +5759,7 @@
             }
           ],
           "default": null,
-          "description": "The wire driving a loop's condition terminal."
+          "description": "The wire driving a loop's condition terminal. Written on a for loop or while loop only; null when it is unwired."
         },
         "outputs": {
           "items": {
@@ -5843,11 +5792,7 @@
         "uid",
         "kind",
         "frames",
-        "sequence_is_flat",
-        "disable_kind",
-        "settings",
         "terminals",
-        "condition",
         "outputs"
       ],
       "type": "object",
@@ -5870,7 +5815,8 @@
         },
         "hidden": {
           "default": false,
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Whether Visible Items hides the terminal. Written when it is hidden."
         },
         "source": {
           "anyOf": [
@@ -5904,28 +5850,24 @@
             }
           ],
           "default": null,
-          "description": "The wire that feeds the terminal from outside."
+          "description": "The wire that feeds the terminal from outside, or the default of an unwired one. Absent for a terminal with no outside source."
         },
         "mode": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/TunnelMode"
-            },
-            {
-              "type": "null"
-            }
+          "enum": [
+            "indexing",
+            "concatenating"
           ],
-          "default": null
+          "description": "How a loop tunnel indexes: indexing or concatenating. Absent when indexing is disabled: a plain tunnel on an input, Last Value on an output."
         },
         "conditional": {
           "default": false,
           "type": "boolean",
-          "description": "Whether a loop output tunnel is conditional."
+          "description": "Whether a loop output tunnel is conditional. Written when it is."
         },
         "depth": {
           "default": 1,
           "type": "integer",
-          "description": "The depth of a shift register stack."
+          "description": "How many elements a shift register stacks. Written when more than 1."
         },
         "back": {
           "default": [],
@@ -5958,7 +5900,8 @@
               }
             ]
           },
-          "type": "array"
+          "type": "array",
+          "description": "The initializers of a stacked shift register's extra left elements, in order. Absent for a terminal without any."
         },
         "frame": {
           "anyOf": [
@@ -5969,20 +5912,14 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "The frame a sequence local is written in, or the frame a Flat Sequence tunnel sits on, counted from 0. Absent for any other terminal."
         }
       },
       "required": [
         "net",
         "direction",
-        "declared",
-        "hidden",
-        "source",
-        "mode",
-        "conditional",
-        "depth",
-        "back",
-        "frame"
+        "declared"
       ],
       "type": "object",
       "description": "One terminal on a structure's border: a tunnel, a shift register or a loop terminal, with its type and the wire feeding it."
@@ -5995,19 +5932,6 @@
       "type": "string",
       "description": "Whether a structure border terminal is where a value enters or leaves."
     },
-    "StructureKind": {
-      "enum": [
-        "case",
-        "for",
-        "while",
-        "sequence",
-        "disabled",
-        "event",
-        "inplace"
-      ],
-      "type": "string",
-      "description": "The kind of structure."
-    },
     "StructureTerminalSource": {
       "additionalProperties": false,
       "properties": {
@@ -6015,8 +5939,42 @@
           "type": "string",
           "description": "The structure's uid."
         },
+        "structure_kind": {
+          "enum": [
+            "case-structure",
+            "conditional-disable",
+            "diagram-disable",
+            "event-structure",
+            "flat-sequence",
+            "for-loop",
+            "in-place-element",
+            "stacked-sequence",
+            "type-specialization",
+            "while-loop"
+          ],
+          "description": "The kind of the structure the wire comes from, in LabVIEW's word for it: case-structure, for-loop, flat-sequence and so on."
+        },
         "kind": {
-          "$ref": "#/$defs/BorderKind"
+          "enum": [
+            "N",
+            "P",
+            "condition",
+            "dynamic",
+            "i",
+            "selector",
+            "sequence-local",
+            "shift-register",
+            "timeout",
+            "tunnel"
+          ],
+          "description": "Which border terminal of the structure this is, in the word of its terminal line: tunnel, shift-register, sequence-local, selector, N, P, i, condition, dynamic or timeout."
+        },
+        "direction": {
+          "enum": [
+            "in",
+            "out"
+          ],
+          "description": "Which way a tunnel or shift register faces: in for an input tunnel and a shift register's left terminal, out for an output tunnel and its right terminal. Written for those two words only."
         },
         "ordinal": {
           "anyOf": [
@@ -6027,24 +5985,23 @@
               "type": "null"
             }
           ],
-          "description": "Which terminal of that kind on the structure: 0 for the first."
+          "default": null,
+          "description": "Which terminal of that kind on the structure: 0 for the first. Absent for a kind the structure has one of."
         },
         "description": {
           "default": "",
-          "type": "string"
+          "type": "string",
+          "description": "The description typed into the wire. Absent when there is none."
         },
         "back": {
           "default": 0,
           "type": "integer",
-          "description": "How many structures out from the reader the terminal is."
+          "description": "Which earlier element of a stacked shift register: 0 is the register's own left terminal, 1 the one before it, and so on. Absent for 0."
         }
       },
       "required": [
         "structure",
-        "kind",
-        "ordinal",
-        "description",
-        "back"
+        "kind"
       ],
       "type": "object",
       "description": "A wire driven by a structure's border terminal, a tunnel or a shift register for example."
@@ -6088,16 +6045,6 @@
       "type": "object",
       "description": "Which toolbar buttons the VI hides."
     },
-    "TunnelMode": {
-      "enum": [
-        "INDEXING",
-        "LAST_VALUE",
-        "CONCATENATING",
-        "PASSTHROUGH"
-      ],
-      "type": "string",
-      "description": "How a loop output tunnel gathers its values: indexing, last value, concatenating or pass through."
-    },
     "TunnelType": {
       "additionalProperties": false,
       "properties": {
@@ -6124,6 +6071,7 @@
       "properties": {
         "kind": {
           "enum": [
+            "?",
             "AlignedBlock",
             "AlignmentMarker",
             "Array",
@@ -6191,7 +6139,6 @@
             "U64",
             "U8",
             "UDPNetworkConnectionRefnum",
-            "Unknown",
             "UserDefinedRefnum",
             "UserDefinedTagFltRefnum",
             "UserDefinedTagRefnum",
@@ -6744,7 +6691,7 @@
             "properties": {
               "kind": {
                 "enum": [
-                  "Unknown"
+                  "?"
                 ]
               }
             },
@@ -6799,13 +6746,13 @@
         },
         "description": {
           "default": "",
-          "type": "string"
+          "type": "string",
+          "description": "The description typed into the wire. Absent when there is none."
         }
       },
       "required": [
         "unresolved",
-        "terminal",
-        "description"
+        "terminal"
       ],
       "type": "object",
       "description": "A wire whose source node is not in this VI's description."
@@ -6998,7 +6945,7 @@
       "additionalProperties": false,
       "properties": {
         "kind": {
-          "const": "while"
+          "const": "while-loop"
         },
         "stop": {
           "$ref": "#/$defs/LoopCondition"

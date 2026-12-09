@@ -1243,7 +1243,6 @@ def _is_real_terminal(t: Terminal) -> bool:
 
 
 _NETLIST_INSTANCE_KIND_BY_NODE_TYPE: dict[type, NetlistInstanceKind] = {
-    InPlaceNode: NetlistInstanceKind.IN_PLACE_ELEMENT,
     FormulaNode: NetlistInstanceKind.FORMULA_NODE,
     LocalVariableNode: NetlistInstanceKind.LOCAL_VARIABLE,
     GlobalVariableNode: NetlistInstanceKind.GLOBAL_VARIABLE,

@@ -22,6 +22,10 @@ from ..event_source import EventSourceKind
 from ..models import FPTerminal, FrameEvent, Terminal
 from .json_record import JsonRecord, kind_of
 
+THIS_APPLICATION_WORD = "this-application"
+THIS_VI_WORD = "this-vi"
+PANE_WORD = "pane"
+
 
 @dataclass(frozen=True)
 class FrontPanelEventSource(JsonRecord):
@@ -39,7 +43,7 @@ class FrontPanelEventSource(JsonRecord):
 class PaneEventSource(JsonRecord):
     """A front-panel object that is no control of the VI (the pane): its uid."""
 
-    json_kind: ClassVar[str | None] = "pane"
+    json_kind: ClassVar[str | None] = PANE_WORD
 
     uid: str
 
@@ -48,14 +52,14 @@ class PaneEventSource(JsonRecord):
 class ApplicationEventSource(JsonRecord):
     """The application (the Timeout event, Application Instance Close)."""
 
-    json_kind: ClassVar[str | None] = "application"
+    json_kind: ClassVar[str | None] = THIS_APPLICATION_WORD
 
 
 @dataclass(frozen=True)
 class ThisVIEventSource(JsonRecord):
     """This VI."""
 
-    json_kind: ClassVar[str | None] = "this-vi"
+    json_kind: ClassVar[str | None] = THIS_VI_WORD
 
 
 @dataclass(frozen=True)
@@ -82,9 +86,9 @@ class UnstoredEventSource(JsonRecord):
 
 EventSource = Annotated[
     Annotated[FrontPanelEventSource, Tag("control")]
-    | Annotated[PaneEventSource, Tag("pane")]
-    | Annotated[ApplicationEventSource, Tag("application")]
-    | Annotated[ThisVIEventSource, Tag("this-vi")]
+    | Annotated[PaneEventSource, Tag(PANE_WORD)]
+    | Annotated[ApplicationEventSource, Tag(THIS_APPLICATION_WORD)]
+    | Annotated[ThisVIEventSource, Tag(THIS_VI_WORD)]
     | Annotated[RegisteredEventSource, Tag("registered")]
     | Annotated[UnstoredEventSource, Tag("unstored")],
     Discriminator(kind_of),

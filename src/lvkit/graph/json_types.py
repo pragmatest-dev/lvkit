@@ -43,6 +43,7 @@ from ..session_class import SessionClass
 from .json_schema import TYPE_REF
 from .json_values import decode_typed, encode_typed
 from .lvnet_tag_text import IO_NAME_WORD
+from .lvnet_unknown import UNKNOWN as UNKNOWN_WORD
 from .type_words import (
     ARRAY_WORD,
     CLASS_WORD,
@@ -66,7 +67,6 @@ from .type_words import (
 
 KIND = "kind"
 _ERROR_FIELDS = (("status", "Boolean"), ("code", "NumInt32"), ("source", "String"))
-UNKNOWN_WORD = "Unknown"
 
 
 def lv_type_to_json(lv_type: LVType | None) -> dict[str, Any] | None:

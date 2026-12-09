@@ -15,6 +15,7 @@ import re
 
 from ..models import DisableStructureKind
 from .netlist_models import (
+    REFERENCE_TARGET_WORDS,
     BorderNodeSettings,
     CallLibrarySettings,
     CaseSettings,
@@ -175,9 +176,12 @@ _LVNET_STRUCTURE_NET_TEXT_RE = re.compile(
 # ``this-application`` (the class its type records), ``?`` (neither is decoded) or
 # the control it references, ``front-panel::'<label>'[#<uid>]``.
 _LVNET_REFERENCE_TARGET_WORDS: dict[ReferenceTargetKind, str] = {
-    ReferenceTargetKind.THIS_VI: "this-vi",
-    ReferenceTargetKind.THIS_APPLICATION: "this-application",
-    ReferenceTargetKind.UNKNOWN: "?",
+    kind: REFERENCE_TARGET_WORDS[kind]
+    for kind in (
+        ReferenceTargetKind.THIS_VI,
+        ReferenceTargetKind.THIS_APPLICATION,
+        ReferenceTargetKind.UNKNOWN,
+    )
 }
 # What a ``vi-server-reference`` is read as: its one output, named after the node.
 _LVNET_REFERENCE_VALUE = "value"
@@ -186,14 +190,9 @@ _LVNET_REFERENCE_VALUE = "value"
 # generic ``<keyword> <handle> : <component>`` + terminal-block form
 # (``NetlistFeedback`` is not a ``NetlistInstanceKind`` at all).
 #
-# ``IN_PLACE_ELEMENT`` is deliberately ABSENT: an In Place Element Structure
-# is not projected as a flat instance (the graph builder
-# emits it as a ``NetlistScope`` of kind ``"inplace"`` -- see
-# ``netlist_build._build_inplace_scope_gn`` / ``render_lvnet.
-# _render_lvnet_inplace_scope``), so it never reaches the generic instance
-# render/parse path. Keeping the keyword here would also make
-# ``lvnet_parse._NODE_KEYWORDS`` match the ``in-place-element#<uid>:`` scope
-# header as a node line before the scope dispatch ever saw it.
+# An In Place Element Structure is not an instance: the graph builder emits it as a
+# ``NetlistScope`` of kind ``"inplace"`` (``netlist_build._build_inplace_scope_gn``,
+# ``render_lvnet._render_lvnet_inplace_scope``), whose header keyword is a structure's.
 _LVNET_INSTANCE_KEYWORDS: dict[NetlistInstanceKind, str] = {
     NetlistInstanceKind.SUBVI: "subvi",
     NetlistInstanceKind.EXPRESS_VI: "express-vi",

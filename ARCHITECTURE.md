@@ -748,12 +748,15 @@ work. What follows is where lvnet sits in the architecture.
   `<kind>#<uid>` (spec §9), spelled the same at the node and at every reader.
 - **A projection of the graph.** `build_netlist_from_graph` (`graph/netlist_build.py:2728`)
   reads the graph into a `NetlistModule`; `render_lvnet` (`graph/render_lvnet.py:2309`)
-  writes the text and `netlist_to_dict` (`graph/netlist_json.py:26`) the JSON form:
+  writes the text and `netlist_to_dict` (`graph/netlist_json.py:33`) the JSON form:
   a pydantic `TypeAdapter` over the model itself, so the JSON is the model's own
   fields (a type is `graph/json_types.py`, a value `graph/json_values.py`, a record's
-  `kind` and verbose-only fields `graph/json_record.py`) and no second walk of the
-  model exists. `netlist_from_json` (`:36`) reads it back to the model, and
-  `vi_schema` / `ctl_schema` (`:49`, `:63`) are its JSON Schema, checked in at
+  `kind`, verbose-only fields and the keys only some kinds use `graph/json_record.py`)
+  and no second walk of the model exists. Every word is lvnet's (`structure_words.py`,
+  `border_kind.py`'s `border_word`, `DependencyKind.lvnet_word`), and the dump context
+  (`netlist_context`) carries `net_names(module)`, from which a reference names its
+  node or structure. `netlist_from_json` (`:53`) reads it back to the model, and
+  `vi_schema` / `ctl_schema` (`:66`, `:80`) are its JSON Schema, checked in at
   `docs/reference/schemas/`.
   `parse_lvnet` (`graph/lvnet_parse.py:2405`) and `reconstruct_module`
   (`graph/lvnet_reconstruct.py:1272`) read the text back. lvnet is regenerated from the

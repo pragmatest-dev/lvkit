@@ -32,6 +32,7 @@ from .json_descriptions import (
     PROPERTY_DESCRIPTIONS,
 )
 from .lvnet_tag_text import IO_NAME_WORD
+from .lvnet_unknown import UNKNOWN as UNKNOWN_WORD
 from .type_words import (
     ARRAY_WORD,
     CLASS_WORD,
@@ -54,7 +55,6 @@ _DEFS = "#/$defs/"
 PLACEHOLDER = "x-lvkit-definition"
 TYPE_REF = {PLACEHOLDER: "Type"}
 VALUE_REF = {PLACEHOLDER: "Value"}
-UNKNOWN_WORD = "Unknown"
 _NULL = {"type": "null"}
 _NUMBER_WORDS = ["NaN", "Infinity", "-Infinity"]
 
@@ -400,7 +400,6 @@ PUBLIC_NAMES = {
     "NetlistPropertyAccess": "PropertyAccess",
     "ScopeTerminal": "StructureBorder",
     "NetlistInstanceKind": "NodeKind",
-    "ScopeKind": "StructureKind",
     "ScopeTerminalSide": "StructureBorderSide",
     "ConstantRef": "ConstantSource",
     "ControlRef": "ControlSource",

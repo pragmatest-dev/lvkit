@@ -11,7 +11,7 @@ and its ordinal; this module holds the kinds and how each is written, once.
 from __future__ import annotations
 
 import re
-from enum import Enum
+from enum import Enum, StrEnum
 
 from .structure_words import (
     CASE_WORD,
@@ -19,6 +19,13 @@ from .structure_words import (
     IN_PLACE_WORD,
     WHILE_LOOP_WORD,
 )
+
+
+class ScopeTerminalSide(StrEnum):
+    """Whether a structure's terminal takes a value in or hands one out."""
+
+    IN = "in"
+    OUT = "out"
 
 
 class BorderKind(Enum):
@@ -121,3 +128,67 @@ def parse_terminal_word(
             continue
         return kind, ordinal, 0
     return None
+
+
+SHIFT_REGISTER_WORD = "shift-register"
+SEQUENCE_LOCAL_WORD = "sequence-local"
+TUNNEL_WORD = "tunnel"
+
+# The kinds written ``tunnel <id>``: the id says the direction (``in0``, ``out0``).
+TUNNEL_KINDS = frozenset(
+    {
+        BorderKind.STRUCTURE_INPUT,
+        BorderKind.CASE_OUTPUT,
+        BorderKind.LOOP_OUTPUT,
+        BorderKind.FRAME_OUTPUT,
+        BorderKind.IN_PLACE_OUTPUT,
+    }
+)
+
+# The two words that cover more than one kind: a tunnel faces in or out, and a
+# shift register's left terminal faces in and its right one out.
+_SIDED_WORDS = frozenset({TUNNEL_WORD, SHIFT_REGISTER_WORD})
+
+
+def border_word(kind: BorderKind) -> str:
+    """The word a structure's terminal line opens with for a border of ``kind``:
+    ``tunnel``, ``shift-register``, ``sequence-local``, else the terminal's id
+    (``selector``, ``N``, ``i``)."""
+    if kind in TUNNEL_KINDS:
+        return TUNNEL_WORD
+    if kind in (BorderKind.SHIFT_REGISTER, BorderKind.SHIFT_OUT):
+        return SHIFT_REGISTER_WORD
+    if kind is BorderKind.SEQUENCE_LOCAL:
+        return SEQUENCE_LOCAL_WORD
+    return _TERMINAL_STEM[kind][0]
+
+
+def border_side(kind: BorderKind) -> ScopeTerminalSide | None:
+    """Which way a border of ``kind`` faces, for the words that cover both
+    (``tunnel``, ``shift-register``); ``None`` for every other kind."""
+    if border_word(kind) not in _SIDED_WORDS:
+        return None
+    faces_in = kind in (BorderKind.STRUCTURE_INPUT, BorderKind.SHIFT_REGISTER)
+    return ScopeTerminalSide.IN if faces_in else ScopeTerminalSide.OUT
+
+
+def border_kind_of(
+    word: str, side: ScopeTerminalSide | None, structure_word: str | None
+) -> BorderKind:
+    """The kind ``border_word`` and ``border_side`` wrote for a border; an output
+    tunnel is told from the others by the word of its structure. ``ValueError`` for a
+    word that is none."""
+    found = [
+        kind
+        for kind in BorderKind
+        if border_word(kind) == word and border_side(kind) == side
+    ]
+    if len(found) > 1 and structure_word is not None:
+        outputs = _OUTPUT_KIND_OF_WORD.get(structure_word, BorderKind.FRAME_OUTPUT)
+        found = [kind for kind in found if kind is outputs]
+    if len(found) != 1:
+        raise ValueError(
+            f"a border {word!r} facing {side!r} on a {structure_word!r} is "
+            f"{'ambiguous' if found else 'unknown'}"
+        )
+    return found[0]

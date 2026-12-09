@@ -7,7 +7,12 @@ and reads it without a second walk of the model:
   several records share one place (the members of ``ScopeOutput``, an event's
   source, a node's settings); the tag is dropped again on reading;
 - a field marked ``metadata={"json": "verbose"}`` is written only when the
-  serialization context says ``verbose``; one marked ``"omit"`` is never written;
+  serialization context says ``verbose``; one marked ``"omit"`` is never written; one
+  marked ``"omit_default"`` is written only when it differs from its default (the
+  reader gives the default back);
+- a field with ``metadata=json_for(...)`` is written only on a record whose owner
+  (``_written_owner``: a node's kind, a structure's kind) is one of those listed, so
+  an object holds only the keys its kind uses;
 - ``JsonSettings`` is the base of the settings records: its keys are the setting's
   name in lvnet (the field's name with ``_`` written ``-``) and a setting that is
   not set is an absent key.
@@ -16,13 +21,18 @@ and reads it without a second walk of the model:
 from __future__ import annotations
 
 import dataclasses
+from collections.abc import Mapping
+from enum import Enum
 from typing import Any, ClassVar, get_type_hints
 
 from pydantic import (
+    BeforeValidator,
     ConfigDict,
     GetJsonSchemaHandler,
+    PlainSerializer,
     SerializationInfo,
     SerializerFunctionWrapHandler,
+    WithJsonSchema,
     model_serializer,
     model_validator,
 )
@@ -33,8 +43,71 @@ from pydantic_core import CoreSchema
 JSON_FORMAT = 2
 VERBOSE = "verbose"
 OMIT = "omit"
+OMIT_DEFAULT = "omit_default"
 JSON_KEY = "json_key"
+JSON_FOR = "json_for"
+NAMES = "names"
+
+
+class _NoNames:
+    structure_word_by_uid: dict[str, str] = {}
+    names_by_uid: dict[str, str] = {}
+
+
+_NO_NAMES = _NoNames()
 _KIND_KEY = "kind"
+
+
+def json_for(*owners: Enum) -> dict[str, Any]:
+    """The field metadata of a field only the kinds ``owners`` use."""
+    return {JSON_FOR: frozenset(owners)}
+
+
+def _default_of(f: dataclasses.Field[Any]) -> Any:
+    if f.default_factory is not dataclasses.MISSING:
+        return f.default_factory()
+    return f.default
+
+
+def unused_keys(
+    written: dict[str, Any], cls: type, owner: Enum | None, verbose: bool
+) -> dict[str, Any]:
+    """``written`` (the JSON object of a ``cls`` record whose owner is ``owner``)
+    without the keys that record never writes: the fields marked ``omit``, the
+    verbose-only ones in a terse dump, and the ones another kind of owner uses."""
+    for f in dataclasses.fields(cls):
+        mark = f.metadata.get("json")
+        owners = f.metadata.get(JSON_FOR)
+        if (
+            mark == OMIT
+            or (mark == VERBOSE and not verbose)
+            or (owners is not None and owner is not None and owner not in owners)
+        ):
+            written.pop(f.metadata.get(JSON_KEY, f.name), None)
+    return written
+
+
+def word_serializers(words: Mapping[Any, str]) -> tuple[Any, ...]:
+    """The annotations that write an enum field as its word in ``words`` and read it
+    back: pydantic's serializer, validator and the schema's list of words."""
+    by_word = {word: member for member, word in words.items()}
+
+    def read(shown: Any) -> Any:
+        return by_word.get(shown, shown) if isinstance(shown, str) else shown
+
+    return (
+        PlainSerializer(lambda member: words[member]),
+        BeforeValidator(read),
+        WithJsonSchema({"enum": sorted(by_word)}),
+    )
+
+
+def names_in(info: SerializationInfo) -> Any:
+    """What the module being written says about the nodes and structures its
+    references name (``netref_text.NetNames``); empty when the dump was made without
+    them."""
+    names = info.context.get(NAMES) if info.context else None
+    return names if names is not None else _NO_NAMES
 
 
 def verbose_requested(info: SerializationInfo) -> bool:
@@ -60,17 +133,26 @@ class JsonRecord:
         self, handler: SerializerFunctionWrapHandler, info: SerializationInfo
     ) -> dict[str, Any]:
         written: dict[str, Any] = handler(self)
-        verbose = verbose_requested(info)
+        written = unused_keys(
+            written, type(self), self._written_owner(), verbose_requested(info)
+        )
         for f in dataclasses.fields(self):  # type: ignore[arg-type]
-            mark = f.metadata.get("json")
-            if mark == OMIT or (mark == VERBOSE and not verbose):
-                written.pop(f.metadata.get(JSON_KEY, f.name), None)
-        written = self._written_extra(written, verbose)
+            if f.metadata.get("json") == OMIT_DEFAULT:
+                if getattr(self, f.name) == _default_of(f):
+                    written.pop(f.metadata.get(JSON_KEY, f.name), None)
+        written = self._written_extra(written, info)
         if self.json_kind is not None:
             return {_KIND_KEY: self.json_kind, **written}
         return written
 
-    def _written_extra(self, written: dict[str, Any], verbose: bool) -> dict[str, Any]:
+    def _written_owner(self) -> Enum | None:
+        """The kind whose keys the record writes (see ``json_for``); the base has
+        none."""
+        return None
+
+    def _written_extra(
+        self, written: dict[str, Any], info: SerializationInfo
+    ) -> dict[str, Any]:
         """``written`` with the keys a record adds beyond its fields; the base adds
         none."""
         return written
@@ -99,7 +181,7 @@ class JsonRecord:
             mark = f.metadata.get("json")
             if mark == OMIT or key not in properties:
                 properties.pop(key, None)
-            elif mark != VERBOSE:
+            elif mark not in (VERBOSE, OMIT_DEFAULT) and JSON_FOR not in f.metadata:
                 required.append(key)
             properties.get(key, {}).pop("title", None)
         for key, shown in cls.json_added.items():
@@ -128,7 +210,9 @@ class JsonSettings(JsonRecord):
 
     __pydantic_config__ = ConfigDict(extra="forbid", alias_generator=setting_key)
 
-    def _written_extra(self, written: dict[str, Any], verbose: bool) -> dict[str, Any]:
+    def _written_extra(
+        self, written: dict[str, Any], info: SerializationInfo
+    ) -> dict[str, Any]:
         return {k: v for k, v in written.items() if v is not None}
 
     @model_validator(mode="before")

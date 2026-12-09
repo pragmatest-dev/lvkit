@@ -14,13 +14,20 @@ from typing import Any
 from pydantic import TypeAdapter
 
 from .json_descriptions import CTL_ROOT, VI_ROOT
-from .json_record import VERBOSE
+from .json_record import NAMES, VERBOSE
 from .json_schema import schema_of
 from .netlist_models import NetlistModule
+from .netref_text import net_names
 from .typedef import TypedefInfo
 
 NETLIST: TypeAdapter[NetlistModule] = TypeAdapter(NetlistModule)
 TYPEDEF: TypeAdapter[TypedefInfo] = TypeAdapter(TypedefInfo)
+
+
+def netlist_context(module: NetlistModule, *, verbose: bool = False) -> dict[str, Any]:
+    """The context a dump of ``module`` is made with: whether it is verbose, and
+    the names of the nodes and structures its references point at."""
+    return {VERBOSE: verbose, NAMES: net_names(module)}
 
 
 def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str, Any]:
@@ -29,7 +36,17 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
     beyond the terse one (the connector pane's wiring rules, classes and uids, the
     ``uses:`` manifest, the language)."""
     return NETLIST.dump_python(
-        module, mode="json", by_alias=True, context={VERBOSE: verbose}
+        module,
+        mode="json",
+        by_alias=True,
+        context=netlist_context(module, verbose=verbose),
+    )
+
+
+def netlist_to_json(module: NetlistModule, *, verbose: bool = False) -> bytes:
+    """``netlist_to_dict`` as JSON text."""
+    return NETLIST.dump_json(
+        module, by_alias=True, context=netlist_context(module, verbose=verbose)
     )
 
 

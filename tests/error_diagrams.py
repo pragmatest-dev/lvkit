@@ -1422,7 +1422,7 @@ def json_event_scopes(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The Event Structures of a JSON body, however deep."""
     found = []
     for item in items:
-        if item.get("kind") == "event":
+        if item.get("kind") == "event-structure":
             found.append(item)
         for frame in item.get("frames", []):
             found += json_event_scopes(frame["body"])

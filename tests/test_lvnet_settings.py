@@ -702,7 +702,7 @@ def test_json_carries_every_setting_by_its_lvnet_name() -> None:
         None,
         {"kind": "shared-variable", "path": "p"},
         {"delay": 2},
-        {"kind": "for", "parallel": True, "parallel-instances": 4},
+        {"kind": "for-loop", "parallel": True, "parallel-instances": 4},
     ]
 
 
@@ -723,12 +723,12 @@ def test_a_shift_register_in_json_carries_its_state() -> None:
         )
     )
     scope = netlist_to_dict(_module(["x"], [loop]))["body"][0]
-    assert scope["settings"] == {"kind": "while", "stop": "if-true"}
+    assert scope["settings"] == {"kind": "while-loop", "stop": "if-true"}
     register = next(
-        t for t in scope["terminals"] if t["net"]["kind"] == "shift register"
+        t for t in scope["terminals"] if t["net"]["kind"] == "shift-register"
     )
     assert register["source"]["kind"] == "value"
-    assert register["depth"] == 1
+    assert register.get("depth", 1) == 1
 
 
 def test_the_diff_shows_the_settings_and_what_changed() -> None:

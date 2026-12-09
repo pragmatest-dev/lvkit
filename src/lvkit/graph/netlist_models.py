@@ -17,6 +17,7 @@ from pydantic import (
     Discriminator,
     Field,
     GetPydanticSchema,
+    SerializationInfo,
     Tag,
     model_serializer,
     model_validator,
@@ -34,10 +35,32 @@ from ..models import (
 )
 from ..project_folders import project_relative, project_root
 from ..terminal_default import DefaultBehavior
-from .border_kind import BorderKind
+from .border_kind import (
+    SEQUENCE_LOCAL_WORD,
+    SHIFT_REGISTER_WORD,
+    TUNNEL_WORD,
+    BorderKind,
+    ScopeTerminalSide,
+    border_kind_of,
+    border_side,
+    border_word,
+)
 from .express_vi import ExpressConfiguration
 from .interface_order import WiringRequirement
-from .json_record import JSON_FORMAT, JSON_KEY, JsonRecord, JsonSettings, kind_of
+from .json_record import (
+    JSON_FORMAT,
+    JSON_KEY,
+    OMIT,
+    OMIT_DEFAULT,
+    JsonRecord,
+    JsonSettings,
+    json_for,
+    kind_of,
+    names_in,
+    unused_keys,
+    verbose_requested,
+    word_serializers,
+)
 from .json_types import LVTypeJson, TypeField
 from .json_values import (
     SavedTagJson,
@@ -45,11 +68,21 @@ from .json_values import (
     TypedValueRecord,
     ValueField,
 )
+from .lvnet_unknown import UNKNOWN
 from .models import FrontPanelFreeLabel, FrontPanelPane, VIHealth, VIProperties
 from .netlist_events import NetlistEvent
 from .node_kinds import NodeType
 from .op_walk import ComponentPort
 from .queries import ClassContext
+from .structure_words import (
+    CASE_WORD,
+    FOR_LOOP_WORD,
+    LOOP_WORDS,
+    STRUCTURE_WORDS,
+    WHILE_LOOP_WORD,
+    structure_word,
+    structure_word_parts,
+)
 
 # ============================================================
 # The IR
@@ -69,26 +102,98 @@ class NodeTerminal(JsonRecord):
     node_uid: Annotated[str, Field(alias="node")]
     name: Annotated[str | None, Field(alias="terminal")]
     index: int | None = None
-    path: tuple[str, ...] = ()
-    description: str = field(default="", compare=False)
+    path: tuple[str, ...] = field(default=(), metadata={"json": OMIT_DEFAULT})
+    description: str = field(default="", compare=False, metadata={"json": OMIT_DEFAULT})
+
+    def _written_extra(
+        self, written: dict[str, Any], info: SerializationInfo
+    ) -> dict[str, Any]:
+        """The name of the node the wire comes from, beside its uid."""
+        node_name = names_in(info).names_by_uid.get(self.node_uid)
+        if node_name is None:
+            return written
+        return {"node": written.pop("node"), "name": node_name, **written}
+
+    @classmethod
+    def _shape_schema(cls, written: dict[str, Any]) -> None:
+        super()._shape_schema(written)
+        properties = written["properties"]
+        written["properties"] = {
+            "node": properties["node"],
+            "name": {"type": "string"},
+            **{k: v for k, v in properties.items() if k != "node"},
+        }
+
+    @model_validator(mode="before")
+    @classmethod
+    def _read_node_name(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            return {k: v for k, v in data.items() if k != "name"}
+        return data
 
 
 @dataclass(frozen=True)
 class StructureTerminal(JsonRecord):
     """A wire whose source is a structure's own border: ``structure_uid`` is the
     structure's own uid (``NetlistScope.uid``), ``kind`` which border it is and
-    ``ordinal``
-    the border's number among its kind (``None`` for a kind that has one only).
-    The structure's word (``case``, ``loop``, ...) and the text are computed by
-    ``netref_text``."""
+    ``ordinal`` the border's number among its kind (``None`` for a kind that has one
+    only). JSON writes the border by lvnet's words: the word of its terminal line
+    (``tunnel``, ``shift-register``, ``i``), the way it faces where one word covers
+    both, and the structure's own word beside its uid. The structure's word
+    (``case``, ``loop``, ...) and the text are computed by ``netref_text``."""
 
     structure_uid: Annotated[str, Field(alias="structure")]
     kind: BorderKind
-    ordinal: int | None
-    description: str = field(default="", compare=False)
+    ordinal: int | None = field(default=None, metadata={"json": OMIT_DEFAULT})
+    description: str = field(default="", compare=False, metadata={"json": OMIT_DEFAULT})
     # A stacked shift register's earlier element read: ``shift<k>-back<back>``
     # (0 is the register's own ``shift<k>``).
-    back: int = 0
+    back: int = field(default=0, metadata={"json": OMIT_DEFAULT})
+
+    def _written_extra(
+        self, written: dict[str, Any], info: SerializationInfo
+    ) -> dict[str, Any]:
+        """The structure's word, and the border's word and way of facing."""
+        shown = {"structure": written.pop("structure")}
+        words = names_in(info).structure_word_by_uid
+        if self.structure_uid in words:
+            shown["structure_kind"] = words[self.structure_uid]
+        shown["kind"] = border_word(self.kind)
+        side = border_side(self.kind)
+        if side is not None:
+            shown["direction"] = side.value
+        written.pop("kind")
+        return {**shown, **written}
+
+    @classmethod
+    def _shape_schema(cls, written: dict[str, Any]) -> None:
+        super()._shape_schema(written)
+        properties = written["properties"]
+        shown = {
+            "structure": properties["structure"],
+            "structure_kind": {"enum": sorted(STRUCTURE_WORDS)},
+            "kind": {"enum": sorted({border_word(kind) for kind in BorderKind})},
+            "direction": {"enum": [side.value for side in ScopeTerminalSide]},
+        }
+        written["properties"] = {
+            **shown,
+            **{k: v for k, v in properties.items() if k not in shown},
+        }
+
+    @model_validator(mode="before")
+    @classmethod
+    def _read_border(cls, data: Any) -> Any:
+        if not isinstance(data, dict) or not isinstance(data.get("kind"), str):
+            return data
+        side = data.get("direction")
+        kind = border_kind_of(
+            data["kind"],
+            None if side is None else ScopeTerminalSide(side),
+            data.get("structure_kind"),
+        )
+        return {
+            k: v for k, v in data.items() if k not in ("structure_kind", "direction")
+        } | {"kind": kind}
 
 
 @dataclass(frozen=True)
@@ -98,7 +203,7 @@ class FeedbackRef(JsonRecord):
     (``fb<k>``), computed by ``netref_text``."""
 
     feedback_uid: Annotated[str, Field(alias="feedback")]
-    description: str = field(default="", compare=False)
+    description: str = field(default="", compare=False, metadata={"json": OMIT_DEFAULT})
 
 
 @dataclass(frozen=True)
@@ -111,7 +216,7 @@ class ControlRef(JsonRecord):
     name: Annotated[str, Field(alias="control")]
     terminal_uid: str | None
     front_panel_uid: str | None = None
-    description: str = field(default="", compare=False)
+    description: str = field(default="", compare=False, metadata={"json": OMIT_DEFAULT})
 
 
 @dataclass(frozen=True)
@@ -133,7 +238,7 @@ class ConstantRef(TypedValueRecord):
     label: str | None = None
     unit_label: str | None = None
     unit_label_visible: bool = False
-    description: str = field(default="", compare=False)
+    description: str = field(default="", compare=False, metadata={"json": OMIT_DEFAULT})
 
 
 @dataclass(frozen=True)
@@ -143,7 +248,7 @@ class UnresolvedRef(JsonRecord):
 
     node_name: Annotated[str, Field(alias="unresolved")]
     terminal: str
-    description: str = field(default="", compare=False)
+    description: str = field(default="", compare=False, metadata={"json": OMIT_DEFAULT})
 
 
 # One net reference: the closed set of things a wire's source can be.
@@ -228,7 +333,7 @@ class NetlistTerminalBinding(JsonRecord):
     # ``None`` for a node written without terminal lines (a local or global
     # variable), whose text does not carry it.
     index: int | None = None
-    path: tuple[str, ...] = ()
+    path: tuple[str, ...] = field(default=(), metadata={"json": OMIT_DEFAULT})
     # The terminal is hidden (objFlags bit 0x800000): it cannot be wired, so it has
     # no ``net`` and no ``default`` (spec §3, §4.1).
     hidden: bool = False
@@ -246,15 +351,9 @@ class AccessMode(StrEnum):
     WRITE = "write"
 
 
-class ScopeTerminalSide(StrEnum):
-    """Whether a structure's terminal takes a value in or hands one out."""
-
-    IN = "in"
-    OUT = "out"
-
-
 class ScopeKind(StrEnum):
-    """The kind of a structure; the value is the word the scope's JSON writes."""
+    """The kind of a structure; its keyword (``case-structure``, ``for-loop``) is
+    ``structure_words.structure_word``'s."""
 
     CASE = "case"
     FOR = "for"
@@ -544,7 +643,7 @@ class WhileLoopSettings(JsonSettings):
     """While Loop: ``stop`` is how its conditional terminal reads its Boolean
     (NI Structures reference, While Loop: "Stop if True" / "Continue if True")."""
 
-    json_kind: ClassVar[str | None] = "while"
+    json_kind: ClassVar[str | None] = WHILE_LOOP_WORD
 
     stop: LoopCondition
 
@@ -557,7 +656,7 @@ class ForLoopSettings(JsonSettings):
     parallel loop instances", unset when the file does not record one (NI
     Structures reference, For Loop)."""
 
-    json_kind: ClassVar[str | None] = "for"
+    json_kind: ClassVar[str | None] = FOR_LOOP_WORD
 
     stop: LoopCondition | None = None
     parallel: bool = False
@@ -570,7 +669,7 @@ class CaseSettings(JsonSettings):
     option of a string selector (NI LabVIEW manual, "Creating a Case Structure
     to Execute Conditional Code")."""
 
-    json_kind: ClassVar[str | None] = "case"
+    json_kind: ClassVar[str | None] = CASE_WORD
 
     case_insensitive: bool = False
 
@@ -608,6 +707,14 @@ class TunnelModeSetting(StrEnum):
 
     INDEXING = "indexing"
     CONCATENATING = "concatenating"
+
+
+# The two modes a terminal's line writes; the other two (Last Value on an output,
+# a plain tunnel on an input) are not written.
+TUNNEL_MODE_SETTING = {
+    TunnelMode.INDEXING: TunnelModeSetting.INDEXING,
+    TunnelMode.CONCATENATING: TunnelModeSetting.CONCATENATING,
+}
 
 
 @dataclass(frozen=True)
@@ -805,9 +912,9 @@ InstanceSettings = Annotated[
 ]
 
 ScopeSettings = Annotated[
-    Annotated[CaseSettings, Tag("case")]
-    | Annotated[ForLoopSettings, Tag("for")]
-    | Annotated[WhileLoopSettings, Tag("while")],
+    Annotated[CaseSettings, Tag(CASE_WORD)]
+    | Annotated[ForLoopSettings, Tag(FOR_LOOP_WORD)]
+    | Annotated[WhileLoopSettings, Tag(WHILE_LOOP_WORD)],
     Discriminator(kind_of),
 ]
 
@@ -833,7 +940,6 @@ class NetlistInstanceKind(StrEnum):
     VI_SERVER_REFERENCE = "vi-server-reference"
     GLOBAL_VARIABLE = "global-variable"
     SHARED_VARIABLE = "shared-variable"
-    IN_PLACE_ELEMENT = "in-place-element"
     BORDER_NODE = "border-node"
     CALL_LIBRARY = "call-library"
     EVENT_DATA_NODE = "event-data-node"
@@ -855,15 +961,69 @@ class ReferenceTargetKind(Enum):
     UNKNOWN = "?"
 
 
+# The word a reference's target is written with. lvnet writes ``this-vi``,
+# ``this-application`` and ``?`` as such, a control as ``front-panel::'<label>'`` and a
+# static VI by its name; JSON says which of the two the target is.
+REFERENCE_TARGET_WORDS = {
+    ReferenceTargetKind.THIS_VI: "this-vi",
+    ReferenceTargetKind.THIS_APPLICATION: "this-application",
+    ReferenceTargetKind.STATIC_VI: "static-vi",
+    ReferenceTargetKind.CONTROL: "control",
+    ReferenceTargetKind.UNKNOWN: "?",
+}
+
+
 @dataclass(frozen=True)
 class ReferenceTarget(JsonRecord):
     """What a VI Server reference constant references: the VI or the application
     (the class its type records), the front-panel ``control``, or, for a Static VI
     Reference, the VI ``vi`` it names."""
 
-    kind: ReferenceTargetKind
+    kind: Annotated[ReferenceTargetKind, *word_serializers(REFERENCE_TARGET_WORDS)]
     control: ControlRef | None = None
     vi: str | None = None
+
+
+# The keys of a node that only some kinds of node use (``json_for``).
+_FOR_SETTINGS_KINDS = json_for(
+    NetlistInstanceKind.FUNCTION,
+    NetlistInstanceKind.SHARED_VARIABLE,
+    NetlistInstanceKind.BORDER_NODE,
+    NetlistInstanceKind.CALL_LIBRARY,
+    NetlistInstanceKind.EXPRESS_VI,
+)
+_FOR_OBJECT_KINDS = json_for(
+    NetlistInstanceKind.PROPERTY_NODE,
+    NetlistInstanceKind.INVOKE_NODE,
+)
+_FOR_INVOKE = json_for(NetlistInstanceKind.INVOKE_NODE)
+_FOR_PROPERTY = json_for(NetlistInstanceKind.PROPERTY_NODE)
+_FOR_GLOBAL = json_for(NetlistInstanceKind.GLOBAL_VARIABLE)
+_FOR_VARIABLE_ACCESS = json_for(
+    NetlistInstanceKind.GLOBAL_VARIABLE,
+    NetlistInstanceKind.SHARED_VARIABLE,
+)
+_FOR_SHARED = json_for(NetlistInstanceKind.SHARED_VARIABLE)
+_FOR_REFERENCE = json_for(
+    NetlistInstanceKind.VI_SERVER_REFERENCE,
+    NetlistInstanceKind.LOCAL_VARIABLE,
+    NetlistInstanceKind.PROPERTY_NODE,
+    NetlistInstanceKind.INVOKE_NODE,
+)
+_FOR_SCRIPT = json_for(
+    NetlistInstanceKind.FORMULA_NODE,
+    NetlistInstanceKind.EXPRESSION_NODE,
+    NetlistInstanceKind.FREE_LABEL,
+)
+_FOR_FUNCTION = json_for(NetlistInstanceKind.FUNCTION)
+_FOR_SUBVI = json_for(NetlistInstanceKind.SUBVI)
+_FOR_PANE_PATTERN = json_for(NetlistInstanceKind.SUBVI, NetlistInstanceKind.EXPRESS_VI)
+_FOR_ROLES = json_for(
+    NetlistInstanceKind.FUNCTION,
+    NetlistInstanceKind.EVENT_DATA_NODE,
+    NetlistInstanceKind.EVENT_FILTER_NODE,
+    NetlistInstanceKind.BORDER_NODE,
+)
 
 
 @dataclass
@@ -886,18 +1046,26 @@ class NetlistInstance(JsonRecord):
     # JSON ``settings``, but never folds into ``name``/``NetRef`` -- net names and
     # occurrence tags stay what they are (an And and an Or Compound Arithmetic are
     # different COMPONENTS but must not become different NET-naming identities).
-    settings: InstanceSettings | None = None
+    settings: InstanceSettings | None = field(
+        default=None, metadata=_FOR_SETTINGS_KINDS
+    )
     # A Property Node's target object CLASS (e.g. "Bool", "Numeric", "VI" --
     # LabVIEW's own label under the node's icon) -- ``None`` for every other
     # instance kind. An Invoke Node's target object CLASS (e.g. "Library",
     # "VI Server") reuses this SAME field -- a Property Node is never an
     # Invoke Node, so the two never co-occur. Annotation ONLY, same
     # rendering/JSON treatment as ``operation`` above.
-    object_name: str | None = None
+    object_name: str | None = field(
+        default=None, metadata=_FOR_OBJECT_KINDS
+    )
     # The object-model id a Property or Invoke Node stores (``oMId``), and an Invoke
     # Node's method code; ``None`` for every other instance kind.
-    object_method_id: str | None = None
-    method_code: int | None = None
+    object_method_id: str | None = field(
+        default=None, metadata=_FOR_OBJECT_KINDS
+    )
+    method_code: int | None = field(
+        default=None, metadata=_FOR_INVOKE
+    )
     # An Invoke Node's method name -- the entire meaning of the node --
     # ``None`` for every other instance kind.
     # A distinct concept from cpdArith's ``operation``, so it gets its own
@@ -906,7 +1074,9 @@ class NetlistInstance(JsonRecord):
     # file) -- ``inputs``/``outputs`` stay numeric; this is the one thing we
     # CAN say faithfully about an invoke call. Annotation ONLY, same
     # rendering/JSON treatment as ``operation``/``object_name`` above.
-    method_name: str | None = None
+    method_name: str | None = field(
+        default=None, metadata=_FOR_INVOKE
+    )
     # The callee's class/lib-qualified identity (``op.qualified_name``, e.g.
     # "TestResult.lvclass:addError.vi"; a dynamic-dispatch call = its declaring
     # parent class). Pass-THROUGH for consumers (render/diff/JSON) that want the
@@ -918,29 +1088,43 @@ class NetlistInstance(JsonRecord):
     qualified_name: str | None = None
     # Accessed properties (Property Node only) -- empty for every other
     # instance. See ``NetlistPropertyAccess``.
-    properties: list[NetlistPropertyAccess] = field(default_factory=list)
+    properties: list[NetlistPropertyAccess] = field(
+        default_factory=list, metadata=_FOR_PROPERTY
+    )
     # A global variable's Global VI, by its qualified name as the calling VI
     # records it (``name`` is the control read or written) -- ``None`` for every
     # other instance kind.
-    global_vi: str | None = None
+    global_vi: str | None = field(
+        default=None, metadata=_FOR_GLOBAL
+    )
     # Which end of the variable a global or Shared Variable node taps -- ``None``
     # for every other instance kind.
-    access: AccessMode | None = None
+    access: AccessMode | None = field(
+        default=None, metadata=_FOR_VARIABLE_ACCESS
+    )
     # A Shared Variable's project library, by its qualified name as the calling VI
     # records it (``name`` is the variable) -- ``None`` for every other instance
     # kind, and for a Shared Variable whose library the VI does not record.
-    library: str | None = None
+    library: str | None = field(
+        default=None, metadata=_FOR_SHARED
+    )
     # Why a Shared Variable's library link could not be read (the link-table
     # record for it did not decode) -- ``None`` for every other instance kind and
     # for a variable whose library is known.
-    library_unreadable: str | None = None
+    library_unreadable: str | None = field(
+        default=None, metadata=_FOR_SHARED
+    )
     # What a VI Server reference constant references (``kind`` is
     # ``VI_SERVER_REFERENCE``) -- ``None`` for every other instance kind.
-    reference: ReferenceTarget | None = None
+    reference: ReferenceTarget | None = field(
+        default=None, metadata=_FOR_REFERENCE
+    )
     # A Formula Node's or Expression Node's formula text -- ``None`` for every
     # other instance kind and for a node whose text the VI does not store where
     # lvkit reads it.
-    script: str | None = None
+    script: str | None = field(
+        default=None, metadata=_FOR_SCRIPT
+    )
     # The node's label text, whether that label is shown (``False`` with no label)
     # and the node's caption (``NodeLabelSettings``).
     label: str | None = None
@@ -948,24 +1132,39 @@ class NetlistInstance(JsonRecord):
     caption: str | None = None
     # A function's primitive id as the file stores it; ``None`` for every other
     # instance kind (``FunctionSettings.primitive_id``).
-    primitive_id: int | None = None
+    primitive_id: int | None = field(
+        default=None, metadata=_FOR_FUNCTION
+    )
     # A function's right-click options by NI's name for each (``Read Lines``), each
     # as its object flags state it (``data/function_options.json``); empty for a
     # function without any and for every other instance kind.
-    options: dict[str, bool] = field(default_factory=dict)
+    options: dict[str, bool] = field(
+        default_factory=dict, metadata=_FOR_FUNCTION
+    )
     # A subVI call's polymorphic VI, by its qualified name, when the call runs one
     # of its variants; ``None`` for every other call (``SubviSettings.polymorphic``).
-    polymorphic: str | None = None
+    polymorphic: str | None = field(
+        default=None, metadata=_FOR_SUBVI
+    )
     # A subVI or Express VI call's connector-pane pattern id as the calling VI
     # records it: every slot of the callee's pane, so its unwired ``Void`` terminals
     # have no line. The call's line states it only when it differs from the one its
     # ``uses:`` entry states (the entry takes its callee's first call, in uid
     # order). ``None`` when the VI records none: every ``Void`` terminal is written.
-    pattern: int | None = None
+    pattern: int | None = field(
+        default=None, metadata=_FOR_PANE_PATTERN
+    )
     # The positions of the terminals the node acts on and of its rows, as the file
     # marks them (``RoleNodeSettings``); empty for a node with no rows.
-    object_terminals: tuple[int, ...] = ()
-    row_terminals: tuple[int, ...] = ()
+    object_terminals: tuple[int, ...] = field(
+        default=(), metadata=_FOR_ROLES
+    )
+    row_terminals: tuple[int, ...] = field(
+        default=(), metadata=_FOR_ROLES
+    )
+
+    def _written_owner(self) -> NetlistInstanceKind:
+        return self.kind
 
     def __post_init__(self) -> None:
         if self.qualified_name is None:
@@ -976,7 +1175,7 @@ class ErrorCase(StrEnum):
     """What an error cluster selector's frame matches by its status: ``NO_ERROR``
     the status False, ``ERROR`` every error (status True)."""
 
-    NO_ERROR = "no_error"
+    NO_ERROR = "no-error"
     ERROR = "error"
 
 
@@ -1030,41 +1229,53 @@ class CaseMatch:
 class NetlistFrame(JsonRecord):
     """One frame of a scope (a case's frame, an event's frame, a sequence's frame,
     or a loop's single implicit body). A frame is addressed by its place in the
-    scope's ``frames``."""
+    scope's ``frames``. JSON writes only the keys its structure's kind uses
+    (``json_for``)."""
 
+    body: list[NetlistItem]
     # A case's default frame, a Conditional Disable's default frame (the one with no
     # condition).
-    is_default: bool
-    body: list[NetlistItem]
-    # When ``body`` is empty: True -> render "(pass-through)" (the structure
-    # has an output tunnel, so LabVIEW still routes a value through even
-    # though this frame has no operations); False -> "(empty)". Computed at
-    # build time via ``_has_output_tunnel_gn`` since the renderer only sees
-    # the IR, not the original graph operation.
-    passthrough: bool = False
+    is_default: bool = field(
+        default=False, metadata=json_for(ScopeKind.CASE, ScopeKind.DISABLED)
+    )
+    # Whether the structure has an output tunnel, so that an empty frame still
+    # routes a value through; computed from the tunnels, so JSON leaves it out.
+    passthrough: bool = field(default=False, metadata={"json": OMIT})
     # A case frame's selector values and ranges, in the order the file stores them;
-    # empty for a default frame that matches no value of its own and for non-case
-    # frames. A frame of an error cluster selector matches the codes here and its
-    # status by ``error_case``.
-    matches: tuple[CaseMatch, ...] = ()
-    error_case: ErrorCase | None = None
+    # empty for a default frame that matches no value of its own. A frame of an
+    # error cluster selector matches the codes here and its status by
+    # ``error_case``.
+    matches: tuple[CaseMatch, ...] = field(
+        default=(), metadata=json_for(ScopeKind.CASE)
+    )
+    error_case: ErrorCase | None = field(
+        default=None, metadata={**json_for(ScopeKind.CASE), "json": OMIT_DEFAULT}
+    )
     # An error cluster selector's frame that matches every error code (a range open
     # at both ends).
-    all_codes: bool = False
+    all_codes: bool = field(
+        default=False, metadata={**json_for(ScopeKind.CASE), "json": OMIT_DEFAULT}
+    )
     # A Sequence frame's or an Event Structure frame's index.
-    index: int | None = None
+    index: int | None = field(
+        default=None, metadata=json_for(ScopeKind.SEQUENCE, ScopeKind.EVENT)
+    )
     # A Conditional Disable frame's condition; ``None`` for its default frame and
     # for every other frame.
-    condition: str | None = None
+    condition: str | None = field(default=None, metadata=json_for(ScopeKind.DISABLED))
     # The label text LabVIEW stores for the Event Structure frame it last displayed
     # (``[1] "Stop", "Quit": Value Change``, which names events of one type
     # together); ``None`` for every other frame, whose label the events give.
-    displayed_label: str | None = None
+    displayed_label: str | None = field(
+        default=None, metadata={**json_for(ScopeKind.EVENT), "json": OMIT_DEFAULT}
+    )
     # An event frame's events, in the order the file lists them.
-    events: list[NetlistEvent] = field(default_factory=list)
+    events: list[NetlistEvent] = field(
+        default_factory=list, metadata=json_for(ScopeKind.EVENT)
+    )
     # A Disable structure's running subdiagram (``activeDiag``): a Diagram Disable's
     # enabled one, the one a Conditional Disable or Type Specialization takes.
-    active: bool = False
+    active: bool = field(default=False, metadata=json_for(ScopeKind.DISABLED))
 
 
 class UnknownDefault(Enum):
@@ -1102,18 +1313,20 @@ class DefaultValue(TypedValueRecord):
     @classmethod
     def _shape_schema(cls, written: dict[str, Any]) -> None:
         super()._shape_schema(written)
-        written["properties"]["kind"] = {"enum": ["value", "behavior", "unknown"]}
+        written["properties"]["kind"] = {"enum": ["value", "behavior", UNKNOWN]}
         written["properties"]["behavior"] = {
             "enum": [behavior.value for behavior in DefaultBehavior]
         }
         written["required"] = ["kind"]
 
-    def _written_extra(self, written: dict[str, Any], verbose: bool) -> dict[str, Any]:
+    def _written_extra(
+        self, written: dict[str, Any], info: SerializationInfo
+    ) -> dict[str, Any]:
         if isinstance(self.value, DefaultBehavior):
             return {"kind": "behavior", **written, "behavior": self.value.value}
         if isinstance(self.value, UnknownDefault):
-            return {"kind": "unknown", **written}
-        return {"kind": "value", **super()._written_extra(written, verbose)}
+            return {"kind": UNKNOWN, **written}
+        return {"kind": "value", **super()._written_extra(written, info)}
 
     @model_validator(mode="before")
     @classmethod
@@ -1121,12 +1334,12 @@ class DefaultValue(TypedValueRecord):
         if not isinstance(data, dict):
             return data
         kind = data.get("kind")
-        if kind not in ("value", "behavior", "unknown"):
+        if kind not in ("value", "behavior", UNKNOWN):
             raise ValueError("not a default value")
         read = {k: v for k, v in data.items() if k not in ("kind", "behavior")}
         if kind == "behavior":
             read["value"] = DefaultBehavior(data["behavior"])
-        elif kind == "unknown":
+        elif kind == UNKNOWN:
             read["value"] = UnknownDefault.UNKNOWN
         else:
             return TypedValueRecord._read_typed_value.__func__(cls, read)  # type: ignore[attr-defined]
@@ -1169,7 +1382,7 @@ class GammaMerge(JsonRecord):
     the source of the ``in selector`` line of the structure's block.
     """
 
-    json_kind: ClassVar[str | None] = "case-output-tunnel"
+    json_kind: ClassVar[str | None] = TUNNEL_WORD
 
     net: StructureTerminal
     selector: NetRef | None
@@ -1194,7 +1407,7 @@ class MuMerge(JsonRecord):
     initializer, its depth) is its ``ScopeTerminal`` in ``NetlistScope.terminals``.
     """
 
-    json_kind: ClassVar[str | None] = "shift-register"
+    json_kind: ClassVar[str | None] = SHIFT_REGISTER_WORD
 
     net: StructureTerminal
     recur: NetRef | None
@@ -1215,11 +1428,11 @@ class EtaMerge(JsonRecord):
     the rare unwired/broken-wire case, never omitted.
     """
 
-    json_kind: ClassVar[str | None] = "loop-output-tunnel"
+    json_kind: ClassVar[str | None] = TUNNEL_WORD
 
     net: StructureTerminal
     value: NetRef | DefaultValue
-    condition: NetRef | None = None
+    condition: NetRef | None = field(default=None, metadata={"json": OMIT_DEFAULT})
 
 
 @dataclass(frozen=True)
@@ -1230,7 +1443,7 @@ class SequenceLocalDrive(JsonRecord):
     scope's ``frames``. A reader in a later frame references the same
     net, a ``StructureTerminal`` of kind ``SEQUENCE_LOCAL``."""
 
-    json_kind: ClassVar[str | None] = "sequence-local"
+    json_kind: ClassVar[str | None] = SEQUENCE_LOCAL_WORD
 
     net: StructureTerminal
     value: NetRef
@@ -1245,7 +1458,7 @@ class SequenceLocalUnreadable(JsonRecord):
     reference the net. ``position`` is that frame's place in the scope's
     ``frames``."""
 
-    json_kind: ClassVar[str | None] = "sequence-local-unreadable"
+    json_kind: ClassVar[str | None] = SEQUENCE_LOCAL_WORD
 
     net: StructureTerminal
     reason: str
@@ -1260,7 +1473,7 @@ class FrameOutputDrive(JsonRecord):
     frame at ``position`` of the scope's ``frames``. Only a frame that wires
     the tunnel has one -- data leaves each frame as it finishes."""
 
-    json_kind: ClassVar[str | None] = "frame-output"
+    json_kind: ClassVar[str | None] = TUNNEL_WORD
 
     net: StructureTerminal
     value: NetRef
@@ -1284,13 +1497,57 @@ class ScopeTerminal(JsonRecord):
     net: StructureTerminal
     direction: ScopeTerminalSide
     declared: TunnelType = TunnelType()
-    hidden: bool = False
-    source: NetRef | DefaultValue | None = None
-    mode: TunnelMode | None = None
-    conditional: bool = False
-    depth: int = 1
-    back: tuple[NetRef | DefaultValue, ...] = ()
-    frame: int | None = None
+    hidden: bool = field(default=False, metadata={"json": OMIT_DEFAULT})
+    source: NetRef | DefaultValue | None = field(
+        default=None, metadata={"json": OMIT_DEFAULT}
+    )
+    mode: TunnelMode | None = field(default=None, metadata={"json": OMIT_DEFAULT})
+    conditional: bool = field(default=False, metadata={"json": OMIT_DEFAULT})
+    depth: int = field(default=1, metadata={"json": OMIT_DEFAULT})
+    back: tuple[NetRef | DefaultValue, ...] = field(
+        default=(), metadata={"json": OMIT_DEFAULT}
+    )
+    frame: int | None = field(default=None, metadata={"json": OMIT_DEFAULT})
+
+    def _written_extra(
+        self, written: dict[str, Any], info: SerializationInfo
+    ) -> dict[str, Any]:
+        """The mode as its word; indexing disabled is not written."""
+        setting = TUNNEL_MODE_SETTING.get(self.mode) if self.mode is not None else None
+        if setting is None:
+            written.pop("mode", None)
+        else:
+            written["mode"] = setting.value
+        return written
+
+    @classmethod
+    def _shape_schema(cls, written: dict[str, Any]) -> None:
+        super()._shape_schema(written)
+        written["properties"]["mode"] = {
+            "enum": [setting.value for setting in TunnelModeSetting]
+        }
+
+    @model_validator(mode="before")
+    @classmethod
+    def _read_mode(cls, data: Any) -> Any:
+        """A loop tunnel with no mode is indexing disabled: a plain tunnel on an
+        input, Last Value on an output."""
+        if not isinstance(data, dict) or isinstance(data.get("mode"), TunnelMode):
+            return data
+        mode = data.get("mode")
+        if mode is not None:
+            by_word = {v.value: k for k, v in TUNNEL_MODE_SETTING.items()}
+            return {**data, "mode": by_word[mode]}
+        net = data.get("net")
+        if (
+            isinstance(net, dict)
+            and net.get("kind") == TUNNEL_WORD
+            and net.get("structure_kind") in LOOP_WORDS
+        ):
+            faces_in = net.get("direction") == ScopeTerminalSide.IN
+            lone = TunnelMode.PASSTHROUGH if faces_in else TunnelMode.LAST_VALUE
+            return {**data, "mode": lone}
+        return data
 
     @property
     def shift_state(self) -> ShiftRegisterSettings:
@@ -1300,14 +1557,42 @@ class ScopeTerminal(JsonRecord):
         )
 
 
+_OUTPUT_TAG_BY_CLASS: dict[type, str] = {
+    GammaMerge: "case-output",
+    MuMerge: "shift-register",
+    EtaMerge: "loop-output",
+    SequenceLocalDrive: "sequence-local",
+    SequenceLocalUnreadable: "sequence-local-unreadable",
+    FrameOutputDrive: "frame-output",
+}
+
+
+def _output_tag(value: Any) -> str | None:
+    """Which member of ``ScopeOutput`` ``value`` is. Three of them are written with
+    the ``tunnel`` word and two with ``sequence-local``, so a written one is told by
+    the keys only it has."""
+    if not isinstance(value, dict):
+        return _OUTPUT_TAG_BY_CLASS.get(type(value))
+    for key, tag in (
+        ("cases", "case-output"),
+        ("recur", "shift-register"),
+        ("reason", "sequence-local-unreadable"),
+    ):
+        if key in value:
+            return tag
+    if value.get("kind") == SEQUENCE_LOCAL_WORD:
+        return "sequence-local"
+    return "frame-output" if "position" in value else "loop-output"
+
+
 ScopeOutput = Annotated[
-    Annotated[GammaMerge, Tag("case-output-tunnel")]
+    Annotated[GammaMerge, Tag("case-output")]
     | Annotated[MuMerge, Tag("shift-register")]
-    | Annotated[EtaMerge, Tag("loop-output-tunnel")]
+    | Annotated[EtaMerge, Tag("loop-output")]
     | Annotated[SequenceLocalDrive, Tag("sequence-local")]
     | Annotated[SequenceLocalUnreadable, Tag("sequence-local-unreadable")]
     | Annotated[FrameOutputDrive, Tag("frame-output")],
-    Discriminator(kind_of),
+    Discriminator(_output_tag),
 ]
 
 
@@ -1334,23 +1619,30 @@ class NetlistScope(JsonRecord):
     # every other scope kind; the default (True/Flat) is also the lvnet
     # renderer's pre-existing hard-coded fallback, so an unpopulated
     # construction path renders exactly as before.
-    sequence_is_flat: bool = True
+    sequence_is_flat: bool = field(default=True, metadata={"json": OMIT})
     # Disabled-only (kind == "disabled") sub-kind: WHICH disable-family
     # structure this is (Diagram / Conditional / Type Specialization),
     # straight from ``DisableStructureNode.kind``. Meaningless for every
     # other scope kind; the default (DIAGRAM) is also the lvnet renderer's
     # pre-existing hard-coded fallback.
-    disable_kind: DisableStructureKind = DisableStructureKind.DIAGRAM
+    disable_kind: DisableStructureKind = field(
+        default=DisableStructureKind.DIAGRAM, metadata={"json": OMIT}
+    )
     # The structure's own settings (``CaseSettings`` / ``ForLoopSettings`` /
     # ``WhileLoopSettings``) -- ``None`` for every other scope kind.
-    settings: ScopeSettings | None = None
+    settings: ScopeSettings | None = field(
+        default=None,
+        metadata=json_for(ScopeKind.CASE, ScopeKind.FOR, ScopeKind.WHILE),
+    )
     # Every terminal the structure declares, in the order its block lists them:
     # selector, count, condition, iteration, timeout, dynamic, the input tunnels,
     # the output tunnels, then the shift registers.
     terminals: list[ScopeTerminal] = field(default_factory=list)
     # A loop's conditional terminal: the wire into it, written inside the body;
     # ``None`` when unwired (and for a loop with no conditional terminal).
-    condition: NetRef | None = None
+    condition: NetRef | None = field(
+        default=None, metadata=json_for(ScopeKind.FOR, ScopeKind.WHILE)
+    )
     # One merge per structural value-merge point on this scope: a case
     # (kind == "case") carries one ``GammaMerge`` per output tunnel (see
     # ``_build_case_outputs_gn``); a loop (kind in ("for", "while")) carries
@@ -1360,6 +1652,44 @@ class NetlistScope(JsonRecord):
     # ``SequenceLocalDrive`` per written sequence local. Empty for every other
     # scope kind (disabled/event have no such merge).
     outputs: list[ScopeOutput] = field(default_factory=list)
+
+    def _written_owner(self) -> ScopeKind:
+        return self.kind
+
+    def _written_extra(
+        self, written: dict[str, Any], info: SerializationInfo
+    ) -> dict[str, Any]:
+        """The structure's keyword as its kind, and each frame with the keys its
+        kind uses."""
+        verbose = verbose_requested(info)
+        written["kind"] = structure_word(
+            self.kind,
+            sequence_is_flat=self.sequence_is_flat,
+            disable_kind=self.disable_kind,
+        )
+        written["frames"] = [
+            unused_keys(frame, NetlistFrame, self.kind, verbose)
+            for frame in written["frames"]
+        ]
+        return written
+
+    @classmethod
+    def _shape_schema(cls, written: dict[str, Any]) -> None:
+        super()._shape_schema(written)
+        written["properties"]["kind"] = {"enum": sorted(STRUCTURE_WORDS)}
+
+    @model_validator(mode="before")
+    @classmethod
+    def _read_structure_word(cls, data: Any) -> Any:
+        if not isinstance(data, dict) or data.get("kind") not in STRUCTURE_WORDS:
+            return data
+        parts = structure_word_parts(data["kind"])
+        return {
+            **data,
+            "kind": parts.kind,
+            "sequence_is_flat": parts.sequence_is_flat,
+            "disable_kind": parts.disable_kind,
+        }
 
 
 @dataclass(frozen=True)
@@ -1456,13 +1786,12 @@ def _item_tag(value: Any) -> str | None:
     kind = kind_of(value)
     if kind in _NODE_KIND_WORDS:
         return "node"
-    if kind in _STRUCTURE_KIND_WORDS:
+    if kind in STRUCTURE_WORDS:
         return "structure"
     return kind
 
 
 _NODE_KIND_WORDS = frozenset(k.value for k in NetlistInstanceKind)
-_STRUCTURE_KIND_WORDS = frozenset(k.value for k in ScopeKind)
 
 NetlistItem = Annotated[
     Annotated[NetlistInstance, Tag("node")]
@@ -1613,9 +1942,11 @@ class ConnectorPaneTerminal(TypedValueRecord):
     typed_top: ClassVar[bool] = True
     json_added: ClassVar[dict[str, dict[str, Any]]] = {"required": {"type": "boolean"}}
 
-    def _written_extra(self, written: dict[str, Any], verbose: bool) -> dict[str, Any]:
+    def _written_extra(
+        self, written: dict[str, Any], info: SerializationInfo
+    ) -> dict[str, Any]:
         return {
-            **super()._written_extra(written, verbose),
+            **super()._written_extra(written, info),
             "required": self.is_required,
         }
 
@@ -1711,6 +2042,13 @@ _DEPENDENCY_KIND_OF_NODE_TYPE = {
 }
 
 
+# A dependency's kind is written as the word its ``uses:`` line has.
+DependencyKindField = Annotated[
+    DependencyKind,
+    *word_serializers({kind: kind.lvnet_word for kind in DependencyKind}),
+]
+
+
 @dataclass(frozen=True)
 class TypeSpecialization(JsonRecord):
     """A Type Specialization Structure of a VI saved inside its caller (a
@@ -1752,7 +2090,7 @@ class NetlistDependency(JsonRecord):
     graph) -- NEVER fabricated, same rule as ``path`` above.
     """
 
-    kind: DependencyKind
+    kind: DependencyKindField
     qualified: str
     path: str | None
     interface: list[ConnectorPaneTerminal] = field(default_factory=list)
@@ -1784,7 +2122,9 @@ class NetlistModule(JsonRecord):
 
     json_added: ClassVar[dict[str, dict[str, Any]]] = {"format": {"const": JSON_FORMAT}}
 
-    def _written_extra(self, written: dict[str, Any], verbose: bool) -> dict[str, Any]:
+    def _written_extra(
+        self, written: dict[str, Any], info: SerializationInfo
+    ) -> dict[str, Any]:
         """``format`` and the VI named from its project's folder."""
         return {
             "format": JSON_FORMAT,

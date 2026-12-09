@@ -92,7 +92,7 @@ def _frames(node: object) -> list[int]:
     """Every ``frame`` integer a JSON terminal carries."""
     found: list[int] = []
     if isinstance(node, dict):
-        if isinstance(node.get("frame"), int) and "mode" in node:
+        if isinstance(node.get("frame"), int) and "net" in node:
             found.append(node["frame"])
         for value in node.values():
             found += _frames(value)

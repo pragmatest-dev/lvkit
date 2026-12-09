@@ -40,6 +40,7 @@ from lvkit.graph.netlist_models import (
     ControlRef,
     FeedbackSettings,
     FunctionSettings,
+    NetlistInstanceKind,
     NodeTerminal,
     ScopeKind,
     ScopeTerminal,
@@ -167,10 +168,9 @@ def test_instance_and_scope_are_kind_tagged_and_nested():
             "type": {"kind": "DBL"},
             "source": {
                 "node": "7",
+                "name": "Increment",
                 "terminal": "out",
                 "index": None,
-                "path": [],
-                "description": "",
             },
             "caption": None,
             "caption_visible": False,
@@ -185,7 +185,11 @@ def test_instance_and_scope_are_kind_tagged_and_nested():
     ]
 
     # A node's `kind` is its kind, a structure's the structure kind.
-    assert [item["kind"] for item in d["body"]] == ["function", "case", "function"]
+    assert [item["kind"] for item in d["body"]] == [
+        "function",
+        "case-structure",
+        "function",
+    ]
 
     inst = d["body"][0]
     assert inst["name"] == "Increment"
@@ -194,7 +198,6 @@ def test_instance_and_scope_are_kind_tagged_and_nested():
         "control": "n",
         "terminal_uid": None,
         "front_panel_uid": None,
-        "description": "",
     }
     assert inst["outputs"][0]["net"]["terminal"] == "out"
     # An instance with no settings has none.
@@ -202,15 +205,18 @@ def test_instance_and_scope_are_kind_tagged_and_nested():
 
     sc = d["body"][1]
     assert [(t["net"]["kind"], t["direction"]) for t in sc["terminals"]] == [
-        ("case selector terminal", "in")
+        ("selector", "in")
     ]
+    assert sc["terminals"][0]["net"] == {
+        "structure": "3",
+        "structure_kind": "case-structure",
+        "kind": "selector",
+    }
     assert sc["terminals"][0]["source"]["terminal"] == "sel"
     # Frames nest their body recursively, each item tagged by its kind.
     assert sc["frames"][0]["matches"] == [True]
     assert sc["frames"][0]["body"][0]["kind"] == "function"
-    assert sc["frames"][1]["is_default"] is True
-    assert sc["frames"][1]["passthrough"] is True
-    assert sc["frames"][1]["body"] == []
+    assert sc["frames"][1] == {"body": [], "is_default": True, "matches": []}
 
 
 def test_feedback_item_is_kind_tagged_with_shift_register_shape():
@@ -236,10 +242,9 @@ def test_feedback_item_is_kind_tagged_with_shift_register_shape():
     assert item["init"] == {"kind": "value", "type": {"kind": "DBL"}, "value": 0.0}
     assert item["recur"] == {
         "node": "now",
+        "name": "now",
         "terminal": None,
         "index": 0,
-        "path": [],
-        "description": "",
     }
 
     # A never-written Feedback Node's recurring value serializes as null, not omitted.
@@ -306,17 +311,18 @@ def test_case_scope_outputs_carries_output_tunnel_shape():
 
     d = netlist_to_dict(module)
     sc = d["body"][0]
-    assert sc["kind"] == "case"
+    assert sc["kind"] == "case-structure"
     assert len(sc["outputs"]) == 1
 
     tunnel = sc["outputs"][0]
-    assert tunnel["kind"] == "case-output-tunnel"
-    net = tunnel["net"]
-    assert (net["structure"], net["kind"], net["ordinal"]) == (
-        "9",
-        "case output tunnel",
-        0,
-    )
+    assert tunnel["kind"] == "tunnel"
+    assert tunnel["net"] == {
+        "structure": "9",
+        "structure_kind": "case-structure",
+        "kind": "tunnel",
+        "direction": "out",
+        "ordinal": 0,
+    }
     assert tunnel["selector"]["terminal"] == "sel2"
     assert len(tunnel["cases"]) == 2
 
@@ -392,42 +398,54 @@ def test_loop_scope_outputs_carries_shift_register_and_tunnel_shape():
 
     d = netlist_to_dict(module)
     sc = d["body"][0]
-    assert sc["kind"] == "for"
+    assert sc["kind"] == "for-loop"
     assert [o["kind"] for o in sc["outputs"]] == [
         "shift-register",
         "shift-register",
-        "loop-output-tunnel",
-        "loop-output-tunnel",
+        "tunnel",
+        "tunnel",
     ]
 
     sr0 = sc["outputs"][0]
-    assert (sr0["net"]["kind"], sr0["net"]["ordinal"]) == ("shift register", 0)
+    assert (sr0["net"]["kind"], sr0["net"]["direction"], sr0["net"]["ordinal"]) == (
+        "shift-register",
+        "in",
+        0,
+    )
     assert sr0["recur"]["terminal"] == "result"
     assert "kind" not in sr0["recur"]
 
     initial = {
-        (t["net"]["kind"], t["net"]["ordinal"]): t["source"] for t in sc["terminals"]
+        (t["net"]["kind"], t["net"]["ordinal"]): t["source"]
+        for t in sc["terminals"]
+        if "source" in t
     }
-    assert initial[("shift register", 0)] == {
+    assert initial[("shift-register", 0)] == {
         "kind": "value",
         "type": {"kind": "I32"},
         "value": 0,
     }
-    assert initial[("shift register", 1)]["terminal"] == "seed_net"
-    assert "kind" not in initial[("shift register", 1)]
+    assert initial[("shift-register", 1)]["terminal"] == "seed_net"
+    assert "kind" not in initial[("shift-register", 1)]
     # A shift register genuinely never written to has a null recurring value -- not
     # an unresolved placeholder.
     assert sc["outputs"][1]["recur"] is None
 
     out0 = sc["outputs"][2]
-    assert (out0["net"]["kind"], out0["net"]["ordinal"]) == ("loop output tunnel", 0)
-    modes = {
-        (t["net"]["kind"], t["net"]["ordinal"]): (t["mode"], t["conditional"])
-        for t in sc["terminals"]
+    assert (out0["net"]["kind"], out0["net"]["direction"], out0["net"]["ordinal"]) == (
+        "tunnel",
+        "out",
+        0,
+    )
+    outputs = {
+        t["net"]["ordinal"]: t for t in sc["terminals"] if t["net"]["kind"] == "tunnel"
     }
-    assert modes[("loop output tunnel", 0)] == ("INDEXING", False)
-    assert modes[("loop output tunnel", 1)] == ("LAST_VALUE", True)
-    assert out0["condition"] is None
+    # Indexing is the word ``indexing``; Last Value is indexing disabled, no mode.
+    assert outputs[0]["mode"] == "indexing"
+    assert "conditional" not in outputs[0]
+    assert "mode" not in outputs[1]
+    assert outputs[1]["conditional"] is True
+    assert "condition" not in out0
     assert out0["value"]["terminal"] == "result"
 
 def test_instance_carries_cpdarith_operation():
@@ -508,10 +526,9 @@ def test_input_binding_carries_inverted_flag():
     # Net identity is untouched by the flag.
     assert inputs[1]["net"] == {
         "node": "20",
+        "name": "Equal?",
         "terminal": "equal",
         "index": None,
-        "path": [],
-        "description": "",
     }
 
 
@@ -544,6 +561,7 @@ def test_property_node_instance_carries_structured_properties_and_object():
             _out("99", "1"),
             _out("99", "Enabled"),
         ],
+        kind=NetlistInstanceKind.PROPERTY_NODE,
         object_name="Bool",
         properties=[
             NetlistPropertyAccess(
@@ -575,7 +593,6 @@ def test_property_node_instance_carries_structured_properties_and_object():
                 "control": "True",
                 "terminal_uid": None,
                 "front_panel_uid": None,
-                "description": "",
             },
             "index": 0,
             "segments": ["Disabled"],
@@ -586,10 +603,9 @@ def test_property_node_instance_carries_structured_properties_and_object():
             "direction": "read",
             "net": {
                 "node": "99",
+                "name": "Property Node",
                 "terminal": "Enabled",
                 "index": None,
-                "path": [],
-                "description": "",
             },
             "index": 0,
             "segments": ["Enabled"],
@@ -609,6 +625,7 @@ def test_property_node_write_property_with_unwired_value_serializes_null_net():
         occurrence=None,
         inputs=[],
         outputs=[],
+        kind=NetlistInstanceKind.PROPERTY_NODE,
         object_name="Bool",
         properties=[
             NetlistPropertyAccess(
@@ -632,7 +649,7 @@ def test_property_node_write_property_with_unwired_value_serializes_null_net():
 
 
 def test_non_property_instance_has_no_object_and_empty_properties():
-    """An ordinary instance (not a Property Node) has no ``object_name`` and no
+    """An ordinary instance (not a Property Node) writes no ``object_name`` and no
     ``properties``."""
     inst = NetlistInstance(
         uid="1",
@@ -645,8 +662,8 @@ def test_non_property_instance_has_no_object_and_empty_properties():
 
     d = netlist_to_dict(module)
     body_inst = d["body"][0]
-    assert body_inst["object_name"] is None
-    assert body_inst["properties"] == []
+    assert "object_name" not in body_inst
+    assert "properties" not in body_inst
 
 
 def test_invoke_node_instance_carries_method_and_object():
@@ -675,6 +692,7 @@ def test_invoke_node_instance_carries_method_and_object():
             ),
         ],
         outputs=[_out("6753", "1")],
+        kind=NetlistInstanceKind.INVOKE_NODE,
         object_name="Tree (strict)",
         method_name="Point To Row Column",
     )
@@ -703,6 +721,7 @@ def test_invoke_node_without_object_name_has_null_object_but_keeps_method():
         occurrence=None,
         inputs=[],
         outputs=[],
+        kind=NetlistInstanceKind.INVOKE_NODE,
         method_name="Some Method",
     )
     module = NetlistModule(vi_name="p.vi", inputs=[], outputs=[], body=[inst])
@@ -714,8 +733,8 @@ def test_invoke_node_without_object_name_has_null_object_but_keeps_method():
 
 
 def test_non_invoke_instance_has_no_method():
-    """Regression: an ordinary instance (not an Invoke Node) must serialize
-    with no method -- ``method_name`` is ``None``."""
+    """Regression: an ordinary instance (not an Invoke Node) writes no
+    ``method_name``."""
     inst = NetlistInstance(
         uid="1",
         name="Not Equal?",
@@ -726,7 +745,7 @@ def test_non_invoke_instance_has_no_method():
     module = NetlistModule(vi_name="p.vi", inputs=[], outputs=[], body=[inst])
 
     d = netlist_to_dict(module)
-    assert d["body"][0]["method_name"] is None
+    assert "method_name" not in d["body"][0]
 
 
 def test_non_case_scope_outputs_is_empty_list():
@@ -894,7 +913,7 @@ def test_verbose_adds_dependencies_manifest_with_interface():
     d = netlist_to_dict(_verbose_fixture_module(), verbose=True)
 
     (dependency,) = d["dependencies"]
-    assert dependency["kind"] == "subVI"
+    assert dependency["kind"] == "subvi"
     assert dependency["qualified"] == "Lib.lvlib:Sub.vi"
     assert dependency["path"] == "./Lib.lvlib/Sub.vi"
     assert [

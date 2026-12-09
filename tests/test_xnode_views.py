@@ -68,13 +68,13 @@ def test_a_match_regular_expression_xnode_is_named_by_its_library(
     )
     assert json_body(views) == (
         '[{"inputs":[{"name":"input string","net":{"control":"text","'
-        'description":"","terminal_uid":"101"},"type":"String"},{"ind'
-        'ex":1,"name":"regular expression","net":{"constant":"114","d'
-        'escription":"","type":"String","value":"^"},"type":"String"}'
-        '],"kind":"function","name":"Match Regular Expression","outpu'
-        'ts":[{"net":{"description":"","index":2,"node":"112","termin'
-        'al":"whole match"},"read":true,"type":"String"}],"qualified_'
-        'name":"Match Regular Expression","uid":"112"}]'
+        'terminal_uid":"101"},"type":"String"},{"index":1,"name":"reg'
+        'ular expression","net":{"constant":"114","type":"String","va'
+        'lue":"^"},"type":"String"}],"kind":"function","name":"Match '
+        'Regular Expression","outputs":[{"net":{"index":2,"name":"Mat'
+        'ch Regular Expression","node":"112","terminal":"whole match"'
+        '},"read":true,"type":"String"}],"qualified_name":"Match Regu'
+        'lar Expression","uid":"112"}]'
     )
 
 

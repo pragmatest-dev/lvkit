@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, NamedTuple, cast
 
 import networkx as nx
-from pydantic import Field
+from pydantic import Field, SerializationInfo
 
 from ..models import ClusterField, LVType, LVTypeKind, ScalarValue
 from ..parser.models import ParsedFrontPanel
@@ -105,7 +105,9 @@ class TypedefRef(JsonRecord):
         "path": {"type": ["string", "null"]}
     }
 
-    def _written_extra(self, written: dict[str, Any], verbose: bool) -> dict[str, Any]:
+    def _written_extra(
+        self, written: dict[str, Any], info: SerializationInfo
+    ) -> dict[str, Any]:
         """The path the typedef stores for the file."""
         stored = None if self.stored is None else self.stored.stored
         return {**written, "path": stored}
@@ -138,9 +140,11 @@ class TypedefInfo(TypedValueRecord):
     typed_top: ClassVar[bool] = True
     json_added: ClassVar[dict[str, dict[str, Any]]] = {"format": {"const": JSON_FORMAT}}
 
-    def _written_extra(self, written: dict[str, Any], verbose: bool) -> dict[str, Any]:
+    def _written_extra(
+        self, written: dict[str, Any], info: SerializationInfo
+    ) -> dict[str, Any]:
         """``format``, and the control named from its project's folder."""
-        shown = super()._written_extra(written, verbose)
+        shown = super()._written_extra(written, info)
         return {
             "format": JSON_FORMAT,
             **shown,

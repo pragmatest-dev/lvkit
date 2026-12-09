@@ -201,12 +201,12 @@ class TestTunnelMode:
         d = netlist_to_dict(build_netlist_from_graph(g, vi_name))
         scope = _find_scope(d["body"], "848")
         assert scope is not None
-        conditional = [t for t in scope["terminals"] if t["conditional"]]
+        conditional = [t for t in scope["terminals"] if t.get("conditional")]
         assert len(conditional) == 1
         assert conditional[0]["direction"] == "out"
-        assert conditional[0]["mode"] == "LAST_VALUE"
+        assert "mode" not in conditional[0]
         (drive,) = [o for o in scope["outputs"] if o["net"] == conditional[0]["net"]]
-        assert drive["kind"] == "loop-output-tunnel"
+        assert drive["kind"] == "tunnel"
         assert drive["condition"]["node"] == "2009"
         assert drive["condition"]["terminal"] == ".not. x?"
 
@@ -236,7 +236,7 @@ class TestTunnelMode:
         d = netlist_to_dict(build_netlist_from_graph(g, vi_name))
         scope = _find_scope(d["body"], "287")
         assert scope is not None
-        assert "INDEXING" in {t["mode"] for t in scope["terminals"]}
+        assert "indexing" in {t.get("mode") for t in scope["terminals"]}
 
 
 def test_conditional_tunnel_links_its_condition_terminal() -> None:
@@ -474,10 +474,10 @@ class TestShiftRegister:
             t
             for scope in _iter_scopes(d["body"])
             for t in scope.get("terminals", [])
-            if t["net"]["kind"] == "shift register"
+            if t["net"]["kind"] == "shift-register"
         ]
-        assert any(t["depth"] == 20 for t in registers)
-        stacked = next(t for t in registers if t["depth"] == 20)
+        assert any(t.get("depth") == 20 for t in registers)
+        stacked = next(t for t in registers if t.get("depth") == 20)
         assert len(stacked["back"]) == 19
 
 
@@ -531,7 +531,7 @@ class TestForLoopParallelism:
         scope = _find_scope(d["body"], "2090")
         assert scope is not None
         assert scope["settings"] == {
-            "kind": "for",
+            "kind": "for-loop",
             "parallel": True,
             "parallel-instances": 8,
         }

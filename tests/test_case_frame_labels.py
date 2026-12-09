@@ -21,9 +21,11 @@ def _lines(text: str) -> list[str]:
 def _json_frames(views: CaseViews) -> list[list[Any]]:
     """What each frame of the case states in JSON: the values and ranges it matches,
     its error case and whether it is the default."""
-    scope = next(item for item in views.json["body"] if item["kind"] == "case")
+    scope = next(
+        item for item in views.json["body"] if item["kind"] == "case-structure"
+    )
     return [
-        [frame["matches"], frame["error_case"], frame["is_default"]]
+        [frame["matches"], frame.get("error_case"), frame["is_default"]]
         for frame in scope["frames"]
     ]
 
@@ -55,7 +57,7 @@ def test_two_frame_error_default_on_error_frame_is_not_marked(tmp_path: Path) ->
         views,
         describe=['Frame "No Error":', 'Frame "Error":'],
         lvnet=['case no-error:', 'case error, default:'],
-        json_frames=[[[], "no_error", False], [[], "error", True]],
+        json_frames=[[[], "no-error", False], [[], "error", True]],
     )
     assert "(default)" not in views.describe
 
@@ -70,7 +72,7 @@ def test_two_frame_error_with_stored_values_and_no_default_reads_no_error_then_e
         views,
         describe=['Frame "No Error":', 'Frame "Error":'],
         lvnet=['case no-error:', 'case error:'],
-        json_frames=[[[], "no_error", False], [[], "error", False]],
+        json_frames=[[[], "no-error", False], [[], "error", False]],
     )
     assert "default" not in views.lvnet
 
@@ -86,7 +88,7 @@ def test_error_codes_with_valueless_default_between_no_error_and_code(
         views,
         describe=['Frame "No Error":', 'Frame "Default":', 'Frame "Error -1012":'],
         lvnet=['case no-error:', "case default:", 'case -1012:'],
-        json_frames=[[[], "no_error", False], [[], None, True], [[-1012], None, False]],
+        json_frames=[[[], "no-error", False], [[], None, True], [[-1012], None, False]],
     )
 
 
@@ -129,7 +131,7 @@ def test_labview_8_9_two_frame_error_reads_no_error_then_error(
         views,
         describe=['Frame "No Error":', 'Frame "Error":'],
         lvnet=['case no-error:', 'case error:'],
-        json_frames=[[[], "no_error", False], [[], "error", False]],
+        json_frames=[[[], "no-error", False], [[], "error", False]],
     )
     assert "(default)" not in views.describe
 
@@ -262,7 +264,7 @@ def test_no_error_frame_listing_a_code_reads_no_error_then_the_code(
         views,
         describe=['Frame "No Error, Error 18":', 'Frame "Default":'],
         lvnet=['case no-error, 18:', "case default:"],
-        json_frames=[[[18], "no_error", False], [[], None, True]],
+        json_frames=[[[18], "no-error", False], [[], None, True]],
     )
 
 
@@ -278,7 +280,7 @@ def test_open_ended_no_error_frame_listing_codes_reads_no_error_then_codes(
         describe=['Frame "No Error, Error 18, 20..25":', 'Frame "Default":'],
         lvnet=['case no-error, 18, 20..25:', "case default:"],
         json_frames=[
-            [[18, {"from": 20, "to": 25}], "no_error", False],
+            [[18, {"from": 20, "to": 25}], "no-error", False],
             [[], None, True],
         ],
     )
@@ -297,7 +299,7 @@ def test_open_ended_no_error_frame_alone_still_reads_no_error(
         views,
         describe=['Frame "No Error":', 'Frame "Error":'],
         lvnet=['case no-error:', 'case error, default:'],
-        json_frames=[[[], "no_error", False], [[], "error", True]],
+        json_frames=[[[], "no-error", False], [[], "error", True]],
     )
 
 

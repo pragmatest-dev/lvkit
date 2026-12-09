@@ -65,7 +65,7 @@ def test_json_carries_each_event_as_data(tmp_path: Path) -> None:
     assert [f["index"] for f in frames] == [0, 1, 2, 3, 4, 5]
     assert frames[0]["events"] == [
         {
-            "source": {"kind": "application"},
+            "source": {"kind": "this-application"},
             "type_code": 1073741825,
             "lock_front_panel": False,
             "reg_flags_other": 0,

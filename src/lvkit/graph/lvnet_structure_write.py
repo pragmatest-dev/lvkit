@@ -15,42 +15,30 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from ..models import TunnelMode
-from .border_kind import BorderKind, terminal_word
+from .border_kind import (
+    TUNNEL_KINDS,
+    BorderKind,
+    border_word,
+    terminal_word,
+)
 from .lvnet_drives import SourceText, drive_line
 from .lvnet_grammar import _LVNET_DRIVER_OP, _LVNET_TERMINAL_SEP, _LVNET_TYPE_SEP
 from .lvnet_settings import lvnet_settings_group
 from .lvnet_type_write import Expansion, type_text
 from .netlist_models import (
     NET_REF_CLASSES,
+    TUNNEL_MODE_SETTING,
     DefaultValue,
     NetlistScope,
     NetRef,
     ScopeTerminal,
     StructureTerminalSettings,
-    TunnelModeSetting,
 )
 
 UnwiredText = Callable[[DefaultValue], str]
 
-# The kinds written ``tunnel <id>``: the id says the direction (``in0``, ``out0``).
-TUNNEL_KINDS = frozenset(
-    {
-        BorderKind.STRUCTURE_INPUT,
-        BorderKind.CASE_OUTPUT,
-        BorderKind.LOOP_OUTPUT,
-        BorderKind.FRAME_OUTPUT,
-        BorderKind.IN_PLACE_OUTPUT,
-    }
-)
-SHIFT_REGISTER_WORD = "shift-register"
-SEQUENCE_LOCAL_WORD = "sequence-local"
-TUNNEL_WORD = "tunnel"
-
-_MODE_SETTING = {
-    TunnelMode.INDEXING: TunnelModeSetting.INDEXING,
-    TunnelMode.CONCATENATING: TunnelModeSetting.CONCATENATING,
-}
+# The kinds whose line opens with a word of their own, not ``in`` or ``out``.
+_OWN_WORD_KINDS = TUNNEL_KINDS | {BorderKind.SHIFT_REGISTER, BorderKind.SEQUENCE_LOCAL}
 
 
 def terminal_settings(terminal: ScopeTerminal) -> StructureTerminalSettings:
@@ -58,7 +46,9 @@ def terminal_settings(terminal: ScopeTerminal) -> StructureTerminalSettings:
     Value) and a shift register's depth of 1 are not written."""
     return StructureTerminalSettings(
         hidden=terminal.hidden,
-        mode=_MODE_SETTING.get(terminal.mode) if terminal.mode is not None else None,
+        mode=TUNNEL_MODE_SETTING.get(terminal.mode)
+        if terminal.mode is not None
+        else None,
         conditional=terminal.conditional,
         depth=terminal.depth
         if terminal.net.kind is BorderKind.SHIFT_REGISTER and terminal.depth != 1
@@ -78,12 +68,8 @@ def terminal_head(terminal: ScopeTerminal) -> str:
     ``tunnel in0``, ``shift-register shift0``."""
     word = terminal_id(terminal)
     kind = terminal.net.kind
-    if kind is BorderKind.SHIFT_REGISTER:
-        return f"{SHIFT_REGISTER_WORD} {word}"
-    if kind is BorderKind.SEQUENCE_LOCAL:
-        return f"{SEQUENCE_LOCAL_WORD} {word}"
-    if kind in TUNNEL_KINDS:
-        return f"{TUNNEL_WORD} {word}"
+    if kind in _OWN_WORD_KINDS:
+        return f"{border_word(kind)} {word}"
     return f"{terminal.direction} {word}"
 
 

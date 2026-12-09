@@ -10,9 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from lvkit.graph.json_record import VERBOSE
 from lvkit.graph.netlist import NetlistModule, build_netlist_from_graph
-from lvkit.graph.netlist_json import NETLIST, netlist_from_json, netlist_to_dict
+from lvkit.graph.netlist_json import netlist_from_json, netlist_to_dict, netlist_to_json
 from tests.lvnet_lossless import assert_lossless
 from tests.test_lvnet_roundtrip import _ROUND_TRIP_CASES, _load
 
@@ -25,7 +24,7 @@ def test_verbose_json_reads_back_to_the_same_model(vi_path: Path) -> None:
         pytest.skip(f"sample corpus VI not present: {vi_path}")
     graph, vi_name = loaded
     module: NetlistModule = build_netlist_from_graph(graph, vi_name)
-    data = NETLIST.dump_json(module, by_alias=True, context={VERBOSE: True})
+    data = netlist_to_json(module, verbose=True)
     assert_lossless(module, netlist_from_json(data), vi_path.name)
 
 

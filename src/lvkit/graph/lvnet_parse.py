@@ -41,6 +41,7 @@ from dataclasses import dataclass, field, replace
 from enum import Enum
 from typing import TypeVar
 
+from .border_kind import SEQUENCE_LOCAL_WORD, SHIFT_REGISTER_WORD, TUNNEL_WORD
 from .lvnet_case_values import CASE_FRAME_WORD, read_case_header
 from .lvnet_cursor import Cursor, indent_len
 from .lvnet_event_write import split_events
@@ -94,7 +95,6 @@ from .lvnet_settings import (
     settings_absent,
     validate_if_quoted,
 )
-from .lvnet_structure_write import SEQUENCE_LOCAL_WORD, SHIFT_REGISTER_WORD, TUNNEL_WORD
 from .lvnet_subdiagram import FRAME_WORD, SUBDIAGRAM_WORD, read_subdiagram_header
 from .lvnet_terminal_line_read import read_terminal_token
 from .lvnet_uses_block import ParsedDependency, parse_uses_block

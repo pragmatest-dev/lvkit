@@ -42,7 +42,7 @@ def test_the_checked_in_schema_is_the_generated_one(name: str, build) -> None:
 def test_every_definition_and_property_note_names_something_the_schema_has() -> None:
     schemas = [vi_schema(), ctl_schema()]
     defs = {name for s in schemas for name in s["$defs"]}
-    assert not defs - set(json_descriptions.DESCRIPTIONS)
+    assert defs == set(json_descriptions.DESCRIPTIONS)
     properties = {
         (name, key)
         for s in schemas
@@ -54,6 +54,35 @@ def test_every_definition_and_property_note_names_something_the_schema_has() -> 
         for k in json_descriptions.PROPERTY_DESCRIPTIONS
         if tuple(k.split(".", 1)) not in properties
     ]
+
+
+# The definitions whose keys are written only for some kinds of node, structure or
+# border, or only when they differ from their default.
+_OPTIONAL_KEYS_DESCRIBED = [
+    "Frame",
+    "LoopOutputTunnel",
+    "Node",
+    "NodeInput",
+    "NodeTerminalSource",
+    "Structure",
+    "StructureBorder",
+    "StructureTerminalSource",
+    "ConstantSource",
+    "ControlSource",
+    "FeedbackSource",
+    "UnresolvedSource",
+]
+
+
+def test_every_key_written_only_for_some_records_has_a_description() -> None:
+    defs = vi_schema()["$defs"]
+    missing = [
+        f"{name}.{key}"
+        for name in _OPTIONAL_KEYS_DESCRIBED
+        for key, shown in defs[name]["properties"].items()
+        if key not in defs[name]["required"] and "description" not in shown
+    ]
+    assert not missing
 
 
 def test_the_schema_rejects_what_lvkit_never_writes() -> None:

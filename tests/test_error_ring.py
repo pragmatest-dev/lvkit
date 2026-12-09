@@ -148,11 +148,10 @@ def test_the_views_show_the_ring_as_one_node(project: Project) -> None:  # noqa:
     )
     assert json_body(views) == (
         '[{"inputs":[{"index":1,"name":"parameter 0","net":{"control"'
-        ':"name 0","description":"","terminal_uid":"104"},"type":"Str'
-        'ing"}],"kind":"function","name":"Error Ring","outputs":[{"ne'
-        't":{"description":"","node":"110","terminal":"error out"},"r'
-        'ead":true,"type":"Error"}],"qualified_name":"Error Ring","ui'
-        'd":"110"}]'
+        ':"name 0","terminal_uid":"104"},"type":"String"}],"kind":"fu'
+        'nction","name":"Error Ring","outputs":[{"net":{"name":"Error'
+        ' Ring","node":"110","terminal":"error out"},"read":true,"typ'
+        'e":"Error"}],"qualified_name":"Error Ring","uid":"110"}]'
     )
 
 

@@ -85,7 +85,7 @@ def test_an_unwired_case_output_is_a_default_not_a_constant(tmp_path: Path) -> N
     in0 = next(
         t
         for t in views.json["body"][0]["terminals"]
-        if t["net"]["kind"] == "structure input tunnel" and t["net"]["ordinal"] == 0
+        if t["net"]["kind"] == "tunnel" and t["net"].get("ordinal") == 0
     )
     assert in0["source"]["constant"] == "701"
     assert in0["source"]["value"] == 7
@@ -113,10 +113,10 @@ def test_a_for_loop_opens_with_its_unread_input_then_its_count(
         "      tunnel in0 : I32 with (constant=#703) = 7"
     )
     terminals = views.json["body"][0]["terminals"]
-    assert [(t["net"]["kind"], t["net"]["ordinal"]) for t in terminals] == [
-        ("For Loop count terminal", None),
-        ("iteration terminal", None),
-        ("structure input tunnel", 0),
+    assert [(t["net"]["kind"], t["net"].get("ordinal")) for t in terminals] == [
+        ("N", None),
+        ("i", None),
+        ("tunnel", 0),
     ]
     assert terminals[0]["source"]["value"] == 5
     _round_trips(views)
@@ -136,7 +136,7 @@ def test_a_while_loop_says_how_its_condition_reads(tmp_path: Path) -> None:
     (tmp_path / "go").mkdir()
     go = load(tmp_path / "go", cases.loop_xml("whileLoop", stop_if_true=False))
     assert go.diagram.splitlines()[0] == "    while-loop#400 with (stop=if-false):"
-    assert go.json["body"][0]["settings"] == {"kind": "while", "stop": "if-false"}
+    assert go.json["body"][0]["settings"] == {"kind": "while-loop", "stop": "if-false"}
     _round_trips(go)
 
 
@@ -173,8 +173,8 @@ def test_a_flat_sequence_drives_a_tunnel_only_in_the_frame_that_wires_it(
     )
     (drive,) = views.json["body"][0]["outputs"]
     assert (drive["kind"], drive["net"]["kind"], drive["net"]["ordinal"]) == (
-        "frame-output",
-        "frame output tunnel",
+        "tunnel",
+        "tunnel",
         0,
     )
     assert (drive["position"], drive["value"]["constant"], drive["value"]["value"]) == (
@@ -240,16 +240,16 @@ def test_an_event_structure_has_a_timeout_and_one_dynamic_net(tmp_path: Path) ->
         "      in 'x'@1 : I32 = event-structure#4000::dynamic"
     )
     terminals = views.json["body"][0]["terminals"]
-    assert [(t["net"]["kind"], t["net"]["ordinal"]) for t in terminals] == [
-        ("Event Structure timeout terminal", None),
-        ("Event Structure dynamic terminal", None),
-        ("frame output tunnel", 0),
+    assert [(t["net"]["kind"], t["net"].get("ordinal")) for t in terminals] == [
+        ("timeout", None),
+        ("dynamic", None),
+        ("tunnel", 0),
     ]
     assert [
         (o["kind"], o["net"]["kind"]) for o in views.json["body"][0]["outputs"]
     ] == [
-        ("case-output-tunnel", "frame output tunnel"),
-        ("frame-output", "Event Structure dynamic terminal"),
+        ("tunnel", "tunnel"),
+        ("tunnel", "dynamic"),
     ]
     _round_trips(views)
 

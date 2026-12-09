@@ -149,7 +149,7 @@ def test_json_tags_the_instance_with_its_target(tmp_path: Path) -> None:
         ]
         for v in (this_vi, control, unknown)
     ] == [
-        [("vi-server-reference", "This VI", None)],
+        [("vi-server-reference", "this-vi", None)],
         [("vi-server-reference", "control", "Tree")],
         [("vi-server-reference", "?", None)],
     ]

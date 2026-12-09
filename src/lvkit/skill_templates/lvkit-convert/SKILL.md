@@ -43,18 +43,20 @@ example below because it's the only language `lvkit generate` emits today.
 
 **MCP `read_vi(vi_path)`, else CLI `lvkit describe <vi-path> --format
 json`** — both return the identical netlist in one call:
-`{vi, inputs, outputs, components, body, properties, health}`.
-Boundary `inputs`/`outputs` carry the FAITHFUL LabVIEW type (`"error
-cluster"`, `"TestCase.lvclass"`, `"MethodEnum{setUp, tearDown}"`), never a
-Python annotation. Each `output` also carries a `source` — the net that
-drives that indicator (`{node, port, bare}`, or `null` if unwired) — so
-read the VI's return wiring from there; don't infer which producer feeds an
-output by type or position. `body` is a `kind`-tagged tree of `instance`/`scope`
-nodes — scopes (loops, cases, sequences) nest their frames' bodies, and
-wiring is expressed as `port -> source.net` bindings, not source order.
-`components` lists each distinct subVI/primitive's typed port interface
-once. This one call gives you everything — operations, wiring, structures,
-and constants — in one structured tree instead of five separate reads.
+`{format, vi, inputs, outputs, components, body, properties, health, ...}`
+(`docs/reference/schemas/vi.schema.json` is its JSON Schema).
+Boundary `inputs`/`outputs` and every terminal carry the FAITHFUL LabVIEW
+type as an object (`{"kind": "Error"}`, `{"kind": "Class", "class": {"name":
+"TestCase.lvclass"}}`, `{"kind": "Enum", "items": [...]}`), never a Python
+annotation. Each `output` also carries a `source` — the wire that drives that
+indicator (`{node, name, terminal, index}`, or `null` if unwired) — so read
+the VI's return wiring from there; don't infer which producer feeds an output
+by type or position. `body` is a `kind`-tagged tree of nodes and structures —
+structures (loops, cases, sequences) nest their frames' bodies, and wiring is
+expressed by each input's `net`, not source order. `components` lists each
+distinct subVI/primitive's typed port interface once. This one call gives you
+everything — operations, wiring, structures, and constants — in one structured
+tree instead of five separate reads.
 `lvkit describe <vi-path> --format lvnet` (MCP: `read_vi(vi_path,
 format="lvnet")`) prints the same facts as lvnet text, one item per line;
 read the lvnet reading guide (MCP resource `lvkit://lvnet-guide`, or
@@ -62,19 +64,23 @@ https://pragmatest.com/lvkit/docs/reference/lvnet) before interpreting it.
 
 **A structure's output is a named net, not a plain wire.** A value leaving a
 structure depends on which case ran or which iteration it was, so the facts
-give the structure's terminal a name and a consumer references that name:
-`<structure>#<uid>.<terminal>` in JSON (`case-structure#139.out0`), and
-`<structure>#<uid>::<terminal>` in lvnet. The kinds, each with its own port:
-- `case-structure#<uid>.out<k>` — a **case output tunnel**: its JSON entry
-  lists each case's source; port the `if/elif/else` (or `match`) on the
-  selector. A case that leaves it unwired passes the type default
-  (`0`/`False`/`""`), never `None`.
-- `while-loop#<uid>.shift<k>` / `for-loop#<uid>.shift<k>` — a **shift
-  register**: an accumulator carried across iterations (initialized from its
-  outside wire, each iteration writes the next value).
-- `for-loop#<uid>.out<k>` / `while-loop#<uid>.out<k>` — a **loop output
-  tunnel**: auto-indexing builds a list one element per iteration (a
-  comprehension); otherwise it passes only the final iteration's value.
+give the structure's terminal a name and a consumer references that name: in
+JSON `{structure, structure_kind, kind, direction, ordinal}` (`{"structure":
+"139", "structure_kind": "case-structure", "kind": "tunnel", "direction":
+"out", "ordinal": 0}`), in lvnet `<structure>#<uid>::<terminal>`. The kinds,
+each with its own port:
+- a **case output tunnel** (`structure_kind` `case-structure`, `kind`
+  `tunnel`, `direction` `out`): the structure's `outputs` entry lists each
+  case's source; port the `if/elif/else` (or `match`) on the selector. A case
+  that leaves it unwired passes the type default (`0`/`False`/`""`), never
+  `None`.
+- a **shift register** (`kind` `shift-register`): an accumulator carried
+  across iterations (initialized from its outside wire, each iteration writes
+  the next value).
+- a **loop output tunnel** (`structure_kind` `for-loop` or `while-loop`,
+  `kind` `tunnel`, `direction` `out`): with `mode` `indexing` it builds a list
+  one element per iteration (a comprehension); with no `mode` it passes only
+  the final iteration's value.
 - A **Feedback Node**: loop-carried state like a shift register, delayed by
   its `delay` setting.
 

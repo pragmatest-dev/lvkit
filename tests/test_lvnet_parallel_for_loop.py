@@ -110,20 +110,20 @@ def test_a_wired_p_is_declared_after_n_and_read_in_the_body(tmp_path: Path) -> N
     assert "    in  parallel instances terminal" in views.describe
     scope = _scope(views)
     assert scope["settings"] == {
-        "kind": "for",
+        "kind": "for-loop",
         "parallel": True,
         "parallel-instances": 4,
     }
     p = next(
         t
         for t in scope["terminals"]
-        if t["net"]["kind"] == "For Loop parallel instances terminal"
+        if t["net"]["kind"] == "P"
     )
-    assert p["direction"] == "in" and not p["hidden"]
+    assert p["direction"] == "in" and not p.get("hidden")
 
 
 def _scope(views: Views) -> dict:
-    return next(i for i in views.json["body"] if i["kind"] == "for")
+    return next(i for i in views.json["body"] if i["kind"] == "for-loop")
 
 
 def test_an_unwired_p_says_unwired(tmp_path: Path) -> None:

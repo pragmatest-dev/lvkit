@@ -128,8 +128,6 @@ select = ["E", "F", "I", "UP"]
 # Auxiliary generators/utilities (not shipped in the package) whose long lines
 # are inherent literal content — SVG path/format strings.
 "branding/*.py" = ["E501"]
-# Sentences of the JSON Schema, one per line.
-"src/lvkit/graph/json_descriptions.py" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

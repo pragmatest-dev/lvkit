@@ -39,7 +39,8 @@ def _placed(views: Views, key: str) -> dict[str, tuple[str, tuple[object, ...]]]
                 for inner in frame["body"]:
                     terminal = inner.get("output", inner)
                     if inner["kind"] in ("indicator-write", "control-read"):
-                        found[terminal[key]] = (item["uid"], tuple(frame["matches"]))
+                        matches = tuple(frame.get("matches", []))
+                        found[terminal[key]] = (item["uid"], matches)
                 walk(frame["body"])
 
     walk(views.json["body"])

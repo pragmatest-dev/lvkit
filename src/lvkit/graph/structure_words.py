@@ -8,6 +8,7 @@ from here.
 from __future__ import annotations
 
 import re
+from typing import NamedTuple
 
 from ..models import DisableStructureKind
 
@@ -72,3 +73,37 @@ def structure_word(
 def structure_handle(word: str, uid: str) -> str:
     """``<word>#<uid>``: a structure's handle."""
     return f"{word}#{uid}"
+
+
+class WordParts(NamedTuple):
+    """What a structure word says: the ``NetlistScope.kind``, whether a sequence is
+    flat and which Disable structure it is."""
+
+    kind: str
+    sequence_is_flat: bool
+    disable_kind: DisableStructureKind
+
+
+def _parts_by_word() -> dict[str, WordParts]:
+    parts = {
+        structure_word(kind): WordParts(kind, True, DisableStructureKind.DIAGRAM)
+        for kind in _WORD_OF_KIND
+    }
+    for flat in (True, False):
+        parts[structure_word("sequence", sequence_is_flat=flat)] = WordParts(
+            "sequence", flat, DisableStructureKind.DIAGRAM
+        )
+    for disable_kind in DisableStructureKind:
+        parts[structure_word("disabled", disable_kind=disable_kind)] = WordParts(
+            "disabled", True, disable_kind
+        )
+    return parts
+
+
+_PARTS_BY_WORD = _parts_by_word()
+
+
+def structure_word_parts(word: str) -> WordParts:
+    """The inverse of ``structure_word``; ``KeyError`` for a word that is no
+    structure's."""
+    return _PARTS_BY_WORD[word]

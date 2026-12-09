@@ -13,7 +13,13 @@ import re
 from collections.abc import Callable, Sequence
 
 from ..models import LVType, TunnelMode
-from .border_kind import BorderKind, parse_terminal_word
+from .border_kind import (
+    SEQUENCE_LOCAL_WORD,
+    SHIFT_REGISTER_WORD,
+    TUNNEL_WORD,
+    BorderKind,
+    parse_terminal_word,
+)
 from .lvnet_grammar import (
     _LVNET_SEQUENCE_LOCAL_UNREADABLE,
     _LVNET_TERMINAL_SEP,
@@ -35,13 +41,9 @@ from .lvnet_reconstruct_common import (
     structure_terminal,
     unwired_default,
 )
-from .lvnet_structure_write import (
-    SEQUENCE_LOCAL_WORD,
-    SHIFT_REGISTER_WORD,
-    TUNNEL_WORD,
-)
 from .netlist_models import (
     NET_REF_CLASSES,
+    TUNNEL_MODE_SETTING,
     DefaultValue,
     EtaMerge,
     ForLoopSettings,
@@ -56,7 +58,6 @@ from .netlist_models import (
     SequenceLocalDrive,
     SequenceLocalUnreadable,
     StructureTerminal,
-    TunnelModeSetting,
     TunnelType,
     WhileLoopSettings,
 )
@@ -98,10 +99,7 @@ def declared_tunnel_types(
 
 # The input terminals a wire line in the body wires, so their own line has no source.
 _WIRED_IN_THE_BODY = frozenset({BorderKind.CONDITION})
-_MODE_OF_SETTING = {
-    TunnelModeSetting.INDEXING: TunnelMode.INDEXING,
-    TunnelModeSetting.CONCATENATING: TunnelMode.CONCATENATING,
-}
+_MODE_OF_SETTING = {setting: mode for mode, setting in TUNNEL_MODE_SETTING.items()}
 _INIT_BACK_RE = re.compile(r"^shift(\d+)-init-back(\d+)$")
 _SHIFT_NEXT_RE = re.compile(r"^shift(\d+)-next$")
 _OUT_CONDITION_RE = re.compile(r"^out(\d+)-condition$")
