@@ -3,6 +3,11 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+
+## [0.9.1] - 2026-12-10
+- **Fix: `lvkit callers` / `blast-radius` say when the index does not cover every VI** — an answer from a partly built index was an empty list with exit 0; with no callers found it now names the indexed and expected counts and exits 1, and callers it did find are written with exit 3 (partial) (#343).
+- **`lvkit query` shows how each node reads or writes a local, global or shared variable, and each event a frame handles** — node rows carry the variable access and its identity, and an `event_source` table has one row per event, so a frame that handles several events keeps each one (#344).
+- **`lvkit describe --format json -v --dependency-hashes` gives each dependency's SHA-256** — beside the path it was found at (an `.llb` member by its archive); a file that cannot be read keeps its path with the reason, and the run is partial (#345).
 - **`lvkit docs` draws each VI's front panel** on its page, as it already did for a `.ctl`; the controls and indicators not on the connector pane are listed under it.
 - **lvnet reading guide** — `docs/reference/lvnet.md` explains how to read `describe --format lvnet` text, with real examples; the MCP server serves it as the resource `lvkit://lvnet-guide`, and `read_vi` / `read_ctl` point to it.
 - **Fix: a VI saved by LabVIEW 8.x shows its connector pane's required / optional terminals** — every terminal printed `?` (wiring rule unknown) in lvnet and `unknown` in JSON; the rule is read from the file's connector-pane block.
