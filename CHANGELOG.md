@@ -5,6 +5,8 @@ lvkit follows semantic versioning.
 ## [Unreleased]
 - **Fix: subVI terminals in VIs saved by LabVIEW 8.x keep their names** — a call's terminals were numbered (`Merge Errors.vi: (4: [Error], 5: Error…)`) because the connector pane it records could not be read; describe, lvnet, JSON and the diagram's hover box now name them (`error array in`, `error in 3 (no error)`) and lvnet gives the call's `pattern=`.
 - **Fix: an extended-precision (EXT) zero is read as 0** — a stored 0, -0, Infinity or NaN was read as a tiny or huge number, and describe printed an EXT terminal's default as if it were set; complex and unit numbers are recognised at their default the same way.
+- **Fix: generated code reads a very small EXT value exactly** — the generated flattened-data reader rounded twice for an EXT value below the double range, giving a neighbouring double in about 4% of such values.
+- **Fix: a front-panel default holding a Variant with attributes keeps them** — describe and JSON showed only its value (a waveform's attributes were lost); it is written in lvnet's form, `Variant('unit'=Variant(value : String = "V"))`.
 
 ## [0.9.1] - 2026-12-10
 - **Fix: `lvkit callers` / `blast-radius` say when the index does not cover every VI** — an answer from a partly built index was an empty list with exit 0; with no callers found it now names the indexed and expected counts and exits 1, and callers it did find are written with exit 3 (partial) (#343).
