@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..models import LVType
+from .link_table import LinkTableVersion
 from .td_pool import RawTD, TdPool, block_sidecar_path, read_td_list
 
 
@@ -72,7 +73,9 @@ def read_heap_pool(dthp_bytes: bytes) -> HeapPool | str:
     return HeapPool(listed.tds, struct.unpack_from(f">{ntop}H", dthp_bytes, end + 2))
 
 
-def decode_heap_types(dthp_bytes: bytes) -> HeapTypes:
+def decode_heap_types(
+    dthp_bytes: bytes, version: LinkTableVersion | None = None
+) -> HeapTypes:
     """Decode a ``*_DTHP.bin`` sidecar into its ``HeapTypes``.
 
     An empty block (a pool with no descriptors) decodes to nothing and no failure;
@@ -81,7 +84,7 @@ def decode_heap_types(dthp_bytes: bytes) -> HeapTypes:
     heap = read_heap_pool(dthp_bytes)
     if isinstance(heap, str):
         return HeapTypes(failure=heap)
-    pool = TdPool(heap.tds)
+    pool = TdPool(heap.tds, version=version)
     types: dict[int, LVType] = {}
     for type_id, td_index in enumerate(heap.top, start=1):
         if td_index >= len(pool.lvtypes):

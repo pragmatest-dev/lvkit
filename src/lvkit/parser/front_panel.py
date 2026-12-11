@@ -20,7 +20,7 @@ from .models import (
     ParsedFPTerminal,
     ParsedType,
 )
-from .td_pool import unreadable_type
+from .td_pool import saved_version_of, unreadable_type
 from .type_resolution import resolve_type_rich
 
 
@@ -263,7 +263,7 @@ def _apply_conp_types(
     conp_bin = conp_sidecar_path(fp_path)
     if not conp_bin.exists():
         return
-    conp = decode_conp_terminals(conp_bin.read_bytes())
+    conp = decode_conp_terminals(conp_bin.read_bytes(), saved_version_of(fp_path))
     if not conp.terminals and conp.failure is None:
         return
     cpane = parse_connector_pane(fp_path)
@@ -383,7 +383,7 @@ def _conp_wiring_rules(
     conp_bin = conp_sidecar_path(main_xml_path)
     if not conp_bin.exists():
         return {}
-    conp = decode_conp_terminals(conp_bin.read_bytes())
+    conp = decode_conp_terminals(conp_bin.read_bytes(), saved_version_of(main_xml_path))
     return {
         t.slot: get_wiring_rule(t.flags)
         for t in conp.terminals

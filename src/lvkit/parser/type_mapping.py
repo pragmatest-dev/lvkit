@@ -29,7 +29,7 @@ from .function_type import function_lvtype, pane_slot
 from .heap_types import HeapTypes, decode_heap_types, heap_sidecar_path
 from .naming import build_qualified_name
 from .pane_thrall import thrall_sources
-from .td_pool import dimension_size
+from .td_pool import dimension_size, saved_version_of
 from .utils import clean_labview_string
 from .xml_trees import parsed_xml
 
@@ -221,7 +221,7 @@ def _parse_pre_lv9_heap_types(xml_path: Path | str) -> HeapTypes:
     sidecar = heap_sidecar_path(xml_path)
     if not sidecar.exists():
         return HeapTypes()
-    return decode_heap_types(sidecar.read_bytes())
+    return decode_heap_types(sidecar.read_bytes(), saved_version_of(xml_path))
 
 
 def flat_type_descs(root: ET.Element) -> dict[int, ET.Element]:

@@ -28,7 +28,7 @@ from pathlib import Path
 
 from ..lv_type_codes import TD_FULL_TYPE
 from ..models import LVType
-from .function_type import conpane_slots
+from .link_table import LinkTableVersion
 from .td_pool import TdPool, block_sidecar_path, read_td_list
 
 
@@ -40,9 +40,8 @@ class ConpTerminal:
     slot: int
     name: str | None
     lv_type: LVType
-    # The slot's flags word (wiring rule, output, dynamic dispatch); None when
-    # the descriptor ends before the flags.
-    flags: int | None = None
+    # The slot's flags word (wiring rule, output, dynamic dispatch), as stored.
+    flags: int
 
 
 @dataclass(frozen=True)
@@ -55,7 +54,7 @@ class ConpTerminals:
     failure: str | None = None
 
 
-def _decode(data: bytes) -> ConpTerminals:
+def _decode(data: bytes, version: LinkTableVersion | None) -> ConpTerminals:
     if len(data) < 6:
         return ConpTerminals()
     listed = read_td_list(data)
@@ -64,12 +63,19 @@ def _decode(data: bytes) -> ConpTerminals:
             failure=f"the connector pane type pool is unreadable: {listed.failure}"
         )
     tds = listed.tds
-    pool = TdPool(tds)
-    slot_map: list[int] = []
-    slot_flags: list[int] | None = None
-    for td in tds:
-        if td.type_code == TD_FULL_TYPE.Function:
-            slot_map, slot_flags = conpane_slots(td.body)
+    pool = TdPool(tds, version=version)
+    functions = [i for i, td in enumerate(tds) if td.type_code == TD_FULL_TYPE.Function]
+    function = functions[-1] if functions else None
+    if function is not None and function in pool.failures:
+        return ConpTerminals(
+            failure=(
+                "the connector pane type pool is unreadable: its pane "
+                f"descriptor {function} {pool.failures[function]}"
+            )
+        )
+    pane = pool.function_bodies[function] if function is not None else None
+    slot_map = pane.slot_refs if pane is not None else []
+    slot_flags = pane.slot_flags if pane is not None else []
     out: list[ConpTerminal] = []
     for slot, tdi in enumerate(slot_map):
         if tdi >= len(tds):
@@ -87,7 +93,7 @@ def _decode(data: bytes) -> ConpTerminals:
                 slot=slot,
                 name=pool.names[tdi],
                 lv_type=pool.lvtypes[tdi],
-                flags=slot_flags[slot] if slot_flags is not None else None,
+                flags=slot_flags[slot],
             )
         )
     return ConpTerminals(out)
@@ -99,11 +105,13 @@ def conp_sidecar_path(xml_path: Path | str) -> Path:
     return block_sidecar_path(xml_path, "CONP")
 
 
-def decode_conp_terminals(conp_bytes: bytes) -> ConpTerminals:
+def decode_conp_terminals(
+    conp_bytes: bytes, version: LinkTableVersion | None = None
+) -> ConpTerminals:
     """Decode a ``*_CONP.bin`` sidecar into its connector-pane terminals.
 
     An empty/stub CONP (an LV9+ VI, whose types live in VCTP) has no terminals
     and no failure; a block that does not follow the layout has a ``failure``
     saying where.
     """
-    return _decode(conp_bytes)
+    return _decode(conp_bytes, version)

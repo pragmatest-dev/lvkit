@@ -211,6 +211,7 @@ from .refnum_value import TAG_FLATTENED_REFNUM_TYPE, TAG_REFNUM_TYPES, handle_te
 from .scanf_dcos import mark_paired_output
 from .session_class import read_session_classes
 from .signal_sources import declared_outputs, source_first
+from .td_pool import saved_version_of
 from .type_mapping import parse_type_map_rich
 from .type_resolution import recorded_call_pane, resolve_type_rich, type_id_number
 from .typedef_ties import tie_typedef_records
@@ -1982,7 +1983,9 @@ def _conp_names_by_slot(main_xml: Path | str | None) -> dict[int, str]:
         return {}
     return {
         t.slot: t.name
-        for t in decode_conp_terminals(conp_bin.read_bytes()).terminals
+        for t in decode_conp_terminals(
+            conp_bin.read_bytes(), saved_version_of(main_xml)
+        ).terminals
         if t.name
     }
 

@@ -42,10 +42,18 @@ from ..models import (
     PaneSlot,
     enum_values_from_labels,
 )
+from .constants import main_xml_of
 from .fixed_point import fixed_point_type
-from .function_type import function_lvtype, pane_slot, read_function_body
+from .function_type import (
+    FunctionBody,
+    function_lvtype,
+    pane_slot,
+    read_function_body,
+)
+from .link_table import LinkTableError, LinkTableVersion
 from .naming import build_qualified_name
 from .pool_reader import PoolError, read_var_size
+from .xml_trees import parsed_xml
 
 # Scalars whose descriptor has no body before the label.
 _NO_BODY_TYPES = frozenset(
@@ -234,16 +242,28 @@ class TdPool:
     descriptor that did not decode has an ``unreadable_type`` and its reason in
     ``failures``."""
 
-    def __init__(self, tds: list[RawTD], class_refnum_old_field: bool = True):
+    def __init__(
+        self,
+        tds: list[RawTD],
+        class_refnum_old_field: bool = True,
+        version: LinkTableVersion | None = None,
+    ):
         """``class_refnum_old_field`` says the pool is of a file older than LabVIEW
         8.6.1, whose class refnums carry the 4-byte field
         ``_CLASS_REFNUM_OLD_FIELD_BYTES`` (a pool block exists only in such files);
-        a flattened Variant of a newer file has none."""
+        a flattened Variant of a newer file has none. ``version`` is the saving
+        version of the VI the pool is from (``saved_version_of``); None reads
+        the layouts of LabVIEW 8.2 and newer, which is right for the pools
+        that carry no version (a flattened Variant, a flat type, an error ring,
+        a Call Library node), as they exist only in files newer than 8.6.1."""
         self.tds = tds
+        self.version = version
         self.class_refnum_old_field = class_refnum_old_field
         self.lvtypes: list[LVType] = []
         self.names: list[str | None] = []
         self.failures: dict[int, str] = {}
+        # The decoded body of every Function descriptor, by its index.
+        self.function_bodies: dict[int, FunctionBody] = {}
         # The strictly bottom-up order is what lets a member ref resolve against
         # TDs already decoded.
         for index, td in enumerate(tds):
@@ -417,7 +437,8 @@ class TdPool:
     def _decode_function(self, td: RawTD) -> tuple[LVType, str | None]:
         """A connector pane: its slots (one per used terminal, named by the slot
         descriptor's label) and its pattern."""
-        pane = read_function_body(td.body)
+        pane = read_function_body(td.body, self.version)
+        self.function_bodies[len(self.lvtypes)] = pane
         slots: list[PaneSlot] = []
         for index, ref in enumerate(pane.slot_refs):
             slot = pane_slot(
@@ -652,3 +673,17 @@ def block_sidecar_path(xml_path: Path | str, block: str) -> Path:
             stem = stem[: -len(suffix)]
             break
     return p.with_name(f"{stem}_{block}.bin")
+
+
+def saved_version_of(xml_path: Path | str) -> LinkTableVersion | None:
+    """The version the VI was saved in, read from its main XML, found from ANY of
+    its sibling XMLs (as ``block_sidecar_path``); None when the main XML is
+    absent or records no version."""
+    path = Path(xml_path)
+    main = main_xml_of(path) or path
+    if not main.exists():
+        return None
+    try:
+        return LinkTableVersion.of_vi(parsed_xml(main))
+    except LinkTableError:
+        return None
