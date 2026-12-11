@@ -69,14 +69,6 @@ with warnings.catch_warnings():
 
 _installed = False
 
-# An extended-precision number is IEEE 754 binary128, big-endian: 1 sign bit, a
-# 15-bit exponent (bias 16383) and 112 fraction bits.
-_QUAD_FRACTION_BITS = 112
-_QUAD_FRACTION_MASK = (1 << _QUAD_FRACTION_BITS) - 1
-_QUAD_EXPONENT_MASK = 0x7FFF
-_QUAD_BIAS = 16383
-_QUAD_SUBNORMAL_SCALE = -(_QUAD_BIAS - 1) - _QUAD_FRACTION_BITS
-
 
 class _QuadNaN(Decimal):
     """A ``Decimal`` NaN that keeps the 128 bits it was read from (a ``Decimal``
@@ -89,11 +81,17 @@ def _read_quad_float(bldata):  # type: ignore[no-untyped-def]
     """Read an extended-precision float exactly: a signed zero, a subnormal (no
     leading 1), +/-Infinity and a NaN (keeping its bits) are each themselves; any
     other value has the implicit leading 1."""
+    # Imported here: the ``lvkit.parser`` package imports the extractor, which
+    # imports this module ahead of pylabview.
+    from .parser.extended_float import (
+        EXPONENT_MASK,
+        binary128_parts,
+        binary128_significand,
+    )
+
     raw = int.from_bytes(bldata.read(16), byteorder="big", signed=False)
-    negative = raw >> 127
-    exponent = (raw >> _QUAD_FRACTION_BITS) & _QUAD_EXPONENT_MASK
-    fraction = raw & _QUAD_FRACTION_MASK
-    if exponent == _QUAD_EXPONENT_MASK:
+    negative, exponent, fraction = binary128_parts(raw)
+    if exponent == EXPONENT_MASK:
         if fraction == 0:
             return Decimal("-Infinity" if negative else "Infinity")
         nan = _QuadNaN("NaN")
@@ -101,12 +99,7 @@ def _read_quad_float(bldata):  # type: ignore[no-untyped-def]
         return nan
     if exponent == 0 and fraction == 0:
         return Decimal("-0" if negative else "0")
-    if exponent == 0:
-        significand = fraction
-        scale = _QUAD_SUBNORMAL_SCALE
-    else:
-        significand = fraction | (1 << _QUAD_FRACTION_BITS)
-        scale = exponent - _QUAD_BIAS - _QUAD_FRACTION_BITS
+    significand, scale = binary128_significand(exponent, fraction)
     with localcontext() as ctx:
         # 36 digits are held; the rest is margin for the scientific notation.
         ctx.prec = 39
@@ -117,25 +110,17 @@ def _read_quad_float(bldata):  # type: ignore[no-untyped-def]
         )
 
 
-def _special_quad_bits(val):  # type: ignore[no-untyped-def]
+def _special_quad_bits(val: Decimal) -> int | None:
     """The 128 bits of an extended-precision value pylabview's writer cannot
     pack: a NaN, an infinity, a zero or a subnormal. ``None`` for any other."""
-    negative = int(val.is_signed()) << 127
+    from .parser.extended_float import EXPONENT_BIAS, binary128_bits
+
     if val.is_nan():
-        return getattr(val, "bits", (_QUAD_EXPONENT_MASK << 112) | (1 << 111))
-    if val.is_infinite():
-        return negative | (_QUAD_EXPONENT_MASK << _QUAD_FRACTION_BITS)
-    if val == 0:
-        return negative
-    smallest_normal = Decimal(2) ** (1 - _QUAD_BIAS)
-    if abs(val) >= smallest_normal:
+        return getattr(val, "bits", binary128_bits(val))
+    smallest_normal = Decimal(2) ** (1 - EXPONENT_BIAS)
+    if val.is_finite() and val != 0 and abs(val) >= smallest_normal:
         return None
-    with localcontext() as ctx:
-        ctx.prec = 60
-        fraction = int(
-            (abs(val) / Decimal(2) ** _QUAD_SUBNORMAL_SCALE).to_integral_value()
-        )
-    return negative | fraction
+    return binary128_bits(val)
 
 
 def install_pylabview_patches() -> None:
