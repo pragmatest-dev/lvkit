@@ -171,7 +171,7 @@ def test_a_float64_waveform_default_with_an_attribute_reads_every_component():
         "dt": "0.25",
         "Y": ["1.5", "-2.0", "4.0"],
         "error": {"status": "True", "code": "5000", "source": "'Source'"},
-        "attributes": "Variant(attributes={'unit': Variant('V')})",
+        "attributes": "Variant('unit'=Variant(value : String = \"V\"))",
     }
     _, consumed, held = _decode_element(data, lv_type)
     assert consumed == len(data)
