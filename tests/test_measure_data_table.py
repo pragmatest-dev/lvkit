@@ -17,7 +17,7 @@ from lvkit.measure_data import (
 )
 from lvkit.models import LVType, LVTypeKind
 from lvkit.parser.vi import _decode_default_bytes, _decode_element
-from tests.test_timestamp_value import EPOCH_1904
+from lvkit.timestamp_value import EPOCH_1904
 
 _EMPTY_VARIANT = bytes.fromhex("0900800000000001000400000001000000000000")
 
@@ -171,7 +171,7 @@ def test_a_float64_waveform_default_with_an_attribute_reads_every_component():
         "dt": "0.25",
         "Y": ["1.5", "-2.0", "4.0"],
         "error": {"status": "True", "code": "5000", "source": "'Source'"},
-        "attributes": "Variant()",  # a front-panel default shows a Variant's value
+        "attributes": "Variant(attributes={'unit': Variant('V')})",
     }
     _, consumed, held = _decode_element(data, lv_type)
     assert consumed == len(data)

@@ -310,13 +310,32 @@ def _variant_with_values(variant: VariantData) -> VariantData:
     )
 
 
+def _variant_display(variant: VariantData) -> str:
+    """A Variant as its display text: ``Variant()`` when empty, ``Variant(<value>)``
+    for a value, and the attributes after it as ``attributes={'name': Variant(..)}``
+    (the text a decoded Variant default has)."""
+    parts: list[str] = []
+    if variant.value_type is not None:
+        parts.append(str(plain_structured(variant.value)))
+    if variant.attributes:
+        listed = ", ".join(
+            f"{name!r}: {_variant_display(attribute)}"
+            for name, attribute in variant.attributes
+        )
+        parts.append("attributes={" + listed + "}")
+    return f"Variant({', '.join(parts)})"
+
+
 def plain_structured(value: object) -> object:
-    """``value`` as a front-panel default shows it: a Variant is the display text
-    ``Variant()`` when empty, else the value it holds; arrays and clusters are
-    read the same way inside; a timestamp is its display text."""
+    """``value`` as a front-panel default shows it: a Variant with attributes is
+    its display text (``_variant_display``), an empty one is ``Variant()`` and
+    any other is the value it holds; arrays and clusters are read the same way
+    inside; a timestamp is its display text."""
     if isinstance(value, hightime.datetime):
         return timestamp_value_text(value)
     if isinstance(value, VariantData):
+        if value.attributes:
+            return _variant_display(value)
         if value.value_type is None:
             return "Variant()"
         return plain_structured(value.value)
