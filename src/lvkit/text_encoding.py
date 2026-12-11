@@ -130,6 +130,18 @@ def unwrap_pascal_name(raw: bytes) -> bytes:
     return raw
 
 
+# A link record's name list can end with a wrapped name of kind 7 and length 0:
+# the two bytes ``07 00``. In the corpus every two-byte name part is this one
+# (as XML text, ``&#x07;&#x00;``); it holds no name.
+EMPTY_WRAPPED_NAME = b"\x07\x00"
+
+
+def is_empty_wrapped_name(raw: bytes) -> bool:
+    """Whether a name part is the empty wrapped name (``EMPTY_WRAPPED_NAME``).
+    It names nothing, so a record's name list leaves it out."""
+    return raw == EMPTY_WRAPPED_NAME
+
+
 def _transcode_fragment(text: str, target: str) -> str:
     raw = text.encode(_PYLABVIEW_ENCODING, errors="xmlcharrefreplace")
     return raw.decode(target, errors="replace")
