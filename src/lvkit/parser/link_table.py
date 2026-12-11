@@ -804,13 +804,28 @@ def _flag_after(r: _Reader, version: LinkTableVersion | None) -> int | None:
 
 
 def _name_parts(r: _Reader) -> tuple[str, ...]:
-    """A name list: a u32 count, then that many Pascal strings."""
+    """A name list: a u32 count, then that many Pascal strings. A wrapped name
+    with no name in it (``_is_empty_wrapped_name``) names nothing and is left
+    out."""
     count = r.u32()
     if count > _MAX_NAME_PARTS:
         raise LinkTableError(f"{count} name parts")
+    raws = [r.pascal() for _ in range(count)]
     return tuple(
-        decode_labview_text(unwrap_pascal_name(r.pascal())) for _ in range(count)
+        decode_labview_text(unwrap_pascal_name(raw))
+        for raw in raws
+        if not _is_empty_wrapped_name(raw)
     )
+
+
+def _is_empty_wrapped_name(raw: bytes) -> bool:
+    """Whether a name part is a wrapped name (``[kind][length][name bytes]``,
+    ``unwrap_pascal_name``) whose length is 0: two bytes, a kind and a 0. The
+    name list of every ``TCPI`` record (all 2,122 of the corpus's) ends with
+    one, of kind 7 (``07 00``), as do those of ``FPPI``, ``DDPI`` and ``VIPI``
+    records; the class a ``TCPI`` record links is named by the parts before it
+    and by its path."""
+    return len(raw) == 2 and raw[0] != 0 and raw[1] == 0
 
 
 # How far before a path a name list that ends at it may start.
