@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import re
 import warnings
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from typing import Any
 from xml.etree import ElementTree
 
@@ -57,6 +57,7 @@ from .heap_text import encode_default_data
 with warnings.catch_warnings():
     warnings.simplefilter("ignore", SyntaxWarning)
     import pylabview.LVblock as _lv_block  # type: ignore[import-untyped]
+    import pylabview.LVdatafill as _lv_datafill  # type: ignore[import-untyped]
     import pylabview.LVdatatype as _lv_datatype  # type: ignore[import-untyped]
     import pylabview.LVdatatyperef as _lv_datatyperef  # type: ignore[import-untyped]
     import pylabview.LVheap as _lv_heap  # type: ignore[import-untyped]
@@ -67,6 +68,74 @@ with warnings.catch_warnings():
     from ._pylabview_lv8 import install_lv8_sections
 
 _installed = False
+
+# An extended-precision number is IEEE 754 binary128, big-endian: 1 sign bit, a
+# 15-bit exponent (bias 16383) and 112 fraction bits.
+_QUAD_FRACTION_BITS = 112
+_QUAD_FRACTION_MASK = (1 << _QUAD_FRACTION_BITS) - 1
+_QUAD_EXPONENT_MASK = 0x7FFF
+_QUAD_BIAS = 16383
+_QUAD_SUBNORMAL_SCALE = -(_QUAD_BIAS - 1) - _QUAD_FRACTION_BITS
+
+
+class _QuadNaN(Decimal):
+    """A ``Decimal`` NaN that keeps the 128 bits it was read from (a ``Decimal``
+    NaN holds too few digits for the 111 payload bits)."""
+
+    bits: int
+
+
+def _read_quad_float(bldata):  # type: ignore[no-untyped-def]
+    """Read an extended-precision float exactly: a signed zero, a subnormal (no
+    leading 1), +/-Infinity and a NaN (keeping its bits) are each themselves; any
+    other value has the implicit leading 1."""
+    raw = int.from_bytes(bldata.read(16), byteorder="big", signed=False)
+    negative = raw >> 127
+    exponent = (raw >> _QUAD_FRACTION_BITS) & _QUAD_EXPONENT_MASK
+    fraction = raw & _QUAD_FRACTION_MASK
+    if exponent == _QUAD_EXPONENT_MASK:
+        if fraction == 0:
+            return Decimal("-Infinity" if negative else "Infinity")
+        nan = _QuadNaN("NaN")
+        nan.bits = raw
+        return nan
+    if exponent == 0 and fraction == 0:
+        return Decimal("-0" if negative else "0")
+    if exponent == 0:
+        significand = fraction
+        scale = _QUAD_SUBNORMAL_SCALE
+    else:
+        significand = fraction | (1 << _QUAD_FRACTION_BITS)
+        scale = exponent - _QUAD_BIAS - _QUAD_FRACTION_BITS
+    with localcontext() as ctx:
+        # 36 digits are held; the rest is margin for the scientific notation.
+        ctx.prec = 39
+        return (
+            Decimal(-1 if negative else 1)
+            * Decimal(significand)
+            * (Decimal(2) ** scale)
+        )
+
+
+def _special_quad_bits(val):  # type: ignore[no-untyped-def]
+    """The 128 bits of an extended-precision value pylabview's writer cannot
+    pack: a NaN, an infinity, a zero or a subnormal. ``None`` for any other."""
+    negative = int(val.is_signed()) << 127
+    if val.is_nan():
+        return getattr(val, "bits", (_QUAD_EXPONENT_MASK << 112) | (1 << 111))
+    if val.is_infinite():
+        return negative | (_QUAD_EXPONENT_MASK << _QUAD_FRACTION_BITS)
+    if val == 0:
+        return negative
+    smallest_normal = Decimal(2) ** (1 - _QUAD_BIAS)
+    if abs(val) >= smallest_normal:
+        return None
+    with localcontext() as ctx:
+        ctx.prec = 60
+        fraction = int(
+            (abs(val) / Decimal(2) ** _QUAD_SUBNORMAL_SCALE).to_integral_value()
+        )
+    return negative | fraction
 
 
 def install_pylabview_patches() -> None:
@@ -111,6 +180,14 @@ def install_pylabview_patches() -> None:
        aborts the parse. Contributes NOTHING to the block-diagram XML (verified:
        ``BDHb`` byte-identical with it no-op'd); catch the ``AttributeError``,
        equivalent to the upstream ``hasattr(td, 'getNumRepeats')`` guard.
+    13. **``readQuadFloat``** (decode fix) — pylabview always adds the implicit
+       leading 1 of an extended-precision number, so a stored +0 read as
+       1.68e-4932, -0 as -1.68e-4932, +Infinity as 1.19e+4932 and a NaN as
+       1.78e+4932. The reader now returns a signed zero, a subnormal, +/-Infinity
+       and a NaN (with its bits) as themselves, and the text writer prints every
+       one of those with its bits, so the XML reads back to the same 16 bytes.
+       Every other value is unchanged. Changes the XML on purpose (a stored zero
+       was written as ``1.68e-4932``).
     """
     global _installed
     if _installed:
@@ -465,5 +542,33 @@ def install_pylabview_patches() -> None:
 
     # (12) Read support for the sections of a LabVIEW 8.0 - 8.5 VI.
     install_lv8_sections()
+
+    # (13) Exact extended-precision (EXT) values. ``readQuadFloat`` is imported by
+    # name into three pylabview modules (LVdatafill, LVdatatype, LVheap reaches it
+    # through LVmisc), so each name is replaced. The text writer's hex-bits form
+    # is what lvkit's own DataFill reader takes back: ``0``, ``-0``, ``Infinity``
+    # and ``nan (0x...)``. A value the writer packs correctly is passed through.
+    _lv_misc.readQuadFloat = _read_quad_float
+    _lv_datafill.readQuadFloat = _read_quad_float
+    _lv_datatype.readQuadFloat = _read_quad_float
+
+    _orig_unequivocal = _lv_datatype.numericToStringUnequivocal
+    _extended_types = frozenset(
+        {
+            _lv_datatype.TD_FULL_TYPE.NumFloatExt,
+            _lv_datatype.TD_FULL_TYPE.UnitFloatExt,
+        }
+    )
+
+    def _unequivocal(val, tdType):  # type: ignore[no-untyped-def]
+        if tdType in _extended_types and isinstance(val, Decimal):
+            bits = _special_quad_bits(val)
+            if bits is not None:
+                text = "nan" if val.is_nan() else f"{val:.39g}"
+                return f"{text} (0x{bits:032X})"
+        return _orig_unequivocal(val, tdType)
+
+    _unequivocal.__wrapped__ = _orig_unequivocal  # type: ignore[attr-defined]
+    _lv_datatype.numericToStringUnequivocal = _unequivocal
 
     _installed = True
