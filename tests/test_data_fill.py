@@ -9,6 +9,8 @@ from dataclasses import replace
 
 import pytest
 
+from lvkit.codegen.data_files import array_typecode
+from lvkit.lv_type_codes import FLOAT_TYPE_NAMES
 from lvkit.models import LVType, LVTypeKind
 from lvkit.parser.data_fill import (
     DefaultDataSpace,
@@ -164,7 +166,6 @@ def test_the_default_of_a_type_is_zero_empty_or_a_cluster_of_those() -> None:
     assert type_default_bytes(replace(scalar("Refnum"), ref_type="VisaRef")) is None
     assert type_default_bytes(scalar("Path")) == b"PTH0\x00\x00\x00\x04" + bytes(4)
     assert len(type_default_bytes(scalar("LVVariant")) or b"") == 20
-    assert type_default_bytes(scalar("NumFloatExt")) is None
     assert type_default_bytes(None) is None
 
 
@@ -191,3 +192,36 @@ def test_a_nan_keeps_the_bits_its_text_gives() -> None:
     assert flatten_data_fill(_fill("<DBL>-inf</DBL>")).data == bytes.fromhex(
         "fff0000000000000"
     )
+
+
+@pytest.mark.parametrize(
+    ("name", "width"),
+    [
+        ("NumFloat32", 4),
+        ("NumFloat64", 8),
+        ("NumFloatExt", 16),
+        ("NumComplex64", 8),
+        ("NumComplex128", 16),
+        ("NumComplexExt", 32),
+        ("UnitFloat32", 4),
+        ("UnitFloat64", 8),
+        ("UnitFloatExt", 16),
+        ("UnitComplex64", 8),
+        ("UnitComplex128", 16),
+        ("UnitComplexExt", 32),
+    ],
+)
+def test_the_default_of_every_float_is_its_flattened_width_of_zero_bytes(
+    name: str, width: int
+) -> None:
+    assert name in FLOAT_TYPE_NAMES
+    assert type_default_bytes(scalar(name)) == bytes(width)
+
+
+def test_a_data_file_array_code_exists_only_for_single_and_double_reals() -> None:
+    assert array_typecode(scalar("NumFloat32")) == ("f", False)
+    assert array_typecode(scalar("NumFloat64")) == ("d", False)
+    for name in FLOAT_TYPE_NAMES - {"NumFloat32", "NumFloat64"}:
+        if name in ("UnitFloat32", "UnitFloat64"):
+            continue
+        assert array_typecode(scalar(name)) is None, name
