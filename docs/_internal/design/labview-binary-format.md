@@ -215,15 +215,36 @@ clean-room. Three sources, by what they cover:
    TD is the connector-pane slot->TD-index map. LV9+ VIs carry an empty 2-byte
    CONP stub (types moved to VCTP), so the decoder is a no-op there. Wired into
    `extract_fp_terminals` as a slot-correlated overlay (commits 632e509, e7ac326).
-   **The `0xf0` TD also carries each slot's wiring flags.** Body: variable-size
-   slot count, one `u16` TD index per slot, `u16` function flags, `u16` pattern,
-   then one `u16` flags word per slot (a pre-LV9 file, so `u16`; LabVIEW 10+
-   writes `u32`), then `u16` thrall count and the rest. The bits are the VCTP
-   slot Flags (bit 8 output, bit 11 recommended, bit 12 required, bit 15 Dynamic
-   Dispatch), decoded by `get_wiring_rule`. *Evidence:* JKI `Queue TestCase/setUp.vi`:
-   count 12, indices `3,4,4,5,4,4,4,4,6,4,4,5` (4 = Void), `0300 0078`, then flags
-   `0d08 0000 0000 0d0b 0000 0000 0000 0000 0a00 0000 0000 1200`, `0000`; non-zero
-   exactly on the used slots 0, 3, 8, 11 (outputs, error in, reference in required).
+   **The `0xf0` TD is the connector pane (a Function descriptor), read in full
+   (`parser/function_type.read_function_body`, for CONP and for the `DTHP` heap pool).**
+   Body: variable-size slot count; one `u16` TD index per slot; `u16` function flags;
+   `u16` pattern (the pane's pattern id less 4800, shifted left 3 bits); one `u16`
+   flags word per slot (a pre-LV9 file, so `u16`; LabVIEW 10+ writes `u32`); from
+   LabVIEW 8.0 a `u16` `hasThrall`, and when it is not 0, per slot the slots it
+   follows (one byte each, a list ended by a 0). The numbers in a list start at 1
+   from LabVIEW 8.2 (slot 0 is `1`) and at 0 before (pylabview `LVdatatype.py`,
+   `isGreaterOrEqVersion(ver, 8,2,0)`), so the version the file was saved in
+   (`td_pool.saved_version_of`) decides both the word and the numbering; the pools
+   with no version (a flattened Variant, a flat type, an error ring, a Call Library
+   node) are newer than 8.6.1 and read the 8.2 layout. Function flags `0x0800` and
+   `0x8000` add fields after the lists (two `u32`, a last sub-type), which are not
+   read: such a body is unreadable. The slot flag bits are the VCTP slot Flags (bit
+   8 output, bit 11 recommended, bit 12 required, bit 15 Dynamic Dispatch), decoded
+   by `get_wiring_rule`. *Evidence:* JKI `Queue TestCase/setUp.vi`, CONP descriptor 8
+   (body at offset 0x9c of `setUp_CONP.bin`): count 12, indices
+   `3,4,4,5,4,4,4,4,6,4,4,5` (4 = Void), `0300 0078`, then flags
+   `0d08 0000 0000 0d0b 0000 0000 0000 0000 0a00 0000 0000 1200`, `hasThrall` `0000`;
+   non-zero exactly on the used slots 0, 3, 8, 11 (outputs, error in, reference in
+   required). The same VI's `DTHP` descriptor 19 (offset 0x252 of `setUp_DTHP.bin`)
+   has `hasThrall` `000d` and the list `0c 00` for slot 3: slot 3 follows slot 11.
+
+   **The pointer-like descriptors of a pre-LV9 pool** read as the plain named kind
+   a LabVIEW 9+ file gives them (`td_pool.TdPool`): `PtrTo` (`0x83`) and `VoidBlock`
+   (`0x62`) hold a variable-size index of the one type they point at, then the label;
+   `ArrayDataPtr` (`0x41`) and `SubArray` (`0x4F`) have the array layout (`u16`
+   dimension count, one `u32` per dimension, the element's variable-size index, then
+   the label), a `SubArray` keeping the array type with its element; `PolyVI`
+   (`0xF2`) holds a `u32` before the label.
 2. **CONP is INTERFACE-ONLY.** A front-panel control not wired to the connector
    pane (~37/2192 in JKI) is NOT in CONP -> its type comes from DTHP (item 0); the
    **FP-heap DDO reconstruction**

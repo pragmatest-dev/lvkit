@@ -165,14 +165,12 @@ def install_pylabview_patches() -> None:
        aborts the parse. Contributes NOTHING to the block-diagram XML (verified:
        ``BDHb`` byte-identical with it no-op'd); catch the ``AttributeError``,
        equivalent to the upstream ``hasattr(td, 'getNumRepeats')`` guard.
-    13. **``readQuadFloat``** (decode fix) — pylabview always adds the implicit
-       leading 1 of an extended-precision number, so a stored +0 read as
-       1.68e-4932, -0 as -1.68e-4932, +Infinity as 1.19e+4932 and a NaN as
-       1.78e+4932. The reader now returns a signed zero, a subnormal, +/-Infinity
-       and a NaN (with its bits) as themselves, and the text writer prints every
-       one of those with its bits, so the XML reads back to the same 16 bytes.
-       Every other value is unchanged. Changes the XML on purpose (a stored zero
-       was written as ``1.68e-4932``).
+    13. **``readQuadFloat``** (decode fix) — an extended-precision number is read
+       exactly (``parser.extended_float``): a signed zero, a subnormal (no
+       implicit leading 1), +/-Infinity and a NaN (with its bits) are each
+       themselves, and every other value has the implicit leading 1. The text
+       writer prints every zero, infinity, NaN and subnormal with its bits, so
+       the XML reads back to the same 16 bytes.
     """
     global _installed
     if _installed:

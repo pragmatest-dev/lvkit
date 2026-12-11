@@ -16,14 +16,12 @@ from ..models import LVType, LVTypeKind, PaneSlot
 from .flags import (
     CONPANE_FLAG_DYNAMIC_DISPATCH,
     CONPANE_FLAG_OUTPUT,
+    CONPANE_FUNCTION_FLAGS_WITH_EXTRA_FIELDS,
     get_wiring_rule,
     pattern_id_of,
 )
 from .link_table import LinkTableVersion
 from .pool_reader import PoolError, read_var_size
-
-# Function flags that add fields after the slot lists; their layout is not read.
-_FUNCTION_EXTRA_FIELD_FLAGS = 0x0800 | 0x8000
 
 # The first versions (beta stage) that store a pane's ``hasThrall`` word, and
 # that number the slots a slot follows from 1 (older: from 0).
@@ -68,7 +66,7 @@ def read_function_body(
     slots = list(struct.unpack_from(f">{count}H", body, slots_at))
     (function_flags, pattern) = struct.unpack_from(">HH", body, function_flags_at)
     flags = list(struct.unpack_from(f">{count}H", body, function_flags_at + 4))
-    if function_flags & _FUNCTION_EXTRA_FIELD_FLAGS:
+    if function_flags & CONPANE_FUNCTION_FLAGS_WITH_EXTRA_FIELDS:
         raise PoolError("its function flags add fields that are not read")
     pos = function_flags_at + 4 + 2 * count
     has_thrall = 0

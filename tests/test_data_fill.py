@@ -11,13 +11,15 @@ import pytest
 
 from lvkit.codegen.data_files import array_typecode
 from lvkit.lv_type_codes import FLOAT_TYPE_NAMES
-from lvkit.models import LVType, LVTypeKind
+from lvkit.models import LVType, LVTypeKind, ValuesNotKept
+from lvkit.parser import vi
 from lvkit.parser.data_fill import (
     DefaultDataSpace,
     flatten_data_fill,
     read_default_data_space,
     type_default_bytes,
 )
+from lvkit.parser.vi import _fixed_element_width
 from tests.native_vi import array, scalar
 
 SHIFT = 2
@@ -221,7 +223,43 @@ def test_the_default_of_every_float_is_its_flattened_width_of_zero_bytes(
 def test_a_data_file_array_code_exists_only_for_single_and_double_reals() -> None:
     assert array_typecode(scalar("NumFloat32")) == ("f", False)
     assert array_typecode(scalar("NumFloat64")) == ("d", False)
-    for name in FLOAT_TYPE_NAMES - {"NumFloat32", "NumFloat64"}:
-        if name in ("UnitFloat32", "UnitFloat64"):
-            continue
+    for name in FLOAT_TYPE_NAMES - {
+        "NumFloat32",
+        "NumFloat64",
+        "UnitFloat32",
+        "UnitFloat64",
+    }:
         assert array_typecode(scalar(name)) is None, name
+    assert array_typecode(scalar("UnitFloat32")) == ("f", False)
+    assert array_typecode(scalar("UnitFloat64")) == ("d", False)
+
+
+@pytest.mark.parametrize(
+    ("name", "width"),
+    [("NumFloatExt", 16), ("NumComplex128", 16), ("NumComplexExt", 32)],
+)
+def test_an_array_of_wide_floats_too_large_to_keep_has_its_extent_from_the_width(
+    monkeypatch: pytest.MonkeyPatch, name: str, width: int
+) -> None:
+    # The elements are built by their flattened layout (an EXT is 16 bytes, a CDB
+    # two 8-byte reals, a CXT two EXT); the keep limit is lowered so a short array
+    # is "too large to keep" and its extent comes from ``_fixed_element_width``.
+    assert _fixed_element_width(scalar(name)) == width
+    monkeypatch.setattr(vi, "MAX_STORED_ARRAY_ELEMENTS", 2)
+    elements = b"".join(bytes([n]) * width for n in range(1, 4))
+    data = (3).to_bytes(4, "big") + elements + b"\xaa" * 7
+    reads: list[LVType] = []
+    read_element = vi._decode_element
+
+    def counting(data: bytes, lv_type: LVType) -> object:
+        reads.append(lv_type)
+        return read_element(data, lv_type)
+
+    monkeypatch.setattr(vi, "_decode_element", counting)
+    text, consumed, held = vi._decode_element(data, array(name))
+    assert len(reads) == 1  # the extent came from the width: no element was read
+    assert consumed == 4 + 3 * width
+    assert text == "<3 elements, values not kept>"
+    assert isinstance(held, ValuesNotKept)
+    assert (held.element_count, held.dimension_sizes) == (3, (3,))
+    assert held.element_bytes == elements
