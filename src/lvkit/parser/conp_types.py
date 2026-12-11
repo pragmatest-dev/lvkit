@@ -23,13 +23,12 @@ slot's word carries its wiring rule (see ``flags.get_wiring_rule``).
 
 from __future__ import annotations
 
-import struct
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..lv_type_codes import TD_FULL_TYPE
 from ..models import LVType
-from .td_pool import TdPool, block_sidecar_path, read_td_list, read_var_size
+from .td_pool import TdPool, block_sidecar_path, conpane_slots, read_td_list
 
 
 @dataclass(frozen=True)
@@ -55,26 +54,6 @@ class ConpTerminals:
     failure: str | None = None
 
 
-def _conpane_slots(body: bytes) -> tuple[list[int], list[int] | None]:
-    """The Function descriptor's TD index per slot, and its flags word per slot
-    (None when the body ends before them)."""
-    counted = read_var_size(body, 0)
-    if counted is None:
-        return [], None
-    nslots, pos = counted
-    slots: list[int] = []
-    for _ in range(nslots):
-        if pos + 2 > len(body):
-            return slots, None
-        slots.append(struct.unpack_from(">H", body, pos)[0])
-        pos += 2
-    pos += 4  # function flags and pattern
-    if pos + 2 * nslots > len(body):
-        return slots, None
-    flags = list(struct.unpack_from(f">{nslots}H", body, pos))
-    return slots, flags
-
-
 def _decode(data: bytes) -> ConpTerminals:
     if len(data) < 6:
         return ConpTerminals()
@@ -89,7 +68,7 @@ def _decode(data: bytes) -> ConpTerminals:
     slot_flags: list[int] | None = None
     for td in tds:
         if td.type_code == TD_FULL_TYPE.Function:
-            slot_map, slot_flags = _conpane_slots(td.body)
+            slot_map, slot_flags = conpane_slots(td.body)
     out: list[ConpTerminal] = []
     for slot, tdi in enumerate(slot_map):
         if tdi >= len(tds):

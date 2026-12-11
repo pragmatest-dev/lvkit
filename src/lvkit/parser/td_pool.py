@@ -39,9 +39,16 @@ from ..models import (
     EventRegRow,
     LVType,
     LVTypeKind,
+    PaneSlot,
     enum_values_from_labels,
 )
 from .fixed_point import fixed_point_type
+from .flags import (
+    CONPANE_FLAG_DYNAMIC_DISPATCH,
+    CONPANE_FLAG_OUTPUT,
+    get_wiring_rule,
+    pattern_id_of,
+)
 from .naming import build_qualified_name
 
 # Scalars whose descriptor has no body before the label.
@@ -75,6 +82,7 @@ _BLOB_TYPES = frozenset(
         TD_FULL_TYPE.Path,
         TD_FULL_TYPE.Picture,
         TD_FULL_TYPE.SubString,
+        TD_FULL_TYPE.PolyVI,
     }
 )
 # Enum types: the width of the ordinal they hold.
@@ -136,6 +144,119 @@ def read_var_size(data: bytes | memoryview, pos: int) -> tuple[int, int] | None:
 
 class PoolError(Exception):
     """A descriptor that does not follow its type's layout; the message says how."""
+
+
+# Descriptors whose body is the index of the one type they point at or hold.
+_POINTEE_TYPES = frozenset({TD_FULL_TYPE.PtrTo, TD_FULL_TYPE.VoidBlock})
+
+# Function flags that add fields after the slot lists; their layout is not read.
+_FUNCTION_EXTRA_FIELD_FLAGS = 0x0800 | 0x8000
+
+
+def conpane_slots(body: bytes) -> tuple[list[int], list[int] | None]:
+    """The Function descriptor's TD index per slot, and its flags word per slot
+    (None when the body ends before them)."""
+    counted = read_var_size(body, 0)
+    if counted is None:
+        return [], None
+    nslots, pos = counted
+    slots: list[int] = []
+    for _ in range(nslots):
+        if pos + 2 > len(body):
+            return slots, None
+        slots.append(struct.unpack_from(">H", body, pos)[0])
+        pos += 2
+    pos += 4  # function flags and pattern
+    if pos + 2 * nslots > len(body):
+        return slots, None
+    flags = list(struct.unpack_from(f">{nslots}H", body, pos))
+    return slots, flags
+
+
+@dataclass(frozen=True)
+class FunctionBody:
+    """A Function descriptor's body: per slot the TD index, the flags word and
+    the slots of the pane it follows; the pane's stored pattern; and the offset
+    where the body's label starts."""
+
+    slot_refs: list[int]
+    slot_flags: list[int]
+    thrall_sources: list[tuple[int, ...]]
+    pattern: int
+    end: int
+
+
+def read_function_body(body: bytes) -> FunctionBody:
+    """``u16`` slot count, a ``u16`` TD index per slot, ``u16`` function flags,
+    ``u16`` pattern, a ``u16`` flags word per slot, ``u16`` ``hasThrall`` and,
+    when it is not zero, per slot the 1-based numbers of the slots it follows
+    (one byte each, ended by a zero). Raises ``PoolError`` for a body that does
+    not follow this."""
+    slots, flags = conpane_slots(body)
+    if flags is None:
+        raise PoolError("its body is shorter than its type's layout")
+    count = len(slots)
+    counted = read_var_size(body, 0)
+    assert counted is not None
+    function_flags_at = counted[1] + 2 * count
+    (function_flags, pattern) = struct.unpack_from(">HH", body, function_flags_at)
+    if function_flags & _FUNCTION_EXTRA_FIELD_FLAGS:
+        raise PoolError("its function flags add fields that are not read")
+    pos = function_flags_at + 4 + 2 * count
+    if pos + 2 > len(body):
+        raise PoolError("its body is shorter than its type's layout")
+    (has_thrall,) = struct.unpack_from(">H", body, pos)
+    pos += 2
+    sources: list[tuple[int, ...]] = [() for _ in range(count)]
+    if has_thrall:
+        for slot in range(count):
+            listed: list[int] = []
+            while True:
+                if pos >= len(body):
+                    raise PoolError("its body is shorter than its type's layout")
+                number = body[pos]
+                pos += 1
+                if number == 0:
+                    break
+                listed.append(number - 1)
+            sources[slot] = tuple(listed)
+    return FunctionBody(slots, flags, sources, pattern, pos)
+
+
+def pane_slot(
+    index: int,
+    flags: int,
+    slot_type: LVType | None,
+    label: str | None,
+    follows: tuple[int, ...],
+) -> PaneSlot | None:
+    """The terminal a connector-pane slot stands for: its direction, wiring rule
+    and dynamic-dispatch mark from the slot's ``flags``. None for an empty slot
+    (one of Void type)."""
+    if slot_type is None or slot_type.underlying_type == "Void":
+        return None
+    return PaneSlot(
+        index,
+        bool(flags & CONPANE_FLAG_OUTPUT),
+        slot_type,
+        label or None,
+        bool(flags & CONPANE_FLAG_DYNAMIC_DISPATCH),
+        follows,
+        int(get_wiring_rule(flags)),
+    )
+
+
+def function_lvtype(slots: list[PaneSlot], stored_pattern: int | None) -> LVType:
+    """The type of a connector pane: its used terminals and, when the descriptor
+    stores one, its pattern id."""
+    return LVType(
+        kind=LVTypeKind.PRIMITIVE,
+        underlying_type="Function",
+        pane=tuple(slots),
+        pane_pattern=(
+            None if stored_pattern is None else pattern_id_of(stored_pattern)
+        ),
+    )
 
 
 @dataclass(frozen=True)
@@ -322,6 +443,18 @@ class TdPool:
         if full_type == TD_FULL_TYPE.Array:
             return self._decode_array(td)
 
+        if full_type == TD_FULL_TYPE.SubArray:
+            return self._decode_array(td, TD_FULL_TYPE.SubArray.name)
+
+        if full_type == TD_FULL_TYPE.ArrayDataPtr:
+            return self._decode_array_data_pointer(td)
+
+        if full_type in _POINTEE_TYPES:
+            return self._decode_pointee_type(td)
+
+        if full_type == TD_FULL_TYPE.Function:
+            return self._decode_function(td)
+
         if full_type == TD_FULL_TYPE.Refnum:
             return self._decode_refnum(td)
 
@@ -360,9 +493,7 @@ class TdPool:
         label_offset = 8 + 3 * range_bytes
         if len(body) < label_offset:
             raise PoolError("its body is shorter than its type's layout")
-        minimum_sign = (
-            struct.unpack_from(">H", body, 8)[0] if has_properties else None
-        )
+        minimum_sign = struct.unpack_from(">H", body, 8)[0] if has_properties else None
         return fixed_point_type(
             encoding=encoding,
             word_bits=word_bits,
@@ -370,8 +501,11 @@ class TdPool:
             minimum_sign=minimum_sign,
         ), _label(td, label_offset)
 
-    def _decode_array(self, td: RawTD) -> tuple[LVType, str | None]:
-        """``u16`` ndims, ndims x ``u32`` dimension size, then the element TD."""
+    def _decode_array(
+        self, td: RawTD, type_name: str = TD_FULL_TYPE.Array.name
+    ) -> tuple[LVType, str | None]:
+        """``u16`` ndims, ndims x ``u32`` dimension size, then the element TD. A
+        sub-array has the same layout and is named as ``type_name``."""
         body = td.body
         (ndims,) = struct.unpack_from(">H", body, 0)
         ref_off = 2 + 4 * ndims
@@ -381,11 +515,57 @@ class TdPool:
         elem_ref, label_off = element
         return LVType(
             kind=LVTypeKind.ARRAY,
-            underlying_type=TD_FULL_TYPE.Array.name,
+            underlying_type=type_name,
             element_type=self._ref(elem_ref),
             dimensions=ndims or None,
             dimension_sizes=pool_dimension_sizes(body, ndims) if ndims else None,
         ), _label(td, label_off)
+
+    def _decode_array_data_pointer(self, td: RawTD) -> tuple[LVType, str | None]:
+        """A pointer to an array's data: the array layout, read only for where
+        its label starts; it is the plain named kind, as in a LabVIEW 9+ file."""
+        body = td.body
+        (ndims,) = struct.unpack_from(">H", body, 0)
+        element = read_var_size(body, 2 + 4 * ndims)
+        if element is None:
+            raise PoolError("its body is shorter than its type's layout")
+        self._ref(element[0])
+        return LVType(
+            kind=LVTypeKind.PRIMITIVE,
+            underlying_type=TD_FULL_TYPE.ArrayDataPtr.name,
+        ), _label(td, element[1])
+
+    def _decode_pointee_type(self, td: RawTD) -> tuple[LVType, str | None]:
+        """The index of the one type it points at or holds, then the label; the
+        plain named kind, as in a LabVIEW 9+ file."""
+        pointee = read_var_size(td.body, 0)
+        if pointee is None:
+            raise PoolError("its body is shorter than its type's layout")
+        self._ref(pointee[0])
+        return LVType(
+            kind=LVTypeKind.PRIMITIVE,
+            underlying_type=TD_FULL_TYPE(td.type_code).name,
+        ), _label(td, pointee[1])
+
+    def _decode_function(self, td: RawTD) -> tuple[LVType, str | None]:
+        """A connector pane: its slots (one per used terminal, named by the slot
+        descriptor's label) and its pattern."""
+        pane = read_function_body(td.body)
+        slots: list[PaneSlot] = []
+        for index, ref in enumerate(pane.slot_refs):
+            slot = pane_slot(
+                index,
+                pane.slot_flags[index],
+                self._ref(ref),
+                self.names[ref],
+                pane.thrall_sources[index],
+            )
+            if slot is not None:
+                slots.append(slot)
+        label_end = _pstr(td.body, pane.end)[1] if td.has_label else pane.end
+        if label_end != len(td.body):
+            raise PoolError("its body does not end where its type's layout does")
+        return function_lvtype(slots, pane.pattern), _label(td, pane.end)
 
     def _decode_cluster(self, td: RawTD) -> tuple[LVType, str | None]:
         body = td.body
@@ -463,9 +643,7 @@ class TdPool:
                     ">HHHH", body, 6 + 8 * i
                 )
                 rows.append(
-                    EventRegRow(
-                        self.names[row_index], event_type, self._ref(row_index)
-                    )
+                    EventRegRow(self.names[row_index], event_type, self._ref(row_index))
                 )
                 if nrows == 1:
                     element_type = self._ref(row_index)
