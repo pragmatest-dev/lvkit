@@ -4,7 +4,9 @@ flattened value layout, validated against pylabview's flavor and type codes."""
 from __future__ import annotations
 
 import json
+import struct
 
+import hightime
 import pylabview.LVdatatype as lv_datatype
 import pytest
 
@@ -14,7 +16,8 @@ from lvkit.measure_data import (
     measure_data_value_type,
 )
 from lvkit.models import LVType, LVTypeKind
-from lvkit.parser.vi import _decode_element
+from lvkit.parser.vi import _decode_default_bytes, _decode_element
+from tests.test_timestamp_value import EPOCH_1904
 
 _EMPTY_VARIANT = bytes.fromhex("0900800000000001000400000001000000000000")
 
@@ -115,3 +118,63 @@ def test_an_invalid_data_file_raises(tmp_path, monkeypatch):
     monkeypatch.setattr(measure_data, "_TABLE", None)
     with pytest.raises(ValueError, match="undefined layout"):
         measure_data.measure_data_value_type("Int8Waveform")
+
+
+def _flattened_string(text: bytes) -> bytes:
+    return _u32(len(text)) + text
+
+
+# A flattened Variant holding the String "V": version, one type descriptor (a
+# String: size 8, flags 0, type code 0x30, a -1 length field), has-value 1, value
+# type index 0, the value, no attributes.
+_STRING_VARIANT_V = (
+    bytes.fromhex("09008000")
+    + _u32(1)
+    + bytes.fromhex("00080030ffffffff")
+    + bytes.fromhex("00010000")
+    + _flattened_string(b"V")
+    + _u32(0)
+)
+
+
+def test_a_float64_waveform_default_with_an_attribute_reads_every_component():
+    """A saved DBL Waveform default laid out as NI's "Flattened Data" page gives
+    it: t0, dt, Y, the error cluster, then the attributes as a Variant. No corpus
+    VI saves one, so the bytes are built here."""
+    seconds = 3_800_000_000
+    data = (
+        seconds.to_bytes(8, "big", signed=True)
+        + (1 << 63).to_bytes(8, "big")  # t0: half a second more
+        + struct.pack(">d", 0.25)  # dt
+        + _u32(3)
+        + struct.pack(">3d", 1.5, -2.0, 4.0)  # Y
+        + bytes([1])  # error status
+        + struct.pack(">i", 5000)  # error code
+        + _flattened_string(b"Source")  # error source
+        + bytes.fromhex("09008000")
+        + _u32(1)
+        + bytes.fromhex("00040000")
+        + bytes.fromhex("00010000")  # the attributes Variant: has a Void value
+        + _u32(1)  # one attribute
+        + _flattened_string(b"unit")
+        + _STRING_VARIANT_V
+    )
+    lv_type = _measure("Float64Waveform")
+    text, structured = _decode_default_bytes(data, "stdMeasureData", lv_type)
+    assert text == (
+        "{'t0': Timestamp(3800000000.500000), 'dt': 0.25, 'Y': [1.5, -2.0, 4.0], "
+        "'error': {'status': True, 'code': 5000, 'source': 'Source'}, "
+        "'attributes': Variant(attributes={'unit': Variant('V')})}"
+    )
+    assert structured == {
+        "t0": "Timestamp(3800000000.500000)",
+        "dt": "0.25",
+        "Y": ["1.5", "-2.0", "4.0"],
+        "error": {"status": "True", "code": "5000", "source": "'Source'"},
+        "attributes": "Variant()",  # a front-panel default shows a Variant's value
+    }
+    _, consumed, held = _decode_element(data, lv_type)
+    assert consumed == len(data)
+    assert held["t0"] == EPOCH_1904 + hightime.timedelta(seconds=seconds + 0.5)
+    attributes = held["attributes"].attributes
+    assert [(name, value.value) for name, value in attributes] == [("unit", "'V'")]
