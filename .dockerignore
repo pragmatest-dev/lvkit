@@ -11,7 +11,11 @@ outputs/
 tests/
 experiments/
 scripts/
-docs/
+# The package carries the lvnet guide (pyproject force-include), so it stays.
+docs/*
+!docs/reference/
+docs/reference/*
+!docs/reference/lvnet.md
 *.pdf
 .tmp/
 .tmp_sweep.py
