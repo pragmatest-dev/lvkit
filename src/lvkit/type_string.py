@@ -74,7 +74,8 @@ from lvkit.lv_type_codes import (
     is_variant_type_name,
 )
 from lvkit.models import LVType, LVTypeKind
-from lvkit.parser.td_pool import PoolError, RawTD, TdPool, class_refnum_body
+from lvkit.parser.pool_reader import PoolError
+from lvkit.parser.td_pool import RawTD, TdPool, class_refnum_body
 
 VARIABLE_SIZE = 0xFFFF
 _MAX_SIZE = 0x7FFF

@@ -8,7 +8,9 @@ import struct
 import pytest
 
 from lvkit.models import LVTypeKind
-from lvkit.parser.td_pool import PoolError, RawTD, TdPool, read_function_body
+from lvkit.parser.function_type import read_function_body
+from lvkit.parser.pool_reader import PoolError
+from lvkit.parser.td_pool import RawTD, TdPool
 
 # PicoStatus2.vi (picosdk-ni-labview-examples/shared), DTHP descriptor 21: eight
 # slots, the used ones 0 (an output), 4, 5, 6 and 7 (inputs), no thrall lists.

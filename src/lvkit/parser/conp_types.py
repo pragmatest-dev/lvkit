@@ -28,7 +28,8 @@ from pathlib import Path
 
 from ..lv_type_codes import TD_FULL_TYPE
 from ..models import LVType
-from .td_pool import TdPool, block_sidecar_path, conpane_slots, read_td_list
+from .function_type import conpane_slots
+from .td_pool import TdPool, block_sidecar_path, read_td_list
 
 
 @dataclass(frozen=True)

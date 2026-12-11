@@ -19,7 +19,8 @@ from dataclasses import dataclass
 from lvkit.lv_type_codes import TD_FULL_TYPE, plain_number_name
 from lvkit.models import ClusterField, LVType, LVTypeKind
 
-from .td_pool import RawTD, TdPool, pool_dimension_sizes, read_var_size
+from .pool_reader import read_var_size
+from .td_pool import RawTD, TdPool, pool_dimension_sizes
 
 _NUMERIC_TYPES = frozenset(
     {

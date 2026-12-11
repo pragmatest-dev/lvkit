@@ -25,10 +25,11 @@ from ..refnum_tag import TAG_TYPE_NAME, tag_code_from_stored
 from ..vi_server_classes import class_number, class_of
 from .constants import CORRUPT_STUB_FORMAT
 from .fixed_point import FIXED_POINT_TYPE_NAME, fixed_point_type
+from .function_type import function_lvtype, pane_slot
 from .heap_types import HeapTypes, decode_heap_types, heap_sidecar_path
 from .naming import build_qualified_name
 from .pane_thrall import thrall_sources
-from .td_pool import dimension_size, function_lvtype, pane_slot
+from .td_pool import dimension_size
 from .utils import clean_labview_string
 from .xml_trees import parsed_xml
 
