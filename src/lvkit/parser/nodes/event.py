@@ -54,11 +54,15 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from lvkit.event_source import REG_FLAG_LOCK_PANEL, REG_FLAGS_MASK
+from lvkit.event_source import (
+    REG_FLAG_LOCK_PANEL,
+    REG_FLAGS_MASK,
+    EventSourceKind,
+)
 from lvkit.models import EventFrame, FrameEvent, Tunnel
 
 from ..constants import TUNNEL_CLASS_EVENT_DYNAMIC, TUNNEL_CLASS_EVENT_TIMEOUT
-from ..fp_heap_type import typedef_instance_of
+from ..fp_heap_type import fpdco_ddo, typedef_instance_of
 from ..models import ParsedEventStructure
 from ..utils import clean_labview_string, extract_label, heap_color
 from ..xml_trees import parsed_xml
@@ -83,6 +87,9 @@ _EVENT_DATA_NODE_CLASS = "eventDataNode"
 
 # The ``EventSpec.type`` of a User Event (a dynamic event: ``source`` 1).
 USER_EVENT_TYPE_CODE = 1000
+# What a frame label says of an event whose control is known and whose type the
+# file does not record (a structure saved before LabVIEW 10).
+EVENT_TYPE_NOT_RECORDED = "<event type not recorded in the file>"
 _USER_EVENT_TYPE_NAME = "User Event"
 
 # EventSpec.type codes confirmed clean-room by cross-checking the
@@ -192,7 +199,11 @@ def _extract_one_event_structure(
     num_frames = len(diag_elems)
 
     tunnels = _extract_event_tunnels(elem)
-    event_specs = _extract_event_specs(elem, fp_root)
+    event_specs = (
+        _extract_event_specs(elem, fp_root)
+        if elem.find("EventNodeEvents") is not None
+        else _extract_unrecorded_event_specs(diag_elems, fp_root)
+    )
     labels, displayed = _resolve_frame_labels(elem, num_frames, event_specs)
     data_node_uids = _list_uids(elem.find("dataNodeList"))
     filter_node_uids = _list_uids(elem.find("filterNodeList"))
@@ -337,6 +348,39 @@ def _extract_event_specs(
     return specs
 
 
+def _extract_unrecorded_event_specs(
+    diag_elems: list[ET.Element], fp_root: ET.Element | None
+) -> dict[int, list[FrameEvent]]:
+    """The events of a structure saved before LabVIEW 10, which stores no
+    ``EventNodeEvents``: each frame's own registration node (``sRN``) holds a
+    front-panel terminal (``fPTerm``) for every control the frame handles an event
+    of, and that control's ``fPDCO`` holds the control's ``ddo``. The event type is
+    stored nowhere, so each event has ``type_code`` None; a frame with no
+    ``fPTerm`` has no event listed."""
+    specs: dict[int, list[FrameEvent]] = {}
+    if fp_root is None:
+        return specs
+    for idx, diag in enumerate(diag_elems):
+        for node in diag.findall("nodeList/SL__arrayElement[@class='sRN']"):
+            for term in node.findall("termList/SL__arrayElement[@class='fPTerm']"):
+                dco = term.find("dco")
+                uid = dco.get("uid") if dco is not None else None
+                fpdco = (
+                    fp_root.find(f".//*[@class='fPDCO'][@uid='{uid}']") if uid else None
+                )
+                ddo = fpdco_ddo(fpdco) if fpdco is not None else None
+                ddo_uid = ddo.get("uid") if ddo is not None else None
+                if not ddo_uid:
+                    continue
+                event = FrameEvent(
+                    source_code=EventSourceKind.FRONT_PANEL,
+                    source_ddo_uid=ddo_uid,
+                )
+                event.label = _format_event_source(event, fp_root)
+                specs.setdefault(idx, []).append(event)
+    return specs
+
+
 def _resolve_control_caption(
     fp_root: ET.Element | None,
     ddo_uid: str,
@@ -403,7 +447,7 @@ def _format_event_source(spec: FrameEvent, fp_root: ET.Element | None) -> str:
     if caption and type_name:
         return f'"{caption}": {type_name}'
     if caption:
-        return f'"{caption}"'
+        return f'"{caption}": {EVENT_TYPE_NOT_RECORDED}'
     return type_name or ""
 
 

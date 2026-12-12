@@ -142,6 +142,20 @@ def _wrapped_control(typedef: ET.Element) -> ET.Element | None:
     return None
 
 
+def fpdco_ddo(fpdco: ET.Element) -> ET.Element | None:
+    """The data display object a front-panel control (``fPDCO``) holds: its ``ddo``
+    child, else the first child of a ``std…`` class or a ``typeDef``; None when it
+    has none."""
+    ddo = fpdco.find("ddo")
+    if ddo is not None:
+        return ddo
+    for child in fpdco:
+        child_class = child.get("class", "")
+        if child_class.startswith("std") or child_class == "typeDef":
+            return child
+    return None
+
+
 def wrapped_control_uids(ddo: ET.Element) -> tuple[str, ...]:
     """The uids of the controls a ``typeDef`` ddo wraps, outermost first (a typedef
     of a typedef lists both): an Event Structure's event names a typedef control by
