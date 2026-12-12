@@ -18,7 +18,8 @@ from lvkit.graph.models import VIContext, VINode, Wire
 from lvkit.models import FPTerminal, LVType, LVTypeKind, Terminal
 from lvkit.pipeline import create_import_resolver
 from lvkit.project_store import init_project_store
-from lvkit.vilib_resolver import VILibResolver, get_resolver
+from lvkit.run_report import RunSettings
+from lvkit.vilib_resolver import get_resolver
 from tests.helpers import build_graph, write_support_modules
 
 KEY = "/vilib/Utility/sysdir.llb/Get System Directory.vi"
@@ -61,11 +62,9 @@ def _generate(
     pane: list[Terminal],
     *,
     wire_create: bool = True,
-    catalog: VILibResolver | None = None,
+    store: Path | None = None,
 ) -> tuple[str, list[Gap]]:
-    graph = InMemoryVIGraph()
-    if catalog is not None:
-        graph._vilib_catalog = catalog  # noqa: SLF001
+    graph = InMemoryVIGraph(RunSettings(project_store=store))
     graph._dep_graph.add_node(KEY, node_type="vi")  # noqa: SLF001
     graph._recorded.record(KEY, None, RECORDED)  # noqa: SLF001
     out = tmp_path / "pkg"
@@ -159,11 +158,12 @@ def test_a_loaded_catalog_vi_passes_the_wire_on_the_catalog_index_into_the_call(
     assert "NotImplementedError" not in source
 
 
-def _catalog_without_the_create_index(root: Path) -> VILibResolver:
+def _store_without_the_create_index(root: Path) -> Path:
     """A project store whose entry for the VI gives "create directory if not
     found? (F)" no index."""
-    shipped = get_resolver()._pdf_entries["Get System Directory"]  # noqa: SLF001
-    entry = json.loads(json.dumps(shipped))
+    shipped = vilib_catalog_for(None).resolve_by_name("Get System Directory.vi")
+    assert shipped is not None
+    entry = shipped.model_dump(mode="json")
     (create,) = [
         t
         for t in entry["terminals"]
@@ -178,18 +178,18 @@ def _catalog_without_the_create_index(root: Path) -> VILibResolver:
     (store / "vilib" / "test.json").write_text(
         json.dumps({"category": "Test", "entries": [entry]}), encoding="utf-8"
     )
-    return vilib_catalog_for(store)
+    return store
 
 
 def test_a_catalog_terminal_without_an_index_takes_the_loaded_controls_index(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    catalog = _catalog_without_the_create_index(tmp_path / "project")
-    entry = catalog.resolve_by_name("Get System Directory.vi")
+    store = _store_without_the_create_index(tmp_path / "project")
+    entry = vilib_catalog_for(store).resolve_by_name("Get System Directory.vi")
     assert entry is not None
     assert [t.index for t in entry.terminals if t.name.startswith("create")] == [None]
     # The pane's control of that label is on 9, so the wire on 9 is the argument.
-    source, gaps = _generate(tmp_path, monkeypatch, _pane(_BOOL), catalog=catalog)
+    source, gaps = _generate(tmp_path, monkeypatch, _pane(_BOOL), store=store)
     assert gaps == []
     assert "directory_type=x" in source
     assert "create_if_not_found=z" in source
