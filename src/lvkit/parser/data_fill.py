@@ -20,7 +20,6 @@ import struct
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
-from fractions import Fraction
 from typing import NamedTuple
 
 from ..lv_type_codes import (
@@ -32,6 +31,7 @@ from ..lv_type_codes import (
 from ..models import LVType, LVTypeKind
 from ..refnum_kinds import refnum_head
 from ..text_encoding import xml_text_encoding
+from .extended_float import binary128_bits
 from .refnum_value import contains_reference, holds_handle
 from .utils import saved_version
 
@@ -43,12 +43,6 @@ _NAN_BITS = re.compile(r"nan \(0x([0-9A-Fa-f]+)\)")
 
 # The bits pylabview writes in brackets after a float whose text cannot say them.
 _HEX_BITS = re.compile(r"\((0x[0-9A-Fa-f]+)\)\s*$")
-
-# IEEE 754 binary128 (an extended-precision number's flattened form).
-_EXTENDED_FRACTION_BITS = 112
-_EXTENDED_BIAS = 16383
-_EXTENDED_MAX_EXPONENT = 16383
-_EXTENDED_MIN_EXPONENT = -16382
 
 # The first LabVIEW version whose front panel leaves out a control's default when it
 # is the type's.
@@ -347,31 +341,7 @@ def _extended_bytes(text: str) -> bytes:
         value = Decimal(text)
     except InvalidOperation:
         raise _UnsupportedTag("EXT") from None
-    sign = 1 if value.is_signed() else 0
-    if value.is_nan():
-        return ((0x7FFF << 112) | (1 << 111)).to_bytes(16, "big")
-    if value.is_infinite():
-        return ((sign << 127) | (0x7FFF << 112)).to_bytes(16, "big")
-    if value == 0:
-        return (sign << 127).to_bytes(16, "big")
-    exact = abs(Fraction(value))
-    exponent = exact.numerator.bit_length() - exact.denominator.bit_length()
-    if exact < Fraction(2) ** exponent:
-        exponent -= 1
-    exponent = max(exponent, _EXTENDED_MIN_EXPONENT)
-    scaled = exact / Fraction(2) ** (exponent - _EXTENDED_FRACTION_BITS)
-    significand = round(scaled)
-    if significand >= 1 << (_EXTENDED_FRACTION_BITS + 1):
-        significand >>= 1
-        exponent += 1
-    if exponent > _EXTENDED_MAX_EXPONENT:
-        return ((sign << 127) | (0x7FFF << 112)).to_bytes(16, "big")
-    if significand < 1 << _EXTENDED_FRACTION_BITS:
-        biased = 0
-    else:
-        biased = exponent + _EXTENDED_BIAS
-    fraction = significand & ((1 << _EXTENDED_FRACTION_BITS) - 1)
-    return ((sign << 127) | (biased << 112) | fraction).to_bytes(16, "big")
+    return binary128_bits(value).to_bytes(16, "big")
 
 
 def _pack_enum(el: ET.Element, fmt: str) -> bytes:

@@ -33,6 +33,16 @@ def _pstr(s: str) -> bytes:
     return bytes([len(s)]) + s.encode("latin1")
 
 
+def _function(*slots: int) -> bytes:
+    """A connector-pane (Function) descriptor built by its layout: the slots, a
+    zero function flags word and pattern, a zero flags word per slot and a zero
+    ``hasThrall``."""
+    count = len(slots)
+    body = struct.pack(f">H{count}H", count, *slots)
+    body += struct.pack(f">HH{count}HH", 0, 0, *([0] * count), 0)
+    return _td(0xF0, body, flags=0)
+
+
 def _conp(*tds: bytes) -> bytes:
     return struct.pack(">I", len(tds)) + b"".join(tds)
 
@@ -49,7 +59,7 @@ def test_error_cluster_fields_and_terminal_recovered():
             struct.pack(">HHHH", 3, 0, 1, 2)  # [3] Cluster refs 0,1,2
             + _pstr("error out"),
         ),
-        _td(0xF0, struct.pack(">HH", 1, 3)),  # [4] conpane: slot0->TD3
+        _function(3),  # [4] conpane: slot0->TD3
     ]
     terms = decode_conp_terminals(_conp(*tds)).terminals
     assert len(terms) == 1
@@ -73,7 +83,7 @@ def test_void_slots_are_skipped():
     tds = [
         _td(0x00, b"", flags=0),  # [0] Void
         _td(0x0A, _pstr("x")),  # [1] DBL
-        _td(0xF0, struct.pack(">HHH", 2, 0, 1)),  # slots: void, TD1
+        _function(0, 1),  # slots: void, TD1
     ]
     terms = decode_conp_terminals(_conp(*tds)).terminals
     assert [t.slot for t in terms] == [1]
@@ -92,7 +102,7 @@ def test_refnum_kind_and_class_name():
         + _class_names("Foo.lvclass")
         + _pstr("obj in"),
     )
-    tds = [queue, cls, _td(0xF0, struct.pack(">HHH", 2, 0, 1))]
+    tds = [queue, cls, _function(0, 1)]
     terms = decode_conp_terminals(_conp(*tds)).terminals
     by_slot = {t.slot: t for t in terms}
     assert by_slot[0].lv_type is not None
@@ -113,9 +123,7 @@ def test_class_refnum_label_follows_class_name():
         + _class_names("Class1.lvclass")
         + _pstr("Class1.lvclass 2"),
     )
-    terms = decode_conp_terminals(
-        _conp(cls, _td(0xF0, struct.pack(">HH", 1, 0)))
-    ).terminals
+    terms = decode_conp_terminals(_conp(cls, _function(0))).terminals
     assert len(terms) == 1
     assert terms[0].lv_type is not None
     assert terms[0].lv_type.classname == "Class1.lvclass"  # the TYPE
@@ -130,9 +138,7 @@ def test_class_refnum_label_follows_class_name():
         + _class_names("Class1.lvclass")
         + _pstr("reference in"),
     )
-    t = decode_conp_terminals(
-        _conp(renamed, _td(0xF0, struct.pack(">HH", 1, 0)))
-    ).terminals[0]
+    t = decode_conp_terminals(_conp(renamed, _function(0))).terminals[0]
     assert t.name == "reference in"
 
 
@@ -144,9 +150,7 @@ def test_a_library_qualified_class_name_keeps_its_parts():
         + _class_names("Lib.lvlib", "Class1.lvclass")
         + _pstr("obj in"),
     )
-    terms = decode_conp_terminals(
-        _conp(cls, _td(0xF0, struct.pack(">HH", 1, 0)))
-    ).terminals
+    terms = decode_conp_terminals(_conp(cls, _function(0))).terminals
     lv_type = terms[0].lv_type
     assert lv_type.classname == "Lib.lvlib:Class1.lvclass"
     assert lv_type.class_file == "Class1.lvclass"
@@ -155,9 +159,7 @@ def test_a_library_qualified_class_name_keeps_its_parts():
 
 def test_a_refnum_without_a_label_flag_has_no_name():
     queue = _td(0x70, struct.pack(">HH", 18, 0), flags=0)
-    terms = decode_conp_terminals(
-        _conp(queue, _td(0xF0, struct.pack(">HH", 1, 0)))
-    ).terminals
+    terms = decode_conp_terminals(_conp(queue, _function(0))).terminals
     assert terms[0].name is None
 
 

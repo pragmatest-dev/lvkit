@@ -33,13 +33,16 @@ _SLOT_FLAGS = bytes.fromhex(
 )
 
 
-def _td(type_code: int, body: bytes) -> bytes:
-    return struct.pack(">HBB", 4 + len(body), 0x40, type_code) + body
+def _td(type_code: int, body: bytes, flags: int = 0x40) -> bytes:
+    return struct.pack(">HBB", 4 + len(body), flags, type_code) + body
 
 
 def _function_td(indices: list[int], flags: bytes) -> bytes:
+    """A Function descriptor built by its layout: slots, function flags, pattern,
+    the per-slot flags and the ``hasThrall`` word (0)."""
     body = struct.pack(f">H{len(indices)}H", len(indices), *indices)
-    return _td(0xF0, body + struct.pack(">HH", 0x0300, 0x0078) + flags)
+    tail = struct.pack(">HH", 0x0300, 0x0078) + flags + b"\x00\x00"
+    return _td(0xF0, body + tail, flags=0)
 
 
 def _conp(function_td: bytes) -> bytes:
@@ -51,7 +54,7 @@ def _conp(function_td: bytes) -> bytes:
     return struct.pack(">I", len(tds)) + b"".join(tds)
 
 
-def _slot_flags(function_td: bytes) -> dict[int, int | None]:
+def _slot_flags(function_td: bytes) -> dict[int, int]:
     return {
         t.slot: t.flags for t in decode_conp_terminals(_conp(function_td)).terminals
     }
@@ -75,12 +78,15 @@ def test_dynamic_dispatch_flag() -> None:
     assert get_wiring_rule(0x9000) == ParsedWiringRule.DYNAMIC_DISPATCH
 
 
-def test_body_truncated_before_flags_has_no_flags() -> None:
+def test_body_truncated_before_flags_is_unreadable() -> None:
     indices = [3, 0, 3]
-    short = _function_td(indices, b"")
-    assert _slot_flags(short) == {0: None, 2: None}
-    partial = _function_td(indices, struct.pack(">HH", 0x1200, 0x0800))
-    assert _slot_flags(partial) == {0: None, 2: None}
+    slots = struct.pack(f">H{len(indices)}H", len(indices), *indices)
+    head = slots + struct.pack(">HH", 0x0300, 0x0078)
+    for cut in (head, head + struct.pack(">HH", 0x1200, 0x0800)):
+        conp = decode_conp_terminals(_conp(_td(0xF0, cut, flags=0)))
+        assert conp.terminals == []
+        assert conp.failure is not None
+        assert "shorter than its type's layout" in conp.failure
 
 
 def test_parse_connector_pane_types_reads_conp_sidecar(tmp_path: Path) -> None:

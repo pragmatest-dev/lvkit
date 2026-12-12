@@ -13,6 +13,7 @@ from lvkit.conversion_gap import ConversionGap
 from lvkit.lv_type_codes import (
     FLOAT_BYTE_WIDTHS,
     INTEGER_BYTE_WIDTHS,
+    REAL_FLOAT_TYPE_NAMES,
     SIGNED_INTEGER_TYPE_NAMES,
     TD_FULL_TYPE,
 )
@@ -45,9 +46,10 @@ def array_typecode(element: LVType | None) -> tuple[str, bool] | None:
     name = element.underlying_type or ""
     if name == TD_FULL_TYPE.Boolean.name:
         return "B", True
-    if name in FLOAT_BYTE_WIDTHS:
+    if name in REAL_FLOAT_TYPE_NAMES:
         width = FLOAT_BYTE_WIDTHS[name]
-        return next(c for c in "fd" if array.array(c).itemsize == width), False
+        code = next((c for c in "fd" if array.array(c).itemsize == width), None)
+        return None if code is None else (code, False)
     if name in INTEGER_BYTE_WIDTHS:
         width = INTEGER_BYTE_WIDTHS[name]
         signed = "bhilq"

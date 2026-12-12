@@ -3,10 +3,12 @@ that writes ``struct`` calls for a type known when generating (``flat.py``) and 
 reader of flattened data by a type known only when the code runs (``flat_reader``,
 written into the generated ``variants`` module): the ``struct`` code and width of
 each number, the prefix a unit type swaps for its number's, and the function that
-reads an extended-precision number. This module imports nothing from the package,
-so both can import it."""
+reads an extended-precision number. This module imports only the widths of
+``lv_type_codes``, so both can import it."""
 
 from __future__ import annotations
+
+from ..lv_type_codes import FLOAT_BYTE_WIDTHS
 
 # The ``struct`` code, the ``ctypes`` type and the width in bytes of each integer.
 INTEGER_CODES = {
@@ -19,8 +21,14 @@ INTEGER_CODES = {
     "NumInt64": ("q", "c_int64", 8),
     "NumUInt64": ("Q", "c_uint64", 8),
 }
-FLOAT_CODES = {"NumFloat32": ("f", 4), "NumFloat64": ("d", 8)}
-COMPLEX_CODES = {"NumComplex64": ("ff", 8), "NumComplex128": ("dd", 16)}
+FLOAT_CODES = {
+    name: (code, FLOAT_BYTE_WIDTHS[name])
+    for name, code in (("NumFloat32", "f"), ("NumFloat64", "d"))
+}
+COMPLEX_CODES = {
+    name: (code, FLOAT_BYTE_WIDTHS[name])
+    for name, code in (("NumComplex64", "ff"), ("NumComplex128", "dd"))
+}
 
 # A unit type (an enum's, a physical quantity's) flattens as the number of the
 # same name with this prefix swapped.
@@ -38,7 +46,9 @@ def number_formats() -> dict[str, tuple[str, int]]:
     return table
 
 
-# The 128-bit IEEE form of an extended-precision number, read by the function
+# The 128-bit IEEE form of an extended-precision number (a subnormal has no
+# leading 1; the one division and the one conversion are each rounded once, to
+# the nearest double), read by the function
 # ``def {name}(data, pos)``, which returns ``(value, pos)``.
 EXTENDED_UNFLATTEN = """def {name}(data, pos):
     head = struct.unpack_from('>H', data, pos)[0]
@@ -47,11 +57,18 @@ EXTENDED_UNFLATTEN = """def {name}(data, pos):
     exponent = head & 0x7FFF
     if exponent == 0x7FFF:
         return (math.nan if fraction else sign * math.inf), pos + 16
-    if exponent == 0:
-        return sign * 0.0, pos + 16
-    try:
-        value = math.ldexp(fraction + (1 << 112), exponent - 16383 - 112)
-    except OverflowError:
-        value = math.inf
+    if exponent:
+        significand = fraction | (1 << 112)
+    else:
+        significand = fraction
+        exponent = 1
+    scale = exponent - 16383 - 112
+    if scale < 0:
+        value = significand / (1 << -scale)
+    else:
+        try:
+            value = float(significand << scale)
+        except OverflowError:
+            value = math.inf
     return sign * value, pos + 16
 """

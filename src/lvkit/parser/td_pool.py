@@ -39,10 +39,21 @@ from ..models import (
     EventRegRow,
     LVType,
     LVTypeKind,
+    PaneSlot,
     enum_values_from_labels,
 )
+from .constants import main_xml_of
 from .fixed_point import fixed_point_type
+from .function_type import (
+    FunctionBody,
+    function_lvtype,
+    pane_slot,
+    read_function_body,
+)
+from .link_table import LinkTableError, LinkTableVersion
 from .naming import build_qualified_name
+from .pool_reader import PoolError, read_var_size
+from .xml_trees import parsed_xml
 
 # Scalars whose descriptor has no body before the label.
 _NO_BODY_TYPES = frozenset(
@@ -75,6 +86,7 @@ _BLOB_TYPES = frozenset(
         TD_FULL_TYPE.Path,
         TD_FULL_TYPE.Picture,
         TD_FULL_TYPE.SubString,
+        TD_FULL_TYPE.PolyVI,
     }
 )
 # Enum types: the width of the ordinal they hold.
@@ -118,24 +130,8 @@ _KIND_ONLY_REFNUMS = frozenset(
 # field in every file older than 8.6.1.
 _CLASS_REFNUM_OLD_FIELD_BYTES = 4
 
-
-def read_var_size(data: bytes | memoryview, pos: int) -> tuple[int, int] | None:
-    """A 16-bit value, or a 32-bit one when the first bit is set (the high bit is
-    not part of the value). Returns ``(value, next position)``."""
-    if pos + 2 > len(data):
-        return None
-    value = int.from_bytes(data[pos : pos + 2], "big")
-    if value & 0x8000:
-        if pos + 4 > len(data):
-            return None
-        return ((value & 0x7FFF) << 16) | int.from_bytes(
-            data[pos + 2 : pos + 4], "big"
-        ), pos + 4
-    return value, pos + 2
-
-
-class PoolError(Exception):
-    """A descriptor that does not follow its type's layout; the message says how."""
+# Descriptors whose body is the index of the one type they point at or hold.
+_POINTEE_TYPES = frozenset({TD_FULL_TYPE.PtrTo, TD_FULL_TYPE.VoidBlock})
 
 
 @dataclass(frozen=True)
@@ -246,16 +242,28 @@ class TdPool:
     descriptor that did not decode has an ``unreadable_type`` and its reason in
     ``failures``."""
 
-    def __init__(self, tds: list[RawTD], class_refnum_old_field: bool = True):
+    def __init__(
+        self,
+        tds: list[RawTD],
+        class_refnum_old_field: bool = True,
+        version: LinkTableVersion | None = None,
+    ):
         """``class_refnum_old_field`` says the pool is of a file older than LabVIEW
         8.6.1, whose class refnums carry the 4-byte field
         ``_CLASS_REFNUM_OLD_FIELD_BYTES`` (a pool block exists only in such files);
-        a flattened Variant of a newer file has none."""
+        a flattened Variant of a newer file has none. ``version`` is the saving
+        version of the VI the pool is from (``saved_version_of``); None reads
+        the layouts of LabVIEW 8.2 and newer, which is right for the pools
+        that carry no version (a flattened Variant, a flat type, an error ring,
+        a Call Library node), as they exist only in files newer than 8.6.1."""
         self.tds = tds
+        self.version = version
         self.class_refnum_old_field = class_refnum_old_field
         self.lvtypes: list[LVType] = []
         self.names: list[str | None] = []
         self.failures: dict[int, str] = {}
+        # The decoded body of every Function descriptor, by its index.
+        self.function_bodies: dict[int, FunctionBody] = {}
         # The strictly bottom-up order is what lets a member ref resolve against
         # TDs already decoded.
         for index, td in enumerate(tds):
@@ -322,6 +330,18 @@ class TdPool:
         if full_type == TD_FULL_TYPE.Array:
             return self._decode_array(td)
 
+        if full_type == TD_FULL_TYPE.SubArray:
+            return self._decode_array(td, TD_FULL_TYPE.SubArray.name)
+
+        if full_type == TD_FULL_TYPE.ArrayDataPtr:
+            return self._decode_array_data_pointer(td)
+
+        if full_type in _POINTEE_TYPES:
+            return self._decode_pointee_type(td)
+
+        if full_type == TD_FULL_TYPE.Function:
+            return self._decode_function(td)
+
         if full_type == TD_FULL_TYPE.Refnum:
             return self._decode_refnum(td)
 
@@ -360,9 +380,7 @@ class TdPool:
         label_offset = 8 + 3 * range_bytes
         if len(body) < label_offset:
             raise PoolError("its body is shorter than its type's layout")
-        minimum_sign = (
-            struct.unpack_from(">H", body, 8)[0] if has_properties else None
-        )
+        minimum_sign = struct.unpack_from(">H", body, 8)[0] if has_properties else None
         return fixed_point_type(
             encoding=encoding,
             word_bits=word_bits,
@@ -370,8 +388,11 @@ class TdPool:
             minimum_sign=minimum_sign,
         ), _label(td, label_offset)
 
-    def _decode_array(self, td: RawTD) -> tuple[LVType, str | None]:
-        """``u16`` ndims, ndims x ``u32`` dimension size, then the element TD."""
+    def _decode_array(
+        self, td: RawTD, type_name: str = TD_FULL_TYPE.Array.name
+    ) -> tuple[LVType, str | None]:
+        """``u16`` ndims, ndims x ``u32`` dimension size, then the element TD. A
+        sub-array has the same layout and is named as ``type_name``."""
         body = td.body
         (ndims,) = struct.unpack_from(">H", body, 0)
         ref_off = 2 + 4 * ndims
@@ -381,11 +402,58 @@ class TdPool:
         elem_ref, label_off = element
         return LVType(
             kind=LVTypeKind.ARRAY,
-            underlying_type=TD_FULL_TYPE.Array.name,
+            underlying_type=type_name,
             element_type=self._ref(elem_ref),
             dimensions=ndims or None,
             dimension_sizes=pool_dimension_sizes(body, ndims) if ndims else None,
         ), _label(td, label_off)
+
+    def _decode_array_data_pointer(self, td: RawTD) -> tuple[LVType, str | None]:
+        """A pointer to an array's data: the array layout, read only for where
+        its label starts; it is the plain named kind, as in a LabVIEW 9+ file."""
+        body = td.body
+        (ndims,) = struct.unpack_from(">H", body, 0)
+        element = read_var_size(body, 2 + 4 * ndims)
+        if element is None:
+            raise PoolError("its body is shorter than its type's layout")
+        self._ref(element[0])
+        return LVType(
+            kind=LVTypeKind.PRIMITIVE,
+            underlying_type=TD_FULL_TYPE.ArrayDataPtr.name,
+        ), _label(td, element[1])
+
+    def _decode_pointee_type(self, td: RawTD) -> tuple[LVType, str | None]:
+        """The index of the one type it points at or holds, then the label; the
+        plain named kind, as in a LabVIEW 9+ file."""
+        pointee = read_var_size(td.body, 0)
+        if pointee is None:
+            raise PoolError("its body is shorter than its type's layout")
+        self._ref(pointee[0])
+        return LVType(
+            kind=LVTypeKind.PRIMITIVE,
+            underlying_type=TD_FULL_TYPE(td.type_code).name,
+        ), _label(td, pointee[1])
+
+    def _decode_function(self, td: RawTD) -> tuple[LVType, str | None]:
+        """A connector pane: its slots (one per used terminal, named by the slot
+        descriptor's label) and its pattern."""
+        pane = read_function_body(td.body, self.version)
+        self.function_bodies[len(self.lvtypes)] = pane
+        slots: list[PaneSlot] = []
+        for index, ref in enumerate(pane.slot_refs):
+            slot = pane_slot(
+                index,
+                pane.slot_flags[index],
+                self._ref(ref),
+                self.names[ref],
+                pane.thrall_sources[index],
+            )
+            if slot is not None:
+                slots.append(slot)
+        label_end = _pstr(td.body, pane.end)[1] if td.has_label else pane.end
+        if label_end != len(td.body):
+            raise PoolError("its body does not end where its type's layout does")
+        return function_lvtype(slots, pane.pattern), _label(td, pane.end)
 
     def _decode_cluster(self, td: RawTD) -> tuple[LVType, str | None]:
         body = td.body
@@ -463,9 +531,7 @@ class TdPool:
                     ">HHHH", body, 6 + 8 * i
                 )
                 rows.append(
-                    EventRegRow(
-                        self.names[row_index], event_type, self._ref(row_index)
-                    )
+                    EventRegRow(self.names[row_index], event_type, self._ref(row_index))
                 )
                 if nrows == 1:
                     element_type = self._ref(row_index)
@@ -607,3 +673,17 @@ def block_sidecar_path(xml_path: Path | str, block: str) -> Path:
             stem = stem[: -len(suffix)]
             break
     return p.with_name(f"{stem}_{block}.bin")
+
+
+def saved_version_of(xml_path: Path | str) -> LinkTableVersion | None:
+    """The version the VI was saved in, read from its main XML, found from ANY of
+    its sibling XMLs (as ``block_sidecar_path``); None when the main XML is
+    absent or records no version."""
+    path = Path(xml_path)
+    main = main_xml_of(path) or path
+    if not main.exists():
+        return None
+    try:
+        return LinkTableVersion.of_vi(parsed_xml(main))
+    except LinkTableError:
+        return None

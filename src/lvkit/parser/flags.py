@@ -93,6 +93,14 @@ CONPANE_FLAG_RECOMMENDED = 0x0800  # Bit 11
 CONPANE_FLAG_REQUIRED = 0x1000  # Bit 12
 CONPANE_FLAG_DYNAMIC_DISPATCH = 0x8000  # Bit 15
 
+# Function (pane) flags that add fields after the slot lists, whose layout is not
+# read: bit 11 adds two 32-bit fields and bit 15 a last sub-type.
+CONPANE_FUNCTION_FLAG_EXTRA_FIELDS = 0x0800
+CONPANE_FUNCTION_FLAG_LAST_SUBTYPE = 0x8000
+CONPANE_FUNCTION_FLAGS_WITH_EXTRA_FIELDS = (
+    CONPANE_FUNCTION_FLAG_EXTRA_FIELDS | CONPANE_FUNCTION_FLAG_LAST_SUBTYPE
+)
+
 # A connector-pane Function TypeDesc stores ``Pattern`` as the pane's pattern id
 # less 4800, shifted left 3 bits; the low 3 bits are not the id (the lowest pattern
 # id is 4800).

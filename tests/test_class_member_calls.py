@@ -21,12 +21,17 @@ from lvkit.graph import AmbiguousVIReferenceError, InMemoryVIGraph
 from lvkit.graph.loading import _case_insensitive_match, class_owner_ref
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from lvkit.load_mode import LoadMode
-from lvkit.parser.link_table import _unwrap_name, qualified_link_name
+from lvkit.parser.link_table import (
+    _unwrap_name,
+    qualified_link_name,
+    unwrap_link_names,
+)
 from lvkit.parser.link_table import class_owned_name as _class_owned_name
 from lvkit.parser.metadata import parse_vipi_from_livi
 from lvkit.parser.models import ParsedDependencyRef
 from lvkit.run_report import EXIT_PARTIAL, ProblemKind, ProblemStage, RunReport
 from lvkit.text_encoding import (
+    is_empty_wrapped_name,
     unwrap_pascal_name,
     xml_text_encoding,
 )
@@ -434,6 +439,18 @@ def test_the_one_file_differing_in_case_is_the_match(tmp_path: Path) -> None:
 def _encoded_wrapped(name: str, encoding: str) -> bytes:
     raw = name.encode(encoding)
     return bytes([2 + len(raw), 0x01, len(raw)]) + raw
+
+
+def test_empty_wrapped_name_is_left_out_by_both_readers() -> None:
+    assert is_empty_wrapped_name(b"\x07\x00")
+    assert not is_empty_wrapped_name(b"\x01\x00")
+    assert not is_empty_wrapped_name(b"\x07\x00x")
+    xml_parts = ["History.lvlib", "History.lvclass", "&#x07;&#x00;"]
+    assert unwrap_link_names(xml_parts, "cp1252") == [
+        "History.lvlib",
+        "History.lvclass",
+    ]
+    assert unwrap_link_names(["A.lvclass", "\x07\x00"], "cp1252") == ["A.lvclass"]
 
 
 def test_unwrap_pascal_name_keeps_only_the_name_bytes() -> None:

@@ -215,15 +215,36 @@ clean-room. Three sources, by what they cover:
    TD is the connector-pane slot->TD-index map. LV9+ VIs carry an empty 2-byte
    CONP stub (types moved to VCTP), so the decoder is a no-op there. Wired into
    `extract_fp_terminals` as a slot-correlated overlay (commits 632e509, e7ac326).
-   **The `0xf0` TD also carries each slot's wiring flags.** Body: variable-size
-   slot count, one `u16` TD index per slot, `u16` function flags, `u16` pattern,
-   then one `u16` flags word per slot (a pre-LV9 file, so `u16`; LabVIEW 10+
-   writes `u32`), then `u16` thrall count and the rest. The bits are the VCTP
-   slot Flags (bit 8 output, bit 11 recommended, bit 12 required, bit 15 Dynamic
-   Dispatch), decoded by `get_wiring_rule`. *Evidence:* JKI `Queue TestCase/setUp.vi`:
-   count 12, indices `3,4,4,5,4,4,4,4,6,4,4,5` (4 = Void), `0300 0078`, then flags
-   `0d08 0000 0000 0d0b 0000 0000 0000 0000 0a00 0000 0000 1200`, `0000`; non-zero
-   exactly on the used slots 0, 3, 8, 11 (outputs, error in, reference in required).
+   **The `0xf0` TD is the connector pane (a Function descriptor), read in full
+   (`parser/function_type.read_function_body`, for CONP and for the `DTHP` heap pool).**
+   Body: variable-size slot count; one `u16` TD index per slot; `u16` function flags;
+   `u16` pattern (the pane's pattern id less 4800, shifted left 3 bits); one `u16`
+   flags word per slot (a pre-LV9 file, so `u16`; LabVIEW 10+ writes `u32`); from
+   LabVIEW 8.0 a `u16` `hasThrall`, and when it is not 0, per slot the slots it
+   follows (one byte each, a list ended by a 0). The numbers in a list start at 1
+   from LabVIEW 8.2 (slot 0 is `1`) and at 0 before (pylabview `LVdatatype.py`,
+   `isGreaterOrEqVersion(ver, 8,2,0)`), so the version the file was saved in
+   (`td_pool.saved_version_of`) decides both the word and the numbering; the pools
+   with no version (a flattened Variant, a flat type, an error ring, a Call Library
+   node) are newer than 8.6.1 and read the 8.2 layout. Function flags `0x0800` and
+   `0x8000` add fields after the lists (two `u32`, a last sub-type), which are not
+   read: such a body is unreadable. The slot flag bits are the VCTP slot Flags (bit
+   8 output, bit 11 recommended, bit 12 required, bit 15 Dynamic Dispatch), decoded
+   by `get_wiring_rule`. *Evidence:* JKI `Queue TestCase/setUp.vi`, CONP descriptor 8
+   (body at offset 0x9c of `setUp_CONP.bin`): count 12, indices
+   `3,4,4,5,4,4,4,4,6,4,4,5` (4 = Void), `0300 0078`, then flags
+   `0d08 0000 0000 0d0b 0000 0000 0000 0000 0a00 0000 0000 1200`, `hasThrall` `0000`;
+   non-zero exactly on the used slots 0, 3, 8, 11 (outputs, error in, reference in
+   required). The same VI's `DTHP` descriptor 19 (offset 0x252 of `setUp_DTHP.bin`)
+   has `hasThrall` `000d` and the list `0c 00` for slot 3: slot 3 follows slot 11.
+
+   **The pointer-like descriptors of a pre-LV9 pool** read as the plain named kind
+   a LabVIEW 9+ file gives them (`td_pool.TdPool`): `PtrTo` (`0x83`) and `VoidBlock`
+   (`0x62`) hold a variable-size index of the one type they point at, then the label;
+   `ArrayDataPtr` (`0x41`) and `SubArray` (`0x4F`) have the array layout (`u16`
+   dimension count, one `u32` per dimension, the element's variable-size index, then
+   the label), a `SubArray` keeping the array type with its element; `PolyVI`
+   (`0xF2`) holds a `u32` before the label.
 2. **CONP is INTERFACE-ONLY.** A front-panel control not wired to the connector
    pane (~37/2192 in JKI) is NOT in CONP -> its type comes from DTHP (item 0); the
    **FP-heap DDO reconstruction**
@@ -2083,7 +2104,7 @@ The same bit means "inverted" on a compound arithmetic terminal; lvkit reads it 
 
 ## A method name in a link record is a pascal string wrapping a second one: `[len][0x01][name length][name bytes]`
 
-In the link records of `_LIbd.bin` (the `IUVI`, `DyOM` and `VIPI` name lists), a library or class name is a plain pascal string (`[len][text]`), but a method name is wrapped: the outer length counts the inner two bytes, then `0x01`, then the name's own byte length, then the name's bytes. Example (`Initialize MeasurementLink Session.vi`, 37 bytes): `27 01 25 49 6e 69 74 ...` (outer length 0x27 = 39 = 2 + 37, wrapper `01`, name length 0x25). The inner length is a raw byte, so for a name of 32 bytes or more it is a printable character (0x25 is `%`) and from 128 bytes on it is not ASCII; in the block-diagram XML the wrapper reaches lvkit as text (`&#x01;` then the length as a control-character entity or a character), so the length must be counted in bytes of the text encoding the XML was decoded with (the VI's own `vers` language, `text_encoding.xml_text_encoding`; not the reading machine's), not characters. A name whose inner length does not equal the bytes that follow is not a wrapped name. lvkit unwraps it in one place, `text_encoding.unwrap_pascal_name`, used by the binary readers (`parser/link_table.py`, `parse_vipi_from_livi` in `parser/metadata.py`) and, via re-encoding, for the XML text.
+In the link records of `_LIbd.bin` (the `IUVI`, `DyOM` and `VIPI` name lists), a library or class name is a plain pascal string (`[len][text]`), but a method name is wrapped: the outer length counts the inner two bytes, then `0x01`, then the name's own byte length, then the name's bytes. Example (`Initialize MeasurementLink Session.vi`, 37 bytes): `27 01 25 49 6e 69 74 ...` (outer length 0x27 = 39 = 2 + 37, wrapper `01`, name length 0x25). The inner length is a raw byte, so for a name of 32 bytes or more it is a printable character (0x25 is `%`) and from 128 bytes on it is not ASCII; in the block-diagram XML the wrapper reaches lvkit as text (`&#x01;` then the length as a control-character entity or a character), so the length must be counted in bytes of the text encoding the XML was decoded with (the VI's own `vers` language, `text_encoding.xml_text_encoding`; not the reading machine's), not characters. A name whose inner length does not equal the bytes that follow is not a wrapped name. lvkit unwraps it in one place, `text_encoding.unwrap_pascal_name` (and recognises the empty wrapped name `07 00` in one place, `text_encoding.is_empty_wrapped_name`), used by the binary readers (`parser/link_table.py`, `parse_vipi_from_livi` in `parser/metadata.py`) and, via re-encoding, for the XML text.
 
 ## A VI's `LIBN` block is its own owner chain, outermost first; its qualified name is that chain plus its file name (maintainer-confirmed)
 
@@ -2123,7 +2144,7 @@ The private-data control's URL follows the same version rule: the 6 LabVIEW 8.2 
 
 ## A link record's name parts end at the file its path names; a record in the caller's own library or class omits that owner
 
-Every link record starts with its name parts then its path (`_read_basic_head`, the same in every saving version), in the raw `_LI*.bin` sidecars as in the decoded `LinkSaveQualName`. The parts up to the one that equals the path's last component (case-insensitive) are the qualified name the record gives that file; parts after it (a method of a class, the `\x07\x00` part of a `VIPI`/`FPPI`/`TCPI` record) are not that file's. Examples from the icon-editor `Apply Body Text.vi` (`LIBN` `["lv_icon.lvlib"]`): `FPPI` `["History.lvlib", "History.lvclass", "\x07\x00"]` with path `.../History/History.lvclass` names `History.lvlib:History.lvclass`, which the VI's types spell `lv_icon.lvlib:History.lvlib:History.lvclass` (the caller's own library is left out); `TDCC` `["Font.ctl"]` names `Font.ctl`. A record can name a second file after its own path: a second name list (u32 count, Pascal name parts, no padding) ends exactly where that file's `PTH0` starts. In measurement-plugin `Post-Build Action.vi` (`_LIbd.bin`, offsets 0x1c5–0x207), the `TCPI` record's own path is the VI's class `Measurement Plugin Template.lvclass`; then count 2, `NI Measurement Plug-In SDK.lvlib`, `Measurement Plugin Service.lvclass`, then the absolute path of that class: the record names `NI Measurement Plug-In SDK.lvlib:Measurement Plugin Service.lvclass` (`decode_record_names`). Some records name only `\x07\x00` (AF Debug `Ping.vi`'s `FPPI`/`DDPI` records of its own class's path); they name no file. Such a record is still the VI's record of that file: a record of the same path that does name it gives the name (Ping.vi's `VILB`), else the file is named by its file name, as LabVIEW names a class.
+Every link record starts with its name parts then its path (`_read_basic_head`, the same in every saving version), in the raw `_LI*.bin` sidecars as in the decoded `LinkSaveQualName`. The parts up to the one that equals the path's last component (case-insensitive) are the qualified name the record gives that file; parts after it (a method of a class) are not that file's. The `\x07\x00` part that ends the name list of a `VIPI`/`FPPI`/`TCPI`/`DDPI` record (a wrapped name of kind 7 and length 0: it holds no name; as XML text `&#x07;&#x00;`) is in the raw sidecars and the decoded `LinkSaveQualName` alike, and both readers leave it out of a record's names (`text_encoding.is_empty_wrapped_name`); in the corpus every two-byte name part is this one. Examples from the icon-editor `Apply Body Text.vi` (`LIBN` `["lv_icon.lvlib"]`): `FPPI` `["History.lvlib", "History.lvclass", "\x07\x00"]` with path `.../History/History.lvclass` names `History.lvlib:History.lvclass`, which the VI's types spell `lv_icon.lvlib:History.lvlib:History.lvclass` (the caller's own library is left out); `TDCC` `["Font.ctl"]` names `Font.ctl`. A record can name a second file after its own path: a second name list (u32 count, Pascal name parts, no padding) ends exactly where that file's `PTH0` starts. In measurement-plugin `Post-Build Action.vi` (`_LIbd.bin`, offsets 0x1c5–0x207), the `TCPI` record's own path is the VI's class `Measurement Plugin Template.lvclass`; then count 2, `NI Measurement Plug-In SDK.lvlib`, `Measurement Plugin Service.lvclass`, then the absolute path of that class: the record names `NI Measurement Plug-In SDK.lvlib:Measurement Plugin Service.lvclass` (`decode_record_names`). Some records hold only the empty wrapped name (AF Debug `Ping.vi`'s `FPPI`/`DDPI` records of its own class's path); they name no file. Such a record is still the VI's record of that file: a record of the same path that does name it gives the name (Ping.vi's `VILB`), else the file is named by its file name, as LabVIEW names a class.
 
 ## A call's connector pane records an unused position as a `Void` slot
 

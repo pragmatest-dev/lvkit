@@ -9,13 +9,17 @@ from dataclasses import replace
 
 import pytest
 
-from lvkit.models import LVType, LVTypeKind
+from lvkit.codegen.data_files import array_typecode
+from lvkit.lv_type_codes import FLOAT_TYPE_NAMES
+from lvkit.models import LVType, LVTypeKind, ValuesNotKept
+from lvkit.parser import vi
 from lvkit.parser.data_fill import (
     DefaultDataSpace,
     flatten_data_fill,
     read_default_data_space,
     type_default_bytes,
 )
+from lvkit.parser.vi import _fixed_element_width
 from tests.native_vi import array, scalar
 
 SHIFT = 2
@@ -164,7 +168,6 @@ def test_the_default_of_a_type_is_zero_empty_or_a_cluster_of_those() -> None:
     assert type_default_bytes(replace(scalar("Refnum"), ref_type="VisaRef")) is None
     assert type_default_bytes(scalar("Path")) == b"PTH0\x00\x00\x00\x04" + bytes(4)
     assert len(type_default_bytes(scalar("LVVariant")) or b"") == 20
-    assert type_default_bytes(scalar("NumFloatExt")) is None
     assert type_default_bytes(None) is None
 
 
@@ -191,3 +194,72 @@ def test_a_nan_keeps_the_bits_its_text_gives() -> None:
     assert flatten_data_fill(_fill("<DBL>-inf</DBL>")).data == bytes.fromhex(
         "fff0000000000000"
     )
+
+
+@pytest.mark.parametrize(
+    ("name", "width"),
+    [
+        ("NumFloat32", 4),
+        ("NumFloat64", 8),
+        ("NumFloatExt", 16),
+        ("NumComplex64", 8),
+        ("NumComplex128", 16),
+        ("NumComplexExt", 32),
+        ("UnitFloat32", 4),
+        ("UnitFloat64", 8),
+        ("UnitFloatExt", 16),
+        ("UnitComplex64", 8),
+        ("UnitComplex128", 16),
+        ("UnitComplexExt", 32),
+    ],
+)
+def test_the_default_of_every_float_is_its_flattened_width_of_zero_bytes(
+    name: str, width: int
+) -> None:
+    assert name in FLOAT_TYPE_NAMES
+    assert type_default_bytes(scalar(name)) == bytes(width)
+
+
+def test_a_data_file_array_code_exists_only_for_single_and_double_reals() -> None:
+    assert array_typecode(scalar("NumFloat32")) == ("f", False)
+    assert array_typecode(scalar("NumFloat64")) == ("d", False)
+    for name in FLOAT_TYPE_NAMES - {
+        "NumFloat32",
+        "NumFloat64",
+        "UnitFloat32",
+        "UnitFloat64",
+    }:
+        assert array_typecode(scalar(name)) is None, name
+    assert array_typecode(scalar("UnitFloat32")) == ("f", False)
+    assert array_typecode(scalar("UnitFloat64")) == ("d", False)
+
+
+@pytest.mark.parametrize(
+    ("name", "width"),
+    [("NumFloatExt", 16), ("NumComplex128", 16), ("NumComplexExt", 32)],
+)
+def test_an_array_of_wide_floats_too_large_to_keep_has_its_extent_from_the_width(
+    monkeypatch: pytest.MonkeyPatch, name: str, width: int
+) -> None:
+    # The elements are built by their flattened layout (an EXT is 16 bytes, a CDB
+    # two 8-byte reals, a CXT two EXT); the keep limit is lowered so a short array
+    # is "too large to keep" and its extent comes from ``_fixed_element_width``.
+    assert _fixed_element_width(scalar(name)) == width
+    monkeypatch.setattr(vi, "MAX_STORED_ARRAY_ELEMENTS", 2)
+    elements = b"".join(bytes([n]) * width for n in range(1, 4))
+    data = (3).to_bytes(4, "big") + elements + b"\xaa" * 7
+    reads: list[LVType] = []
+    read_element = vi._decode_element
+
+    def counting(data: bytes, lv_type: LVType) -> object:
+        reads.append(lv_type)
+        return read_element(data, lv_type)
+
+    monkeypatch.setattr(vi, "_decode_element", counting)
+    text, consumed, held = vi._decode_element(data, array(name))
+    assert len(reads) == 1  # the extent came from the width: no element was read
+    assert consumed == 4 + 3 * width
+    assert text == "<3 elements, values not kept>"
+    assert isinstance(held, ValuesNotKept)
+    assert (held.element_count, held.dimension_sizes) == (3, (3,))
+    assert held.element_bytes == elements

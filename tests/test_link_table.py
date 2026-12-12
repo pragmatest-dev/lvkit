@@ -20,6 +20,7 @@ from lvkit.parser.link_table import (
     XNodeLink,
     decode_dyn_links,
     decode_iuse_links,
+    decode_record_names,
     decode_shared_variable_links,
     decode_xnode_links,
     qualified_link_name,
@@ -782,3 +783,42 @@ def test_decodes_an_xnode_record_with_its_library_path_and_uids(
             node_uids=(497, 1008),
         )
     ]
+
+
+# The ``TCPI`` records of two LabVIEW 20 VIs of the actor-framework corpus, cut
+# from their ``LIbd`` sidecars (the offset of the first byte is kept: the head's
+# alignment counts from the start of the sidecar).
+#
+# ``Concrete Message Rescripter/Cleanup.vi``, record at offset 392: the name list
+# holds only the wrapped empty name ``07 00`` (the class is in the path).
+_TCPI_CLEANUP = (
+    b"\x00\x02TCPI\x00\x00\x00\x00\x00\x01\x02\x07\x00\x00PTH0\x00\x00\x00)\x00\x01"
+    b"\x00\x02\x00#Concrete Message Rescripter.lvclass\x00\x00\x00\x02\x00\x00\x00\x00"
+    b"\x01\x00\x00\x00\x00\x00\x03\x01\x01\x00\x00\x00\x00\x02\x00\x00\x00\x00\x00\x00"
+    b"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x01M\x00\x03"
+)
+# ``Message Enqueuer/Enqueue.vi``, record at offset 614: the class's own name,
+# then the wrapped empty name.
+_TCPI_ENQUEUE = (
+    b"\x00\x02TCPI\x00\x00\x00\x02\x0fMessage.lvclass\x02\x07\x00\x00PTH0\x00\x00\x00"
+    b"\x1e\x00\x01\x00\x04\x00\x00\x07Message\x0fMessage.lvclass\x00\x00\x00\x03\x00"
+    b"\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00\x00\x02\x00\x00\x00"
+    b"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x01\xb8\x00\x03"
+)
+
+
+@pytest.mark.parametrize(
+    ("record", "offset", "names"),
+    [
+        (_TCPI_CLEANUP, 392, ()),
+        (_TCPI_ENQUEUE, 614, ("Message.lvclass",)),
+    ],
+)
+def test_a_tcpi_record_names_only_the_class_not_its_wrapped_empty_name(
+    record: bytes, offset: int, names: tuple[str, ...]
+) -> None:
+    data = bytes(offset) + record
+    path = data.index(b"PTH0")
+    found = decode_record_names(data, V20)
+    assert found[path].ident == "TCPI"
+    assert found[path].name_parts == names

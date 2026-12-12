@@ -22,7 +22,8 @@ from .extfunc_prototype import (
     param_from_td,
 )
 from .heap_types import read_heap_pool
-from .td_pool import RawTD, read_var_size
+from .pool_reader import read_var_size
+from .td_pool import RawTD
 
 _POINTER_TYPES = frozenset({TD_FULL_TYPE.PtrTo.name})
 _ARRAY_TYPES = frozenset({TD_FULL_TYPE.Array.name, TD_FULL_TYPE.ArrayDataPtr.name})

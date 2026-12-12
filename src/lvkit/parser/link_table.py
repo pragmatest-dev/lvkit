@@ -138,6 +138,7 @@ from lvkit.dotnet_types import DotNetAssembly
 from lvkit.models import SharedVariableKind
 from lvkit.text_encoding import (
     decode_labview_text,
+    is_empty_wrapped_name,
     unwrap_pascal_name,
 )
 from lvkit.vi_files import is_vi_file
@@ -804,12 +805,16 @@ def _flag_after(r: _Reader, version: LinkTableVersion | None) -> int | None:
 
 
 def _name_parts(r: _Reader) -> tuple[str, ...]:
-    """A name list: a u32 count, then that many Pascal strings."""
+    """A name list: a u32 count, then that many Pascal strings. The empty
+    wrapped name (``is_empty_wrapped_name``) names nothing and is left out."""
     count = r.u32()
     if count > _MAX_NAME_PARTS:
         raise LinkTableError(f"{count} name parts")
+    raws = [r.pascal() for _ in range(count)]
     return tuple(
-        decode_labview_text(unwrap_pascal_name(r.pascal())) for _ in range(count)
+        decode_labview_text(unwrap_pascal_name(raw))
+        for raw in raws
+        if not is_empty_wrapped_name(raw)
     )
 
 
@@ -837,9 +842,27 @@ def _inner_names(data: bytes, path: int) -> tuple[str, ...] | None:
 
 def unwrap_link_names(parts: Sequence[str], encoding: str) -> list[str]:
     """Name parts read from XML text with a wrapped method name unwrapped
-    (``_unwrap_name``); ``encoding`` is the text encoding the XML was decoded
-    with."""
-    return [_unwrap_name(p, encoding) for p in parts]
+    (``_unwrap_name``) and the empty wrapped name left out, as the binary
+    reader does; ``encoding`` is the text encoding the XML was decoded with."""
+    return [
+        _unwrap_name(p, encoding)
+        for p in parts
+        if not _is_empty_wrapped_text(p, encoding)
+    ]
+
+
+_ENTITY_RE = re.compile(r"&#x([0-9A-Fa-f]{2});")
+
+
+def _is_empty_wrapped_text(part: str, encoding: str) -> bool:
+    """Whether a name part read from XML text is the empty wrapped name: its
+    control characters, written as ``&#xNN;`` entities, turned back into the
+    record's bytes."""
+    text = _ENTITY_RE.sub(lambda m: chr(int(m.group(1), 16)), part)
+    try:
+        return is_empty_wrapped_name(text.encode(encoding))
+    except UnicodeEncodeError:
+        return False
 
 
 def _require_supported(version: LinkTableVersion) -> None:

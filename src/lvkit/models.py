@@ -311,12 +311,19 @@ def _variant_with_values(variant: VariantData) -> VariantData:
 
 
 def plain_structured(value: object) -> object:
-    """``value`` as a front-panel default shows it: a Variant is the display text
-    ``Variant()`` when empty, else the value it holds; arrays and clusters are
-    read the same way inside; a timestamp is its display text."""
+    """``value`` as a front-panel default shows it: a Variant with attributes is
+    its lvnet text (``variant_text``), an empty one is ``Variant()`` and
+    any other is the value it holds; arrays and clusters are read the same way
+    inside; a timestamp is its display text."""
     if isinstance(value, hightime.datetime):
         return timestamp_value_text(value)
     if isinstance(value, VariantData):
+        if value.attributes:
+            # Imported here: ``graph`` imports this module.
+            from .graph.lvnet_value_special import variant_text
+            from .graph.lvnet_value_write import value_text
+
+            return variant_text(value, value_text)
         if value.value_type is None:
             return "Variant()"
         return plain_structured(value.value)

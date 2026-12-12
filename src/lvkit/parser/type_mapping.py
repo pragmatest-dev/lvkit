@@ -19,23 +19,17 @@ from ..models import (
     EventRegRow,
     LVType,
     LVTypeKind,
-    PaneSlot,
 )
 from ..refnum_kinds import names_stored_class
 from ..refnum_tag import TAG_TYPE_NAME, tag_code_from_stored
 from ..vi_server_classes import class_number, class_of
 from .constants import CORRUPT_STUB_FORMAT
 from .fixed_point import FIXED_POINT_TYPE_NAME, fixed_point_type
-from .flags import (
-    CONPANE_FLAG_DYNAMIC_DISPATCH,
-    CONPANE_FLAG_OUTPUT,
-    get_wiring_rule,
-    pattern_id_of,
-)
+from .function_type import function_lvtype, pane_slot
 from .heap_types import HeapTypes, decode_heap_types, heap_sidecar_path
 from .naming import build_qualified_name
 from .pane_thrall import thrall_sources
-from .td_pool import dimension_size
+from .td_pool import dimension_size, saved_version_of
 from .utils import clean_labview_string
 from .xml_trees import parsed_xml
 
@@ -227,7 +221,7 @@ def _parse_pre_lv9_heap_types(xml_path: Path | str) -> HeapTypes:
     sidecar = heap_sidecar_path(xml_path)
     if not sidecar.exists():
         return HeapTypes()
-    return decode_heap_types(sidecar.read_bytes())
+    return decode_heap_types(sidecar.read_bytes(), saved_version_of(xml_path))
 
 
 def flat_type_descs(root: ET.Element) -> dict[int, ET.Element]:
@@ -528,34 +522,20 @@ def parse_vctp_types(xml_path: Path | str) -> dict[int, LVType]:
         elif type_name == "Function":
             # A connector pane: one child per slot, the unused ones Void. Bit 8 of
             # a slot's Flags marks an output, bit 15 a Dynamic Dispatch terminal.
-            slots: list[PaneSlot] = []
+            slots = []
             for index, child in enumerate(td.findall("TypeDesc[@TypeID]")):
-                slot_type = resolve_type(int(child.attrib["TypeID"]), visited)
-                if slot_type is None or slot_type.underlying_type == "Void":
-                    continue
-                flags = int(child.get("Flags", "0x0000"), 16)
-                label = _field_label(flat_types.get(int(child.attrib["TypeID"])), "")
-                slots.append(
-                    PaneSlot(
-                        index,
-                        bool(flags & CONPANE_FLAG_OUTPUT),
-                        slot_type,
-                        label or None,
-                        bool(flags & CONPANE_FLAG_DYNAMIC_DISPATCH),
-                        thrall_sources(child),
-                        int(get_wiring_rule(flags)),
-                    )
+                slot = pane_slot(
+                    index,
+                    int(child.get("Flags", "0x0000"), 16),
+                    resolve_type(int(child.attrib["TypeID"]), visited),
+                    _field_label(flat_types.get(int(child.attrib["TypeID"])), ""),
+                    thrall_sources(child),
                 )
+                if slot is not None:
+                    slots.append(slot)
             stored_pattern = td.get("Pattern")
-            lv_type = LVType(
-                kind=LVTypeKind.PRIMITIVE,
-                underlying_type="Function",
-                pane=tuple(slots),
-                pane_pattern=(
-                    None
-                    if stored_pattern is None
-                    else pattern_id_of(int(stored_pattern, 16))
-                ),
+            lv_type = function_lvtype(
+                slots, None if stored_pattern is None else int(stored_pattern, 16)
             )
 
         elif type_name == "MeasureData":

@@ -126,10 +126,6 @@ UNIT_UINT_BYTE_WIDTHS: dict[str, int] = {
     TD_FULL_TYPE.UnitUInt16.name: 2,
     TD_FULL_TYPE.UnitUInt32.name: 4,
 }
-FLOAT_BYTE_WIDTHS: dict[str, int] = {
-    TD_FULL_TYPE.NumFloat32.name: 4,
-    TD_FULL_TYPE.NumFloat64.name: 8,
-}
 
 
 def is_boolean_type_name(type_name: str | None) -> bool:
@@ -182,6 +178,23 @@ def plain_number_name(type_name: str) -> str:
     """The number type a value of ``type_name`` flattens as: the plain number
     inside a unit type, else ``type_name`` itself."""
     return _PLAIN_NUMBER.get(type_name, type_name)
+
+
+# The bytes one value of each floating-point type takes when flattened: SGL 4,
+# DBL 8, EXT 16; a complex number holds two of its real parts; a unit type takes
+# the width of the plain number it wraps.
+_PLAIN_FLOAT_BYTE_WIDTHS: dict[str, int] = {
+    TD_FULL_TYPE.NumFloat32.name: 4,
+    TD_FULL_TYPE.NumFloat64.name: 8,
+    TD_FULL_TYPE.NumFloatExt.name: 16,
+    TD_FULL_TYPE.NumComplex64.name: 8,
+    TD_FULL_TYPE.NumComplex128.name: 16,
+    TD_FULL_TYPE.NumComplexExt.name: 32,
+}
+FLOAT_BYTE_WIDTHS: dict[str, int] = {
+    name: _PLAIN_FLOAT_BYTE_WIDTHS[plain_number_name(name)]
+    for name in sorted(FLOAT_TYPE_NAMES)
+}
 
 
 def unit_number_name(type_name: str) -> str | None:
