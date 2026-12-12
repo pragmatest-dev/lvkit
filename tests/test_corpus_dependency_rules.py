@@ -101,7 +101,11 @@ def test_dependency_rules(vi_path: Path) -> None:
             continue  # a VI that calls itself
         name = graph.call_qualified_name(node)
         assert name in names, f"call {node.id} names {name}, not in uses:"
-        by_name.setdefault(name, set()).add(node.interface_key)
+        # A call of a saved copy is a call of the VI it is a copy of: the file
+        # the views name (``named_key``), else the path the caller records for
+        # it when that file is not found.
+        called = node.named_key or graph.catalog_path(node) or node.interface_key
+        by_name.setdefault(name, set()).add(called)
     shared = {n: keys for n, keys in by_name.items() if len(keys) > 1}
     assert not shared, f"one name for several VIs: {shared}"
 
