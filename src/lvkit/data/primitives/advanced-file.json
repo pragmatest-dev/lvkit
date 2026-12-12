@@ -602,28 +602,28 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "output",
           "name": "refnum out",
           "type": "Refnum",
           "refnum_type": "byte_stream"
         },
         {
-          "index": 2,
+          "index": 4,
           "direction": "input",
           "name": "error in",
           "type": "ErrorCluster"
         },
         {
-          "index": 3,
+          "index": 7,
           "direction": "input",
           "name": "refnum",
           "type": "Refnum",
           "refnum_type": "byte_stream"
         }
       ],
-      "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "verified": true,
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/flush-file.html"
     },
     "8062": {
       "name": "Get File Position",
@@ -694,7 +694,7 @@
           "index": 7,
           "direction": "input",
           "name": "file",
-          "type": "Refnum"
+          "type": "polymorphic"
         },
         {
           "index": 0,
@@ -723,7 +723,7 @@
         "error_out": "in_4"
       },
       "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/get-file-size.html",
-      "verified": false
+      "verified": true
     },
     "8065": {
       "name": "Get Permissions",
@@ -1281,7 +1281,8 @@
         "from datetime import UTC"
       ],
       "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/file-directory-info.html",
-      "verified": false
+      "verified": false,
+      "note": "Out 4 (resolved path) and out 6 (shortcut) are unwired in every corpus caller; their roles, and path out at 3 vs resolved path at 4, rest on terminal geometry and NI's pane image only."
     },
     "8083": {
       "name": "List Folder",
