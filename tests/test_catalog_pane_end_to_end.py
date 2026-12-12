@@ -4,18 +4,21 @@ a pane that disagrees with the entry is a generation warning and a raise."""
 from __future__ import annotations
 
 import importlib
+import json
 import sys
 from pathlib import Path
 
 import pytest
 
+from lvkit.catalogs import vilib_catalog_for
 from lvkit.codegen.builder import build_module
 from lvkit.codegen.gaps import Gap
 from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.models import VIContext, VINode, Wire
 from lvkit.models import FPTerminal, LVType, LVTypeKind, Terminal
 from lvkit.pipeline import create_import_resolver
-from lvkit.vilib_resolver import get_resolver
+from lvkit.project_store import init_project_store
+from lvkit.vilib_resolver import VILibResolver, get_resolver
 from tests.helpers import build_graph, write_support_modules
 
 KEY = "/vilib/Utility/sysdir.llb/Get System Directory.vi"
@@ -58,8 +61,11 @@ def _generate(
     pane: list[Terminal],
     *,
     wire_create: bool = True,
+    catalog: VILibResolver | None = None,
 ) -> tuple[str, list[Gap]]:
     graph = InMemoryVIGraph()
+    if catalog is not None:
+        graph._vilib_catalog = catalog  # noqa: SLF001
     graph._dep_graph.add_node(KEY, node_type="vi")  # noqa: SLF001
     graph._recorded.record(KEY, None, RECORDED)  # noqa: SLF001
     out = tmp_path / "pkg"
@@ -151,6 +157,42 @@ def test_a_loaded_catalog_vi_passes_the_wire_on_the_catalog_index_into_the_call(
     # the loaded VI agrees), so the wire on 9 is its argument.
     assert "create_if_not_found=z" in source
     assert "NotImplementedError" not in source
+
+
+def _catalog_without_the_create_index(root: Path) -> VILibResolver:
+    """A project store whose entry for the VI gives "create directory if not
+    found? (F)" no index."""
+    shipped = get_resolver()._pdf_entries["Get System Directory"]  # noqa: SLF001
+    entry = json.loads(json.dumps(shipped))
+    (create,) = [
+        t
+        for t in entry["terminals"]
+        if t["name"] == "create directory if not found? (F)"
+    ]
+    create["index"] = None
+    root.mkdir()
+    store = init_project_store(root)
+    (store / "vilib" / "_index.json").write_text(
+        json.dumps({"categories": {"Test": "test.json"}}), encoding="utf-8"
+    )
+    (store / "vilib" / "test.json").write_text(
+        json.dumps({"category": "Test", "entries": [entry]}), encoding="utf-8"
+    )
+    return vilib_catalog_for(store)
+
+
+def test_a_catalog_terminal_without_an_index_takes_the_loaded_controls_index(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    catalog = _catalog_without_the_create_index(tmp_path / "project")
+    entry = catalog.resolve_by_name("Get System Directory.vi")
+    assert entry is not None
+    assert [t.index for t in entry.terminals if t.name.startswith("create")] == [None]
+    # The pane's control of that label is on 9, so the wire on 9 is the argument.
+    source, gaps = _generate(tmp_path, monkeypatch, _pane(_BOOL), catalog=catalog)
+    assert gaps == []
+    assert "directory_type=x" in source
+    assert "create_if_not_found=z" in source
 
 
 def test_a_pane_that_disagrees_with_the_entry_is_a_gap_and_a_raise(
