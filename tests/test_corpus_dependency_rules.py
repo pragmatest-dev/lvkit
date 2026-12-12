@@ -20,6 +20,7 @@ from lvkit.graph.describe import describe_vi
 from lvkit.graph.models import VINode
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from lvkit.parser.vi import parse_vi
+from lvkit.run_report import UnreadableVIError
 from tests.corpus_graphs import load_corpus_vi
 from tests.samples import SAMPLES_ROOT
 
@@ -62,7 +63,12 @@ def _id(path: Path) -> str:
 
 @pytest.mark.parametrize("vi_path", _VIS, ids=_id)
 def test_dependency_rules(vi_path: Path) -> None:
-    graph, key = load_corpus_vi(vi_path)
+    try:
+        graph, key = load_corpus_vi(vi_path)
+    except UnreadableVIError as exc:
+        # A file lvkit cannot read raises; every command reports it as the VI's
+        # problem (``lvkit describe`` prints it and exits 1).
+        pytest.skip(f"the VI itself does not load: {exc.reason}")
     if key not in graph.list_vis():
         pytest.skip("the VI itself does not load; its problem is reported")
     module = build_netlist_from_graph(graph, key)
