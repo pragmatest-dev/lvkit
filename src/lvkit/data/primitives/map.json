@@ -118,7 +118,8 @@
           "type": "MapCollection"
         }
       ],
-      "verified": true,
+      "verified": false,
+      "note": "indices from the corpus: 8 VIs hold this node; saved parmIndex read from Copy Node.vi, Map.vi, Remove.vim: 1 value, 2 key not found?, 3 map out, 10 key, 11 map in; the terminals agree in every VI read",
       "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/remove-from-map.html"
     },
     "2458": {

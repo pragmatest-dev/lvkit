@@ -160,7 +160,8 @@
           "refnum_type": "visa"
         }
       ],
-      "verified": true,
+      "verified": false,
+      "note": "indices from the corpus: 2 VIs hold this node; saved parmIndex read from Main.vi, VISAInit.vi: 0 error out, 3 VISA resource name out, 8 error in (no error), 11 VISA resource name; the terminals agree in every VI read",
       "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/visa-clear.html"
     },
     "1928": {

@@ -440,7 +440,8 @@
           "type": "ErrorCluster"
         }
       ],
-      "verified": true,
+      "verified": false,
+      "note": "indices from the one corpus caller (Prepare Inputs.vi): saved parmIndex 0 VI Refnum, 1 control indexes, 2 data values, 3 error in (no error), 11 error out",
       "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/set-control-values-by-index.html"
     },
     "24204": {
@@ -480,7 +481,8 @@
           "type": "ErrorCluster"
         }
       ],
-      "verified": true,
+      "verified": false,
+      "note": "indices from the one corpus caller (Retrieve Outputs.vi): saved parmIndex 0 VI Refnum, 1 control indexes, 3 error in (no error), 10 data values, 11 error out",
       "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/get-control-values-by-index.html"
     }
   }

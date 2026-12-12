@@ -602,7 +602,8 @@
           "type": "ErrorCluster"
         }
       ],
-      "verified": true,
+      "verified": false,
+      "note": "indices from the corpus: 4 VIs hold this node; saved parmIndex read from Callback.vi, Enqueue.vi, Update UI.vi: 0 queue, 1 element, 3 error in (no error), 8 queue out, 9 overflow element, 10 overflow?, 11 error out; the terminals agree in every VI read",
       "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/lossy-enqueue-element.html"
     }
   }

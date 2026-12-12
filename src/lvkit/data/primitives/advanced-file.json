@@ -622,7 +622,8 @@
           "refnum_type": "byte_stream"
         }
       ],
-      "verified": true,
+      "verified": false,
+      "note": "indices from the one corpus caller (Get Object to File (Sequential).vi): saved parmIndex 0 error out, 3 refnum out, 4 error in, 7 refnum",
       "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/flush-file.html"
     },
     "8062": {
@@ -694,7 +695,7 @@
           "index": 7,
           "direction": "input",
           "name": "file",
-          "type": "polymorphic"
+          "type": "Refnum"
         },
         {
           "index": 0,

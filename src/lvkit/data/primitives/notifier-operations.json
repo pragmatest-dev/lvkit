@@ -169,7 +169,8 @@
           "type": "ErrorCluster"
         }
       ],
-      "verified": true,
+      "verified": false,
+      "note": "indices from the corpus: 9 VIs hold this node; saved parmIndex read from Process.vi, Register Process.vi, STED Control V17.vi: 0 notifier, 3 error in (no error), 6 notifier name, 8 notifier out, 9 latest notification, 10 # waiting, 11 error out; the terminals agree in every VI read",
       "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/get-notifier-status.html"
     },
     "9104": {
@@ -395,7 +396,8 @@
           "type": "ErrorCluster"
         }
       ],
-      "verified": true,
+      "verified": false,
+      "note": "indices from the one corpus caller (Start.vi): saved parmIndex 0 notifier, 3 error in (no error), 8 notifier out, 9 canceled notification, 11 error out",
       "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/cancel-notification.html"
     }
   }
