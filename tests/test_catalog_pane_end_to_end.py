@@ -1,4 +1,4 @@
-"""A loaded catalog VI completes the catalog entry used for the generated call, and
+"""A loaded catalog VI is checked against the catalog entry for the call, and
 a pane that disagrees with the entry is a generation warning and a raise."""
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ def _pane(create_type: LVType, create_default: bool = False) -> list[Terminal]:
         ),
         Terminal(
             id="p:create",
-            index=5,
+            index=9,
             direction="input",
             name="create directory if not found? (F)",
             lv_type=create_type,
@@ -80,7 +80,7 @@ def _generate(
         callee_key=KEY,
         terminals=[
             FPTerminal(id="k:type", index=11, direction="input", lv_type=_NUMBER),
-            FPTerminal(id="k:create", index=5, direction="input", lv_type=_BOOL),
+            FPTerminal(id="k:create", index=9, direction="input", lv_type=_BOOL),
             FPTerminal(id="k:out", index=2, direction="output", lv_type=_PATH),
         ],
     )
@@ -141,14 +141,14 @@ def _generate(
     return source, gaps
 
 
-def test_a_loaded_catalog_vi_fills_the_missing_index_into_the_call(
+def test_a_loaded_catalog_vi_passes_the_wire_on_the_catalog_index_into_the_call(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     source, gaps = _generate(tmp_path, monkeypatch, _pane(_BOOL))
     assert gaps == []
     assert "directory_type=x" in source
-    # The catalog gives "create directory if not found? (F)" no index: the pane's
-    # control with that label gives it index 5, so the wire on 5 is its argument.
+    # The catalog gives "create directory if not found? (F)" index 9 (the pane of
+    # the loaded VI agrees), so the wire on 9 is its argument.
     assert "create_if_not_found=z" in source
     assert "NotImplementedError" not in source
 

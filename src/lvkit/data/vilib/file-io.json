@@ -10,46 +10,67 @@
       "vi_path": null,
       "is_polymorphic": false,
       "python_hint": null,
-      "status": "needs_terminals",
+      "status": "resolved",
       "terminals": [
         {
           "name": "format (%.3f)",
+          "index": 1,
+          "direction": "input",
+          "type": "String",
           "description": "format specifies how to convert the numbers to characters. Note To format with Microsoft Excel, use ActiveX with LabVIEW or the Report Generation Toolkit for Microsoft Office. Functions 1440 ni.com If the format is %.3f (default), the VI creates a string long enough to contain the number, with three digits to the right of the decimal point. If format is %d, the VI converts the data to integer form using as many characters as necessary to contain the entire number. If format is %s, the VI copies ",
           "enum_values": null,
           "python_param": "format_3f"
         },
         {
           "name": "file path (dialog if empty)",
+          "index": 0,
+          "direction": "input",
+          "type": "Path",
           "description": "file path is the path name of the file. If file path is empty (default) or is <Not A Path>, the VI displays a dialog box from which you can select a file. Error 43 occurs if you cancel the dialog box.",
           "enum_values": null,
           "python_param": "file_path_dialog_if_empty"
         },
         {
           "name": "2D data",
+          "index": 5,
+          "direction": "input",
+          "type": "Array",
           "description": "2D data specifies the data to write to the file if 1D data is not wired or is empty.",
           "enum_values": null,
           "python_param": "2d_data"
         },
         {
           "name": "1D data",
+          "index": 7,
+          "direction": "input",
+          "type": "Array",
           "description": "1D data specifies the data to write to the file if this input is not empty. The VI converts the 1D array into a 2D array before proceeding.",
           "enum_values": null,
           "python_param": "1d_data"
         },
         {
           "name": "append to file? (new file:F)",
+          "index": 9,
+          "direction": "input",
+          "type": "Boolean",
           "description": "append to file? appends data to an existing file, if TRUE. If append to file? is FALSE (default), the VI replaces data in an existing file. If there is no existing file, the VI creates a new file.",
           "enum_values": null,
           "python_param": "append_to_file_new_file_f"
         },
         {
           "name": "error in (no error)",
+          "index": 11,
+          "direction": "input",
+          "type": "ErrorCluster",
           "description": "error in describes error conditions that occur before this node runs. This input provides standard error in functionality.",
           "enum_values": null,
           "python_param": "error_in_no_error"
         },
         {
           "name": "transpose? (no:F)",
+          "index": 12,
+          "direction": "input",
+          "type": "Boolean",
           "description": "transpose? specifies whether the VI transposes the data after converting it from a string. The default is FALSE. If transpose? is FALSE, each call to this VI creates a new line or row in the file.",
           "enum_values": null,
           "python_param": "transpose_no_f",
@@ -57,10 +78,29 @@
         },
         {
           "name": "delimiter (\\t)",
+          "index": 13,
+          "direction": "input",
+          "type": "String",
           "description": "delimiter is the character or string of characters to use to separate fields in the spreadsheet file. For example, a value of , (comma) specifies a single comma as the delimiter. The default is \\t, which specifies a single tab character as the delimiter. Functions",
           "enum_values": null,
           "python_param": "delimiter_t",
           "default": "\t"
+        },
+        {
+          "name": "new file path (Not A Path if cancelled)",
+          "index": 4,
+          "direction": "output",
+          "type": "Path",
+          "enum_values": null,
+          "python_param": "new_file_path_not_a_path_if_cancelled"
+        },
+        {
+          "name": "error out",
+          "index": 15,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_out"
         }
       ]
     },
@@ -378,22 +418,31 @@
       "vi_path": null,
       "is_polymorphic": false,
       "python_hint": null,
-      "status": "needs_terminals",
+      "status": "resolved",
       "terminals": [
         {
           "name": "format (%.3f)",
+          "index": 1,
+          "direction": "input",
+          "type": "String",
           "description": "format specifies how to convert the numbers to characters. If the format is %.3f (default), the VI creates a string long enough to contain the number, with three digits to the right of the decimal point. If format is %d, the VI converts the data to integer form using as many characters as necessary to contain the entire number. If format is %s, the VI copies the input string. Use the format string syntax.",
           "enum_values": null,
           "python_param": "format_3f"
         },
         {
           "name": "file path (dialog if empty)",
+          "index": 0,
+          "direction": "input",
+          "type": "Path",
           "description": "file path is the path name of the file. If file path is empty (default) or is <Not A Path>, the VI displays a dialog box from which you can select a file. Error 43 occurs if you cancel the dialog box.",
           "enum_values": null,
           "python_param": "file_path_dialog_if_empty"
         },
         {
           "name": "number of rows (all:-1)",
+          "index": 5,
+          "direction": "input",
+          "type": "NumInt32",
           "description": "number of rows is the maximum number of rows or lines the VI reads. For this VI, a row is a character string ending with a carriage return, linefeed, or a carriage return followed by a linefeed; a string ending at the end of file; or a string that has the maximum line length specified by the max characters per row input. If number of rows is <0, the VI reads the entire file. The default is –1.",
           "enum_values": null,
           "python_param": "number_of_rows_all_1",
@@ -401,9 +450,92 @@
         },
         {
           "name": "start of read offset (chars.:0)",
+          "index": 7,
+          "direction": "input",
+          "type": "NumInt32",
           "description": "start of read offset specifies the position in the file, in characters (bytes), at which the VI begins reading. Functions",
           "enum_values": null,
           "python_param": "start_of_read_offset_chars_0"
+        },
+        {
+          "name": "max characters/row  (no limit:0)",
+          "index": 9,
+          "direction": "input",
+          "type": "NumInt32",
+          "enum_values": null,
+          "python_param": "max_characters_row_no_limit_0"
+        },
+        {
+          "name": "error in (no error)",
+          "index": 11,
+          "direction": "input",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_in_no_error"
+        },
+        {
+          "name": "transpose? (F)",
+          "index": 12,
+          "direction": "input",
+          "type": "Boolean",
+          "enum_values": null,
+          "python_param": "transpose_f"
+        },
+        {
+          "name": "delimiter (\\t)",
+          "index": 13,
+          "direction": "input",
+          "type": "String",
+          "enum_values": null,
+          "python_param": "delimiter_t"
+        },
+        {
+          "name": "new file path (Not A Path if cancelled)",
+          "index": 4,
+          "direction": "output",
+          "type": "Path",
+          "enum_values": null,
+          "python_param": "new_file_path_not_a_path_if_cancelled"
+        },
+        {
+          "name": "all rows",
+          "index": 6,
+          "direction": "output",
+          "type": "Array",
+          "enum_values": null,
+          "python_param": "all_rows"
+        },
+        {
+          "name": "first row",
+          "index": 8,
+          "direction": "output",
+          "type": "Array",
+          "enum_values": null,
+          "python_param": "first_row"
+        },
+        {
+          "name": "mark after read (chars.)",
+          "index": 10,
+          "direction": "output",
+          "type": "NumInt32",
+          "enum_values": null,
+          "python_param": "mark_after_read_chars"
+        },
+        {
+          "name": "EOF?",
+          "index": 14,
+          "direction": "output",
+          "type": "Boolean",
+          "enum_values": null,
+          "python_param": "eof"
+        },
+        {
+          "name": "error out",
+          "index": 15,
+          "direction": "output",
+          "type": "ErrorCluster",
+          "enum_values": null,
+          "python_param": "error_out"
         }
       ]
     },
@@ -1783,7 +1915,10 @@
           "name": "create directory if not found? (F)",
           "description": "create directory if not found? specifies whether the VI creates a new directory if the specified directory does not exist. If FALSE (default), the VI returns the path where the system expects to find the directory. If TRUE, LabVIEW creates a new directory.",
           "enum_values": null,
-          "python_param": "create_if_not_found"
+          "python_param": "create_if_not_found",
+          "type": "Boolean",
+          "index": 9,
+          "direction": "input"
         },
         {
           "name": "system directory",
@@ -6505,31 +6640,31 @@
       "vi_path": null,
       "is_polymorphic": false,
       "python_hint": null,
-      "status": "docs_enriched",
+      "status": "resolved",
       "terminals": [
         {
           "name": "file or directory path",
-          "index": null,
+          "index": 11,
           "direction": "input",
-          "type": null,
+          "type": "Path",
           "enum_values": null,
           "python_param": "file_or_directory_path",
           "description": "file or directory path specifies the path to a file or directory."
         },
         {
           "name": "error in (no error)",
-          "index": null,
+          "index": 8,
           "direction": "input",
-          "type": null,
+          "type": "ErrorCluster",
           "enum_values": null,
           "python_param": "error_in",
           "description": "error in describes error conditions that occur before this node runs. This input provides standard error in functionality."
         },
         {
           "name": "error out",
-          "index": null,
+          "index": 0,
           "direction": "output",
-          "type": null,
+          "type": "ErrorCluster",
           "enum_values": null,
           "python_param": "error_out",
           "description": "error out contains error information. This output provides standard error out functionality."
@@ -6628,67 +6763,67 @@
       "vi_path": null,
       "is_polymorphic": false,
       "python_hint": null,
-      "status": "docs_enriched",
+      "status": "resolved",
       "terminals": [
         {
           "name": "format string (\" (%d)\")",
-          "index": null,
+          "index": 7,
           "direction": "input",
-          "type": null,
+          "type": "String",
           "enum_values": null,
           "python_param": "format_string__d",
           "description": "format string specifies how to convert the file path into a string. format string must contain exactly one decimal format code ( %d ). The default is \" ( %d )\"."
         },
         {
           "name": "file path",
-          "index": null,
+          "index": 11,
           "direction": "input",
-          "type": null,
+          "type": "Path",
           "enum_values": null,
           "python_param": "file_path",
           "description": "file path specifies the path to the file you want to create. You must specify an absolute path. If you specify an empty or relative path, this VI returns an error."
         },
         {
           "name": "error in (no error)",
-          "index": null,
+          "index": 8,
           "direction": "input",
-          "type": null,
+          "type": "ErrorCluster",
           "enum_values": null,
           "python_param": "error_in",
           "description": "error in describes error conditions that occur before this node runs. This input provides standard error in functionality."
         },
         {
           "name": "disable buffering (F)",
-          "index": null,
+          "index": 6,
           "direction": "input",
-          "type": null,
+          "type": "Boolean",
           "enum_values": null,
           "python_param": "disable_buffering",
           "description": "disable buffering specifies if the file opens without buffering. The default is FALSE."
         },
         {
           "name": "refnum out",
-          "index": null,
+          "index": 3,
           "direction": "output",
-          "type": null,
+          "type": "Refnum",
           "enum_values": null,
           "python_param": "refnum_out",
           "description": "refnum out returns the reference number of the file this VI creates."
         },
         {
           "name": "actual path",
-          "index": null,
+          "index": 2,
           "direction": "output",
-          "type": null,
+          "type": "Path",
           "enum_values": null,
           "python_param": "actual_path",
           "description": "actual path returns the path to the file this VI creates."
         },
         {
           "name": "error out",
-          "index": null,
+          "index": 0,
           "direction": "output",
-          "type": null,
+          "type": "ErrorCluster",
           "enum_values": null,
           "python_param": "error_out",
           "description": "error out contains error information. This output provides standard error out functionality."

@@ -193,7 +193,7 @@ def test_rgb_to_color_joins_the_components(
             (2, "input", U8),
             (3, "input", U8),
         ],
-        inputs={"r": (1, U8), "g": (2, U8), "b": (3, U8)},
+        inputs={"r": (3, U8), "g": (2, U8), "b": (1, U8)},
         outputs={"color": (0, U32)},
         arguments={"r": 255, "g": 128, "b": 64},
     )
