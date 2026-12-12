@@ -132,45 +132,45 @@
           "refnum_type": "notifier"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 2,
+          "index": 6,
           "direction": "output",
           "name": "notifier name",
           "type": "String"
         },
         {
-          "index": 3,
+          "index": 8,
           "direction": "output",
           "name": "notifier out",
           "type": "Refnum",
           "refnum_type": "notifier"
         },
         {
-          "index": 4,
+          "index": 9,
           "direction": "output",
           "name": "latest notification",
-          "type": "String"
+          "type": "polymorphic"
         },
         {
-          "index": 5,
+          "index": 10,
           "direction": "output",
           "name": "# waiting",
           "type": "NumInt32"
         },
         {
-          "index": 6,
+          "index": 11,
           "direction": "output",
           "name": "error out",
           "type": "ErrorCluster"
         }
       ],
-      "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "verified": true,
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/get-notifier-status.html"
     },
     "9104": {
       "name": "Send Notification",
@@ -370,33 +370,33 @@
           "refnum_type": "notifier"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 2,
+          "index": 8,
           "direction": "output",
           "name": "notifier out",
           "type": "Refnum",
           "refnum_type": "notifier"
         },
         {
-          "index": 3,
+          "index": 9,
           "direction": "output",
           "name": "canceled notification",
-          "type": "String"
+          "type": "polymorphic"
         },
         {
-          "index": 4,
+          "index": 11,
           "direction": "output",
           "name": "error out",
           "type": "ErrorCluster"
         }
       ],
-      "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "verified": true,
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/cancel-notification.html"
     }
   }
 }
