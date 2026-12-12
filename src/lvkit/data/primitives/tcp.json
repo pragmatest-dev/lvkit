@@ -97,25 +97,25 @@
           "refnum_type": "tcp_net_connection"
         },
         {
-          "index": 5,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 6,
+          "index": 9,
           "direction": "input",
           "name": "timeout ms (wait forever: -1)",
           "type": "NumInt32"
         },
         {
-          "index": 7,
+          "index": 10,
           "direction": "input",
           "name": "resolve remote address (T)",
           "type": "Boolean"
         },
         {
-          "index": 8,
+          "index": 11,
           "direction": "input",
           "name": "listener ID in",
           "type": "Refnum",
@@ -123,7 +123,9 @@
         }
       ],
       "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "source": "vi-scripting-nodes-lv2025",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/tcp-wait-on-listener.html",
+      "note": "listener ID out (3) and connection ID (4) are both TCP refnums; only the connection ID is wired in the one corpus caller, so which is which rests on terminal geometry and NI's pane image."
     },
     "1713": {
       "name": "TCP Close Connection",
@@ -420,51 +422,51 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 2,
           "direction": "output",
           "name": "port",
           "type": "NumUInt16"
         },
         {
-          "index": 2,
+          "index": 3,
           "direction": "output",
           "name": "listener ID",
           "type": "Refnum",
           "refnum_type": "tcp_net_connection"
         },
         {
-          "index": 3,
+          "index": 7,
           "direction": "input",
           "name": "net address",
           "type": "NumUInt32"
         },
         {
-          "index": 4,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 5,
+          "index": 9,
           "direction": "input",
           "name": "timeout ms (25000)",
           "type": "NumInt32"
         },
         {
-          "index": 6,
+          "index": 10,
           "direction": "input",
           "name": "port",
           "type": "NumUInt16"
         },
         {
-          "index": 7,
+          "index": 11,
           "direction": "input",
           "name": "service name",
           "type": "String"
         }
       ],
-      "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "verified": true,
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/tcp-create-listener.html"
     }
   }
 }

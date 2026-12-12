@@ -434,14 +434,14 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 4,
+          "index": 11,
           "direction": "output",
           "name": "error out",
           "type": "ErrorCluster"
         }
       ],
-      "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "verified": true,
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/set-control-values-by-index.html"
     },
     "24204": {
       "name": "Get Control Values by Index",
@@ -462,26 +462,26 @@
           "type": "Array"
         },
         {
-          "index": 2,
+          "index": 3,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 3,
+          "index": 10,
           "direction": "output",
           "name": "data values",
           "type": "Array"
         },
         {
-          "index": 4,
+          "index": 11,
           "direction": "output",
           "name": "error out",
           "type": "ErrorCluster"
         }
       ],
-      "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "verified": true,
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/get-control-values-by-index.html"
     }
   }
 }
