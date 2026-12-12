@@ -61,6 +61,7 @@ def _loop_with_counter(loop_type: str):
         node_type=loop_type,
         loop_type=loop_type,
         stop_condition_terminal="lp:c" if loop_type == "whileLoop" else None,
+        iteration_terminal="lp:i",
         terminals=[
             Terminal(id="lp:i", index=0, direction="output", lv_type=I32),
             Terminal(

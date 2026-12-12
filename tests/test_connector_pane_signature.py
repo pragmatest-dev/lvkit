@@ -186,6 +186,7 @@ def counter(vi: str) -> tuple[VIContext, list[GraphNode]]:
         node_type="whileLoop",
         loop_type="whileLoop",
         stop_condition_terminal=f"{vi}:loop.stop",
+        iteration_terminal=f"{vi}:loop.i",
         terminals=[
             Terminal(id=f"{vi}:loop.i", index=0, direction="output", lv_type=INT),
             Terminal(id=f"{vi}:loop.stop", index=1, direction="input", lv_type=boolean),

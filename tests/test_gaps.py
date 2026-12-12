@@ -391,6 +391,7 @@ def test_a_gap_of_a_structure_replaces_the_gaps_inside_it() -> None:
         ctx,
         id="loop1",
         loop_type="forLoop",
+        iteration_terminal="iter",
         terminals=[
             *_output_tunnel(
                 "out_outer", "out_inner", TunnelMode.INDEXING, condition="cond"

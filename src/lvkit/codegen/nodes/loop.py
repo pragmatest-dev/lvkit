@@ -14,7 +14,6 @@ from lvkit.models import (
     Terminal,
     Tunnel,
     TunnelMode,
-    TunnelTerminal,
 )
 from lvkit.parser.constants import TUNNEL_CLASS_INIT_FEEDBACK
 
@@ -910,16 +909,9 @@ def _wired_type(terminal_uid: str, ctx: CodeGenContext) -> LVType | None:
 
 
 def _iteration_terminal(node: LoopNode) -> Terminal | None:
-    """The loop's iteration terminal (the LabVIEW `i` counter): its plain output
-    terminal, not a tunnel."""
-    return next(
-        (
-            t
-            for t in node.terminals
-            if t.direction == "output" and not isinstance(t, TunnelTerminal)
-        ),
-        None,
-    )
+    """The loop's iteration terminal (the LabVIEW `i` counter), the terminal the
+    graph recorded for the loop's own ``lCnt`` border terminal."""
+    return next((t for t in node.terminals if t.id == node.iteration_terminal), None)
 
 
 def _fed_by_error(stop_terminal: str, ctx: CodeGenContext) -> bool:

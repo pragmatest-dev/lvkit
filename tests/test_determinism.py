@@ -74,3 +74,27 @@ def test_codegen_is_hashseed_independent(tmp_path):
     # order, imports, etc.).
     assert outputs[1] == outputs[0]
     assert outputs[2] == outputs[0]
+
+
+# A While Loop whose iteration terminal is read through a last-value output
+# tunnel. The loop's terminal list carries clump terminals in set order, so
+# the iteration terminal used to be whichever non-tunnel output came first.
+ITERATION_VI = (
+    SAMPLES_ROOT
+    / "JKI-State-Machine-Objects"
+    / "src"
+    / "Dependency"
+    / "Declare Dependency.vi"
+)
+
+
+@pytest.mark.needs_samples
+@pytest.mark.skipif(not ITERATION_VI.exists(), reason="sample VI not present")
+def test_loop_iteration_terminal_is_hashseed_independent(tmp_path):
+    outputs = [
+        _generate(ITERATION_VI, tmp_path / f"seed_{seed}", seed)
+        for seed in ("1", "2", "3")
+    ]
+    assert "value = i" in outputs[0]
+    assert outputs[1] == outputs[0]
+    assert outputs[2] == outputs[0]

@@ -43,6 +43,7 @@ def _mk_loop(
     inner_nodes=(),
     stop_condition_terminal=None,
     stop_condition_inverted=False,
+    iteration_terminal=None,
 ):
     """Build a LoopNode, expressing ``tunnels`` as TunnelTerminals and
     registering any inner nodes (parent-linked) into ``ctx``'s graph so
@@ -55,6 +56,7 @@ def _mk_loop(
         loop_type=loop_type,
         stop_condition_terminal=stop_condition_terminal,
         stop_condition_inverted=stop_condition_inverted,
+        iteration_terminal=iteration_terminal,
         terminals=[*tunnel_terminals(tunnels), *terminals],
     )
     if inner_nodes:
@@ -1110,6 +1112,7 @@ class TestConditionalOutputTunnel:
         ctx.bind("cond_src", "i % 2 == 0")
         loop_op = _mk_loop(
             ctx,
+            iteration_terminal="iter",
             loop_type="forLoop",
             tunnels=[
                 Tunnel(
@@ -1146,6 +1149,7 @@ class TestConditionalOutputTunnel:
         )
         loop_op = _mk_loop(
             ctx,
+            iteration_terminal="iter",
             loop_type="forLoop",
             terminals=[
                 *_output_tunnel(
@@ -1349,6 +1353,7 @@ class TestShiftRegisterCarry:
         terminals.append(Terminal(id="iter", index=20, direction="output"))
         loop_op = _mk_loop(
             ctx,
+            iteration_terminal="iter",
             loop_type="forLoop",
             tunnels=[
                 Tunnel(
