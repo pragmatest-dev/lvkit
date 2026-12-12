@@ -88,38 +88,38 @@
       "name": "Remove From Map",
       "terminals": [
         {
-          "index": 0,
+          "index": 1,
           "direction": "output",
           "name": "value",
-          "type": "NumInt32"
+          "type": "polymorphic"
         },
         {
-          "index": 1,
+          "index": 2,
           "direction": "output",
           "name": "key not found?",
           "type": "Boolean"
         },
         {
-          "index": 2,
+          "index": 3,
           "direction": "output",
           "name": "map out",
           "type": "MapCollection"
         },
         {
-          "index": 3,
+          "index": 10,
           "direction": "input",
           "name": "key",
-          "type": "String"
+          "type": "polymorphic"
         },
         {
-          "index": 4,
+          "index": 11,
           "direction": "input",
           "name": "map in",
           "type": "MapCollection"
         }
       ],
-      "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "verified": true,
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/remove-from-map.html"
     },
     "2458": {
       "name": "Look In Map",

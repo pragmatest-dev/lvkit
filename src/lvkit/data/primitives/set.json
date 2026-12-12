@@ -68,26 +68,26 @@
       "name": "Element of Set?",
       "terminals": [
         {
-          "index": 0,
+          "index": 3,
           "direction": "output",
           "name": "found?",
           "type": "Boolean"
         },
         {
-          "index": 1,
+          "index": 10,
           "direction": "input",
           "name": "element",
-          "type": "String"
+          "type": "polymorphic"
         },
         {
-          "index": 2,
+          "index": 11,
           "direction": "input",
           "name": "set",
           "type": "SetCollection"
         }
       ],
-      "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "verified": true,
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/element-of-set.html"
     },
     "2462": {
       "name": "Build Set",
