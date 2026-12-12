@@ -436,7 +436,7 @@
           "index": 0,
           "direction": "input",
           "name": "number",
-          "type": "FixedPoint"
+          "type": "polymorphic"
         },
         {
           "index": 1,
@@ -451,8 +451,8 @@
           "type": "FixedPoint"
         }
       ],
-      "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/to-fixed-point.html",
+      "verified": true
     }
   }
 }
