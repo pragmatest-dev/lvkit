@@ -2453,3 +2453,25 @@ In the data space, the `DataFill` of a class (`UDClassInst`) holds `<LibName>` a
 **Reading it.** `parser/text_records.py` puts the record's text into the `textRec` as its `<text>` child when `parsed_xml` reads a `*_BDHb.xml` or `*_FPHb.xml`, so every reader of a label reads one place. A record whose sidecar is missing or whose length does not match stays unread.
 
 **Evidence.** Over the unique front-panel heaps in the shared cache: 144 have a `partID` 16 label part whose `textRec` is a bare record number (2,515 labels; the sidecar exists for 2,514).
+
+## A VI saved by LabVIEW 8.6 stores its heaps in "binary format 3" (`BDHc`, `FPHc`): a tree and a separate data block
+
+LabVIEW Wiki, "Heap storage format" (https://labviewwiki.org/wiki/Heap_storage_format). Format 2 (`BDHb`, `FPHb`, LabVIEW 7 and later) writes every value inline in the tree. Format 3 keeps the tree and moves the uids and rects into a data block; `_pylabview_heap_format3.py` decodes it and re-encodes it as a format 2 tree stream, which pylabview's own `HeapVerb` reads, so the heap exports as `_BDHb.xml` / `_FPHb.xml`.
+
+**Layout** of the inflated block: `u32 content_len | tree | data | u32 data_len`. `content_len` is the offset of the trailing `data_len`; the data occupies `[content_len - data_len, content_len)`. The tree is the format 2 node grammar (`pylabview/LVheap.py` `HeapVerb.parseRSRCHeap`: command word, optional tag id, attribute list, content) except that attributes `-3` (uid) and `-8` carry no inline value.
+
+**The data block** is consumed in tree pre-order, one value for each:
+
+- **A uid** (attribute `-3`): an s16 big-endian, where `0x8000` escapes to an s32, holding a delta on one of two chains per heap, both starting at 0. A container node (scope 0, with children) uses chain D and a leaf (scope 1) chain R: `uid = chain_last + 1 + raw`, then `chain_last = uid`. Attribute `-8` stores nothing (`raw = 0`) and takes the next uid of the node's own chain. A reference that stores 0 is the null reference.
+- **A rect** (a leaf of a rect tag): four s16, (top, left, height, width). Format 2 stores (top, left, top + height, left + width) in 8 bytes. The rect tags are pylabview's `NODE_RECT_TAGS_LIST`, `sizeRect`, `totalBounds`, `srcRect`, and these (class, tag id) pairs: tag 0 in `SubCosm`, 4 in `textHair`, 3 in `ConpaneConnection`, 87 in `tabArray`.
+
+**A heap TypeID** (`typeDesc`, `histTD`, `connectorTM`, `omidTypeDesc`, `dataTypeDesc`) is not in the data block: its tree content is a signed delta on a third chain per heap, `type_id = last + 1 + raw`, from 0. Stored as 0 for every object whose id follows the previous one, which is why a decode that keeps the raw value reads `TypeID(0)` everywhere and every type of the VI is lost.
+
+**Evidence.**
+
+- 816 of 816 `BDHc` / `FPHc` blocks of the 408 labview_book VIs saved by 8.6 decode, with the data block consumed exactly (`data_len == 2 * uids + 8 * rects`).
+- Every uid definition is unique; the `MUID` block equals the largest uid over the block diagram and front panel; all 21,022 typed references resolve.
+- Twins saved from one source by 8.6 and 21.0: `Programming_Fundamentals/控件的局部变量和属性/SubVIs/save.vi` (format 3) against `.../SubVIs/InQueue.vi` (format 2), and the pair of `daq.vi` (`Measurement_Applications/“采集、处理、显示”型程序的结构模型/daq.vi` against `Programming_Fundamentals/控件的局部变量和属性/SubVIs/daq.vi`). Their block diagram heaps hold the same (tag, class, uid) sequence; the 21.0 front panel adds objects and keeps every uid of the 8.6 one. In `save.vi` the 30 typed front-panel objects take TypeIDs 1..30 and the 21.0 twin's 31 take 1..31, equal object for object up to the one object only 21.0 adds.
+- TypeIDs: in all 408 VIs the ids are unique and cover 1..max in every heap that holds one (a chain over `typeDesc` alone fails that in 4 VIs; the five tags together hold in all of them).
+- What differs between the twins is the version, not the decode: the 21.0 file adds objects, stores a connector pane sparsely (`index="8"`) where 8.6 stores every slot with its `TermRect`, and records bounds a pixel or two apart (a different font).
+- An Event Structure of a VI saved by 8.x or 9.0 has no `EventNodeEvents` in either heap format (0 of 4 and 0 of 16 sampled VIs, against every sampled VI saved by 10.0 or later), so its frames list no event; that is the generation gap "The frame lists no event".
