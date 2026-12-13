@@ -672,9 +672,8 @@ def _shift_register_terminal_gn(
 
 
 def _is_loop_iteration_terminal_gn(node: AnyGraphNode, term: Terminal) -> bool:
-    """True when ``term`` is a loop's iteration terminal ``i`` -- the loop's
-    one output terminal that is not a tunnel, shift register or count
-    terminal (the same terminal codegen binds to the Python loop index)."""
+    """True when ``term`` is an output terminal of a loop that is not a tunnel,
+    shift register or count terminal, which lvnet writes as the loop's ``i``."""
     return (
         isinstance(node, LoopNode)
         and term.direction == "output"
