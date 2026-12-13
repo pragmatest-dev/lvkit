@@ -97,7 +97,7 @@ def test_while_loop_iteration_terminal_counts_from_zero() -> None:
     assert "    i = 0\n    while True:\n" in generated.source
     assert (
         "    while True:\n        pass\n        if i >= 2:\n            break\n"
-        "        i += 1"
+        "        i = min(i + 1, 2 ** 31 - 1)"
     ) in generated.source
     generated.function()
 

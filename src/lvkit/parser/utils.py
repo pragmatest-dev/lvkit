@@ -354,6 +354,13 @@ def extract_xtunnel_id(elem: ET.Element) -> str | None:
     return decode_hex_ascii(elem.findtext("id"))
 
 
+def numeric_xtunnel_id(elem: ET.Element | None) -> int | None:
+    """An xTunnel's ``<id>`` as a number, ``None`` for another dco and for an id that
+    is not one (an Error Ring's ``error out``)."""
+    text = extract_xtunnel_id(elem) if elem is not None else None
+    return int(text) if text is not None and text.isdigit() else None
+
+
 def _first_text(label: ET.Element) -> str | None:
     """First non-empty cleaned text anywhere inside a label's own subtree."""
     for t in label.iter("text"):

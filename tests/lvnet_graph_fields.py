@@ -1002,6 +1002,11 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "graph/operations.py:226", "codegen flag; no netlist read"
         ),
         inverted=carried("NetlistTerminalBinding.inverted", f"{_BUILD}:1370"),
+        xtunnel_id=derived(
+            "graph/timed_structure.py:configured_default",
+            "a data node terminal's Timing field; it only picks the stored value "
+            "an unwired input takes as its default (NetlistTerminalBinding.default)",
+        ),
         hidden=known_loss(
             "models.py:1073-1075",
             "a hidden node terminal (objFlags 0x800000); spec §3 writes it "

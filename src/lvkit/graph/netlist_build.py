@@ -45,7 +45,6 @@ from ..models import (
     TerminalDirection,
     Tunnel,
     TunnelTerminal,
-    XDataNodeRole,
     _is_error_cluster,
 )
 from ..parser.constants import (
@@ -82,7 +81,6 @@ from .lvnet_binding import needs_constant_line
 from .lvnet_case_values import case_entries, case_value_text
 from .lvnet_express_configuration import configuration_text
 from .lvnet_handles import UNMAPPED_NAME
-from .lvnet_scalar import string_text_of_literal
 from .models import (
     AnyGraphNode,
     CaseStructureNode,
@@ -201,7 +199,6 @@ from .netlist_structure_io import (
 )
 from .netlist_value import (
     constant_model_value,
-    pane_holds_type_default,
     pane_saved_default,
     pane_type_default,
 )
@@ -227,10 +224,10 @@ from .shift_registers import group_by_depth
 from .timed_structure import (
     TimedOwner,
     check_timing_chain,
-    configured_default,
+    data_node_default,
+    data_node_settings,
     timed_owners,
 )
-from .timed_structure import configuration_text as timed_configuration_text
 from .type_default_value import default_structured_value
 from .unwired_default import instance_default
 from .vi_reference import is_static_vi_reference
@@ -1282,35 +1279,6 @@ def _is_unhandled_function_gn(graph: InMemoryVIGraph, node: AnyGraphNode) -> boo
     )
 
 
-def _data_node_default(
-    node: AnyGraphNode, timed: TimedOwner | None, terminal: Terminal
-) -> DefaultValue | None:
-    """What an unwired input of an Input Node takes: the value its stored state holds
-    for the field the terminal is named after; ``None`` for any other input, and for
-    a field whose stored value is its type's default."""
-    if (
-        timed is None
-        or timed.role is not XDataNodeRole.INPUT
-        or not isinstance(node, GraphPrimitiveNode)
-        or not terminal.name
-    ):
-        return None
-    configured = configured_default(node, terminal.name)
-    if configured is None or pane_holds_type_default(*configured):
-        return None
-    held = configured[0]
-    if not isinstance(held, str):
-        return None
-    text = string_text_of_literal(held, configured[1])
-    if not isinstance(text, str):
-        return None
-    return DefaultValue(
-        value=text,
-        type_descriptor=terminal.type_descriptor() or "?",
-        lv_type=terminal.lv_type,
-    )
-
-
 def _instance_settings_gn(
     graph: InMemoryVIGraph,
     node: AnyGraphNode,
@@ -1333,15 +1301,7 @@ def _instance_settings_gn(
     Library Function Node or an Express VI call (its configuration); ``None`` for
     every other node."""
     if timed is not None and isinstance(node, GraphPrimitiveNode):
-        return XDataNodeSettings(
-            role=timed.role,
-            object=timed.handle,
-            configuration=(
-                timed_configuration_text(node)
-                if timed.role is XDataNodeRole.INPUT
-                else None
-            ),
-        )
+        return data_node_settings(node, timed)
     if isinstance(node, VINode) and node.express_vi is not None:
         return ExpressViSettings(configuration=configuration_text(node.express_vi))
     if isinstance(node, GraphPrimitiveNode) and is_border_node(graph, node):
@@ -1474,7 +1434,7 @@ def _build_instance_gn(
                 default=(
                     None
                     if net is not None or t.hidden
-                    else _data_node_default(node, timed, t)
+                    else data_node_default(node, timed, t)
                     or instance_default(graph, node, t, name)
                 ),
                 inverted=t.inverted,

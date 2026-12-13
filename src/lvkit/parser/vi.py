@@ -226,6 +226,7 @@ from .utils import (
     extract_unit_label,
     extract_xtunnel_name,
     heap_rect,
+    numeric_xtunnel_id,
     safe_int,
     saved_window_bounds,
     strip_surrounding_quotes,
@@ -1418,6 +1419,7 @@ def _process_element_terminals(
             dco_uid=dco_uid or None,
             dotnet_type_unreadable=dotnet_type_unreadable,
             hidden=is_hidden_terminal(safe_int(term.find("objFlags"))),
+            xtunnel_id=numeric_xtunnel_id(dco),
         )
 
 

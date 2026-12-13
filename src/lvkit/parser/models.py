@@ -246,6 +246,10 @@ class ParsedTerminalInfo:
     # The terminal is hidden (Visible Items): bit 0x800000 of its ``<term>``
     # ``objFlags`` (``parser/flags.py``).
     hidden: bool = False
+    # An XNode terminal's numeric ``<id>`` (``parser/utils.py``
+    # ``extract_xtunnel_id``): a Timed Loop data node's names the field of its state
+    # the terminal shows.
+    xtunnel_id: int | None = None
 
 
 class ParsedWiringRule(IntEnum):

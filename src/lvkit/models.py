@@ -1211,6 +1211,9 @@ class Terminal(BaseModel):
     # The terminal is hidden (Visible Items): LabVIEW does not draw it and it
     # cannot be wired (``parser/flags.py``, ``TERMINAL_HIDDEN``).
     hidden: bool = False
+    # An XNode terminal's numeric ``<id>``: a Timed Loop data node's names the field
+    # of its state the terminal shows (``graph/timed_structure.py``).
+    xtunnel_id: int | None = None
     # An Index Array index with indexing disabled: its dimension is taken whole.
     indexing_disabled: bool = False
     # The DCO uid this terminal's heap ``<dco>`` names. Terminals that name the
@@ -1608,6 +1611,81 @@ class TimingSourceKind(StrEnum):
 
     ONE_KHZ = "1"
     FPGA = "8"
+
+
+class TimingField(IntEnum):
+    """The field of a data node's ``Timing`` cluster a terminal shows, by the
+    ``<id>`` its xTunnel stores: the field's 1-based place in the cluster. The
+    node's stored state lists each field it shows by this number (``ID``), and the
+    cluster's field names match the members below (``tests/test_timed_codegen``)."""
+
+    EXPECTED_END_PREVIOUS_FRAME = 1
+    ACTUAL_END_PREVIOUS_FRAME = 2
+    FINISHED_LATE_PREVIOUS_FRAME = 3
+    EXPECTED_END_PREVIOUS_ITERATION = 4
+    ACTUAL_END_PREVIOUS_ITERATION = 5
+    FINISHED_LATE_PREVIOUS_ITERATION = 6
+    EXPECTED_START_ITERATION = 7
+    ACTUAL_START_ITERATION = 8
+    EXPECTED_START_FRAME = 9
+    ACTUAL_START_FRAME = 10
+    SOURCE_NAME = 11
+    STRUCTURE_NAME = 12
+    PERIOD = 13
+    DEADLINE = 14
+    OFFSET = 15
+    START = 16
+    PRIORITY = 17
+    TIMEOUT = 18
+    MODE = 19
+    WAKEUP_REASON = 20
+    ERROR = 21
+    SOURCE_TYPE = 22
+    SECONDARY_SOURCE_TYPE = 23
+    GLOBAL_END_TIME = 24
+    GLOBAL_START_TIME = 25
+    FRAME_DURATION = 26
+    ITERATION_DURATION = 27
+    ASSIGNED_CPU = 28
+    IO_SCAN_ENGINE_MODE = 29
+
+    @property
+    def label(self) -> str:
+        """The field's name as the cluster stores it and a data node shows it."""
+        return _TIMING_FIELD_LABELS[self - 1]
+
+
+_TIMING_FIELD_LABELS = (
+    "Expected End [f-1]",
+    "Actual End [f-1]",
+    "Finished Late? [f-1]",
+    "Expected End [i-1]",
+    "Actual End [i-1]",
+    "Finished Late? [i-1]",
+    "Expected Start [i]",
+    "Actual Start [i]",
+    "Expected Start [f]",
+    "Actual Start [f]",
+    "Source Name",
+    "Structure Name",
+    "Period",
+    "Deadline",
+    "Offset",
+    "Start",
+    "Priority",
+    "Timeout",
+    "Mode",
+    "Wakeup Reason",
+    "Error",
+    "Source Type",
+    "Secondary Source Type",
+    "Global End Time",
+    "Global Start Time",
+    "Frame Duration",
+    "Iteration Duration",
+    "Assigned CPU",
+    "I/O Scan Engine Mode",
+)
 
 
 class TunnelMode(StrEnum):

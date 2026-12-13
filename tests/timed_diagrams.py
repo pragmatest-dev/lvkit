@@ -132,17 +132,23 @@ def timed_loop(diagrams: int = 1, interior: str = "") -> str:
       </SL__arrayElement>"""
 
 
-def timed_sequence(frames: int = 1) -> str:
+def timed_sequence(frames: int = 1, *, data_nodes: bool = False) -> str:
     """The Timed Sequence with ``frames`` frames, the first holding the Left and
     Right Data Nodes and a Random Number node: ``timeSequence`` > diagram >
-    ``timeFlatSequence`` > ``sequenceList`` > ``timeFlatSequenceFrame``."""
+    ``timeFlatSequence`` > ``sequenceList`` > ``timeFlatSequenceFrame``. With
+    ``data_nodes`` each frame's diagram holds its Left and Right Data Nodes."""
     frame_xml = "".join(
         f"""
               <SL__arrayElement class="timeFlatSequenceFrame" uid="95{i}">
+                <bounds>(0, 0, 200, 200)</bounds>
                 <diagramList elements="1">
                   <SL__arrayElement class="diag" uid="96{i}">
                     <zPlaneList elements="0" />
-                    <nodeList>{prim(INSIDE) if i == 0 else ""}
+                    <nodeList>{prim(INSIDE) if i == 0 else ""}{
+            data_node(str(SEQ_LEFT + i)) + data_node(str(SEQ_RIGHT + i))
+            if data_nodes
+            else ""
+        }
                     </nodeList>
                     <signalList elements="0" />
                   </SL__arrayElement>
@@ -160,6 +166,7 @@ def timed_sequence(frames: int = 1) -> str:
           <SL__arrayElement class="diag" uid="970">
             <zPlaneList elements="1">
               <SL__arrayElement class="timeFlatSequence" uid="980">
+                <bounds>(0, 0, 200, 200)</bounds>
                 <sequenceList elements="{frames}">{frame_xml}
                 </sequenceList>
               </SL__arrayElement>

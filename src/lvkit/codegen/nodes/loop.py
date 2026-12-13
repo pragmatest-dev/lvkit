@@ -27,7 +27,7 @@ from ..context import CodeGenContext
 from ..error_flow import error_occurred
 from ..fragment import CodeFragment
 from ..type_default import default_if_unset, state_seed, type_default
-from . import feedback, while_indexing
+from . import feedback, timed, while_indexing
 from .ops._numeric import is_float
 from .ops._rounding import saturating_round
 
@@ -61,8 +61,7 @@ def _tunnel_is_input(outer_term_uid: str | None, term_by_id: dict) -> bool:
 def generate(node: LoopNode, ctx: CodeGenContext) -> CodeFragment:
     """Generate code for a loop structure."""
     loop_type = node.loop_type
-    if loop_type is LoopKind.TIMED:
-        raise ConversionGap("a Timed Loop has no code generation yet", node)
+    timed_plan = timed.plan(node, ctx) if loop_type is LoopKind.TIMED else None
     tunnels = ctx.tunnels(node)
     inner_nodes = ctx.child_nodes(node)
 
@@ -394,7 +393,7 @@ def generate(node: LoopNode, ctx: CodeGenContext) -> CodeFragment:
     # that counter too (``while_indexing``).
     while_counter: str | None = None
     element_stmts: list[ast.stmt] = []
-    if loop_type == "whileLoop":
+    if loop_type is not LoopKind.FOR:
         iter_term = node.iteration_terminal_of()
         indexed = while_indexing.indexing_inputs(
             tunnels, {t.id for t in node.terminals if t.direction == "input"}
@@ -410,8 +409,16 @@ def generate(node: LoopNode, ctx: CodeGenContext) -> CodeFragment:
                 indexed, term_by_id, while_counter, ctx, inner_ctx, node.id
             )
 
+    # A Timed Loop's clock and the readings of its Left Data Node.
+    timed_code = (
+        timed.start_loop(timed_plan, ctx, inner_ctx) if timed_plan is not None else None
+    )
+    if timed_code is not None:
+        pre_loop_stmts.extend(timed_code.before)
+
     # 4. Generate inner node code
     inner_stmts = [
+        *(timed_code.start_of_iteration if timed_code is not None else []),
         *element_stmts,
         *inner_ctx.generate_body(inner_nodes, (node.id, None)),
     ]
@@ -536,16 +543,14 @@ def generate(node: LoopNode, ctx: CodeGenContext) -> CodeFragment:
     # 6. Build the loop
     stop_condition_var: str | None = None
     loop_ast: ast.While | ast.For
-    if loop_type == "whileLoop":
-        loop_ast, stop_condition_var = _build_while_loop(node, inner_stmts, inner_ctx)
+    if loop_type is not LoopKind.FOR:
+        if timed_plan is not None and timed_code is not None:
+            timed.end_loop(timed_plan, timed_code, inner_ctx)
+        loop_ast, stop_condition_var = _build_while_loop(
+            node, inner_stmts, inner_ctx, timed_code
+        )
         if while_counter is not None:
-            loop_ast.body.append(
-                ast.AugAssign(
-                    target=ast.Name(id=while_counter, ctx=ast.Store()),
-                    op=ast.Add(),
-                    value=ast.Constant(value=1),
-                )
-            )
+            loop_ast.body.append(_count_iteration(while_counter))
     else:
         loop_ast = _build_for_loop(
             node, inner_stmts, inner_ctx, n_terminal_var, for_input_arrays
@@ -628,10 +633,13 @@ def generate(node: LoopNode, ctx: CodeGenContext) -> CodeFragment:
     ]
 
     all_stmts = pre_loop_stmts + [loop_ast] + writeback_stmts
-    return CodeFragment(
+    fragment = CodeFragment(
         statements=all_stmts,
         bindings=bindings,
         imports=inner_ctx.imports,
+    )
+    return (
+        timed.finish(timed_plan, fragment, ctx) if timed_plan is not None else fragment
     )
 
 
@@ -931,8 +939,22 @@ def _stop_test(
     return cond_expr
 
 
+# A loop's iteration terminal stays at 2,147,483,647 once the count passes it (NI,
+# "While Loop", "Timed Loop").
+_MAX_ITERATION = "2**31 - 1"
+
+
+def _count_iteration(counter: str) -> ast.stmt:
+    """The statement that steps the iteration counter ``counter`` at the end of an
+    iteration, held at the largest I32."""
+    return build_assign(counter, parse_expr(f"min({counter} + 1, {_MAX_ITERATION})"))
+
+
 def _build_while_loop(
-    node: LoopNode, body: list[ast.stmt], ctx: CodeGenContext
+    node: LoopNode,
+    body: list[ast.stmt],
+    ctx: CodeGenContext,
+    timed_code: timed.LoopCode | None = None,
 ) -> tuple[ast.While, str | None]:
     """Build a while loop AST node.
 
@@ -953,12 +975,17 @@ def _build_while_loop(
       running while the condition is True, so it breaks when the condition
       is False -> ``if not cond: break``.
 
+    A Timed Loop adds its end-of-iteration code before the stop test and its pacing
+    after it, and with no stop condition wired it runs until an error ends it.
+
     Returns:
         Tuple of (While AST node, stop condition variable name or None)
     """
     # Ensure non-empty body
     if not body:
         body = [ast.Pass()]
+    end = timed_code.end_of_iteration if timed_code is not None else []
+    pacing = timed_code.after_stop_test if timed_code is not None else []
 
     # Get stop condition from the lTst terminal
     stop_terminal = node.stop_condition_terminal
@@ -970,17 +997,24 @@ def _build_while_loop(
         if stop_condition:
             body = [
                 *body,
+                *end,
                 ast.If(
                     test=_stop_test(node, stop_terminal, stop_condition, ctx),
                     body=[ast.Break()],
                     orelse=[],
                 ),
+                *pacing,
             ]
             return ast.While(
                 test=ast.Constant(value=True),
                 body=body,
                 orelse=[],
             ), stop_condition
+
+    if timed_code is not None:
+        return ast.While(
+            test=ast.Constant(value=True), body=[*body, *end, *pacing], orelse=[]
+        ), None
 
     # Fallback: no stop condition found, use break to prevent infinite loop.
     # Do-while with no condition still runs the body exactly once.

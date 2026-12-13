@@ -969,6 +969,7 @@ class ConstructionMixin:
                     indexing_disabled=t_info.indexing_disabled,
                     dco_uid=t_info.dco_uid,
                     hidden=t_info.hidden,
+                    xtunnel_id=t_info.xtunnel_id,
                 )
                 node_terminals.append(terminal)
 

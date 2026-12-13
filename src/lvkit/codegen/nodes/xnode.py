@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from lvkit.conversion_gap import ConversionGap
 from lvkit.graph.models import PrimitiveNode
 from lvkit.parser.error_ring import ERROR_RING_PATH
 
@@ -22,14 +21,6 @@ _GENERATORS: dict[str, Callable[[PrimitiveNode, CodeGenContext], CodeFragment]] 
         match_regular_expression.generate
     ),
 }
-
-
-def generate_data_node(node: PrimitiveNode, ctx: CodeGenContext) -> CodeFragment:
-    """A Timed Loop or Timed Sequence data node: a gap until a timed structure
-    generates."""
-    raise ConversionGap(
-        "a Timed Loop or Timed Sequence data node has no code generation yet", node
-    )
 
 
 def generate(node: PrimitiveNode, ctx: CodeGenContext) -> CodeFragment:

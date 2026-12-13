@@ -16,7 +16,9 @@ from ..models import (
     LVType,
     LVTypeKind,
     StructuredValue,
+    Terminal,
     TerminalDirection,
+    TimingField,
     TimingSourceKind,
     TunnelTerminal,
     XDataNodeRole,
@@ -26,6 +28,7 @@ from ..parser.constants import TUNNEL_CLASS_TIMING
 from ..parser.models import ParsedConstant
 from .construction import decode_constant
 from .core import InMemoryVIGraph
+from .lvnet_scalar import string_text_of_literal
 from .lvnet_value_write import value_text
 from .models import (
     AnyGraphNode,
@@ -33,14 +36,13 @@ from .models import (
     PrimitiveNode,
     SequenceNode,
 )
-from .netlist_models import HandleText, ValueText
+from .netlist_models import DefaultValue, HandleText, ValueText, XDataNodeSettings
 from .netlist_value import pane_holds_type_default
 from .structure_words import TIMED_LOOP_WORD, TIMED_SEQUENCE_WORD, structure_handle
 
 # The cluster inside the state that holds the clock and the schedule.
 _TIMING_FIELD = "Timing"
-_SOURCE_NAME = "Source Name"
-_SOURCE_TYPE = "Source Type"
+_LISTS = ("Size", "Hidden")
 
 
 @dataclass(frozen=True)
@@ -127,12 +129,34 @@ def configuration_text(node: PrimitiveNode) -> ValueText | None:
     return ValueText(value_text(held, lv_type))
 
 
-def configured_default(
-    node: PrimitiveNode, terminal_name: str
+def _listed_ids(state: dict[str, StructuredValue]) -> set[int]:
+    """The ``ID`` of every field the state lists as shown (``Size``) or hidden
+    (``Hidden``)."""
+    ids: set[int] = set()
+    for key in _LISTS:
+        entries = state.get(key)
+        for entry in entries if isinstance(entries, list) else []:
+            held = entry.get("ID") if isinstance(entry, dict) else None
+            if isinstance(held, str) and held.isdigit():
+                ids.add(int(held))
+    return ids
+
+
+def timing_field_of(terminal: Terminal) -> TimingField | None:
+    """The field of the ``Timing`` cluster a data node's terminal shows (its xTunnel
+    ``<id>``); ``None`` for the hidden Timing terminal and for an id that is no
+    field."""
+    try:
+        return TimingField(terminal.xtunnel_id)
+    except ValueError:
+        return None
+
+
+def stored_field(
+    node: PrimitiveNode, field: TimingField
 ) -> tuple[StructuredValue, LVType | None] | None:
-    """The value the Input Node's state holds for the field of its ``Timing``
-    cluster that a shown input terminal is named after, with that field's type;
-    ``None`` when it has none."""
+    """The value the Input Node's state holds for ``field`` of its ``Timing``
+    cluster, with the field's type; ``None`` when the node stores no state."""
     state = decoded_state(node)
     if state is None or not isinstance(state[0], dict):
         return None
@@ -140,28 +164,97 @@ def configured_default(
     timing_type = next(
         (f.type for f in state[1].fields or [] if f.name == _TIMING_FIELD), None
     )
-    if not isinstance(timing, dict) or timing_type is None:
+    fields = timing_type.fields if timing_type is not None else None
+    if not isinstance(timing, dict) or not fields or field > len(fields):
         return None
-    field_type = next(
-        (f.type for f in timing_type.fields or [] if f.name == terminal_name), None
+    key = unique_names(f.name for f in fields)[field - 1]
+    if key not in timing:
+        return None
+    return timing[key], fields[field - 1].type
+
+
+def stored_text(node: PrimitiveNode, field: TimingField) -> str | None:
+    """The text a string ``field`` of the Input Node's state holds."""
+    stored = stored_field(node, field)
+    if stored is None or not isinstance(stored[0], str):
+        return None
+    text = string_text_of_literal(stored[0], stored[1])
+    return text if isinstance(text, str) else None
+
+
+def stored_int(node: PrimitiveNode, field: TimingField) -> int | None:
+    """The whole number a numeric ``field`` of the Input Node's state holds."""
+    stored = stored_field(node, field)
+    if stored is None or not isinstance(stored[0], str):
+        return None
+    try:
+        return int(stored[0])
+    except ValueError:
+        return None
+
+
+def configured_default(
+    node: PrimitiveNode, field_id: int
+) -> tuple[StructuredValue, LVType | None] | None:
+    """The value the Input Node's state holds for the field of its ``Timing``
+    cluster that the terminal with ``<id>`` ``field_id`` shows, with that field's
+    type: the state lists each field by an ``ID`` that is the field's 1-based place
+    in the cluster. ``None`` when the state lists no such field."""
+    state = decoded_state(node)
+    if (
+        state is None
+        or not isinstance(state[0], dict)
+        or field_id not in _listed_ids(state[0])
+    ):
+        return None
+    try:
+        return stored_field(node, TimingField(field_id))
+    except ValueError:
+        return None
+
+
+def data_node_default(
+    node: AnyGraphNode, owner: TimedOwner | None, terminal: Terminal
+) -> DefaultValue | None:
+    """What an unwired shown input of an Input Node takes: the value its stored state
+    holds for the field the terminal shows, of any type; ``None`` for any other
+    input and for a field that holds its type's default."""
+    if (
+        owner is None
+        or owner.role is not XDataNodeRole.INPUT
+        or not isinstance(node, PrimitiveNode)
+        or terminal.xtunnel_id is None
+    ):
+        return None
+    configured = configured_default(node, terminal.xtunnel_id)
+    if configured is None or pane_holds_type_default(*configured):
+        return None
+    held, field_type = configured
+    text = string_text_of_literal(held, field_type) if isinstance(held, str) else held
+    return DefaultValue(
+        value=text,  # type: ignore[arg-type]
+        type_descriptor=terminal.type_descriptor() or "?",
+        lv_type=terminal.lv_type,
     )
-    if terminal_name not in timing:
-        return None
-    return timing[terminal_name], field_type
+
+
+def data_node_settings(node: PrimitiveNode, owner: TimedOwner) -> XDataNodeSettings:
+    """The settings lvnet writes for a data node: its role, its structure and, for
+    the Input Node, its stored configuration."""
+    return XDataNodeSettings(
+        role=owner.role,
+        object=owner.handle,
+        configuration=(
+            configuration_text(node) if owner.role is XDataNodeRole.INPUT else None
+        ),
+    )
 
 
 def timing_source_kind(node: PrimitiveNode) -> TimingSourceKind | None:
     """The kind of clock the Input Node's state names, ``None`` when the node stores
     no state, the state does not say, or the kind is not one lvkit knows."""
-    state = decoded_state(node)
-    if state is None or not isinstance(state[0], dict):
-        return None
-    timing = state[0].get(_TIMING_FIELD)
-    if not isinstance(timing, dict):
-        return None
-    stored = timing.get(_SOURCE_TYPE)
     try:
-        return TimingSourceKind(stored)
+        return TimingSourceKind(stored_text(node, TimingField.SOURCE_TYPE))
     except ValueError:
         return None
 

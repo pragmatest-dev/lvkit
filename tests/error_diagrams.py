@@ -153,6 +153,7 @@ class Structure:
     shift_registers: list[ShiftRegister] = field(default_factory=list)
     initializers: list[int] = field(default_factory=list)  # Feedback Node, outer
     xml: Callable[[], str] = lambda: ""
+    iteration: int = 0  # a loop's iteration terminal (the inside face)
 
 
 @dataclass
@@ -933,7 +934,14 @@ class Vi:
             )
 
         structure = Structure(
-            count, faces, [scope], made, registers, initializers, xml=xml
+            count,
+            faces,
+            [scope],
+            made,
+            registers,
+            initializers,
+            xml=xml,
+            iteration=index + 1,
         )
         self._place(structure)
         return structure
