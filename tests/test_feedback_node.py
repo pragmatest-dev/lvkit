@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import pytest
 
+from lvkit.graph.lvnet_parse import parse_lvnet
+from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from tests.error_diagrams import (
     BOOL,
     I32,
@@ -17,6 +19,7 @@ from tests.error_diagrams import (
     json_body,
     project,  # noqa: F401
 )
+from tests.lvnet_lossless import assert_lossless
 
 NAME = "Fb.vi"
 ADD = 1050
@@ -192,10 +195,10 @@ def test_a_delay_of_two_is_a_gap(project: Project) -> None:  # noqa: F811
         package.function()
 
 
-def test_an_enable_terminal_is_a_gap(project: Project) -> None:  # noqa: F811
+def test_a_terminal_lvkit_does_not_model_is_a_gap(project: Project) -> None:  # noqa: F811
     _counter(project, initializer=False, extra_terminal=True)
     package = project.generate(NAME)
-    with pytest.raises(NotImplementedError, match="conditionalFeedbackDCO"):
+    with pytest.raises(NotImplementedError, match="unmodelledFeedbackDCO"):
         package.function()
 
 
@@ -230,3 +233,52 @@ def test_the_views_show_an_unwired_loop_border_initializer_as_uninitialized(
     _running_sum(project, on_border=True, initializer=False)
     views = project.views(NAME)
     assert "::init unwired" in views.diagram
+
+
+def _gated_counter(project: Project) -> None:  # noqa: F811
+    """``count`` is a Feedback Node's value plus one; the node stores the new value
+    only while ``go`` is True."""
+    vi = Vi(NAME)
+    go = vi.control("go", BOOL, REQUIRED)
+    count = vi.indicator("count", I32)
+    fb = vi.feedback_node(I32, initializer=False, enable=True)
+    inc = increment(vi)
+    vi.wire(fb["read"], inc["in"])
+    vi.wire(inc["out"], fb["write"], count)
+    vi.wire(go, fb["enable"])
+    project.add(vi)
+
+
+def test_a_node_with_its_enable_false_returns_the_value_from_when_it_was_true(
+    project: Project,  # noqa: F811
+) -> None:
+    _gated_counter(project)
+    package = project.generate(NAME)
+    calls = [True, True, False, False, True, True]
+    assert [package.function(go=go).count for go in calls] == [1, 2, 3, 3, 3, 4]
+
+
+def test_the_views_show_the_enable_terminal_wire(project: Project) -> None:  # noqa: F811
+    _gated_counter(project)
+    views = project.views(NAME)
+    assert "::enable = front-panel::'go'" in views.lvnet
+    assert "::enable = front-panel::'go'" in views.terse
+    feedback = next(i for i in views.json["body"] if i["kind"] == "feedback")
+    assert feedback["enable"] == {
+        "node": None,
+        "terminal": "go",
+        "occurrence": None,
+        "bare": "go",
+    }
+    assert feedback["next_value"]["terminal"] == "x+1"
+    assert views.module.body[0].enable is not None  # type: ignore[union-attr]
+
+
+
+def test_the_enable_wire_round_trips_through_verbose_lvnet(
+    project: Project,  # noqa: F811
+) -> None:
+    _gated_counter(project)
+    views = project.views(NAME)
+    rebuilt = reconstruct_module(parse_lvnet(views.lvnet))
+    assert_lossless(views.module, rebuilt, NAME)

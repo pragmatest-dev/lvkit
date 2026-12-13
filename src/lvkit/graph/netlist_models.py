@@ -17,6 +17,7 @@ from ..models import (
     DisableStructureKind,
     InPlaceBorderSide,
     LVType,
+    LVTypeKind,
     SavedTag,
     ScalarValue,
     SequenceKind,
@@ -1202,6 +1203,10 @@ class NetlistScope:
     outputs: list[ScopeOutput] = field(default_factory=list)
 
 
+# The type a Feedback Node's enable terminal takes.
+FEEDBACK_ENABLE_TYPE = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="Boolean")
+
+
 @dataclass(frozen=True)
 class NetlistFeedback:
     """A LabVIEW Feedback Node (z^-N): a STANDALONE body item that holds a value
@@ -1217,7 +1222,9 @@ class NetlistFeedback:
     the Feedback Node is genuinely never written to. ``lv_type`` is the type of the
     value it holds, ``settings.delay`` the z^-N depth (``feedbackNodeDelay``) and
     ``initializer_on`` the uid of the enclosing loop whose edge holds the
-    initializer, ``None`` when it sits on the node.
+    initializer, ``None`` when it sits on the node. ``enable`` is the source wired
+    into its enable terminal, ``None`` when that terminal is not wired: the node
+    stores the value written to it only while the enable is True.
     """
 
     uid: str
@@ -1226,6 +1233,7 @@ class NetlistFeedback:
     settings: FeedbackSettings
     lv_type: LVType | None = None
     initializer_on: str | None = None
+    enable: NetRef | None = None
 
 
 @dataclass(frozen=True)

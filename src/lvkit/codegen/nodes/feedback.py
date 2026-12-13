@@ -27,7 +27,11 @@ Where the value is stored:
   wire (or the type's default) just before the loop (``bind_loop_initializer``,
   called by the loop's generator), so each execution of the loop starts again.
 
-A delay of more than one and an enable terminal are gaps."""
+With the enable terminal wired, the write is made only while it is True; while it
+is False the node "ignores the input value and returns the value from the last
+execution or iteration when the enable terminal was TRUE" (NI, "Feedback Node").
+
+A delay of more than one is a gap."""
 
 from __future__ import annotations
 
@@ -125,8 +129,8 @@ def _unsupported(master: PrimitiveNode, ctx: CodeGenContext) -> str | None:
         other += ctx.graph.get_feedback_other_terminals(slave.id)
     if other:
         return (
-            "A Feedback Node with a terminal beyond its input, output and "
-            f"initializer ({', '.join(other)}; an enable terminal) is not converted"
+            "A Feedback Node with a terminal beyond its input, output, "
+            f"initializer and enable ({', '.join(other)}) is not converted"
         )
     return None
 
@@ -202,9 +206,17 @@ def _read(master: PrimitiveNode, ctx: CodeGenContext) -> CodeFragment:
 def _write(
     node: PrimitiveNode, master: PrimitiveNode, ctx: CodeGenContext
 ) -> CodeFragment:
-    source = next(t for t in node.terminals if t.direction == "input")
+    assert ctx.graph is not None
+    enable_id = ctx.graph.get_feedback_enable_terminal(node.id)
+    source = next(
+        t for t in node.terminals if t.direction == "input" and t.id != enable_id
+    )
     value = ctx.wired_input(source.id, node)
     if value is None:
         return CodeFragment.empty()
     held = _loop_variable(master, ctx) or _state_name(master, ctx)
-    return CodeFragment(statements=[build_assign(held, parse_expr(value))])
+    store: ast.stmt = build_assign(held, parse_expr(value))
+    enable = ctx.wired_input(enable_id, node) if enable_id is not None else None
+    if enable is not None:
+        store = ast.If(test=parse_expr(enable), body=[store], orelse=[])
+    return CodeFragment(statements=[store])

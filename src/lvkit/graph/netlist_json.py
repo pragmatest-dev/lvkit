@@ -274,6 +274,9 @@ def _feedback_to_dict(fb: NetlistFeedback, names: NetNames) -> dict[str, Any]:
         "next_value": (
             _netref_to_dict(fb.recur, names) if fb.recur is not None else None
         ),
+        "enable": (
+            _netref_to_dict(fb.enable, names) if fb.enable is not None else None
+        ),
     }
 
 

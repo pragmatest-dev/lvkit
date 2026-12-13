@@ -428,7 +428,7 @@ def _item_sources(item: ParsedBodyItem) -> Iterator[str]:
     if isinstance(item, ParsedNode):
         yield from (t.driver for t in item.terminals if t.driver is not None)
     elif isinstance(item, ParsedFeedback):
-        yield from (x for x in (item.init, item.next) if x is not None)
+        yield from (x for x in (item.init, item.next, item.enable) if x is not None)
     elif isinstance(item, ParsedIndicatorDrive):
         yield item.source
     elif isinstance(item, ParsedScope):

@@ -433,14 +433,16 @@ class ParsedStructureTerminal:
 @dataclass(frozen=True)
 class ParsedFeedback:
     """``feedback-node#<uid> [: <type>] with (<settings>)`` + its ``::init`` and
-    ``::next`` wire lines (§7). ``init`` is the source text, or ``unwired`` when the
-    node is not initialized; ``next`` is ``None`` when nothing is written to it."""
+    ``::next`` and ``::enable`` wire lines (§7). ``init`` is the source text, or
+    ``unwired`` when the node is not initialized; ``next`` is ``None`` when nothing
+    is written to it and ``enable`` when its enable terminal is not wired."""
 
     uid: str
     settings: FeedbackSettings
     init: str
     next: str | None
     type: str | None = None
+    enable: str | None = None
 
 
 @dataclass(frozen=True)
@@ -806,7 +808,8 @@ def _parse_feedback(
     cursor: Cursor, indent: int, content: str, line_no: int
 ) -> ParsedFeedback:
     """``feedback-node#<uid> [: <type>] with (<settings>)``, then its ``::init`` wire
-    line and, when something is written to the node, its ``::next`` wire line."""
+    line, its ``::next`` wire line when something is written to the node and its
+    ``::enable`` wire line when its enable terminal is wired."""
     where = f"line {line_no}: {content!r}"
     head, settings = read_header_settings("feedback-node", content, where)
     if settings is None:
@@ -819,12 +822,14 @@ def _parse_feedback(
     init = _take_feedback_wire(cursor, indent, handle, "init", required=True)
     assert init is not None
     each = _take_feedback_wire(cursor, indent, handle, "next", required=False)
+    enable = _take_feedback_wire(cursor, indent, handle, "enable", required=False)
     return ParsedFeedback(
         uid=uid,
         settings=settings,
         init=init,
         next=each,
         type=type_text.strip() if type_sep else None,
+        enable=enable,
     )
 
 

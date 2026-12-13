@@ -318,8 +318,12 @@ class FeedbackNode(ParsedNode):
     link_uid: str | None = None
     # The heap classes of this node's terminals that are none of the three a
     # Feedback Node is known to have (``leftFeedback``, ``initFeedback``,
-    # ``rightFeedback``): a terminal lvkit does not model, e.g. an enable terminal.
+    # ``rightFeedback``): a terminal lvkit does not model.
     other_terminals: list[str] = field(default_factory=list)
+    # The uid of the enable terminal (``conditionalFeedbackDCO``) of this half, when
+    # it has one: the Feedback Node stores the value written to it only while the
+    # enable is True. ``None`` when the node has none.
+    enable_terminal_uid: str | None = None
 
 
 # =============================================================================
@@ -544,7 +548,19 @@ class CallByRefHandler(NodeTypeHandler):
         )
 
 
-_KNOWN_FEEDBACK_TERMINALS = frozenset({"leftFeedback", "initFeedback", "rightFeedback"})
+_ENABLE_FEEDBACK_TERMINAL = "conditionalFeedbackDCO"
+_KNOWN_FEEDBACK_TERMINALS = frozenset(
+    {"leftFeedback", "initFeedback", "rightFeedback", _ENABLE_FEEDBACK_TERMINAL}
+)
+
+
+def _enable_feedback_terminal(elem: ET.Element) -> str | None:
+    """The uid of the terminal of a Feedback Node half that is its enable terminal."""
+    for term in elem.findall("termList/*"):
+        dco = term.find("dco")
+        if dco is not None and dco.get("class") == _ENABLE_FEEDBACK_TERMINAL:
+            return term.get("uid")
+    return None
 
 
 def _other_feedback_terminals(elem: ET.Element) -> list[str]:
@@ -595,6 +611,7 @@ class FeedbackMasterHandler(NodeTypeHandler):
             output_bmps=output_bmps,
             link_uid=link.get("uid") if link is not None else None,
             other_terminals=other,
+            enable_terminal_uid=_enable_feedback_terminal(elem),
         )
 
 
@@ -620,6 +637,7 @@ class FeedbackSlaveHandler(NodeTypeHandler):
             is_master=False,
             partner_uid=partner_uid,
             other_terminals=_other_feedback_terminals(elem),
+            enable_terminal_uid=_enable_feedback_terminal(elem),
         )
 
 

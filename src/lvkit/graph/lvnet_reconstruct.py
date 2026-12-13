@@ -187,6 +187,7 @@ from .netlist import (
     NetlistTerminalBinding,
 )
 from .netlist_models import (
+    FEEDBACK_ENABLE_TYPE,
     ExpressViSettings,
     ForLoopSettings,
     FrameOutputDrive,
@@ -667,6 +668,11 @@ def _reconstruct_feedback(
         if item.next is not None
         else None
     )
+    enable = (
+        require_netref(parse_source_token(item.enable, registry, FEEDBACK_ENABLE_TYPE))
+        if item.enable is not None
+        else None
+    )
     settings = item.settings
     initializer_on: str | None = None
     if settings.initializer_on is not None:
@@ -683,6 +689,7 @@ def _reconstruct_feedback(
         settings=settings,
         lv_type=held,
         initializer_on=initializer_on,
+        enable=enable,
     )
 
 

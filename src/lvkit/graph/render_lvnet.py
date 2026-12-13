@@ -97,6 +97,7 @@ from .lvnet_wire_description import expand_wire_descriptions, tag_source
 from .netlist_call_patterns import stated_patterns
 from .netlist_compare import types_equal
 from .netlist_models import (
+    FEEDBACK_ENABLE_TYPE,
     BorderNodeSettings,
     BoundaryOutput,
     ConstantRef,
@@ -907,7 +908,8 @@ def _render_lvnet_feedback(
     lines under it, ``feedback-node#<uid>::init = <source>`` (``unwired`` when it
     is not initialized: the value it held when the VI last ran) and
     ``feedback-node#<uid>::next = <source>`` (left out when nothing is written to
-    it). A wire from the node reads ``feedback-node#<uid>::value``
+    it) and ``feedback-node#<uid>::enable = <source>`` (left out when its enable
+    terminal is not wired). A wire from the node reads ``feedback-node#<uid>::value``
     (``feedback_ref_text``).
 
     ``delay`` is how many ITERATIONS the value is handed back across
@@ -939,6 +941,11 @@ def _render_lvnet_feedback(
     if feedback.recur is not None:
         recur = _render_lvnet_source(feedback.recur, handles, held)
         lines.append(drive_line(f"{indent}{handle}{_LVNET_TERMINAL_SEP}next", recur))
+    if feedback.enable is not None:
+        enable = _render_lvnet_source(feedback.enable, handles, FEEDBACK_ENABLE_TYPE)
+        lines.append(
+            drive_line(f"{indent}{handle}{_LVNET_TERMINAL_SEP}enable", enable)
+        )
 
 
 def _lvnet_indicator_drive_line(

@@ -1132,6 +1132,11 @@ class ConstructionMixin:
                     feedback_delay=node.delay_depth,
                     feedback_output_bmps=node.output_bmps,
                     feedback_other_terminals=tuple(node.other_terminals),
+                    feedback_enable_terminal=(
+                        self._qid(vi_key, node.enable_terminal_uid)
+                        if node.enable_terminal_uid
+                        else None
+                    ),
                 )
                 vi_node_uids.add(q_node_uid)
                 continue

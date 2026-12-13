@@ -1653,9 +1653,20 @@ def _build_feedback_gn(
     )
 
     recur: NetRef | None = None
+    enable: NetRef | None = None
+    enable_id = graph.get_feedback_enable_terminal(node.id)
+    if enable_id is not None:
+        enable = _resolve_source_gn(graph, ctx, vi_name, enable_id, build_ctx)
     slave = graph.get_graph_node(partner_uid) if partner_uid else None
     if slave is not None:
-        recur_term = next((t for t in slave.terminals if t.direction == "input"), None)
+        recur_term = next(
+            (
+                t
+                for t in slave.terminals
+                if t.direction == "input" and t.id != enable_id
+            ),
+            None,
+        )
         if recur_term is not None:
             recur = _resolve_source_gn(graph, ctx, vi_name, recur_term.id, build_ctx)
 
@@ -1671,6 +1682,7 @@ def _build_feedback_gn(
         ),
         lv_type=out_term.lv_type if out_term is not None else None,
         initializer_on=initializer_on,
+        enable=enable,
     )
 
 

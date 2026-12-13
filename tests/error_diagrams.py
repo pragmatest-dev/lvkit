@@ -532,6 +532,7 @@ class Vi:
         initializer: bool = True,
         delay: int = 1,
         extra_terminal: bool = False,
+        enable: bool = False,
         link: int | None = None,
     ) -> dict[str, int]:
         """A Feedback Node, the pair of nodes a file stores: the read side (the
@@ -560,8 +561,22 @@ class Vi:
             count += 1
         if extra_terminal:
             other = self.next_uid(2)
-            terms += _term(other, _dco("conditionalFeedbackDCO", other + 1))
+            terms += _term(other, _dco("unmodelledFeedbackDCO", other + 1))
             count += 1
+        slave_enable = ""
+        if enable:
+            gate = self.next_uid(2)
+            slave_enable = _term(
+                gate, _dco("conditionalFeedbackDCO", gate + 1, type_id=BOOL)
+            )
+            uids["enable"] = gate
+        slave_enable = ""
+        if enable:
+            gate = self.next_uid(2)
+            slave_enable = _term(
+                gate, _dco("conditionalFeedbackDCO", gate + 1, type_id=BOOL)
+            )
+            uids["enable"] = gate
         self.scope.nodes.append(
             f'<SL__arrayElement class="hiddenFBNode" uid="{master}">'
             f'<termList elements="{count}">{terms}</termList>'
@@ -570,8 +585,9 @@ class Vi:
         )
         self.scope.nodes.append(
             f'<SL__arrayElement class="slaveFBInputNode" uid="{slave}">'
-            f'<termList elements="1">'
+            f'<termList elements="{2 if enable else 1}">'
             + _term(write, _dco("rightFeedback", link, type_id=type_id, flags=1))
+            + slave_enable
             + f'</termList><HiddenFBNode uid="{master}" /></SL__arrayElement>'
         )
         return uids
