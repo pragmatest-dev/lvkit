@@ -373,6 +373,13 @@ class LoopNode(StructureNode):
     # when all are shown. See ParsedLoopStructure.hidden_border_terminals.
     hidden_border_terminals: frozenset[str] = frozenset()
 
+    def iteration_terminal_of(self) -> Terminal | None:
+        """The terminal ``iteration_terminal`` names (the loop's ``i``), or None
+        when the loop has none."""
+        return next(
+            (t for t in self.terminals if t.id == self.iteration_terminal), None
+        )
+
 
 class SequenceLocalLink(BaseModel):
     """One sequence local of a Stacked Sequence as the graph sees it: the

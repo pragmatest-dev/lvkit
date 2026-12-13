@@ -1264,7 +1264,7 @@ class ConstructionMixin:
                 # not referenced by tunnels).
                 if q_parent_uid and q_parent_uid not in g:
                     # First: check structure terminal lists
-                    for s_uid in sorted(vi_node_uids):
+                    for s_uid in sorted(vi_node_uids, key=_node_order_key):
                         if s_uid not in g:
                             continue
                         snode = g.nodes[s_uid].get("node")
@@ -1385,7 +1385,7 @@ class ConstructionMixin:
         # layer applies zPlaneList PAINT order on top (a draw concern that never
         # enters the graph).
         children_by_parent: dict[str, list[str]] = {}
-        for uid in sorted(vi_node_uids):
+        for uid in vi_node_uids:
             gnode = g.nodes.get(uid, {}).get("node")
             if gnode is None:
                 continue
@@ -1469,7 +1469,7 @@ class ConstructionMixin:
         through normal wire-following — no special cross-VI logic needed.
         """
         g = self._graph
-        for nid in sorted(vi_node_uids):
+        for nid in sorted(vi_node_uids, key=_node_order_key):
             gnode = g.nodes.get(nid, {}).get("node")
             if not isinstance(gnode, VINode) or gnode.id == vi_key:
                 continue
@@ -1679,7 +1679,7 @@ class ConstructionMixin:
             )
 
         pairs: list[tuple[Terminal, Terminal]] = []
-        for nid in sorted(vi_node_uids):
+        for nid in sorted(vi_node_uids, key=_node_order_key):
             for _u, _v, _k, d in g.out_edges(nid, data=True, keys=True):
                 src = d.get("source")
                 dst = d.get("dest")
@@ -1755,7 +1755,7 @@ class ConstructionMixin:
 
         # Re-match: for nodes with -1 index terminals, retry elimination
         # now that type propagation has filled in more lv_types
-        for nid in sorted(vi_node_uids):
+        for nid in sorted(vi_node_uids, key=_node_order_key):
             gnode = g.nodes.get(nid, {}).get("node")
             if not gnode:
                 continue
@@ -2013,7 +2013,7 @@ class ConstructionMixin:
                 if srn_in_scope:
                     all_srn_parents.add(ti.parent_uid)
 
-        for srn_uid in sorted(all_srn_parents):
+        for srn_uid in sorted(all_srn_parents, key=_node_order_key):
             # Collect all terminals owned by this sRN
             srn_terms = [
                 (uid, ti)

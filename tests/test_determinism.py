@@ -63,6 +63,7 @@ def _generate(vi: Path, out_dir: Path, hashseed: str) -> str:
 
 
 @pytest.mark.skipif(not PARALLEL_VI.exists(), reason="sample VI not present")
+@pytest.mark.needs_samples
 def test_codegen_is_hashseed_independent(tmp_path):
     outputs = [
         _generate(PARALLEL_VI, tmp_path / f"seed_{seed}", seed)

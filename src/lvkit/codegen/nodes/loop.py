@@ -11,7 +11,6 @@ from lvkit.graph.shift_registers import pair_by_position
 from lvkit.models import (
     LVType,
     LVTypeKind,
-    Terminal,
     Tunnel,
     TunnelMode,
 )
@@ -368,11 +367,11 @@ def generate(node: LoopNode, ctx: CodeGenContext) -> CodeFragment:
         depth = ctx.loop_depth
         idx_var = "ijklmn"[depth] if depth < 6 else f"idx_{depth}"
 
-        # The loop's iteration terminal (the LabVIEW `i` counter — a plain output
-        # Terminal, not a tunnel) is the Python loop index. Bind it so code inside
+        # The loop's iteration terminal (``node.iteration_terminal``, the LabVIEW
+        # `i` counter) is the Python loop index. Bind it so code inside
         # the body reads `i`, not the terminal's default 0. Both the enumerate and
         # the range(...) forms emit `idx_var` as the loop variable.
-        iter_term = _iteration_terminal(node)
+        iter_term = node.iteration_terminal_of()
         if iter_term is not None:
             inner_ctx.bind(iter_term.id, idx_var)
 
@@ -393,7 +392,7 @@ def generate(node: LoopNode, ctx: CodeGenContext) -> CodeFragment:
     while_counter: str | None = None
     element_stmts: list[ast.stmt] = []
     if loop_type == "whileLoop":
-        iter_term = _iteration_terminal(node)
+        iter_term = node.iteration_terminal_of()
         indexed = while_indexing.indexing_inputs(
             tunnels, {t.id for t in node.terminals if t.direction == "input"}
         )
@@ -906,12 +905,6 @@ def _wired_type(terminal_uid: str, ctx: CodeGenContext) -> LVType | None:
         return None
     feeder = ctx.graph.get_terminal(source.src_terminal)
     return feeder.lv_type if feeder is not None else None
-
-
-def _iteration_terminal(node: LoopNode) -> Terminal | None:
-    """The loop's iteration terminal (the LabVIEW `i` counter), the terminal the
-    graph recorded for the loop's own ``lCnt`` border terminal."""
-    return next((t for t in node.terminals if t.id == node.iteration_terminal), None)
 
 
 def _fed_by_error(stop_terminal: str, ctx: CodeGenContext) -> bool:
