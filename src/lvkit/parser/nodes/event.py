@@ -61,7 +61,12 @@ from lvkit.event_source import (
 )
 from lvkit.models import EventFrame, FrameEvent, Tunnel
 
-from ..constants import TUNNEL_CLASS_EVENT_DYNAMIC, TUNNEL_CLASS_EVENT_TIMEOUT
+from ..constants import (
+    FP_TERMINAL_CLASS,
+    NODE_CLASS_SHIFT_REG,
+    TUNNEL_CLASS_EVENT_DYNAMIC,
+    TUNNEL_CLASS_EVENT_TIMEOUT,
+)
 from ..fp_heap_type import fpdco_ddo, typedef_instance_of
 from ..models import ParsedEventStructure
 from ..utils import clean_labview_string, extract_label, heap_color
@@ -236,7 +241,6 @@ def _extract_one_event_structure(
         tunnels=tunnels,
         displayed_frame=displayed,
         filter_node_uids=frozenset(u for u in filter_node_uids if u),
-        event_types_recorded=event_types_recorded,
     )
 
 
@@ -363,8 +367,12 @@ def _extract_unrecorded_event_specs(
     ``fPTerm`` has one event with no source and no type."""
     specs: dict[int, list[FrameEvent]] = {}
     for idx, diag in enumerate(diag_elems):
-        for node in diag.findall("nodeList/SL__arrayElement[@class='sRN']"):
-            for term in node.findall("termList/SL__arrayElement[@class='fPTerm']"):
+        for node in diag.findall(
+            f"nodeList/SL__arrayElement[@class='{NODE_CLASS_SHIFT_REG}']"
+        ):
+            for term in node.findall(
+                f"termList/SL__arrayElement[@class='{FP_TERMINAL_CLASS}']"
+            ):
                 if fp_root is None:
                     break
                 dco = term.find("dco")

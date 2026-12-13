@@ -247,9 +247,6 @@ class EventBuildHandler(StructureBuildHandler):
             frames=event_frames,
             displayed_frame=displayed_frame,
             filter_node_uids=filter_node_uids,
-            event_types_recorded=(
-                event_struct.event_types_recorded if event_struct else True
-            ),
             bg_color=_first_frame_bg_color(event_frames),
         )
 

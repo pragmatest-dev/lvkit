@@ -150,10 +150,10 @@ def _require_handled(
     ctx: CodeGenContext,
 ) -> None:
     """Raise the gap of a structure with an event the code does not handle."""
-    if not node.event_types_recorded and node.frames:
+    if any(e.type_code is None for f in node.frames for e in f.events):
         raise _gap(
             node,
-            node.frames[0],
+            None,
             "The file does not record the events of this Event Structure (a VI "
             "saved before LabVIEW 10 stores only the control of an event, not its "
             "type); open and save the VI in LabVIEW 10 or later so the events "

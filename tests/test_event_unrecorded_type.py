@@ -57,7 +57,7 @@ def test_lvnet_names_the_control_and_leaves_the_type_unknown(tmp_path: Path) -> 
         "    event-structure#4000:\n"
         "      case front-panel::'stop' ?:\n"
         "        terminal#4103 with (object=front-panel::'stop')\n"
-        "      case ?:"
+        "      case ? ?:"
     )
     _round_trips(views)
 
@@ -84,7 +84,7 @@ def test_describe_names_the_control_and_says_the_type_is_not_recorded(
     assert f"Frame [1] {NOT_RECORDED_EVENT}:" in views.describe
 
 
-def test_generate_gap_says_the_vi_was_saved_before_labview_10_for_any_frame() -> None:
+def test_generate_gap_says_the_vi_was_saved_before_labview_10() -> None:
     node = EventStructureNode(
         id="es1",
         vi_path="test.vi",
@@ -96,13 +96,12 @@ def test_generate_gap_says_the_vi_was_saved_before_labview_10_for_any_frame() ->
                 events=[FrameEvent()],
             )
         ],
-        event_types_recorded=False,
     )
     ctx = make_ctx()
     ctx.panel_hooks = PanelHooks("Value", {}, {}, (), (), event_enum_name="Event")
     source = "\n".join(ast.unparse(s) for s in generate(node, ctx).statements)
     assert "saved before LabVIEW 10" in source
-    assert "frame [0] <event not recorded in the file>" in source
+    assert "frame [0]" not in source
     assert "raise NotImplementedError" in source
 
 

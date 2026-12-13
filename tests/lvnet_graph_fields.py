@@ -563,12 +563,6 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "which event nodes are Filter Nodes; read by render only",
             "Event Filter Node printed as Event Data Node",
         ),
-        event_types_recorded=derived(
-            "parser/nodes/event.py:386",
-            "a structure that stores no event types gives every frame an event the "
-            "file does not record (printed `?`, or `<source> ?`); only generate "
-            "reads the flag",
-        ),
     ),
     # ----- frames ------------------------------------------------------------
     **_rows(
