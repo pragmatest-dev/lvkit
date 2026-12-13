@@ -100,7 +100,7 @@ def _load(
 
 
 _TIMED_LOOP = "Timed Loop (`timeLoop`)"
-_DATA_NODE = "Timed Loop or Timed Sequence Input/Output Node (`xDataNode`)"
+_DATA_NODE = "Timed Loop or Timed Sequence data node (`xDataNode`)"
 
 
 def test_an_unhandled_class_is_one_load_problem(tmp_path: Path) -> None:
