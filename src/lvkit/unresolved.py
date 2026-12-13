@@ -21,14 +21,13 @@ from .codegen.gaps import (
     UNKNOWN_DEFAULT,
     UNKNOWN_PRIMITIVE,
     UNMAPPED_VILIB,
-    UNSUPPORTED_NODE,
     UNSUPPORTED_VI,
     Gap,
 )
 from .graph.loading import LoadMode
 from .pipeline import generate_python
 from .project_folders import project_root
-from .run_report import RunProblems, RunSettings
+from .run_report import UNSUPPORTED_NODE, RunProblems, RunSettings
 from .stderr_capture import capture_stdout
 
 
@@ -158,7 +157,7 @@ def format_unresolved_report(items: list[UnresolvedItem], target: str) -> str:
             if kind in (UNKNOWN_PRIMITIVE, PLACEHOLDER_PRIMITIVE):
                 head = f"[prim {it.identifier}] {it.name}"
             elif kind == UNSUPPORTED_NODE:
-                head = f"{it.identifier} {it.name}"
+                head = it.name
             elif kind == UNKNOWN_DEFAULT:
                 head = f"{it.identifier}, input '{it.name}'"
             else:

@@ -17,7 +17,10 @@ from typing import TYPE_CHECKING
 
 import networkx as nx
 
+from ..parser.nodes.unhandled import is_unhandled_class, unhandled_node_label
+from ..primitive_resolver import PrimitiveResolver
 from ..run_report import (
+    UNSUPPORTED_NODE,
     Problem,
     ProblemKind,
     ProblemStage,
@@ -89,6 +92,34 @@ def unread_condition_problems(bd: ParsedBlockDiagram, vi: str) -> list[Problem]:
         )
         for ds in bd.disable_structures
         for position, why in ds.unread_conditions
+    ]
+
+
+def unhandled_node_problems(
+    bd: ParsedBlockDiagram, vi: str, catalog: PrimitiveResolver
+) -> list[Problem]:
+    """One problem for each node class lvkit has no handler for (``catalog``, the
+    run's, converts no such class), naming every node of that class by its uid
+    (one problem for the class, however many nodes it has). Each node is shown as
+    a box with its terminals, and the nodes on its diagrams are shown beside it;
+    generation reports each one as a gap instead, so a run that generates records
+    no such problem. ``vi`` is the VI as the user sees it."""
+    uids: dict[str, list[str]] = {}
+    for node in bd.generic_nodes:
+        if is_unhandled_class(node.node_type, catalog):
+            uids.setdefault(node.node_type, []).append(node.uid)
+    return [
+        Problem(
+            vi=vi,
+            stage=ProblemStage.LOAD,
+            kind=ProblemKind.NODE_NOT_READ,
+            reason=(
+                f"{unhandled_node_label(node_type, catalog)} is not supported yet "
+                f"(node {', '.join(found)})"
+            ),
+            code=UNSUPPORTED_NODE,
+        )
+        for node_type, found in sorted(uids.items())
     ]
 
 

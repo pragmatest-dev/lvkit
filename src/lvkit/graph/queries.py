@@ -564,7 +564,7 @@ class QueryMixin:
         output_types: list[str] = []
 
         for caller_vi, node_uids in self._vi_nodes.items():
-            for uid in node_uids:
+            for uid in sorted(node_uids, key=_node_order_key):
                 if uid not in self._graph:
                     continue
                 gnode = self._graph.nodes[uid].get("node")
@@ -1499,7 +1499,7 @@ class QueryMixin:
 
         # Build subvi_calls list
         subvi_calls: list[SubVICall] = []
-        for uid in self._vi_nodes[vi_name]:
+        for uid in sorted(self._vi_nodes[vi_name], key=_node_order_key):
             if uid == vi_name:
                 continue
             if uid not in self._graph:
@@ -1515,7 +1515,7 @@ class QueryMixin:
 
         # Build terminals list for skeleton generator
         terminals: list[TerminalRef] = []
-        for uid in self._vi_nodes[vi_name]:
+        for uid in sorted(self._vi_nodes[vi_name], key=_node_order_key):
             if uid not in self._graph:
                 continue
             gnode = self._graph.nodes[uid].get("node")

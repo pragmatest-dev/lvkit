@@ -59,6 +59,7 @@ from ..parser.constants import (
 )
 from ..parser.extfunc_prototype import ExtFuncCall, ExtFuncThread
 from ..parser.node_types import get_display_name
+from ..parser.nodes.unhandled import is_unhandled_class
 from ..stored_path import to_stored
 from ..text_encoding import labview_text_encoding
 from .border_kind import BorderKind
@@ -78,6 +79,7 @@ from .interface_order import requirement_state
 from .lvnet_binding import needs_constant_line
 from .lvnet_case_values import case_entries, case_value_text
 from .lvnet_express_configuration import configuration_text
+from .lvnet_handles import UNMAPPED_NAME
 from .models import (
     AnyGraphNode,
     CaseStructureNode,
@@ -672,9 +674,8 @@ def _shift_register_terminal_gn(
 
 
 def _is_loop_iteration_terminal_gn(node: AnyGraphNode, term: Terminal) -> bool:
-    """True when ``term`` is a loop's iteration terminal ``i`` -- the loop's
-    one output terminal that is not a tunnel, shift register or count
-    terminal (the same terminal codegen binds to the Python loop index)."""
+    """True when ``term`` is an output terminal of a loop that is not a tunnel,
+    shift register or count terminal, which lvnet writes as the loop's ``i``."""
     return (
         isinstance(node, LoopNode)
         and term.direction == "output"
@@ -1259,6 +1260,16 @@ _CALL_THREADS = {
 }
 
 
+def _is_unhandled_function_gn(graph: InMemoryVIGraph, node: AnyGraphNode) -> bool:
+    """Whether ``node`` is a node of a class lvkit has no handler for: written as a
+    function whose name lvkit cannot give, with its stored class."""
+    return (
+        isinstance(node, GraphPrimitiveNode)
+        and node.node_type is not None
+        and is_unhandled_class(node.node_type, graph.primitive_catalog)
+    )
+
+
 def _instance_settings_gn(
     graph: InMemoryVIGraph, node: AnyGraphNode, *, is_property: bool, is_invoke: bool
 ) -> (
@@ -1293,6 +1304,8 @@ def _instance_settings_gn(
         return SharedVariableSettings(
             path=node.library.network_path if node.library is not None else None
         )
+    if _is_unhandled_function_gn(graph, node):
+        return FunctionSettings(stored_class=NameText(node.node_type or ""))
     if isinstance(node, GraphPrimitiveNode) and not is_property and not is_invoke:
         if node.unit is not None:
             return FunctionSettings(unit_label=node.unit)
@@ -1376,6 +1389,8 @@ def _build_instance_gn(
         name = UNMAPPED_BORDER_NODE_NAME
     elif isinstance(node, GraphPrimitiveNode) and node.ext_func is not None:
         name = node.ext_func.function
+    elif _is_unhandled_function_gn(graph, node):
+        name = UNMAPPED_NAME
     occurrence = build_ctx.occurrence_by_uid.get(uid)
     terminals = sorted(graph.enriched_terminals(node, vi_name), key=lambda t: t.index)
     inputs: list[NetlistTerminalBinding] = []

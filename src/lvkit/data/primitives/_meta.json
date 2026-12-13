@@ -9,6 +9,25 @@
     "note": "verified_count = confirmed identity + codegen (doc/corpus/geometry-checked, has python_code); unverified_count = VI-Scripting export baseline only (real name+terminals from nodes.json, #59, but no codegen and no independent confirmation yet). See primitives-codegen-full.json for count/vis metadata."
   },
   "node_types": {
+    "timeLoop": {
+      "name": "Timed Loop",
+      "gap_reason": "A Timed Loop's timing source, period and frames are not converted yet."
+    },
+    "timeSequence": {
+      "name": "Timed Sequence",
+      "gap_reason": "A Timed Sequence's timing source, period and frames are not converted yet."
+    },
+    "timeFlatSequence": {
+      "name": "Timed Sequence",
+      "gap_reason": "A Timed Sequence's timing source, period and frames are not converted yet."
+    },
+    "xDataNode": {
+      "name": "Timed Loop or Timed Sequence data node",
+      "gap_reason": "The Input, Left Data, Right Data and Output Nodes of a Timed Loop or Timed Sequence read and set its timing, which is not converted yet."
+    },
+    "decimate": {
+      "name": "Decimate 1D Array"
+    },
     "eventRegNode": {
       "name": "Register For Events",
       "terminals": [

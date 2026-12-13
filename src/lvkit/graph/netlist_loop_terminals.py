@@ -97,9 +97,7 @@ def build_loop_head_terminals(
                 hidden=_HIDDEN_KIND["condition"] in hidden,
             )
         )
-    iteration = next(
-        (t for t in node.terminals if t.id == node.iteration_terminal), None
-    )
+    iteration = node.iteration_terminal_of()
     if node.iteration_terminal is not None:
         terminals.append(
             ScopeTerminal(

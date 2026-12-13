@@ -51,6 +51,7 @@ from ..parser.layout import (
     build_layout,
     bundle_aggregate_columns,
 )
+from ..parser.nodes.unhandled import is_unhandled_class, unhandled_node_label
 from ..parser.wire_table import FAITHFUL_WIRE_TABLE
 from .backend import SvgBackend
 from .glyph import ArithGlyph, CompoundArithGlyph, Glyph, wrap_label
@@ -180,6 +181,10 @@ class RenderNode:
     # The NI docs page of the node's primitive or vi.lib VI (``node_doc_url``), read
     # from the graph's catalog here so the drawing never needs the graph.
     doc_url: str | None = None
+    # How a node of a class lvkit has no handler for is named (``unhandled_node_label``,
+    # from the run's catalog, as its box is), shown as the hover header in place
+    # of the stored class; None for every other node.
+    unhandled_label: str | None = None
 
 
 @dataclass(frozen=True)
@@ -1984,6 +1989,12 @@ def build_scene(graph: InMemoryVIGraph, vi_name: str) -> Scene | None:
                         graph,
                         node,
                         graph.catalog_path(node) if isinstance(node, VINode) else None,
+                    ),
+                    unhandled_label=(
+                        unhandled_node_label(node.node_type, graph.primitive_catalog)
+                        if node.node_type
+                        and is_unhandled_class(node.node_type, graph.primitive_catalog)
+                        else None
                     ),
                 )
             )

@@ -63,6 +63,7 @@ def _generate(vi: Path, out_dir: Path, hashseed: str) -> str:
 
 
 @pytest.mark.skipif(not PARALLEL_VI.exists(), reason="sample VI not present")
+@pytest.mark.needs_samples
 def test_codegen_is_hashseed_independent(tmp_path):
     outputs = [
         _generate(PARALLEL_VI, tmp_path / f"seed_{seed}", seed)
@@ -72,5 +73,30 @@ def test_codegen_is_hashseed_independent(tmp_path):
     # Every seed must produce identical source — the codegen must not depend on
     # hash-randomized iteration order (tier composition, sequential emission
     # order, imports, etc.).
+    assert outputs[1] == outputs[0]
+    assert outputs[2] == outputs[0]
+
+
+# A While Loop whose iteration terminal is read through a last-value output
+# tunnel. The loop's terminal list carries clump terminals in set order; the
+# test pins that the iteration terminal (``value = i``) is the same one under
+# every hash seed.
+ITERATION_VI = (
+    SAMPLES_ROOT
+    / "JKI-State-Machine-Objects"
+    / "src"
+    / "Dependency"
+    / "Declare Dependency.vi"
+)
+
+
+@pytest.mark.needs_samples
+@pytest.mark.skipif(not ITERATION_VI.exists(), reason="sample VI not present")
+def test_loop_iteration_terminal_is_hashseed_independent(tmp_path):
+    outputs = [
+        _generate(ITERATION_VI, tmp_path / f"seed_{seed}", seed)
+        for seed in ("1", "2", "3")
+    ]
+    assert "value = i" in outputs[0]
     assert outputs[1] == outputs[0]
     assert outputs[2] == outputs[0]

@@ -375,9 +375,11 @@ class FunctionSettings(RoleNodeSettings):
     Unit node converts to, as drawn on it (``None`` for any other function). Each
     option word is a right-click option the function stores in its own object
     flags (``data/function_options.json``), written when it differs from the value
-    of a newly placed node and ``None`` otherwise."""
+    of a newly placed node and ``None`` otherwise. ``stored_class`` is the class of
+    a node lvkit does not read (verbose text only)."""
 
     primitive_id: int | None = None
+    stored_class: NameText | None = None
     mode: CompoundMode | None = None
     unit_label: str | None = None
     regular_expression: bool | None = None

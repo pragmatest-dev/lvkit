@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import pytest
 
+from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.models import PrimitiveNode
 from lvkit.primitive_resolver import resolve_primitive
 from lvkit.render import nodes as render_nodes
@@ -78,7 +79,13 @@ def _node(node_type: str, prim_id: int, name: str) -> PrimitiveNode:
 
 
 def test_glyph_follows_prim_id_not_name() -> None:
-    glyph = render_nodes.GeneratedGlyphResolver._primitive_glyph  # noqa: SLF001
+    ctx = render_nodes.GlyphContext(graph=InMemoryVIGraph(), vi_name="vi")
+
+    def glyph(node: PrimitiveNode) -> object:
+        return render_nodes.GeneratedGlyphResolver._primitive_glyph(  # noqa: SLF001
+            node, ctx
+        )
+
     # A plain primitive is drawn from its ID, whatever its name says.
     assert isinstance(glyph(_node("prim", 1050, "Renamed")), ArithGlyph)
     # The same name on a node without that ID gets no arithmetic triangle.

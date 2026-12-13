@@ -24,7 +24,7 @@ from lvkit.graph.models import AnyGraphNode, InPlaceNode, StructureNode
 from lvkit.models import Terminal, TunnelTerminal
 from lvkit.parser.node_types import get_display_name
 from lvkit.primitive_resolver import PrimitiveResolutionNeeded, TerminalResolutionNeeded
-from lvkit.run_report import Problem, ProblemKind, ProblemStage
+from lvkit.run_report import UNSUPPORTED_NODE, Problem, ProblemKind, ProblemStage
 from lvkit.vilib_resolver import CatalogPaneMismatch, VILibResolutionNeeded
 
 from .ast_utils import build_assign, to_var_name
@@ -43,7 +43,6 @@ if TYPE_CHECKING:
 # know, is an "unknown_default".
 UNKNOWN_PRIMITIVE = "unknown_primitive"
 PLACEHOLDER_PRIMITIVE = "placeholder_primitive"
-UNSUPPORTED_NODE = "unsupported_node"
 UNMAPPED_VILIB = "unmapped_vilib"
 TERMINAL_MAPPING = "terminal_mapping"
 UNKNOWN_DEFAULT = "unknown_default"
@@ -155,7 +154,7 @@ def gap_of(
     if isinstance(exc, PrimitiveResolutionNeeded):
         if exc.node_kind:
             kind, identifier = UNSUPPORTED_NODE, exc.node_kind
-            name = exc.prim_name or "unknown"
+            name = exc.subject
         else:
             kind = PLACEHOLDER_PRIMITIVE if exc.placeholder else UNKNOWN_PRIMITIVE
             identifier, name = exc.prim_id, exc.prim_name or "unknown"
@@ -173,7 +172,13 @@ def gap_of(
         kind, identifier, name = UNKNOWN_DEFAULT, exc.function, exc.terminal
     elif node is not None:
         kind = UNSUPPORTED_NODE
-        identifier = get_display_name(node.node_type) if node.node_type else "node"
+        identifier = (
+            get_display_name(
+                node.node_type, graph.primitive_catalog if graph else None
+            )
+            if node.node_type
+            else "node"
+        )
     return Gap(
         vi=vi,
         node_id=node.id if node is not None else None,

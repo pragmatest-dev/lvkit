@@ -33,8 +33,10 @@ class PrimitiveResolutionNeeded(ConversionGap):
         node_kind: str | None = None,
         reason: str | None = None,
         placeholder: bool = False,
+        node_label: str | None = None,
     ):
         self.placeholder = placeholder
+        self.node_label = node_label
         self.prim_id = "" if prim_id is None else str(prim_id)
         self.node_kind = node_kind
         self.reason = reason
@@ -48,6 +50,12 @@ class PrimitiveResolutionNeeded(ConversionGap):
         self.qualified_vi_name = qualified_vi_name
         super().__init__(self._format_message())
 
+    @property
+    def subject(self) -> str:
+        """What the gap names: the node's label when it is of a class lvkit has no
+        handler for, else its kind and name."""
+        return self.node_label or f"{self.node_kind or 'Node'} {self.prim_name}"
+
     def summary(self) -> str:
         if self.placeholder:
             because = f": {self.reason}" if self.reason else ""
@@ -60,10 +68,7 @@ class PrimitiveResolutionNeeded(ConversionGap):
         if self.prim_id:
             return f"primitive {self.prim_id} ({self.prim_name}) is not known"
         because = f": {self.reason}" if self.reason else ""
-        return (
-            f"{self.node_kind or 'Node'} {self.prim_name} has no code "
-            f"generation yet{because}"
-        )
+        return f"{self.subject} has no code generation yet{because}"
 
     def _format_message(self) -> str:
         if self.placeholder:
@@ -83,10 +88,8 @@ class PrimitiveResolutionNeeded(ConversionGap):
             )
         else:
             because = f": {self.reason}" if self.reason else ""
-            msg = (
-                f"{self.node_kind or 'Node'} {self.prim_name}"
-                f" has no code generation yet{because}.\n"
-            )
+            msg = f"{self.subject} has no code generation yet{because}"
+            msg += "\n" if because.endswith(".") else ".\n"
         if self.qualified_vi_name:
             msg += f"  In VI: {self.qualified_vi_name}\n"
         elif self.vi_name:

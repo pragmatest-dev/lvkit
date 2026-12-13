@@ -83,6 +83,7 @@ from .llb_members import file_is_present, llb_member_copy, vi_bytes_file
 from .load_problems import (
     CLASS_MEMBER_ATTR,
     repeated_frame_problems,
+    unhandled_node_problems,
     unread_condition_problems,
     unread_panel_problems,
 )
@@ -122,6 +123,7 @@ logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from ..parser.layout import Layout
+    from ..primitive_resolver import PrimitiveResolver
     from ..vilib_resolver import VILibResolver
     from .core import InMemoryVIGraph
     from .search_path import SearchPath
@@ -433,8 +435,9 @@ class LoadingMixin:
     _dep_graph: nx.DiGraph
     _stubs: set[str]
     _recorded: RecordedPaths
-    _catalog_stop: bool
+    _generating: bool
     vilib_catalog: VILibResolver
+    primitive_catalog: PrimitiveResolver
     _poly_info: dict[str, PolyInfo]
     _loaded_vis: set[str]
     _untied_type_vis: set[str]
@@ -1756,6 +1759,13 @@ class LoadingMixin:
         for problem in (
             *repeated_frame_problems(vi.block_diagram, shown_as),
             *unread_condition_problems(vi.block_diagram, shown_as),
+            *(
+                ()
+                if self._generating
+                else unhandled_node_problems(
+                    vi.block_diagram, shown_as, self.primitive_catalog
+                )
+            ),
             *unread_panel_problems(vi.front_panel, shown_as),
         ):
             self.record_problem(vi_key, problem)
@@ -2695,8 +2705,8 @@ class LoadingMixin:
 
     def _is_catalog_stop(self, key: str) -> bool:
         """Whether a generation load stops at ``key``: the catalog gives Python for
-        the path its callers recorded for it (``set_catalog_stop``)."""
-        return self._catalog_stop and self.vilib_catalog.has_python(
+        the path its callers recorded for it (``set_generating``)."""
+        return self._generating and self.vilib_catalog.has_python(
             self._recorded.path(key)
         )
 

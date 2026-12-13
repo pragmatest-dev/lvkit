@@ -206,6 +206,7 @@ from .nodes import (
     is_disable_structure,
     parse_selector_tables,
 )
+from .nodes.unhandled import extract_generic_nodes
 from .property_class_types import resolve_property_class_types
 from .refnum_tag_reader import read_refnum_tag
 from .refnum_value import TAG_FLATTENED_REFNUM_TYPE, TAG_REFNUM_TYPES, handle_text
@@ -643,6 +644,7 @@ def _parse_block_diagram(
     decompose_structures = extract_decompose_structures(root)
     disable_structures = extract_disable_structures(root)
     event_structures = extract_event_structures(root, fp_xml)
+    generic_nodes = extract_generic_nodes(nodes)
 
     bd = ParsedBlockDiagram(
         nodes=nodes,
@@ -658,6 +660,7 @@ def _parse_block_diagram(
         decompose_structures=decompose_structures,
         disable_structures=disable_structures,
         event_structures=event_structures,
+        generic_nodes=generic_nodes,
         srn_to_structure=srn_to_structure,
     )
     layout = (
@@ -857,11 +860,13 @@ def _parse_front_panel(
 # Node-SHAPED heap elements (they carry a class + bounds + termList) that are
 # NOT dataflow operation nodes, so the generic "unknown node" capture below must
 # skip them: shift-register nodes (handled via their structure), sequence frames
-# (structure frames, not nodes), and free-label comment nodes.
+# (flat and Timed Sequence: structure frames, not nodes), and free-label comment
+# nodes.
 _NON_OPERATION_NODE_CLASSES = frozenset(
     {
         NODE_CLASS_SHIFT_REG,
         "sequenceFrame",
+        "timeFlatSequenceFrame",
         "commentNode",
     }
 )

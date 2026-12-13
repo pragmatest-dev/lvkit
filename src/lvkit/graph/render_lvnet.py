@@ -106,6 +106,7 @@ from .netlist_models import (
     EtaMerge,
     FeedbackRef,
     ForLoopSettings,
+    FunctionSettings,
     HandleText,
     MuMerge,
     NetlistConstant,
@@ -270,7 +271,7 @@ def _instance_handle(instance: NetlistInstance) -> str:
                 )
             return name_handle_text(instance.method_name, instance.uid)
         if (
-            isinstance(instance.settings, BorderNodeSettings)
+            isinstance(instance.settings, BorderNodeSettings | FunctionSettings)
             and instance.settings.stored_class is not None
         ):
             return unmapped_name_handle_text(instance.uid)

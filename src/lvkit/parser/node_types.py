@@ -15,7 +15,9 @@ from dataclasses import dataclass, field
 from enum import IntEnum, StrEnum
 from typing import Any
 
+from ..catalogs import primitive_catalog_for
 from ..models import MAP_ACCESS_NODE_TYPE, LVType, PropertyDef, PropertySegment
+from ..primitive_resolver import PrimitiveResolver
 from ..text_encoding import decode_labview_text
 from .error_ring import ErrorRing
 from .event_reg_item import event_row_codes
@@ -2230,14 +2232,22 @@ def parse_node(elem: ET.Element) -> ParsedNode:
     return GenericHandler(xml_class).parse(elem)
 
 
-def get_display_name(node_type: str) -> str:
+def get_display_name(node_type: str, catalog: PrimitiveResolver | None = None) -> str:
     """Get display name for a node type.
 
     Args:
         node_type: The XML class name (e.g., "cpdArith")
+        catalog: The run's primitive catalog, which names a class no handler
+            does (project entries included); the shipped one when not given.
 
     Returns:
-        Human-readable display name (e.g., "Compound Arithmetic")
+        Human-readable display name (e.g., "Compound Arithmetic"), the class
+        itself when nothing names it
     """
     handler = NODE_HANDLERS.get(node_type)
-    return handler.display_name if handler else node_type
+    if handler:
+        return handler.display_name
+    resolved = (catalog or primitive_catalog_for(None)).resolve_by_node_type(
+        node_type
+    )
+    return resolved.name if resolved else node_type
