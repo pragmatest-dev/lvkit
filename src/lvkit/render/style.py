@@ -60,7 +60,7 @@ class Theme:
     prim_text: str = "#1a1a1a"  # label text on prim_fill (Arith/Bundle/…)
     # An FPGA Interface XNode's own distinct chrome (#107 follow-up) — LabVIEW
     # draws these in magenta/purple on a WHITE body, never the tan prim_fill
-    # (verified against raph's real screenshot: FPGA_v1.vi's "Antenna Status"/
+    # (verified against a reference screenshot: FPGA_v1.vi's "Antenna Status"/
     # "Raw data to RT" nodes, header fill #efb8ff, border/divider #9f008e, row
     # background white).
     xnode_fill: str = "#ffffff"  # row background (never prim_fill's tan)
