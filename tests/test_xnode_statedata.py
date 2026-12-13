@@ -21,6 +21,7 @@ from lvkit.cache_paths import LibraryRoots
 from lvkit.extractor import resolve_extracted
 from lvkit.parser.node_types import (
     XNodeHandler,
+    _xnode_saved_values,
     _xnode_terminal_ids,
 )
 from lvkit.parser.xnode_state import (
@@ -28,6 +29,7 @@ from lvkit.parser.xnode_state import (
     decode_names,
     field_spans,
     first_unexplained,
+    interface_descriptors,
     item_list,
     leading_name,
     method_item,
@@ -111,7 +113,7 @@ def test_item_name_followed_by_its_terminal_id():
 
 
 def test_item_name_with_a_u16_before_the_id():
-    raw = b"\0" * 8 + _pack("DIO16.{AB-12}") + b"\x00\x01" + _pack("0") + b"\x15\0\x80"
+    raw = b"\0" * 8 + _pack("DIO16.{A117026A-AD51-4C63-8341-085C842E9D22}") + b"\x00\x01" + _pack("0") + b"\x15\0\x80"
     assert decode_names(raw, ["0"]).terminal_names == ["DIO16"]
 
 
@@ -207,21 +209,67 @@ def test_real_state_data_names(case):
     assert names.terminal_names == case["terminal_names"]
 
 
-def _real(kind: str, uid: str) -> dict:
-    return next(c for c in _REAL if c["kind"] == kind and c["uid"] == uid)
+def _decode(kind: str, uid: str):
+    """Run the reader on the real bytes of the fixture case of ``kind``/``uid``."""
+    case = next(c for c in _REAL if c["kind"] == kind and c["uid"] == uid)
+    return case, decode_names(
+        bytes.fromhex(case["state_data"]),
+        case["terminal_ids"],
+        [bytes.fromhex(v) for v in case["saved_values"]],
+    )
 
 
 def test_register_read_has_no_header():
     # NI's Generate Signal.vi: a Register Read has no bound resource.
-    assert _real("Register Read", "2204")["resource_name"] == ""
+    assert _decode("Register Read", "2204")[1].resource_name == ""
 
 
 def test_stale_label_does_not_name_a_resource_record():
     # The label reads "Replay Memory 0"; the resource record and the saved
     # value of the node's terminal both say "Directional Gen Memory".
-    assert _real("VI-Defined Memory", "2817")["resource_name"] == (
-        "Directional Gen Memory"
-    )
+    case, names = _decode("VI-Defined Memory", "2817")
+    raw = bytes.fromhex(case["state_data"])
+    assert [lab.text for lab in read_labels(raw)] == ["Replay Memory 0"]
+    assert names.resource_name == "Directional Gen Memory"
+
+
+def test_real_invoke_method_leading_string_is_the_method():
+    for uid, method in (("1624", "Host Rx Stream.Read"), ("2540", "Run")):
+        case, names = _decode("Invoke Method", uid)
+        raw = bytes.fromhex(case["state_data"])
+        assert not interface_descriptors(raw)
+        assert leading_name(raw) == method
+        assert (names.method_name, names.resource_name) == (method, "")
+
+
+def test_real_item_list_agrees_with_the_terminals_own_names():
+    for case in (c for c in _REAL if c["kind"] == "Read/Write Control"):
+        _, names = _decode(case["kind"], case["uid"])
+        bound = [
+            (n, own)
+            for n, own in zip(names.terminal_names, case["english_names"], strict=True)
+            if n
+        ]
+        assert bound
+        assert all(n == own for n, own in bound)
+
+
+def test_real_fields_cover_the_resource_record_the_list_and_the_method_name():
+    def kinds(kind: str, uid: str) -> set[str]:
+        case = next(c for c in _REAL if c["kind"] == kind and c["uid"] == uid)
+        return {
+            s.kind
+            for s in field_spans(
+                bytes.fromhex(case["state_data"]),
+                case["terminal_ids"],
+                [bytes.fromhex(v) for v in case["saved_values"]],
+            )
+        }
+
+    assert "resource record" in kinds("VI-Defined Memory", "2817")
+    assert "item list" in kinds("Invoke Method", "1624")
+    assert "item list" in kinds("FPGA I/O Property Node", "9856")
+    assert {"method name", "interface"} <= kinds("FPGA I/O Method Node", "217")
 
 
 def test_resource_record_is_read_after_its_marker_when_cross_checked():
@@ -270,10 +318,29 @@ def test_method_item_must_be_a_method_the_interface_lists():
 
 
 def test_io_node_names_follow_the_terminal_ids():
-    names = _real("FPGA I/O Node", "25676")["terminal_names"]
+    names = _decode("FPGA I/O Node", "25676")[1].terminal_names
     assert names[0] == "Connector0/DIO16"
     assert names[3] == "Connector0/DIO17"
     assert names[6] == "Connector0/DIO12"
+
+
+def test_a_descriptor_in_the_blob_means_the_leading_string_is_not_a_method():
+    xml = "<Interface></Interface>"
+    ids = ["ref in", "0"]
+    item = _pack("Run") + b"\x00\x01\x15\x00\x80" + _pack("Run")
+    listed = _pack("Run") + b"\x00\x00\x00\x02" + item + item
+    assert decode_names(listed, ids).method_name == "Run"
+    assert decode_names(listed + _descriptor(xml), ids).method_name == ""
+
+
+def test_strip_guid_cuts_exactly_the_last_39_characters():
+    guid = "A117026A-AD51-4C63-8341-085C842E9D22"
+    assert strip_guid(f"Name.{{{guid}}}") == "Name"
+    assert strip_guid(f".{{{guid}}}") == ""
+    assert strip_guid(f"Name.{{{guid[:-1]}}}") == f"Name.{{{guid[:-1]}}}"
+    assert strip_guid(f"Name.{{{guid}0}}") == f"Name.{{{guid}0}}"
+    assert strip_guid(f"Name.{{{guid.replace('-', '_')}}}") != "Name"
+    assert strip_guid(f"Name.{{{guid.replace('A', 'G', 1)}}}") != "Name"
 
 
 _CORPUS_VIS = (
@@ -287,41 +354,73 @@ _CORPUS_VIS = (
     "niveristand-engine-simulation-toolkit-fpga-ip/Testing/Compile Tests/old APU + 4 CAMs.vi",
     "niveristand-engine-simulation-toolkit-fpga-ip/Testing/Compile Tests/old APU + 2 old Data Replay.vi",
     "niveristand-engine-simulation-toolkit-fpga-ip/IP Source/Example/Everything.vi",
+    "FPGA-Based-Radar-Back-End/Host/SubVIs/Fetch Rx Data (I16 multi).vi",
 )
+
+
+def _corpus_xnodes(vi: str):
+    """Each xNode with a ``<StateData>`` of a corpus VI: element, bytes,
+    terminal ids and saved values."""
+    bd_xml = resolve_extracted(SAMPLES_ROOT / vi, roots=LibraryRoots())[0]
+    assert bd_xml is not None
+    for x in ET.parse(bd_xml).getroot().iter("SL__arrayElement"):
+        text = x.findtext("StateData")
+        if x.get("class") == "xNode" and text:
+            yield x, bytes.fromhex(text.strip()), _xnode_terminal_ids(x), (
+                _xnode_saved_values(x)
+            )
 
 
 @pytest.mark.needs_samples
 @pytest.mark.parametrize("vi", _CORPUS_VIS)
 def test_corpus_fields_lie_inside_the_blob_and_do_not_overlap(vi: str):
     """Every field the reader accounts for starts where the previous ends or
-    later, inside the blob; every bound name and the leading name sit inside
-    an accounted span."""
-    bd_xml = resolve_extracted(SAMPLES_ROOT / vi, roots=LibraryRoots())[0]
-    assert bd_xml is not None
+    later, inside the blob."""
     seen = 0
-    for x in ET.parse(bd_xml).getroot().iter("SL__arrayElement"):
-        if x.get("class") != "xNode":
-            continue
-        text = x.findtext("StateData")
-        if not text:
-            continue
-        raw = bytes.fromhex(text.strip())
-        ids = _xnode_terminal_ids(x)
-        spans = field_spans(raw, ids)
+    for x, raw, ids, saved in _corpus_xnodes(vi):
         end = 0
-        for span in spans:
+        for span in field_spans(raw, ids, saved):
             assert end <= span.offset < span.end <= len(raw)
             end = span.end
-        unexplained = first_unexplained(raw, ids)
+        unexplained = first_unexplained(raw, ids, saved)
         assert unexplained is None or 0 <= unexplained < len(raw)
-        lead = decode_names(raw, ids).resource_name
-        if lead and leading_name(raw):
-            assert spans[0].kind == "leading name" and spans[0].offset == 0
+        assert len(XNodeHandler().parse(x).state_terminal_names) == len(ids)
+        seen += 1
+    assert seen
+
+
+@pytest.mark.needs_samples
+@pytest.mark.parametrize("vi", _CORPUS_VIS)
+def test_corpus_resource_record_is_the_terminals_saved_value(vi: str):
+    """A blob holding the resource marker once, followed by a string, names
+    its resource with that string, and the node's own terminal saved value
+    (or, failing that, a second copy in the blob) records it too."""
+    marker = bytes.fromhex("45ff45ff7dff01ff")
+    for x, raw, _, saved in _corpus_xnodes(vi):
+        if raw.count(marker) != 1:
+            continue
+        at = raw.index(marker) + len(marker)
+        n = int.from_bytes(raw[at : at + 4], "big")
+        name = raw[at + 4 : at + 4 + n]
+        if not 2 <= n <= 200 or not all(32 <= c < 127 for c in name):
+            continue
         node = XNodeHandler().parse(x)
-        assert len(node.state_terminal_names) == len(ids)
-        if node.class_name.startswith("VI-Defined"):
-            assert node.resource_name
-        if node.class_name == "Invoke Method":
-            assert node.method_name and not node.resource_name
+        assert node.resource_name == strip_guid(name.decode())
+        assert struct.pack(">I", n) + name in saved or raw.count(name) > 1
+
+
+@pytest.mark.needs_samples
+def test_corpus_invoke_method_leading_string_is_its_method():
+    """FPGA-Based-Radar-Back-End's Fetch Rx Data: every node with no
+    interface descriptor, a leading string and a method has that string as
+    the method and no resource."""
+    seen = 0
+    vi = "FPGA-Based-Radar-Back-End/Host/SubVIs/Fetch Rx Data (I16 multi).vi"
+    for x, raw, _, _ in _corpus_xnodes(vi):
+        node = XNodeHandler().parse(x)
+        if not node.method_name or interface_descriptors(raw):
+            continue
+        assert node.method_name == leading_name(raw)
+        assert not node.resource_name
         seen += 1
     assert seen

@@ -409,33 +409,33 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         method_code=carried("NetlistInstance.method_code", f"{_BUILD}:1335"),
         invoke_row_terminal_ids=not_carried(
             ROW_LAYOUT,
-            "graph/models.py:216-220",
+            "graph/models.py:232",
             "the glyph's row pairing (render/nodes.py); the terminals themselves "
             "are NetlistInstance.inputs / outputs",
         ),
         event_row_terminal_ids=not_carried(
             ROW_LAYOUT,
-            "graph/models.py:221-227",
+            "graph/models.py:239",
             "the glyph's row pairing (render/nodes.py)",
         ),
         event_row_codes=known_loss(
-            "graph/models.py:230-232",
+            "graph/models.py:242",
             "each registered row's stored code; " + _PHASE_D,
         ),
         xnode_terminal_names=known_loss(
-            "graph/models.py:228-234", "render-only name fallback; no netlist read"
+            "graph/models.py:248", "render-only name fallback; no netlist read"
         ),
         xnode_resource_name=known_loss(
-            "graph/models.py:235-240", "render-only header text; no netlist read"
+            "graph/models.py:254", "render-only header text; no netlist read"
         ),
         xnode_terminal_y_fracs=not_carried(
-            ROW_LAYOUT, "graph/models.py:241-246", "each terminal row's vertical span"
+            ROW_LAYOUT, "graph/models.py:260", "each terminal row's vertical span"
         ),
         xnode_terminal_boxes=not_carried(
-            ROW_LAYOUT, "graph/models.py:247-249", "each terminal's box in the node"
+            ROW_LAYOUT, "graph/models.py:263", "each terminal's box in the node"
         ),
         xnode_library_path=known_loss(
-            "graph/models.py:250-252",
+            "graph/models.py:266",
             "the recorded XNode library path; no netlist read",
         ),
         unit=carried(

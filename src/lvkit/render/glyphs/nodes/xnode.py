@@ -47,7 +47,7 @@ class XNodeGlyph(DrawerHeaderGlyphBase):
 
     # LabVIEW draws an XNode in its own magenta/purple-on-white chrome, never
     # the tan prim_fill/prim_stroke every other drawer glyph shares (verified
-    # against raph's real screenshot) -- overrides DrawerHeaderGlyphBase's
+    # against a reference screenshot) -- overrides DrawerHeaderGlyphBase's
     # defaults. The header band itself is filled separately (xnode_header_fill,
     # a lighter tint) in ``draw()``; ``fill_attr`` is the ROW body only.
     fill_attr: str = "xnode_fill"
@@ -108,7 +108,7 @@ class XNodeGlyph(DrawerHeaderGlyphBase):
         if self.resource_name:
             cy = y1 + header_h / 2
             # A small leading arrow glyph -- LabVIEW marks a resource-bound
-            # header this way (verified: raph's real screenshot shows one
+            # header this way (verified: a reference screenshot shows one
             # before "Mod4"/"Raw data to RT", never before a blank header) --
             # a plain clean-room triangle, not NI's own icon artwork.
             arrow_w = min(lsize * 0.7, (x2 - x1) * 0.08)

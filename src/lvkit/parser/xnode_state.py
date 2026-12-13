@@ -35,7 +35,6 @@ account for, and ``first_unexplained`` the first byte they do not.
 
 from __future__ import annotations
 
-import re
 import struct
 import xml.etree.ElementTree as ET
 from collections.abc import Iterable
@@ -149,13 +148,29 @@ def leading_name(raw: bytes) -> str:
     return found[0] if found is not None else ""
 
 
-_GUID_SUFFIX = re.compile(r"\.\{[0-9A-Fa-f-]+\}$")
+_GUID_SUFFIX_LENGTH = 39
+_GUID_HYPHENS = (8, 13, 18, 23)
+_HEX_DIGITS = frozenset("0123456789ABCDEFabcdef")
 
 
 def strip_guid(name: str) -> str:
     """``"Mod4.{305F45FE-...}"`` -> ``"Mod4"``: a resource's trailing GUID is
-    never shown."""
-    return _GUID_SUFFIX.sub("", name)
+    never shown. The GUID is the last 39 characters of the name: ``.{``, 36
+    characters (hex digits, hyphens at 8, 13, 18 and 23) and ``}``; a name
+    that does not end so is returned whole."""
+    tail = name[-_GUID_SUFFIX_LENGTH:]
+    guid = tail[2:-1]
+    if (
+        len(tail) == _GUID_SUFFIX_LENGTH
+        and tail.startswith(".{")
+        and tail.endswith("}")
+        and all(
+            (c == "-") if i in _GUID_HYPHENS else (c in _HEX_DIGITS)
+            for i, c in enumerate(guid)
+        )
+    ):
+        return name[:-_GUID_SUFFIX_LENGTH]
+    return name
 
 
 def _name_ending_at(raw: bytes, end: int) -> tuple[int, str] | None:
@@ -250,21 +265,32 @@ def selected_method(raw: bytes, terminal_ids: list[str]) -> str:
     return chosen.pop() if len(chosen) == 1 else ""
 
 
-def declared_name(raw: bytes, saved_values: list[bytes]) -> str:
-    """The resource name of a resource record. The marker must occur once and a
-    printable counted string follow it; the name counts when a saved value of
-    the node's own terminals is that string (``u32 length, name``) or the blob
-    records it a second time. "" otherwise."""
+def _resource_record(
+    raw: bytes, saved_values: list[bytes]
+) -> tuple[int, int, str] | None:
+    """The resource record: ``(offset, end, name)`` from the marker to the end
+    of the name. The marker must occur once and a printable counted string
+    follow it; the name counts when a saved value of the node's own terminals
+    is that string (``u32 length, name``) or the blob records it a second
+    time."""
     if raw.count(_RESOURCE_MARKER) != 1:
-        return ""
-    found = _string_at(raw, raw.index(_RESOURCE_MARKER) + len(_RESOURCE_MARKER))
+        return None
+    at = raw.index(_RESOURCE_MARKER)
+    found = _string_at(raw, at + len(_RESOURCE_MARKER))
     if found is None:
-        return ""
+        return None
     name = found[0]
     counted = struct.pack(">I", len(name.encode())) + name.encode()
     if counted in saved_values or raw.count(name.encode()) > 1:
-        return strip_guid(name)
-    return ""
+        return at, found[1], name
+    return None
+
+
+def declared_name(raw: bytes, saved_values: list[bytes]) -> str:
+    """The resource name of a resource record, without its GUID; "" when
+    there is none."""
+    record = _resource_record(raw, saved_values)
+    return strip_guid(record[2]) if record is not None else ""
 
 
 def _counted_ascii(raw: bytes, offset: int) -> tuple[bytes, int] | None:
@@ -281,17 +307,30 @@ def _counted_ascii(raw: bytes, offset: int) -> tuple[bytes, int] | None:
     return raw[offset : end], end
 
 
-def _item_lists(raw: bytes, count: int) -> list[list[str]]:
+@dataclass(frozen=True)
+class ItemList:
+    """An item list: the item names, and the spans of its count word and of
+    each name copy (the type between the copies is not read)."""
+
+    names: list[str]
+    spans: list[tuple[int, int]]
+
+
+def _item_lists(raw: bytes, count: int) -> list[ItemList]:
     """Every place in ``raw`` that holds an item list of ``count`` items: a
     ``u32 count`` then, per item, a counted name and, later, the same counted
-    name again, the next item starting right after that copy."""
-    found: list[list[str]] = []
+    name again, the next item starting right after that copy. The type between
+    the two copies is not read: the copy is the first later occurrence of the
+    counted name, and the chain (every next item a counted string starting at
+    the copy's end, ``count`` items) is what bounds it."""
+    found: list[ItemList] = []
     if not 1 <= count <= _MAX_ITEMS:
         return found
     for start in range(4, len(raw) - 4):
         if int.from_bytes(raw[start - 4 : start], "big") != count:
             continue
         names: list[str] = []
+        spans = [(start - 4, start)]
         at = start
         for _ in range(count):
             head = _counted_ascii(raw, at)
@@ -301,9 +340,10 @@ def _item_lists(raw: bytes, count: int) -> list[list[str]]:
             if copy < 0:
                 break
             names.append(head[0][4:].decode("ascii"))
+            spans += [(at, head[1]), (copy, copy + len(head[0]))]
             at = copy + len(head[0])
         else:
-            found.append(names)
+            found.append(ItemList(names, spans))
     return found
 
 
@@ -313,34 +353,48 @@ def _ordinal_count(terminal_ids: list[str]) -> int:
     return len({str(i) for i in range(len(ids))} & ids)
 
 
-def item_list(raw: bytes, terminal_ids: list[str]) -> list[str]:
+def _ordinal_list(raw: bytes, terminal_ids: list[str]) -> ItemList | None:
     """The item list whose K is the number of terminals with an ordinal
-    ``<id>`` (module docstring), names without their GUID; [] unless exactly
-    one place in the blob holds one."""
+    ``<id>``; None unless exactly one place in the blob holds one."""
     found = _item_lists(raw, _ordinal_count(terminal_ids))
-    return [strip_guid(n) for n in found[0]] if len(found) == 1 else []
+    return found[0] if len(found) == 1 else None
+
+
+def item_list(raw: bytes, terminal_ids: list[str]) -> list[str]:
+    """The names of the ordinal item list (module docstring), without their
+    GUID; [] when there is none."""
+    found = _ordinal_list(raw, terminal_ids)
+    return [strip_guid(n) for n in found.names] if found is not None else []
+
+
+def _method_list(raw: bytes, terminal_ids: list[str]) -> ItemList | None:
+    """For a node with no interface descriptor (an Invoke Method): the one item
+    list that holds one item more than the node has ordinal terminals and whose
+    first item is the leading string."""
+    lead = leading_name(raw)
+    if not lead or interface_descriptors(raw):
+        return None
+    found = _item_lists(raw, _ordinal_count(terminal_ids) + 1)
+    return found[0] if len(found) == 1 and found[0].names[0] == lead else None
 
 
 def listed_method(raw: bytes, terminal_ids: list[str]) -> str:
     """The method of a node with no interface descriptor (an Invoke Method):
-    the leading string, when it is the first item of the one item list that
-    holds one item more than the node has ordinal terminals."""
-    lead = leading_name(raw)
-    found = _item_lists(raw, _ordinal_count(terminal_ids) + 1)
-    return lead if lead and len(found) == 1 and found[0][0] == lead else ""
+    the leading string, when ``_method_list`` finds its list."""
+    return leading_name(raw) if _method_list(raw, terminal_ids) else ""
 
 
-def method_item(raw: bytes) -> str:
-    """The method of an FPGA I/O Method node: 8 zero bytes, the name as a u8
-    length and text, then the same name as a counted string, that the interface
-    descriptor lists as a method; "" otherwise."""
+def _method_record(raw: bytes) -> tuple[int, str] | None:
+    """An FPGA I/O Method node's method: 8 zero bytes, the name as a u8 length
+    and text, then the same name as a counted string, that the interface
+    descriptor lists as a method. ``(end offset, name)``."""
     if len(raw) < 9 or raw[:8] != bytes(8):
-        return ""
+        return None
     n = raw[8]
     name = raw[9 : 9 + n]
     copy = struct.pack(">I", n) + name
     if n < 2 or not _printable_ascii(name) or raw[9 + n : 9 + n + len(copy)] != copy:
-        return ""
+        return None
     for _, _, xml in interface_descriptors(raw):
         try:
             root = ET.fromstring(xml)
@@ -349,8 +403,15 @@ def method_item(raw: bytes) -> str:
         if name.decode("ascii") in {
             m.get("name") for m in root.findall("./MethodSet/Method")
         }:
-            return name.decode("ascii")
-    return ""
+            return 9 + n + len(copy), name.decode("ascii")
+    return None
+
+
+def method_item(raw: bytes) -> str:
+    """The method of an FPGA I/O Method node (``_method_record``); "" when the
+    blob has none."""
+    record = _method_record(raw)
+    return record[1] if record is not None else ""
 
 
 @dataclass(frozen=True)
@@ -378,16 +439,17 @@ def decode_names(
         or (listed[int(i)] if i.isdecimal() and int(i) < len(listed) else "")
         for i in terminal_ids
     ]
-    method = (
-        selected_method(raw, terminal_ids)
-        or method_item(raw)
-        or listed_method(raw, terminal_ids)
-    )
+    method = selected_method(raw, terminal_ids) or method_item(raw)
+    if not method and _method_list(raw, terminal_ids) is not None:
+        # The leading string is the method, not a bound resource.
+        return XNodeNames("", leading_name(raw), names)
     resource = strip_guid(leading_name(raw)) or declared_name(raw, saved_values or [])
-    return XNodeNames("" if resource == method else resource, method, names)
+    return XNodeNames(resource, method, names)
 
 
-def field_spans(raw: bytes, terminal_ids: list[str]) -> list[StateField]:
+def field_spans(
+    raw: bytes, terminal_ids: list[str], saved_values: list[bytes] | None = None
+) -> list[StateField]:
     """The spans of ``raw`` that the proven fields account for, in offset
     order and without overlap."""
     spans: list[StateField] = []
@@ -405,6 +467,15 @@ def field_spans(raw: bytes, terminal_ids: list[str]) -> list[StateField]:
             StateField(r.offset, r.end, "item")
             for r in _records_for(records, terminal_id)
         )
+    resource = _resource_record(raw, saved_values or [])
+    if resource is not None:
+        spans.append(StateField(resource[0], resource[1], "resource record"))
+    method_record = _method_record(raw)
+    if method_record is not None:
+        spans.append(StateField(8, method_record[0], "method name"))
+    for listed in (_ordinal_list(raw, terminal_ids), _method_list(raw, terminal_ids)):
+        if listed is not None:
+            spans.extend(StateField(a, b, "item list") for a, b in listed.spans)
     merged: list[StateField] = []
     for span in sorted(spans, key=lambda s: (s.offset, s.end)):
         if merged and span.offset < merged[-1].end:
@@ -413,11 +484,13 @@ def field_spans(raw: bytes, terminal_ids: list[str]) -> list[StateField]:
     return merged
 
 
-def first_unexplained(raw: bytes, terminal_ids: list[str]) -> int | None:
+def first_unexplained(
+    raw: bytes, terminal_ids: list[str], saved_values: list[bytes] | None = None
+) -> int | None:
     """The first offset of ``raw`` that no proven field accounts for; None
     when the fields cover the whole blob."""
     at = 0
-    for span in field_spans(raw, terminal_ids):
+    for span in field_spans(raw, terminal_ids, saved_values):
         if span.offset > at:
             return at
         at = max(at, span.end)

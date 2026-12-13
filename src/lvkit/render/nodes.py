@@ -1032,7 +1032,7 @@ def _feedback_node_glyph(node: PrimitiveNode, ctx: GlyphContext) -> FeedbackNode
     ``arrow_left`` follows the master's own ``leftFeedback`` dco
     ``<termBMPs>`` code (``get_feedback_output_bmps`` -- see
     ``parser.node_types.FeedbackNode.output_bmps``), verified against two
-    real instances in FPGA_v1.vi cross-checked against Raph's screenshots:
+    real instances in FPGA_v1.vi cross-checked against reference screenshots:
     209 -> left, 211 -> right. An unverified/missing code defaults to left
     (the more common corpus direction), same honest-placeholder spirit as
     before, now scoped to only the genuinely-undecoded codes."""
@@ -1086,7 +1086,7 @@ def _xnode_glyph(node: PrimitiveNode) -> XNodeGlyph:
     """An FPGA Interface XNode glyph (#107): header = the node's own bound
     resource/module identifier (``xnode_resource_name``, e.g. "Mod4",
     decoded from ``<StateData>`` -- see ``XNodeNode.resource_name``'s
-    docstring); BLANK when there is none (verified against raph's real
+    docstring); BLANK when there is none (verified against a reference
     screenshot: an "FPGA I/O Node" reading raw channels, e.g. "Mod1/AI0"/
     "Mod1/AI2", draws an empty header band, never its generic class name).
     When the node performs a method (``method_name``, decoded from
@@ -1113,7 +1113,7 @@ def _xnode_glyph(node: PrimitiveNode) -> XNodeGlyph:
 
     Each row's text draws in its own terminal's wire-color (``wire_style`` --
     the same convention every other glyph's type coloring uses), not a flat
-    neutral: verified against raph's real screenshot ("Antenna Status" in
+    neutral: verified against a reference screenshot ("Antenna Status" in
     Enum's blue, "UTC Offset Valid" in Boolean's green)."""
     class_name = (node.object_name or "").strip() or "xNode"
     resource_name = (node.xnode_resource_name or "").strip()

@@ -6114,7 +6114,7 @@ def test_xnode_glyph_falls_back_to_generic_class_name_when_undecoded():
     assert glyph.rows == ()
 
 
-def test_xnode_glyph_falls_back_to_state_row_names_when_unnamed():
+def test_xnode_glyph_takes_the_bound_name_when_a_terminal_is_unnamed():
     """An "FPGA I/O Property Node" terminal carries NO <englishName> at all
     (a literal unset null byte on every terminal, #107 follow-up) -- the
     glyph takes the node's own ``xnode_terminal_names`` entry (the name an item
