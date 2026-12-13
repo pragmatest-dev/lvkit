@@ -436,7 +436,7 @@
           "index": 0,
           "direction": "input",
           "name": "number",
-          "type": "FixedPoint"
+          "type": "polymorphic"
         },
         {
           "index": 1,
@@ -451,8 +451,9 @@
           "type": "FixedPoint"
         }
       ],
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/to-fixed-point.html",
       "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "note": "indices from the corpus: 29 VIs hold this node; saved parmIndex read from APU Counters.vi, APU Simulation Test.vi, Data Replay Run Test.vi: 0 number, 1 fixed-point type, 2 fixed-point; the terminals agree in every VI read"
     }
   }
 }

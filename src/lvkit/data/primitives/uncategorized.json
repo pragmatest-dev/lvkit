@@ -2362,51 +2362,55 @@
       "name": "Read Set Max & Min",
       "terminals": [
         {
-          "index": 0,
-          "direction": "output",
-          "name": "minimum",
-          "type": "String"
-        },
-        {
           "index": 1,
           "direction": "output",
-          "name": "maximum",
-          "type": "String"
+          "name": "minimum",
+          "type": "polymorphic"
         },
         {
-          "index": 2,
+          "index": 3,
+          "direction": "output",
+          "name": "maximum",
+          "type": "polymorphic"
+        },
+        {
+          "index": 11,
           "direction": "input",
           "name": "set",
           "type": "SetCollection"
         }
       ],
       "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "source": "vi-scripting-nodes-lv2025",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/read-set-max-min.html",
+      "note": "Corpus has one caller (Assert Set.vim) with both outputs unwired: the max/min roles of outputs 1 and 3 rest on terminal geometry and NI's pane image only."
     },
     "2459": {
       "name": "Read Map Max & Min Keys",
       "terminals": [
         {
-          "index": 0,
-          "direction": "output",
-          "name": "minimum",
-          "type": "String"
-        },
-        {
           "index": 1,
           "direction": "output",
-          "name": "maximum",
-          "type": "String"
+          "name": "minimum",
+          "type": "polymorphic"
         },
         {
-          "index": 2,
+          "index": 3,
+          "direction": "output",
+          "name": "maximum",
+          "type": "polymorphic"
+        },
+        {
+          "index": 11,
           "direction": "input",
           "name": "map",
           "type": "MapCollection"
         }
       ],
       "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "source": "vi-scripting-nodes-lv2025",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/read-map-max-min-keys.html",
+      "note": "Corpus has one caller (Assert Map.vim) with both outputs unwired: the max/min roles of outputs 1 and 3 rest on terminal geometry and NI's pane image only."
     },
     "3135": {
       "name": "Bitpack to Array",

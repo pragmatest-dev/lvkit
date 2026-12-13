@@ -10,40 +10,42 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "output",
           "name": "Automation Refnum",
           "type": "Refnum",
           "refnum_type": "auto"
         },
         {
-          "index": 2,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 3,
+          "index": 9,
           "direction": "input",
           "name": "open new instance (false)",
           "type": "Boolean"
         },
         {
-          "index": 4,
+          "index": 10,
           "direction": "input",
-          "name": "machine name",
+          "name": "machine name (\"\": open local reference)",
           "type": "String"
         },
         {
-          "index": 5,
+          "index": 11,
           "direction": "input",
           "name": "Automation Refnum",
           "type": "Refnum",
           "refnum_type": "auto"
         }
       ],
-      "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "source": "vi-scripting-nodes-lv2025",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/automation-open.html",
+      "note": "Indices read from the saved parmIndex of 文本朗读.vi (labview_book): out 0, 3; in 8-11. Roles from the declared types and NI's pane order; the one caller wires only the class refnum (11), whose output (3) feeds Speak.",
+      "verified": false
     },
     "8003": {
       "name": "Variant To Data",

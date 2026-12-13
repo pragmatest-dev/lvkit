@@ -16,9 +16,11 @@ abort with no change to the emitted XML.
 **Read support for files pylabview cannot read** change the output on purpose: a
 file pylabview refuses (or leaves as raw ``.bin`` sections) is read, and its XML
 gains what the section holds. They live in :mod:`lvkit._pylabview_lv8` (the
-sections of a LabVIEW 8.0 - 8.5 VI) and are installed by
-:func:`install_pylabview_patches` through ``install_lv8_sections``. A file of any
-other version extracts to the same XML with or without them.
+sections of a LabVIEW 8.0 - 8.5 VI) and :mod:`lvkit._pylabview_heap_format3`
+(the ``BDHc`` / ``FPHc`` heaps of an 8.x VI, written as ``_BDHb.xml`` /
+``_FPHb.xml``), and are installed by :func:`install_pylabview_patches` through
+``install_lv8_sections`` and ``install_heap_format3``. A file of any other
+version extracts to the same XML with or without them.
 
 WRITE WARNING: because these patches neutralise write/round-trip machinery
 (the password salt, the integrity-validation pass, type annotations), a patched
@@ -65,6 +67,7 @@ with warnings.catch_warnings():
     import pylabview.LVrsrcontainer as _lv_rsrc  # type: ignore[import-untyped]
     import pylabview.LVxml as _lv_xml  # type: ignore[import-untyped]
 
+    from ._pylabview_heap_format3 import install_heap_format3
     from ._pylabview_lv8 import install_lv8_sections
 
 _installed = False
@@ -525,6 +528,9 @@ def install_pylabview_patches() -> None:
 
     # (12) Read support for the sections of a LabVIEW 8.0 - 8.5 VI.
     install_lv8_sections()
+
+    # (12b) Read support for the format 3 heaps (``BDHc`` / ``FPHc``) of an 8.6 VI.
+    install_heap_format3()
 
     # (13) Exact extended-precision (EXT) values. ``readQuadFloat`` is imported by
     # name into three pylabview modules (LVdatafill, LVdatatype, LVheap reaches it

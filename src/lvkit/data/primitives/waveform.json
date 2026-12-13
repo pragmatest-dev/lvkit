@@ -54,44 +54,46 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 2,
           "direction": "output",
           "name": "replaced",
           "type": "Boolean"
         },
         {
-          "index": 2,
+          "index": 3,
           "direction": "output",
           "name": "waveform out",
           "type": "Waveform"
         },
         {
-          "index": 3,
+          "index": 4,
           "direction": "input",
-          "name": "error in",
+          "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 4,
+          "index": 5,
           "direction": "input",
           "name": "value",
-          "type": "Cluster"
+          "type": "polymorphic"
         },
         {
-          "index": 5,
+          "index": 6,
           "direction": "input",
           "name": "name",
           "type": "String"
         },
         {
-          "index": 6,
+          "index": 7,
           "direction": "input",
           "name": "waveform",
           "type": "Waveform"
         }
       ],
-      "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "source": "vi-scripting-nodes-lv2025",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/set-waveform-attribute.html",
+      "note": "Indices read from the saved parmIndex of waveform_time_info.vi and 波形属性.vi (labview_book): out 0, 2, 3; in 4-7. Roles from NI's pane order (waveform on top, then name, value, error in) and the callers' wiring (6 is wired to the NI_ChannelName attribute name, 5 to the value).",
+      "verified": false
     },
     "8208": {
       "name": "Get Waveform Attribute",

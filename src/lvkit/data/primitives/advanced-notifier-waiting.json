@@ -37,33 +37,34 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 4,
+          "index": 8,
           "direction": "output",
           "name": "notifier out",
           "type": "Refnum",
           "refnum_type": "notifier"
         },
         {
-          "index": 5,
+          "index": 9,
           "direction": "output",
           "name": "notification",
-          "type": "String"
+          "type": "polymorphic"
         },
         {
-          "index": 6,
+          "index": 10,
           "direction": "output",
           "name": "timed out?",
           "type": "Boolean"
         },
         {
-          "index": 7,
+          "index": 11,
           "direction": "output",
           "name": "error out",
           "type": "ErrorCluster"
         }
       ],
       "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "note": "indices from the one corpus caller (Wait for finish.vi): saved parmIndex 0 notifier, 1 ignore previous (F), 2 timeout in ms (-1), 3 error in (no error), 8 notifier out, 9 notification, 10 timed out?, 11 error out",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/wait-on-notification-with-notifier-history.html"
     },
     "9132": {
       "name": "Wait on Notification from Multiple with Notifier History",

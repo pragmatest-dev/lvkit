@@ -235,7 +235,8 @@
           "index": 6,
           "direction": "input",
           "name": "disable buffering (F)",
-          "type": "Boolean"
+          "type": "Boolean",
+          "default": false
         },
         {
           "index": 7,

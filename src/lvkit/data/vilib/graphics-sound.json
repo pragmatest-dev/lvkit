@@ -5125,7 +5125,7 @@
       "terminals": [
         {
           "name": "R",
-          "index": 1,
+          "index": 3,
           "direction": "input",
           "type": "NumUInt8",
           "enum_values": null,
@@ -5143,7 +5143,7 @@
         },
         {
           "name": "B",
-          "index": 3,
+          "index": 1,
           "direction": "input",
           "type": "NumUInt8",
           "enum_values": null,

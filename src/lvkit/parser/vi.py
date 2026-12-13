@@ -100,6 +100,7 @@ from .fp_fonts import read_font_table
 from .fp_heap_type import (
     _direct_fields,
     _wrapped_control,
+    fpdco_ddo,
     reconstruct_control_lvtype,
     ring_disabled_items,
     ring_item_values,
@@ -732,14 +733,7 @@ def _parse_front_panel(
         uid = fpdco.get("uid", "")
 
         # Get the data display object (ddo) which has the control type
-        ddo = fpdco.find("ddo")
-        if ddo is None:
-            for child in fpdco:
-                child_class = child.get("class", "")
-                if child_class.startswith("std") or child_class == "typeDef":
-                    ddo = child
-                    break
-
+        ddo = fpdco_ddo(fpdco)
         if ddo is None:
             continue
 

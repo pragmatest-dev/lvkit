@@ -132,45 +132,46 @@
           "refnum_type": "notifier"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 2,
+          "index": 6,
           "direction": "output",
           "name": "notifier name",
           "type": "String"
         },
         {
-          "index": 3,
+          "index": 8,
           "direction": "output",
           "name": "notifier out",
           "type": "Refnum",
           "refnum_type": "notifier"
         },
         {
-          "index": 4,
+          "index": 9,
           "direction": "output",
           "name": "latest notification",
-          "type": "String"
+          "type": "polymorphic"
         },
         {
-          "index": 5,
+          "index": 10,
           "direction": "output",
           "name": "# waiting",
           "type": "NumInt32"
         },
         {
-          "index": 6,
+          "index": 11,
           "direction": "output",
           "name": "error out",
           "type": "ErrorCluster"
         }
       ],
       "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "note": "indices from the corpus: 9 VIs hold this node; saved parmIndex read from Process.vi, Register Process.vi, STED Control V17.vi: 0 notifier, 3 error in (no error), 6 notifier name, 8 notifier out, 9 latest notification, 10 # waiting, 11 error out; the terminals agree in every VI read",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/get-notifier-status.html"
     },
     "9104": {
       "name": "Send Notification",
@@ -370,33 +371,34 @@
           "refnum_type": "notifier"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 2,
+          "index": 8,
           "direction": "output",
           "name": "notifier out",
           "type": "Refnum",
           "refnum_type": "notifier"
         },
         {
-          "index": 3,
+          "index": 9,
           "direction": "output",
           "name": "canceled notification",
-          "type": "String"
+          "type": "polymorphic"
         },
         {
-          "index": 4,
+          "index": 11,
           "direction": "output",
           "name": "error out",
           "type": "ErrorCluster"
         }
       ],
       "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "note": "indices from the one corpus caller (Start.vi): saved parmIndex 0 notifier, 3 error in (no error), 8 notifier out, 9 canceled notification, 11 error out",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/cancel-notification.html"
     }
   }
 }

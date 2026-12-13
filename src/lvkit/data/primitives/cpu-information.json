@@ -4,32 +4,34 @@
       "name": "CPU Information",
       "terminals": [
         {
-          "index": 0,
+          "index": 4,
           "direction": "output",
           "name": "# of logical processors",
           "type": "NumInt32"
         },
         {
-          "index": 1,
+          "index": 5,
           "direction": "output",
           "name": "# of packages",
           "type": "NumInt32"
         },
         {
-          "index": 2,
+          "index": 6,
           "direction": "output",
           "name": "# of cores per package",
           "type": "NumInt32"
         },
         {
-          "index": 3,
+          "index": 7,
           "direction": "output",
           "name": "# of logical processors per core",
           "type": "NumInt32"
         }
       ],
       "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "source": "vi-scripting-nodes-lv2025",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/cpu-information.html",
+      "note": "The four outputs are all I32 and only output 4 is wired in the one corpus caller, so their roles rest on terminal geometry and NI's pane image."
     },
     "24132": {
       "name": "Data Cache Size",

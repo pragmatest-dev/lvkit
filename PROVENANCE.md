@@ -109,6 +109,30 @@ has a provable, permissive license (verified from the repo's own LICENSE file):
 | DCAF-Core | Apache-2.0 | <https://github.com/LabVIEW-DCAF/DCAF-Core> |
 | G-CLI | BSD-2-Clause | <https://github.com/G-CLI/G-CLI> |
 | Pico Technology LabVIEW examples (with the shared-VI submodule) | ISC | <https://github.com/picotech/picosdk-ni-labview-examples> · <https://github.com/picotech/picosdk-ni-labview-shared> |
+| JDP-Common-Utilities | BSD-2-Clause | <https://bitbucket.org/drjdpowell/jdp-science-common-utilities> |
+| measurement-plugin-labview | MIT | <https://github.com/ni/measurement-plugin-labview> |
+| ni-labview-icon-editor | MIT | <https://github.com/ni/labview-icon-editor> |
+| lv-flex-channel-examples | MIT | <https://github.com/illuminated-g/lv-flex-channel-examples> |
+| LabVIEW-OOP-Classes | MIT | <https://github.com/ismet55555/LabVIEW-OOP-Classes> |
+| actor-framework | MIT | <https://github.com/ni/actor-framework> |
+| Event-Source-Actor | BSD-3-Clause | <https://github.com/Primary-Key/Event-Source-Actor> |
+| configurable-af-example | 0BSD | <https://github.com/LabVIEW-Open-Source/configurable-af-example> |
+| configurable-dqmh-example | 0BSD | <https://github.com/LabVIEW-Open-Source/configurable-dqmh-example> |
+| grpc-labview | MIT | <https://github.com/ni/grpc-labview> |
+| astemes-lunit | MIT | <https://github.com/astemes/astemes-lunit> |
+| astemes-triarc-framework | MIT | <https://github.com/astemes/astemes-triarc-framework> |
+| LabVIEW-DVR-Collections | MIT | <https://github.com/fisothemes/LabVIEW-DVR-Collections> |
+| Tree-Map-API | BSD-3-Clause | <https://github.com/SoftwareMinimalist/Tree-Map-API> |
+| niveristand-engine-simulation-toolkit-fpga-ip | MIT | <https://github.com/ni/niveristand-engine-simulation-toolkit-fpga-ip> |
+| PLL-on-FPGA | MIT | <https://github.com/Lippitz-Lab/PLL-on-FPGA> |
+| FPGA-Based-Radar-Back-End | MIT | <https://github.com/santiagoelianm/FPGA-Based-Radar-Back-End> |
+| labview_book | MIT | <https://github.com/ruanqizhen/labview_book> |
+| isoSTED | Apache-2.0 | <https://github.com/bewersdorflab/isoSTED> |
+| aws-toolkit | MIT | <https://github.com/ni/aws-toolkit> |
+| JKI-State-Machine-Objects | BSD-3-Clause | <https://github.com/JKISoftware/JKI-State-Machine-Objects> |
+| Instant-FLIM-Control | Apache-2.0 | <https://github.com/yzhang34/Instant-FLIM-Control> |
+| Instrument-Framework | BSD-3-Clause | <https://github.com/levylabpitt/Instrument-Framework> |
+| LabVIEW-Queue | MIT | <https://github.com/rcpacini/LabVIEW-Queue> |
 | OpenG Toolkit | BSD-3-Clause (OSI) | <https://sourceforge.net/projects/opengtoolkit/> · <https://www.vipm.io/package/openg.org_lib_openg_toolkit/> |
 
 VIs whose provenance/licensing cannot be established are not used and are never

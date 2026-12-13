@@ -1746,7 +1746,10 @@ class SequenceLocal(BaseModel):
 
 class FrameEvent(BaseModel):
     """One event an Event Structure frame handles (an ``EventSpec`` of the
-    file)."""
+    file). A frame of a structure saved before LabVIEW 10, which stores no
+    ``EventSpec``, has one ``FrameEvent`` per control it names (``type_code``
+    None), or, for a frame with no control, one with every field unset: the file
+    records no event for it."""
 
     # The event's type code, as the file stores it; None when the file stores
     # none. It names the event even where the event-type table has no name.
@@ -1769,7 +1772,8 @@ class FrameEvent(BaseModel):
     dynamic_name: str | None = None
     # The event's part of its frame's label (``"<Control>": <EventType>``,
     # ``Timeout``), set by the parser; empty when the event has no control and no
-    # type code.
+    # type code, except for the event of a frame whose file records none, which
+    # carries the not-recorded text.
     label: str = ""
     # The event's ``source`` as the file stores it (``EventSourceKind`` names the
     # four values the corpus has); None when the file stores none.

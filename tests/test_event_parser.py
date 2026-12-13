@@ -75,19 +75,19 @@ def _build_event_xml(
         },
     )
 
-    if event_specs is not None:
-        events_list = ET.SubElement(es, "EventNodeEvents")
-        for diagram_idx, ddo_uid, type_code in event_specs:
-            spec = ET.SubElement(
-                events_list,
-                "SL__arrayElement",
-                attrib={
-                    "class": "EventSpec",
-                },
-            )
-            ET.SubElement(spec, "diagramIdx").text = str(diagram_idx)
-            ET.SubElement(spec, "ddoUID").text = ddo_uid
-            ET.SubElement(spec, "type").text = str(type_code)
+    # A structure of LabVIEW 10 or later stores its events, even when it has none.
+    events_list = ET.SubElement(es, "EventNodeEvents")
+    for diagram_idx, ddo_uid, type_code in event_specs or []:
+        spec = ET.SubElement(
+            events_list,
+            "SL__arrayElement",
+            attrib={
+                "class": "EventSpec",
+            },
+        )
+        ET.SubElement(spec, "diagramIdx").text = str(diagram_idx)
+        ET.SubElement(spec, "ddoUID").text = ddo_uid
+        ET.SubElement(spec, "type").text = str(type_code)
 
     term_list = ET.SubElement(es, "termList")
     for outer_uid, dco_class, inner_uids in tunnel_specs or []:

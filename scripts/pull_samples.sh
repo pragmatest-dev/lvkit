@@ -51,6 +51,20 @@ GIT_SETS=(
   "configurable-dqmh-example|https://github.com/LabVIEW-Open-Source/configurable-dqmh-example.git|0BSD|https://github.com/LabVIEW-Open-Source/configurable-dqmh-example"
   "grpc-labview|https://github.com/ni/grpc-labview.git|MIT|https://github.com/ni/grpc-labview"
   "picosdk-ni-labview-examples|https://github.com/picotech/picosdk-ni-labview-examples.git|ISC|https://github.com/picotech/picosdk-ni-labview-examples|submodules"
+  "astemes-lunit|https://github.com/astemes/astemes-lunit.git|MIT|https://github.com/astemes/astemes-lunit"
+  "astemes-triarc-framework|https://github.com/astemes/astemes-triarc-framework.git|MIT|https://github.com/astemes/astemes-triarc-framework"
+  "LabVIEW-DVR-Collections|https://github.com/fisothemes/LabVIEW-DVR-Collections.git|MIT|https://github.com/fisothemes/LabVIEW-DVR-Collections"
+  "Tree-Map-API|https://github.com/SoftwareMinimalist/Tree-Map-API.git|BSD-3-Clause|https://github.com/SoftwareMinimalist/Tree-Map-API"
+  "niveristand-engine-simulation-toolkit-fpga-ip|https://github.com/ni/niveristand-engine-simulation-toolkit-fpga-ip.git|MIT|https://github.com/ni/niveristand-engine-simulation-toolkit-fpga-ip"
+  "PLL-on-FPGA|https://github.com/Lippitz-Lab/PLL-on-FPGA.git|MIT|https://github.com/Lippitz-Lab/PLL-on-FPGA"
+  "FPGA-Based-Radar-Back-End|https://github.com/santiagoelianm/FPGA-Based-Radar-Back-End.git|MIT|https://github.com/santiagoelianm/FPGA-Based-Radar-Back-End"
+  "labview_book|https://github.com/ruanqizhen/labview_book.git|MIT|https://github.com/ruanqizhen/labview_book"
+  "isoSTED|https://github.com/bewersdorflab/isoSTED.git|Apache-2.0|https://github.com/bewersdorflab/isoSTED"
+  "aws-toolkit|https://github.com/ni/aws-toolkit.git|MIT|https://github.com/ni/aws-toolkit"
+  "JKI-State-Machine-Objects|https://github.com/JKISoftware/JKI-State-Machine-Objects.git|BSD-3-Clause|https://github.com/JKISoftware/JKI-State-Machine-Objects"
+  "Instant-FLIM-Control|https://github.com/yzhang34/Instant-FLIM-Control.git|Apache-2.0|https://github.com/yzhang34/Instant-FLIM-Control"
+  "Instrument-Framework|https://github.com/levylabpitt/Instrument-Framework.git|BSD-3-Clause|https://github.com/levylabpitt/Instrument-Framework"
+  "LabVIEW-Queue|https://github.com/rcpacini/LabVIEW-Queue.git|MIT|https://github.com/rcpacini/LabVIEW-Queue"
 )
 
 for entry in "${GIT_SETS[@]}"; do

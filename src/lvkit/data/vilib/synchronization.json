@@ -1360,67 +1360,67 @@
       "vi_path": null,
       "is_polymorphic": false,
       "python_hint": null,
-      "status": "docs_enriched",
+      "status": "resolved",
       "terminals": [
         {
           "name": "name (unnamed)",
-          "index": null,
+          "index": 7,
           "direction": "input",
-          "type": null,
+          "type": "String",
           "enum_values": null,
           "python_param": "name",
           "description": "name contains the name of the semaphore you want to look up or create."
         },
         {
           "name": "size (1)",
-          "index": null,
+          "index": 6,
           "direction": "input",
-          "type": null,
+          "type": "NumInt32",
           "enum_values": null,
           "python_param": "size",
           "description": "size specifies how many tasks can acquire the semaphore at the same time. If a named semaphore already exists, wiring a value to this parameter does not resize the semaphore."
         },
         {
           "name": "create if not found (T)",
-          "index": null,
+          "index": 5,
           "direction": "input",
-          "type": null,
+          "type": "Boolean",
           "enum_values": null,
           "python_param": "create_if_not_found",
           "description": "create if not found specifies whether you want to create a new semaphore if one with that name does not exist."
         },
         {
           "name": "error in (no error)",
-          "index": null,
+          "index": 4,
           "direction": "input",
-          "type": null,
+          "type": "ErrorCluster",
           "enum_values": null,
           "python_param": "error_in",
           "description": "error in describes error conditions that occur before this node runs. This input provides standard error in functionality."
         },
         {
           "name": "semaphore",
-          "index": null,
+          "index": 3,
           "direction": "output",
-          "type": null,
+          "type": "Refnum",
           "enum_values": null,
           "python_param": "semaphore",
           "description": "semaphore is a reference to an existing or newly created semaphore."
         },
         {
           "name": "created new",
-          "index": null,
+          "index": 1,
           "direction": "output",
-          "type": null,
+          "type": "Boolean",
           "enum_values": null,
           "python_param": "created_new",
           "description": "created new is TRUE if the VI created a new semaphore."
         },
         {
           "name": "error out",
-          "index": null,
+          "index": 0,
           "direction": "output",
-          "type": null,
+          "type": "ErrorCluster",
           "enum_values": null,
           "python_param": "error_out",
           "description": "error out contains error information. This output provides standard error out functionality."
@@ -1518,40 +1518,40 @@
       "vi_path": null,
       "is_polymorphic": false,
       "python_hint": null,
-      "status": "docs_enriched",
+      "status": "resolved",
       "terminals": [
         {
           "name": "semaphore",
-          "index": null,
+          "index": 7,
           "direction": "input",
-          "type": null,
+          "type": "Refnum",
           "enum_values": null,
           "python_param": "semaphore",
           "description": "semaphore is a reference to a semaphore."
         },
         {
           "name": "error in (no error)",
-          "index": null,
+          "index": 4,
           "direction": "input",
-          "type": null,
+          "type": "ErrorCluster",
           "enum_values": null,
           "python_param": "error_in",
           "description": "error in describes error conditions that occur before this node runs. With the following exception, this input provides standard error in functionality. This node runs normally even if an error occurred before this node runs."
         },
         {
           "name": "semaphore out",
-          "index": null,
+          "index": 3,
           "direction": "output",
-          "type": null,
+          "type": "Refnum",
           "enum_values": null,
           "python_param": "semaphore_out",
           "description": "semaphore out has the same value as semaphore ."
         },
         {
           "name": "error out",
-          "index": null,
+          "index": 0,
           "direction": "output",
-          "type": null,
+          "type": "ErrorCluster",
           "enum_values": null,
           "python_param": "error_out",
           "description": "error out contains error information. This output provides standard error out functionality."
@@ -1633,49 +1633,49 @@
       "vi_path": null,
       "is_polymorphic": false,
       "python_hint": null,
-      "status": "docs_enriched",
+      "status": "resolved",
       "terminals": [
         {
           "name": "semaphore",
-          "index": null,
+          "index": 11,
           "direction": "input",
-          "type": null,
+          "type": "Refnum",
           "enum_values": null,
           "python_param": "semaphore",
           "description": "semaphore is a reference to a semaphore."
         },
         {
           "name": "force destroy? (F)",
-          "index": null,
+          "index": 9,
           "direction": "input",
-          "type": null,
+          "type": "Boolean",
           "enum_values": null,
           "python_param": "force_destroy",
           "description": "force destroy? specifies whether to destroy the semaphore."
         },
         {
           "name": "error in (no error)",
-          "index": null,
+          "index": 8,
           "direction": "input",
-          "type": null,
+          "type": "ErrorCluster",
           "enum_values": null,
           "python_param": "error_in",
           "description": "error in describes error conditions that occur before this node runs. With the following exception, this input provides standard error in functionality. This node runs normally even if an error occurred before this node runs."
         },
         {
           "name": "semaphore name",
-          "index": null,
+          "index": 3,
           "direction": "output",
-          "type": null,
+          "type": "String",
           "enum_values": null,
           "python_param": "semaphore_name",
           "description": "semaphore name is the name of the semaphore."
         },
         {
           "name": "error out",
-          "index": null,
+          "index": 0,
           "direction": "output",
-          "type": null,
+          "type": "ErrorCluster",
           "enum_values": null,
           "python_param": "error_out",
           "description": "error out contains error information. This output provides standard error out functionality."

@@ -472,6 +472,7 @@ def source_fingerprint() -> str:
 _EXTRACTION_CODE_FILES = (
     "_pylabview_patches.py",
     "_pylabview_lv8.py",
+    "_pylabview_heap_format3.py",
     "extractor.py",
     "text_encoding.py",
 )

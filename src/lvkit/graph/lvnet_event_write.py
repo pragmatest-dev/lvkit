@@ -128,10 +128,9 @@ def event_text(
     verbose: bool,
 ) -> str:
     """One event: ``<source> <name>[ with (<settings>)]``."""
-    text = (
-        f"{source_text(event.source, structure, rows, control_text)} "
-        f"{event_type_text(event.type_code)}"
-    )
+    source = source_text(event.source, structure, rows, control_text)
+    type_text = event_type_text(event.type_code)
+    text = f"{source} {type_text}"
     items = event_settings(event, verbose=verbose)
     return f"{text}{settings_group_text(items)}"
 

@@ -68,26 +68,27 @@
       "name": "Element of Set?",
       "terminals": [
         {
-          "index": 0,
+          "index": 3,
           "direction": "output",
           "name": "found?",
           "type": "Boolean"
         },
         {
-          "index": 1,
+          "index": 10,
           "direction": "input",
           "name": "element",
-          "type": "String"
+          "type": "polymorphic"
         },
         {
-          "index": 2,
+          "index": 11,
           "direction": "input",
           "name": "set",
           "type": "SetCollection"
         }
       ],
       "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "note": "indices from the corpus: 6 VIs hold this node; saved parmIndex read from Contains.vim, Run.vi, Get Tree Items.vi: 3 found?, 10 element, 11 set; the terminals agree in every VI read",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/element-of-set.html"
     },
     "2462": {
       "name": "Build Set",

@@ -41,39 +41,41 @@
           "type": "FixedPoint"
         },
         {
-          "index": 2,
+          "index": 3,
           "direction": "input",
           "name": "FXP",
           "type": "FixedPoint"
         }
       ],
       "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "note": "indices from the corpus: 14 VIs hold this node; saved parmIndex read from APU Counters.vi, Custom wrapped 10 bit counter.vi, Detect Rotation Direction.vi: 0 overflow?, 1 FXP with overflow removed, 3 FXP; the terminals agree in every VI read",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/remove-fixed-point-overflow-status.html"
     },
     "5564": {
       "name": "Include Fixed-Point Overflow Status",
       "terminals": [
         {
-          "index": 0,
+          "index": 1,
           "direction": "output",
           "name": "FXP with overflow included",
           "type": "FixedPoint"
         },
         {
-          "index": 1,
+          "index": 2,
           "direction": "input",
           "name": "overflow",
           "type": "Boolean"
         },
         {
-          "index": 2,
+          "index": 3,
           "direction": "input",
           "name": "FXP",
           "type": "FixedPoint"
         }
       ],
       "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "note": "indices from the corpus: 10 VIs hold this node; saved parmIndex read from interpolate-phase.vi, lockin-3ch.vi, PI-3ch.vi: 1 FXP with overflow included, 2 overflow, 3 FXP; the terminals agree in every VI read",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/include-fixed-point-overflow-status.html"
     },
     "5566": {
       "name": "Fixed-Point to Integer Cast",
@@ -82,7 +84,7 @@
           "index": 0,
           "direction": "output",
           "name": "integer",
-          "type": "NumInt32"
+          "type": "polymorphic"
         },
         {
           "index": 1,
@@ -92,7 +94,8 @@
         }
       ],
       "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "note": "indices from the corpus: 19 VIs hold this node; saved parmIndex read from APU Counters.vi, Chirp.vi, LP core 3ch.vi: 0 integer, 1 fixed-point; the terminals agree in every VI read",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/fixed-point-to-integer-cast.html"
     },
     "5567": {
       "name": "Integer to Fixed-Point Cast",
@@ -101,7 +104,7 @@
           "index": 0,
           "direction": "input",
           "name": "integer",
-          "type": "NumInt32"
+          "type": "polymorphic"
         },
         {
           "index": 1,
@@ -110,14 +113,15 @@
           "type": "FixedPoint"
         },
         {
-          "index": 2,
+          "index": 3,
           "direction": "output",
           "name": "fixed-point",
           "type": "FixedPoint"
         }
       ],
       "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "note": "indices from the corpus: 21 VIs hold this node; saved parmIndex read from Chirp.vi, LP core 3ch.vi, PI-3ch.vi: 0 integer, 1 fixed-point type, 3 fixed-point; the terminals agree in every VI read",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/integer-to-fixed-point-cast.html"
     }
   }
 }
