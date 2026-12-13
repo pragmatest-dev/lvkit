@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import io
 import struct
+import types
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -96,7 +97,14 @@ _RECT_TAGS = frozenset(
 # (top class id, tag id) of a rect leaf whose tag id is a rect only inside that
 # class: tag 0 in SubCosm (800), 4 in textHair (1), 3 in ConpaneConnection (500)
 # and 87 in tabArray (200).
-_RECT_CLASS_TAGS = frozenset({(800, 0), (1, 4), (500, 3), (200, 87)})
+_RECT_CLASS_TAGS = frozenset(
+    {
+        (_lv_heap.SL_CLASS_TAGS.SL__SubCosm.value, 0),
+        (_lv_heap.SL_CLASS_TAGS.SL__textHair.value, 4),
+        (_lv_heap.SL_CLASS_TAGS.SL__ConpaneConnection.value, 3),
+        (_lv_heap.SL_CLASS_TAGS.SL__tabArray.value, 87),
+    }
+)
 
 
 @dataclass
@@ -337,6 +345,18 @@ def heap_format3_to_format2(block: bytes) -> bytes:
     return encode_heap_format2(decode_heap_format3(block))
 
 
+def _copy_of(function: Any) -> Any:
+    """A copy of ``function`` that can carry its own ``__wrapped__``, so the
+    pylabview method it stands in for is never modified."""
+    return types.FunctionType(
+        function.__code__,
+        function.__globals__,
+        function.__name__,
+        function.__defaults__,
+        function.__closure__,
+    )
+
+
 def install_heap_format3() -> None:
     """Teach pylabview the ``BDHc`` / ``FPHc`` heaps. Idempotent.
 
@@ -356,7 +376,11 @@ def install_heap_format3() -> None:
         "parseRSRCHeap",
         "exportXMLSectionData",
     ):
-        setattr(verc, name, getattr(verb, name))
+        original = getattr(verc, name, None)
+        copy = _copy_of(getattr(verb, name))
+        if original is not None:
+            copy.__wrapped__ = original  # type: ignore[attr-defined]
+        setattr(verc, name, copy)
 
     _orig_create = verc.createSection
 
@@ -371,8 +395,20 @@ def install_heap_format3() -> None:
     _orig_parse = verc.parseRSRCSectionData
 
     def _parse(self: Any, section_num: int, bldata: Any) -> None:
-        converted = heap_format3_to_format2(bldata.read())
-        verb.parseRSRCSectionData(self, section_num, io.BytesIO(converted))
+        raw = bldata.read()
+        try:
+            converted = heap_format3_to_format2(raw)
+            verb.parseRSRCSectionData(self, section_num, io.BytesIO(converted))
+        except Exception as exc:  # noqa: BLE001 -- any bad block falls back
+            _lv_misc.eprint(
+                f"{self.vi.src_fname}: Warning: Block {self.ident} section "
+                f"{section_num} could not be decoded as a binary format 3 heap: "
+                f"{exc}; its diagram is not read"
+            )
+            _orig_parse(self, section_num, io.BytesIO(raw))
+            # Raw storage writes no ``_BDHb.xml`` / ``_FPHb.xml``, so the extractor
+            # reports the VI as unreadable through its one problem reporter.
+            self.sections[section_num].storage_format = "raw"
 
     _parse.__wrapped__ = _orig_parse  # type: ignore[attr-defined]
     verc.parseRSRCSectionData = _parse

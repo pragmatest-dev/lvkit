@@ -3,12 +3,18 @@ synthetic blocks (no corpus)."""
 
 from __future__ import annotations
 
+import io
+from types import SimpleNamespace
+
+import pytest
+from pylabview.LVblock import HeapVerc  # type: ignore[import-untyped]
 from pylabview.LVheap import OBJ_FIELD_TAGS  # type: ignore[import-untyped]
 
 import lvkit._pylabview_patches  # noqa: F401  (imports pylabview quietly first)
 from lvkit._pylabview_heap_format3 import (
     decode_heap_format3,
     heap_format3_to_format2,
+    install_heap_format3,
 )
 
 # Inflated BDHc and FPHc of labview_book/code/Style_and_Optimization/项目浏览器/
@@ -126,3 +132,20 @@ def test_type_ids_are_deltas_on_one_chain() -> None:
     # 147 needs two bytes: one signed byte would read -109.
     assert nodes[3].content == bytes.fromhex("0093")
     assert nodes[3].size == 2
+
+
+def test_a_corrupt_block_warns_and_is_stored_raw(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    install_heap_format3()
+    section = SimpleNamespace(storage_format="xml", content=None, objects=[])
+    block = SimpleNamespace(
+        vi=SimpleNamespace(src_fname="bad.vi"),
+        ident=b"BDHc",
+        sections={0: section},
+    )
+    corrupt = b"\x00\x00\x00\x70\xff\xff\xff"
+    HeapVerc.parseRSRCSectionData(block, 0, io.BytesIO(corrupt))
+    err = capsys.readouterr().err
+    assert "bad.vi: Warning: Block b'BDHc' section 0 could not be decoded" in err
+    assert section.storage_format == "raw"

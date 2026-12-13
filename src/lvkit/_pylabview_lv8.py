@@ -16,8 +16,9 @@ that, a VI keeps its type descriptors inline, in the sections that use them:
 pylabview reads none of them (its ``TM80`` and ``DTHP`` read the 9.0 layout, its
 ``DFDS`` needs ``VCTP``), and an 8.2 file's ``LVSR`` is shorter than its layout so
 the file version reads 0.0.0. :func:`install_lv8_sections` teaches it all four,
-reusing pylabview's own type descriptor and data fill classes unchanged. A file
-of 8.6 or later reads through pylabview's own code, untouched.
+reusing pylabview's own type descriptor and data fill classes unchanged. In a
+file of 8.6 or later those three sections (``TM80``, ``DTHP``, ``DFDS``) read
+through pylabview's own code, untouched.
 
 ``DTHP`` is read but still written as ``*_DTHP.bin``: the 9.0 ``TypeDescSlice``
 cannot hold the per-``TypeID`` table of an 8.x file, and
