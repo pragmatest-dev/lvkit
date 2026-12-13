@@ -860,11 +860,13 @@ def _parse_front_panel(
 # Node-SHAPED heap elements (they carry a class + bounds + termList) that are
 # NOT dataflow operation nodes, so the generic "unknown node" capture below must
 # skip them: shift-register nodes (handled via their structure), sequence frames
-# (structure frames, not nodes), and free-label comment nodes.
+# (flat and Timed Sequence: structure frames, not nodes), and free-label comment
+# nodes.
 _NON_OPERATION_NODE_CLASSES = frozenset(
     {
         NODE_CLASS_SHIFT_REG,
         "sequenceFrame",
+        "timeFlatSequenceFrame",
         "commentNode",
     }
 )
