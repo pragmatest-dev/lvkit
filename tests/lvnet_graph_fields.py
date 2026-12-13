@@ -422,7 +422,7 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "graph/models.py:230-232",
             "each registered row's stored code; " + _PHASE_D,
         ),
-        xnode_row_names=known_loss(
+        xnode_terminal_names=known_loss(
             "graph/models.py:228-234", "render-only name fallback; no netlist read"
         ),
         xnode_resource_name=known_loss(

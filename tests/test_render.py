@@ -6117,9 +6117,9 @@ def test_xnode_glyph_falls_back_to_generic_class_name_when_undecoded():
 def test_xnode_glyph_falls_back_to_state_row_names_when_unnamed():
     """An "FPGA I/O Property Node" terminal carries NO <englishName> at all
     (a literal unset null byte on every terminal, #107 follow-up) -- the
-    glyph falls back to the node's own ``xnode_row_names`` (decoded from
-    <StateData>), consumed in termList order, for any terminal whose own
-    name is empty. A terminal that DOES have a real name is left alone."""
+    glyph takes the node's own ``xnode_terminal_names`` entry (the name an item
+    record of <StateData> binds to the terminal), by terminal index, for any
+    terminal whose own name is empty. A terminal with a real name is left alone."""
     from lvkit.render.nodes import _xnode_glyph
 
     node = PrimitiveNode(
@@ -6129,7 +6129,11 @@ def test_xnode_glyph_falls_back_to_state_row_names_when_unnamed():
         name="xNode",
         object_name="FPGA I/O Property Node",
         method_name="",
-        xnode_row_names=[
+        xnode_terminal_names=[
+            "",
+            "",
+            "",
+            "",
             "Antenna Status",
             "Satellites Available",
             "UTC Offset",
@@ -6156,9 +6160,8 @@ def test_xnode_glyph_falls_back_to_state_row_names_when_unnamed():
 
 
 def test_xnode_glyph_fallback_only_fills_unnamed_terminals():
-    """A terminal with a real decoded name is never overwritten by the
-    fallback list -- only terminals with NO name of their own consume from
-    it, in order."""
+    """A terminal with a real decoded name is never overwritten by its bound
+    name -- only a terminal with NO name of its own takes its entry."""
     from lvkit.render.nodes import _xnode_glyph
 
     node = PrimitiveNode(
@@ -6168,7 +6171,7 @@ def test_xnode_glyph_fallback_only_fills_unnamed_terminals():
         name="xNode",
         object_name="Invoke Method",
         method_name="Run",
-        xnode_row_names=["Fallback Name"],
+        xnode_terminal_names=["", "", "", "", "Unused Name", "Fallback Name"],
         terminals=[
             *_xnode_passthrough_terminals(),
             _xnode_term(4, "input", "Real Name"),  # already named -- untouched

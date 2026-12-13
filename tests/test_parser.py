@@ -1444,13 +1444,11 @@ class TestParseVI:
         # entirely, confirming no crash either).
         assert rw_control.method_name == ""
 
-    def test_xnode_state_row_names_decoded_and_method_excluded(self, tmp_path: Path):
-        """Some XNode classes ("FPGA I/O Node", "FPGA I/O Property Node")
-        never set a terminal's own <englishName> at all -- the real per-row
-        names live in <StateData> instead, each recorded twice (#107, see
-        XNodeNode's own docstring). For an "Invoke Method" node, the method
-        name is ALSO recorded there as a pair but must be excluded (it's the
-        header/method row, not a param)."""
+    def test_xnode_state_terminal_names_and_method(self, tmp_path: Path):
+        """An "FPGA I/O Property Node"-style XNode sets no <englishName>; the
+        name an item record of <StateData> binds to a terminal's <id> reaches
+        ``state_terminal_names`` (#107). An "Invoke Method" node's leading
+        string is its method, and not also its resource."""
         import struct
 
         from lvkit.parser.node_types import XNodeNode
@@ -1459,38 +1457,29 @@ class TestParseVI:
             data = s.encode("utf-8")
             return struct.pack(">I", len(data)) + data
 
-        # "FPGA I/O Property Node": a leading unpaired resource GUID, then
-        # two real paired row names.
         prop_state = (
-            pack("Mod4.{GUID}")
+            pack("Mod4.{305F45FE-A073-4761-80F9-BAED2D98EABE}")
             + b"\x00" * 4
             + pack("Antenna Status")
-            + b"\xff" * 10
-            + pack("Antenna Status")
-            + b"\x00" * 4
+            + pack("a")
+            + b"\x15\x00\x80"
             + pack("UTC Offset")
-            + b"\xff" * 10
-            + pack("UTC Offset")
+            + pack("b")
+            + b"\x15\x00\x80"
         ).hex()
-        # "Invoke Method": method name "Run", one real param "Timeout (ms)",
-        # with "Run" ALSO appearing as a pair (real-corpus-verified shape).
-        invoke_state = (
-            pack("Run")
-            + b"\x00" * 4
-            + pack("Timeout (ms)")
-            + b"\xff" * 10
-            + pack("Timeout (ms)")
-            + b"\x00" * 4
-            + pack("Run")
-            + b"\xff" * 10
-            + pack("Run")
-        ).hex()
+        invoke_state = (pack("Run") + b"\x00" * 8).hex()
+
+        def term(name: str) -> str:
+            return (
+                f"<SL__arrayElement><id>{name.encode().hex()}</id>"
+                "</SL__arrayElement>"
+            )
 
         xml_content = f"""<?xml version="1.0"?>
 <root>
     <SL__arrayElement class="xNode" uid="xn1">
         <bounds>(0, 0, 50, 30)</bounds>
-        <termList></termList>
+        <termList>{term("a")}{term("b")}{term("c")}</termList>
         <displayName>4650474120492f4f2050726f7065727479204e6f6465</displayName>
         <StateData>{prop_state}</StateData>
     </SL__arrayElement>
@@ -1510,13 +1499,14 @@ class TestParseVI:
 
         prop_node = nodes["xn1"]
         assert isinstance(prop_node, XNodeNode)
-        assert prop_node.state_row_names == ["Antenna Status", "UTC Offset"]
+        assert prop_node.resource_name == "Mod4"
+        assert prop_node.state_terminal_names == ["Antenna Status", "UTC Offset", ""]
 
         invoke_node = nodes["xn2"]
         assert isinstance(invoke_node, XNodeNode)
         assert invoke_node.method_name == "Run"
-        # "Run" is excluded even though it's recorded as a row-name pair too.
-        assert invoke_node.state_row_names == ["Timeout (ms)"]
+        assert invoke_node.resource_name == ""
+        assert invoke_node.state_terminal_names == []
 
     def test_xnode_class_name_threads_onto_the_graph_node(self, tmp_path: Path):
         """The parser's XNodeNode.class_name/method_name reach the GRAPH

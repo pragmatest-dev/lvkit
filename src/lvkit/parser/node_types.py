@@ -980,28 +980,21 @@ class XNodeNode(ParsedNode):
 
     BUT some XNode classes ("FPGA I/O Node", "FPGA I/O Property Node") never
     set ``<englishName>`` at all (it's a literal unset null byte on every
-    terminal) even though LabVIEW's own drawer shows real per-row names --
-    e.g. "Antenna Status"/"Satellites Available"/"UTC Offset"/"UTC Offset
-    Valid". For these, the real names live in ``<StateData>`` instead (fields
-    and layout: ``parser/xnode_state.py``), each recorded TWICE (bare, then
-    -- for a few properties -- repeated with a unit suffix, e.g. "Longitude"
-    then "Longitude (°)"): ``state_row_names`` holds them, the richer copy
-    kept, in the order of the terminal ids the second copies carry (else
-    first-occurrence order), with the method name (when present) excluded
-    (it's recorded there too, but it's the header/method row, not a param).
-    The render layer
-    (``_xnode_glyph``) uses a terminal's own ``englishName``-decoded name
-    when present, else the next unused ``state_row_names`` entry in order --
-    verified against 3 real instances spanning both node families."""
+    terminal) even though LabVIEW's own drawer shows real per-row names.
+    ``state_terminal_names`` holds, for each terminal in termList order, the
+    name an item record of ``<StateData>`` binds to the terminal's ``<id>``
+    (fields and layout: ``parser/xnode_state.py``); "" where no record binds
+    it. The render layer (``_xnode_glyph``) uses a terminal's own
+    ``englishName``-decoded name when present, else its entry here."""
 
     class_name: str = ""
     method_name: str = ""
-    state_row_names: list[str] = field(default_factory=list)
+    state_terminal_names: list[str] = field(default_factory=list)
     # The bound resource/module identifier (e.g. "Mod4"), LabVIEW's own real
     # header text for "FPGA I/O Property Node" -- the string at offset 0 of
-    # ``<StateData>``, else the recorded name behind the header label
-    # (``xnode_state.decode_names``). "" draws a BLANK header band (an "FPGA
-    # I/O Node" reading raw channels), never the generic class name.
+    # ``<StateData>`` (``xnode_state.decode_names``). "" draws a BLANK header
+    # band (an "FPGA I/O Node" reading raw channels), never the generic class
+    # name.
     resource_name: str = ""
     # Each real terminal's own (y1, y2) vertical span, as a fraction of the
     # node's own height, in termList order -- from the heap's own
@@ -1169,14 +1162,6 @@ class EventRegNodeHandler(NodeTypeHandler):
         )
 
 
-def _xnode_state_method_name(state_data_hex: str | None) -> str:
-    """The FIRST string in an "Invoke Method" XNode's ``<StateData>`` blob --
-    empirically the exact invoked method name (see ``XNodeNode``'s own
-    docstring for the verification). Returns "" when absent/undecodable."""
-    raw = _xnode_state_bytes(state_data_hex)
-    return leading_name(raw) if raw else ""
-
-
 def _xnode_state_bytes(state_data_hex: str | None) -> bytes:
     if not state_data_hex:
         return b""
@@ -1184,23 +1169,6 @@ def _xnode_state_bytes(state_data_hex: str | None) -> bytes:
         return bytes.fromhex(state_data_hex.strip())
     except ValueError:
         return b""
-
-
-def _xnode_class_method_name(class_name: str, texts: list[str]) -> str:
-    """A non-"Invoke Method" XNode's own operation sub-type (e.g. "FIFO
-    Write"/"FIFO Read" -> "Write"/"Read", verified against FPGA_v1.vi's real
-    "FIFO Write" node, cross-checked against raph's own screenshot of it) --
-    the class name's own LAST WORD, drawn as its own row directly under the
-    header, same convention as "Invoke Method"'s method row. Only when that
-    exact word ALSO appears among the node's ``<StateData>`` strings --
-    confirms a real recorded row rather than guessing from the class name's
-    own English wording alone (e.g. "Open FPGA VI Reference" has no such row:
-    "Reference" never appears in its StateData, so this correctly returns "")."""
-    words = class_name.split()
-    if len(words) < 2:
-        return ""
-    candidate = words[-1]
-    return candidate if candidate in texts else ""
 
 
 def _xnode_terminal_ids(elem: ET.Element) -> list[str]:
@@ -1214,35 +1182,6 @@ def _xnode_terminal_ids(elem: ET.Element) -> list[str]:
         for t in term_list.findall("SL__arrayElement")
     )
     return ["".join(c for c in i if c.isprintable()) for i in raw_ids]
-
-
-def _xnode_unnamed_terminal_ids(elem: ET.Element) -> list[str]:
-    """The ``<id>`` of each terminal with no ``<englishName>``, in termList
-    order (printable characters only: some ids end in a control byte)."""
-    term_list = elem.find("termList")
-    if term_list is None:
-        return []
-    ids = []
-    for t in term_list.findall("SL__arrayElement"):
-        if decode_hex_ascii(t.findtext(".//englishName")):
-            continue
-        raw_id = decode_hex_ascii(t.findtext(".//id")) or ""
-        ids.append("".join(c for c in raw_id if c.isprintable()))
-    return ids
-
-
-def _xnode_reference_band_bottom(elem: ET.Element) -> int | None:
-    """The bottom edge of the node's topmost terminals (its reference
-    terminals), in the node's own coordinates."""
-    term_list = elem.find("termList")
-    if term_list is None:
-        return None
-    boxes = [_rect(t, ".//termBounds") for t in term_list.findall("SL__arrayElement")]
-    known = [b for b in boxes if b is not None]
-    if not known:
-        return None
-    top = min(b[1] for b in known)
-    return int(max(b[3] for b in known if b[1] == top))
 
 
 def _xnode_terminal_boxes(
@@ -1328,36 +1267,22 @@ class XNodeHandler(NodeTypeHandler):
         if class_name and not common["label"]:
             common["name"] = class_name
         state_data = elem.findtext("StateData")
-        names = decode_names(
-            _xnode_state_bytes(state_data),
-            _xnode_reference_band_bottom(elem),
-            _xnode_unnamed_terminal_ids(elem),
-            _xnode_terminal_ids(elem),
-        )
+        raw = _xnode_state_bytes(state_data)
+        names = decode_names(raw, _xnode_terminal_ids(elem))
         if class_name == "Invoke Method":
-            method_name = _xnode_state_method_name(state_data)
+            method_name = leading_name(raw)
         else:
-            method_name = _xnode_class_method_name(class_name, names.texts)
-        # The method name (when present) is ALSO recorded as a row-name pair
-        # elsewhere in the same blob -- exclude it, it's the header/method
-        # row (drawn separately), never one of the node's own param rows.
-        row_names = [n for n in names.row_names if n != method_name]
+            method_name = names.method_name
+        # An "Invoke Method" node's leading string IS its method name: it is
+        # not also the bound resource (drawn once, as the method row).
         resource_name = names.resource_name
-        # An "Invoke Method" node's leading StateData string IS its method
-        # name (unpaired, read above) -- it is ALSO, by construction, the
-        # bound-resource name read above (same string, same position).
-        # Verified against every real "Invoke Method"
-        # instance in RT_v1.vi (e.g. "Raw data to RT.Configure",
-        # "Raw data to RT.Stop", "Run"): without this check the identical
-        # text drew TWICE -- once as the header, once as the method row --
-        # splitting the box's real header gap in half for nothing.
         if resource_name == method_name:
             resource_name = ""
         return XNodeNode(
             **common,
             class_name=class_name,
             method_name=method_name,
-            state_row_names=row_names,
+            state_terminal_names=names.terminal_names,
             resource_name=resource_name,
             terminal_y_fracs=_xnode_terminal_y_fracs(elem),
             terminal_boxes=_xnode_terminal_boxes(elem),

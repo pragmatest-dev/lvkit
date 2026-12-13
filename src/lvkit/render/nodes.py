@@ -1089,24 +1089,19 @@ def _xnode_glyph(node: PrimitiveNode) -> XNodeGlyph:
     docstring); BLANK when there is none (verified against raph's real
     screenshot: an "FPGA I/O Node" reading raw channels, e.g. "Mod1/AI0"/
     "Mod1/AI2", draws an empty header band, never its generic class name).
-    For "Invoke Method"/"FIFO Write"/"FIFO Read", an extra row for the
-    specific invoked method/operation (``method_name``, decoded from
-    ``<StateData>``) -- or, for a class whose own method string pairs
-    normally rather than sitting unpaired (e.g. "FPGA I/O Method Node"'s
-    "Wait for PPS"), one inferred from a terminal-count mismatch (see the
-    ``needs_fallback`` check below); then one row per remaining terminal,
-    excluding the reference/error pass-through pair (see
+    When the node performs a method (``method_name``, decoded from
+    ``<StateData>``), an extra row for it; then one row per remaining
+    terminal, excluding the reference/error pass-through pair (see
     ``_is_xnode_passthrough``). Terminal order follows the heap's own
     termList order (``node.terminals`` is already index-sorted) -- never
     re-sorted by name.
 
     A row's label is its own ``<englishName>``-decoded name
     (``extract_xtunnel_name`` at parse time) when present; some XNode
-    classes never set that at all ("FPGA I/O Node", "FPGA I/O Property
-    Node"), so an empty one falls back to the next unused entry in
-    ``xnode_row_names`` (decoded from ``<StateData>`` -- see XNodeNode's own
-    docstring), consumed in order. Still "" (never a placeholder guess) if
-    both sources are exhausted.
+    classes never set that at all ("FPGA I/O Node"), so an empty one takes
+    the name its item record binds to it (``xnode_terminal_names``, by
+    terminal index -- see XNodeNode's own docstring). Still "" (never a
+    placeholder guess) when no record binds it.
 
     Each row also carries its own real ``(y1, y2)`` vertical span
     (``xnode_terminal_y_fracs``, by terminal index -- the SAME termList
@@ -1123,33 +1118,14 @@ def _xnode_glyph(node: PrimitiveNode) -> XNodeGlyph:
     class_name = (node.object_name or "").strip() or "xNode"
     resource_name = (node.xnode_resource_name or "").strip()
     method = (node.method_name or "").strip()
-    fallback_pool = list(node.xnode_row_names)
-    # An implicit method name that PAIRS normally in <StateData> (so it does
-    # reach xnode_row_names, unlike "Invoke Method"'s/"FIFO Write"'s own
-    # unpaired method strings) looks IDENTICAL to a real terminal's fallback
-    # name there -- the only way to tell them apart is a COUNT mismatch:
-    # real terminals needing a fallback (no own name) outnumbered by one.
-    # Verified against raph's real screenshot: "FPGA I/O Method Node"'s
-    # "Wait for PPS"/"Wait for Data Update" draw as their own no-arrow,
-    # neutral-text row directly under the header -- same slot as Invoke
-    # Method's own method row -- never consumed as "Timeout"'s fallback name
-    # (which doubled the header's real gap in half for nothing).
-    if not method:
-        needs_fallback = sum(
-            1
-            for t in node.terminals
-            if not _is_xnode_passthrough(t) and not (t.display_name or t.name)
-        )
-        if len(fallback_pool) == needs_fallback + 1:
-            method = fallback_pool.pop(0)
-    fallback_names = iter(fallback_pool)
     y_fracs = node.xnode_terminal_y_fracs
     rows = []
     row_colors: list[str] = []
     for i, t in enumerate(node.terminals):
         if _is_xnode_passthrough(t):
             continue
-        label = t.display_name or t.name or next(fallback_names, "")
+        bound = node.xnode_terminal_names
+        label = t.display_name or t.name or (bound[i] if i < len(bound) else "")
         y_frac = y_fracs[i] if i < len(y_fracs) else (0.0, 0.0)
         rows.append((label, t.direction == "input", t.direction == "output", y_frac))
         row_colors.append(wire_style(t.lv_type).color)

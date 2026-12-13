@@ -240,13 +240,12 @@ class PrimitiveNode(GraphNode):
     # Register-For-Events node only: each row's ``eventRegItem`` ``code`` as the
     # file stores it, aligned with ``event_row_terminal_ids`` (None: no code).
     event_row_codes: tuple[int | None, ...] = ()
-    # XNode only (#107): per-row param/property names decoded from the
-    # node's own <StateData> blob (parser.node_types.XNodeNode.
-    # state_row_names) -- the FALLBACK name source for an XNode class that
-    # never sets a terminal's own <englishName> at all ("FPGA I/O Node",
-    # "FPGA I/O Property Node"), even though LabVIEW's own drawer shows real
-    # row names. See render/nodes.py:_xnode_glyph.
-    xnode_row_names: list[str] = []
+    # XNode only (#107): the name each terminal's item record in <StateData>
+    # binds to it, in termList order, "" where none does (parser.node_types.
+    # XNodeNode.state_terminal_names) -- the name source for a terminal that
+    # never sets its own <englishName> ("FPGA I/O Node"). See
+    # render/nodes.py:_xnode_glyph.
+    xnode_terminal_names: list[str] = []
     # XNode only (#107): the bound resource/module identifier (e.g. "Mod4"),
     # decoded from <StateData> (parser.node_types.XNodeNode.resource_name)
     # -- LabVIEW's own real header text for "FPGA I/O Property Node". ""
