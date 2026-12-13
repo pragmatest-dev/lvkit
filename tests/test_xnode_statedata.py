@@ -20,7 +20,6 @@ import pytest
 from lvkit.cache_paths import LibraryRoots
 from lvkit.extractor import resolve_extracted
 from lvkit.parser.node_types import (
-    _ITEM_LIST_CLASSES,
     XNodeHandler,
     _xnode_terminal_ids,
 )
@@ -202,7 +201,6 @@ def test_real_state_data_names(case):
         bytes.fromhex(case["state_data"]),
         case["terminal_ids"],
         [bytes.fromhex(v) for v in case["saved_values"]],
-        case["kind"] in _ITEM_LIST_CLASSES,
     )
     assert names.resource_name == case["resource_name"]
     assert names.method_name == case["method_name"]
@@ -244,9 +242,22 @@ def test_item_list_binds_items_to_the_terminals_by_ordinal():
     raw = b"\0" * 4 + b"\x00\x00\x00\x02" + item("Alpha") + item("Beta") + b"\0" * 4
     ids = ["ref in", "ref out", "0", "1"]
     assert item_list(raw, ids) == ["Alpha", "Beta"]
-    assert decode_names(raw, ids, None, True).terminal_names == ["", "", "Alpha", "Beta"]
-    assert decode_names(raw, ids, None, False).terminal_names == ["", "", "", ""]
+    assert decode_names(raw, ids).terminal_names == ["", "", "Alpha", "Beta"]
     assert item_list(raw, ["ref in", "ref out", "0"]) == []  # K is not the count
+
+
+def test_invoke_method_leading_string_is_its_method_when_the_list_is_one_longer():
+    def item(name: str) -> bytes:
+        return _pack(name) + b"\x00\x01" + b"\x15\x00\x80" + _pack(name)
+
+    ids = ["ref in", "ref out", "0"]
+    raw = _pack("Run") + b"\x00\x00\x00\x02" + item("Run") + item("Wait") + b"\0" * 4
+    names = decode_names(raw, ids)
+    assert (names.method_name, names.resource_name) == ("Run", "")
+    assert names.terminal_names == ["", "", ""]
+    other = _pack("Other") + raw[len(_pack("Run")) :]
+    assert decode_names(other, ids).method_name == ""
+    assert decode_names(other, ids).resource_name == "Other"
 
 
 def test_method_item_must_be_a_method_the_interface_lists():
@@ -310,7 +321,7 @@ def test_corpus_fields_lie_inside_the_blob_and_do_not_overlap(vi: str):
         assert len(node.state_terminal_names) == len(ids)
         if node.class_name.startswith("VI-Defined"):
             assert node.resource_name
-        if node.class_name in _ITEM_LIST_CLASSES:
-            assert all(node.state_terminal_names[2:])
+        if node.class_name == "Invoke Method":
+            assert node.method_name and not node.resource_name
         seen += 1
     assert seen

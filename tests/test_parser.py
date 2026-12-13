@@ -1417,7 +1417,7 @@ class TestParseVI:
         <bounds>(0, 0, 50, 30)</bounds>
         <termList></termList>
         <displayName>496e766f6b65204d6574686f64</displayName>
-        <StateData>0000000352756e</StateData>
+        <StateData>0000000352756e000000010000000352756e00011500800000000352756e</StateData>
     </SL__arrayElement>
     <SL__arrayElement class="xNode" uid="xn2">
         <bounds>(0, 0, 50, 30)</bounds>
@@ -1467,7 +1467,13 @@ class TestParseVI:
             + pack("b")
             + b"\x15\x00\x80"
         ).hex()
-        invoke_state = (pack("Run") + b"\x00" * 8).hex()
+        invoke_state = (
+            pack("Run")
+            + b"\x00\x00\x00\x01"
+            + pack("Run")
+            + b"\x00\x01\x15\x00\x80"
+            + pack("Run")
+        ).hex()
 
         def term(name: str) -> str:
             return (
@@ -1522,7 +1528,7 @@ class TestParseVI:
         <bounds>(0, 0, 50, 30)</bounds>
         <termList></termList>
         <displayName>496e766f6b65204d6574686f64</displayName>
-        <StateData>0000000352756e</StateData>
+        <StateData>0000000352756e000000010000000352756e00011500800000000352756e</StateData>
     </SL__arrayElement>
     <signalList></signalList>
 </root>"""

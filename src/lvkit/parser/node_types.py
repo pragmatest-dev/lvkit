@@ -42,7 +42,7 @@ from .utils import (
     extract_label_shown,
     safe_int,
 )
-from .xnode_state import decode_names, leading_name
+from .xnode_state import decode_names
 
 # =============================================================================
 # Node Subclasses
@@ -1172,9 +1172,6 @@ def _xnode_state_bytes(state_data_hex: str | None) -> bytes:
         return b""
 
 
-_ITEM_LIST_CLASSES = ("FPGA I/O Property Node", "FPGA I/O Method Node")
-
-
 def _xnode_saved_values(elem: ET.Element) -> list[bytes]:
     """The saved value (``<DefaultData>``) bytes of each of the node's
     terminals."""
@@ -1286,23 +1283,13 @@ class XNodeHandler(NodeTypeHandler):
             raw,
             _xnode_terminal_ids(elem),
             _xnode_saved_values(elem),
-            class_name in _ITEM_LIST_CLASSES,
         )
-        if class_name == "Invoke Method":
-            method_name = leading_name(raw)
-        else:
-            method_name = names.method_name
-        # An "Invoke Method" node's leading string IS its method name: it is
-        # not also the bound resource (drawn once, as the method row).
-        resource_name = names.resource_name
-        if resource_name == method_name:
-            resource_name = ""
         return XNodeNode(
             **common,
             class_name=class_name,
-            method_name=method_name,
+            method_name=names.method_name,
             state_terminal_names=names.terminal_names,
-            resource_name=resource_name,
+            resource_name=names.resource_name,
             terminal_y_fracs=_xnode_terminal_y_fracs(elem),
             terminal_boxes=_xnode_terminal_boxes(elem),
             state_data=state_data,
