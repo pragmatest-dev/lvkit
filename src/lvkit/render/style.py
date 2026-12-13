@@ -66,6 +66,11 @@ class Theme:
     xnode_fill: str = "#ffffff"  # row background (never prim_fill's tan)
     xnode_header_fill: str = "#efb8ff"  # header band fill
     xnode_stroke: str = "#9f008e"  # border + row dividers
+    # A Timed Loop's light-blue band outside its grey border and its data nodes'
+    # blue chrome (colours measured from NI's public Timed Loop page image,
+    # loc_eps_timedloopframesnodes.gif).
+    timed_band: str = "#bfdff6"
+    timed_node_stroke: str = "#39438c"
     # An Error Ring (colours measured from NI's public Error Ring page image,
     # loc_ErrorRing.gif): the border, the dropdown arrow, and lvkit's own
     # error / warning / call-chain toggle marks.

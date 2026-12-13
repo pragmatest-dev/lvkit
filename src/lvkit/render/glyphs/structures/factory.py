@@ -19,7 +19,7 @@ from .for_loop import ForLoopGlyph
 from .generic import GenericStructureGlyph
 from .in_place import InPlaceGlyph
 from .stacked_sequence import StackedSequenceGlyph
-from .while_loop import WhileLoopGlyph
+from .while_loop import TimedLoopGlyph, WhileLoopGlyph
 
 __all__ = ["structure_body_glyph"]
 
@@ -52,8 +52,10 @@ def structure_body_glyph(
     glyph: StructureBodyGlyph
     if node_type == "forLoop":
         glyph = ForLoopGlyph()
-    elif node_type in ("whileLoop", "timeLoop"):
+    elif node_type == "whileLoop":
         glyph = WhileLoopGlyph()
+    elif node_type == "timeLoop":
+        glyph = TimedLoopGlyph()
     # Disable-family structures serialize as commentNode; the kind picks the
     # class (Type Specialization = solid box + icon; the rest = dotted box).
     elif disable_kind is not None:

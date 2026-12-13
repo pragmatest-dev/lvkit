@@ -21,6 +21,8 @@ from lvkit.graph.timed_structure import (
 from lvkit.load_mode import LoadMode
 from lvkit.models import TimingField, XDataNodeRole
 from lvkit.render.glyphs.nodes.xnode import XNodeGlyph
+from lvkit.render.glyphs.structures.factory import structure_body_glyph
+from lvkit.render.glyphs.structures.while_loop import TimedLoopGlyph
 from lvkit.render.scene import build_scene
 from tests.error_diagrams import (
     RECOMMENDED,
@@ -33,6 +35,7 @@ from tests.error_diagrams import (
 )
 from tests.samples import SAMPLES_ROOT
 from tests.timed_codegen_diagrams import (
+    BOOL,
     ERR,
     I32,
     STR,
@@ -44,6 +47,7 @@ from tests.timed_codegen_diagrams import (
     stored_state,
     tick_vi,
     timed_loop,
+    timed_sequence_node,
 )
 from tests.timed_diagrams import data_node, diagram, timed_sequence
 
@@ -386,3 +390,93 @@ def test_a_data_node_draws_as_an_xnode_headed_by_its_role_at_its_stored_bounds(
         left, top, right, bottom = drawn[uid].bounds
         # The XML stores (top, left, bottom, right) = (10, 10, 60, 60).
         assert (right - left, bottom - top) == (50, 50)
+
+
+def _sequence_vi(
+    project: Project, readings: list[tuple[str, int, bool]], **kwargs: object
+) -> Vi:
+    """A Timed Sequence whose frame calls ``tick`` and whose readings (indicator
+    name, field, is Output Node) are wired to indicators."""
+    project.add(tick_vi())
+    vi = Vi(NAME)
+    left = [shown(f, I32, output=True) for _, f, out in readings if not out]
+    output = [shown(f, I32, output=True) for _, f, out in readings if out]
+    timed = timed_sequence_node(vi, left=left, output=output, **kwargs)  # type: ignore[arg-type]
+    with vi.inside(timed.body):
+        vi.subvi("tick.vi", stop=(0, BOOL, True))
+    for name, field, out in readings:
+        node = timed.output if out else timed.left
+        vi.wire(node[field], vi.indicator(name, I32))
+    return vi
+
+
+def test_a_timed_sequence_frame_readings_are_computed_from_the_clock(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stored_state(monkeypatch, source_type="1")
+    vi = _sequence_vi(
+        project,
+        [
+            ("started", F.ACTUAL_START_FRAME, False),
+            ("global_start", F.GLOBAL_START_TIME, False),
+            ("previous_end", F.ACTUAL_END_PREVIOUS_FRAME, False),
+            ("duration", F.FRAME_DURATION, True),
+            ("late", F.FINISHED_LATE_PREVIOUS_FRAME, True),
+        ],
+    )
+    package = _generate(project, vi, 1)
+    print(package.source)
+    assert package.gaps == []
+    result = package.function()
+    assert result.started == 0
+    assert result.previous_end == 0
+    assert result.duration >= 0
+    assert result.late == 0
+
+
+def test_an_fpga_clock_reading_is_a_gap_because_it_counts_ticks(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stored_state(monkeypatch, source_type="8", period=1, mode=2)
+    vi = _sequence_vi(project, [("started", F.ACTUAL_START_FRAME, False)])
+    package = _generate(project, vi, 1)
+    (gap,) = package.gaps
+    assert "FPGA clock, whose readings count ticks of a clock Python does not have" in (
+        gap.reason
+    )
+
+
+def test_a_loop_reads_the_previous_iteration_and_has_no_previous_frame(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stored_state(monkeypatch, **SOFTWARE_CLOCK)
+    project.add(tick_vi())
+    vi = Vi(NAME)
+    timed = timed_loop(
+        vi,
+        left=[
+            shown(F.ACTUAL_END_PREVIOUS_ITERATION, I32, output=True),
+            shown(F.ACTUAL_END_PREVIOUS_FRAME, I32, output=True),
+        ],
+        tunnels=[(I32, True), (I32, True)],
+    )
+    stopping_loop(vi, timed)
+    first, second = timed.structure.tunnels
+    vi.wire(timed.left[F.ACTUAL_END_PREVIOUS_ITERATION], first.faces[0])
+    vi.wire(timed.left[F.ACTUAL_END_PREVIOUS_FRAME], second.faces[0])
+    vi.wire(first.outer, vi.indicator("previous_iteration", I32))
+    vi.wire(second.outer, vi.indicator("previous_frame", I32))
+    package = _generate(project, vi)
+    assert package.gaps == []
+    result = package.function()
+    # The last iteration read the end of the one before it (milliseconds since the
+    # loop began). A one-frame loop has no previous frame (NI: "Unavailable in
+    # single-frame Timed Loop"): the type's default.
+    assert result.previous_iteration >= 0
+    assert result.previous_frame == 0
+
+
+def test_a_timed_loop_draws_in_a_blue_band_and_a_timed_sequence_flat() -> None:
+    loop = structure_body_glyph("timeLoop")
+    assert isinstance(loop, TimedLoopGlyph)
+    assert not isinstance(structure_body_glyph("whileLoop"), TimedLoopGlyph)

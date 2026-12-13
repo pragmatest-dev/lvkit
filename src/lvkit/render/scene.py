@@ -30,6 +30,7 @@ from ..graph.models import (
 )
 from ..graph.op_walk import _selector_label
 from ..graph.operations import frame_position, position_of, structure_frames
+from ..graph.timed_structure import timed_owners
 from ..models import (
     FPTerminal,
     LoopKind,
@@ -1918,6 +1919,7 @@ def build_scene(graph: InMemoryVIGraph, vi_name: str) -> Scene | None:
         array_index_hidden=layout.array_index_hidden,
         refnum_expanded=frozenset(layout.refnum_expanded),
         refnum_payload=layout.refnum_payload,
+        timed_owners=timed_owners(all_nodes),
     )
 
     render_nodes: list[RenderNode] = []

@@ -146,6 +146,54 @@ def timed_loop(
     return Timed(structure, body, input_terms, left_terms, right_terms, output_terms)
 
 
+def timed_sequence_node(
+    vi: Vi,
+    *,
+    input: list[Spec] = (),  # type: ignore[assignment]
+    left: list[Spec] = (),  # type: ignore[assignment]
+    right: list[Spec] = (),  # type: ignore[assignment]
+    output: list[Spec] = (),  # type: ignore[assignment]
+    tunnels: list[int] = (),  # type: ignore[assignment]
+) -> Timed:
+    """A Timed Sequence with one frame whose data nodes show the given terminals.
+    ``tunnels`` are the type ids of the frame's input tunnels."""
+    hidden_in: Spec = (TIMING, I32, True, True)
+    hidden_out: Spec = (TIMING, I32, False, True)
+    structure = vi.flat_sequence([list(tunnels)])
+    body = structure.scopes[0]
+    input_uid, input_terms = data_node(vi, vi.root, [hidden_in, *input])
+    output_uid, output_terms = data_node(vi, vi.root, [hidden_out, *output])
+    left_uid, left_terms = data_node(vi, body, [hidden_in, *left])
+    right_uid, right_terms = data_node(vi, body, [hidden_in, *right])
+    build = structure.xml
+    outer, diag = vi.next_uid(), vi.next_uid()
+
+    def xml() -> str:
+        text = build()
+        text = text.replace('class="flatSequence"', 'class="timeFlatSequence"', 1)
+        text = text.replace('class="sequenceFrame"', 'class="timeFlatSequenceFrame"')
+        text = text.replace(
+            "</diagramList></SL__arrayElement></sequenceList>",
+            f'</diagramList><timeDataNodeDMux uid="{left_uid}" />'
+            f'<timeDataNodeMux uid="{right_uid}" />'
+            "</SL__arrayElement></sequenceList>",
+            1,
+        )
+        return (
+            f'<SL__arrayElement class="timeSequence" uid="{outer}">'
+            '<termList elements="0" /><bounds>(20, 80, 300, 300)</bounds>'
+            f'<diagramList elements="1"><SL__arrayElement class="diag" uid="{diag}">'
+            f'<zPlaneList elements="1">{text}</zPlaneList>'
+            '<nodeList elements="0" /><signalList elements="0" />'
+            "</SL__arrayElement></diagramList>"
+            f'<configNode uid="{input_uid}" /><outputNode uid="{output_uid}" />'
+            "</SL__arrayElement>"
+        )
+
+    structure.xml = xml
+    return Timed(structure, body, input_terms, left_terms, right_terms, output_terms)
+
+
 def tick_vi(name: str = "tick.vi") -> Vi:
     """A VI with one Boolean indicator, ``stop``, the loop's stop value."""
     vi = Vi(name)

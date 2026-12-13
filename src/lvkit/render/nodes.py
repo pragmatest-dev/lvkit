@@ -53,7 +53,7 @@ from ..graph.op_walk import (
     _resolve_nmux_field_name,
     correlate_property_terminals,
 )
-from ..graph.timed_structure import timed_owners, timing_field_of
+from ..graph.timed_structure import TimedOwner, timing_field_of
 from ..models import (
     ClusterField,
     LVType,
@@ -515,6 +515,9 @@ class GlyphContext:
     array_index_hidden: Mapping[str, bool] = field(default_factory=dict)
     refnum_expanded: frozenset[str] = frozenset()
     refnum_payload: Mapping[str, RefnumPayload] = field(default_factory=dict)
+    # The structure and role of each Timed Loop / Timed Sequence data node of the
+    # diagram, by node id (``timed_owners``, built once per diagram).
+    timed_owners: Mapping[str, TimedOwner] = field(default_factory=dict)
 
 
 class NodeGlyphResolver(Protocol):
@@ -1153,7 +1156,7 @@ def _data_node_glyph(node: PrimitiveNode, ctx: GlyphContext) -> XNodeGlyph:
     (the owning structure's tags name it) and whose rows are the fields it shows,
     each labelled by the ``Timing`` field its terminal ``<id>`` names. The hidden
     Timing terminal draws no row. Row spans are the heap's own, as for any XNode."""
-    owner = timed_owners(ctx.graph.iter_nodes(ctx.vi_name)).get(node.id)
+    owner = ctx.timed_owners.get(node.id)
     title = _DATA_NODE_TITLES[owner.role] if owner else ""
     y_fracs = node.xnode_terminal_y_fracs
     rows = []
@@ -1169,6 +1172,9 @@ def _data_node_glyph(node: PrimitiveNode, ctx: GlyphContext) -> XNodeGlyph:
     return XNodeGlyph(
         class_name=title,
         resource_name=title,
+        stroke_attr="timed_node_stroke",
+        header_attr="timed_band",
+        leading_arrow=False,
         rows=tuple(rows),
         row_colors=tuple(row_colors),
     )

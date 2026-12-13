@@ -20,8 +20,11 @@ Each data node terminal is a field of the Input Node's ``Timing`` cluster
   Timeout -1 and Mode 2 are what the code does; any other value, wired or stored, is
   a gap, as is a wired Source Name.
 - Left Data Node. Error is the Input Node's error. Its timing readings are computed
-  from ``time.monotonic()`` (milliseconds since the loop began, as a software clock
-  counts); an FPGA clock's readings are ticks and a gap.
+  from ``time.monotonic()`` (milliseconds since the loop (or the Timed Sequence)
+  began, as a software clock counts); a reading NI marks unavailable with no previous
+  frame is the type's default, and an FPGA clock's readings are ticks of a clock
+  Python does not have, so a gap. The first iteration's previous-iteration readings
+  are the start (0), False and 0: NI states no value for them.
 - Right Data Node. Error that occurred ends the loop after the iteration, untimed,
   and is the Output Node's Error; Period is the next iteration's period (-1 leaves
   it).
@@ -64,8 +67,10 @@ _LEFT_OUT = frozenset({F.STRUCTURE_NAME, F.PRIORITY, F.ASSIGNED_CPU})
 # The value each setting of the Input Node must hold for the code to be what the
 # structure does: no offset, no deadline, no start, no timeout, Mode 2.
 _REQUIRED = {F.OFFSET: 0, F.DEADLINE: -1, F.START: -1, F.TIMEOUT: -1, F.MODE: 2}
-# Readings that name a previous frame: a single-frame structure has none.
-_NO_PREVIOUS_FRAME = frozenset(
+# Readings NI marks unavailable where there is no frame before: a one-frame Timed
+# Loop has no previous frame, nor a Start (NI, Timed Loop: "Unavailable in
+# single-frame Timed Loop"). They return the type's default.
+_NO_FRAME_BEFORE_LOOP = frozenset(
     {
         F.EXPECTED_END_PREVIOUS_FRAME,
         F.ACTUAL_END_PREVIOUS_FRAME,
@@ -74,6 +79,9 @@ _NO_PREVIOUS_FRAME = frozenset(
         F.FRAME_DURATION,
     }
 )
+# The Left Data Node of a Timed Sequence's one frame has no previous frame either
+# (NI, Timed Sequence: "Unavailable in first frame").
+_NO_FRAME_BEFORE_SEQUENCE = _NO_FRAME_BEFORE_LOOP | {F.GLOBAL_END_TIME}
 # The state a reading is computed from, each a variable of the generated loop.
 _BEGAN = "began"
 _BEGAN_NS = "began_ns"
@@ -82,6 +90,8 @@ _LAST_EXPECTED_END = "last_expected_end"
 _LAST_LATE = "last_late"
 _LAST_DURATION = "last_duration"
 _LAST_END_NS = "last_end_ns"
+_ENDED = "ended"
+_ENDED_NS = "ended_ns"
 _TIMING_START = "timing_start"
 _ERROR = "loop_error"
 
@@ -130,7 +140,7 @@ _READINGS: dict[TimingField, Reading] = {
     F.WAKEUP_REASON: Reading("0", frozenset()),
 }
 # What the Output Node can return.
-_OUTPUT_READINGS = frozenset(
+_OUTPUT_READINGS = _NO_FRAME_BEFORE_LOOP - {F.START} | frozenset(
     {
         F.ACTUAL_END_PREVIOUS_ITERATION,
         F.EXPECTED_END_PREVIOUS_ITERATION,
@@ -139,6 +149,33 @@ _OUTPUT_READINGS = frozenset(
         F.GLOBAL_END_TIME,
     }
 )
+# A Timed Sequence's one frame, read the same way: the structure begins at
+# ``timing_start``, the frame at ``began`` and ends at ``ended``. With no deadline
+# (Deadline -1, NI: "-1 indicates no deadline") the frame never finishes late.
+_SEQUENCE_LEFT: dict[TimingField, Reading] = {
+    F.ACTUAL_START_ITERATION: Reading(
+        _ms("{began}"), frozenset({_BEGAN, _TIMING_START})
+    ),
+    F.ACTUAL_START_FRAME: Reading(_ms("{began}"), frozenset({_BEGAN, _TIMING_START})),
+    F.EXPECTED_START_ITERATION: Reading("0", frozenset()),
+    F.EXPECTED_START_FRAME: Reading("0", frozenset()),
+    F.GLOBAL_START_TIME: Reading("{began_ns}", frozenset({_BEGAN_NS})),
+    F.DEADLINE: Reading("-1", frozenset()),
+    F.OFFSET: Reading("0", frozenset()),
+    F.TIMEOUT: Reading("-1", frozenset()),
+    F.WAKEUP_REASON: Reading("0", frozenset()),
+}
+_SEQUENCE_OUTPUT: dict[TimingField, Reading] = {
+    F.ACTUAL_END_PREVIOUS_FRAME: Reading(
+        _ms("{ended}"), frozenset({_ENDED, _TIMING_START})
+    ),
+    F.FINISHED_LATE_PREVIOUS_FRAME: Reading("False", frozenset()),
+    F.FRAME_DURATION: Reading(
+        "round(({ended} - {began}) * 1000)", frozenset({_ENDED, _BEGAN})
+    ),
+    F.ITERATION_DURATION: Reading(_ms("{ended}"), frozenset({_ENDED, _TIMING_START})),
+    F.GLOBAL_END_TIME: Reading("{ended_ns}", frozenset({_ENDED_NS})),
+}
 # A reading that is a time in nanoseconds: a whole number, never a time stamp.
 _NANOSECONDS = frozenset({F.GLOBAL_START_TIME, F.GLOBAL_END_TIME})
 
@@ -168,6 +205,9 @@ class TimedPlan:
     output_readings: dict[str, TimingField] = field(default_factory=dict)
     # Variables of the generated loop, allocated by ``_allocate``.
     names: dict[str, str] = field(default_factory=dict)
+    # A Timed Sequence's code before and after its frame.
+    sequence_start: list[ast.stmt] = field(default_factory=list)
+    sequence_end: list[ast.stmt] = field(default_factory=list)
 
     @property
     def is_loop(self) -> bool:
@@ -200,12 +240,30 @@ class TimedPlan:
             None,
         )
 
+    def table(self, output: bool) -> dict[TimingField, Reading]:
+        """The readings the Left Data Node (or the Output Node) can be computed
+        from."""
+        if self.is_loop:
+            return _READINGS
+        return _SEQUENCE_OUTPUT if output else _SEQUENCE_LEFT
+
+    def unavailable(self, output: bool) -> frozenset[TimingField]:
+        """The readings that return the type's default: there is no frame before."""
+        if self.is_loop:
+            return _NO_FRAME_BEFORE_LOOP
+        return frozenset() if output else _NO_FRAME_BEFORE_SEQUENCE
+
     def needed_state(self) -> frozenset[str]:
         """The state variables the computed readings read, and the ones those read."""
         needs: set[str] = set()
-        for field_ in [*self.left_readings.values(), *self.output_readings.values()]:
-            if field_ in _READINGS:
-                needs |= _READINGS[field_].needs
+        for output, readings in (
+            (False, self.left_readings),
+            (True, self.output_readings),
+        ):
+            table = self.table(output)
+            for field_ in readings.values():
+                if field_ in table and field_ not in self.unavailable(output):
+                    needs |= table[field_].needs
         if _LAST_LATE in needs:
             needs.add(_LAST_EXPECTED_END)
         if _LAST_DURATION in needs:
@@ -301,7 +359,7 @@ def plan(structure: LoopNode | SequenceNode, ctx: CodeGenContext) -> TimedPlan:
                 f"{stored_other}, which has no code generation",
                 input_node,
             )
-    if period_ms is None and kind is TimingSourceKind.ONE_KHZ:
+    if period_ms is None and is_loop and kind is TimingSourceKind.ONE_KHZ:
         stored_period = stored_int(input_node, F.PERIOD)
         if stored_period is None:
             raise ConversionGap("the Input Node stores no Period", input_node)
@@ -341,10 +399,7 @@ def _role(node: PrimitiveNode, plan_: TimedPlan) -> str:
 
 
 def _reading_of(
-    terminal: Terminal,
-    node: PrimitiveNode,
-    allowed: frozenset[TimingField] | None,
-    plan_: TimedPlan,
+    terminal: Terminal, node: PrimitiveNode, output: bool, plan_: TimedPlan
 ) -> TimingField | None:
     """The reading ``terminal`` of the Left Data Node or Output Node asks for, or
     the ``ConversionGap`` when the code cannot compute it; ``None`` for Error."""
@@ -352,61 +407,63 @@ def _reading_of(
     if field_ is F.ERROR:
         return None
     label = _label(terminal, field_)
-    if not plan_.paced:
+    where = f"the wired reading {label} of the {_role(node, plan_)}"
+    if plan_.kind is TimingSourceKind.FPGA:
         raise ConversionGap(
-            f"the wired reading {label} of the {_role(node, plan_)} has no code "
-            "generation "
-            "for this structure: only a Timed Loop paced by a software clock "
-            "computes readings",
+            f"{where} has no code generation: the Input Node's timing source is an "
+            "FPGA clock, whose readings count ticks of a clock Python does not have",
+            node,
+        )
+    if plan_.kind is None:
+        raise ConversionGap(
+            f"{where} has no unit: the Input Node's timing source is not known",
             node,
         )
     if field_ is F.PRIORITY or field_ is F.ASSIGNED_CPU:
         if stored_int(plan_.input, field_) is None:
             raise ConversionGap(
-                f"the wired reading {label} of the {_role(node, plan_)} has no value: "
-                "the "
-                "Input Node stores none",
-                node,
+                f"{where} has no value: the Input Node stores none", node
             )
         return field_
+    table = plan_.table(output)
+    allowed = _OUTPUT_READINGS if output and plan_.is_loop else None
     if (
         field_ is None
-        or field_ in _NO_PREVIOUS_FRAME
-        or field_ not in _READINGS
+        or field_ not in table | dict.fromkeys(plan_.unavailable(output))
         or (allowed is not None and field_ not in allowed)
     ):
+        word = "Timed Loop" if plan_.is_loop else "Timed Sequence"
         raise ConversionGap(
-            f"the wired reading {label} of the {_role(node, plan_)} has no code "
-            "generation "
-            "in a Timed Loop with one frame",
-            node,
+            f"{where} has no code generation in a {word} with one frame", node
         )
     lv_type = terminal.lv_type
-    if field_ in _NANOSECONDS and (
-        lv_type is None
-        or lv_type.kind is not LVTypeKind.PRIMITIVE
-        or (lv_type.underlying_type or "") == "Timestamp"
+    if (
+        field_ in _NANOSECONDS
+        and field_ not in plan_.unavailable(output)
+        and (
+            lv_type is None
+            or lv_type.kind is not LVTypeKind.PRIMITIVE
+            or (lv_type.underlying_type or "") == "Timestamp"
+        )
     ):
         raise ConversionGap(
-            f"the wired reading {label} of the {node.name} is a time stamp, which "
-            "has no code generation",
-            node,
+            f"{where} is a time stamp, which has no code generation", node
         )
     return field_
 
 
 def _read_outputs(plan_: TimedPlan, ctx: CodeGenContext) -> None:
     """Find the wired readings of the Left Data Node and Output Node."""
-    for node, readings, allowed in (
-        (plan_.left, plan_.left_readings, None),
-        (plan_.output, plan_.output_readings, _OUTPUT_READINGS | {F.ASSIGNED_CPU}),
+    for node, readings, output in (
+        (plan_.left, plan_.left_readings, False),
+        (plan_.output, plan_.output_readings, True),
     ):
         for terminal in node.terminals:
             if terminal.direction != "output" or terminal.hidden:
                 continue
             if not ctx.is_wired(terminal.id):
                 continue
-            field_ = _reading_of(terminal, node, allowed, plan_)
+            field_ = _reading_of(terminal, node, output, plan_)
             if field_ is not None:
                 readings[terminal.id] = field_
 
@@ -420,7 +477,6 @@ def _allocate(plan_: TimedPlan, ctx: CodeGenContext) -> dict[str, str]:
     base = {
         "period": "period",
         "due": "due",
-        "ended": "ended",
         _TIMING_START: _TIMING_START,
         _BEGAN: _BEGAN,
         _BEGAN_NS: _BEGAN_NS,
@@ -429,6 +485,8 @@ def _allocate(plan_: TimedPlan, ctx: CodeGenContext) -> dict[str, str]:
         _LAST_LATE: _LAST_LATE,
         _LAST_DURATION: _LAST_DURATION,
         _LAST_END_NS: _LAST_END_NS,
+        _ENDED: _ENDED,
+        _ENDED_NS: _ENDED_NS,
         _ERROR: _ERROR,
     }
     return {
@@ -436,12 +494,20 @@ def _allocate(plan_: TimedPlan, ctx: CodeGenContext) -> dict[str, str]:
     }
 
 
-def _expression(field_: TimingField, plan_: TimedPlan) -> str:
+def _expression(
+    field_: TimingField,
+    plan_: TimedPlan,
+    output: bool,
+    terminal: Terminal,
+    ctx: CodeGenContext,
+) -> str:
     if field_ is F.PRIORITY:
         return str(stored_int(plan_.input, F.PRIORITY))
     if field_ is F.ASSIGNED_CPU:
         return str(stored_int(plan_.input, F.ASSIGNED_CPU))
-    return _READINGS[field_].expr.format(**plan_.names)
+    if field_ in plan_.unavailable(output):
+        return ast.unparse(type_default(ctx, terminal.lv_type))
+    return plan_.table(output)[field_].expr.format(**plan_.names)
 
 
 @dataclass
@@ -495,9 +561,10 @@ def start_loop(
             var = ctx.make_output_var(
                 plan_.left_readings[terminal.id].name.lower(), plan_.left.id
             )
-            prologue.append(
-                f"{var} = {_expression(plan_.left_readings[terminal.id], plan_)}"
+            reading = _expression(
+                plan_.left_readings[terminal.id], plan_, False, terminal, ctx
             )
+            prologue.append(f"{var} = {reading}")
             inner.bind(terminal.id, var)
         elif timing_field_of(terminal) is F.ERROR:
             inner.bind(terminal.id, plan_.error_in)
@@ -506,10 +573,41 @@ def start_loop(
 
 
 def start_sequence(plan_: TimedPlan, ctx: CodeGenContext) -> None:
-    """Bind the Left Data Node's Error, its one output, before the frame is
-    generated."""
+    """Bind the Left Data Node's outputs before the frame is generated, and write
+    what the frame's readings are taken from: the structure begins at
+    ``timing_start``, the frame at ``began`` and ends at ``ended``."""
+    plan_.names = _allocate(plan_, ctx)
+    names = plan_.names
+    needed = plan_.needed_state()
+    before: list[str] = []
+    after: list[str] = []
+    if needed:
+        ctx.add_import("import time")
+    if _TIMING_START in needed:
+        before.append(f"{names[_TIMING_START]} = time.monotonic()")
+    if _BEGAN in needed:
+        before.append(f"{names[_BEGAN]} = time.monotonic()")
+    if _BEGAN_NS in needed:
+        before.append(f"{names[_BEGAN_NS]} = time.time_ns()")
+    if _ENDED in needed:
+        after.append(f"{names[_ENDED]} = time.monotonic()")
+    if _ENDED_NS in needed:
+        after.append(f"{names[_ENDED_NS]} = time.time_ns()")
+    plan_.sequence_start = _statements("\n".join(before)) if before else []
+    plan_.sequence_end = _statements("\n".join(after)) if after else []
     for terminal in plan_.left.terminals:
-        if terminal.direction == "output" and timing_field_of(terminal) is F.ERROR:
+        if terminal.direction != "output" or terminal.hidden:
+            continue
+        if terminal.id in plan_.left_readings:
+            var = ctx.make_output_var(
+                plan_.left_readings[terminal.id].name.lower(), plan_.left.id
+            )
+            reading = _expression(
+                plan_.left_readings[terminal.id], plan_, False, terminal, ctx
+            )
+            plan_.sequence_start.extend(_statements(f"{var} = {reading}"))
+            ctx.bind(terminal.id, var)
+        elif timing_field_of(terminal) is F.ERROR:
             ctx.bind(terminal.id, plan_.error_in)
 
 
@@ -585,7 +683,15 @@ def _output_statements(
             statements.append(
                 build_assign(
                     var,
-                    parse_expr(_expression(plan_.output_readings[terminal.id], plan_)),
+                    parse_expr(
+                        _expression(
+                            plan_.output_readings[terminal.id],
+                            plan_,
+                            True,
+                            terminal,
+                            ctx,
+                        )
+                    ),
                 )
             )
             bindings[terminal.id] = var
@@ -617,7 +723,12 @@ def finish(
     error did, every output takes its type's default and the Output Node's Error is
     the incoming error."""
     after, bindings, output_terminals = _output_statements(plan_, ctx)
-    body = [*fragment.statements, *after]
+    body = [
+        *plan_.sequence_start,
+        *fragment.statements,
+        *plan_.sequence_end,
+        *after,
+    ]
     fragment.bindings.update(bindings)
     if plan_.error_in == "None":
         fragment.statements = body
