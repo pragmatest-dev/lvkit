@@ -37,6 +37,7 @@ from .type_resolution import type_id_number
 from .utils import (
     clean_labview_string,
     decode_hex_ascii,
+    decode_xml_entities_to_bytes,
     extract_caption,
     extract_label_shown,
     safe_int,
@@ -1171,6 +1172,19 @@ def _xnode_state_bytes(state_data_hex: str | None) -> bytes:
         return b""
 
 
+_ITEM_LIST_CLASSES = ("FPGA I/O Property Node", "FPGA I/O Method Node")
+
+
+def _xnode_saved_values(elem: ET.Element) -> list[bytes]:
+    """The saved value (``<DefaultData>``) bytes of each of the node's
+    terminals."""
+    return [
+        decode_xml_entities_to_bytes(v.strip('"'))
+        for v in (e.text for e in elem.iter("DefaultData"))
+        if v
+    ]
+
+
 def _xnode_terminal_ids(elem: ET.Element) -> list[str]:
     """The ``<id>`` of each terminal, in termList order (printable characters
     only: some ids end in a control byte)."""
@@ -1268,7 +1282,12 @@ class XNodeHandler(NodeTypeHandler):
             common["name"] = class_name
         state_data = elem.findtext("StateData")
         raw = _xnode_state_bytes(state_data)
-        names = decode_names(raw, _xnode_terminal_ids(elem))
+        names = decode_names(
+            raw,
+            _xnode_terminal_ids(elem),
+            _xnode_saved_values(elem),
+            class_name in _ITEM_LIST_CLASSES,
+        )
         if class_name == "Invoke Method":
             method_name = leading_name(raw)
         else:

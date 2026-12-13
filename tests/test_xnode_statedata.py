@@ -19,12 +19,19 @@ import pytest
 
 from lvkit.cache_paths import LibraryRoots
 from lvkit.extractor import resolve_extracted
-from lvkit.parser.node_types import XNodeHandler, _xnode_terminal_ids
+from lvkit.parser.node_types import (
+    _ITEM_LIST_CLASSES,
+    XNodeHandler,
+    _xnode_terminal_ids,
+)
 from lvkit.parser.xnode_state import (
+    declared_name,
     decode_names,
     field_spans,
     first_unexplained,
+    item_list,
     leading_name,
+    method_item,
     read_labels,
     selected_method,
     strip_guid,
@@ -191,7 +198,12 @@ def test_fields_account_for_their_bytes_and_first_unexplained_is_reported():
     "case", _REAL, ids=lambda c: f"{c['kind']}-{c['vi']}-{c['uid']}"
 )
 def test_real_state_data_names(case):
-    names = decode_names(bytes.fromhex(case["state_data"]), case["terminal_ids"])
+    names = decode_names(
+        bytes.fromhex(case["state_data"]),
+        case["terminal_ids"],
+        [bytes.fromhex(v) for v in case["saved_values"]],
+        case["kind"] in _ITEM_LIST_CLASSES,
+    )
     assert names.resource_name == case["resource_name"]
     assert names.method_name == case["method_name"]
     assert names.terminal_names == case["terminal_names"]
@@ -206,9 +218,44 @@ def test_register_read_has_no_header():
     assert _real("Register Read", "2204")["resource_name"] == ""
 
 
-def test_stale_label_gives_no_header():
-    # The label reads "Replay Memory 0" but no field proves it is the name.
-    assert _real("VI-Defined Memory", "2817")["resource_name"] == ""
+def test_stale_label_does_not_name_a_resource_record():
+    # The label reads "Replay Memory 0"; the resource record and the saved
+    # value of the node's terminal both say "Directional Gen Memory".
+    assert _real("VI-Defined Memory", "2817")["resource_name"] == (
+        "Directional Gen Memory"
+    )
+
+
+def test_resource_record_is_read_after_its_marker_when_cross_checked():
+    marker = bytes.fromhex("45ff45ff7dff01ff")
+    raw = b"\0" * 8 + marker + _pack("Pat 1") + b"\x00\x00\x00\x16"
+    saved = [_pack("Pat 1")]
+    assert declared_name(raw, saved) == "Pat 1"
+    assert declared_name(raw, []) == ""  # nothing else records the name
+    assert declared_name(raw + _pack("Pat 1"), []) == "Pat 1"  # a second copy
+    assert declared_name(raw, [_pack("Other")]) == ""
+    assert declared_name(raw + marker, saved) == ""  # the marker is once only
+
+
+def test_item_list_binds_items_to_the_terminals_by_ordinal():
+    def item(name: str) -> bytes:
+        return _pack(name) + b"\x00\x01" + b"\x15\x00\x80" + _pack(name)
+
+    raw = b"\0" * 4 + b"\x00\x00\x00\x02" + item("Alpha") + item("Beta") + b"\0" * 4
+    ids = ["ref in", "ref out", "0", "1"]
+    assert item_list(raw, ids) == ["Alpha", "Beta"]
+    assert decode_names(raw, ids, None, True).terminal_names == ["", "", "Alpha", "Beta"]
+    assert decode_names(raw, ids, None, False).terminal_names == ["", "", "", ""]
+    assert item_list(raw, ["ref in", "ref out", "0"]) == []  # K is not the count
+
+
+def test_method_item_must_be_a_method_the_interface_lists():
+    xml = '<Interface><MethodSet><Method name="Set Out"/></MethodSet></Interface>'
+    name = b"Set Out"
+    raw = bytes(8) + bytes([len(name)]) + name + _pack("Set Out") + _descriptor(xml)
+    assert method_item(raw) == "Set Out"
+    assert method_item(raw.replace(b"Set Out", b"Set Oxx", 1)) == ""
+    assert method_item(b"\x01" + raw[1:]) == ""
 
 
 def test_io_node_names_follow_the_terminal_ids():
@@ -256,8 +303,14 @@ def test_corpus_fields_lie_inside_the_blob_and_do_not_overlap(vi: str):
             end = span.end
         unexplained = first_unexplained(raw, ids)
         assert unexplained is None or 0 <= unexplained < len(raw)
-        if decode_names(raw, ids).resource_name:
+        lead = decode_names(raw, ids).resource_name
+        if lead and leading_name(raw):
             assert spans[0].kind == "leading name" and spans[0].offset == 0
-        assert len(XNodeHandler().parse(x).state_terminal_names) == len(ids)
+        node = XNodeHandler().parse(x)
+        assert len(node.state_terminal_names) == len(ids)
+        if node.class_name.startswith("VI-Defined"):
+            assert node.resource_name
+        if node.class_name in _ITEM_LIST_CLASSES:
+            assert all(node.state_terminal_names[2:])
         seen += 1
     assert seen

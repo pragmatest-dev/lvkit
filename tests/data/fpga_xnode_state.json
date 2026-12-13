@@ -19,7 +19,8 @@
    "Timed Out?",
    "FIFO In",
    "FIFO Out"
-  ]
+  ],
+  "saved_values": []
  },
  {
   "kind": "FIFO Write",
@@ -41,7 +42,8 @@
    "Timed Out?",
    "FIFO In",
    "FIFO Out"
-  ]
+  ],
+  "saved_values": []
  },
  {
   "kind": "FIFO Read",
@@ -63,7 +65,8 @@
    "Timed Out?",
    "FIFO In",
    "FIFO Out"
-  ]
+  ],
+  "saved_values": []
  },
  {
   "kind": "FIFO Clear",
@@ -79,7 +82,8 @@
   "terminal_names": [
    "FIFO In",
    "FIFO Out"
-  ]
+  ],
+  "saved_values": []
  },
  {
   "kind": "FIFO Get Number of Elements to Read",
@@ -97,7 +101,8 @@
    "Number of Elements to Read",
    "FIFO In",
    "FIFO Out"
-  ]
+  ],
+  "saved_values": []
  },
  {
   "kind": "Register Read",
@@ -115,7 +120,8 @@
    "Data",
    "Register In",
    "Register Out"
-  ]
+  ],
+  "saved_values": []
  },
  {
   "kind": "Register Write",
@@ -133,7 +139,8 @@
    "Data",
    "Register In",
    "Register Out"
-  ]
+  ],
+  "saved_values": []
  },
  {
   "kind": "Memory Read",
@@ -153,7 +160,8 @@
    "Data",
    "Memory In",
    "Memory Out"
-  ]
+  ],
+  "saved_values": []
  },
  {
   "kind": "Memory Read",
@@ -173,7 +181,8 @@
    "Data",
    "Memory In",
    "Memory Out"
-  ]
+  ],
+  "saved_values": []
  },
  {
   "kind": "Memory",
@@ -193,7 +202,8 @@
    "Data",
    "Memory In",
    "Memory Out"
-  ]
+  ],
+  "saved_values": []
  },
  {
   "kind": "Memory Write",
@@ -213,7 +223,8 @@
    "Data",
    "Memory In",
    "Memory Out"
-  ]
+  ],
+  "saved_values": []
  },
  {
   "kind": "VI-Defined Memory",
@@ -223,10 +234,13 @@
   "terminal_ids": [
    "reference"
   ],
-  "resource_name": "",
+  "resource_name": "Directional Gen Memory",
   "method_name": "",
   "terminal_names": [
    ""
+  ],
+  "saved_values": [
+   "00000016446972656374696f6e616c2047656e204d656d6f7279"
   ]
  },
  {
@@ -237,10 +251,13 @@
   "terminal_ids": [
    "reference"
   ],
-  "resource_name": "",
+  "resource_name": "Directional Speed Memory 1",
   "method_name": "",
   "terminal_names": [
    ""
+  ],
+  "saved_values": [
+   "0000001a446972656374696f6e616c205370656564204d656d6f72792031"
   ]
  },
  {
@@ -251,10 +268,13 @@
   "terminal_ids": [
    "reference"
   ],
-  "resource_name": "",
+  "resource_name": "Cycle Rollover",
   "method_name": "",
   "terminal_names": [
    ""
+  ],
+  "saved_values": [
+   "0000000e4379636c6520526f6c6c6f766572"
   ]
  },
  {
@@ -265,10 +285,13 @@
   "terminal_ids": [
    "reference"
   ],
-  "resource_name": "",
+  "resource_name": "Data FIFO",
   "method_name": "",
   "terminal_names": [
    ""
+  ],
+  "saved_values": [
+   "0000000944617461204649464f"
   ]
  },
  {
@@ -291,7 +314,8 @@
    "Ready for Output",
    "Handshake In",
    "Handshake Out"
-  ]
+  ],
+  "saved_values": []
  },
  {
   "kind": "Handshake Write",
@@ -313,7 +337,8 @@
    "Ready for Input",
    "Handshake In",
    "Handshake Out"
-  ]
+  ],
+  "saved_values": []
  },
  {
   "kind": "FPGA I/O Node",
@@ -331,7 +356,8 @@
    "REF-in",
    "",
    ""
-  ]
+  ],
+  "saved_values": []
  },
  {
   "kind": "FPGA I/O Node",
@@ -379,7 +405,8 @@
    "Connector0/DIO15",
    "",
    ""
-  ]
+  ],
+  "saved_values": []
  },
  {
   "kind": "FPGA I/O Node",
@@ -397,7 +424,8 @@
    "TTL-out2",
    "",
    ""
-  ]
+  ],
+  "saved_values": []
  },
  {
   "kind": "FPGA I/O Node",
@@ -415,7 +443,8 @@
    "",
    "",
    ""
-  ]
+  ],
+  "saved_values": []
  },
  {
   "kind": "FPGA I/O Property Node",
@@ -432,8 +461,9 @@
   "terminal_names": [
    "",
    "",
-   ""
-  ]
+   "Voltage Range"
+  ],
+  "saved_values": []
  },
  {
   "kind": "FPGA I/O Method Node",
@@ -446,12 +476,13 @@
    "0"
   ],
   "resource_name": "",
-  "method_name": "",
+  "method_name": "Set Output Enable",
   "terminal_names": [
    "",
    "",
-   ""
-  ]
+   "Enable"
+  ],
+  "saved_values": []
  },
  {
   "kind": "Butterworth Filter",
@@ -473,6 +504,7 @@
    "reset",
    "configuration",
    "channel index"
-  ]
+  ],
+  "saved_values": []
  }
 ]

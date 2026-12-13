@@ -15,7 +15,16 @@ whose meaning the bytes prove are read:
   count before it. Its ``<MethodSet>`` lists the methods of the resource;
 * an **item record**: ``u32 length, name, [u16], u32 length, id``, the name of
   an item followed by the ``<id>`` of the terminal it is for. A record that
-  binds a name to one of the node's terminal ids names that terminal.
+  binds a name to one of the node's terminal ids names that terminal;
+* a **resource record** (VI-Defined Memory, Register and FIFO Configuration):
+  the constant bytes ``45 ff 45 ff 7d ff 01 ff``, once in the blob, then the
+  resource's name as a string; read only when the saved value of the node's
+  own terminal, or a second copy in the blob, records the same name;
+* an **item list** (FPGA I/O Property and Method nodes): ``u32 K`` then K
+  items, each its name, its type and the same name again, the next item
+  starting where the copy ends. Item i is the terminal whose ``<id>`` is the
+  decimal i. A Method node's method is a string at offset 8 (a u8 length), then
+  its copy as a counted string, that the interface lists as a method.
 
 Anything else stays unread: ``field_spans`` lists the bytes the fields above
 account for, and ``first_unexplained`` the first byte they do not.
@@ -35,6 +44,8 @@ _LABEL_KIND = 2
 _LABEL_TAIL = b"\xff\xff\xff\xfe"
 _MAX_LABEL = 255
 _MAX_NAME = 255
+_RESOURCE_MARKER = bytes.fromhex("45ff45ff7dff01ff")
+_MAX_ITEMS = 64
 _ITEM_GAPS = (2, 0)
 """Bytes between an item's name and its terminal id: a u16 (an FPGA I/O Node's
 second copy of an item, ``00 00`` or ``00 01``) or none (every other record
@@ -236,6 +247,89 @@ def selected_method(raw: bytes, terminal_ids: list[str]) -> str:
     return chosen.pop() if len(chosen) == 1 else ""
 
 
+def declared_name(raw: bytes, saved_values: list[bytes]) -> str:
+    """The resource name of a resource record. The marker must occur once and a
+    printable counted string follow it; the name counts when a saved value of
+    the node's own terminals is that string (``u32 length, name``) or the blob
+    records it a second time. "" otherwise."""
+    if raw.count(_RESOURCE_MARKER) != 1:
+        return ""
+    found = _string_at(raw, raw.index(_RESOURCE_MARKER) + len(_RESOURCE_MARKER))
+    if found is None:
+        return ""
+    name = found[0]
+    counted = struct.pack(">I", len(name.encode())) + name.encode()
+    if counted in saved_values or raw.count(name.encode()) > 1:
+        return strip_guid(name)
+    return ""
+
+
+def _counted_ascii(raw: bytes, offset: int) -> tuple[bytes, int] | None:
+    """The printable ASCII string of 2 to 120 bytes with a u32 count at
+    ``offset`` (its text with the count, and the offset just past it)."""
+    if offset < 0 or offset + 4 > len(raw):
+        return None
+    n = int.from_bytes(raw[offset : offset + 4], "big")
+    end = offset + 4 + n
+    if not 2 <= n <= 120 or end > len(raw):
+        return None
+    if not _printable_ascii(raw[offset + 4 : end]):
+        return None
+    return raw[offset : end], end
+
+
+def item_list(raw: bytes, terminal_ids: list[str]) -> list[str]:
+    """The names of an item list (module docstring): ``u32 K`` then K items,
+    each a counted name and, later, the same counted name again with the next
+    item right after it. K must be the number of terminals whose ``<id>`` is a
+    decimal ordinal (``0``, ``1``, ...), and exactly one place in the blob must
+    hold such a list; [] otherwise."""
+    ids = set(terminal_ids)
+    ordinals = {str(i) for i in range(len(ids))} & ids
+    found: list[list[str]] = []
+    for start in range(4, len(raw) - 4):
+        count = int.from_bytes(raw[start - 4 : start], "big")
+        if count != len(ordinals) or not 1 <= count <= _MAX_ITEMS:
+            continue
+        names: list[str] = []
+        at = start
+        for _ in range(count):
+            head = _counted_ascii(raw, at)
+            if head is None:
+                break
+            copy = raw.find(head[0], head[1])
+            if copy < 0:
+                break
+            names.append(head[0][4:].decode("ascii"))
+            at = copy + len(head[0])
+        else:
+            found.append(names)
+    return found[0] if len(found) == 1 else []
+
+
+def method_item(raw: bytes) -> str:
+    """The method of an FPGA I/O Method node: 8 zero bytes, the name as a u8
+    length and text, then the same name as a counted string, that the interface
+    descriptor lists as a method; "" otherwise."""
+    if len(raw) < 9 or raw[:8] != bytes(8):
+        return ""
+    n = raw[8]
+    name = raw[9 : 9 + n]
+    copy = struct.pack(">I", n) + name
+    if n < 2 or not _printable_ascii(name) or raw[9 + n : 9 + n + len(copy)] != copy:
+        return ""
+    for _, _, xml in interface_descriptors(raw):
+        try:
+            root = ET.fromstring(xml)
+        except ET.ParseError:
+            continue
+        if name.decode("ascii") in {
+            m.get("name") for m in root.findall("./MethodSet/Method")
+        }:
+            return name.decode("ascii")
+    return ""
+
+
 @dataclass(frozen=True)
 class XNodeNames:
     """What an XNode's ``<StateData>`` proves: the bound resource (the
@@ -248,15 +342,29 @@ class XNodeNames:
     terminal_names: list[str]
 
 
-def decode_names(raw: bytes, terminal_ids: list[str]) -> XNodeNames:
+def decode_names(
+    raw: bytes,
+    terminal_ids: list[str],
+    saved_values: list[bytes] | None = None,
+    has_item_list: bool = False,
+) -> XNodeNames:
     """Decode ``raw`` by its fields (module docstring). ``terminal_ids`` is the
-    ``<id>`` of every terminal of the node, in termList order."""
+    ``<id>`` of every terminal of the node, in termList order;
+    ``saved_values`` the saved values of its terminals; ``has_item_list``
+    whether the node's kind stores an item list (FPGA I/O Property and Method
+    nodes)."""
     records = item_records(raw, terminal_ids)
-    return XNodeNames(
-        strip_guid(leading_name(raw)),
-        selected_method(raw, terminal_ids),
-        [bound_name(records, i) for i in terminal_ids],
-    )
+    names = [bound_name(records, i) for i in terminal_ids]
+    method = selected_method(raw, terminal_ids)
+    if has_item_list:
+        listed = item_list(raw, terminal_ids)
+        names = [
+            name or (listed[int(i)] if i.isdecimal() and int(i) < len(listed) else "")
+            for name, i in zip(names, terminal_ids, strict=True)
+        ]
+        method = method or method_item(raw)
+    resource = strip_guid(leading_name(raw)) or declared_name(raw, saved_values or [])
+    return XNodeNames(resource, method, names)
 
 
 def field_spans(raw: bytes, terminal_ids: list[str]) -> list[StateField]:
