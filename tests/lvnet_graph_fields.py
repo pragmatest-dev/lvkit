@@ -389,6 +389,11 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
             "(spec §11.1 writes `primitive-id=`)",
         ),
         prim_index=known_loss("graph/queries.py:960", "describe only; no netlist read"),
+        unread_contents=derived(
+            "graph/construction.py:1160-1170",
+            "the nodes inside a node lvkit has no handler for; each is its own "
+            "instance in the netlist, shown beside it; code generation reads it",
+        ),
         obj_flags=known_loss(
             "codegen/nodes/ops/search_and_replace.py:172",
             "the mode bits of Search and Replace String, Write To Text File and "

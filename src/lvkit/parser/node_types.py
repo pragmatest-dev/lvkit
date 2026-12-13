@@ -17,6 +17,7 @@ from typing import Any
 
 from ..models import MAP_ACCESS_NODE_TYPE, LVType, PropertyDef, PropertySegment
 from ..text_encoding import decode_labview_text
+from .constants import UNHANDLED_NODE_LABVIEW_NAMES
 from .error_ring import ErrorRing
 from .event_reg_item import event_row_codes
 from .extfunc import (
@@ -2177,6 +2178,10 @@ _HANDLERS: list[NodeTypeHandler] = [
     DecomposeRecomposeStructureHandler(),
     ExtFuncHandler(),
     GenericHandler("interLeave", "Interleave 1D Arrays"),
+    # Node-shaped classes the generator converts (nodes/decimate.py, the
+    # ``mergeSignal`` catalog entry), named by their stored class.
+    GenericHandler("decimate"),
+    GenericHandler("mergeSignal"),
     # Built-in primitives with specialized XML classes.
     # aDelete/aIndx/subset resolve by XML class via the node_types section of
     # primitives.json, so they carry NO primResID. Their old numeric IDs were
@@ -2240,4 +2245,6 @@ def get_display_name(node_type: str) -> str:
         Human-readable display name (e.g., "Compound Arithmetic")
     """
     handler = NODE_HANDLERS.get(node_type)
-    return handler.display_name if handler else node_type
+    if handler:
+        return handler.display_name
+    return UNHANDLED_NODE_LABVIEW_NAMES.get(node_type, node_type)

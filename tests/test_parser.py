@@ -2361,9 +2361,9 @@ def test_every_registered_handler_is_reachable_by_extraction() -> None:
     termList, not in any allowlist) -- confirmed end to end against real
     corpus FPGA VIs, not just by this handler's registration.
 
-    "extFunc" (a Call Library Function Node) and "interLeave" (Interleave 1D
-    Arrays) are reached the same way; their handlers only supply the display
-    name."""
+    "extFunc" (a Call Library Function Node), "interLeave" (Interleave 1D
+    Arrays), "decimate" and "mergeSignal" are reached the same way; their
+    handlers only supply the display name."""
     from lvkit.parser.constants import OPERATION_NODE_CLASSES
     from lvkit.parser.node_types import NODE_HANDLERS
 
@@ -2372,6 +2372,8 @@ def test_every_registered_handler_is_reachable_by_extraction() -> None:
         "xNode",
         "extFunc",
         "interLeave",
+        "decimate",
+        "mergeSignal",
     }
     unreachable = sorted(set(NODE_HANDLERS) - reachable)
     assert not unreachable, (
