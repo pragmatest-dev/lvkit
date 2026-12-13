@@ -52,7 +52,7 @@ def structure_body_glyph(
     glyph: StructureBodyGlyph
     if node_type == "forLoop":
         glyph = ForLoopGlyph()
-    elif node_type == "whileLoop":
+    elif node_type in ("whileLoop", "timeLoop"):
         glyph = WhileLoopGlyph()
     # Disable-family structures serialize as commentNode; the kind picks the
     # class (Type Specialization = solid box + icon; the rest = dotted box).
@@ -68,7 +68,7 @@ def structure_body_glyph(
         glyph = CaseGlyph(border_color=border_color, case_insensitive=case_insensitive)
     elif node_type in ("seq", "sequence"):
         glyph = StackedSequenceGlyph(border_color=border_color)
-    elif node_type == "flatSequence":
+    elif node_type in ("flatSequence", "timeSequence"):
         glyph = FlatSequenceGlyph(
             dividers=dividers, border_color=border_color, frame_colors=frame_colors
         )

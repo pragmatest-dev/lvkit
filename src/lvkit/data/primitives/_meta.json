@@ -10,20 +10,10 @@
   },
   "node_types": {
     "timeLoop": {
-      "name": "Timed Loop",
-      "gap_reason": "A Timed Loop's timing source, period and frames are not converted yet."
+      "name": "Timed Loop"
     },
     "timeSequence": {
-      "name": "Timed Sequence",
-      "gap_reason": "A Timed Sequence's timing source, period and frames are not converted yet."
-    },
-    "timeFlatSequence": {
-      "name": "Timed Sequence",
-      "gap_reason": "A Timed Sequence's timing source, period and frames are not converted yet."
-    },
-    "xDataNode": {
-      "name": "Timed Loop or Timed Sequence data node",
-      "gap_reason": "The Input, Left Data, Right Data and Output Nodes of a Timed Loop or Timed Sequence read and set its timing, which is not converted yet."
+      "name": "Timed Sequence"
     },
     "decimate": {
       "name": "Decimate 1D Array"

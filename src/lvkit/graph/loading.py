@@ -83,6 +83,7 @@ from .llb_members import file_is_present, llb_member_copy, vi_bytes_file
 from .load_problems import (
     CLASS_MEMBER_ATTR,
     repeated_frame_problems,
+    timed_frame_problems,
     unhandled_node_problems,
     unread_condition_problems,
     unread_panel_problems,
@@ -1758,6 +1759,7 @@ class LoadingMixin:
         shown_as = self.vi_label(source_file)
         for problem in (
             *repeated_frame_problems(vi.block_diagram, shown_as),
+            *timed_frame_problems(vi.block_diagram, shown_as),
             *unread_condition_problems(vi.block_diagram, shown_as),
             *(
                 ()

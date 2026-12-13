@@ -198,15 +198,17 @@ from .netlist_models import (
     PropertyNodeSettings,
     ReferenceTarget,
     SubviSettings,
+    TimedLoopSettings,
     WhileLoopSettings,
 )
 from .structure_words import (
     CASE_WORD,
     DISABLE_WORDS,
     EVENT_WORD,
-    FLAT_SEQUENCE_WORD,
     IN_PLACE_WORD,
+    LOOP_SCOPE_KIND_OF_WORD,
     LOOP_WORDS,
+    SEQUENCE_KIND_OF_WORD,
     SEQUENCE_WORDS,
 )
 
@@ -721,7 +723,9 @@ def _reconstruct_scope(
         outputs, condition, has_condition = loop_outputs(item, terminals, registry)
         condition_mode = (
             item.settings.stop
-            if isinstance(item.settings, ForLoopSettings | WhileLoopSettings)
+            if isinstance(
+                item.settings, ForLoopSettings | WhileLoopSettings | TimedLoopSettings
+            )
             else None
         )
         if (condition_mode is not None) != has_condition:
@@ -742,7 +746,7 @@ def _reconstruct_scope(
             )
         return NetlistScope(
             uid=item.uid,
-            kind="while" if item.kind == "while-loop" else "for",
+            kind=LOOP_SCOPE_KIND_OF_WORD[item.kind],
             frames=[frame],
             outputs=outputs,
             terminals=terminals,
@@ -763,7 +767,7 @@ def _reconstruct_scope(
             kind="sequence",
             frames=frames,
             outputs=outputs,
-            sequence_is_flat=(item.kind == FLAT_SEQUENCE_WORD),
+            sequence_kind=SEQUENCE_KIND_OF_WORD[item.kind],
             terminals=terminals,
         )
 

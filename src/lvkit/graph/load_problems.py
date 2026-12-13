@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 
 import networkx as nx
 
+from ..models import LoopKind, SequenceKind
 from ..parser.nodes.unhandled import is_unhandled_class, unhandled_node_label
 from ..primitive_resolver import PrimitiveResolver
 from ..run_report import (
@@ -76,6 +77,37 @@ def repeated_frame_problems(bd: ParsedBlockDiagram, vi: str) -> list[Problem]:
                     )
                 )
             seen.add(value)
+    return problems
+
+
+def timed_frame_problems(bd: ParsedBlockDiagram, vi: str) -> list[Problem]:
+    """One problem for each Timed Loop with more than one diagram and each Timed
+    Sequence with more than one frame: lvkit reads one frame of a timed structure
+    (every one stored so far has exactly one), and shows no more of it. ``vi`` is
+    the VI as the user sees it."""
+    problems: list[Problem] = []
+    structures: list[tuple[str, str, int]] = [
+        *(
+            ("Timed Loop", loop.uid, loop.diagram_count)
+            for loop in bd.loops
+            if loop.loop_type is LoopKind.TIMED
+        ),
+        *(
+            ("Timed Sequence", seq.uid, len(seq.frames))
+            for seq in bd.flat_sequences
+            if seq.kind is SequenceKind.TIMED
+        ),
+    ]
+    for what, uid, count in structures:
+        if count > 1:
+            problems.append(
+                Problem(
+                    vi=vi,
+                    stage=ProblemStage.LOAD,
+                    kind=ProblemKind.NODE_NOT_READ,
+                    reason=f"{what} {uid} has {count} frames; lvkit reads only one",
+                )
+            )
     return problems
 
 

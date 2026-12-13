@@ -16,7 +16,9 @@ from lvkit.models import (
     DisableStructureKind,
     EventFrame,
     FrameEvent,
+    LoopKind,
     SequenceFrame,
+    SequenceKind,
     Terminal,
     TerminalDirection,
 )
@@ -67,7 +69,7 @@ class StructureBuildHandler(ABC):
 
 
 class LoopBuildHandler(StructureBuildHandler):
-    node_types = ("whileLoop", "forLoop")
+    node_types = (LoopKind.WHILE, LoopKind.FOR, LoopKind.TIMED)
 
     def build(self, node, node_name, q_node_uid, ctx):
         loop_struct = ctx.loop_by_uid.get(node.uid)
@@ -78,10 +80,13 @@ class LoopBuildHandler(StructureBuildHandler):
         parallel_static_workers: int | None = None
         hidden_border_terminals: frozenset[str] = frozenset()
         bg_color: str | None = None
+        timing = None
 
         parser_tunnels: list = []
         if loop_struct:
             parser_tunnels = loop_struct.tunnels
+            if loop_struct.timing is not None:
+                timing = loop_struct.timing.map_ids(ctx.qid)
             if loop_struct.stop_condition_terminal_uid:
                 stop_cond = ctx.qid(loop_struct.stop_condition_terminal_uid)
             if loop_struct.iteration_terminal_uid:
@@ -105,7 +110,8 @@ class LoopBuildHandler(StructureBuildHandler):
             caption=node.caption,
             node_type=node.node_type,
             terminals=structure_terminals,
-            loop_type=node.node_type,
+            loop_type=LoopKind(node.node_type),
+            timing=timing,
             stop_condition_terminal=stop_cond,
             iteration_terminal=iteration,
             stop_condition_inverted=stop_cond_inverted,
@@ -328,7 +334,7 @@ def _join_sequence_locals(
 
 
 class SequenceBuildHandler(StructureBuildHandler):
-    node_types = ("flatSequence", "seq", "sequence")
+    node_types = ("flatSequence", "seq", "sequence", "timeSequence")
 
     def build(self, node, node_name, q_node_uid, ctx):
         flat_seq = ctx.flatseq_by_uid.get(node.uid)
@@ -357,7 +363,12 @@ class SequenceBuildHandler(StructureBuildHandler):
                 _join_sequence_locals(flat_seq, q_node_uid, ctx) if flat_seq else []
             ),
             displayed_frame=(flat_seq.displayed_frame if flat_seq else None),
-            is_flat=(flat_seq.is_flat if flat_seq else True),
+            sequence_kind=(flat_seq.kind if flat_seq else SequenceKind.FLAT),
+            timing=(
+                flat_seq.timing.map_ids(ctx.qid)
+                if flat_seq and flat_seq.timing is not None
+                else None
+            ),
             bg_color=_first_frame_bg_color(seq_frames),
         )
 

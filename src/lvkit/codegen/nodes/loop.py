@@ -9,6 +9,7 @@ from lvkit.conversion_gap import ConversionGap
 from lvkit.graph.models import ConstantNode, LoopNode
 from lvkit.graph.shift_registers import pair_by_position
 from lvkit.models import (
+    LoopKind,
     LVType,
     LVTypeKind,
     Tunnel,
@@ -59,7 +60,9 @@ def _tunnel_is_input(outer_term_uid: str | None, term_by_id: dict) -> bool:
 
 def generate(node: LoopNode, ctx: CodeGenContext) -> CodeFragment:
     """Generate code for a loop structure."""
-    loop_type = node.loop_type or "whileLoop"
+    loop_type = node.loop_type
+    if loop_type is LoopKind.TIMED:
+        raise ConversionGap("a Timed Loop has no code generation yet", node)
     tunnels = ctx.tunnels(node)
     inner_nodes = ctx.child_nodes(node)
 

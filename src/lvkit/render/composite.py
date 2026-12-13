@@ -76,7 +76,7 @@ def _is_interactive_structure(node: object) -> bool:
     STACKED sequence (a flat sequence shows every frame, so it is not paged)."""
     return isinstance(
         node, (CaseStructureNode, DisableStructureNode, EventStructureNode)
-    ) or (isinstance(node, SequenceNode) and node.node_type != "flatSequence")
+    ) or (isinstance(node, SequenceNode) and not node.sequence_kind.drawn_flat)
 
 
 def _error_border_color(
@@ -319,7 +319,7 @@ class StructureObject(RenderObject):
             rs.node.kind if isinstance(rs.node, DisableStructureNode) else None
         )
         frame_colors = None
-        if isinstance(rs.node, SequenceNode) and rs.node.is_flat:
+        if isinstance(rs.node, SequenceNode) and rs.node.sequence_kind.drawn_flat:
             # Every frame shows at once, side by side -- each compartment
             # needs its OWN saved color, in frame order (matching rs.dividers'
             # left-to-right order), not the single shared bg_color every

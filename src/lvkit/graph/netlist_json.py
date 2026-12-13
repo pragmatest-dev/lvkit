@@ -542,7 +542,7 @@ def _item_to_dict(
     # Loop-only facts (see NetlistScope docstring) -- omitted for non-loop
     # scope kinds rather than always-present-but-empty, to keep the JSON
     # shape for case/sequence/disabled/event scopes unchanged.
-    if item.kind in ("for", "while"):
+    if item.kind in ("for", "while", "timed"):
         d["condition"] = (
             _netref_to_dict(item.condition, names) if item.condition else None
         )

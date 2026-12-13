@@ -124,6 +124,7 @@ from .netlist_models import (
     ObjectNodeSettings,
     StructureTerminal,
     TerminalSettings,
+    TimedLoopSettings,
     TypeText,
     UidText,
     UnknownDefault,
@@ -734,7 +735,9 @@ def _render_lvnet_loop_scope(
 def _loop_has_condition(scope: NetlistScope) -> bool:
     """Whether the loop has a conditional terminal (its ``stop`` setting)."""
     return (
-        isinstance(scope.settings, ForLoopSettings | WhileLoopSettings)
+        isinstance(
+            scope.settings, ForLoopSettings | WhileLoopSettings | TimedLoopSettings
+        )
         and scope.settings.stop is not None
     )
 
@@ -884,7 +887,7 @@ def _render_lvnet_scope(
 ) -> None:
     if scope.kind == "case":
         _render_lvnet_case_scope(scope, indent, lines, handles, verbose=verbose)
-    elif scope.kind in ("for", "while"):
+    elif scope.kind in ("for", "while", "timed"):
         _render_lvnet_loop_scope(scope, indent, lines, handles, verbose=verbose)
     elif scope.kind == "sequence":
         _render_lvnet_sequence_scope(scope, indent, lines, handles, verbose=verbose)

@@ -91,6 +91,7 @@ class NodeKind(StrEnum):
     CASE = "case"
     WHILE = "while"
     FOR = "for"
+    TIMED = "timed"
     SEQUENCE = "sequence"
     EVENT = "event"
     DISABLED = "disabled"

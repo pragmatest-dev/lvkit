@@ -17,8 +17,11 @@ from ..models import (
     EventFrame,
     EventRegRow,
     FixedPointFormat,
+    LoopKind,
     LVType,
     PaneSlot,
+    SequenceKind,
+    TimedParts,
     Tunnel,
     UnwritableValue,
 )
@@ -276,7 +279,7 @@ class ParsedLoopStructure:
     """
 
     uid: str
-    loop_type: str  # "whileLoop" or "forLoop"
+    loop_type: LoopKind
     boundary_terminal_uids: list[str] = field(default_factory=list)
     tunnels: list[Tunnel] = field(default_factory=list)
     inner_diagram_uid: str | None = None
@@ -307,6 +310,10 @@ class ParsedLoopStructure:
     # DIRECT-CHILD ``<bgColor>`` (``parser.utils.heap_color``). None when
     # absent/unparseable (falls back to the theme default fill).
     bg_color: str | None = None
+    # Timed Loop only: its four data nodes as the file names them on the loop, and
+    # the number of diagrams (frames) it holds; None / 1 for any other loop.
+    timing: TimedParts | None = None
+    diagram_count: int = 1
 
 
 from ..models import CaseFrame, SequenceFrame, SequenceLocal  # noqa: E402
@@ -459,12 +466,14 @@ class ParsedFlatSequenceStructure:
     # (which shows every frame) and None when ``dIdx`` is an out-of-range
     # legacy global-diagram ordinal. Consumed by the renderer's initial view.
     displayed_frame: int | None = None
-    # EXPLICIT flat-vs-stacked discriminator, straight from the XML class
-    # (``sequence.py``'s ``seq_class``: ``"flatSequence"`` -> True, ``"seq"``/
-    # ``"sequence"`` -> False) -- NOT inferred from ``displayed_frame`` (that
-    # field is None for a flat sequence AND for a stacked one with an
-    # out-of-range legacy ``dIdx``, so it is not a clean proxy for this axis).
-    is_flat: bool = True
+    # Which sequence this is, straight from the XML class (``sequence.py``'s
+    # ``seq_class``) -- NOT inferred from ``displayed_frame`` (that field is None
+    # for a flat sequence AND for a stacked one with an out-of-range legacy
+    # ``dIdx``, so it is not a clean proxy for this axis).
+    kind: SequenceKind = SequenceKind.FLAT
+    # Timed Sequence only: its four data nodes as the file names them; None for
+    # a Flat or Stacked Sequence.
+    timing: TimedParts | None = None
 
 
 @dataclass

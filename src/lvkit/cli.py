@@ -2657,7 +2657,7 @@ def _dataflow_label(gnode, kind: str) -> str:
         lt = getattr(gnode, "loop_type", None)
         frames = getattr(gnode, "frames", [])
         if lt:
-            return "While Loop" if lt == "whileLoop" else "For Loop"
+            return f"{lt.title} Loop"
         if frames:
             return f"Case [{len(frames)} frames]"
         return name or "Structure"

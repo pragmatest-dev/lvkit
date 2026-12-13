@@ -292,7 +292,7 @@ def _struct_label(op: AnyGraphNode) -> str:
     if isinstance(op, CaseStructureNode):
         return "Case structure"
     if isinstance(op, LoopNode):
-        return "While loop" if op.loop_type == "whileLoop" else "For loop"
+        return f"{op.loop_type.title} loop"
     if isinstance(op, SequenceNode):
         return f"{op.kind_word} sequence"
     if isinstance(op, EventStructureNode):

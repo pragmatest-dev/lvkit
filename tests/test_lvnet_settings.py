@@ -65,6 +65,7 @@ from lvkit.graph.netlist_models import (
     StructureTerminalSettings,
     SubdiagramSettings,
     SubviSettings,
+    TimedLoopSettings,
     TunnelModeSetting,
     TunnelType,
     UidText,
@@ -108,6 +109,11 @@ _SETTING_CASES: list[tuple[str, NodeSettings, str]] = [
         "while-loop",
         WhileLoopSettings(stop=LoopCondition.CONTINUE_IF_TRUE),
         " with (stop=if-false)",
+    ),
+    (
+        "timed-loop",
+        TimedLoopSettings(stop=LoopCondition.STOP_IF_TRUE),
+        " with (stop=if-true)",
     ),
     ("for-loop", ForLoopSettings(), ""),
     ("for-loop", ForLoopSettings(stop=LoopCondition.STOP_IF_TRUE), " with (stop=if-true)"),  # noqa: E501

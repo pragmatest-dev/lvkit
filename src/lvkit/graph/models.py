@@ -21,12 +21,15 @@ from ..models import (
     ClusterField,
     DisableStructureKind,
     EventFrame,
+    LoopKind,
     LVType,
     PropertyDef,
     ScalarValue,
     SequenceFrame,
+    SequenceKind,
     SharedVariableKind,
     Terminal,
+    TimedParts,
     UnwritableValue,
     VIKind,
 )
@@ -264,6 +267,10 @@ class PrimitiveNode(GraphNode):
     # XNode only: the recorded path of its library file, from its XNXI link
     # record (parser/xnode_links.py); "" when no record names the node.
     xnode_library_path: str = ""
+    # XNode that stores its state as a typed value (a Timed Loop's data node): the
+    # state's stored bytes as hex and the type they are stored by.
+    xnode_state_data: str | None = None
+    xnode_state_type: LVType | None = None
     # Convert Unit node (class uCast) only: the unit string drawn on it.
     unit: str | None = None
     # Error Ring XNode only: its configuration (parser/error_ring.py); None
@@ -352,9 +359,9 @@ class CaseStructureNode(StructureNode):
 
 
 class LoopNode(StructureNode):
-    """A while or for loop."""
+    """A While Loop, For Loop or Timed Loop."""
 
-    loop_type: str | None = None  # "whileLoop" or "forLoop"
+    loop_type: LoopKind = LoopKind.WHILE
     stop_condition_terminal: str | None = None
     # The iteration terminal ``i``, whether or not anything reads it.
     iteration_terminal: str | None = None
@@ -366,6 +373,9 @@ class LoopNode(StructureNode):
     # ParsedLoopStructure.parallel / .parallel_static_workers.
     parallel: bool = False
     parallel_static_workers: int | None = None
+    # Timed Loop only: its four data nodes (qualified node ids), as the file
+    # names them on the loop; None for a While or For Loop.
+    timing: TimedParts | None = None
     # Border-terminal KINDS ("i"/"N"/"cond") hidden via LabVIEW's "Visible
     # Items" (objFlags bit 0x800000 on the inner sRN term). The renderer omits
     # a hidden terminal's glyph; a future viewer toggle can reveal them. Empty
@@ -414,17 +424,19 @@ class SequenceNode(StructureNode):
     # and when ``dIdx`` is an out-of-range legacy ordinal → renderer opens
     # frame 0.
     displayed_frame: int | None = None
-    # EXPLICIT flat-vs-stacked discriminator (from the parser's XML class,
-    # ``ParsedFlatSequenceStructure.is_flat``) — NOT inferred from
+    # Which sequence this is (from the parser's XML class,
+    # ``ParsedFlatSequenceStructure.kind``) -- NOT inferred from
     # ``displayed_frame`` (ambiguous: None for both a flat sequence and an
-    # out-of-range legacy stacked one). True = Flat Sequence, False = Stacked
-    # Sequence.
-    is_flat: bool = True
+    # out-of-range legacy stacked one).
+    sequence_kind: SequenceKind = SequenceKind.FLAT
+    # Timed Sequence only: its four data nodes (qualified node ids), as the file
+    # names them; None for a Flat or Stacked Sequence.
+    timing: TimedParts | None = None
 
     @property
     def kind_word(self) -> str:
-        """``Flat`` or ``Stacked`` -- which kind of sequence this is."""
-        return "Flat" if self.is_flat else "Stacked"
+        """``Flat``, ``Stacked`` or ``Timed`` -- which kind of sequence this is."""
+        return self.sequence_kind.value.capitalize()
 
 
 class InPlaceNode(StructureNode):

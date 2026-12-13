@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 
-from lvkit.models import SequenceFrame, SequenceLocal, Tunnel
+from lvkit.models import SequenceFrame, SequenceKind, SequenceLocal, Tunnel
 
-from ..constants import TERMINAL_CLASS, TUNNEL_DCO_CLASSES
+from ..constants import NODE_CLASS_TIME_SEQUENCE, TERMINAL_CLASS, TUNNEL_DCO_CLASSES
 from ..models import ParsedFlatSequenceStructure
 from ..utils import heap_color
 from .base import (
@@ -14,11 +14,21 @@ from .base import (
     frame_inner_node_uids,
     parse_displayed_frame,
 )
+from .timed import timed_sequence_frames, timed_sequence_parts
 
 # Both flat and stacked sequences enforce sequential execution.
 # Flat: class="flatSequence", frames under <sequenceList>
 # Stacked: class="seq", frames under <diagramList>
-_SEQ_CLASSES = ("flatSequence", "seq", "sequence")
+# Timed: class="timeSequence", frames are the ``timeFlatSequenceFrame`` elements
+# nested under its diagram (see ``timed.py``)
+_SEQ_CLASSES = ("flatSequence", "seq", "sequence", NODE_CLASS_TIME_SEQUENCE)
+
+_KIND_OF_CLASS = {
+    "flatSequence": SequenceKind.FLAT,
+    "seq": SequenceKind.STACKED,
+    "sequence": SequenceKind.STACKED,
+    NODE_CLASS_TIME_SEQUENCE: SequenceKind.TIMED,
+}
 
 
 def extract_flat_sequences(
@@ -60,26 +70,32 @@ def _extract_one_sequence(
     all_tunnels: list[Tunnel] = []
     frames: list[SequenceFrame] = []
 
-    # Find frame container:
+    # Find the frames:
     # flatSequence uses <sequenceList> with sequenceFrame children
     # stacked seq uses <diagramList> with diag children
-    if seq_class == "flatSequence":
-        frame_container = seq_elem.find("sequenceList")
-        frame_class = "sequenceFrame"
+    # timeSequence nests its timeFlatSequenceFrame children (timed.py)
+    kind = _KIND_OF_CLASS[seq_class]
+    frame_elems: list[ET.Element]
+    if kind is SequenceKind.TIMED:
+        frame_elems = timed_sequence_frames(seq_elem)
     else:
-        frame_container = seq_elem.find("diagramList")
-        frame_class = "diag"
-
-    if frame_container is None:
-        return None
+        if kind is SequenceKind.FLAT:
+            frame_container = seq_elem.find("sequenceList")
+            frame_class = "sequenceFrame"
+        else:
+            frame_container = seq_elem.find("diagramList")
+            frame_class = "diag"
+        if frame_container is None:
+            return None
+        frame_elems = frame_container.findall(
+            f"SL__arrayElement[@class='{frame_class}']"
+        )
 
     # Also extract tunnels from the sequence's own termList (a Stacked Sequence's
     # tunnel has one inner face per frame, in frame order)
     _extract_tunnels_from_termlist(seq_elem, all_tunnels)
 
-    for i, frame_elem in enumerate(
-        frame_container.findall(f"SL__arrayElement[@class='{frame_class}']")
-    ):
+    for i, frame_elem in enumerate(frame_elems):
         frame_uid = frame_elem.get("uid")
         if not frame_uid:
             continue
@@ -103,7 +119,7 @@ def _extract_one_sequence(
     # a flat sequence shows every frame side by side (no single initial view).
     displayed_frame = (
         parse_displayed_frame(seq_elem, len(frames))
-        if seq_class != "flatSequence"
+        if kind is SequenceKind.STACKED
         else None
     )
 
@@ -113,7 +129,12 @@ def _extract_one_sequence(
         frames=frames,
         sequence_locals=_extract_sequence_locals(seq_elem),
         displayed_frame=displayed_frame,
-        is_flat=(seq_class == "flatSequence"),
+        kind=kind,
+        timing=(
+            timed_sequence_parts(seq_elem, frame_elems)
+            if kind is SequenceKind.TIMED
+            else None
+        ),
     )
 
 

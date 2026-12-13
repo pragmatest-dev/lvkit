@@ -383,6 +383,14 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
     **_rows(
         gm.PrimitiveNode,
         kind=carried("NetlistInstance.kind", f"{_BUILD}:1388-1413"),
+        xnode_state_data=carried(
+            "XDataNodeSettings.configuration",
+            "graph/timed_structure.py:configuration_text",
+        ),
+        xnode_state_type=carried(
+            "XDataNodeSettings.configuration",
+            "graph/timed_structure.py:configuration_text",
+        ),
         prim_id=known_loss(
             f"{_BUILD}:2414-2416",
             "used to group components, then dropped; the model keeps the name "
@@ -491,6 +499,11 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
     **_rows(
         gm.LoopNode,
         loop_type=carried("NetlistScope.kind", f"{_BUILD}:2178"),
+        timing=carried(
+            "XDataNodeSettings.role",
+            "graph/timed_structure.py:timed_owners",
+            "the structure's four data nodes; each one's role is read from here",
+        ),
         stop_condition_terminal=carried(
             "NetlistScope.condition", f"{_BUILD}:2179-2181"
         ),
@@ -536,7 +549,12 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         frames=carried("NetlistScope.frames", f"{_BUILD}:1983-2000"),
         sequence_locals=carried("NetlistScope.outputs", f"{_BUILD}:2003-2032"),
         displayed_frame=_DISPLAYED,
-        is_flat=carried("NetlistScope.sequence_is_flat", f"{_BUILD}:2033"),
+        sequence_kind=carried("NetlistScope.sequence_kind", f"{_BUILD}:2033"),
+        timing=carried(
+            "XDataNodeSettings.role",
+            "graph/timed_structure.py:timed_owners",
+            "the structure's four data nodes; each one's role is read from here",
+        ),
     ),
     **_rows(
         gm.DisableStructureNode,
@@ -1523,6 +1541,27 @@ GRAPH_FIELDS: dict[tuple[type, str], GraphFieldRule] = {
         detail=derived("models.py:190-191", "the display text names the detail"),
     ),
     **_same(m.FixedPointFormat, ["signed", "word_bits", "integer_bits"], _LV_TYPE),
+    **_rows(
+        m.TimedParts,
+        config_node=carried(
+            "XDataNodeSettings.role", "graph/timed_structure.py:timed_owners"
+        ),
+        output_node=carried(
+            "XDataNodeSettings.role", "graph/timed_structure.py:timed_owners"
+        ),
+        frames=carried(
+            "XDataNodeSettings.role", "graph/timed_structure.py:timed_owners"
+        ),
+    ),
+    **_rows(
+        m.TimedFrameParts,
+        left_node=carried(
+            "XDataNodeSettings.role", "graph/timed_structure.py:timed_owners"
+        ),
+        right_node=carried(
+            "XDataNodeSettings.role", "graph/timed_structure.py:timed_owners"
+        ),
+    ),
     **_rows(
         m.VariantData,
         value_type=known_loss(

@@ -112,6 +112,7 @@ from .netlist_models import (
     ObjectNodeSettings,
     StructureTerminalSettings,
     TerminalSettings,
+    TimedLoopSettings,
     WhileLoopSettings,
 )
 from .structure_words import (
@@ -496,7 +497,13 @@ class ParsedScope:
     drives: tuple[ParsedDrive, ...] = ()
     # The structure's ``(<settings>)`` (a case, a loop); ``None`` for a structure
     # with none.
-    settings: CaseSettings | ForLoopSettings | WhileLoopSettings | None = None
+    settings: (
+        CaseSettings
+        | ForLoopSettings
+        | WhileLoopSettings
+        | TimedLoopSettings
+        | None
+    ) = None
 
 
 ParsedBodyItem = (
@@ -913,7 +920,7 @@ def _parse_loop_scope(
     indent: int,
     word: str,
     uid: str,
-    settings: ForLoopSettings | WhileLoopSettings,
+    settings: ForLoopSettings | WhileLoopSettings | TimedLoopSettings,
 ) -> ParsedScope:
     body_indent = indent + _LVNET_INDENT_WIDTH
     terminals, init_back = _parse_structure_terminals(cursor, body_indent)
@@ -1193,7 +1200,9 @@ def _parse_one_item_or_drive(
     if header is not None:
         word, uid, settings = header
         if word in LOOP_WORDS:
-            assert isinstance(settings, ForLoopSettings | WhileLoopSettings)
+            assert isinstance(
+                settings, ForLoopSettings | WhileLoopSettings | TimedLoopSettings
+            )
             return _parse_loop_scope(cursor, indent, word, uid, settings)
         if word == "case-structure":
             assert isinstance(settings, CaseSettings)

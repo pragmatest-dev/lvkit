@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import ast
 
+from lvkit.conversion_gap import ConversionGap
 from lvkit.graph.models import SequenceNode
 from lvkit.graph.operations import frame_key
+from lvkit.models import SequenceKind
 
 from ..context import CodeGenContext
 from ..fragment import CodeFragment
@@ -20,6 +22,8 @@ def generate(node: SequenceNode, ctx: CodeGenContext) -> CodeFragment:
     Within each frame, independent operations are parallel (handled
     by generate_body's tiered topological sort).
     """
+    if node.sequence_kind is SequenceKind.TIMED:
+        raise ConversionGap("a Timed Sequence has no code generation yet", node)
     if not node.frames:
         return CodeFragment.empty()
 

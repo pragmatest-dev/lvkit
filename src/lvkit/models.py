@@ -1512,6 +1512,104 @@ class DisableStructureKind(StrEnum):
         return "Diagram Disable structure"
 
 
+class LoopKind(StrEnum):
+    """Which loop a ``LoopNode`` is, by the class the file stores for it."""
+
+    WHILE = "whileLoop"
+    FOR = "forLoop"
+    TIMED = "timeLoop"
+
+    @property
+    def title(self) -> str:
+        """The loop's name as LabVIEW writes it before "Loop"."""
+        return {
+            LoopKind.WHILE: "While",
+            LoopKind.FOR: "For",
+            LoopKind.TIMED: "Timed",
+        }[self]
+
+
+class SequenceKind(StrEnum):
+    """Which sequence a ``SequenceNode`` is: a Flat Sequence, a Stacked Sequence
+    or a Timed Sequence (the file stores a Timed Sequence's frames side by side,
+    as a Flat Sequence's)."""
+
+    FLAT = "flat"
+    STACKED = "stacked"
+    TIMED = "timed"
+
+    @property
+    def drawn_flat(self) -> bool:
+        """Whether every frame is drawn side by side (a Flat Sequence and a Timed
+        Sequence) rather than stacked."""
+        return self is not SequenceKind.STACKED
+
+
+class XDataNodeRole(StrEnum):
+    """Which of its structure's four data nodes a Timed Loop or Timed Sequence
+    data node is. The values are the words lvnet writes as ``role=``."""
+
+    INPUT = "input"
+    LEFT_DATA = "left-data"
+    RIGHT_DATA = "right-data"
+    OUTPUT = "output"
+
+
+@dataclass(frozen=True)
+class TimedFrameParts:
+    """The Left Data Node and Right Data Node of one frame of a Timed Loop or Timed
+    Sequence, as node ids."""
+
+    left_node: str
+    right_node: str
+
+
+@dataclass(frozen=True)
+class TimedParts:
+    """The four data nodes of a Timed Loop or Timed Sequence exactly as the file
+    stores them on their owner: the structure names its Input Node and Output
+    Node, and each frame names its Left Data Node and Right Data Node. A node's
+    role is the question this answers (``role_of``); the nodes carry no copy."""
+
+    config_node: str
+    output_node: str
+    frames: tuple[TimedFrameParts, ...]
+
+    def role_of(self, node_id: str) -> XDataNodeRole | None:
+        """Which data node of this structure ``node_id`` is, ``None`` when it is
+        none of them."""
+        if node_id == self.config_node:
+            return XDataNodeRole.INPUT
+        if node_id == self.output_node:
+            return XDataNodeRole.OUTPUT
+        for frame in self.frames:
+            if node_id == frame.left_node:
+                return XDataNodeRole.LEFT_DATA
+            if node_id == frame.right_node:
+                return XDataNodeRole.RIGHT_DATA
+        return None
+
+    def map_ids(self, qualify: Callable[[str], str]) -> TimedParts:
+        """The same parts with every node id passed through ``qualify``."""
+        return TimedParts(
+            qualify(self.config_node),
+            qualify(self.output_node),
+            tuple(
+                TimedFrameParts(qualify(f.left_node), qualify(f.right_node))
+                for f in self.frames
+            ),
+        )
+
+
+class TimingSourceKind(StrEnum):
+    """The kind of a Timed Loop's timing source, the ``Source Type`` its Input
+    Node stores: ``1`` a software clock (the 1 kHz clock of a host Timed Loop),
+    ``8`` an FPGA clock."""
+
+    ONE_KHZ = "1"
+    FPGA = "8"
+
+
 class TunnelMode(StrEnum):
     """A loop tunnel's BASE aggregation mode -- ``dco class="lpTun"`` ONLY (a
     ``None`` ``Tunnel.mode`` means "not a loop tunnel", not "unknown"; every

@@ -69,6 +69,7 @@ from .constants import (
     NODE_CLASS_PROP_NODE,
     NODE_CLASS_SCANF,
     NODE_CLASS_SHIFT_REG,
+    OPAQUE_NODE_CLASSES,
     OPERATION_NODE_CLASSES,
     STRUCTURE_NODE_CLASSES,
     TERMINAL_CLASS,
@@ -231,7 +232,11 @@ from .utils import (
 )
 from .wire_description import wire_description
 from .xml_trees import parsed_xml, xml_scope
-from .xnode_links import name_terminals_by_id, resolve_xnode_libraries
+from .xnode_links import (
+    name_terminals_by_id,
+    resolve_xnode_libraries,
+    resolve_xnode_state_types,
+)
 
 # A single corrupt VI can export a front-panel heap that balloons past 1 GB (a
 # bad LVVariant DataFill); parsing that into an ElementTree can OOM the host.
@@ -618,6 +623,7 @@ def _parse_block_diagram(
     resolve_ext_func_calls(nodes, main_xml, type_map)
     resolve_property_class_types(nodes, type_map)
     resolve_xnode_libraries(nodes, main_xml)
+    resolve_xnode_state_types(nodes, type_map)
     constants = extract_constants(root, default_space, type_map, sessions)
     labels = extract_free_labels(root)
     wires = _extract_wires(root)
@@ -947,15 +953,16 @@ def _inline_dco_definitions(root: ET.Element) -> None:
 
 def _iter_diagram_elements(root: ET.Element) -> Iterator[ET.Element]:
     """Every element under ``root`` in document order, except what lies inside an
-    XNode (``class="xNode"``, e.g. Error Ring): an XNode is one node on the
-    block diagram, and the implementation diagram it stores internally (its own
-    Format String, shift-register node, ...) is not part of the VI's diagram.
-    The XNode element itself is yielded; its subtree is not."""
+    XNode (``class="xNode"``, e.g. Error Ring, or ``class="xDataNode"``, a Timed
+    Loop's data node): an XNode is one node on the block diagram, and the
+    implementation diagram it stores internally (its own Format String,
+    shift-register node, ...) is not part of the VI's diagram. The XNode element
+    itself is yielded; its subtree is not."""
     stack = [root]
     while stack:
         elem = stack.pop()
         yield elem
-        if elem.get("class") != "xNode":
+        if elem.get("class") not in OPAQUE_NODE_CLASSES:
             stack.extend(reversed(elem))
 
 

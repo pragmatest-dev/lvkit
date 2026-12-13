@@ -9,7 +9,7 @@ from typing import NamedTuple
 from ...models import LVType
 from ...session_class import SessionClass
 from ..class_default import class_default
-from ..constants import CONSTANT_DCO_CLASS, TERMINAL_CLASS
+from ..constants import CONSTANT_DCO_CLASS, OPAQUE_NODE_CLASSES, TERMINAL_CLASS
 from ..data_fill import DefaultDataSpace
 from ..fp_heap_type import (
     _multilabel_items,
@@ -218,8 +218,17 @@ def extract_constants(
     """
     constants = []
 
+    inside_opaque = {
+        id(inner)
+        for elem in root.iter()
+        if elem.get("class") in OPAQUE_NODE_CLASSES
+        for inner in elem.iter()
+        if inner is not elem
+    }
     selector = f".//nodeList//SL__arrayElement[@class='{TERMINAL_CLASS}']"
     for term in root.findall(selector):
+        if id(term) in inside_opaque:
+            continue
         dco = term.find(f"dco[@class='{CONSTANT_DCO_CLASS}']")
         if dco is None:
             continue

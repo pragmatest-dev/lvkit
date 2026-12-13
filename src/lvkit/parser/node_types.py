@@ -16,7 +16,13 @@ from enum import IntEnum, StrEnum
 from typing import Any
 
 from ..catalogs import primitive_catalog_for
-from ..models import MAP_ACCESS_NODE_TYPE, LVType, PropertyDef, PropertySegment
+from ..models import (
+    MAP_ACCESS_NODE_TYPE,
+    LoopKind,
+    LVType,
+    PropertyDef,
+    PropertySegment,
+)
 from ..primitive_resolver import PrimitiveResolver
 from ..text_encoding import decode_labview_text
 from .error_ring import ErrorRing
@@ -119,9 +125,9 @@ class ExpressionNode(FormulaNode):
 
 @dataclass
 class LoopNode(ParsedNode):
-    """Loop structure node (class="whileLoop" or "forLoop")."""
+    """Loop structure node (class="whileLoop", "forLoop" or "timeLoop")."""
 
-    loop_type: str = ""  # "whileLoop" or "forLoop"
+    loop_type: LoopKind = field(kw_only=True)
 
 
 @dataclass
@@ -695,7 +701,7 @@ class WhileLoopHandler(NodeTypeHandler):
             label=extract_label(elem),
             caption=extract_caption(elem),
             label_visible=extract_label_shown(elem),
-            loop_type="whileLoop",
+            loop_type=LoopKind.WHILE,
         )
 
 
@@ -713,7 +719,7 @@ class ForLoopHandler(NodeTypeHandler):
             label=extract_label(elem),
             caption=extract_caption(elem),
             label_visible=extract_label_shown(elem),
-            loop_type="forLoop",
+            loop_type=LoopKind.FOR,
         )
 
 
@@ -1022,6 +1028,11 @@ class XNodeNode(ParsedNode):
     # An Error Ring's configuration (``parser/error_ring.py``); ``None`` for
     # another XNode and for an Error Ring whose ``<StateData>`` does not decode.
     error_ring: ErrorRing | None = None
+    # A node that stores its state as a typed value (a Timed Loop's data node):
+    # the id of the type of its ``<stateTD>`` and, once the VI's types are read,
+    # that type (``parser/xnode_links.py``).
+    state_type_id: int | None = None
+    state_type: LVType | None = None
 
 
 def property_rows(elem: ET.Element) -> list[ET.Element]:
@@ -1294,6 +1305,62 @@ class XNodeHandler(NodeTypeHandler):
             terminal_boxes=_xnode_terminal_boxes(elem),
             state_data=state_data,
         )
+
+
+class TimedLoopHandler(NodeTypeHandler):
+    """Handler for Timed Loops (class="timeLoop"). Its border terminals, frame and
+    four data nodes are read with the other loops' (``parser/nodes/loop.py``)."""
+
+    xml_class = "timeLoop"
+    display_name = "Timed Loop"
+
+    def parse(self, elem: ET.Element) -> LoopNode:
+        return LoopNode(
+            uid=elem.get("uid", ""),
+            node_type=self.xml_class,
+            name=None,
+            label=extract_label(elem),
+            caption=extract_caption(elem),
+            label_visible=extract_label_shown(elem),
+            loop_type=LoopKind.TIMED,
+        )
+
+
+class TimedSequenceHandler(NodeTypeHandler):
+    """Handler for Timed Sequences (class="timeSequence"). Its frames and four data
+    nodes are read with the other sequences' (``parser/nodes/sequence.py``)."""
+
+    xml_class = "timeSequence"
+    display_name = "Timed Sequence"
+
+    def parse(self, elem: ET.Element) -> ParsedNode:
+        return ParsedNode(
+            uid=elem.get("uid", ""),
+            node_type=self.xml_class,
+            name=None,
+            label=extract_label(elem),
+            caption=extract_caption(elem),
+            label_visible=extract_label_shown(elem),
+        )
+
+
+class XDataNodeHandler(XNodeHandler):
+    """Handler for the Input, Left Data, Right Data and Output Nodes of a Timed
+    Loop or Timed Sequence (class="xDataNode"): XNodes of one library whose role
+    the owning structure's tags give (``parser/nodes/timed.py``). The node's own
+    display name is localized, so it is not read; the library file names it."""
+
+    xml_class = "xDataNode"
+    display_name = "XDataNode"
+
+    def parse(self, elem: ET.Element) -> XNodeNode:
+        node = super().parse(elem)
+        node.name = node.label or self.display_name
+        node.class_name = ""
+        state_td = elem.findtext("stateTD")
+        if state_td and node.state_data:
+            node.state_type_id = int(state_td, 16)
+        return node
 
 
 class FlatSequenceHandler(NodeTypeHandler):
@@ -1969,6 +2036,9 @@ _HANDLERS: list[NodeTypeHandler] = [
     InvokeNodeHandler(),
     EventRegNodeHandler(),
     XNodeHandler(),
+    XDataNodeHandler(),
+    TimedLoopHandler(),
+    TimedSequenceHandler(),
     FlatSequenceHandler(),
     StackedSequenceHandler(),
     _SequenceAliasHandler(),

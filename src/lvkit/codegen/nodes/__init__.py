@@ -181,6 +181,7 @@ _PRIM_CODEGEN: dict[str, _PrimGen] = {
     "scanf": scanf.generate,
     "extFunc": ext_func.generate,
     "xNode": xnode.generate,
+    "xDataNode": xnode.generate_data_node,
     "eventRegNode": event_register.generate_register,
     "decimate": decimate.generate,
     "interLeave": interleave.generate,

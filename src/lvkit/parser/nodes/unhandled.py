@@ -28,9 +28,9 @@ def is_unhandled_class(node_type: str, catalog: PrimitiveResolver) -> bool:
 
 def unhandled_node_label(node_type: str, catalog: PrimitiveResolver) -> str:
     """How every view and message names a node of a class lvkit has no handler
-    for: LabVIEW's name with the stored class in backticks (``Timed Loop
-    (`timeLoop`)``), or the stored class alone in backticks when ``catalog`` has
-    no name for it."""
+    for: LabVIEW's name with the stored class in backticks (``Name
+    (`class`)``), or the stored class alone in backticks (``scriptNode``) when
+    ``catalog`` has no name for it."""
     name = get_display_name(node_type, catalog)
     return f"`{node_type}`" if name == node_type else f"{name} (`{node_type}`)"
 

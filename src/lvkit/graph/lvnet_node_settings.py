@@ -44,6 +44,7 @@ from .netlist_models import (
     RoleNodeSettings,
     SharedVariableSettings,
     SubviSettings,
+    XDataNodeSettings,
 )
 
 
@@ -58,6 +59,14 @@ def settings_class(kind: NetlistInstanceKind) -> type[NodeLabelSettings]:
     cls = LVNET_SETTINGS_BY_KEYWORD[_LVNET_INSTANCE_KEYWORDS[kind]]
     assert issubclass(cls, NodeLabelSettings)
     return cls
+
+
+def instance_settings_class(instance: NetlistInstance) -> type[NodeLabelSettings]:
+    """The settings dataclass of ``instance``: its kind's, or a Timed Loop data
+    node's own (a function with a ``role``)."""
+    if isinstance(instance.settings, XDataNodeSettings):
+        return XDataNodeSettings
+    return settings_class(instance.kind)
 
 
 def _name_text(name: str | None) -> NameText | None:
@@ -143,9 +152,14 @@ def node_header_settings(
         "label_visible": instance.label_visible if instance.label is not None else None,
         "caption": instance.caption,
     }
-    cls = settings_class(instance.kind)
+    cls = instance_settings_class(instance)
     kind_settings = instance.settings
-    if cls is SubviSettings:
+    if cls is XDataNodeSettings:
+        assert isinstance(kind_settings, XDataNodeSettings)
+        common["role"] = kind_settings.role
+        common["object"] = kind_settings.object
+        common["configuration"] = kind_settings.configuration
+    elif cls is SubviSettings:
         common["polymorphic"] = (
             None if instance.polymorphic is None else NameText(instance.polymorphic)
         )
@@ -255,6 +269,12 @@ def instance_fields(settings: NodeLabelSettings) -> dict[str, Any]:
     elif isinstance(settings, ExpressViSettings):
         fields["settings"] = ExpressViSettings(configuration=settings.configuration)
         fields["pattern"] = settings.pattern
+    elif isinstance(settings, XDataNodeSettings):
+        fields["settings"] = XDataNodeSettings(
+            role=settings.role,
+            object=settings.object,
+            configuration=settings.configuration,
+        )
     elif isinstance(settings, FunctionSettings):
         fields["primitive_id"] = settings.primitive_id
         fields["options"] = _stated_options(settings)

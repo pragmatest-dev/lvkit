@@ -32,6 +32,7 @@ from ..graph.op_walk import _selector_label
 from ..graph.operations import frame_position, position_of, structure_frames
 from ..models import (
     FPTerminal,
+    LoopKind,
     LVType,
     LVTypeKind,
     Terminal,
@@ -346,7 +347,7 @@ def _strip_prefix(qualified_id: str, vi_name: str) -> str:
 
 
 def _is_stacked_sequence(node: AnyGraphNode) -> bool:
-    return isinstance(node, SequenceNode) and node.node_type != "flatSequence"
+    return isinstance(node, SequenceNode) and not node.sequence_kind.drawn_flat
 
 
 def _frame_path(
@@ -577,7 +578,7 @@ def _frame_info(
             default_frame[raw] = str(position_of(node.frames, shown))
         elif (
             isinstance(node, SequenceNode)
-            and node.node_type != "flatSequence"
+            and not node.sequence_kind.drawn_flat
             and node.frames
         ):
             # Open a stacked sequence on the frame LabVIEW last displayed (heap
@@ -799,9 +800,10 @@ _TUNNEL_GLYPH_KIND = {
 # objects (they're not wireable inputs), so their existence comes from
 # this structure-type table, not from finding a graph Terminal or even a
 # successfully-parsed DCO — only their POSITION comes from heap geometry.
-_LOOP_GUARANTEED_KINDS: dict[str, tuple[str, ...]] = {
-    "forLoop": ("N", "i"),
-    "whileLoop": ("i", "cond"),
+_LOOP_GUARANTEED_KINDS: dict[LoopKind, tuple[str, ...]] = {
+    LoopKind.FOR: ("N", "i"),
+    LoopKind.WHILE: ("i", "cond"),
+    LoopKind.TIMED: ("i", "cond"),
 }
 
 
@@ -946,7 +948,7 @@ def _structure_borders(
     # defensive fallback) but not modeled as graph Terminals — position
     # only from heap geometry, matched by the DCO's fixed glyph kind.
     if isinstance(node, LoopNode):
-        for kind in _LOOP_GUARANTEED_KINDS.get(node.loop_type or "", ()):
+        for kind in _LOOP_GUARANTEED_KINDS[node.loop_type]:
             if kind in kinds_present:
                 continue  # already rendered via a real graph Terminal (N)
             match = next(

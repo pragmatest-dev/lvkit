@@ -12,6 +12,7 @@ from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.models import SequenceNode, VINode, WireEnd
 from lvkit.models import (
     SequenceFrame,
+    SequenceKind,
     Terminal,
     Tunnel,
     TunnelTerminal,
@@ -29,9 +30,8 @@ def _mk_seq(
     *,
     id="seq1",
     name="Flat Sequence",
-    kind=None,
     node_type="flatSequence",
-    is_flat=True,
+    sequence_kind=SequenceKind.FLAT,
     frames=(),
     frame_ops=None,
     tunnels=(),
@@ -51,7 +51,7 @@ def _mk_seq(
         vi_path="test.vi",
         name=name,
         node_type=node_type,
-        is_flat=is_flat,
+        sequence_kind=sequence_kind,
         frames=list(frames),
         terminals=list(tunnel_terminals(tunnels)),
     )
@@ -609,7 +609,11 @@ class TestCodeGenRegistry:
         from lvkit.codegen.nodes import generate as generate_node
 
         op = _mk_seq(
-            None, id="1", name="Stacked Sequence", node_type="seq", is_flat=False
+            None,
+            id="1",
+            name="Stacked Sequence",
+            node_type="seq",
+            sequence_kind=SequenceKind.STACKED,
         )
         ctx = CodeGenContext()
         result = generate_node(op, ctx)

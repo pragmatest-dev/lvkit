@@ -56,7 +56,7 @@ from lvkit.graph.netlist_models import (
     WhileLoopSettings,
 )
 from lvkit.graph.netlist_value import constant_model_value
-from lvkit.models import LVType, LVTypeKind
+from lvkit.models import LVType, LVTypeKind, SequenceKind
 
 from .test_lvnet_identity import _assert_graph_identity
 
@@ -574,7 +574,7 @@ def test_a_sequence_drives_a_tunnel_only_in_the_frame_that_wires_it() -> None:
                 1,
             )
         ],
-        sequence_is_flat=True,
+        sequence_kind=SequenceKind.FLAT,
     )
     text, rebuilt = _identity_round_trip(_module(["u", "v"], [scope]))
     assert "tunnel in0 : Boolean = front-panel::'u'" in text

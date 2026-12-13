@@ -48,7 +48,7 @@ from ..graph.models import FormulaNode as GraphFormulaNode
 from ..graph.models import PrimitiveNode as GraphPrimitiveNode
 from ..graph.node_kinds import NodeType
 from ..graph.operations import frame_key, shown_frame_value, structure_frames
-from ..models import FPTerminal
+from ..models import FPTerminal, LoopKind
 from ..parser.constants import NODE_CLASS_CTL_REF_CONST
 from ..parser.node_types import get_display_name
 from ..parser.nodes.event import event_type_name
@@ -1010,7 +1010,7 @@ def _node_kind(node: AnyGraphNode) -> NodeKind:
     if isinstance(node, EventStructureNode):
         return NodeKind.EVENT
     if isinstance(node, LoopNode):
-        return NodeKind.WHILE if node.loop_type == "whileLoop" else NodeKind.FOR
+        return _LOOP_NODE_KIND[node.loop_type]
     if isinstance(node, CaseStructureNode):
         return NodeKind.CASE
     if isinstance(node, SequenceNode):
@@ -1018,6 +1018,13 @@ def _node_kind(node: AnyGraphNode) -> NodeKind:
     if isinstance(node, InPlaceNode):
         return NodeKind.INPLACE
     return NodeKind.OTHER
+
+
+_LOOP_NODE_KIND = {
+    LoopKind.WHILE: NodeKind.WHILE,
+    LoopKind.FOR: NodeKind.FOR,
+    LoopKind.TIMED: NodeKind.TIMED,
+}
 
 
 def _callee_key(graph: InMemoryVIGraph, node: object) -> str | None:
