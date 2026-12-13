@@ -84,7 +84,7 @@ class ProblemKind(StrEnum):
     # and every view shows it.
     VALUE_NOT_READ = "value not read"
     # lvkit read a node as a box with its terminals and wires but has no handler
-    # for its class (a Timed Loop, a Timed Sequence, a Timed Sequence frame, or
+    # for its class (a Timed Loop, a Timed Sequence, or
     # any of a Timed Loop's four data nodes: Input, Left Data, Right Data and
     # Output): what it does is not read. Every view shows the box, and the nodes
     # on its diagrams are shown beside it; generation makes it a gap, which is

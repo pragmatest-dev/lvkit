@@ -21,10 +21,6 @@
       "name": "Timed Sequence",
       "gap_reason": "A Timed Sequence's timing source, period and frames are not converted yet."
     },
-    "timeFlatSequenceFrame": {
-      "name": "Timed Sequence frame",
-      "gap_reason": "A Timed Sequence's timing source, period and frames are not converted yet."
-    },
     "xDataNode": {
       "name": "Timed Loop or Timed Sequence data node",
       "gap_reason": "The Input, Left Data, Right Data and Output Nodes of a Timed Loop or Timed Sequence read and set its timing, which is not converted yet."
