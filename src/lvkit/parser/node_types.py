@@ -41,6 +41,7 @@ from .utils import (
     extract_label_shown,
     safe_int,
 )
+from .xnode_state import decode_names, leading_name
 
 # =============================================================================
 # Node Subclasses
@@ -981,12 +982,14 @@ class XNodeNode(ParsedNode):
     set ``<englishName>`` at all (it's a literal unset null byte on every
     terminal) even though LabVIEW's own drawer shows real per-row names --
     e.g. "Antenna Status"/"Satellites Available"/"UTC Offset"/"UTC Offset
-    Valid". For these, the real names live in ``<StateData>`` instead, each
-    recorded TWICE in close succession (bare, then -- for a few properties --
-    repeated with a unit suffix, e.g. "Longitude" then "Longitude (°)"):
-    ``state_row_names`` holds them, termList order, richer/longer copy kept,
-    with the method name (when present) excluded (it's recorded there too,
-    but it's the header/method row, not a param). The render layer
+    Valid". For these, the real names live in ``<StateData>`` instead (fields
+    and layout: ``parser/xnode_state.py``), each recorded TWICE (bare, then
+    -- for a few properties -- repeated with a unit suffix, e.g. "Longitude"
+    then "Longitude (°)"): ``state_row_names`` holds them, the richer copy
+    kept, in the order of the terminal ids the second copies carry (else
+    first-occurrence order), with the method name (when present) excluded
+    (it's recorded there too, but it's the header/method row, not a param).
+    The render layer
     (``_xnode_glyph``) uses a terminal's own ``englishName``-decoded name
     when present, else the next unused ``state_row_names`` entry in order --
     verified against 3 real instances spanning both node families."""
@@ -995,8 +998,9 @@ class XNodeNode(ParsedNode):
     method_name: str = ""
     state_row_names: list[str] = field(default_factory=list)
     # The bound resource/module identifier (e.g. "Mod4"), LabVIEW's own real
-    # header text for "FPGA I/O Property Node" -- see
-    # ``_xnode_state_resource_name``. "" draws a BLANK header band (an "FPGA
+    # header text for "FPGA I/O Property Node" -- the string at offset 0 of
+    # ``<StateData>``, else the recorded name behind the header label
+    # (``xnode_state.decode_names``). "" draws a BLANK header band (an "FPGA
     # I/O Node" reading raw channels), never the generic class name.
     resource_name: str = ""
     # Each real terminal's own (y1, y2) vertical span, as a fraction of the
@@ -1165,205 +1169,80 @@ class EventRegNodeHandler(NodeTypeHandler):
         )
 
 
-def _xnode_state_string(raw: bytes, offset: int) -> str | None:
-    """A single 4-byte-big-endian-length-prefixed string at ``offset`` in an
-    XNode's decoded ``<StateData>`` blob, or ``None`` when the length prefix
-    doesn't fit or the bytes aren't printable text (UTF-8 -- a coordinate
-    property's unit suffix carries a real ``°``, see ``XNodeNode``'s
-    docstring)."""
-    if offset + 4 > len(raw):
-        return None
-    n = int.from_bytes(raw[offset : offset + 4], "big")
-    if n <= 1 or offset + 4 + n > len(raw):
-        return None
-    try:
-        s = raw[offset + 4 : offset + 4 + n].decode("utf-8")
-    except UnicodeDecodeError:
-        return None
-    return s if s.isprintable() else None
-
-
-def _xnode_state_strings(raw: bytes) -> list[str]:
-    """Every length-prefixed text string findable at ANY byte offset in an
-    XNode's ``<StateData>`` blob, in offset order -- a sliding scan, since
-    the surrounding binary (type descriptors, enum item lists, a resource
-    GUID) carries no reliable record boundaries of its own."""
-    return [s for i in range(len(raw) - 4) if (s := _xnode_state_string(raw, i))]
-
-
 def _xnode_state_method_name(state_data_hex: str | None) -> str:
     """The FIRST string in an "Invoke Method" XNode's ``<StateData>`` blob --
     empirically the exact invoked method name (see ``XNodeNode``'s own
     docstring for the verification). Returns "" when absent/undecodable."""
+    raw = _xnode_state_bytes(state_data_hex)
+    return leading_name(raw) if raw else ""
+
+
+def _xnode_state_bytes(state_data_hex: str | None) -> bytes:
     if not state_data_hex:
-        return ""
+        return b""
     try:
-        raw = bytes.fromhex(state_data_hex.strip())
+        return bytes.fromhex(state_data_hex.strip())
     except ValueError:
-        return ""
-    return _xnode_state_string(raw, 0) or ""
+        return b""
 
 
-_RESOURCE_GUID_SUFFIX_RE = re.compile(r"\.\{[0-9A-Fa-f-]+\}$")
-
-# A reference terminal's own generic descriptor -- a FIXED LabVIEW-internal
-# label for ANY reference-typed xNode terminal, never instance data (verified
-# real corpus: FPGA_v1.vi's "FIFO Write" node records "ref in"/"ref out"
-# beside its FIFO In/FIFO Out reference pair).
-_GENERIC_REF_LABELS = frozenset({"ref in", "ref out"})
-# The literal protocol name that always introduces a container-interface
-# descriptor triplet -- see _xnode_state_filtered_strings.
-_CONTAINER_INTERFACE_MARKER = "ContainerInterface"
-
-
-def _strip_xnode_resource_guid(name: str) -> str:
-    """Strips a resource identifier's trailing ``.{GUID}`` (e.g.
-    ``"Mod4.{305F45FE-...}"`` -> ``"Mod4"``, ``"Mod1/AI0.{A117026A-...}"`` ->
-    ``"Mod1/AI0"``) -- LabVIEW's own drawer never shows the GUID, only the
-    resource path (verified against the real corpus: FPGA_v1.vi's "Antenna
-    Status" node's header reads "Mod4", its "FPGA I/O Node" reads
-    "Mod1/AI0"/"Mod1/AI2", never with a GUID suffix)."""
-    return _RESOURCE_GUID_SUFFIX_RE.sub("", name)
-
-
-def _xnode_state_filtered_strings(raw: bytes) -> list[str]:
-    """``_xnode_state_strings`` with known non-label metadata stripped --
-    verified against FPGA_v1.vi's real "FIFO Write" node (cross-checked
-    against raph's own screenshot of this exact VI):
-
-    * A CONTAINER-INTERFACE descriptor TRIPLET: the literal protocol name
-      ``"ContainerInterface"``, the XML ``<Interface>...</Interface>``
-      descriptor that always immediately follows it, and the general
-      container-TYPE name right after that (e.g. ``"FPGA FIFO"``) -- one
-      such triplet is recorded per reference terminal (ref in, then ref
-      out), describing what kind of container the reference points to, never
-      a row's own display label. None of the three ever appears in LabVIEW's
-      own drawer.
-    * The generic reference-protocol labels ``"ref in"``/``"ref out"`` (see
-      ``_GENERIC_REF_LABELS``).
-    """
-    strings = _xnode_state_strings(raw)
-    out: list[str] = []
-    i = 0
-    while i < len(strings):
-        s = strings[i]
-        if (
-            s == _CONTAINER_INTERFACE_MARKER
-            and i + 1 < len(strings)
-            and strings[i + 1].startswith("<")
-        ):
-            i += 3 if i + 2 < len(strings) else 2  # marker, xml, [type name]
-            continue
-        if s in _GENERIC_REF_LABELS:
-            i += 1
-            continue
-        out.append(s)
-        i += 1
-    return out
-
-
-def _xnode_state_filtered_strings_from_hex(state_data_hex: str | None) -> list[str]:
-    if not state_data_hex:
-        return []
-    try:
-        raw = bytes.fromhex(state_data_hex.strip())
-    except ValueError:
-        return []
-    return _xnode_state_filtered_strings(raw)
-
-
-def _xnode_state_header(strings: list[str]) -> str:
-    """The leading string, when it is NOT an ordinary paired row.
-
-    Verified across three real instances: a resource header with no echo
-    occurs exactly ONCE total (FPGA_v1.vi's "Antenna Status" node:
-    ``"Mod4.{GUID}"``); an instance-name header CAN echo again inside each
-    reference terminal's own (now-stripped) metadata, so it occurs MORE than
-    twice total (FPGA_v1.vi's "FIFO Write" node: ``"Raw data to RT"`` occurs
-    3 times -- once leading, once inside each of the two reference blocks);
-    an ORDINARY paired row occurs exactly TWICE total and leads only because
-    it happens to be termList-first (FPGA_v1.vi's "FPGA I/O Node" reading raw
-    channels: ``"Mod1/AI0"`` occurs exactly twice, and real LabVIEW draws a
-    BLANK header for this node -- never a header). So: count != 2 -> header;
-    count == 2 -> an ordinary row, "" (no header). A row's own pair can be a
-    PREFIX extension rather than an exact duplicate (e.g. "Longitude" /
-    "Longitude (°)"), so matches are counted by the SAME predicate the row
-    pairing below uses, not exact equality alone."""
-    if not strings:
-        return ""
-    first = strings[0]
-    matches = sum(1 for s in strings if s == first or s.startswith(first))
-    return first if matches != 2 else ""
-
-
-def _xnode_state_row_names(state_data_hex: str | None) -> list[str]:
-    """Every per-row PARAMETER/PROPERTY name in an XNode's ``<StateData>``
-    blob, in termList order (see ``XNodeNode``'s own docstring for the
-    verification against real instances across "Invoke Method", "FPGA I/O
-    Property Node", "FPGA I/O Node" AND "FIFO Write"). Each real row name is
-    recorded TWICE -- once bare, once (for "FPGA I/O Property Node") repeated
-    with a unit suffix appended (e.g. "Longitude" then "Longitude (°)") --
-    so two extracted strings where the second equals or extends the first is
-    the row-name signal. The two copies are NOT always adjacent: an "FPGA
-    I/O Node" reading raw channels (verified real instance: "Mod1/AI0"/
-    "Mod1/AI2") records ALL first copies, then ALL second copies, so the
-    pairing scans the REST of the list for each string's own match rather
-    than only the next entry. The leading HEADER string (see
-    ``_xnode_state_header``) is excluded first, whatever its own occurrence
-    count, so it never gets mistaken for a row. A string with no match
-    anywhere (an enum item list, a lone occurrence) is incidental metadata
-    and skipped. The richer (second-occurrence) copy is kept, GUID-suffix
-    stripped, in FIRST-occurrence order. Returns [] when the blob is
-    absent/undecodable -- never a partial/garbled list."""
-    strings = _xnode_state_filtered_strings_from_hex(state_data_hex)
-    header = _xnode_state_header(strings)
-    if header:
-        strings = [s for s in strings if s != header]
-    used = [False] * len(strings)
-    names: list[str] = []
-    for i, a in enumerate(strings):
-        if used[i]:
-            continue
-        for j in range(i + 1, len(strings)):
-            if used[j]:
-                continue
-            b = strings[j]
-            if b == a or b.startswith(a):
-                used[i] = used[j] = True
-                names.append(_strip_xnode_resource_guid(b))
-                break
-    return names
-
-
-def _xnode_state_resource_name(state_data_hex: str | None) -> str:
-    """The XNode's own bound resource/instance identifier (e.g. ``"Mod4"``,
-    ``"Raw data to RT"``) -- LabVIEW's own real header text. See
-    ``_xnode_state_header`` for the occurrence-count rule. "" when the
-    leading string is an ordinary paired row instead (an "FPGA I/O Node"
-    reading raw channels has no separate resource header; its row names ARE
-    the channel paths, e.g. "Mod1/AI0"/"Mod1/AI2" -- real LabVIEW draws
-    these with a BLANK header band, never the generic class name)."""
-    strings = _xnode_state_filtered_strings_from_hex(state_data_hex)
-    header = _xnode_state_header(strings)
-    return _strip_xnode_resource_guid(header) if header else ""
-
-
-def _xnode_class_method_name(class_name: str, state_data_hex: str | None) -> str:
+def _xnode_class_method_name(class_name: str, texts: list[str]) -> str:
     """A non-"Invoke Method" XNode's own operation sub-type (e.g. "FIFO
     Write"/"FIFO Read" -> "Write"/"Read", verified against FPGA_v1.vi's real
     "FIFO Write" node, cross-checked against raph's own screenshot of it) --
     the class name's own LAST WORD, drawn as its own row directly under the
     header, same convention as "Invoke Method"'s method row. Only when that
-    exact word ALSO appears in the (filtered) ``<StateData>`` -- confirms a
-    real recorded row rather than guessing from the class name's own English
-    wording alone (e.g. "Open FPGA VI Reference" has no such row: "Reference"
-    never appears in its StateData, so this correctly returns "")."""
+    exact word ALSO appears among the node's ``<StateData>`` strings --
+    confirms a real recorded row rather than guessing from the class name's
+    own English wording alone (e.g. "Open FPGA VI Reference" has no such row:
+    "Reference" never appears in its StateData, so this correctly returns "")."""
     words = class_name.split()
     if len(words) < 2:
         return ""
     candidate = words[-1]
-    strings = _xnode_state_filtered_strings_from_hex(state_data_hex)
-    return candidate if candidate in strings else ""
+    return candidate if candidate in texts else ""
+
+
+def _xnode_terminal_ids(elem: ET.Element) -> list[str]:
+    """The ``<id>`` of each terminal, in termList order (printable characters
+    only: some ids end in a control byte)."""
+    term_list = elem.find("termList")
+    if term_list is None:
+        return []
+    raw_ids = (
+        decode_hex_ascii(t.findtext(".//id")) or ""
+        for t in term_list.findall("SL__arrayElement")
+    )
+    return ["".join(c for c in i if c.isprintable()) for i in raw_ids]
+
+
+def _xnode_unnamed_terminal_ids(elem: ET.Element) -> list[str]:
+    """The ``<id>`` of each terminal with no ``<englishName>``, in termList
+    order (printable characters only: some ids end in a control byte)."""
+    term_list = elem.find("termList")
+    if term_list is None:
+        return []
+    ids = []
+    for t in term_list.findall("SL__arrayElement"):
+        if decode_hex_ascii(t.findtext(".//englishName")):
+            continue
+        raw_id = decode_hex_ascii(t.findtext(".//id")) or ""
+        ids.append("".join(c for c in raw_id if c.isprintable()))
+    return ids
+
+
+def _xnode_reference_band_bottom(elem: ET.Element) -> int | None:
+    """The bottom edge of the node's topmost terminals (its reference
+    terminals), in the node's own coordinates."""
+    term_list = elem.find("termList")
+    if term_list is None:
+        return None
+    boxes = [_rect(t, ".//termBounds") for t in term_list.findall("SL__arrayElement")]
+    known = [b for b in boxes if b is not None]
+    if not known:
+        return None
+    top = min(b[1] for b in known)
+    return int(max(b[3] for b in known if b[1] == top))
 
 
 def _xnode_terminal_boxes(
@@ -1449,19 +1328,25 @@ class XNodeHandler(NodeTypeHandler):
         if class_name and not common["label"]:
             common["name"] = class_name
         state_data = elem.findtext("StateData")
+        names = decode_names(
+            _xnode_state_bytes(state_data),
+            _xnode_reference_band_bottom(elem),
+            _xnode_unnamed_terminal_ids(elem),
+            _xnode_terminal_ids(elem),
+        )
         if class_name == "Invoke Method":
             method_name = _xnode_state_method_name(state_data)
         else:
-            method_name = _xnode_class_method_name(class_name, state_data)
+            method_name = _xnode_class_method_name(class_name, names.texts)
         # The method name (when present) is ALSO recorded as a row-name pair
         # elsewhere in the same blob -- exclude it, it's the header/method
         # row (drawn separately), never one of the node's own param rows.
-        row_names = [n for n in _xnode_state_row_names(state_data) if n != method_name]
-        resource_name = _xnode_state_resource_name(state_data)
+        row_names = [n for n in names.row_names if n != method_name]
+        resource_name = names.resource_name
         # An "Invoke Method" node's leading StateData string IS its method
-        # name (unpaired, read above) -- it is ALSO, by construction, the one
-        # ``_xnode_state_resource_name`` would read as a header (same string,
-        # same position). Verified against every real "Invoke Method"
+        # name (unpaired, read above) -- it is ALSO, by construction, the
+        # bound-resource name read above (same string, same position).
+        # Verified against every real "Invoke Method"
         # instance in RT_v1.vi (e.g. "Raw data to RT.Configure",
         # "Raw data to RT.Stop", "Run"): without this check the identical
         # text drew TWICE -- once as the header, once as the method row --
