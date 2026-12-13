@@ -217,10 +217,6 @@ class PrimitiveNode(GraphNode):
     kind: Literal["primitive"] = "primitive"
     prim_id: int | None = None
     prim_index: int | None = None
-    # A node of a class lvkit has no handler for (a Timed Loop): the qualified
-    # UIDs of every node on the diagrams inside it. Unlike ``children`` they are
-    # not parented to it; code generation makes the whole node one gap.
-    unread_contents: list[str] = []
     # The node's own ``objFlags``; a primitive reads the modes it records here.
     obj_flags: int = 0
     operation: str | None = None  # cpdArith: "or", "and", "add"

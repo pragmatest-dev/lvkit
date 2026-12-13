@@ -17,8 +17,9 @@ from typing import TYPE_CHECKING
 
 import networkx as nx
 
-from ..parser.constants import unhandled_node_label
+from ..parser.node_types import unhandled_node_label
 from ..run_report import (
+    UNSUPPORTED_NODE,
     Problem,
     ProblemKind,
     ProblemStage,
@@ -93,15 +94,12 @@ def unread_condition_problems(bd: ParsedBlockDiagram, vi: str) -> list[Problem]:
     ]
 
 
-# ``Problem.code`` of a node lvkit has no handler for (the gap kind
-# ``codegen/gaps.py`` calls ``unsupported_node``).
-UNSUPPORTED_NODE_CODE = "unsupported_node"
-
-
 def unhandled_node_problems(bd: ParsedBlockDiagram, vi: str) -> list[Problem]:
-    """One problem for each node class lvkit has no handler for, naming the
-    nodes of that class; each is shown as a box with its terminals and is a gap
-    where code is generated. ``vi`` is the VI as the user sees it."""
+    """One problem for each node class lvkit has no handler for, naming every
+    node of that class by its uid (one problem for the class, however many nodes
+    it has). Each node is shown as a box with its terminals, holding the nodes on
+    its diagrams; generation reports each one as a gap instead, so a run that
+    generates records no such problem. ``vi`` is the VI as the user sees it."""
     uids: dict[str, list[str]] = {}
     for node in bd.unhandled_nodes:
         uids.setdefault(node.node_type, []).append(node.uid)
@@ -109,12 +107,12 @@ def unhandled_node_problems(bd: ParsedBlockDiagram, vi: str) -> list[Problem]:
         Problem(
             vi=vi,
             stage=ProblemStage.LOAD,
-            kind=ProblemKind.GAP,
+            kind=ProblemKind.NODE_NOT_READ,
             reason=(
                 f"{unhandled_node_label(node_type)} is not supported yet "
                 f"(node uid {', '.join(found)})"
             ),
-            code=UNSUPPORTED_NODE_CODE,
+            code=UNSUPPORTED_NODE,
         )
         for node_type, found in sorted(uids.items())
     ]

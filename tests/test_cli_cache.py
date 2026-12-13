@@ -62,11 +62,10 @@ def _run(*args: str) -> subprocess.CompletedProcess:
     )
 
 
-def _render(*args: str, partial: bool = False) -> subprocess.CompletedProcess:
-    """Render; ``partial`` also accepts exit 3 (a VI with a node lvkit has no
-    handler for is read, with a problem)."""
+def _render(*args: str, exit_code: int = 0) -> subprocess.CompletedProcess:
+    """Render and check the exit code (3: the run is Partial)."""
     res = _run("render", *args)
-    assert res.returncode in ((0, 3) if partial else (0,)), res.stderr
+    assert res.returncode == exit_code, res.stderr
     return res
 
 
@@ -144,21 +143,27 @@ class TestRenderCacheCLI:
         for sibling in main.parent.glob("*.vi"):
             (src / sibling.name).write_bytes(sibling.read_bytes())
         vi = src / main.name
-        _render(
-            str(vi), "--format", "html", "-o", str(tmp_path / "x.html"), partial=True
+        # Partial (exit 3), always: its SubVI GenerateStimulusOutputs_FP.vi holds a
+        # node of the class `scriptNode`, which lvkit has no handler for.
+        first = _render(
+            str(vi), "--format", "html", "-o", str(tmp_path / "x.html"), exit_code=3
         )
+        assert "`scriptNode` is not supported yet" in first.stderr
         slot = output_cache.render_slot(vi, "html", NO_ROOTS, COMBINED)
 
-        def poisoned_run(*extra: str) -> str:
+        def poisoned_run(*extra: str, exit_code: int = 3) -> str:
             slot.write_text(_POISON, encoding="utf-8")
             out = tmp_path / "p.html"
-            _render(str(vi), "--format", "html", "-o", str(out), *extra, partial=True)
+            _render(
+                str(vi), "--format", "html", "-o", str(out), *extra, exit_code=exit_code
+            )
             return out.read_text(encoding="utf-8")
 
         assert poisoned_run() == _POISON  # nothing changed: a hit
-        assert poisoned_run("--load-mode", "none") != _POISON  # option changed
+        # Option changed: no SubVI is loaded, so `scriptNode` is not met (exit 0).
+        assert poisoned_run("--load-mode", "none", exit_code=0) != _POISON
         _render(
-            str(vi), "--format", "html", "-o", str(tmp_path / "x.html"), partial=True
+            str(vi), "--format", "html", "-o", str(tmp_path / "x.html"), exit_code=3
         )
         slot.write_text(_POISON, encoding="utf-8")
         for sub in sorted(p for p in src.glob("*.vi") if p != vi):

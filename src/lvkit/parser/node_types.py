@@ -15,9 +15,9 @@ from dataclasses import dataclass, field
 from enum import IntEnum, StrEnum
 from typing import Any
 
+from .._data import shipped_node_types
 from ..models import MAP_ACCESS_NODE_TYPE, LVType, PropertyDef, PropertySegment
 from ..text_encoding import decode_labview_text
-from .constants import UNHANDLED_NODE_LABVIEW_NAMES
 from .error_ring import ErrorRing
 from .event_reg_item import event_row_codes
 from .extfunc import (
@@ -2178,10 +2178,10 @@ _HANDLERS: list[NodeTypeHandler] = [
     DecomposeRecomposeStructureHandler(),
     ExtFuncHandler(),
     GenericHandler("interLeave", "Interleave 1D Arrays"),
-    # Node-shaped classes the generator converts (nodes/decimate.py, the
-    # ``mergeSignal`` catalog entry), named by their stored class.
+    # The generator converts Decimate by its class (``codegen/nodes``'s
+    # ``_PRIM_CODEGEN``, which this layer cannot read), so the class is
+    # registered here as handled.
     GenericHandler("decimate"),
-    GenericHandler("mergeSignal"),
     # Built-in primitives with specialized XML classes.
     # aDelete/aIndx/subset resolve by XML class via the node_types section of
     # primitives.json, so they carry NO primResID. Their old numeric IDs were
@@ -2247,4 +2247,13 @@ def get_display_name(node_type: str) -> str:
     handler = NODE_HANDLERS.get(node_type)
     if handler:
         return handler.display_name
-    return UNHANDLED_NODE_LABVIEW_NAMES.get(node_type, node_type)
+    return shipped_node_types().get(node_type, {}).get("name", node_type)
+
+
+def unhandled_node_label(node_type: str) -> str:
+    """How every view and message names a node of a class lvkit has no handler
+    for: LabVIEW's name with the stored class in backticks (``Timed Loop
+    (`timeLoop`)``), or the stored class alone in backticks when the catalog
+    has no name for it."""
+    name = get_display_name(node_type)
+    return f"`{node_type}`" if name == node_type else f"{name} (`{node_type}`)"

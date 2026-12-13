@@ -1330,16 +1330,6 @@ class QueryMixin:
 
         return tunnel_edges + normal_edges
 
-    def unread_contents(self, vi_name: str) -> frozenset[str]:
-        """The ids of the nodes inside a node of a class lvkit has no handler for,
-        wherever that node sits in the VI (``PrimitiveNode.unread_contents``)."""
-        found: set[str] = set()
-        for uid in self._vi_nodes.get(vi_name, ()):
-            node = self._graph.nodes[uid].get("node")
-            if isinstance(node, GraphPrimitiveNode):
-                found.update(node.unread_contents)
-        return frozenset(found)
-
     def iter_nodes(self, vi_name: str) -> list[AnyGraphNode]:
         """List a VI's graph nodes, excluding the VI-definition node itself.
 

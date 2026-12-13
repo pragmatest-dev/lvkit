@@ -16,6 +16,7 @@ carries as ``data/lvnet.md`` (see ``lvnet_guide``).
 from __future__ import annotations
 
 import json
+from functools import cache
 from pathlib import Path
 
 # The bundled data directory lives next to this module inside the
@@ -58,6 +59,14 @@ def load_primitives(path: Path | None = None) -> dict:
         primitives.update(d.get("primitives", {}))
         node_types.update(d.get("node_types", {}))
     return {"metadata": metadata, "primitives": primitives, "node_types": node_types}
+
+
+@cache
+def shipped_node_types() -> dict[str, dict]:
+    """The shipped catalog's ``node_types`` section: an entry for each node class
+    the catalog names. An entry with a ``gap_reason`` is a class known by name
+    that nothing converts yet."""
+    return load_primitives()["node_types"]
 
 
 # The lvnet reading guide is one page, written for the public docs

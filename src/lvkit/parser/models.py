@@ -1243,12 +1243,12 @@ class ParsedFreeLabel:
 @dataclass
 class ParsedUnhandledNode:
     """A block-diagram node of a class lvkit has no handler for (a Timed Loop,
-    a Timed Sequence frame, ...), with every node on the diagrams inside it.
-    The whole node, contents included, is one gap in every view."""
+    a Timed Sequence frame, a Timed Loop's Input Node or Output Node, ...). It is
+    shown as a box with its terminals; the nodes on its diagrams are shown beside
+    it."""
 
     uid: str
     node_type: str
-    inner_node_uids: list[str] = field(default_factory=list)
 
 
 @dataclass

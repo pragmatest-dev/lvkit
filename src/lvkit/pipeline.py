@@ -1035,6 +1035,7 @@ def generate_python(
             search_path=search_path,
         )
     graph.set_catalog_stop(True)
+    graph.set_generating(True)
 
     # Detect input type and load appropriately
     if input_path.suffix.lower() == ".lvclass":

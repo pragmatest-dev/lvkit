@@ -70,12 +70,8 @@ def asks_for_control(
 def generated_nodes(
     nodes: list[AnyGraphNode], ctx: CodeGenContext
 ) -> list[AnyGraphNode]:
-    """``nodes`` without the local variables that generate nothing and the nodes
-    inside a node lvkit has no handler for: the whole node is one gap."""
-    unread = (
-        ctx.graph.unread_contents(ctx.vi_name or "") if ctx.graph is not None else ()
-    )
-    return [node for node in nodes if node.id not in unread and _generates(node, ctx)]
+    """``nodes`` without the local variables that generate nothing."""
+    return [node for node in nodes if _generates(node, ctx)]
 
 
 def _generates(node: AnyGraphNode, ctx: CodeGenContext) -> bool:

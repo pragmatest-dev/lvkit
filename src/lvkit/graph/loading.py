@@ -435,6 +435,7 @@ class LoadingMixin:
     _stubs: set[str]
     _recorded: RecordedPaths
     _catalog_stop: bool
+    _generating: bool
     vilib_catalog: VILibResolver
     _poly_info: dict[str, PolyInfo]
     _loaded_vis: set[str]
@@ -1757,7 +1758,11 @@ class LoadingMixin:
         for problem in (
             *repeated_frame_problems(vi.block_diagram, shown_as),
             *unread_condition_problems(vi.block_diagram, shown_as),
-            *unhandled_node_problems(vi.block_diagram, shown_as),
+            *(
+                ()
+                if self._generating
+                else unhandled_node_problems(vi.block_diagram, shown_as)
+            ),
             *unread_panel_problems(vi.front_panel, shown_as),
         ):
             self.record_problem(vi_key, problem)

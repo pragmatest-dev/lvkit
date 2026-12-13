@@ -35,6 +35,10 @@ EXIT_STOPPED = 1
 EXIT_USAGE = 2
 EXIT_PARTIAL = 3
 
+# ``Problem.code`` of a node lvkit has no handler for, and the kind of the gap
+# generation makes of it (``codegen/gaps.py``).
+UNSUPPORTED_NODE = "unsupported_node"
+
 ISSUES_URL = "https://github.com/pragmatest-dev/lvkit/issues"
 LVKIT_ERROR_HINT = f"This is a bug in lvkit; please report it at {ISSUES_URL}"
 
@@ -79,6 +83,12 @@ class ProblemKind(StrEnum):
     # object lvkit could not read (the panel is shown without it). The VI is read
     # and every view shows it.
     VALUE_NOT_READ = "value not read"
+    # lvkit read a node as a box with its terminals and wires but has no handler
+    # for its class (a Timed Loop, a Timed Sequence, their Input and Output
+    # Nodes): what it does and what it holds on its diagrams is not read. Every
+    # view shows the box; generation makes it a gap, which is then the node's one
+    # record (``UNSUPPORTED_NODE``).
+    NODE_NOT_READ = "node not read"
     # A dependency was not at the path its caller records, and was loaded from
     # the VI search path instead (LabVIEW warns of the same). A note, not a
     # problem: the run is still complete (``Problem.is_note``).
