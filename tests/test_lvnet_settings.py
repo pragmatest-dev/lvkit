@@ -702,6 +702,7 @@ def test_json_carries_every_setting_by_its_lvnet_name() -> None:
     assert settings_to_json(FunctionSettings(mode=CompoundMode.UNREAD)) == {
         **_NO_OPTIONS,
         "mode": "?",
+        "stored-class": None,
         "object": None,
         "rows": None,
         **_NO_LABEL,

@@ -380,7 +380,7 @@ def draw_node(node: RenderNode, backend: Backend, theme: Theme = DEFAULT_THEME) 
     # ``draw_scene``) so it always paints over every other diagram element,
     # not just this node's later siblings. The native <title> tooltip stays
     # as a text fallback (e.g. no-JS consumers).
-    tooltip = _node_tooltip(node.node, node.doc_url)
+    tooltip = _node_tooltip(node.node, node.doc_url, node.unhandled_label)
     if tooltip is None and isinstance(node.glyph, ConstantGlyph):
         # A constant's in-box text is fit to the box and may be ellipsized/clipped
         # ("…"). When it is — for ANY type (numeric, string, path, enum) — expose
@@ -474,7 +474,9 @@ def _draw_owned_label(
         )
 
 
-def _node_identity(node: AnyGraphNode) -> tuple[str, str | None] | None:
+def _node_identity(
+    node: AnyGraphNode, unhandled_label: str | None = None
+) -> tuple[str, str | None] | None:
     """A node's (header, description) for context-help purposes — the shared
     lookup behind both the text ``<title>`` tooltip and the visual connector-
     pane panel. Returns None for nodes without a useful identity (constants
@@ -513,17 +515,23 @@ def _node_identity(node: AnyGraphNode) -> tuple[str, str | None] | None:
         # user-facing text — show the directional human name instead.
         if isinstance(node, PrimitiveNode) and node.node_type in _CLUSTER_MUX_TYPES:
             header = mux_display_name(node)
+    if unhandled_label is not None:
+        header = unhandled_label
     if header is None:
         return None
     return header, clean_help_text(getattr(node, "description", None))
 
 
-def _node_tooltip(node: AnyGraphNode, doc_url: str | None = None) -> str | None:
+def _node_tooltip(
+    node: AnyGraphNode,
+    doc_url: str | None = None,
+    unhandled_label: str | None = None,
+) -> str | None:
     """Context-help hover text for a node: its identity, description (when
     known), and its connector pane — every terminal with direction, type, and
     label (when the heap carries one). Returns None for nodes without a useful
     identity (constants show their value in-box already)."""
-    ident = _node_identity(node)
+    ident = _node_identity(node, unhandled_label)
     if ident is None:
         return None
     header, desc = ident
@@ -855,7 +863,7 @@ def _draw_connector_panel(node: RenderNode, backend: Backend, theme: Theme) -> N
     of the node's own glyph with every terminal at its TRUE position (see
     module docstring above). A no-op for nodes without a context-help
     identity (matches ``_node_tooltip``'s gate)."""
-    ident = _node_identity(node.node)
+    ident = _node_identity(node.node, node.unhandled_label)
     if ident is None:
         return
     header, desc = ident

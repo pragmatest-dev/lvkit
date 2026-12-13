@@ -167,6 +167,7 @@ def node_header_settings(
         if isinstance(kind_settings, FunctionSettings):
             common["mode"] = kind_settings.mode
             common["unit_label"] = kind_settings.unit_label
+            common["stored_class"] = kind_settings.stored_class if verbose else None
     elif cls is PropertyNodeSettings or cls is InvokeNodeSettings:
         common["stored_class"] = stored_class_as_written(instance, verbose=verbose)
         common["object"] = _control_text(instance, control_text)
@@ -257,9 +258,15 @@ def instance_fields(settings: NodeLabelSettings) -> dict[str, Any]:
     elif isinstance(settings, FunctionSettings):
         fields["primitive_id"] = settings.primitive_id
         fields["options"] = _stated_options(settings)
-        if settings.mode is not None or settings.unit_label is not None:
+        if (
+            settings.mode is not None
+            or settings.unit_label is not None
+            or settings.stored_class is not None
+        ):
             fields["settings"] = FunctionSettings(
-                mode=settings.mode, unit_label=settings.unit_label
+                mode=settings.mode,
+                unit_label=settings.unit_label,
+                stored_class=settings.stored_class,
             )
     elif isinstance(settings, PropertyNodeSettings | InvokeNodeSettings):
         fields["object_method_id"] = settings.object_method_id
@@ -297,5 +304,7 @@ def instance_settings_to_json(instance: NetlistInstance) -> dict[str, Any]:
         del settings["object"], settings["rows"]
     for word in all_option_settings():
         settings.pop(word, None)
+    if isinstance(header, FunctionSettings) and header.stored_class is None:
+        del settings["stored-class"]
     settings.update(instance.options)
     return settings

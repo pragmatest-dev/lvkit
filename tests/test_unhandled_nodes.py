@@ -15,6 +15,10 @@ from lvkit.codegen.builder import build_module
 from lvkit.codegen.nodes import _PRIM_CODEGEN
 from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.describe import describe_vi
+from lvkit.graph.lvnet_parse import parse_lvnet
+from lvkit.graph.lvnet_reconstruct import reconstruct_module
+from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
+from lvkit.graph.netlist_json import netlist_to_dict
 from lvkit.parser.nodes.unhandled import is_unhandled_class
 from lvkit.pipeline import generate_python
 from lvkit.project_store import init_project_store
@@ -29,6 +33,7 @@ from lvkit.run_report import (
     RunReport,
     RunSettings,
 )
+from tests.lvnet_lossless import assert_lossless
 
 _KNOWN = "300"
 _LOOP = "600"
@@ -235,3 +240,55 @@ def test_every_class_the_generator_converts_is_handled() -> None:
     catalog = primitive_catalog_for(None)
     unhandled = sorted(k for k in _PRIM_CODEGEN if is_unhandled_class(k, catalog))
     assert unhandled == []
+
+
+def _timed_loop_module(tmp_path: Path):
+    graph, vi_name = _load(tmp_path, "timeLoop")
+    return graph, vi_name, build_netlist_from_graph(graph, vi_name)
+
+
+def test_lvnet_writes_an_unhandled_node_as_a_function_it_cannot_name(
+    tmp_path: Path,
+) -> None:
+    _, _, module = _timed_loop_module(tmp_path)
+    verbose = render_lvnet(module, display_name="T.vi", verbose=True)
+    terse = render_lvnet(module, display_name="T.vi")
+    assert "    function ?#600 with (stored-class='timeLoop')\n" in verbose
+    assert "    function ?#600\n" in terse
+    assert "stored-class" not in terse
+    assert "'timeLoop'" not in terse
+
+
+def test_an_unhandled_node_round_trips_through_verbose_lvnet(tmp_path: Path) -> None:
+    _, _, module = _timed_loop_module(tmp_path)
+    verbose = render_lvnet(module, display_name="T.vi", verbose=True)
+    rebuilt = reconstruct_module(parse_lvnet(verbose))
+    assert_lossless(module, rebuilt, "T.vi")
+    assert render_lvnet(rebuilt, display_name="T.vi", verbose=True) == verbose
+
+
+def test_json_carries_the_stored_class_of_an_unhandled_node(tmp_path: Path) -> None:
+    _, _, module = _timed_loop_module(tmp_path)
+    body = netlist_to_dict(module, verbose=True)["body"]
+    node = next(i for i in body if i.get("uid") == "600")
+    assert node["name"] == "?"
+    assert node["settings"]["stored-class"] == "timeLoop"
+
+
+def test_the_render_hover_and_tooltip_name_an_unhandled_node_as_its_box_does(
+    tmp_path: Path,
+) -> None:
+    graph, vi_name = _load(tmp_path, "timeLoop")
+    svg = render_vi(graph, vi_name)
+    assert svg is not None
+    box = svg[svg.index('class="lv-node" data-node="600"') :].split("</g>")[0]
+    assert f"<title>{_TIMED_LOOP}</title>" in box
+    help_panel = svg[svg.index('class="lv-help" data-node="600"') :].split("</g>")[0]
+    assert f">{_TIMED_LOOP}</text>" in help_panel
+
+
+def test_json_has_no_stored_class_on_a_function_that_has_none(tmp_path: Path) -> None:
+    graph, vi_name = _load(tmp_path, None, beside="decimate")
+    body = netlist_to_dict(build_netlist_from_graph(graph, vi_name), verbose=True)
+    known = next(i for i in body["body"] if i.get("uid") == _KNOWN)
+    assert "stored-class" not in known["settings"]
