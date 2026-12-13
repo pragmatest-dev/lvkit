@@ -93,7 +93,7 @@ def _bd_xml(node_class: str | None, beside: str | None = None) -> str:
 
 
 def _bd_file(tmp_path: Path, node_class: str | None, beside: str | None) -> Path:
-    bd_xml = tmp_path / "Timed_BDHb.xml"
+    bd_xml = tmp_path / "Unhandled_BDHb.xml"
     bd_xml.write_text(_bd_xml(node_class, beside), encoding="utf-8")
     return bd_xml
 
@@ -111,14 +111,14 @@ def _load(
     return graph, graph.list_vis()[0]
 
 
-_TIMED_LOOP = "`scriptNode`"
-_DATA_NODE = "`Class0190`"
+_SCRIPT_NODE = "`scriptNode`"
+_OTHER_NODE = "`Class0190`"
 
 
 def test_an_unhandled_class_is_one_load_problem(tmp_path: Path) -> None:
     graph, _ = _load(tmp_path, "scriptNode")
     (problem,) = graph.problems()
-    reason = f"{_TIMED_LOOP} is not supported yet (node 600)"
+    reason = f"{_SCRIPT_NODE} is not supported yet (node 600)"
     assert (problem.stage, problem.kind, problem.code, problem.reason) == (
         ProblemStage.LOAD,
         ProblemKind.NODE_NOT_READ,
@@ -126,7 +126,7 @@ def test_an_unhandled_class_is_one_load_problem(tmp_path: Path) -> None:
         reason,
     )
     assert problem.line == (
-        f"warning: {graph.vi_label(tmp_path / 'Timed_BDHb.xml')}: load: "
+        f"warning: {graph.vi_label(tmp_path / 'Unhandled_BDHb.xml')}: load: "
         f"{reason} [unsupported_node]"
     )
     report = RunReport.of(graph.problems())
@@ -140,8 +140,8 @@ def test_each_unhandled_class_is_one_problem_naming_its_nodes(
     graph, _ = _load(tmp_path, "scriptNode", beside="Class0190")
     reasons = [p.reason for p in graph.problems()]
     assert reasons == [
-        f"{_DATA_NODE} is not supported yet (node 800)",
-        f"{_TIMED_LOOP} is not supported yet (node 600)",
+        f"{_OTHER_NODE} is not supported yet (node 800)",
+        f"{_SCRIPT_NODE} is not supported yet (node 600)",
     ]
 
 
@@ -161,8 +161,8 @@ def test_the_nodes_on_its_diagram_are_shown_beside_it(tmp_path: Path) -> None:
     assert holder.children == []
     assert inside.parent is None
     lines = describe_vi(graph, vi_name).splitlines()
-    assert _TIMED_LOOP in lines
-    assert _DATA_NODE in lines
+    assert _SCRIPT_NODE in lines
+    assert _OTHER_NODE in lines
     assert lines.count("Random Number (0-1) [prim 1070]") == 2
 
 
@@ -173,8 +173,8 @@ def test_generate_makes_each_unhandled_node_one_gap(
     assert graph.problems() == []
     source = build_module(graph.get_vi_context(vi_name), vi_name, graph=graph)
     assert source.count("raise NotImplementedError") == 2
-    assert f"{_TIMED_LOOP} has no code generation yet" in source
-    assert f"{_DATA_NODE} has no code generation yet" in source
+    assert f"{_SCRIPT_NODE} has no code generation yet" in source
+    assert f"{_OTHER_NODE} has no code generation yet" in source
     assert "scriptNode scriptNode" not in source
 
     generate_python(_bd_file(tmp_path, "scriptNode", "Class0190"), tmp_path / "out")
@@ -227,12 +227,12 @@ def test_a_project_catalog_entry_with_a_name_makes_the_class_handled(
         json.dumps({"node_types": {"scriptNode": {"name": "My Script Node"}}}),
         encoding="utf-8",
     )
-    bd_xml = tmp_path / "Timed_BDHb.xml"
+    bd_xml = tmp_path / "Unhandled_BDHb.xml"
     bd_xml.write_text(_bd_xml("scriptNode", "Class0190"), encoding="utf-8")
     graph = InMemoryVIGraph(RunSettings(project_store=store))
     graph.load_vi(bd_xml)
     reasons = [p.reason for p in graph.problems()]
-    assert reasons == [f"{_DATA_NODE} is not supported yet (node 800)"]
+    assert reasons == [f"{_OTHER_NODE} is not supported yet (node 800)"]
 
 
 def test_every_class_the_generator_converts_is_handled() -> None:
@@ -241,7 +241,7 @@ def test_every_class_the_generator_converts_is_handled() -> None:
     assert unhandled == []
 
 
-def _timed_loop_module(tmp_path: Path):
+def _script_node_module(tmp_path: Path):
     graph, vi_name = _load(tmp_path, "scriptNode")
     return graph, vi_name, build_netlist_from_graph(graph, vi_name)
 
@@ -249,7 +249,7 @@ def _timed_loop_module(tmp_path: Path):
 def test_lvnet_writes_an_unhandled_node_as_a_function_it_cannot_name(
     tmp_path: Path,
 ) -> None:
-    _, _, module = _timed_loop_module(tmp_path)
+    _, _, module = _script_node_module(tmp_path)
     verbose = render_lvnet(module, display_name="T.vi", verbose=True)
     terse = render_lvnet(module, display_name="T.vi")
     assert "    function ?#600 with (stored-class='scriptNode')\n" in verbose
@@ -259,7 +259,7 @@ def test_lvnet_writes_an_unhandled_node_as_a_function_it_cannot_name(
 
 
 def test_an_unhandled_node_round_trips_through_verbose_lvnet(tmp_path: Path) -> None:
-    _, _, module = _timed_loop_module(tmp_path)
+    _, _, module = _script_node_module(tmp_path)
     verbose = render_lvnet(module, display_name="T.vi", verbose=True)
     rebuilt = reconstruct_module(parse_lvnet(verbose))
     assert_lossless(module, rebuilt, "T.vi")
@@ -267,7 +267,7 @@ def test_an_unhandled_node_round_trips_through_verbose_lvnet(tmp_path: Path) -> 
 
 
 def test_json_carries_the_stored_class_of_an_unhandled_node(tmp_path: Path) -> None:
-    _, _, module = _timed_loop_module(tmp_path)
+    _, _, module = _script_node_module(tmp_path)
     body = netlist_to_dict(module, verbose=True)["body"]
     node = next(i for i in body if i.get("uid") == "600")
     assert node["name"] == "?"
@@ -281,9 +281,9 @@ def test_the_render_hover_and_tooltip_name_an_unhandled_node_as_its_box_does(
     svg = render_vi(graph, vi_name)
     assert svg is not None
     box = svg[svg.index('class="lv-node" data-node="600"') :].split("</g>")[0]
-    assert f"<title>{_TIMED_LOOP}</title>" in box
+    assert f"<title>{_SCRIPT_NODE}</title>" in box
     help_panel = svg[svg.index('class="lv-help" data-node="600"') :].split("</g>")[0]
-    assert f">{_TIMED_LOOP}</text>" in help_panel
+    assert f">{_SCRIPT_NODE}</text>" in help_panel
 
 
 def test_json_has_no_stored_class_on_a_function_that_has_none(tmp_path: Path) -> None:

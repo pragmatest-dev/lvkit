@@ -91,6 +91,8 @@ _LAST_LATE = "last_late"
 _LAST_DURATION = "last_duration"
 _LAST_END_NS = "last_end_ns"
 _ENDED = "ended"
+_NOW = "now"
+_NEXT_PERIOD = "next_period"
 _ENDED_NS = "ended_ns"
 _TIMING_START = "timing_start"
 _ERROR = "loop_error"
@@ -486,6 +488,8 @@ def _allocate(plan_: TimedPlan, ctx: CodeGenContext) -> dict[str, str]:
         _LAST_DURATION: _LAST_DURATION,
         _LAST_END_NS: _LAST_END_NS,
         _ENDED: _ENDED,
+        _NOW: _NOW,
+        _NEXT_PERIOD: _NEXT_PERIOD,
         _ENDED_NS: _ENDED_NS,
         _ERROR: _ERROR,
     }
@@ -650,16 +654,16 @@ def end_loop(plan_: TimedPlan, code: LoopCode, inner: CodeGenContext) -> None:
         if period is not None and inner.is_wired(period.id):
             value = inner.wired_input(period.id, plan_.right)
             pace.append(
-                f"next_period = {value}\n"
-                f"if next_period != -1:\n"
-                f"    {names['period']} = next_period / 1000"
+                f"{names[_NEXT_PERIOD]} = {value}\n"
+                f"if {names[_NEXT_PERIOD]} != -1:\n"
+                f"    {names['period']} = {names[_NEXT_PERIOD]} / 1000"
             )
         pace.append(
-            f"now = time.monotonic()\n"
-            f"if now > {names['due']}:\n"
-            f"    {names['due']} += math.ceil((now - {names['due']}) / "
+            f"{names[_NOW]} = time.monotonic()\n"
+            f"if {names[_NOW]} > {names['due']}:\n"
+            f"    {names['due']} += math.ceil(({names[_NOW]} - {names['due']}) / "
             f"{names['period']}) * {names['period']}\n"
-            f"time.sleep({names['due']} - now)"
+            f"time.sleep({names['due']} - {names[_NOW]})"
         )
         inner.add_import("import math")
         code.after_stop_test = _statements("\n".join(pace))

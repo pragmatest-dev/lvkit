@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 
 import pytest
 
+from lvkit.graph.timed_structure import DataNodeState
 from lvkit.models import ClusterField, LVType, LVTypeKind, TimingField, unique_names
 from tests.error_diagrams import (
     BOOL,
@@ -85,6 +86,8 @@ class Timed:
     left: dict[int, int] = field(default_factory=dict)
     right: dict[int, int] = field(default_factory=dict)
     output: dict[int, int] = field(default_factory=dict)
+    # The uid of each data node by role word (``role=``).
+    nodes: dict[str, int] = field(default_factory=dict)
 
     @property
     def stop(self) -> int:
@@ -143,7 +146,20 @@ def timed_loop(
     structure.xml = xml
     vi.wire(input_terms[TIMING], timing)
     vi.wire(timing + 3, output_terms[TIMING])
-    return Timed(structure, body, input_terms, left_terms, right_terms, output_terms)
+    return Timed(
+        structure,
+        body,
+        input_terms,
+        left_terms,
+        right_terms,
+        output_terms,
+        {
+            "input": input_uid,
+            "left-data": left_uid,
+            "right-data": right_uid,
+            "output": output_uid,
+        },
+    )
 
 
 def timed_sequence_node(
@@ -191,7 +207,20 @@ def timed_sequence_node(
         )
 
     structure.xml = xml
-    return Timed(structure, body, input_terms, left_terms, right_terms, output_terms)
+    return Timed(
+        structure,
+        body,
+        input_terms,
+        left_terms,
+        right_terms,
+        output_terms,
+        {
+            "input": input_uid,
+            "left-data": left_uid,
+            "right-data": right_uid,
+            "output": output_uid,
+        },
+    )
 
 
 def tick_vi(name: str = "tick.vi") -> Vi:
@@ -251,7 +280,11 @@ def stored_state(
     state_type = LVType(
         kind=LVTypeKind.CLUSTER,
         underlying_type="Cluster",
-        fields=[ClusterField(name="Timing", type=cluster)],
+        fields=[
+            ClusterField(name="Timing", type=cluster),
+            ClusterField(name="Size", type=string),
+            ClusterField(name="Hidden", type=string),
+        ],
     )
     state = {
         "Timing": held,
@@ -259,7 +292,16 @@ def stored_state(
         "Hidden": [],
     }
     monkeypatch.setattr(
-        "lvkit.graph.timed_structure.decoded_state", lambda _node: (state, state_type)
+        "lvkit.graph.timed_structure.read_state",
+        lambda _node: DataNodeState(state, state_type),
+    )
+
+
+def unreadable_state(monkeypatch: pytest.MonkeyPatch, reason: str) -> None:
+    """Make every Input Node's stored state fail to decode, for ``reason``."""
+    monkeypatch.setattr(
+        "lvkit.graph.timed_structure.read_state",
+        lambda _node: DataNodeState(unreadable=reason),
     )
 
 
@@ -276,3 +318,30 @@ __all__ = [
     "tick_vi",
     "timed_loop",
 ]
+
+
+def stored_roles(monkeypatch: pytest.MonkeyPatch, timed: Timed, **types: str) -> None:
+    """Make each data node named by a role word (``left_data`` for ``left-data``)
+    store a state whose ``DataNode_Type`` is the given value; a node not named
+    stores no state."""
+    string = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="String")
+    names = ["Timing", "Size", "Hidden", "Invisible", "Input?", "timing src wired?"]
+    names += ["Target Specific Data", "G Only Data", "DataNode_Type"]
+    state_type = LVType(
+        kind=LVTypeKind.CLUSTER,
+        underlying_type="Cluster",
+        fields=[ClusterField(name=n, type=string) for n in names],
+    )
+    by_uid = {
+        str(timed.nodes[role.replace("_", "-")]): value for role, value in types.items()
+    }
+
+    def read(node: object) -> DataNodeState:
+        value = by_uid.get(node.id.rsplit("::", 1)[-1])  # type: ignore[attr-defined]
+        if value is None:
+            return DataNodeState()
+        state = dict.fromkeys(unique_names(names), "''")
+        state["DataNode_Type"] = value
+        return DataNodeState(state, state_type)
+
+    monkeypatch.setattr("lvkit.graph.timed_structure.read_state", read)

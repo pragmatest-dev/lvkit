@@ -221,8 +221,10 @@ from .reference_target import (
 )
 from .saved_copy_dependencies import copy_type_specializations, saved_copy_calls
 from .shift_registers import group_by_depth
+from .structure_words import LOOP_SCOPE_KIND
 from .timed_structure import (
     TimedOwner,
+    check_data_node_roles,
     check_timing_chain,
     data_node_default,
     data_node_settings,
@@ -2331,9 +2333,7 @@ def _build_loop_scope_gn(
     """Build the ``NetlistScope`` for a For/While loop: its single implicit
     body frame, plus its shift-register (mu) and output-tunnel (eta)
     merges."""
-    kind = {LoopKind.FOR: "for", LoopKind.WHILE: "while", LoopKind.TIMED: "timed"}[
-        node.loop_type
-    ]
+    kind = LOOP_SCOPE_KIND[node.loop_type]
     settings = _loop_settings_gn(node)
     condition = (
         _selector_ref_gn(graph, ctx, vi_name, build_ctx, node.stop_condition_terminal)
@@ -2904,6 +2904,7 @@ def build_netlist_from_graph(
         timed_owners=timed_owners(flat),
     )
     check_timing_chain(graph, build_ctx.timed_owners)
+    check_data_node_roles(graph, build_ctx.timed_owners)
 
     # A control or indicator is on the connector pane when the file records its slot
     # (the text's ``@<k>``); one with no recorded slot is off the pane.

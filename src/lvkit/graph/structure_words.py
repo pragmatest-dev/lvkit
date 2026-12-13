@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-from ..models import DisableStructureKind, SequenceKind
+from ..models import DisableStructureKind, LoopKind, SequenceKind
 
 CASE_WORD = "case-structure"
 FOR_LOOP_WORD = "for-loop"
@@ -85,9 +85,13 @@ def structure_handle(word: str, uid: str) -> str:
 
 SEQUENCE_KIND_OF_WORD = {word: kind for kind, word in SEQUENCE_WORD_OF_KIND.items()}
 
-# The ``NetlistScope.kind`` of each kind of loop.
+# The ``NetlistScope.kind`` of each kind of loop, and the loop word of each of those
+# kinds (from the one table of words above).
+LOOP_SCOPE_KIND = {
+    LoopKind.FOR: "for",
+    LoopKind.WHILE: "while",
+    LoopKind.TIMED: "timed",
+}
 LOOP_SCOPE_KIND_OF_WORD = {
-    FOR_LOOP_WORD: "for",
-    WHILE_LOOP_WORD: "while",
-    TIMED_LOOP_WORD: "timed",
+    _WORD_OF_KIND[kind]: kind for kind in LOOP_SCOPE_KIND.values()
 }

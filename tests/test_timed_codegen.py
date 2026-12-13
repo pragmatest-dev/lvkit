@@ -5,8 +5,8 @@ Python is read and run."""
 
 from __future__ import annotations
 
-import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -44,18 +44,48 @@ from tests.timed_codegen_diagrams import (
     Timed,
     shown,
     stopping_loop,
+    stored_roles,
     stored_state,
     tick_vi,
     timed_loop,
     timed_sequence_node,
+    unreadable_state,
 )
 from tests.timed_diagrams import data_node, diagram, timed_sequence
 
 NAME = "Timed.vi"
-SOFTWARE_CLOCK = {"source_type": "1", "period": 20, "mode": 2}
+SOFTWARE_CLOCK = {"source_type": "1", "period": 500, "mode": 2}
+
+
+class FakeClock:
+    """``time.monotonic`` and ``time.sleep`` of a clock that moves only when the
+    generated code sleeps (or a test moves it), so every reading is exact."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.sleeps: list[float] = []
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def time_ns(self) -> int:
+        return round(self.now * 1e9)
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+
+def run_on_fake_clock(package, clock: FakeClock, **arguments):  # noqa: ANN001, ANN201
+    """Run the generated function with its module's ``time`` replaced by ``clock``."""
+    package.module.time = SimpleNamespace(
+        monotonic=clock.monotonic, sleep=clock.sleep, time_ns=clock.time_ns
+    )
+    return package.function(**arguments)
+
 
 _PACED_LOOP = """\
-    period = 20 / 1000
+    period = 500 / 1000
     due = time.monotonic()
     while True:
         tick_result = tick()
@@ -92,10 +122,30 @@ def test_a_software_clock_loop_is_paced_and_keeps_its_phase(
     package = _generate(project, vi)
     assert package.gaps == []
     assert package.source.endswith(f"def timed():\n{_PACED_LOOP}".rstrip("\n"))
-    started = time.monotonic()
-    package.function()
-    assert time.monotonic() - started >= 0.04
+    clock = FakeClock()
+    run_on_fake_clock(package, clock)
+    assert clock.sleeps == [0.5, 0.5]
     assert len(package.stub("tick").CALLS) == 3
+
+
+def test_a_late_iteration_discards_the_missed_periods_and_keeps_the_phase(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stored_state(monkeypatch, **SOFTWARE_CLOCK)
+    vi, _ = _vi(project)
+    package = _generate(project, vi)
+    clock = FakeClock()
+    original = package.module.tick
+
+    def slow_tick():  # noqa: ANN202
+        if not clock.sleeps and clock.now == 0.0:
+            clock.now = 1.25  # the first iteration takes two and a half periods
+        return original()
+
+    package.module.tick = slow_tick
+    run_on_fake_clock(package, clock)
+    # Due at 0.5, now 1.25: two periods are discarded, the next is due at 1.5.
+    assert clock.sleeps == [0.25, 0.5]
 
 
 def test_an_fpga_clock_loop_generates_no_pacing(
@@ -130,9 +180,9 @@ def test_a_wired_period_is_read_once_in_milliseconds(
     vi.wire(period, timed.input[F.PERIOD])
     package = _generate(project, vi)
     assert "    period_2 = period / 1000\n" in package.source
-    started = time.monotonic()
-    package.function(period=10)
-    assert 0.02 <= time.monotonic() - started < 0.5
+    clock = FakeClock()
+    run_on_fake_clock(package, clock, period=250)
+    assert clock.sleeps == [0.25, 0.25]
 
 
 def test_an_unwired_stop_runs_until_the_right_data_node_error_ends_it(
@@ -188,7 +238,8 @@ def test_the_left_data_node_reads_the_clock(
     vi.wire(out.outer, vi.indicator("last", I32))
     package = _generate(project, vi)
     assert "round((due - timing_start) * 1000)" in package.source
-    assert package.function().last == 40
+    # The last of three iterations was due two periods after the loop began.
+    assert run_on_fake_clock(package, FakeClock()).last == 1000
 
 
 def test_the_input_node_error_skips_the_structure(
@@ -218,9 +269,9 @@ def test_the_input_node_error_skips_the_structure(
         "    return TimedResult(error_out=error_out)"
     )
     calls = package.stub("tick").CALLS
-    assert package.function().error_out is None
+    assert run_on_fake_clock(package, FakeClock()).error_out is None
     assert len(calls) == 3
-    failed = package.function(error_in=package.error(5))
+    failed = run_on_fake_clock(package, FakeClock(), error_in=package.error(5))
     assert failed.error_out.code == 5
     assert len(calls) == 3
 
@@ -283,7 +334,7 @@ def test_the_iteration_terminal_counts_from_zero_and_stops_at_the_largest_i32(
     package = _generate(project, vi)
     assert package.gaps == []
     assert "i = min(i + 1, 2 ** 31 - 1)" in package.source
-    assert package.function().last == 2
+    assert run_on_fake_clock(package, FakeClock()).last == 2
 
 
 def test_a_timed_sequence_runs_its_frame_once(
@@ -425,12 +476,11 @@ def test_a_timed_sequence_frame_readings_are_computed_from_the_clock(
         ],
     )
     package = _generate(project, vi, 1)
-    print(package.source)
     assert package.gaps == []
-    result = package.function()
+    result = run_on_fake_clock(package, FakeClock())
     assert result.started == 0
     assert result.previous_end == 0
-    assert result.duration >= 0
+    assert result.duration == 0
     assert result.late == 0
 
 
@@ -468,11 +518,12 @@ def test_a_loop_reads_the_previous_iteration_and_has_no_previous_frame(
     vi.wire(second.outer, vi.indicator("previous_frame", I32))
     package = _generate(project, vi)
     assert package.gaps == []
-    result = package.function()
-    # The last iteration read the end of the one before it (milliseconds since the
-    # loop began). A one-frame loop has no previous frame (NI: "Unavailable in
-    # single-frame Timed Loop"): the type's default.
-    assert result.previous_iteration >= 0
+    result = run_on_fake_clock(package, FakeClock())
+    # The last iteration read the end of the one before it: the second iteration
+    # began at 0.5 s and ended at once, in milliseconds since the loop began. A
+    # one-frame loop has no previous frame (NI: "Unavailable in single-frame Timed
+    # Loop"): the type's default.
+    assert result.previous_iteration == 500
     assert result.previous_frame == 0
 
 
@@ -480,3 +531,70 @@ def test_a_timed_loop_draws_in_a_blue_band_and_a_timed_sequence_flat() -> None:
     loop = structure_body_glyph("timeLoop")
     assert isinstance(loop, TimedLoopGlyph)
     assert not isinstance(structure_body_glyph("whileLoop"), TimedLoopGlyph)
+
+
+def test_a_role_that_disagrees_with_the_stored_data_node_type_is_an_error(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    vi = Vi(NAME)
+    timed = timed_loop(vi)
+    stored_roles(monkeypatch, timed, input="0", left_data="2", right_data="3")
+    project.add(vi)
+    assert project.views(NAME).lvnet.count("role=") == 4
+    stored_roles(monkeypatch, timed, input="0", left_data="3", right_data="3")
+    with pytest.raises(ValueError, match="is the left-data node") as caught:
+        project.views(NAME)
+    assert "stored DataNode_Type is 3, not 2" in str(caught.value)
+
+
+@pytest.mark.parametrize("node", ["left", "right", "input", "output"])
+def test_a_wired_hidden_data_node_terminal_is_an_error(
+    node: str, project: Project
+) -> None:
+    vi = Vi(NAME)
+    timed = timed_loop(vi)
+    hidden = getattr(timed, node)[0]
+    # The Input Node's and Output Node's hidden Timing terminals take their own
+    # chain; a second wire (here to an indicator or from a control) is not it.
+    if node == "output":
+        vi.wire(vi.control("extra", I32, REQUIRED), hidden)
+    else:
+        vi.wire(hidden, vi.indicator("extra", I32))
+    project.add(vi)
+    with pytest.raises(ValueError, match="lvnet writes no wire on a hidden data node"):
+        project.views(NAME)
+
+
+def test_an_unreadable_stored_state_is_written_as_unknown(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    unreadable_state(monkeypatch, "the state of data node 1 is not read")
+    vi = Vi(NAME)
+    timed_loop(vi, input=[shown(F.PERIOD, I32)])
+    project.add(vi)
+    views = project.views(NAME)
+    assert 'configuration=?(reason="the state of data node 1 is not read")' in (
+        views.lvnet
+    )
+    assert "in @1 : I32 unwired ; default ?" in views.lvnet
+
+
+def test_a_control_named_now_does_not_clash_with_the_pacing_clock(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stored_state(monkeypatch, **SOFTWARE_CLOCK)
+    project.add(tick_vi())
+    vi = Vi(NAME)
+    now = vi.control("now", I32, REQUIRED)
+    timed = timed_loop(vi, tunnels=[(I32, False), (I32, True)])
+    stopping_loop(vi, timed)
+    entering, leaving = timed.structure.tunnels
+    vi.wire(now, entering.outer)
+    vi.wire(entering.faces[0], leaving.faces[0])
+    vi.wire(leaving.outer, vi.indicator("last", I32))
+    package = _generate(project, vi)
+    assert package.gaps == []
+    assert "        now_2 = time.monotonic()\n" in package.source
+    clock = FakeClock()
+    assert run_on_fake_clock(package, clock, now=7).last == 7
+    assert clock.sleeps == [0.5, 0.5]

@@ -1572,25 +1572,11 @@ class TimedParts:
     """The four data nodes of a Timed Loop or Timed Sequence exactly as the file
     stores them on their owner: the structure names its Input Node and Output
     Node, and each frame names its Left Data Node and Right Data Node. A node's
-    role is the question this answers (``role_of``); the nodes carry no copy."""
+    role is not stored on them: ``graph/timed_structure.timed_owners`` answers it."""
 
     config_node: str
     output_node: str
     frames: tuple[TimedFrameParts, ...]
-
-    def role_of(self, node_id: str) -> XDataNodeRole | None:
-        """Which data node of this structure ``node_id`` is, ``None`` when it is
-        none of them."""
-        if node_id == self.config_node:
-            return XDataNodeRole.INPUT
-        if node_id == self.output_node:
-            return XDataNodeRole.OUTPUT
-        for frame in self.frames:
-            if node_id == frame.left_node:
-                return XDataNodeRole.LEFT_DATA
-            if node_id == frame.right_node:
-                return XDataNodeRole.RIGHT_DATA
-        return None
 
     def map_ids(self, qualify: Callable[[str], str]) -> TimedParts:
         """The same parts with every node id passed through ``qualify``."""

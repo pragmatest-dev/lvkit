@@ -243,13 +243,13 @@ TUNNEL_CLASS_CASE_SEL = "caseSel"
 # An Event Structure's timeout input and its dynamic-registration pair
 TUNNEL_CLASS_EVENT_TIMEOUT = "eventTimeOut"
 TUNNEL_CLASS_EVENT_DYNAMIC = "eventDynDCO"
-# A Timed Loop's or Timed Sequence's two hidden Timing terminals (termList
-# [inner, outer]): the Input Node's Timing reaches the structure through one and
-# the structure's reaches the Output Node through the other
 # Node classes whose own subtree is a private implementation, not part of the
 # diagram.
 OPAQUE_NODE_CLASSES = frozenset({"xNode", NODE_CLASS_XDATA_NODE})
 
+# A Timed Loop's or Timed Sequence's two hidden Timing terminals (termList
+# [inner, outer]): the Input Node's Timing reaches the structure through one and
+# the structure's reaches the Output Node through the other
 TUNNEL_CLASS_TIMING = "lTiming"
 
 # Shift register node (contains inner tunnel terminals)
