@@ -17,10 +17,13 @@ from ..models import (
     DisableStructureKind,
     InPlaceBorderSide,
     LVType,
+    LVTypeKind,
     SavedTag,
     ScalarValue,
+    SequenceKind,
     StructuredValue,
     TunnelMode,
+    XDataNodeRole,
 )
 from ..terminal_default import DefaultBehavior
 from .border_kind import BorderKind
@@ -390,6 +393,19 @@ class FunctionSettings(RoleNodeSettings):
 
 
 @dataclass(frozen=True)
+class XDataNodeSettings(NodeLabelSettings):
+    """One of the four data nodes of a Timed Loop or Timed Sequence (spec §7): ``role``
+    is which of them it is, ``object`` the handle of the structure it belongs to
+    (``timed-loop#<uid>``) and ``configuration`` the Input Node's stored state as a
+    cluster value (§10.3), every field not at its type's default (``None`` for
+    another node, and for an Input Node that stores no state)."""
+
+    role: XDataNodeRole | None = None
+    object: HandleText | None = None
+    configuration: ValueText | None = None
+
+
+@dataclass(frozen=True)
 class ObjectNodeSettings(NodeLabelSettings):
     """A node attached to an object (spec §7): ``object`` is the text of what it is
     attached to, as the kind writes it: ``front-panel::'<label>'[#<uid>]``,
@@ -480,6 +496,15 @@ class FormulaSettings(NodeLabelSettings):
 class WhileLoopSettings:
     """While Loop: ``stop`` is how its conditional terminal reads its Boolean
     (NI Structures reference, While Loop: "Stop if True" / "Continue if True")."""
+
+    stop: LoopCondition
+
+
+@dataclass(frozen=True)
+class TimedLoopSettings:
+    """Timed Loop: ``stop`` is how its conditional terminal reads its Boolean, as on
+    a While Loop (NI Structures reference, Timed Loop: the stop terminal needs no
+    wire; an unwired one runs the loop until the VI stops)."""
 
     stop: LoopCondition
 
@@ -690,9 +715,11 @@ NodeSettings = (
     | CallLibrarySettings
     | FormulaSettings
     | WhileLoopSettings
+    | TimedLoopSettings
     | ForLoopSettings
     | CaseSettings
     | FeedbackSettings
+    | XDataNodeSettings
     | ShiftRegisterSettings
     | StructureTerminalSettings
     | SubdiagramSettings
@@ -782,6 +809,7 @@ class NetlistInstance:
     # different COMPONENTS but must not become different NET-naming identities).
     settings: (
         FunctionSettings
+        | XDataNodeSettings
         | SharedVariableSettings
         | BorderNodeSettings
         | CallLibrarySettings
@@ -1137,17 +1165,14 @@ class NetlistScope:
     _render_lvnet_inplace_scope``."""
 
     uid: str
-    kind: str  # "case"|"for"|"while"|"sequence"|"disabled"|"event"|"inplace"
+    kind: str  # "case"|"for"|"while"|"timed"|"sequence"|"disabled"|"event"|"inplace"
     frames: list[NetlistFrame]
-    # Sequence-only (kind == "sequence") sub-kind: the EXPLICIT flat-vs-
-    # stacked discriminator surfaced from the parser's XML class
-    # (``SequenceNode.is_flat``) -- never inferred from the ambiguous
-    # ``displayed_frame`` proxy (None for both a
+    # Sequence-only (kind == "sequence") sub-kind: Flat, Stacked or Timed,
+    # surfaced from the parser's XML class (``SequenceNode.kind``) -- never
+    # inferred from the ambiguous ``displayed_frame`` proxy (None for both a
     # flat sequence and an out-of-range legacy stacked one). Meaningless for
-    # every other scope kind; the default (True/Flat) is also the lvnet
-    # renderer's pre-existing hard-coded fallback, so an unpopulated
-    # construction path renders exactly as before.
-    sequence_is_flat: bool = True
+    # every other scope kind.
+    sequence_kind: SequenceKind = SequenceKind.FLAT
     # Disabled-only (kind == "disabled") sub-kind: WHICH disable-family
     # structure this is (Diagram / Conditional / Type Specialization),
     # straight from ``DisableStructureNode.kind``. Meaningless for every
@@ -1155,8 +1180,11 @@ class NetlistScope:
     # pre-existing hard-coded fallback.
     disable_kind: DisableStructureKind = DisableStructureKind.DIAGRAM
     # The structure's own settings (``CaseSettings`` / ``ForLoopSettings`` /
-    # ``WhileLoopSettings``) -- ``None`` for every other scope kind.
-    settings: CaseSettings | ForLoopSettings | WhileLoopSettings | None = None
+    # ``WhileLoopSettings`` / ``TimedLoopSettings``) -- ``None`` for every other
+    # scope kind.
+    settings: (
+        CaseSettings | ForLoopSettings | WhileLoopSettings | TimedLoopSettings | None
+    ) = None
     # Every terminal the structure declares, in the order its block lists them:
     # selector, count, condition, iteration, timeout, dynamic, the input tunnels,
     # the output tunnels, then the shift registers.
@@ -1166,13 +1194,17 @@ class NetlistScope:
     condition: NetRef | None = None
     # One merge per structural value-merge point on this scope: a case
     # (kind == "case") carries one ``GammaMerge`` per output tunnel (see
-    # ``_build_case_outputs_gn``); a loop (kind in ("for", "while")) carries
+    # ``_build_case_outputs_gn``); a loop (kind in ("for", "while", "timed")) carries
     # one ``MuMerge`` per shift register and one ``EtaMerge`` per output
     # tunnel (see ``_build_loop_shift_registers_gn``/``_build_loop_outputs_gn``,
     # shift registers first); a sequence (kind == "sequence") carries one
     # ``SequenceLocalDrive`` per written sequence local. Empty for every other
     # scope kind (disabled/event have no such merge).
     outputs: list[ScopeOutput] = field(default_factory=list)
+
+
+# The type a Feedback Node's enable terminal takes.
+FEEDBACK_ENABLE_TYPE = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="Boolean")
 
 
 @dataclass(frozen=True)
@@ -1190,7 +1222,9 @@ class NetlistFeedback:
     the Feedback Node is genuinely never written to. ``lv_type`` is the type of the
     value it holds, ``settings.delay`` the z^-N depth (``feedbackNodeDelay``) and
     ``initializer_on`` the uid of the enclosing loop whose edge holds the
-    initializer, ``None`` when it sits on the node.
+    initializer, ``None`` when it sits on the node. ``enable`` is the source wired
+    into its enable terminal, ``None`` when that terminal is not wired: the node
+    stores the value written to it only while the enable is True.
     """
 
     uid: str
@@ -1199,6 +1233,7 @@ class NetlistFeedback:
     settings: FeedbackSettings
     lv_type: LVType | None = None
     initializer_on: str | None = None
+    enable: NetRef | None = None
 
 
 @dataclass(frozen=True)

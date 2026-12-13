@@ -15,6 +15,7 @@ import pytest
 
 from lvkit.graph import InMemoryVIGraph
 from lvkit.render import render_vi_file
+from lvkit.render.scene import build_scene
 from tests.samples import SAMPLES_ROOT
 
 _BD_XML = """<?xml version='1.0' encoding='utf-8'?>
@@ -72,8 +73,12 @@ def test_timed_sequence_renders(tmp_path: Path) -> None:
     bd_xml.write_text(_BD_XML, encoding="utf-8")
     svg = render_vi_file(bd_xml)
     assert svg is not None
-    assert 'data-node="44"' in svg
     assert 'data-node="92"' in svg
+    graph = InMemoryVIGraph()
+    graph.load_vi(bd_xml, layout=True)
+    scene = build_scene(graph, graph.list_vis()[0])
+    assert scene is not None
+    assert [s.node.id.rsplit("::", 1)[-1] for s in scene.structures] == ["44"]
 
 
 @pytest.mark.needs_samples
@@ -86,4 +91,8 @@ def test_corpus_timed_sequence_vi_renders() -> None:
         pytest.skip("labview_book sample not pulled")
     svg = render_vi_file(vi)
     assert svg is not None
-    assert 'data-node="44"' in svg
+    graph = InMemoryVIGraph()
+    graph.load_vi(vi, layout=True)
+    scene = build_scene(graph, graph.list_vis()[0])
+    assert scene is not None
+    assert "44" in [s.node.id.rsplit("::", 1)[-1] for s in scene.structures]

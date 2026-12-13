@@ -54,6 +54,7 @@ from .netlist_models import (
     SequenceLocalDrive,
     SequenceLocalUnreadable,
     StructureTerminal,
+    TimedLoopSettings,
     TunnelModeSetting,
     TunnelType,
     WhileLoopSettings,
@@ -88,8 +89,9 @@ def declared_tunnel_types(
     }
 
 
-# The input terminals a wire line in the body wires, so their own line has no source.
-_WIRED_IN_THE_BODY = frozenset({BorderKind.CONDITION})
+# The input terminals whose own line has no source: a wire line in the body wires
+# them (``condition``), or the reader joins them from ownership (``timing``).
+_WIRED_IN_THE_BODY = frozenset({BorderKind.CONDITION, BorderKind.TIMING})
 _MODE_OF_SETTING = {
     TunnelModeSetting.INDEXING: TunnelMode.INDEXING,
     TunnelModeSetting.CONCATENATING: TunnelMode.CONCATENATING,
@@ -214,9 +216,9 @@ def _with_hidden_loop_terminals(
     settings = scope.settings
     is_for = scope.kind == FOR_LOOP_WORD
     parallel = isinstance(settings, ForLoopSettings) and settings.parallel
-    stops = isinstance(settings, ForLoopSettings | WhileLoopSettings) and (
-        settings.stop is not None
-    )
+    stops = isinstance(
+        settings, ForLoopSettings | WhileLoopSettings | TimedLoopSettings
+    ) and (settings.stop is not None)
     wanted = [
         (is_for, BorderKind.COUNT, "in", "N", True),
         (parallel, BorderKind.PARALLEL_INSTANCES, "in", "P", True),
@@ -234,7 +236,13 @@ def _with_hidden_loop_terminals(
             else _hidden_head(scope, kind, direction, word, wired=wired)
         )
     head_kinds = {t.net.kind for t in head}
-    return [*head, *(t for t in terminals if t.net.kind not in head_kinds)]
+    timing = [t for t in terminals if t.net.kind is BorderKind.TIMING]
+    rest = (
+        t
+        for t in terminals
+        if t.net.kind not in head_kinds and t.net.kind is not BorderKind.TIMING
+    )
+    return [*timing, *head, *rest]
 
 
 def loop_outputs(

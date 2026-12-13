@@ -24,7 +24,7 @@ from .lvnet_grammar import (
     _LVNET_SETTING_ITEM_SEP,
     _LVNET_SETTINGS_PREFIX,
     _LVNET_UNWIRED,
-    LVNET_SETTINGS_BY_KEYWORD,
+    settings_class_for,
 )
 from .lvnet_lex import (
     find_top_level,
@@ -433,7 +433,8 @@ def read_header_settings(
     head, items = split_settings(text)
     if items is None:
         return text, None
-    return head, read_settings(LVNET_SETTINGS_BY_KEYWORD[keyword], items, where)
+    cls = settings_class_for(keyword, [name for name, _ in items])
+    return head, read_settings(cls, items, where)
 
 
 def read_trailing_settings(
@@ -480,6 +481,20 @@ def with_inverted(source: str) -> str:
         return f"{source}{settings_group_text([_INVERTED_ITEM])}"
     head, group = found
     return f"{head}{settings_group_text([_INVERTED_ITEM, group])}"
+
+
+def merge_settings(first: _S, second: _S) -> _S:
+    """The settings of two groups of one position: each setting one of them states
+    (a value other than the class's default), ``second`` taking a setting both
+    state."""
+    default = typing.cast(Any, type(first))()
+    stated = {
+        f.name: getattr(second, f.name)
+        if getattr(second, f.name) != getattr(default, f.name)
+        else getattr(first, f.name)
+        for f in dataclasses.fields(first)  # type: ignore[arg-type]
+    }
+    return type(first)(**stated)
 
 
 def settings_after_value(line: str) -> str:

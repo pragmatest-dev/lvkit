@@ -246,6 +246,9 @@ class PrimitiveBuildHandler(NodeBuildHandler):
             prim_kwargs["xnode_terminal_boxes"] = node.terminal_boxes
             prim_kwargs["xnode_library_path"] = node.library_path
             prim_kwargs["error_ring"] = node.error_ring
+            if node.state_type is not None:
+                prim_kwargs["xnode_state_data"] = node.state_data
+                prim_kwargs["xnode_state_type"] = node.state_type
 
         return GraphPrimitiveNode(
             id=q_node_uid,

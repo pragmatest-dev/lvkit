@@ -17,6 +17,7 @@ from .structure_words import (
     CASE_WORD,
     FOR_LOOP_WORD,
     IN_PLACE_WORD,
+    TIMED_LOOP_WORD,
     WHILE_LOOP_WORD,
 )
 
@@ -36,6 +37,7 @@ class BorderKind(Enum):
     FRAME_OUTPUT = "frame output tunnel"
     EVENT_DYNAMIC = "Event Structure dynamic terminal"
     EVENT_TIMEOUT = "Event Structure timeout terminal"
+    TIMING = "Timed structure timing terminal"
     SEQUENCE_LOCAL = "sequence local"
     IN_PLACE_OUTPUT = "In Place Element output"
     STRUCTURE_INPUT = "structure input tunnel"
@@ -56,6 +58,7 @@ _TERMINAL_STEM: dict[BorderKind, tuple[str, bool]] = {
     BorderKind.CONDITION: ("condition", False),
     BorderKind.EVENT_DYNAMIC: ("dynamic", False),
     BorderKind.EVENT_TIMEOUT: ("timeout", False),
+    BorderKind.TIMING: ("timing", False),
     BorderKind.SEQUENCE_LOCAL: ("local", True),
     BorderKind.STRUCTURE_INPUT: ("in", True),
 }
@@ -69,6 +72,7 @@ _OUTPUT_KIND_OF_WORD: dict[str, BorderKind] = {
     CASE_WORD: BorderKind.CASE_OUTPUT,
     FOR_LOOP_WORD: BorderKind.LOOP_OUTPUT,
     WHILE_LOOP_WORD: BorderKind.LOOP_OUTPUT,
+    TIMED_LOOP_WORD: BorderKind.LOOP_OUTPUT,
     IN_PLACE_WORD: BorderKind.IN_PLACE_OUTPUT,
 }
 

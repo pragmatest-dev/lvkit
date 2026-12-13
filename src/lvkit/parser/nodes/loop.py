@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 
-from lvkit.models import Tunnel
+from lvkit.models import LoopKind, Tunnel
 
 from ..border_dco import BORDER_DCO_KIND, border_dco
 from ..constants import (
@@ -21,6 +21,7 @@ from ..flags import is_hidden_terminal, is_inverted_terminal
 from ..models import ParsedLoopStructure
 from ..utils import heap_color, safe_int, safe_text
 from .base import extract_tunnel_mapping, frame_inner_node_uids
+from .timed import timed_loop_parts
 
 
 def _hidden_border_terminals(loop_elem: ET.Element) -> frozenset[str]:
@@ -352,10 +353,16 @@ def extract_loops(root: ET.Element) -> list[ParsedLoopStructure]:
                 safe_text(loop_elem.find("ParForNumStaticWorkers"))
             )
 
+            loop_kind = LoopKind(loop_class)
+            diagram_count = (
+                len(diag_list.findall("SL__arrayElement[@class='diag']"))
+                if diag_list is not None
+                else 0
+            )
             loops.append(
                 ParsedLoopStructure(
                     uid=loop_uid,
-                    loop_type=loop_class,
+                    loop_type=loop_kind,
                     boundary_terminal_uids=boundary_terminals,
                     tunnels=tunnels,
                     inner_diagram_uid=inner_diagram_uid,
@@ -367,6 +374,12 @@ def extract_loops(root: ET.Element) -> list[ParsedLoopStructure]:
                     parallel_static_workers=parallel_static_workers,
                     hidden_border_terminals=_hidden_border_terminals(loop_elem),
                     bg_color=bg_color,
+                    timing=(
+                        timed_loop_parts(loop_elem)
+                        if loop_kind is LoopKind.TIMED
+                        else None
+                    ),
+                    diagram_count=diagram_count,
                 )
             )
 

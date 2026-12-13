@@ -35,6 +35,8 @@ DARK_PALETTE: dict[str, str] = {
     "xnode_fill": "#26222a",
     "xnode_header_fill": "#4a2a52",
     "xnode_stroke": "#e066d0",
+    "timed_band": "#2c4a66",
+    "timed_node_stroke": "#7a8ae0",
     "error_ring_stroke": "#d6cb3a",
     "error_ring_arrow": "#d0a060",
     "error_ring_error": "#ff5050",

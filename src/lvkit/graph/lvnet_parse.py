@@ -88,6 +88,7 @@ from .lvnet_quoted import (
     LvnetParseError,
 )
 from .lvnet_settings import (
+    merge_settings,
     read_header_settings,
     read_leading_settings,
     read_trailing_settings,
@@ -112,6 +113,7 @@ from .netlist_models import (
     ObjectNodeSettings,
     StructureTerminalSettings,
     TerminalSettings,
+    TimedLoopSettings,
     WhileLoopSettings,
 )
 from .structure_words import (
@@ -256,7 +258,7 @@ def _split_node_terminal_tail(
         validate_if_quoted(driver, line_no)
         moved = read_trailing_settings(TerminalSettings, driver, f"line {line_no}")[1]
         if moved is not None:
-            stated = moved
+            stated = merge_settings(stated, moved)
     elif text.strip():
         raise LvnetParseError(
             f"line {line_no}: unexpected text after the type: {text.strip()!r}"
@@ -431,14 +433,16 @@ class ParsedStructureTerminal:
 @dataclass(frozen=True)
 class ParsedFeedback:
     """``feedback-node#<uid> [: <type>] with (<settings>)`` + its ``::init`` and
-    ``::next`` wire lines (§7). ``init`` is the source text, or ``unwired`` when the
-    node is not initialized; ``next`` is ``None`` when nothing is written to it."""
+    ``::next`` and ``::enable`` wire lines (§7). ``init`` is the source text, or
+    ``unwired`` when the node is not initialized; ``next`` is ``None`` when nothing
+    is written to it and ``enable`` when its enable terminal is not wired."""
 
     uid: str
     settings: FeedbackSettings
     init: str
     next: str | None
     type: str | None = None
+    enable: str | None = None
 
 
 @dataclass(frozen=True)
@@ -496,7 +500,13 @@ class ParsedScope:
     drives: tuple[ParsedDrive, ...] = ()
     # The structure's ``(<settings>)`` (a case, a loop); ``None`` for a structure
     # with none.
-    settings: CaseSettings | ForLoopSettings | WhileLoopSettings | None = None
+    settings: (
+        CaseSettings
+        | ForLoopSettings
+        | WhileLoopSettings
+        | TimedLoopSettings
+        | None
+    ) = None
 
 
 ParsedBodyItem = (
@@ -798,7 +808,8 @@ def _parse_feedback(
     cursor: Cursor, indent: int, content: str, line_no: int
 ) -> ParsedFeedback:
     """``feedback-node#<uid> [: <type>] with (<settings>)``, then its ``::init`` wire
-    line and, when something is written to the node, its ``::next`` wire line."""
+    line, its ``::next`` wire line when something is written to the node and its
+    ``::enable`` wire line when its enable terminal is wired."""
     where = f"line {line_no}: {content!r}"
     head, settings = read_header_settings("feedback-node", content, where)
     if settings is None:
@@ -811,12 +822,14 @@ def _parse_feedback(
     init = _take_feedback_wire(cursor, indent, handle, "init", required=True)
     assert init is not None
     each = _take_feedback_wire(cursor, indent, handle, "next", required=False)
+    enable = _take_feedback_wire(cursor, indent, handle, "enable", required=False)
     return ParsedFeedback(
         uid=uid,
         settings=settings,
         init=init,
         next=each,
         type=type_text.strip() if type_sep else None,
+        enable=enable,
     )
 
 
@@ -913,7 +926,7 @@ def _parse_loop_scope(
     indent: int,
     word: str,
     uid: str,
-    settings: ForLoopSettings | WhileLoopSettings,
+    settings: ForLoopSettings | WhileLoopSettings | TimedLoopSettings,
 ) -> ParsedScope:
     body_indent = indent + _LVNET_INDENT_WIDTH
     terminals, init_back = _parse_structure_terminals(cursor, body_indent)
@@ -1193,7 +1206,9 @@ def _parse_one_item_or_drive(
     if header is not None:
         word, uid, settings = header
         if word in LOOP_WORDS:
-            assert isinstance(settings, ForLoopSettings | WhileLoopSettings)
+            assert isinstance(
+                settings, ForLoopSettings | WhileLoopSettings | TimedLoopSettings
+            )
             return _parse_loop_scope(cursor, indent, word, uid, settings)
         if word == "case-structure":
             assert isinstance(settings, CaseSettings)

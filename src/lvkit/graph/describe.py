@@ -22,7 +22,7 @@ from ..models import (
     TunnelTerminal,
     _is_error_cluster,
 )
-from ..parser.constants import NODE_CLASS_EXPRESSION
+from ..parser.constants import NODE_CLASS_EXPRESSION, TUNNEL_CLASS_TIMING
 from ..parser.flags import (
     ENABLE_STATE_DISABLED,
     ENABLE_STATE_GREYED_OUT,
@@ -78,6 +78,7 @@ from .op_walk import (
 from .operations import frame_key
 from .queries import collect_class_context
 from .reference_target import is_reference_constant, reference_phrase, reference_target
+from .timed_structure import configuration_text as timed_configuration_text
 from .tunnel_names import (
     carried_name,
     condition_name,
@@ -802,6 +803,22 @@ def _resolve_selector(
     return _name_traced_source(graph, traced, constants)
 
 
+def _input_node_lines(
+    graph: InMemoryVIGraph, structure: LoopNode | SequenceNode
+) -> list[str]:
+    """The line giving the state a Timed Loop or Timed Sequence stores in its Input
+    Node (its clock, period, priority and the rest), the same value lvnet writes as
+    ``configuration=``; none for another structure or an Input Node that stores no
+    state."""
+    if structure.timing is None:
+        return []
+    config = graph.get_graph_node(structure.timing.config_node)
+    if not isinstance(config, PrimitiveNode):
+        return []
+    text = timed_configuration_text(config)
+    return [] if text is None else [f"  \\ Input Node: {text}"]
+
+
 def _collect_structures(
     graph: InMemoryVIGraph,
     ctx: VIContext,
@@ -845,7 +862,7 @@ def _collect_structures(
                     ):
                         structures.append(f"  \\ {s}")
             case LoopNode():
-                kind = "While loop" if node.loop_type == "whileLoop" else "For loop"
+                kind = f"{node.loop_type.title} loop"
                 gated = _resolve_selector(
                     graph,
                     ctx,
@@ -857,10 +874,12 @@ def _collect_structures(
                     "continues while" if node.stop_condition_inverted else "stops when"
                 )
                 structures.append(f"{kind} ({verb} {gated})" if gated else kind)
+                structures.extend(_input_node_lines(graph, node))
             case SequenceNode():
                 structures.append(
                     f"{node.kind_word} sequence ({_frame_count(len(node.frames))})"
                 )
+                structures.extend(_input_node_lines(graph, node))
                 for k, link in enumerate(node.sequence_locals):
                     if link.unreadable is not None:
                         structures.append(
@@ -1092,7 +1111,9 @@ def _describe_loop_tunnels(
     """A loop's tunnels, shift registers and count terminal, inputs first:
     each in LabVIEW's words, with what it carries and, on a Conditional
     tunnel, what drives its condition."""
-    tunnels = outer_tunnels(node)
+    tunnels = [
+        t for t in outer_tunnels(node) if t.tunnel_type != TUNNEL_CLASS_TIMING
+    ]
     if not tunnels:
         return []
     wires = graph.get_wires(vi_name)
@@ -1177,9 +1198,7 @@ def _describe_single_op(
         case CaseStructureNode():
             return f"Case Structure ({_frame_count(len(node.frames))})"
         case LoopNode():
-            if node.loop_type == "whileLoop":
-                return "While Loop"
-            return "For Loop"
+            return f"{node.loop_type.title} Loop"
         case SequenceNode():
             return f"{node.kind_word} Sequence"
         case InPlaceNode() | DisableStructureNode() | EventStructureNode():

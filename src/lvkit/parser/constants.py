@@ -16,6 +16,11 @@ NODE_CLASS_CALL_PARENT = "callParentDynIUse"  # Call Parent Method (super() call
 NODE_CLASS_CALL_BY_REF = "callByRefNode"  # Call By Reference node
 NODE_CLASS_WHILE_LOOP = "whileLoop"
 NODE_CLASS_FOR_LOOP = "forLoop"
+NODE_CLASS_TIME_LOOP = "timeLoop"  # Timed Loop
+NODE_CLASS_TIME_SEQUENCE = "timeSequence"  # Timed Sequence
+# One of the four data nodes of a Timed Loop or Timed Sequence (Input, Left Data,
+# Right Data, Output): an XNode whose own diagram is its private implementation.
+NODE_CLASS_XDATA_NODE = "xDataNode"
 NODE_CLASS_SELECT = "select"
 NODE_CLASS_CASE_STRUCT = "caseStruct"
 NODE_CLASS_SEQ = "seq"
@@ -140,6 +145,9 @@ OPERATION_NODE_CLASSES = (
     NODE_CLASS_DYN_SUBVI,
     NODE_CLASS_WHILE_LOOP,
     NODE_CLASS_FOR_LOOP,
+    NODE_CLASS_TIME_LOOP,
+    NODE_CLASS_TIME_SEQUENCE,
+    NODE_CLASS_XDATA_NODE,
     NODE_CLASS_SELECT,
     NODE_CLASS_CASE_STRUCT,
     NODE_CLASS_SEQ,
@@ -191,13 +199,15 @@ OPERATION_NODE_CLASSES = (
 )
 
 # Loop node classes
-LOOP_NODE_CLASSES = (NODE_CLASS_WHILE_LOOP, NODE_CLASS_FOR_LOOP)
+LOOP_NODE_CLASSES = (NODE_CLASS_WHILE_LOOP, NODE_CLASS_FOR_LOOP, NODE_CLASS_TIME_LOOP)
 
 # All structure classes that contain inner diagrams
 STRUCTURE_NODE_CLASSES = frozenset(
     {
         NODE_CLASS_WHILE_LOOP,
         NODE_CLASS_FOR_LOOP,
+        NODE_CLASS_TIME_LOOP,
+        NODE_CLASS_TIME_SEQUENCE,
         NODE_CLASS_SELECT,
         NODE_CLASS_CASE_STRUCT,
         NODE_CLASS_FLAT_SEQ,
@@ -233,6 +243,14 @@ TUNNEL_CLASS_CASE_SEL = "caseSel"
 # An Event Structure's timeout input and its dynamic-registration pair
 TUNNEL_CLASS_EVENT_TIMEOUT = "eventTimeOut"
 TUNNEL_CLASS_EVENT_DYNAMIC = "eventDynDCO"
+# Node classes whose own subtree is a private implementation, not part of the
+# diagram.
+OPAQUE_NODE_CLASSES = frozenset({"xNode", NODE_CLASS_XDATA_NODE})
+
+# A Timed Loop's or Timed Sequence's two hidden Timing terminals (termList
+# [inner, outer]): the Input Node's Timing reaches the structure through one and
+# the structure's reaches the Output Node through the other
+TUNNEL_CLASS_TIMING = "lTiming"
 
 # Shift register node (contains inner tunnel terminals)
 NODE_CLASS_SHIFT_REG = "sRN"  # Shift register node - holds inner ends of tunnels
@@ -247,6 +265,7 @@ TUNNEL_DCO_CLASSES = (
     TUNNEL_CLASS_SEQ_TUN,
     TUNNEL_CLASS_FLAT_SEQ_TUN,
     TUNNEL_CLASS_DECOMPOSE_RECOMPOSE,
+    TUNNEL_CLASS_TIMING,
 )
 
 # Node classes that have terminals (for terminal extraction).

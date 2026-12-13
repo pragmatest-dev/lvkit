@@ -22,6 +22,7 @@ from ..parser.constants import (
     TUNNEL_CLASS_LMAX,
     TUNNEL_CLASS_PARALLEL,
     TUNNEL_CLASS_RIGHT_SR,
+    TUNNEL_CLASS_TIMING,
 )
 from .border_kind import BorderKind
 from .core import uid_of
@@ -68,6 +69,7 @@ NON_PLAIN_INPUT_TUNNELS = frozenset(
         TUNNEL_CLASS_INIT_FEEDBACK,
         TUNNEL_CLASS_EVENT_DYNAMIC,
         TUNNEL_CLASS_EVENT_TIMEOUT,
+        TUNNEL_CLASS_TIMING,
     }
 )
 
@@ -107,7 +109,7 @@ def frame_output_tunnel_outers(node: AnyGraphNode) -> list[Terminal]:
         if isinstance(t, TunnelTerminal)
         and t.boundary == "outer"
         and t.direction == "output"
-        and t.tunnel_type != TUNNEL_CLASS_EVENT_DYNAMIC
+        and t.tunnel_type not in (TUNNEL_CLASS_EVENT_DYNAMIC, TUNNEL_CLASS_TIMING)
     ]
 
 
@@ -192,7 +194,7 @@ def _flat_sequence_frame(
 ) -> int | None:
     """The frame a Flat Sequence tunnel sits on: the frame position of its inner
     faces, which all share one. ``None`` for every other structure."""
-    if not (isinstance(node, SequenceNode) and node.is_flat):
+    if not (isinstance(node, SequenceNode) and node.sequence_kind.drawn_flat):
         return None
     positions = {face.frame_position for face in faces}
     if len(positions) != 1 or None in positions:
@@ -253,6 +255,28 @@ _OUTPUT_BORDER_OF: dict[type, BorderKind] = {
 # -1, never time out (NI, Event Structure,
 # docs-be.ni.com/api/bundle/labview-api-ref/page/structures/event-structure.html).
 EVENT_TIMEOUT_DEFAULT = "-1"
+
+
+def build_timing_terminal(node: LoopNode | SequenceNode) -> list[ScopeTerminal]:
+    """The hidden timing terminal of a Timed Loop or Timed Sequence, declared with
+    its type. The file wires it to the Input Node and its second face to the Output
+    Node; the text writes no wire for either, as the reader joins them from the
+    structure's ``TimedParts``."""
+    if node.timing is None:
+        return []
+    return [
+        ScopeTerminal(
+            net=StructureTerminal(uid_of(node.id), BorderKind.TIMING, None),
+            direction="in",
+            declared=tunnel_type_of(outer, *inner_faces(node, outer)),
+            hidden=True,
+        )
+        for outer in node.terminals
+        if isinstance(outer, TunnelTerminal)
+        and outer.tunnel_type == TUNNEL_CLASS_TIMING
+        and outer.boundary == "outer"
+        and outer.direction == "input"
+    ]
 
 
 def build_selector_terminal(

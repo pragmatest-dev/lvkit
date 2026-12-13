@@ -331,15 +331,15 @@ def test_a_vi_with_everything_off_the_pane_has_no_parameter_and_no_result(
 def test_a_counter_read_only_by_an_off_pane_indicator_keeps_its_start(
     tmp_path: Path,
 ) -> None:
-    """The While Loop's ``i`` steps with ``i += 1``, which reads ``i``: its
-    starting value stays although no returned value reads it."""
+    """The While Loop's ``i`` steps with ``i = min(i + 1, 2**31 - 1)``, which reads
+    ``i``: its starting value stays although no returned value reads it."""
     project = Project(tmp_path)
     project.add_vi("Counter", counter)
     package = project.generate()
     assert package.gaps == []
     source = package.sources["counter"]
     assert "    i = 0\n    while True:" in source
-    assert "        i += 1" in source
+    assert "        i = min(i + 1, 2 ** 31 - 1)" in source
     with package.use() as module:
         assert module("counter").counter(True) is None
 

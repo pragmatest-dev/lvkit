@@ -46,3 +46,36 @@ class WhileLoopGlyph(StructureBodyGlyph):
             x2 - w, ay - a - gap, x2 + w, ay - a,
             fill=self.bg_color or theme.canvas, stroke=None,
         )
+
+
+# The width of a Timed Loop's light-blue band outside its grey border.
+TIMED_BAND_W = 4.0
+
+
+class TimedLoopGlyph(WhileLoopGlyph):
+    """A Timed Loop: the While Loop's thick grey border inside a light-blue band,
+    with no loop-back arrow (NI's Timed Loop page image)."""
+
+    def draw_outline(self, backend: Backend, bounds: Rect, theme: Theme) -> None:
+        x1, y1, x2, y2 = bounds
+        backend.rect(
+            x1,
+            y1,
+            x2,
+            y2,
+            rx=self.radius,
+            fill="none",
+            stroke=theme.timed_band,
+            stroke_width=TIMED_BAND_W * 2,
+        )
+        inset = TIMED_BAND_W
+        backend.rect(
+            x1 + inset,
+            y1 + inset,
+            x2 - inset,
+            y2 - inset,
+            rx=self.radius,
+            fill="none",
+            stroke=theme.while_border,
+            stroke_width=self.border_width,
+        )

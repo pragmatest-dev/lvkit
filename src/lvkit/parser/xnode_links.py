@@ -12,8 +12,10 @@ rest the link table stays the raw ``_LIbd.bin`` sidecar, which
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
+from ..models import LVType
+from .constants import NODE_CLASS_XDATA_NODE
 from .error_ring import ERROR_RING_PATH, decode_error_ring
 from .link_table import LinkTableVersion, decode_xnode_links
 from .models import ParsedNode, ParsedTerminalInfo
@@ -56,15 +58,30 @@ def resolve_xnode_libraries(
     nodes: list[ParsedNode], main_xml: Path | str | None
 ) -> None:
     """Give each XNode its recorded library path, in place, and an Error Ring
-    its configuration."""
+    its configuration. A Timed Loop or Timed Sequence data node, which stores no
+    display name of its own, is named by its library file."""
     pending = [n for n in nodes if isinstance(n, XNodeNode)]
     if not pending or main_xml is None:
         return
     paths = read_xnode_paths(parsed_xml(Path(main_xml)), Path(main_xml))
     for node in pending:
         node.library_path = paths.get(int(node.uid), "") if node.uid.isdigit() else ""
+        if node.library_path and node.node_type == NODE_CLASS_XDATA_NODE:
+            node.name = PurePosixPath(node.library_path).stem
         if node.library_path == ERROR_RING_PATH:
             node.error_ring = decode_error_ring(node.state_data)
+
+
+def resolve_xnode_state_types(
+    nodes: list[ParsedNode], type_map: dict[int, LVType] | None
+) -> None:
+    """Give each XNode that stores its state as a typed value (``state_type_id``)
+    that type, in place."""
+    if not type_map:
+        return
+    for node in nodes:
+        if isinstance(node, XNodeNode) and node.state_type_id is not None:
+            node.state_type = type_map.get(node.state_type_id)
 
 
 def name_terminals_by_id(

@@ -60,7 +60,7 @@ def is_interactive_struct(op: AnyGraphNode) -> bool:
     locality unchanged."""
     if isinstance(op, (CaseStructureNode, DisableStructureNode, EventStructureNode)):
         return True
-    return isinstance(op, SequenceNode) and op.node_type != "flatSequence"
+    return isinstance(op, SequenceNode) and not op.sequence_kind.drawn_flat
 
 
 def frame_display(frame: Frame, op: AnyGraphNode) -> str:

@@ -52,6 +52,10 @@ class XNodeGlyph(DrawerHeaderGlyphBase):
     # a lighter tint) in ``draw()``; ``fill_attr`` is the ROW body only.
     fill_attr: str = "xnode_fill"
     stroke_attr: str = "xnode_stroke"
+    header_attr: str = "xnode_header_fill"
+    # Whether the header text is led by the small resource arrow (a Timed Loop's
+    # data nodes carry none).
+    leading_arrow: bool = True
     resource_name: str = ""
     method: str = ""
     # (terminal label, show_left, show_right, (y1_frac, y2_frac))
@@ -102,7 +106,7 @@ class XNodeGlyph(DrawerHeaderGlyphBase):
         method_h = total_gap - header_h if self.method and has_real else equal_share
         hy2 = y1 + header_h
         backend.rect(
-            x1, y1, x2, hy2, fill=theme.xnode_header_fill, stroke="none",
+            x1, y1, x2, hy2, fill=getattr(theme, self.header_attr), stroke="none",
         )
         backend.line(x1, hy2, x2, hy2, stroke=stroke, stroke_width=1.0)
         if self.resource_name:
@@ -113,16 +117,17 @@ class XNodeGlyph(DrawerHeaderGlyphBase):
             # a plain clean-room triangle, not NI's own icon artwork.
             arrow_w = min(lsize * 0.7, (x2 - x1) * 0.08)
             ax = x1 + 6.0
-            backend.path(
-                [
-                    (ax, cy - arrow_w * 0.55),
-                    (ax + arrow_w, cy),
-                    (ax, cy + arrow_w * 0.55),
-                ],
-                stroke="none",
-                stroke_width=0.0,
-                fill=text_fill,
-            )
+            if self.leading_arrow:
+                backend.path(
+                    [
+                        (ax, cy - arrow_w * 0.55),
+                        (ax + arrow_w, cy),
+                        (ax, cy + arrow_w * 0.55),
+                    ],
+                    stroke="none",
+                    stroke_width=0.0,
+                    fill=text_fill,
+                )
             backend.text(
                 (x1 + x2) / 2,
                 cy + lsize * 0.34,

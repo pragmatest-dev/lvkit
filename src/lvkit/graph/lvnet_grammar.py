@@ -34,7 +34,9 @@ from .netlist_models import (
     StructureTerminalSettings,
     SubdiagramSettings,
     SubviSettings,
+    TimedLoopSettings,
     WhileLoopSettings,
+    XDataNodeSettings,
 )
 from .structure_words import STRUCTURE_WORDS_PATTERN
 
@@ -105,6 +107,7 @@ LVNET_SETTINGS_BY_KEYWORD: dict[str, type[NodeSettings]] = {
     "vi-server-reference": ObjectNodeSettings,
     "terminal": ObjectNodeSettings,
     "while-loop": WhileLoopSettings,
+    "timed-loop": TimedLoopSettings,
     "for-loop": ForLoopSettings,
     "case-structure": CaseSettings,
     "feedback-node": FeedbackSettings,
@@ -116,6 +119,23 @@ LVNET_SETTINGS_BY_KEYWORD: dict[str, type[NodeSettings]] = {
     "out": StructureTerminalSettings,
     "shared-variable": SharedVariableSettings,
 }
+# A keyword whose header takes another settings dataclass when its group has the
+# named setting: a function with a ``role`` is one of the data nodes of a Timed
+# Loop or Timed Sequence.
+LVNET_SETTINGS_VARIANTS: dict[str, tuple[tuple[str, type[NodeSettings]], ...]] = {
+    "function": (("role", XDataNodeSettings),),
+}
+
+
+def settings_class_for(keyword: str, setting_names: list[str]) -> type[NodeSettings]:
+    """The settings dataclass the header of ``keyword`` with a group naming
+    ``setting_names`` reads as."""
+    for name, variant in LVNET_SETTINGS_VARIANTS.get(keyword, ()):
+        if name in setting_names:
+            return variant
+    return LVNET_SETTINGS_BY_KEYWORD[keyword]
+
+
 # The unwired mark in a drive position that has no value to show.
 _LVNET_UNWIRED = "?"
 

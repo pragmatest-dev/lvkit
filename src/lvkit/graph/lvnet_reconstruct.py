@@ -70,6 +70,7 @@ from ..dotnet_types import DotNetType
 from ..models import (
     DisableStructureKind,
     LVType,
+    LVTypeKind,
 )
 from ..parser.constants import (
     FREE_LABEL_CLASS,
@@ -186,6 +187,7 @@ from .netlist import (
     NetlistTerminalBinding,
 )
 from .netlist_models import (
+    FEEDBACK_ENABLE_TYPE,
     ExpressViSettings,
     ForLoopSettings,
     FrameOutputDrive,
@@ -198,15 +200,17 @@ from .netlist_models import (
     PropertyNodeSettings,
     ReferenceTarget,
     SubviSettings,
+    TimedLoopSettings,
     WhileLoopSettings,
 )
 from .structure_words import (
     CASE_WORD,
     DISABLE_WORDS,
     EVENT_WORD,
-    FLAT_SEQUENCE_WORD,
     IN_PLACE_WORD,
+    LOOP_SCOPE_KIND_OF_WORD,
     LOOP_WORDS,
+    SEQUENCE_KIND_OF_WORD,
     SEQUENCE_WORDS,
 )
 
@@ -636,18 +640,37 @@ def _uninitialized_register(lv_type: LVType | None) -> DefaultValue:
     return unwired_default(_LVNET_UNWIRED_KEYWORD, lv_type)
 
 
+def _initializer_type(held: LVType | None, delay: int | None) -> LVType | None:
+    """The type of a Feedback Node's initializer: the held value, and for a delay of
+    more than one iteration an array of that many of them."""
+    if held is None or delay is None or delay <= 1:
+        return held
+    return LVType(
+        kind=LVTypeKind.ARRAY,
+        underlying_type="Array",
+        element_type=held,
+        dimensions=1,
+        dimension_sizes=(delay,),
+    )
+
+
 def _reconstruct_feedback(
     item: ParsedFeedback, registry: dict[str, HandleTarget], types: TypeTable
 ) -> NetlistFeedback:
     held = types.read_wire(item.type) if item.type is not None else None
     init = (
-        _uninitialized_register(held)
+        _uninitialized_register(_initializer_type(held, item.settings.delay))
         if item.init == _LVNET_UNWIRED_KEYWORD
         else require_netref(parse_source_token(item.init, registry, held))
     )
     recur = (
         require_netref(parse_source_token(item.next, registry, held))
         if item.next is not None
+        else None
+    )
+    enable = (
+        require_netref(parse_source_token(item.enable, registry, FEEDBACK_ENABLE_TYPE))
+        if item.enable is not None
         else None
     )
     settings = item.settings
@@ -666,6 +689,7 @@ def _reconstruct_feedback(
         settings=settings,
         lv_type=held,
         initializer_on=initializer_on,
+        enable=enable,
     )
 
 
@@ -721,7 +745,9 @@ def _reconstruct_scope(
         outputs, condition, has_condition = loop_outputs(item, terminals, registry)
         condition_mode = (
             item.settings.stop
-            if isinstance(item.settings, ForLoopSettings | WhileLoopSettings)
+            if isinstance(
+                item.settings, ForLoopSettings | WhileLoopSettings | TimedLoopSettings
+            )
             else None
         )
         if (condition_mode is not None) != has_condition:
@@ -742,7 +768,7 @@ def _reconstruct_scope(
             )
         return NetlistScope(
             uid=item.uid,
-            kind="while" if item.kind == "while-loop" else "for",
+            kind=LOOP_SCOPE_KIND_OF_WORD[item.kind],
             frames=[frame],
             outputs=outputs,
             terminals=terminals,
@@ -763,7 +789,7 @@ def _reconstruct_scope(
             kind="sequence",
             frames=frames,
             outputs=outputs,
-            sequence_is_flat=(item.kind == FLAT_SEQUENCE_WORD),
+            sequence_kind=SEQUENCE_KIND_OF_WORD[item.kind],
             terminals=terminals,
         )
 

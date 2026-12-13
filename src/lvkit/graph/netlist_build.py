@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -36,6 +36,7 @@ from ..models import (
     DisableStructureKind,
     EventFrame,
     FPTerminal,
+    LoopKind,
     LVType,
     ScalarValue,
     SequenceFrame,
@@ -51,6 +52,7 @@ from ..parser.constants import (
     NODE_CLASS_CTL_REF_CONST,
     NODE_CLASS_EVENT_DATA_NODE,
     NODE_CLASS_EXPRESSION,
+    NODE_CLASS_INVOKE_NODE,
     OBJECT_ROW_NODE_CLASSES,
     TUNNEL_CLASS_CASE_SEL,
     TUNNEL_CLASS_EVENT_DYNAMIC,
@@ -171,10 +173,12 @@ from .netlist_models import (
     SequenceLocalUnreadable,
     SharedVariableSettings,
     StructureTerminal,
+    TimedLoopSettings,
     UidText,
     UnknownDefault,
     UnresolvedRef,
     WhileLoopSettings,
+    XDataNodeSettings,
 )
 from .netlist_object_rows import object_and_rows
 from .netlist_panes import named_panes
@@ -187,6 +191,7 @@ from .netlist_structure_io import (
     build_frame_output_drives,
     build_gamma_outputs,
     build_selector_terminal,
+    build_timing_terminal,
     build_tunnel_terminals,
     frame_output_tunnel_outers,
     inner_faces,
@@ -217,6 +222,15 @@ from .reference_target import (
 )
 from .saved_copy_dependencies import copy_type_specializations, saved_copy_calls
 from .shift_registers import group_by_depth
+from .structure_words import LOOP_SCOPE_KIND
+from .timed_structure import (
+    TimedOwner,
+    check_data_node_roles,
+    check_timing_chain,
+    data_node_default,
+    data_node_settings,
+    timed_owners,
+)
 from .type_default_value import default_structured_value
 from .unwired_default import instance_default
 from .vi_reference import is_static_vi_reference
@@ -479,6 +493,8 @@ class _GraphBuildCtx:
     # The labels more than one control or indicator has: their references carry the
     # control's front-panel uid.
     shared_labels: frozenset[str] = frozenset()
+    # The structure and role of each Timed Loop / Timed Sequence data node.
+    timed_owners: dict[str, TimedOwner] = field(default_factory=dict)
 
 
 def _unreadable_local_terminals_gn(flat: list[AnyGraphNode]) -> frozenset[str]:
@@ -674,13 +690,9 @@ def _shift_register_terminal_gn(
 
 
 def _is_loop_iteration_terminal_gn(node: AnyGraphNode, term: Terminal) -> bool:
-    """True when ``term`` is an output terminal of a loop that is not a tunnel,
-    shift register or count terminal, which lvnet writes as the loop's ``i``."""
-    return (
-        isinstance(node, LoopNode)
-        and term.direction == "output"
-        and not isinstance(term, TunnelTerminal)
-    )
+    """True when ``term`` is the iteration terminal of the loop, which lvnet writes
+    as the loop's ``i``."""
+    return isinstance(node, LoopNode) and term.id == node.iteration_terminal
 
 
 # Frame-only structures (sequence/disabled/event, ``_FRAME_STRUCTURE_TYPES``
@@ -1271,9 +1283,15 @@ def _is_unhandled_function_gn(graph: InMemoryVIGraph, node: AnyGraphNode) -> boo
 
 
 def _instance_settings_gn(
-    graph: InMemoryVIGraph, node: AnyGraphNode, *, is_property: bool, is_invoke: bool
+    graph: InMemoryVIGraph,
+    node: AnyGraphNode,
+    *,
+    is_property: bool,
+    is_invoke: bool,
+    timed: TimedOwner | None = None,
 ) -> (
-    FunctionSettings
+    XDataNodeSettings
+    | FunctionSettings
     | SharedVariableSettings
     | BorderNodeSettings
     | CallLibrarySettings
@@ -1285,6 +1303,8 @@ def _instance_settings_gn(
     Variable node (its network path), a border node (its half and pair), a Call
     Library Function Node or an Express VI call (its configuration); ``None`` for
     every other node."""
+    if timed is not None and isinstance(node, GraphPrimitiveNode):
+        return data_node_settings(node, timed)
     if isinstance(node, VINode) and node.express_vi is not None:
         return ExpressViSettings(configuration=configuration_text(node.express_vi))
     if isinstance(node, GraphPrimitiveNode) and is_border_node(graph, node):
@@ -1393,11 +1413,18 @@ def _build_instance_gn(
         name = UNMAPPED_NAME
     occurrence = build_ctx.occurrence_by_uid.get(uid)
     terminals = sorted(graph.enriched_terminals(node, vi_name), key=lambda t: t.index)
+    timed = build_ctx.timed_owners.get(node.id)
     inputs: list[NetlistTerminalBinding] = []
     for t in terminals:
         if t.direction != "input":
             continue
-        net = _border_aware_input_ref_gn(graph, ctx, vi_name, build_ctx, node, t)
+        # A data node's hidden Timing terminal is joined to its structure by
+        # ownership, never by a written wire.
+        net = (
+            None
+            if timed is not None and t.hidden
+            else _border_aware_input_ref_gn(graph, ctx, vi_name, build_ctx, node, t)
+        )
         # A call's unwired ``Void`` terminal is a pane slot the calling VI records no
         # parameter for: it has no name and the bare default of its type, not those
         # of the callee's file (which a stale call may use at that slot).
@@ -1410,7 +1437,8 @@ def _build_instance_gn(
                 default=(
                     None
                     if net is not None or t.hidden
-                    else instance_default(graph, node, t, name)
+                    else data_node_default(node, timed, t)
+                    or instance_default(graph, node, t, name)
                 ),
                 inverted=t.inverted,
                 lv_type=t.lv_type,
@@ -1424,11 +1452,14 @@ def _build_instance_gn(
             net=_term_ref(uid, t),
             type=t.type_descriptor() or "?",
             lv_type=t.lv_type,
-            read=any(
-                e.terminal_id not in build_ctx.unreadable_local_terminals
-                for e in graph.outgoing_edges(t.id)
-            )
-            or border_output_leaves(graph, node, t),
+            read=not (timed is not None and t.hidden)
+            and (
+                any(
+                    e.terminal_id not in build_ctx.unreadable_local_terminals
+                    for e in graph.outgoing_edges(t.id)
+                )
+                or border_output_leaves(graph, node, t)
+            ),
             hidden=t.hidden,
         )
         for t in terminals
@@ -1441,7 +1472,7 @@ def _build_instance_gn(
         and bool(node.method_name)
     )
     settings = _instance_settings_gn(
-        graph, node, is_property=is_property, is_invoke=is_invoke
+        graph, node, is_property=is_property, is_invoke=is_invoke, timed=timed
     )
     object_name: str | None = None
     method_name: str | None = None
@@ -1460,6 +1491,11 @@ def _build_instance_gn(
         method_name = (node.method_name or "").strip() or None
         method_code = node.method_code
     kind = _instance_kind_gn(graph, node, is_property=is_property, is_invoke=is_invoke)
+    if kind is NetlistInstanceKind.INVOKE_NODE:
+        # An Invoke Node is known by its label, else the node's own word: lvnet
+        # writes the method as the handle and the class as ``stored-class=``, and
+        # an XNode's own name is that class.
+        name = node.label or get_display_name(NODE_CLASS_INVOKE_NODE)
     roles = (
         object_and_rows(terminals)
         if node.node_type in OBJECT_ROW_NODE_CLASSES
@@ -1617,9 +1653,20 @@ def _build_feedback_gn(
     )
 
     recur: NetRef | None = None
+    enable: NetRef | None = None
+    enable_id = graph.get_feedback_enable_terminal(node.id)
+    if enable_id is not None:
+        enable = _resolve_source_gn(graph, ctx, vi_name, enable_id, build_ctx)
     slave = graph.get_graph_node(partner_uid) if partner_uid else None
     if slave is not None:
-        recur_term = next((t for t in slave.terminals if t.direction == "input"), None)
+        recur_term = next(
+            (
+                t
+                for t in slave.terminals
+                if t.direction == "input" and t.id != enable_id
+            ),
+            None,
+        )
         if recur_term is not None:
             recur = _resolve_source_gn(graph, ctx, vi_name, recur_term.id, build_ctx)
 
@@ -1635,6 +1682,7 @@ def _build_feedback_gn(
         ),
         lv_type=out_term.lv_type if out_term is not None else None,
         initializer_on=initializer_on,
+        enable=enable,
     )
 
 
@@ -2192,8 +2240,9 @@ def _build_sequence_scope_gn(
         kind="sequence",
         frames=frames,
         outputs=[*drives, *build_frame_output_drives(wires, node, frames)],
-        sequence_is_flat=node.is_flat,
+        sequence_kind=node.sequence_kind,
         terminals=[
+            *build_timing_terminal(node),
             *build_tunnel_terminals(wires, node),
             *build_sequence_local_terminals(
                 node, graph.get_terminal, {d.net: d.position for d in drives}
@@ -2266,20 +2315,25 @@ def _loop_condition_mode_gn(node: LoopNode) -> LoopCondition | None:
     """How the loop's conditional terminal reads its Boolean: every While Loop
     has one; a For Loop has one only when it shows a conditional terminal (the
     heap's ``loopTestDCO``, whose terminal is ``stop_condition_terminal``)."""
-    if node.loop_type != "whileLoop" and node.stop_condition_terminal is None:
+    if node.loop_type is LoopKind.FOR and node.stop_condition_terminal is None:
         return None
     if node.stop_condition_inverted:
         return LoopCondition.CONTINUE_IF_TRUE
     return LoopCondition.STOP_IF_TRUE
 
 
-def _loop_settings_gn(node: LoopNode) -> ForLoopSettings | WhileLoopSettings:
+def _loop_settings_gn(
+    node: LoopNode,
+) -> ForLoopSettings | WhileLoopSettings | TimedLoopSettings:
     """The ``stop`` setting of a loop with a conditional terminal, and a For
     Loop's parallel-iteration options."""
     stop = _loop_condition_mode_gn(node)
-    if node.loop_type == "whileLoop":
+    if node.loop_type is LoopKind.WHILE:
         assert stop is not None
         return WhileLoopSettings(stop=stop)
+    if node.loop_type is LoopKind.TIMED:
+        assert stop is not None
+        return TimedLoopSettings(stop=stop)
     return ForLoopSettings(
         stop=stop,
         parallel=node.parallel,
@@ -2297,7 +2351,7 @@ def _build_loop_scope_gn(
     """Build the ``NetlistScope`` for a For/While loop: its single implicit
     body frame, plus its shift-register (mu) and output-tunnel (eta)
     merges."""
-    kind = "while" if node.loop_type == "whileLoop" else "for"
+    kind = LOOP_SCOPE_KIND[node.loop_type]
     settings = _loop_settings_gn(node)
     condition = (
         _selector_ref_gn(graph, ctx, vi_name, build_ctx, node.stop_condition_terminal)
@@ -2340,6 +2394,7 @@ def _build_loop_scope_gn(
         frames=[frame],
         settings=settings,
         terminals=[
+            *build_timing_terminal(node),
             *build_loop_head_terminals(
                 wires, node, conditional=settings.stop is not None
             ),
@@ -2864,7 +2919,10 @@ def build_netlist_from_graph(
         placements=FrontPanelPlacements(),
         unreadable_local_terminals=_unreadable_local_terminals_gn(flat),
         shared_labels=_shared_control_labels(ctx),
+        timed_owners=timed_owners(flat),
     )
+    check_timing_chain(graph, build_ctx.timed_owners)
+    check_data_node_roles(graph, build_ctx.timed_owners)
 
     # A control or indicator is on the connector pane when the file records its slot
     # (the text's ``@<k>``); one with no recorded slot is off the pane.

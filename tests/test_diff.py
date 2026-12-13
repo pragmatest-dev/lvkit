@@ -37,6 +37,7 @@ from lvkit.models import (
     LVTypeKind,
     SelectorRange,
     SequenceFrame,
+    SequenceKind,
     TunnelTerminal,
 )
 from lvkit.parser.layout import Layout
@@ -834,7 +835,7 @@ class TestFrameSetChanges:
             vi_path="vi",
             name="Sequence",
             node_type="seq",
-            is_flat=False,
+            sequence_kind=SequenceKind.STACKED,
             frames=[
                 SequenceFrame(uid="10", index=0),
                 SequenceFrame(uid="11", index=1),
@@ -845,7 +846,7 @@ class TestFrameSetChanges:
             vi_path="vi",
             name="Sequence",
             node_type="seq",
-            is_flat=False,
+            sequence_kind=SequenceKind.STACKED,
             frames=[
                 SequenceFrame(uid="11", index=0),
                 SequenceFrame(uid="12", index=1),
@@ -881,7 +882,7 @@ class TestFrameSetChanges:
             vi_path="vi",
             name="Flat Sequence",
             node_type="flatSequence",
-            is_flat=True,
+            sequence_kind=SequenceKind.FLAT,
             frames=[SequenceFrame(uid="20", index=0)],
         )
         seq_b = SequenceNode(
@@ -889,7 +890,7 @@ class TestFrameSetChanges:
             vi_path="vi",
             name="Flat Sequence",
             node_type="flatSequence",
-            is_flat=True,
+            sequence_kind=SequenceKind.FLAT,
             frames=[
                 SequenceFrame(uid="20", index=0),
                 SequenceFrame(uid="21", index=1),

@@ -66,7 +66,7 @@ def net_names(module: NetlistModule) -> NetNames:
             elif isinstance(item, NetlistScope):
                 words[item.uid] = structure_word(
                     item.kind,
-                    sequence_is_flat=item.sequence_is_flat,
+                    sequence_kind=item.sequence_kind,
                     disable_kind=item.disable_kind,
                 )
                 input_sources.update(

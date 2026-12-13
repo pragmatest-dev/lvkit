@@ -53,10 +53,12 @@ from ..graph.op_walk import (
     _resolve_nmux_field_name,
     correlate_property_terminals,
 )
+from ..graph.timed_structure import TimedOwner, timing_field_of
 from ..models import (
     ClusterField,
     LVType,
     Terminal,
+    XDataNodeRole,
     bundle_unbundle_name,
     leading_element,
     unique_names,
@@ -513,6 +515,9 @@ class GlyphContext:
     array_index_hidden: Mapping[str, bool] = field(default_factory=dict)
     refnum_expanded: frozenset[str] = frozenset()
     refnum_payload: Mapping[str, RefnumPayload] = field(default_factory=dict)
+    # The structure and role of each Timed Loop / Timed Sequence data node of the
+    # diagram, by node id (``timed_owners``, built once per diagram).
+    timed_owners: Mapping[str, TimedOwner] = field(default_factory=dict)
 
 
 class NodeGlyphResolver(Protocol):
@@ -1138,6 +1143,43 @@ def _xnode_glyph(node: PrimitiveNode) -> XNodeGlyph:
     )
 
 
+_DATA_NODE_TITLES = {
+    XDataNodeRole.INPUT: "Input Node",
+    XDataNodeRole.LEFT_DATA: "Left Data Node",
+    XDataNodeRole.RIGHT_DATA: "Right Data Node",
+    XDataNodeRole.OUTPUT: "Output Node",
+}
+
+
+def _data_node_glyph(node: PrimitiveNode, ctx: GlyphContext) -> XNodeGlyph:
+    """A Timed Loop or Timed Sequence data node: an XNode whose header is its role
+    (the owning structure's tags name it) and whose rows are the fields it shows,
+    each labelled by the ``Timing`` field its terminal ``<id>`` names. The hidden
+    Timing terminal draws no row. Row spans are the heap's own, as for any XNode."""
+    owner = ctx.timed_owners.get(node.id)
+    title = _DATA_NODE_TITLES[owner.role] if owner else ""
+    y_fracs = node.xnode_terminal_y_fracs
+    rows = []
+    row_colors: list[str] = []
+    for i, t in enumerate(node.terminals):
+        if t.hidden:
+            continue
+        field = timing_field_of(t)
+        label = t.display_name or t.name or (field.label if field else "")
+        y_frac = y_fracs[i] if i < len(y_fracs) else (0.0, 0.0)
+        rows.append((label, t.direction == "input", t.direction == "output", y_frac))
+        row_colors.append(wire_style(t.lv_type).color)
+    return XNodeGlyph(
+        class_name=title,
+        resource_name=title,
+        stroke_attr="timed_node_stroke",
+        header_attr="timed_band",
+        leading_arrow=False,
+        rows=tuple(rows),
+        row_colors=tuple(row_colors),
+    )
+
+
 def _row_terminal_present(term: Terminal | None) -> bool:
     """Whether a dcoList row-side terminal is a real, wireable connection
     point. LabVIEW's invoke-node heap always allocates a left+right DCO slot
@@ -1272,6 +1314,8 @@ class OriginalGlyphResolver:
             if node.xnode_library_path == ERROR_RING_PATH and node.error_ring:
                 return _error_ring_glyph(node, node.error_ring)
             return _xnode_glyph(node)
+        if node.node_type == "xDataNode":
+            return _data_node_glyph(node, ctx)
         if node.node_type == "hiddenFBNode":
             return _feedback_node_glyph(node, ctx)
         if node.node_type == "slaveFBInputNode":

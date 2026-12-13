@@ -6,12 +6,24 @@ import ast
 
 from lvkit.graph.models import SequenceNode
 from lvkit.graph.operations import frame_key
+from lvkit.models import SequenceKind
 
 from ..context import CodeGenContext
 from ..fragment import CodeFragment
+from . import timed
 
 
 def generate(node: SequenceNode, ctx: CodeGenContext) -> CodeFragment:
+    """A Timed Sequence's frame runs once with its data nodes read
+    (``timed``); any other sequence is its frames in order."""
+    if node.sequence_kind is not SequenceKind.TIMED:
+        return _generate_frames(node, ctx)
+    plan = timed.plan(node, ctx)
+    timed.start_sequence(plan, ctx)
+    return timed.finish(plan, _generate_frames(node, ctx), ctx)
+
+
+def _generate_frames(node: SequenceNode, ctx: CodeGenContext) -> CodeFragment:
     """Generate sequential code for each frame in order.
 
     Flat sequences enforce execution order: frame 0 runs first,

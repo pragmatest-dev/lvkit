@@ -143,9 +143,9 @@ def _graph_node_to_op_kind(node: AnyGraphNode) -> str:
     if isinstance(node, StructureNode):
         if node.node_type in ("caseStruct", "select"):
             return "caseStruct"
-        if node.node_type in ("whileLoop", "forLoop"):
+        if node.node_type in ("whileLoop", "forLoop", "timeLoop"):
             return "loop"
-        if node.node_type in ("flatSequence", "seq", "sequence"):
+        if node.node_type in ("flatSequence", "seq", "sequence", "timeSequence"):
             return "flatSequence"
         if node.node_type == "decomposeRecomposeStructure":
             return "inPlaceStruct"

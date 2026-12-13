@@ -1392,10 +1392,23 @@ class QueryMixin:
             return None
         return is_master, data.get("feedback_partner"), data.get("feedback_delay")
 
+    def get_feedback_enable_terminal(self, node_id: str) -> str | None:
+        """The id of the enable terminal of the Feedback Node whose half is
+        ``node_id`` (master or write side), or ``None`` when it has none."""
+        info = self.get_feedback_info(node_id)
+        if info is None:
+            return None
+        for half in (node_id, info[1]):
+            if half is not None and half in self._graph:
+                enable = self._graph.nodes[half].get("feedback_enable_terminal")
+                if enable is not None:
+                    return enable
+        return None
+
     def get_feedback_other_terminals(self, node_id: str) -> tuple[str, ...]:
         """The heap classes of a Feedback Node half's terminals that are none of
-        the three lvkit models (an enable terminal, for one); empty for any other
-        node."""
+        the four lvkit models (output, initializer, input, enable); empty for any
+        other node."""
         if node_id not in self._graph:
             return ()
         return self._graph.nodes[node_id].get("feedback_other_terminals", ())

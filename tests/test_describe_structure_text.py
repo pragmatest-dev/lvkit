@@ -35,6 +35,7 @@ from lvkit.models import (
     LVType,
     LVTypeKind,
     SelectorRange,
+    SequenceKind,
     Terminal,
     TunnelTerminal,
 )
@@ -110,8 +111,10 @@ def test_default_frame_header_is_marked_once() -> None:
 
 
 def test_stacked_sequence_is_called_stacked() -> None:
-    stacked = SequenceNode(id=f"{_VI}::1", vi_path=_VI, is_flat=False)
-    flat = SequenceNode(id=f"{_VI}::2", vi_path=_VI, is_flat=True)
+    stacked = SequenceNode(
+        id=f"{_VI}::1", vi_path=_VI, sequence_kind=SequenceKind.STACKED
+    )
+    flat = SequenceNode(id=f"{_VI}::2", vi_path=_VI, sequence_kind=SequenceKind.FLAT)
     assert _struct_label(stacked) == "Stacked sequence"
     assert _struct_label(flat) == "Flat sequence"
     assert stacked.kind_word == "Stacked"
