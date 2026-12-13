@@ -84,10 +84,11 @@ class ProblemKind(StrEnum):
     # and every view shows it.
     VALUE_NOT_READ = "value not read"
     # lvkit read a node as a box with its terminals and wires but has no handler
-    # for its class (a Timed Loop, a Timed Sequence, their Input and Output
-    # Nodes): what it does and what it holds on its diagrams is not read. Every
-    # view shows the box; generation makes it a gap, which is then the node's one
-    # record (``UNSUPPORTED_NODE``).
+    # for its class (a Timed Loop, a Timed Sequence, a Timed Sequence frame, or
+    # any of a Timed Loop's four data nodes: Input, Left Data, Right Data and
+    # Output): what it does is not read. Every view shows the box, and the nodes
+    # on its diagrams are shown beside it; generation makes it a gap, which is
+    # then the node's one record (``UNSUPPORTED_NODE``).
     NODE_NOT_READ = "node not read"
     # A dependency was not at the path its caller records, and was loaded from
     # the VI search path instead (LabVIEW warns of the same). A note, not a

@@ -66,6 +66,7 @@ from ..parser.constants import NMUX_BY_NAME_NODE_CLASSES, NODE_CLASS_EXPRESSION
 from ..parser.error_ring import ERROR_RING_PATH, ErrorRing
 from ..parser.layout import ClusterGeom, Rect, RefnumPayload
 from ..parser.node_types import get_display_name
+from ..parser.nodes.unhandled import is_unhandled_class
 from ..primitive_resolver import NodeIcon
 from .backend import Backend
 from .glyph import (
@@ -1823,7 +1824,7 @@ class GeneratedGlyphResolver:
         if isinstance(node, LabelNode):
             return LabelGlyph(text=node.text, bg_color=node.bg_color)
         if isinstance(node, PrimitiveNode):
-            return self._primitive_glyph(node)
+            return self._primitive_glyph(node, ctx)
         if isinstance(node, VINode):
             # No custom icon: draw the VI name wrapped inside the box (up to 4
             # lines), LabVIEW's default no-icon subVI look — see WrappedBoxGlyph.
@@ -1931,7 +1932,7 @@ class GeneratedGlyphResolver:
         return None
 
     @staticmethod
-    def _primitive_glyph(node: PrimitiveNode) -> Glyph:
+    def _primitive_glyph(node: PrimitiveNode, ctx: GlyphContext) -> Glyph:
         if node.node_type == "cpdArith":
             num_inputs = sum(1 for t in node.terminals if t.direction == "input")
             return CompoundArithGlyph(
@@ -1956,8 +1957,14 @@ class GeneratedGlyphResolver:
             )
         # No icon yet: wrap the primitive's name inside the box (up to 4 lines,
         # adaptive font) — same treatment as an icon-less subVI.
+        catalog = ctx.graph.primitive_catalog
+        label = node.name or "?"
+        if node.node_type and is_unhandled_class(node.node_type, catalog):
+            # A class lvkit does not convert is named as the run's catalog names
+            # it, the stored class when it has no name.
+            label = get_display_name(node.node_type, catalog)
         return WrappedBoxGlyph(
-            node.name or "?",
+            label,
             "prim_fill",
             "prim_stroke",
             1.0,

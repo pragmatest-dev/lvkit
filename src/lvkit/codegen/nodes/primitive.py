@@ -19,8 +19,8 @@ from lvkit.models import (
     TerminalDirection,
 )
 from lvkit.parser.constants import OPERATION_NODE_CLASSES
-from lvkit.parser.node_types import get_display_name, unhandled_node_label
-from lvkit.parser.nodes.unhandled import is_unhandled_class
+from lvkit.parser.node_types import get_display_name
+from lvkit.parser.nodes.unhandled import is_unhandled_class, unhandled_node_label
 from lvkit.primitive_resolver import (
     PrimitiveResolutionNeeded,
     PrimitiveTerminal,
@@ -1038,15 +1038,21 @@ def _unresolved(
         vi_name=ctx.vi_name,
         qualified_vi_name=ctx.qualified_vi_name,
         node_kind=(
-            (get_display_name(node.node_type) if node.node_type else "Node")
+            (
+                get_display_name(node.node_type, ctx.primitive_catalog)
+                if node.node_type
+                else "Node"
+            )
             if prim_id is None
             else None
         ),
         reason=reason,
         placeholder=placeholder_name is not None,
         node_label=(
-            unhandled_node_label(node.node_type)
-            if prim_id is None and node.node_type and is_unhandled_class(node.node_type)
+            unhandled_node_label(node.node_type, ctx.primitive_catalog)
+            if prim_id is None
+            and node.node_type
+            and is_unhandled_class(node.node_type, ctx.primitive_catalog)
             else None
         ),
     )

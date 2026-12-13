@@ -1034,7 +1034,6 @@ def generate_python(
             instrlib_root=instrlib_root,
             search_path=search_path,
         )
-    graph.set_catalog_stop(True)
     graph.set_generating(True)
 
     # Detect input type and load appropriately

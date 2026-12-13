@@ -5,14 +5,20 @@ a gap of its own."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
 
+from lvkit.catalogs import primitive_catalog_for
 from lvkit.codegen.builder import build_module
+from lvkit.codegen.nodes import _PRIM_CODEGEN
 from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.describe import describe_vi
+from lvkit.parser.nodes.unhandled import is_unhandled_class
 from lvkit.pipeline import generate_python
+from lvkit.project_store import init_project_store
+from lvkit.render import render_vi
 from lvkit.run_report import (
     EXIT_COMPLETE,
     EXIT_PARTIAL,
@@ -21,6 +27,7 @@ from lvkit.run_report import (
     ProblemKind,
     ProblemStage,
     RunReport,
+    RunSettings,
 )
 
 _KNOWN = "300"
@@ -106,7 +113,7 @@ _DATA_NODE = "Timed Loop or Timed Sequence data node (`xDataNode`)"
 def test_an_unhandled_class_is_one_load_problem(tmp_path: Path) -> None:
     graph, _ = _load(tmp_path, "timeLoop")
     (problem,) = graph.problems()
-    reason = f"{_TIMED_LOOP} is not supported yet (node uid 600)"
+    reason = f"{_TIMED_LOOP} is not supported yet (node 600)"
     assert (problem.stage, problem.kind, problem.code, problem.reason) == (
         ProblemStage.LOAD,
         ProblemKind.NODE_NOT_READ,
@@ -128,8 +135,8 @@ def test_each_unhandled_class_is_one_problem_naming_its_nodes(
     graph, _ = _load(tmp_path, "timeLoop", beside="xDataNode")
     reasons = [p.reason for p in graph.problems()]
     assert reasons == [
-        f"{_TIMED_LOOP} is not supported yet (node uid 600)",
-        f"{_DATA_NODE} is not supported yet (node uid 800)",
+        f"{_TIMED_LOOP} is not supported yet (node 600)",
+        f"{_DATA_NODE} is not supported yet (node 800)",
     ]
 
 
@@ -138,7 +145,7 @@ def test_a_class_lvkit_has_no_name_for_is_named_by_its_stored_class(
 ) -> None:
     graph, _ = _load(tmp_path, "Class0189")
     (problem,) = graph.problems()
-    assert problem.reason == "`Class0189` is not supported yet (node uid 600)"
+    assert problem.reason == "`Class0189` is not supported yet (node 600)"
 
 
 def test_the_nodes_on_its_diagram_are_shown_beside_it(tmp_path: Path) -> None:
@@ -191,3 +198,40 @@ def test_a_class_the_catalog_converts_is_no_problem(tmp_path: Path) -> None:
 def test_a_decimate_node_is_no_problem(tmp_path: Path) -> None:
     graph, _ = _load(tmp_path, "decimate")
     assert graph.problems() == []
+
+
+def test_the_render_labels_an_unhandled_node_with_the_catalog_name(
+    tmp_path: Path,
+) -> None:
+    graph, vi_name = _load(tmp_path, "timeLoop", beside="Class0189")
+    svg = render_vi(graph, vi_name)
+    assert svg is not None
+    box = svg[svg.index('class="lv-node" data-node="600"') :].split("</g>")[0]
+    assert ">Timed Loop</text>" in box
+    assert ">timeLoop</text>" not in box
+    other = svg[svg.index('class="lv-node" data-node="800"') :].split("</g>")[0]
+    assert ">Class0189</text>" in other
+
+
+def test_a_project_catalog_entry_with_a_name_makes_the_class_handled(
+    tmp_path: Path,
+) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    store = init_project_store(project)
+    (store / "primitives.json").write_text(
+        json.dumps({"node_types": {"timeLoop": {"name": "My Timed Loop"}}}),
+        encoding="utf-8",
+    )
+    bd_xml = tmp_path / "Timed_BDHb.xml"
+    bd_xml.write_text(_bd_xml("timeLoop", "xDataNode"), encoding="utf-8")
+    graph = InMemoryVIGraph(RunSettings(project_store=store))
+    graph.load_vi(bd_xml)
+    reasons = [p.reason for p in graph.problems()]
+    assert reasons == [f"{_DATA_NODE} is not supported yet (node 800)"]
+
+
+def test_every_class_the_generator_converts_is_handled() -> None:
+    catalog = primitive_catalog_for(None)
+    unhandled = sorted(k for k in _PRIM_CODEGEN if is_unhandled_class(k, catalog))
+    assert unhandled == []

@@ -15,8 +15,9 @@ from dataclasses import dataclass, field
 from enum import IntEnum, StrEnum
 from typing import Any
 
-from .._data import shipped_node_types
+from ..catalogs import primitive_catalog_for
 from ..models import MAP_ACCESS_NODE_TYPE, LVType, PropertyDef, PropertySegment
+from ..primitive_resolver import PrimitiveResolver
 from ..text_encoding import decode_labview_text
 from .error_ring import ErrorRing
 from .event_reg_item import event_row_codes
@@ -2178,10 +2179,6 @@ _HANDLERS: list[NodeTypeHandler] = [
     DecomposeRecomposeStructureHandler(),
     ExtFuncHandler(),
     GenericHandler("interLeave", "Interleave 1D Arrays"),
-    # The generator converts Decimate by its class (``codegen/nodes``'s
-    # ``_PRIM_CODEGEN``, which this layer cannot read), so the class is
-    # registered here as handled.
-    GenericHandler("decimate"),
     # Built-in primitives with specialized XML classes.
     # aDelete/aIndx/subset resolve by XML class via the node_types section of
     # primitives.json, so they carry NO primResID. Their old numeric IDs were
@@ -2235,25 +2232,22 @@ def parse_node(elem: ET.Element) -> ParsedNode:
     return GenericHandler(xml_class).parse(elem)
 
 
-def get_display_name(node_type: str) -> str:
+def get_display_name(node_type: str, catalog: PrimitiveResolver | None = None) -> str:
     """Get display name for a node type.
 
     Args:
         node_type: The XML class name (e.g., "cpdArith")
+        catalog: The run's primitive catalog, which names a class no handler
+            does (project entries included); the shipped one when not given.
 
     Returns:
-        Human-readable display name (e.g., "Compound Arithmetic")
+        Human-readable display name (e.g., "Compound Arithmetic"), the class
+        itself when nothing names it
     """
     handler = NODE_HANDLERS.get(node_type)
     if handler:
         return handler.display_name
-    return shipped_node_types().get(node_type, {}).get("name", node_type)
-
-
-def unhandled_node_label(node_type: str) -> str:
-    """How every view and message names a node of a class lvkit has no handler
-    for: LabVIEW's name with the stored class in backticks (``Timed Loop
-    (`timeLoop`)``), or the stored class alone in backticks when the catalog
-    has no name for it."""
-    name = get_display_name(node_type)
-    return f"`{node_type}`" if name == node_type else f"{name} (`{node_type}`)"
+    resolved = (catalog or primitive_catalog_for(None)).resolve_by_node_type(
+        node_type
+    )
+    return resolved.name if resolved else node_type

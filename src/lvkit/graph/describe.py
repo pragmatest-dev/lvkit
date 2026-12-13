@@ -28,8 +28,8 @@ from ..parser.flags import (
     ENABLE_STATE_GREYED_OUT,
     MECHANICAL_ACTION_NAMES,
 )
-from ..parser.node_types import get_display_name, unhandled_node_label
-from ..parser.nodes.unhandled import is_unhandled_class
+from ..parser.node_types import get_display_name
+from ..parser.nodes.unhandled import is_unhandled_class, unhandled_node_label
 from ..path_value import is_path_text
 from ..vi_files import strip_vi_extension
 from .interface_order import is_required
@@ -1141,13 +1141,17 @@ def _describe_single_op(
             # genuine primitive gets a ``[prim N]`` label.
             if node.properties or node.method_name or _is_feedback_node(graph, node):
                 node_word = (
-                    get_display_name(node.node_type) if node.node_type else "unknown"
+                    get_display_name(node.node_type, graph.primitive_catalog)
+                    if node.node_type
+                    else "unknown"
                 )
                 return f"{name} [{node_word}]"
             if node.prim_id is not None:
                 return f"{name} [prim {node.prim_id}]"
-            if node.node_type and is_unhandled_class(node.node_type):
-                return unhandled_node_label(node.node_type)
+            if node.node_type and is_unhandled_class(
+                node.node_type, graph.primitive_catalog
+            ):
+                return unhandled_node_label(node.node_type, graph.primitive_catalog)
             return name
         case FormulaNode() if node.node_type == NODE_CLASS_EXPRESSION:
             formula = f" `{node.script}`" if node.script else ""
@@ -1187,6 +1191,8 @@ def _describe_single_op(
             return node.display_name
         case _:
             node_word = (
-                get_display_name(node.node_type) if node.node_type else "unknown"
+                get_display_name(node.node_type, graph.primitive_catalog)
+                if node.node_type
+                else "unknown"
             )
             return f"{name} [{node_word}]"

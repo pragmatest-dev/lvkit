@@ -172,7 +172,13 @@ def gap_of(
         kind, identifier, name = UNKNOWN_DEFAULT, exc.function, exc.terminal
     elif node is not None:
         kind = UNSUPPORTED_NODE
-        identifier = get_display_name(node.node_type) if node.node_type else "node"
+        identifier = (
+            get_display_name(
+                node.node_type, graph.primitive_catalog if graph else None
+            )
+            if node.node_type
+            else "node"
+        )
     return Gap(
         vi=vi,
         node_id=node.id if node is not None else None,

@@ -226,11 +226,7 @@ class InMemoryVIGraph(
         # file lists it, and container path -> the loaded VIs that claim it.
         self._listed_by: dict[str, set[str]] = {}
         self._claimants: dict[str, set[str]] = {}
-        # Whether a load stops at a VI the catalog gives Python for (see
-        # ``set_catalog_stop``).
-        self._catalog_stop = False
-        # Whether a load leaves a node lvkit has no handler for to its gap (see
-        # ``set_generating``).
+        # Whether the loads are for code generation (see ``set_generating``).
         self._generating = False
         # Polymorphic VI info
         self._poly_info: dict[str, PolyInfo] = {}
@@ -361,17 +357,13 @@ class InMemoryVIGraph(
             )
         return self._primitive_catalog
 
-    def set_catalog_stop(self, stop: bool) -> None:
-        """Make the next loads stop at a VI the vi.lib catalog gives Python for:
-        only its own connector pane is loaded, never the VIs it calls. Code
-        generation sets it, because those VIs are never generated; every other
-        view loads the whole tree."""
-        self._catalog_stop = stop
-
     def set_generating(self, generating: bool) -> None:
-        """Make the next loads leave a node lvkit has no handler for to the gap
-        code generation makes of it, which is that node's one record; every other
-        view records one load problem for its class."""
+        """Make the next loads the loads of a code generation run. They stop at a
+        VI the vi.lib catalog gives Python for (only its own connector pane is
+        loaded, never the VIs it calls, because those VIs are never generated),
+        and leave a node lvkit has no handler for to the gap generation makes of
+        it, which is that node's one record. Every other view loads the whole
+        tree and records one load problem for each unhandled class."""
         self._generating = generating
 
     def clear(self) -> None:

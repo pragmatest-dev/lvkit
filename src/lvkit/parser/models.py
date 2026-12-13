@@ -1241,11 +1241,13 @@ class ParsedFreeLabel:
 
 
 @dataclass
-class ParsedUnhandledNode:
-    """A block-diagram node of a class lvkit has no handler for (a Timed Loop,
-    a Timed Sequence frame, a Timed Loop's Input Node or Output Node, ...). It is
-    shown as a box with its terminals; the nodes on its diagrams are shown beside
-    it."""
+class ParsedGenericNode:
+    """A block-diagram node of a class the parser has no handler for, kept as a
+    plain box with its terminals; the nodes on its diagrams are shown beside it.
+    Whether lvkit converts its class is the run's catalog's to say, when the VI is
+    loaded: a class it does not convert is a Timed Loop, a Timed Sequence or one of
+    its frames, or a data node of a Timed Loop (Input, Left Data, Right Data or
+    Output)."""
 
     uid: str
     node_type: str
@@ -1273,7 +1275,7 @@ class ParsedBlockDiagram:
     )
     disable_structures: list[ParsedDisableStructure] = field(default_factory=list)
     event_structures: list[ParsedEventStructure] = field(default_factory=list)
-    unhandled_nodes: list[ParsedUnhandledNode] = field(default_factory=list)
+    generic_nodes: list[ParsedGenericNode] = field(default_factory=list)
     # Maps sRN UID → containing structure UID (for scoped terminal collection)
     srn_to_structure: dict[str, str] = field(default_factory=dict)
 

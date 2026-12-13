@@ -78,8 +78,9 @@ def test_codegen_is_hashseed_independent(tmp_path):
 
 
 # A While Loop whose iteration terminal is read through a last-value output
-# tunnel. The loop's terminal list carries clump terminals in set order, so
-# the iteration terminal used to be whichever non-tunnel output came first.
+# tunnel. The loop's terminal list carries clump terminals in set order; the
+# test pins that the iteration terminal (``value = i``) is the same one under
+# every hash seed.
 ITERATION_VI = (
     SAMPLES_ROOT
     / "JKI-State-Machine-Objects"
