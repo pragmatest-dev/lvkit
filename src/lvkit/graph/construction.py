@@ -82,6 +82,9 @@ from .models import (
     VINode,
     WireEnd,
 )
+from .models import (
+    PrimitiveNode as GraphPrimitiveNode,
+)
 from .op_walk import is_void_slot
 from .operations import frame_key
 from .terminal_layout import array_rank
@@ -1159,6 +1162,16 @@ class ConstructionMixin:
                 inner_node = g.nodes[q_uid]["node"]
                 inner_node.parent = struct_id
                 inner_node.frame = key
+
+        # A node of a class lvkit has no handler for keeps the nodes inside it
+        # (not as ``children``: every view shows them beside it) so generation can
+        # leave them out of the gap the whole node is.
+        for unhandled in bd.unhandled_nodes:
+            held = g.nodes[self._qid(vi_key, unhandled.uid)]["node"]
+            if isinstance(held, GraphPrimitiveNode):
+                held.unread_contents = [
+                    self._qid(vi_key, uid) for uid in unhandled.inner_node_uids
+                ]
 
         for loop in bd.loops:
             q_loop_uid = self._qid(vi_key, loop.uid)

@@ -62,9 +62,11 @@ def _run(*args: str) -> subprocess.CompletedProcess:
     )
 
 
-def _render(*args: str) -> subprocess.CompletedProcess:
+def _render(*args: str, partial: bool = False) -> subprocess.CompletedProcess:
+    """Render; ``partial`` also accepts exit 3 (a VI with a node lvkit has no
+    handler for is read, with a problem)."""
     res = _run("render", *args)
-    assert res.returncode == 0, res.stderr
+    assert res.returncode in ((0, 3) if partial else (0,)), res.stderr
     return res
 
 
@@ -142,18 +144,22 @@ class TestRenderCacheCLI:
         for sibling in main.parent.glob("*.vi"):
             (src / sibling.name).write_bytes(sibling.read_bytes())
         vi = src / main.name
-        _render(str(vi), "--format", "html", "-o", str(tmp_path / "x.html"))
+        _render(
+            str(vi), "--format", "html", "-o", str(tmp_path / "x.html"), partial=True
+        )
         slot = output_cache.render_slot(vi, "html", NO_ROOTS, COMBINED)
 
         def poisoned_run(*extra: str) -> str:
             slot.write_text(_POISON, encoding="utf-8")
             out = tmp_path / "p.html"
-            _render(str(vi), "--format", "html", "-o", str(out), *extra)
+            _render(str(vi), "--format", "html", "-o", str(out), *extra, partial=True)
             return out.read_text(encoding="utf-8")
 
         assert poisoned_run() == _POISON  # nothing changed: a hit
         assert poisoned_run("--load-mode", "none") != _POISON  # option changed
-        _render(str(vi), "--format", "html", "-o", str(tmp_path / "x.html"))
+        _render(
+            str(vi), "--format", "html", "-o", str(tmp_path / "x.html"), partial=True
+        )
         slot.write_text(_POISON, encoding="utf-8")
         for sub in sorted(p for p in src.glob("*.vi") if p != vi):
             sub.write_bytes(sub.read_bytes() + b"\x00")

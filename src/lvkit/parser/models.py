@@ -1241,6 +1241,17 @@ class ParsedFreeLabel:
 
 
 @dataclass
+class ParsedUnhandledNode:
+    """A block-diagram node of a class lvkit has no handler for (a Timed Loop,
+    a Timed Sequence frame, ...), with every node on the diagrams inside it.
+    The whole node, contents included, is one gap in every view."""
+
+    uid: str
+    node_type: str
+    inner_node_uids: list[str] = field(default_factory=list)
+
+
+@dataclass
 class ParsedBlockDiagram:
     """Parsed block diagram representation.
 
@@ -1262,6 +1273,7 @@ class ParsedBlockDiagram:
     )
     disable_structures: list[ParsedDisableStructure] = field(default_factory=list)
     event_structures: list[ParsedEventStructure] = field(default_factory=list)
+    unhandled_nodes: list[ParsedUnhandledNode] = field(default_factory=list)
     # Maps sRN UID → containing structure UID (for scoped terminal collection)
     srn_to_structure: dict[str, str] = field(default_factory=dict)
 

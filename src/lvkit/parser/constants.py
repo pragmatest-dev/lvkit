@@ -208,6 +208,26 @@ STRUCTURE_NODE_CLASSES = frozenset(
     }
 )
 
+# What LabVIEW calls the node classes lvkit has no handler for yet, for the
+# classes NI's docs identify; any other class is named by its stored class name.
+# A Timed Loop and a Timed Sequence each store data nodes (``xDataNode``) for
+# their timing and configuration.
+UNHANDLED_NODE_LABVIEW_NAMES = {
+    "timeLoop": "Timed Loop",
+    "timeSequence": "Timed Sequence",
+    "timeFlatSequence": "Timed Sequence",
+    "timeFlatSequenceFrame": "Timed Sequence",
+    "xDataNode": "Timed Loop or Timed Sequence data node",
+}
+
+
+def unhandled_node_label(node_type: str) -> str:
+    """How a message names a node of a class lvkit has no handler for: LabVIEW's
+    name with the stored class in backticks, or the class alone."""
+    name = UNHANDLED_NODE_LABVIEW_NAMES.get(node_type)
+    return f"{name} (`{node_type}`)" if name else f"`{node_type}`"
+
+
 # Conditional/case node classes
 CONDITIONAL_NODE_CLASSES = (NODE_CLASS_SELECT, NODE_CLASS_CASE_STRUCT)
 
