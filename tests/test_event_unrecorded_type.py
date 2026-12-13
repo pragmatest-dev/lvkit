@@ -28,6 +28,7 @@ from tests.structure_diagrams import (
 from tests.test_lvnet_event_frames_xml import _round_trips
 
 NOT_RECORDED = "<event type not recorded in the file>"
+NOT_RECORDED_EVENT = "<event not recorded in the file>"
 
 
 def _older_xml() -> str:
@@ -56,7 +57,7 @@ def test_lvnet_names_the_control_and_leaves_the_type_unknown(tmp_path: Path) -> 
         "    event-structure#4000:\n"
         "      case front-panel::'stop' ?:\n"
         "        terminal#4103 with (object=front-panel::'stop')\n"
-        "      case:"
+        "      case ?:"
     )
     _round_trips(views)
 
@@ -65,7 +66,14 @@ def test_json_carries_the_control_and_no_type_code(tmp_path: Path) -> None:
     frames = _older(tmp_path).json["body"][0]["frames"]
     assert frames[0]["events"][0]["source"]["name"] == "stop"
     assert frames[0]["events"][0]["type_code"] is None
-    assert "events" not in frames[1]
+    assert frames[1]["events"] == [
+        {
+            "source": {"kind": "UnstoredEventSource", "code": None},
+            "type_code": None,
+            "lock_front_panel": True,
+            "reg_flags_other": 0,
+        }
+    ]
 
 
 def test_describe_names_the_control_and_says_the_type_is_not_recorded(
@@ -73,10 +81,10 @@ def test_describe_names_the_control_and_says_the_type_is_not_recorded(
 ) -> None:
     views = _older(tmp_path)
     assert f'Frame [0] "stop": {NOT_RECORDED}:' in views.describe
-    assert "Frame [1]:" in views.describe
+    assert f"Frame [1] {NOT_RECORDED_EVENT}:" in views.describe
 
 
-def test_generate_gap_says_the_vi_was_saved_before_labview_10() -> None:
+def test_generate_gap_says_the_vi_was_saved_before_labview_10_for_any_frame() -> None:
     node = EventStructureNode(
         id="es1",
         vi_path="test.vi",
@@ -84,15 +92,17 @@ def test_generate_gap_says_the_vi_was_saved_before_labview_10() -> None:
         frames=[
             EventFrame(
                 index=0,
-                event_label=f'[0] "stop": {NOT_RECORDED}',
-                events=[FrameEvent(source_ddo_uid="101")],
+                event_label=f"[0] {NOT_RECORDED_EVENT}",
+                events=[FrameEvent()],
             )
         ],
+        event_types_recorded=False,
     )
     ctx = make_ctx()
     ctx.panel_hooks = PanelHooks("Value", {}, {}, (), (), event_enum_name="Event")
     source = "\n".join(ast.unparse(s) for s in generate(node, ctx).statements)
     assert "saved before LabVIEW 10" in source
+    assert "frame [0] <event not recorded in the file>" in source
     assert "raise NotImplementedError" in source
 
 

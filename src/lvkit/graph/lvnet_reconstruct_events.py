@@ -154,6 +154,9 @@ def read_event(
     where = f"event {text!r}"
     group = split_trailing_group(text)
     head, settings = (text, None) if group is None else group
+    if head == UNKNOWN:
+        lock, other = _settings(settings, where)
+        return NetlistEvent(UnstoredEventSource(None), None, lock, other)
     try:
         source, rest = _source(head, structure_uid, rows, registry, where)
         if not rest.startswith(" "):

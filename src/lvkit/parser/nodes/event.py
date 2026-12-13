@@ -90,6 +90,8 @@ USER_EVENT_TYPE_CODE = 1000
 # What a frame label says of an event whose control is known and whose type the
 # file does not record (a structure saved before LabVIEW 10).
 EVENT_TYPE_NOT_RECORDED = "<event type not recorded in the file>"
+# What a frame label says of a frame whose event the file does not record at all.
+EVENT_NOT_RECORDED = "<event not recorded in the file>"
 _USER_EVENT_TYPE_NAME = "User Event"
 
 # EventSpec.type codes confirmed clean-room by cross-checking the
@@ -199,9 +201,10 @@ def _extract_one_event_structure(
     num_frames = len(diag_elems)
 
     tunnels = _extract_event_tunnels(elem)
+    event_types_recorded = elem.find("EventNodeEvents") is not None
     event_specs = (
         _extract_event_specs(elem, fp_root)
-        if elem.find("EventNodeEvents") is not None
+        if event_types_recorded
         else _extract_unrecorded_event_specs(diag_elems, fp_root)
     )
     labels, displayed = _resolve_frame_labels(elem, num_frames, event_specs)
@@ -233,6 +236,7 @@ def _extract_one_event_structure(
         tunnels=tunnels,
         displayed_frame=displayed,
         filter_node_uids=frozenset(u for u in filter_node_uids if u),
+        event_types_recorded=event_types_recorded,
     )
 
 
@@ -356,13 +360,13 @@ def _extract_unrecorded_event_specs(
     front-panel terminal (``fPTerm``) for every control the frame handles an event
     of, and that control's ``fPDCO`` holds the control's ``ddo``. The event type is
     stored nowhere, so each event has ``type_code`` None; a frame with no
-    ``fPTerm`` has no event listed."""
+    ``fPTerm`` has one event with no source and no type."""
     specs: dict[int, list[FrameEvent]] = {}
-    if fp_root is None:
-        return specs
     for idx, diag in enumerate(diag_elems):
         for node in diag.findall("nodeList/SL__arrayElement[@class='sRN']"):
             for term in node.findall("termList/SL__arrayElement[@class='fPTerm']"):
+                if fp_root is None:
+                    break
                 dco = term.find("dco")
                 uid = dco.get("uid") if dco is not None else None
                 fpdco = (
@@ -378,6 +382,8 @@ def _extract_unrecorded_event_specs(
                 )
                 event.label = _format_event_source(event, fp_root)
                 specs.setdefault(idx, []).append(event)
+        if idx not in specs:
+            specs[idx] = [FrameEvent(label=EVENT_NOT_RECORDED)]
     return specs
 
 

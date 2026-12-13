@@ -490,6 +490,9 @@ class ParsedEventStructure:
     # apart from its Data Node (same heap class, only this list says which is
     # which) so it draws the Filter Node's accent band on the opposite edge.
     filter_node_uids: frozenset[str] = field(default_factory=frozenset)
+    # False for a structure saved before LabVIEW 10, which stores no event types:
+    # each frame names at most the control its event comes from.
+    event_types_recorded: bool = True
 
 
 @dataclass

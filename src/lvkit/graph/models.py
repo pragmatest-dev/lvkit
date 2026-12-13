@@ -490,6 +490,9 @@ class EventStructureNode(StructureNode):
     # by the renderer to draw the Filter Node's accent band on the opposite
     # (right) edge from a Data Node's (left) — see render/nodes.py.
     filter_node_uids: frozenset[str] = frozenset()
+    # False for a structure saved before LabVIEW 10, which stores no event types:
+    # each frame names at most the control its event comes from.
+    event_types_recorded: bool = True
 
 
 class FormulaNode(GraphNode):
