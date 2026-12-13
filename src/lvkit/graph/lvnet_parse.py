@@ -88,6 +88,7 @@ from .lvnet_quoted import (
     LvnetParseError,
 )
 from .lvnet_settings import (
+    merge_settings,
     read_header_settings,
     read_leading_settings,
     read_trailing_settings,
@@ -257,7 +258,7 @@ def _split_node_terminal_tail(
         validate_if_quoted(driver, line_no)
         moved = read_trailing_settings(TerminalSettings, driver, f"line {line_no}")[1]
         if moved is not None:
-            stated = moved
+            stated = merge_settings(stated, moved)
     elif text.strip():
         raise LvnetParseError(
             f"line {line_no}: unexpected text after the type: {text.strip()!r}"

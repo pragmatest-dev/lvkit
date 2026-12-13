@@ -52,6 +52,7 @@ from ..parser.constants import (
     NODE_CLASS_CTL_REF_CONST,
     NODE_CLASS_EVENT_DATA_NODE,
     NODE_CLASS_EXPRESSION,
+    NODE_CLASS_INVOKE_NODE,
     OBJECT_ROW_NODE_CLASSES,
     TUNNEL_CLASS_CASE_SEL,
     TUNNEL_CLASS_EVENT_DYNAMIC,
@@ -1490,6 +1491,11 @@ def _build_instance_gn(
         method_name = (node.method_name or "").strip() or None
         method_code = node.method_code
     kind = _instance_kind_gn(graph, node, is_property=is_property, is_invoke=is_invoke)
+    if kind is NetlistInstanceKind.INVOKE_NODE:
+        # An Invoke Node is known by its label, else the node's own word: lvnet
+        # writes the method as the handle and the class as ``stored-class=``, and
+        # an XNode's own name is that class.
+        name = node.label or get_display_name(NODE_CLASS_INVOKE_NODE)
     roles = (
         object_and_rows(terminals)
         if node.node_type in OBJECT_ROW_NODE_CLASSES

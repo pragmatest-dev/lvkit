@@ -70,6 +70,7 @@ from ..dotnet_types import DotNetType
 from ..models import (
     DisableStructureKind,
     LVType,
+    LVTypeKind,
 )
 from ..parser.constants import (
     FREE_LABEL_CLASS,
@@ -638,12 +639,26 @@ def _uninitialized_register(lv_type: LVType | None) -> DefaultValue:
     return unwired_default(_LVNET_UNWIRED_KEYWORD, lv_type)
 
 
+def _initializer_type(held: LVType | None, delay: int | None) -> LVType | None:
+    """The type of a Feedback Node's initializer: the held value, and for a delay of
+    more than one iteration an array of that many of them."""
+    if held is None or delay is None or delay <= 1:
+        return held
+    return LVType(
+        kind=LVTypeKind.ARRAY,
+        underlying_type="Array",
+        element_type=held,
+        dimensions=1,
+        dimension_sizes=(delay,),
+    )
+
+
 def _reconstruct_feedback(
     item: ParsedFeedback, registry: dict[str, HandleTarget], types: TypeTable
 ) -> NetlistFeedback:
     held = types.read_wire(item.type) if item.type is not None else None
     init = (
-        _uninitialized_register(held)
+        _uninitialized_register(_initializer_type(held, item.settings.delay))
         if item.init == _LVNET_UNWIRED_KEYWORD
         else require_netref(parse_source_token(item.init, registry, held))
     )

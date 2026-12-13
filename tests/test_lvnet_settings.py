@@ -12,7 +12,10 @@ import pytest
 
 from lvkit.graph.border_kind import BorderKind
 from lvkit.graph.lvnet_grammar import LVNET_SETTINGS_BY_KEYWORD
-from lvkit.graph.lvnet_parse import LvnetParseError, parse_lvnet
+from lvkit.graph.lvnet_parse import (
+    LvnetParseError,
+    parse_lvnet,
+)
 from lvkit.graph.lvnet_reconstruct_common import unwired_default
 from lvkit.graph.lvnet_settings import (
     ends_in_settings_group,
@@ -577,6 +580,29 @@ def test_feedback_node_settings_round_trip(
     assert ("feedback-node#12::init = front-panel::'seed'" in text) is initialized
     assert ("feedback-node#12::init unwired" in text) is not initialized
     assert rebuilt.body[0].settings == FeedbackSettings(delay)  # type: ignore[union-attr]
+    _assert_graph_identity(module, rebuilt, "synthetic")
+
+
+def test_a_delayed_feedback_node_with_no_initializer_holds_an_array_of_its_delay() -> (
+    None
+):
+    array = LVType(
+        kind=LVTypeKind.ARRAY,
+        underlying_type="Array",
+        element_type=_DBL,
+        dimensions=1,
+        dimension_sizes=(3,),
+    )
+    feedback = NetlistFeedback(
+        uid="12",
+        init=DefaultValue([], "[DBL]", array),
+        recur=_control_ref("x"),
+        settings=FeedbackSettings(delay=3),
+        lv_type=_DBL,
+    )
+    module = _module(["x"], [feedback])
+    text, rebuilt = _round_trip(module)
+    assert "feedback-node#12::init unwired" in text
     _assert_graph_identity(module, rebuilt, "synthetic")
 
 
