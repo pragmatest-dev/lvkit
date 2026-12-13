@@ -3,6 +3,7 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **Fix: FPGA nodes show their real names in the diagram** — FIFO, Memory, Register, Handshake and FPGA I/O nodes drew two-letter fragments (`Me`, `Re`, `Ti`) or misplaced rows; their resource, method and row names are now read from the fields the file stores them in, and a name no field holds is left blank.
 - **Fix: `generate` gives the same output on every run** — a loop's iteration terminal could be taken from the wrong terminal depending on Python's hash seed, so a While Loop's last-value output tunnel kept 0; the loop's own `i` terminal is used, and node lists are built in object order.
 - **A node lvkit has no handler for is reported** — a Timed Loop, Timed Sequence, their data nodes, or another unread node class passed silently as Complete; every view now names it (`Timed Loop (`timeLoop`) is not supported yet`, Partial, exit 3), generate makes it a gap, and lvnet writes it `function ?#u with (stored-class='timeLoop')`.
 - **Fix: a VI with a Timed Sequence renders** — its frame was taken for a node with no position, and render refused the VI.
