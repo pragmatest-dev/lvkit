@@ -2086,16 +2086,28 @@ The `oMId` of the `ctlRefConst` element does NOT identify the class: the `This V
 | 0x0053 | XYGraph | `XYGraph` 1 of 1 |
 | 0x0055 | LVClassLibrary | `LVClassLibrary` 93 of 93 |
 | 0x005F | TargetItem | `TargetItem` 41 of 41 |
+| 0x4001 | Terminal | `Terminal` 7, `Term` 3 (#364); sample corpus `Term` 48 |
 | 0x4005 | NumericConstant | `NumericConstant` 4 of 4 |
+| 0x4008 | StringConstant | `StringConstant` 1 (#364); sample corpus `StrCnst` 21 |
+| 0x400B | ControlTerminal | `CtrlTerm` 4, `ControlTerminal` 1 (#364); sample corpus `CtrlTerm` 7 |
+| 0x4010 | Function | `Function` 10, `Func` 2 (#364); sample corpus `Func` 4 |
 | 0x4011 | SubVI | `SubVI` 29 of 29 |
+| 0x4017 | Sequence | `Seq` 3, `Sequence` 1 (#364) |
 | 0x4018 | CaseStructure | `CaseStructure` 2, `CaseSel` 36 |
 | 0x4025 | Node | `Node` 1 of 1 |
+| 0x4027 | TopLevelDiagram | `TopLevelDiagram` 11, `TopLvlDiag` 2 (#364); sample corpus `TopLvlDiag` 11 |
+| 0x402A | Tunnel | `Tunnel` 1 (#364); sample corpus `Tun` 2 |
+| 0x4032 | ForLoop | `ForLoop` 4, `FLoop` 2 (#364); sample corpus `FLoop` 1 |
+| 0x4033 | WhileLoop | `WhileLoop` 2, `WLoop` 2 (#364) |
 | 0x4037 | Wire | `Wire` 5 of 5 |
+| 0x4048 | OuterTerminal | `OuterTerminal` 1 (#364); sample corpus `OutrTerm` 6 |
+| 0x4053 | TimedLoop | `TimedLoop` 2 (#364) |
 | 0x405C | Bundler | `Bundler` 10 of 10 |
 | 0x405D | Unbundler | `Unbundler` 10 of 10 |
 | 0x4067 | DisableStructure | `DisableStructure` 2 of 2 |
+| 0x4070 | TimedSequence | `TimedSequence` 3 (#364) |
 
-Numbers whose stored names are in no hierarchy spelling stay unknown: 0x0042 (`Tree`, 102 rows), 0x0048 (`RadioBtnsControl`), 0x004D (`BuildSpec`), 0x005A (`Scroll`), 0x005B (`LVTarget`), 0x0065 (`PolyVI`), 0x0066 (`LVClassControl`) and the other 0x4000 to 0x4087 diagram classes. The table is keyed by the number alone, so a front-panel reference control, a constant and a Property Node of one number read the same class.
+Numbers whose stored names are in no hierarchy spelling stay unknown: 0x0042 (`Tree`, 102 rows), 0x0048 (`RadioBtnsControl`), 0x004D (`BuildSpec`), 0x005A (`Scroll`), 0x005B (`LVTarget`), 0x0065 (`PolyVI`), 0x0066 (`LVClassControl`) 0x4000, 0x4002, 0x4014, 0x401A, 0x404A, 0x404B, 0x405F and 0x406F (no stored name equals a hierarchy name, or none is stored) and the other 0x4000 to 0x4087 diagram classes. The rows for 0x4001 to 0x4070 marked #364 rest on the reporter's tally of the stored node class names over LabVIEW's VI Scripting examples (the maintainer approved reading them as the class NI spells), with the sample corpus's own short names where it has them. The table is keyed by the number alone, so a front-panel reference control, a constant and a Property Node of one number read the same class.
 
 ## An Index Array index terminal's DCO `objFlags` bit 0x10000 means indexing is disabled for that dimension (the whole dimension is taken)
 

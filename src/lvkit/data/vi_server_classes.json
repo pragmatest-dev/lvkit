@@ -45,13 +45,33 @@
       "class": "TargetItem",
       "source": "exact_classes.py: stored node class names 'TargetItem' 41 of 41 rows; 'TargetItem' is the one NI's class hierarchy spells"
     },
+    "0x4001": {
+      "class": "Terminal",
+      "source": "#364, tallied over LabVIEW's VI Scripting examples: stored node class names 'Terminal' 7, 'Term' 3; 'Terminal' is the one NI's class hierarchy spells; the sample corpus stores 'Term' 48"
+    },
     "0x4005": {
       "class": "NumericConstant",
       "source": "exact_classes.py: stored node class names 'NumericConstant' 4 of 4 rows; 'NumericConstant' is the one NI's class hierarchy spells"
     },
+    "0x4008": {
+      "class": "StringConstant",
+      "source": "#364, tallied over LabVIEW's VI Scripting examples: stored node class names 'StringConstant' 1; 'StringConstant' is the one NI's class hierarchy spells; the sample corpus stores 'StrCnst' 21"
+    },
+    "0x400B": {
+      "class": "ControlTerminal",
+      "source": "#364, tallied over LabVIEW's VI Scripting examples: stored node class names 'CtrlTerm' 4, 'ControlTerminal' 1; 'ControlTerminal' is the one NI's class hierarchy spells; the sample corpus stores 'CtrlTerm' 7"
+    },
+    "0x4010": {
+      "class": "Function",
+      "source": "#364, tallied over LabVIEW's VI Scripting examples: stored node class names 'Function' 10, 'Func' 2; 'Function' is the one NI's class hierarchy spells; the sample corpus stores 'Func' 4"
+    },
     "0x4011": {
       "class": "SubVI",
       "source": "exact_classes.py: stored node class names 'SubVI' 29 of 29 rows; 'SubVI' is the one NI's class hierarchy spells"
+    },
+    "0x4017": {
+      "class": "Sequence",
+      "source": "#364, tallied over LabVIEW's VI Scripting examples: stored node class names 'Seq' 3, 'Sequence' 1; 'Sequence' is the one NI's class hierarchy spells"
     },
     "0x4018": {
       "class": "CaseStructure",
@@ -61,9 +81,33 @@
       "class": "Node",
       "source": "exact_classes.py: stored node class names 'Node' 1 of 1 rows; 'Node' is the one NI's class hierarchy spells"
     },
+    "0x4027": {
+      "class": "TopLevelDiagram",
+      "source": "#364, tallied over LabVIEW's VI Scripting examples: stored node class names 'TopLevelDiagram' 11, 'TopLvlDiag' 2; 'TopLevelDiagram' is the one NI's class hierarchy spells; the sample corpus stores 'TopLvlDiag' 11"
+    },
+    "0x402A": {
+      "class": "Tunnel",
+      "source": "#364, tallied over LabVIEW's VI Scripting examples: stored node class names 'Tunnel' 1; 'Tunnel' is the one NI's class hierarchy spells; the sample corpus stores 'Tun' 2"
+    },
+    "0x4032": {
+      "class": "ForLoop",
+      "source": "#364, tallied over LabVIEW's VI Scripting examples: stored node class names 'ForLoop' 4, 'FLoop' 2; 'ForLoop' is the one NI's class hierarchy spells; the sample corpus stores 'FLoop' 1"
+    },
+    "0x4033": {
+      "class": "WhileLoop",
+      "source": "#364, tallied over LabVIEW's VI Scripting examples: stored node class names 'WhileLoop' 2, 'WLoop' 2; 'WhileLoop' is the one NI's class hierarchy spells"
+    },
     "0x4037": {
       "class": "Wire",
       "source": "exact_classes.py: stored node class names 'Wire' 5 of 5 rows; 'Wire' is the one NI's class hierarchy spells"
+    },
+    "0x4048": {
+      "class": "OuterTerminal",
+      "source": "#364, tallied over LabVIEW's VI Scripting examples: stored node class names 'OuterTerminal' 1; 'OuterTerminal' is the one NI's class hierarchy spells; the sample corpus stores 'OutrTerm' 6"
+    },
+    "0x4053": {
+      "class": "TimedLoop",
+      "source": "#364, tallied over LabVIEW's VI Scripting examples: stored node class names 'TimedLoop' 2; 'TimedLoop' is the one NI's class hierarchy spells"
     },
     "0x405C": {
       "class": "Bundler",
@@ -76,6 +120,10 @@
     "0x4067": {
       "class": "DisableStructure",
       "source": "exact_classes.py: stored node class names 'DisableStructure' 2 of 2 rows; 'DisableStructure' is the one NI's class hierarchy spells"
+    },
+    "0x4070": {
+      "class": "TimedSequence",
+      "source": "#364, tallied over LabVIEW's VI Scripting examples: stored node class names 'TimedSequence' 3; 'TimedSequence' is the one NI's class hierarchy spells"
     }
   }
 }
