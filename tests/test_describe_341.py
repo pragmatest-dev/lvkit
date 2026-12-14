@@ -14,6 +14,7 @@ from tests.error_diagrams import (
     project,  # noqa: F401  (the fixture)
     unbundle,
 )
+from tests.panel_diagrams import REINIT_TO_DEFAULT, bound_method, value_property
 from tests.structure_diagrams import front_panel_xml, load
 
 NAME = "NMuxName.vi"
@@ -81,3 +82,42 @@ def test_a_bundle_by_name_lists_its_cluster_and_fields(
     project.add(vi)
     lines = _operations(project.views(NAME).describe)
     assert "Bundle By Name(input cluster, code) -> output cluster" in lines
+
+
+def _property_vi() -> Vi:
+    vi = Vi(NAME)
+    out = vi.indicator("out", 1, ddo_class="stdNum")
+    value, visible = value_property(vi, out, ["Value", "Visible"])
+    vi.wire(vi.int_constant(3), value)
+    vi.wire(vi.bool_constant(True), visible)
+    return vi
+
+
+def test_a_property_node_lists_its_properties(
+    project: Project,  # noqa: F811
+) -> None:
+    project.add(_property_vi())
+    (line,) = [
+        row for row in _operations(project.views(NAME).describe) if "Property" in row
+    ]
+    assert line == "Property Node(Value, Visible)"
+
+
+def test_an_invoke_node_names_its_method(
+    project: Project,  # noqa: F811
+) -> None:
+    vi = Vi(NAME)
+    out = vi.indicator("out", 1, ddo_class="stdNum")
+    bound_method(vi, out, "Reinit To Default", REINIT_TO_DEFAULT, "Num")
+    project.add(vi)
+    (line,) = [
+        row for row in _operations(project.views(NAME).describe) if "Invoke" in row
+    ]
+    assert line == "Invoke Node [Reinit To Default]"
+
+
+def test_a_primitive_with_fixed_terminals_keeps_its_one_liner(
+    tmp_path: Path,
+) -> None:
+    text = load(tmp_path, cases.case_xml()).describe
+    assert "Increment [prim 1057]" in _operations(text)

@@ -236,7 +236,8 @@ def test_open_vi_reference_of_a_name_no_loaded_vi_is_a_gap(
 def test_static_reference_name_open_start_submits_the_call(tmp_path: Path) -> None:
     loaded = d.load(tmp_path, *_STATIC_NAME_OPEN_START, [_X])
     assert describe_vi(loaded.graph, loaded.caller).endswith(
-        "## Operations\nProperty Node [Property Node]\n"
+        "## Operations\nProperty Node(reference, error in (no error)) -> "
+        "reference out, error out, Name\n"
         "Open VI Reference [prim 8010]\nStart Asynchronous Call"
     )
     assert _lvnet(loaded).endswith(

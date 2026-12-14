@@ -87,7 +87,7 @@ def test_a_void_terminal_takes_the_declared_type_in_every_view(
     out = next(i for i in views.json["body"] if i["uid"] == "60")["outputs"][0]
     assert out["lv_type"]["underlying_type"] == "NumUInt32"
     assert views.describe.endswith(
-        "## Operations\nProperty Node [Property Node]\nIncrement [prim 1057]"
+        "## Operations\nProperty Node() -> NumChans\nIncrement [prim 1057]"
     )
     assert _generated(views) == _GENERATED
 

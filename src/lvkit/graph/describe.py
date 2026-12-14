@@ -1134,6 +1134,30 @@ def _describe_loop_tunnels(
     return lines
 
 
+def _names_terminals_itself(node: PrimitiveNode) -> bool:
+    """Whether the node's terminal names are stored in the diagram, not fixed by
+    its kind: a Property Node's properties, an Invoke Node's method, a Bundle /
+    Unbundle By Name's fields. A Feedback Node keeps its one-liner."""
+    return bool(
+        node.properties
+        or node.method_name
+        or node.node_type in NMUX_BY_NAME_NODE_CLASSES
+    )
+
+
+def _instance_tag(node: PrimitiveNode) -> str:
+    """`` [class.method]`` of a Property or Invoke Node: the VI Server class of
+    its reference and the method; a Bundle / Unbundle By Name has none."""
+    if node.node_type in NMUX_BY_NAME_NODE_CLASSES:
+        return ""
+    reference = next((t for t in node.terminals if t.index == 0), None)
+    server_class = (
+        reference.lv_type.server_class if reference and reference.lv_type else None
+    )
+    tag = ".".join(part for part in (server_class, node.method_name) if part)
+    return f" [{tag}]" if tag else ""
+
+
 def _signature_line(label: str, terminals: list[tuple[str, str | None]]) -> str:
     """``label(inputs) -> outputs`` from each named terminal's direction and name;
     the bare ``label`` when no terminal is named."""
@@ -1141,7 +1165,8 @@ def _signature_line(label: str, terminals: list[tuple[str, str | None]]) -> str:
     outputs = [name for direction, name in terminals if direction == "output" and name]
     if not inputs and not outputs:
         return label
-    return f"{label}({', '.join(inputs)}) -> {', '.join(outputs)}"
+    call = f"{label}({', '.join(inputs)})"
+    return f"{call} -> {', '.join(outputs)}" if outputs else call
 
 
 def _describe_single_op(
@@ -1162,11 +1187,12 @@ def _describe_single_op(
         return _signature_line(label, [(t.direction, t.name) for t in terms])
 
     match node:
-        case PrimitiveNode() if node.node_type in NMUX_BY_NAME_NODE_CLASSES:
-            # A Bundle / Unbundle By Name: its cluster and its fields are named
-            # by the terminals (a field's name, ``input cluster``).
+        case PrimitiveNode() if _names_terminals_itself(node):
+            # A node whose terminal names come from the diagram: the fields a
+            # Bundle / Unbundle By Name names, the properties a Property Node
+            # lists, the method of an Invoke Node. It is written as a call.
             return _signature_line(
-                name,
+                f"{name}{_instance_tag(node)}",
                 [(t.direction, t.display_name or t.name) for t in node.terminals],
             )
         case PrimitiveNode():
