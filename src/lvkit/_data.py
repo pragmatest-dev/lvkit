@@ -29,6 +29,14 @@ def data_dir() -> Path:
     return _DATA_DIR
 
 
+def primitive_files(path: Path) -> list[Path]:
+    """The JSON files :func:`load_primitives` reads for ``path``: the files of a
+    directory, the file itself, or none when ``path`` does not exist."""
+    if path.is_dir():
+        return sorted(path.glob("*.json"))
+    return [path] if path.exists() else []
+
+
 def load_primitives(path: Path | None = None) -> dict:
     """Load the primitive catalog as one merged ``{metadata, primitives,
     node_types}`` dict.
@@ -44,14 +52,7 @@ def load_primitives(path: Path | None = None) -> dict:
     metadata: dict = {}
     primitives: dict = {}
     node_types: dict = {}
-    files: list[Path]
-    if path.is_dir():
-        files = sorted(path.glob("*.json"))
-    elif path.exists():
-        files = [path]
-    else:
-        files = []
-    for f in files:
+    for f in primitive_files(path):
         with open(f, encoding="utf-8") as fh:
             d = json.load(fh)
         metadata.update(d.get("metadata", {}))
