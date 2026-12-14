@@ -116,3 +116,21 @@ def test_a_library_member_class_whose_file_is_absent_is_skipped(
     )
     assert structure["classes"] == []
     assert _paths(structure["libraries"]) == ["L/L.lvlib"]
+
+
+def test_a_member_above_the_project_folder_is_shown_by_its_file_name(
+    tmp_path: Path,
+) -> None:
+    _lvclass(tmp_path / "C" / "C.lvclass")
+    _lvlib(
+        tmp_path / "P" / "L" / "L.lvlib",
+        '<Item Name="C.lvclass" Type="LVClass" URL="../../../C/C.lvclass"/>',
+    )
+    _lvproj(
+        tmp_path / "P" / "P.lvproj",
+        '<Item Name="L.lvlib" Type="Library" URL="../L/L.lvlib"/>',
+    )
+    structure = discover_structure_from_lvproj(
+        tmp_path / "P" / "P.lvproj", LibraryRoots()
+    )
+    assert _paths(structure["classes"]) == ["C.lvclass"]

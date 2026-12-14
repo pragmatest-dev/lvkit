@@ -1450,6 +1450,10 @@ def discover_structure_from_lvproj(
     what the project file actually declares rather than a directory scan —
     files on disk that the project doesn't include are correctly excluded,
     and referenced members are resolved via their URLs.
+
+    A library's classes and nested libraries belong to the project. Each path is
+    shown relative to the project's folder; a file above that folder (a ``..``
+    member) is shown by its bare file name.
     """
     project = parse_lvproj(lvproj_path)
     proj_dir = project.path.parent
