@@ -3,7 +3,7 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
-- **Fix: `structure X.lvproj` finds the classes and libraries inside a library** — it listed only classes the project file names itself, so a project of libraries holding classes showed none; it now matches `structure` on the project folder, and `structure` lists libraries, classes and VIs in path order (#366).
+- **Fix: `structure X.lvproj` finds the classes and libraries inside a library** — it listed only classes the project file names itself, so a project of libraries holding classes showed none; it now matches `structure` on the project folder, and `structure` lists libraries, classes and VIs in path order, written with forward slashes on Windows too (#366).
 - **Fix: a VI given by a relative path finds its `../` dependencies** — `lvkit describe "X.vi"` run from the VI's own folder reported dependencies above it as missing; the result is now the same as with an absolute path (#363).
 - **Fix: tests no longer depend on a LabVIEW installed on the host** — LabVIEW detection is off in every test, so a developer machine with LabVIEW sees the same results as CI (#361).
 - **Fix: a project with a cache under `.lvkit/` no longer takes minutes per run** — the catalog freshness check read every JSON file under `.lvkit/` (the sample corpus included) once per VI; it now reads only the catalog files (primitives, vi.lib/OpenG/driver indexes and their category files, `_types.json`), and an added or removed one still changes the stamp.

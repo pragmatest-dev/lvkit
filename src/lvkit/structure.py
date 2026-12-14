@@ -1396,10 +1396,11 @@ def _class_entry(cls: LVClass, rel_path: str) -> dict[str, Any]:
 
 
 def _rel_str(path: Path, root: Path) -> str:
-    """`path` relative to `root` as a string, or the bare name if `path` is not
-    under `root` (a .lvproj may reference files above/outside its own dir)."""
+    """`path` relative to `root` with forward slashes, as every view writes a
+    path, or the bare name if `path` is not under `root` (a .lvproj may
+    reference files above/outside its own dir)."""
     try:
-        return str(path.relative_to(root))
+        return path.relative_to(root).as_posix()
     except ValueError:
         return path.name
 
@@ -1439,14 +1440,14 @@ def discover_project_structure(
     for lvlib_path in root_path.rglob("*.lvlib"):
         lib = parse_lvlib(lvlib_path)
         structure["libraries"].append(
-            _library_entry(lib, str(lvlib_path.relative_to(root_path)))
+            _library_entry(lib, lvlib_path.relative_to(root_path).as_posix())
         )
 
     # Find all classes
     for lvclass_path in root_path.rglob("*.lvclass"):
         cls = parse_lvclass(lvclass_path, roots)
         structure["classes"].append(
-            _class_entry(cls, str(lvclass_path.relative_to(root_path)))
+            _class_entry(cls, lvclass_path.relative_to(root_path).as_posix())
         )
 
     # Find standalone VIs (not in class directories)
@@ -1456,7 +1457,7 @@ def discover_project_structure(
         rel_path = vi_path.relative_to(root_path)
         # Check if VI is standalone (not in a class or referenced by library)
         if rel_path.parent not in class_dirs:
-            structure["standalone_vis"].append(str(rel_path))
+            structure["standalone_vis"].append(rel_path.as_posix())
 
     return _in_path_order(structure)
 
