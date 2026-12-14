@@ -22,7 +22,11 @@ from ..models import (
     TunnelTerminal,
     _is_error_cluster,
 )
-from ..parser.constants import NODE_CLASS_EXPRESSION, TUNNEL_CLASS_TIMING
+from ..parser.constants import (
+    NMUX_BY_NAME_NODE_CLASSES,
+    NODE_CLASS_EXPRESSION,
+    TUNNEL_CLASS_TIMING,
+)
 from ..parser.flags import (
     ENABLE_STATE_DISABLED,
     ENABLE_STATE_GREYED_OUT,
@@ -1111,9 +1115,7 @@ def _describe_loop_tunnels(
     """A loop's tunnels, shift registers and count terminal, inputs first:
     each in LabVIEW's words, with what it carries and, on a Conditional
     tunnel, what drives its condition."""
-    tunnels = [
-        t for t in outer_tunnels(node) if t.tunnel_type != TUNNEL_CLASS_TIMING
-    ]
+    tunnels = [t for t in outer_tunnels(node) if t.tunnel_type != TUNNEL_CLASS_TIMING]
     if not tunnels:
         return []
     wires = graph.get_wires(vi_name)
@@ -1132,6 +1134,16 @@ def _describe_loop_tunnels(
     return lines
 
 
+def _signature_line(label: str, terminals: list[tuple[str, str | None]]) -> str:
+    """``label(inputs) -> outputs`` from each named terminal's direction and name;
+    the bare ``label`` when no terminal is named."""
+    inputs = [name for direction, name in terminals if direction == "input" and name]
+    outputs = [name for direction, name in terminals if direction == "output" and name]
+    if not inputs and not outputs:
+        return label
+    return f"{label}({', '.join(inputs)}) -> {', '.join(outputs)}"
+
+
 def _describe_single_op(
     graph: InMemoryVIGraph,
     vi_name: str,
@@ -1147,15 +1159,16 @@ def _describe_single_op(
         # ``TestResult.lvclass:addError.vi``.
         label = graph.call_qualified_name(node) or node.display_name
         terms = graph.enriched_terminals(node, vi_name)
-        named_inputs = [t.name for t in terms if t.direction == "input" and t.name]
-        named_outputs = [t.name for t in terms if t.direction == "output" and t.name]
-        if named_inputs or named_outputs:
-            in_str = ", ".join(named_inputs)
-            out_str = ", ".join(named_outputs)
-            return f"{label}({in_str}) -> {out_str}"
-        return label
+        return _signature_line(label, [(t.direction, t.name) for t in terms])
 
     match node:
+        case PrimitiveNode() if node.node_type in NMUX_BY_NAME_NODE_CLASSES:
+            # A Bundle / Unbundle By Name: its cluster and its fields are named
+            # by the terminals (a field's name, ``input cluster``).
+            return _signature_line(
+                name,
+                [(t.direction, t.display_name or t.name) for t in node.terminals],
+            )
         case PrimitiveNode():
             # Property/Invoke/Feedback nodes are also ``PrimitiveNode``s --
             # keep them on the generic ``[type-word]`` one-liner, only a

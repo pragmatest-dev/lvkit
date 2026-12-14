@@ -26,6 +26,7 @@ lvkit follows semantic versioning.
 - **VI Scripting references name their class** — twelve more generic VI Server references (Terminal, StringConstant, ControlTerminal, Function, Sequence, TopLevelDiagram, Tunnel, ForLoop, WhileLoop, OuterTerminal, TimedLoop, TimedSequence) print their class instead of `?(class-id=N)` in every view (#364).
 - **Fix: 72 more primitives read their terminals at the saved slots** — DataSocket, UDP, TLS, VISA event / memory / USB, datalog, Bluetooth, IrDA, network stream, MATLAB and Python session, TDMS in-memory, shared-variable and other nodes numbered their terminals 0, 1, 2 …, so names landed on the wrong wires; the slots come from #341's appendix (#341).
 - **Five more Event Structure events are named** — Panel Resize, VI Activation, Double Click (multicolumn listbox), Pane Size and Cursor Grab? print by name instead of `<unknown event 0x…>` in describe, lvnet and JSON, as the LabVIEW Wiki's class pages name them (#341).
+- **`describe` lists a Bundle / Unbundle By Name's terminals** — Operations printed a bare `Unbundle By Name`; it now reads `Unbundle By Name(input cluster) -> isSkipped`, with the cluster and each field it names (#341).
 
 ## [0.9.1] - 2026-12-10
 - **Fix: `lvkit callers` / `blast-radius` say when the index does not cover every VI** — an answer from a partly built index was an empty list with exit 0; with no callers found it now names the indexed and expected counts and exits 1, and callers it did find are written with exit 3 (partial) (#343).
