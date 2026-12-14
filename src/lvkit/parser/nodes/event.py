@@ -141,6 +141,16 @@ CONFIRMED_EVENT_TYPES: dict[int, str] = {
     # https://www.labviewwiki.org/wiki/VI_class
     1073741849: "Panel Close",
     1073741851: "Menu Selection (App)",
+    1073741843: "Panel Resize",
+    # https://www.labviewwiki.org/wiki/Application_class
+    1073741857: "VI Activation",
+    # https://www.labviewwiki.org/wiki/Pane_class
+    1073741884: "Pane Size",
+    # https://www.labviewwiki.org/wiki/MulticolumnListbox_class
+    1073741837: "Double Click",
+    # https://www.labviewwiki.org/wiki/WaveformGraph_class (a filter event, also
+    # on the XYGraph and IntensityGraph classes)
+    -2147483609: "Cursor Grab?",
     # https://www.labviewwiki.org/wiki/TreeControl_class
     1073741846: "Double Click",
     1073741854: "Item Open",
