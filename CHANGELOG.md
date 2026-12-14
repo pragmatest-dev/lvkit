@@ -3,6 +3,7 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **Fix: a project with a cache under `.lvkit/` no longer takes minutes per run** — the catalog freshness check read every JSON file under `.lvkit/` (the sample corpus included) once per VI; it now reads only the catalog files (primitives, vi.lib/OpenG/driver indexes and their category files, `_types.json`), and an added or removed one still changes the stamp.
 - **A Feedback Node's enable terminal is read and generated** — lvnet writes `feedback-node#6277::enable = 'Equal?'#6303::'x = y?'` (it was dropped, leaving the wire's source unread), JSON has an `enable` field, and generate stores the value only while the enable is True, as NI describes (while False the node "ignores the input value and returns the value from the last execution or iteration when the enable terminal was TRUE").
 - **Fix: FPGA VIs round-trip through verbose lvnet** — an XNode Invoke Node is named by its label, else `Invoke Node`; a hidden terminal that holds a constant stays hidden; a Feedback Node of delay N with no initializer holds an array of N.
 - **Fix: FPGA nodes show their real names in the diagram** — FIFO, Memory, Register, Handshake and FPGA I/O nodes drew two-letter fragments (`Me`, `Re`, `Ti`) or misplaced rows; their resource, method and row names are now read from the fields the file stores them in, and a name no field holds is left blank.

@@ -22,11 +22,14 @@ from collections.abc import Collection, Iterator
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from ._data import load_primitives
+from ._data import load_primitives, primitive_files
 
-# Each JSON file of a store with its modification time and size: equal stamps
-# mean the store's files are as they were.
-StoreStamp = tuple[tuple[str, int, int], ...]
+# Each catalog file of a store with its modification time and size (``None``
+# for a file that is absent): equal stamps mean the store's catalog files are as
+# they were.
+StoreStamp = tuple[tuple[str, int | None, int | None], ...]
+
+_CATALOG_DIRS = ("vilib", "openg", "drivers")
 
 
 class CatalogKey(NamedTuple):
@@ -56,30 +59,60 @@ def resolved_store(store: Path | None) -> Path | None:
     return store.resolve() if store is not None else None
 
 
+def catalog_files(store: Path) -> list[Path]:
+    """Every file the catalogs read from ``store``, whether or not it exists:
+    the primitive catalog, each vi.lib-format folder's ``_index.json`` with the
+    category files it lists, and the typedef catalog."""
+    files = list(primitive_files(store / "primitives.json"))
+    files.append(store / "primitives.json")
+    for subdir in _CATALOG_DIRS:
+        files.extend(vilib_catalog_files(store / subdir))
+    files.append(store / "vilib" / "_types.json")
+    return sorted(set(files))
+
+
 def store_stamp(store: Path | None) -> StoreStamp:
-    """The modification time and size of every JSON file of ``store``."""
+    """The modification time and size of every file the catalogs read from
+    ``store``; a file that is absent is stamped as absent, so adding it changes
+    the stamp. Nothing else under ``store`` (a cache folder) is read."""
     if store is None or not store.is_dir():
         return ()
-    stamps = []
-    for path in sorted(store.rglob("*.json")):
+    stamps: list[tuple[str, int | None, int | None]] = []
+    for path in catalog_files(store):
         try:
             stat = path.stat()
         except OSError:
+            stamps.append((str(path), None, None))
             continue
         stamps.append((str(path), stat.st_mtime_ns, stat.st_size))
     return tuple(stamps)
 
 
-def iter_category_entries(vilib_dir: Path) -> Iterator[tuple[str, dict[str, Any]]]:
-    """``(category, entry data)`` of every entry of the vi.lib catalog files in
-    ``vilib_dir``: the files its ``_index.json`` lists, in that order."""
+def vilib_catalog_files(vilib_dir: Path) -> list[Path]:
+    """The ``_index.json`` of ``vilib_dir`` and the category files it lists."""
+    index_path = vilib_dir / "_index.json"
+    files = [index_path]
+    try:
+        files.extend(path for _category, path in _listed_categories(vilib_dir))
+    except (OSError, ValueError):
+        pass
+    return files
+
+
+def _listed_categories(vilib_dir: Path) -> Iterator[tuple[str, Path]]:
     index_path = vilib_dir / "_index.json"
     if not index_path.exists():
         return
     with open(index_path, encoding="utf-8") as f:
         index = json.load(f)
     for category, filename in index.get("categories", {}).items():
-        category_path = vilib_dir / filename
+        yield category, vilib_dir / filename
+
+
+def iter_category_entries(vilib_dir: Path) -> Iterator[tuple[str, dict[str, Any]]]:
+    """``(category, entry data)`` of every entry of the vi.lib catalog files in
+    ``vilib_dir``: the files its ``_index.json`` lists, in that order."""
+    for category, category_path in _listed_categories(vilib_dir):
         if not category_path.exists():
             continue
         with open(category_path, encoding="utf-8") as f:
@@ -115,7 +148,7 @@ def _collect(store: Path) -> dict[CatalogKey, list[str]]:
             add(CatalogKey("primitive_name", primitive_name_key(entry["name"])), entry)
     for node_type, entry in prims["node_types"].items():
         add(CatalogKey("node_type", node_type), entry)
-    for subdir in ("vilib", "openg", "drivers"):
+    for subdir in _CATALOG_DIRS:
         for category, entry in iter_category_entries(store / subdir):
             names = [entry.get("name", ""), *entry.get("match_names", [])]
             if entry.get("base_vi"):
