@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from lvkit import lv_detect
 from lvkit.cli import cmd_graph_op, command_run
 from lvkit.index.model import NodeFact, NodeKind, VIFacts
 from lvkit.index.store import save as save_index
@@ -37,6 +38,7 @@ def _args(
         format=fmt,
         depth=depth,
         no_refresh=no_refresh,
+        no_auto_vilib=True,
     )
 
 
@@ -100,6 +102,27 @@ def test_blast_radius_table(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
     assert rc == 0
     assert "1 transitive dependent" in out
     assert "a.vi" in out
+
+
+def test_a_host_labview_is_not_detected_with_no_auto_vilib(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+):
+    vilib = tmp_path / "vi.lib"
+    vilib.mkdir()
+    found = lv_detect.DetectedLabVIEW(
+        install_dir=tmp_path,
+        vilib_root=vilib,
+        userlib_root=None,
+        version="25.3.6",
+        source="fake",
+    )
+    monkeypatch.setattr(lv_detect, "detect_labview", lambda *a, **k: found)
+    _seed(tmp_path)
+    rc = cmd_graph_op(_args("callers", tmp_path / "b.vi", tmp_path, fmt="json"))
+    assert rc == 0
+    assert "auto-detected" not in capsys.readouterr().err
 
 
 def test_no_index_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]):

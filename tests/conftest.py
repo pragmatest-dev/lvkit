@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from lvkit import lv_detect
 from lvkit.codegen.context import CodeGenContext
 from lvkit.run_report import UnreadableVIError
 
@@ -156,6 +157,12 @@ def _mcp_work_in_process(request):
     yield
     worker.set_in_process(False)
     worker.reopen()
+
+
+@pytest.fixture(autouse=True)
+def _no_host_labview(monkeypatch):
+    """A test never depends on a LabVIEW installed on the host."""
+    monkeypatch.setattr(lv_detect, "detect_labview", lambda *a, **k: None)
 
 
 @pytest.fixture(autouse=True)
