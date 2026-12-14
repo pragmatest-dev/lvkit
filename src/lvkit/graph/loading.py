@@ -577,11 +577,13 @@ class LoadingMixin:
                 the project its paths are shown in. Its source file stays
                 ``vi_path``.
         """
-        vi_path = Path(vi_path)
+        vi_path = Path(vi_path).absolute()
         if original_path is not None and not is_vi_file(vi_path):
             raise ValueError(f"original_path applies to a VI file, not {vi_path}")
         # The file this VI is: the original a copy stands for, else itself.
-        identity = Path(original_path) if original_path is not None else vi_path
+        identity = (
+            Path(original_path).absolute() if original_path is not None else vi_path
+        )
         if self._search_path.top_vi_folder is None:
             # The search path's <topvi>: the folder of the VI the load is for.
             self._search_path.top_vi_folder = identity.resolve().parent
@@ -885,7 +887,7 @@ class LoadingMixin:
         Each member is the file at the URL the library records for it
         (``_member_file``); a member not there is a stub keyed by that
         path."""
-        lvlib_path = Path(lvlib_path)
+        lvlib_path = Path(lvlib_path).absolute()
         lib = parse_lvlib(lvlib_path)
 
         chain = list(owner_chain or [])
@@ -1019,7 +1021,7 @@ class LoadingMixin:
         class on disk upgrades this placeholder to a full load (see
         ``_load_dependency``). ``FULL``/``NONE`` load every method VI (each at
         that same mode)."""
-        lvclass_path = Path(lvclass_path)
+        lvclass_path = Path(lvclass_path).absolute()
         fields_only = mode is LoadMode.MINIMAL
         cls = parse_lvclass(lvclass_path, self.cache_roots)
 
@@ -1299,7 +1301,7 @@ class LoadingMixin:
         mode: LoadMode = LoadMode.FULL,
     ) -> None:
         """Load all VIs referenced by a .lvproj file."""
-        lvproj_path = Path(lvproj_path)
+        lvproj_path = Path(lvproj_path).absolute()
         proj = parse_lvproj(lvproj_path)
 
         # Absent project members are stubbed by their INTENDED resolved path
@@ -1349,7 +1351,7 @@ class LoadingMixin:
         mode: LoadMode = LoadMode.FULL,
     ) -> None:
         """Load all VIs from a directory recursively."""
-        dir_path = Path(dir_path)
+        dir_path = Path(dir_path).absolute()
 
         # Sorted: load order decides which same-named file claims a name first
         # when SubVI deps resolve, so filesystem order made loads irreproducible.
@@ -1391,7 +1393,7 @@ class LoadingMixin:
         OpenG samples), delegates to ``load_directory()``.  Otherwise extracts
         the binary LLB to a cache directory and loads each extracted ``.vi``.
         """
-        llb_path = Path(llb_path)
+        llb_path = Path(llb_path).absolute()
         if llb_path.is_dir():
             self.load_directory(llb_path, mode)
             return

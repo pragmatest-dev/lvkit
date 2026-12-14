@@ -661,7 +661,7 @@ class ParsedDependencyRef:
                     empties += 1
                 else:
                     break
-            base = caller_file
+            base = caller_file.absolute()
             for _ in range(empties):
                 base = base.parent
             rest = tokens[empties:]

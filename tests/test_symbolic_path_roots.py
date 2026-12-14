@@ -41,3 +41,15 @@ def test_caller_relative_path_is_unchanged():
 )
 def test_is_symbolic_root(token: str, expected: bool):
     assert is_symbolic_root(token) is expected
+
+
+def test_a_relative_caller_keeps_the_steps_up_from_its_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    folder = tmp_path / "proj" / "Low Level"
+    folder.mkdir(parents=True)
+    ref = ParsedDependencyRef(name="X.vi", path_tokens=["", "", "X.vi"])
+    expected = ref.resolve_against(folder / "Caller.vi")
+    monkeypatch.chdir(folder)
+    assert expected == (tmp_path / "proj" / "X.vi").resolve()
+    assert ref.resolve_against(Path("Caller.vi")) == expected
