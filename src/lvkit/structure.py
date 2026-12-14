@@ -33,6 +33,7 @@ from lvkit.models import (
 from lvkit.parser.metadata import _decode_pth0_components
 from lvkit.parser.models import ParsedDependencyRef
 from lvkit.parser.saved_tags import read_property_tags
+from lvkit.recorded_files import locate_recorded
 
 from .type_names import ROOT_CLASS
 from .vi_files import (
@@ -1101,11 +1102,23 @@ def member_url_paths(container: Path, url: str) -> tuple[Path, Path]:
     return (in_file, in_folder) if climbs else (in_folder, in_file)
 
 
+def member_file(container: Path, url: str) -> tuple[Path, Path | None]:
+    """The path a library or class records for a member and the member's file
+    (None when absent) at the first path its URL can name (``member_url_paths``,
+    each through ``locate_recorded``)."""
+    recorded, alternate = member_url_paths(container, url)
+    for candidate in dict.fromkeys((recorded, alternate)):
+        found = locate_recorded(candidate, candidate.name)
+        if found is not None:
+            return recorded, found
+    return recorded, None
+
+
 def library_member_files(
     lvlib_path: Path, _seen: set[Path] | None = None
 ) -> Iterator[tuple[LVLibraryMember, Path]]:
     """The members of a ``.lvlib`` whose file is present, each with its path
-    (``member_url_paths``, the first path that exists), descending into nested
+    (``member_file``), descending into nested
     ``Library`` members. A member with no recorded URL or no file is skipped."""
     seen = _seen if _seen is not None else set()
     lvlib_path = lvlib_path.resolve()
@@ -1115,8 +1128,7 @@ def library_member_files(
     for member in parse_lvlib(lvlib_path).members:
         if not member.url:
             continue
-        candidates = member_url_paths(lvlib_path, member.url)
-        found = next((p for p in candidates if p.exists()), None)
+        _, found = member_file(lvlib_path, member.url)
         if found is None:
             continue
         yield member, found
@@ -1392,6 +1404,15 @@ def _rel_str(path: Path, root: Path) -> str:
         return path.name
 
 
+def _in_path_order(structure: dict[str, list[Any]]) -> dict[str, list[Any]]:
+    """``structure`` with its libraries, classes and standalone VIs sorted by
+    their shown path, so the order never depends on the filesystem."""
+    structure["libraries"].sort(key=lambda entry: entry["path"])
+    structure["classes"].sort(key=lambda entry: entry["path"])
+    structure["standalone_vis"].sort()
+    return structure
+
+
 def discover_project_structure(
     root_path: Path | str, roots: LibraryRoots
 ) -> dict[str, Any]:
@@ -1437,7 +1458,7 @@ def discover_project_structure(
         if rel_path.parent not in class_dirs:
             structure["standalone_vis"].append(str(rel_path))
 
-    return structure
+    return _in_path_order(structure)
 
 
 def discover_structure_from_lvproj(
@@ -1496,9 +1517,7 @@ def discover_structure_from_lvproj(
 
     for resolved, class_path in classes.items():
         cls = parse_lvclass(class_path, roots)
-        structure["classes"].append(
-            _class_entry(cls, _rel_str(resolved, resolved_dir))
-        )
+        structure["classes"].append(_class_entry(cls, _rel_str(resolved, resolved_dir)))
 
     # Standalone = project VIs that don't live under a class directory (class
     # method VIs are already accounted for above), mirroring the directory scan.
@@ -1510,7 +1529,7 @@ def discover_structure_from_lvproj(
         if Path(rel_path).parent not in class_dirs:
             structure["standalone_vis"].append(rel_path)
 
-    return structure
+    return _in_path_order(structure)
 
 
 def _structure_path(owner_path: str, member_url: str) -> str:

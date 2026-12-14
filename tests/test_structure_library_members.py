@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from lvkit.cache_paths import LibraryRoots
 from lvkit.structure import (
     discover_project_structure,
@@ -15,7 +17,7 @@ FIXTURE = Path(__file__).parent / "corpus" / "issues" / "29" / "Test LVKit"
 
 
 def _paths(entries: list[dict]) -> list[str]:
-    return sorted(e["path"] for e in entries)
+    return [e["path"] for e in entries]
 
 
 def test_a_project_lists_the_classes_inside_its_libraries() -> None:
@@ -32,7 +34,7 @@ def test_a_project_lists_the_classes_inside_its_libraries() -> None:
 
 
 def _paths_of(entries: list) -> list[str]:
-    return sorted(e["path"] if isinstance(e, dict) else e for e in entries)
+    return [e["path"] if isinstance(e, dict) else e for e in entries]
 
 
 def _write(path: Path, text: str) -> None:
@@ -134,3 +136,21 @@ def test_a_member_above_the_project_folder_is_shown_by_its_file_name(
         tmp_path / "P" / "P.lvproj", LibraryRoots()
     )
     assert _paths(structure["classes"]) == ["C.lvclass"]
+
+
+def test_a_library_member_recorded_in_other_case_is_found(tmp_path: Path) -> None:
+    _lvclass(tmp_path / "P" / "C" / "c.lvclass")
+    if (tmp_path / "P" / "C" / "C.LVCLASS").exists():
+        pytest.skip("case-insensitive filesystem")
+    _lvlib(
+        tmp_path / "P" / "L" / "L.lvlib",
+        '<Item Name="C.lvclass" Type="LVClass" URL="../../C/C.lvclass"/>',
+    )
+    _lvproj(
+        tmp_path / "P" / "P.lvproj",
+        '<Item Name="L.lvlib" Type="Library" URL="../L/L.lvlib"/>',
+    )
+    structure = discover_structure_from_lvproj(
+        tmp_path / "P" / "P.lvproj", LibraryRoots()
+    )
+    assert _paths(structure["classes"]) == ["C/c.lvclass"]

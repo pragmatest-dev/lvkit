@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from lvkit.graph.errors import AmbiguousVIReferenceError
+from lvkit.dependency_errors import AmbiguousVIReferenceError
 from lvkit.graph.search_path import SearchPath
 from lvkit.library_folders import FOUND_VI
 

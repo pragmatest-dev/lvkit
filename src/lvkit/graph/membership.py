@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..parser.models import ParsedDependencyRef
+from ..recorded_files import locate_recorded
 from ..run_report import Problem, ProblemKind, ProblemStage
 from .models import MethodOverrideInfo
 from .node_kinds import EdgeRel
@@ -120,7 +121,6 @@ class MembershipMixin:
         def recorded_candidates(
             self, dep_ref: ParsedDependencyRef, caller_file: Path
         ) -> list[Path]: ...
-        def _locate_recorded(self, candidate: Path, leaf: str) -> Path | None: ...
         def _parent_class_key(self, node_key: str) -> str | None: ...
         def record_problem(
             self, vi_key: str, problem: Problem, node_type: object = ...,
@@ -154,7 +154,7 @@ class MembershipMixin:
         """Record the container the loaded VI at ``vi_key`` claims in its own
         ``VILB`` record, and link it when that container is in the graph. The
         container is the file at the path the record names, found as any
-        recorded file is (``_locate_recorded``: a file name differing only in
+        recorded file is (``locate_recorded``: a file name differing only in
         case is that file, as LabVIEW's names are), else that intended path."""
         claimed = None
         if own_record is not None:
@@ -163,7 +163,7 @@ class MembershipMixin:
                 (
                     hit
                     for c in candidates
-                    if (hit := self._locate_recorded(c, own_record.name)) is not None
+                    if (hit := locate_recorded(c, own_record.name)) is not None
                 ),
                 candidates[0] if candidates else None,
             )

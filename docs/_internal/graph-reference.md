@@ -713,7 +713,7 @@ After all edges are added, `_propagate_types_and_rematch()`:
 ### 11.2 SubVI File Resolution
 
 A SubVI is the file at the path its caller records (`_resolve_dependency_path`,
-`_locate_recorded`): a relative path joined onto the caller's folder, a
+`locate_recorded`): a relative path joined onto the caller's folder, a
 `<vilib>`/`<userlib>`/`<instrlib>` path onto the configured root, an absolute
 path as it is. Nothing is looked up by file name; a SubVI not there is a stub
 keyed by its recorded path. See ARCHITECTURE.md, "A dependency is found only at

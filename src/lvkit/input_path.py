@@ -45,7 +45,7 @@ def resolve_input(text: str, folders: Mapping[str, Sequence[Path]]) -> Path:
             else f"lvkit has no folder for {token}"
         )
         raise InputNotFound(text, (), reason)
-    from .graph.llb_members import file_is_present  # reads archives: heavy import
+    from .llb_members import file_is_present  # reads archives: heavy import
 
     candidates = tuple(folder.joinpath(*rest) for folder in configured)
     for candidate in candidates:

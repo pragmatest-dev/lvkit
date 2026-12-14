@@ -9,7 +9,7 @@ from pathlib import Path
 
 from lvkit.extractor import extract_llb
 from lvkit.graph import InMemoryVIGraph, LoadMode
-from lvkit.graph.llb_members import file_is_present, llb_member_copy, vi_bytes_file
+from lvkit.llb_members import file_is_present, llb_member_copy, vi_bytes_file
 from lvkit.llb_origin import llb_container_of
 from lvkit.run_report import RunSettings
 from tests.test_llb_stream_lifetime import _write_archive

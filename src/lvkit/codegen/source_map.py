@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from lvkit.cache_paths import sha256_file
-from lvkit.graph.llb_members import vi_bytes_file
+from lvkit.llb_members import vi_bytes_file
 from lvkit.run_report import UnreadableVIError
 
 from .errors import CodeGenError

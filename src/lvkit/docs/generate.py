@@ -12,12 +12,12 @@ from collections.abc import Callable
 from pathlib import Path
 
 from lvkit.cache_paths import LibraryRoots
+from lvkit.dependency_errors import DependencyFileError
 from lvkit.docs.html_generator import HTMLDocGenerator
 from lvkit.docs.html_generator.naming import library_group
 from lvkit.docs.page_names import page_names
 from lvkit.docs.utils import generate_dependency_description
 from lvkit.graph import InMemoryVIGraph
-from lvkit.graph.errors import DependencyFileError
 from lvkit.graph.loading import LoadMode
 from lvkit.graph.models import VINode
 from lvkit.graph.node_kinds import NodeType
