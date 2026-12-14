@@ -10,38 +10,39 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "output",
           "name": "connection id",
           "type": "Refnum",
           "refnum_type": "data_socket"
         },
         {
-          "index": 2,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 3,
+          "index": 9,
           "direction": "input",
           "name": "ms timeout (10000)",
           "type": "NumInt32"
         },
         {
-          "index": 4,
+          "index": 10,
           "direction": "input",
           "name": "mode",
           "type": "Enum16"
         },
         {
-          "index": 5,
+          "index": 11,
           "direction": "input",
           "name": "URL",
           "type": "String"
         }
       ],
       "verified": false,
+      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
       "source": "vi-scripting-nodes-lv2025"
     },
     "1085": {
@@ -61,19 +62,19 @@
           "type": "Boolean"
         },
         {
-          "index": 2,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 3,
+          "index": 9,
           "direction": "input",
           "name": "ms timeout (0)",
           "type": "NumInt32"
         },
         {
-          "index": 4,
+          "index": 11,
           "direction": "input",
           "name": "connection id",
           "type": "Refnum",
@@ -81,6 +82,7 @@
         }
       ],
       "verified": false,
+      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
       "source": "vi-scripting-nodes-lv2025"
     },
     "1086": {
@@ -182,37 +184,38 @@
           "type": "Boolean"
         },
         {
-          "index": 2,
+          "index": 3,
           "direction": "output",
           "name": "connection out",
           "type": "String"
         },
         {
-          "index": 3,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 4,
+          "index": 9,
           "direction": "input",
           "name": "ms timeout (0)",
           "type": "NumInt32"
         },
         {
-          "index": 5,
+          "index": 10,
           "direction": "input",
           "name": "data",
           "type": "Cluster"
         },
         {
-          "index": 6,
+          "index": 11,
           "direction": "input",
           "name": "connection in",
           "type": "String"
         }
       ],
       "verified": false,
+      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
       "source": "vi-scripting-nodes-lv2025"
     }
   }

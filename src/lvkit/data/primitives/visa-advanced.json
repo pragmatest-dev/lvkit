@@ -53,20 +53,20 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "output",
           "name": "VISA resource name out",
           "type": "Refnum",
           "refnum_type": "visa"
         },
         {
-          "index": 2,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 3,
+          "index": 11,
           "direction": "input",
           "name": "VISA resource name",
           "type": "Refnum",
@@ -74,6 +74,7 @@
         }
       ],
       "verified": false,
+      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
       "source": "vi-scripting-nodes-lv2025"
     },
     "2308": {

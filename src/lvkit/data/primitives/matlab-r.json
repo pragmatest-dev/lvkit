@@ -10,26 +10,27 @@
           "type": "String"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 2,
+          "index": 8,
           "direction": "output",
           "name": "session out",
           "type": "Refnum",
           "refnum_type": "matlab_session"
         },
         {
-          "index": 3,
+          "index": 11,
           "direction": "output",
           "name": "error out",
           "type": "ErrorCluster"
         }
       ],
       "verified": false,
+      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
       "source": "vi-scripting-nodes-lv2025"
     },
     "24209": {
@@ -43,19 +44,20 @@
           "refnum_type": "matlab_session"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "input",
           "name": "error in",
           "type": "ErrorCluster"
         },
         {
-          "index": 2,
+          "index": 11,
           "direction": "output",
           "name": "error out",
           "type": "ErrorCluster"
         }
       ],
       "verified": false,
+      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
       "source": "vi-scripting-nodes-lv2025"
     }
   }

@@ -1381,50 +1381,51 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 2,
           "direction": "output",
           "name": "port",
           "type": "NumUInt16"
         },
         {
-          "index": 2,
+          "index": 3,
           "direction": "output",
           "name": "connection ID",
           "type": "Refnum",
           "refnum_type": "udp_net_connection"
         },
         {
-          "index": 3,
+          "index": 7,
           "direction": "input",
           "name": "net address",
           "type": "NumUInt32"
         },
         {
-          "index": 4,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 5,
+          "index": 9,
           "direction": "input",
           "name": "time-to-live",
           "type": "NumUInt16"
         },
         {
-          "index": 6,
+          "index": 10,
           "direction": "input",
           "name": "multicast addr",
           "type": "NumUInt32"
         },
         {
-          "index": 7,
+          "index": 11,
           "direction": "input",
           "name": "port",
           "type": "NumUInt16"
         }
       ],
       "verified": false,
+      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
       "source": "vi-scripting-nodes-lv2025"
     },
     "1738": {
@@ -1656,38 +1657,38 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "output",
           "name": "VISA resource name",
           "type": "Refnum",
           "refnum_type": "visa"
         },
         {
-          "index": 2,
+          "index": 7,
           "direction": "input",
           "name": "timeout (0)",
           "type": "NumUInt32"
         },
         {
-          "index": 3,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 4,
+          "index": 9,
           "direction": "input",
           "name": "access mode",
           "type": "NumUInt32"
         },
         {
-          "index": 5,
+          "index": 10,
           "direction": "input",
           "name": "resource name (\"\")",
           "type": "String"
         },
         {
-          "index": 6,
+          "index": 11,
           "direction": "input",
           "name": "VISA resource name (for class)",
           "type": "Refnum",
@@ -1695,6 +1696,7 @@
         }
       ],
       "verified": false,
+      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
       "source": "vi-scripting-nodes-lv2025"
     },
     "1924": {
@@ -1746,44 +1748,44 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 2,
           "direction": "output",
           "name": "access key",
           "type": "String"
         },
         {
-          "index": 2,
+          "index": 3,
           "direction": "output",
           "name": "VISA resource name out",
           "type": "Refnum",
           "refnum_type": "visa"
         },
         {
-          "index": 3,
+          "index": 7,
           "direction": "input",
           "name": "lock type (exclusive:  1)",
           "type": "NumUInt32"
         },
         {
-          "index": 4,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 5,
+          "index": 9,
           "direction": "input",
           "name": "requested key",
           "type": "String"
         },
         {
-          "index": 6,
+          "index": 10,
           "direction": "input",
           "name": "timeout (0)",
           "type": "NumUInt32"
         },
         {
-          "index": 7,
+          "index": 11,
           "direction": "input",
           "name": "VISA resource name",
           "type": "Refnum",
@@ -1791,6 +1793,7 @@
         }
       ],
       "verified": false,
+      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
       "source": "vi-scripting-nodes-lv2025"
     },
     "1997": {
@@ -1975,19 +1978,19 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "output",
           "name": "Session",
           "type": "NumUInt64"
         },
         {
-          "index": 2,
+          "index": 4,
           "direction": "input",
           "name": "error in(no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 3,
+          "index": 7,
           "direction": "input",
           "name": "Refnum",
           "type": "Refnum",
@@ -1995,6 +1998,7 @@
         }
       ],
       "verified": false,
+      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
       "source": "vi-scripting-nodes-lv2025"
     },
     "2307": {
@@ -2046,38 +2050,38 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "output",
           "name": "duplicate refnum",
           "type": "Refnum",
           "refnum_type": "user_defined_refnum_tag"
         },
         {
-          "index": 2,
+          "index": 7,
           "direction": "input",
           "name": "cleanup mode (default to class = 0)",
           "type": "NumInt32"
         },
         {
-          "index": 3,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 4,
+          "index": 9,
           "direction": "input",
           "name": "session",
           "type": "NumUInt64"
         },
         {
-          "index": 5,
+          "index": 10,
           "direction": "input",
           "name": "resource name",
           "type": "String"
         },
         {
-          "index": 6,
+          "index": 11,
           "direction": "input",
           "name": "refnum",
           "type": "Refnum",
@@ -2085,6 +2089,7 @@
         }
       ],
       "verified": false,
+      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
       "source": "vi-scripting-nodes-lv2025"
     },
     "2320": {
@@ -2097,13 +2102,13 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 2,
+          "index": 11,
           "direction": "input",
           "name": "refnum",
           "type": "Refnum",
@@ -2111,6 +2116,7 @@
         }
       ],
       "verified": false,
+      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
       "source": "vi-scripting-nodes-lv2025"
     },
     "2322": {
@@ -2564,13 +2570,13 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "input",
           "name": "error in(no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 2,
+          "index": 5,
           "direction": "input",
           "name": "Automation Refnum",
           "type": "Refnum",
@@ -2578,6 +2584,7 @@
         }
       ],
       "verified": false,
+      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
       "source": "vi-scripting-nodes-lv2025"
     },
     "8002": {
@@ -2771,7 +2778,7 @@
           "type": "Boolean"
         },
         {
-          "index": 3,
+          "index": 9,
           "direction": "output",
           "name": "probe VI refnum",
           "type": "Refnum",
@@ -2780,13 +2787,14 @@
           "class_name": "VI"
         },
         {
-          "index": 4,
+          "index": 10,
           "direction": "output",
           "name": "type mismatched?",
           "type": "Boolean"
         }
       ],
       "verified": false,
+      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
       "source": "vi-scripting-nodes-lv2025"
     },
     "11163": {

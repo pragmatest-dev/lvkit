@@ -16,50 +16,51 @@
           "type": "Boolean"
         },
         {
-          "index": 2,
+          "index": 3,
           "direction": "output",
           "name": "refnum out",
           "type": "Refnum",
           "refnum_type": "datalog"
         },
         {
-          "index": 3,
+          "index": 5,
           "direction": "input",
           "name": "record type",
           "type": "Cluster"
         },
         {
-          "index": 4,
+          "index": 7,
           "direction": "input",
           "name": "prompt",
           "type": "String"
         },
         {
-          "index": 5,
+          "index": 8,
           "direction": "input",
           "name": "error in",
           "type": "ErrorCluster"
         },
         {
-          "index": 6,
+          "index": 9,
           "direction": "input",
           "name": "access (0:read/write)",
           "type": "Enum16"
         },
         {
-          "index": 7,
+          "index": 10,
           "direction": "input",
           "name": "operation (0:open)",
           "type": "Enum16"
         },
         {
-          "index": 8,
+          "index": 11,
           "direction": "input",
           "name": "datalog path (use dialog)",
           "type": "Path"
         }
       ],
       "verified": false,
+      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
       "source": "vi-scripting-nodes-lv2025"
     },
     "8061": {
@@ -72,26 +73,26 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 2,
           "direction": "output",
           "name": "offset (in records)",
           "type": "NumInt64"
         },
         {
-          "index": 2,
+          "index": 3,
           "direction": "output",
           "name": "refnum out",
           "type": "Refnum",
           "refnum_type": "datalog"
         },
         {
-          "index": 3,
+          "index": 4,
           "direction": "input",
           "name": "error in",
           "type": "ErrorCluster"
         },
         {
-          "index": 4,
+          "index": 7,
           "direction": "input",
           "name": "refnum",
           "type": "Refnum",
@@ -99,6 +100,7 @@
         }
       ],
       "verified": false,
+      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
       "source": "vi-scripting-nodes-lv2025"
     },
     "8064": {
@@ -111,26 +113,26 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 2,
           "direction": "output",
           "name": "# of records",
           "type": "NumInt64"
         },
         {
-          "index": 2,
+          "index": 3,
           "direction": "output",
           "name": "refnum out",
           "type": "Refnum",
           "refnum_type": "datalog"
         },
         {
-          "index": 3,
+          "index": 4,
           "direction": "input",
           "name": "error in",
           "type": "ErrorCluster"
         },
         {
-          "index": 4,
+          "index": 7,
           "direction": "input",
           "name": "refnum",
           "type": "Refnum",
@@ -138,6 +140,7 @@
         }
       ],
       "verified": false,
+      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
       "source": "vi-scripting-nodes-lv2025"
     },
     "8069": {
@@ -197,32 +200,32 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "output",
           "name": "refnum out",
           "type": "Refnum",
           "refnum_type": "datalog"
         },
         {
-          "index": 2,
+          "index": 4,
           "direction": "input",
           "name": "error in",
           "type": "ErrorCluster"
         },
         {
-          "index": 3,
+          "index": 5,
           "direction": "input",
           "name": "from (0:start)",
           "type": "Enum16"
         },
         {
-          "index": 4,
+          "index": 6,
           "direction": "input",
           "name": "offset (in records) (0)",
           "type": "NumInt64"
         },
         {
-          "index": 5,
+          "index": 7,
           "direction": "input",
           "name": "refnum",
           "type": "Refnum",
@@ -230,6 +233,7 @@
         }
       ],
       "verified": false,
+      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
       "source": "vi-scripting-nodes-lv2025"
     },
     "8075": {
@@ -281,26 +285,26 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "output",
           "name": "refnum out",
           "type": "Refnum",
           "refnum_type": "datalog"
         },
         {
-          "index": 2,
+          "index": 4,
           "direction": "input",
           "name": "error in",
           "type": "ErrorCluster"
         },
         {
-          "index": 3,
+          "index": 6,
           "direction": "input",
           "name": "record(s)",
           "type": "Void"
         },
         {
-          "index": 4,
+          "index": 7,
           "direction": "input",
           "name": "refnum",
           "type": "Refnum",
@@ -308,6 +312,7 @@
         }
       ],
       "verified": false,
+      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
       "source": "vi-scripting-nodes-lv2025"
     }
   }

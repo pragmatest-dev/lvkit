@@ -10,26 +10,27 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "output",
           "name": "tdms file out",
           "type": "Refnum",
           "refnum_type": "tdms_file"
         },
         {
-          "index": 2,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 3,
+          "index": 11,
           "direction": "input",
           "name": "byte array or file path",
           "type": "Array"
         }
       ],
       "verified": false,
+      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
       "source": "vi-scripting-nodes-lv2025"
     },
     "2157": {
@@ -42,25 +43,25 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 5,
           "direction": "input",
           "name": "overwrite (F)",
           "type": "Boolean"
         },
         {
-          "index": 2,
+          "index": 7,
           "direction": "input",
           "name": "file path",
           "type": "Path"
         },
         {
-          "index": 3,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 4,
+          "index": 11,
           "direction": "input",
           "name": "tdms file",
           "type": "Refnum",
@@ -68,6 +69,7 @@
         }
       ],
       "verified": false,
+      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
       "source": "vi-scripting-nodes-lv2025"
     },
     "2158": {
@@ -80,38 +82,38 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 2,
           "direction": "output",
           "name": "data",
           "type": "Array"
         },
         {
-          "index": 2,
+          "index": 3,
           "direction": "output",
           "name": "tdms file out",
           "type": "Refnum",
           "refnum_type": "tdms_file"
         },
         {
-          "index": 3,
+          "index": 5,
           "direction": "input",
           "name": "byte count (-1: all)",
           "type": "NumInt64"
         },
         {
-          "index": 4,
+          "index": 7,
           "direction": "input",
           "name": "offset (0)",
           "type": "NumInt64"
         },
         {
-          "index": 5,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 6,
+          "index": 11,
           "direction": "input",
           "name": "tdms file",
           "type": "Refnum",
@@ -119,6 +121,7 @@
         }
       ],
       "verified": false,
+      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
       "source": "vi-scripting-nodes-lv2025"
     }
   }

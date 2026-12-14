@@ -24,6 +24,7 @@ lvkit follows semantic versioning.
 - **Fix: a front-panel default holding a Variant with attributes keeps them** — describe and JSON showed only its value (a waveform's attributes were lost); it is written in lvnet's form, `Variant('unit'=Variant(value : String = "V"))`.
 - **Fix: an IMAQ image refnum is read** — a User Defined Tag Flatten refnum (an `IMAQImage` control or constant) was read as unreadable, so IMAQ calls lost the image terminals and names; describe, lvnet and JSON now carry its class and type name, and `IMAQ Create` shows `New Image` (#368).
 - **VI Scripting references name their class** — twelve more generic VI Server references (Terminal, StringConstant, ControlTerminal, Function, Sequence, TopLevelDiagram, Tunnel, ForLoop, WhileLoop, OuterTerminal, TimedLoop, TimedSequence) print their class instead of `?(class-id=N)` in every view (#364).
+- **Fix: 72 more primitives read their terminals at the saved slots** — DataSocket, UDP, TLS, VISA event / memory / USB, datalog, Bluetooth, IrDA, network stream, MATLAB and Python session, TDMS in-memory, shared-variable and other nodes numbered their terminals 0, 1, 2 …, so names landed on the wrong wires; the slots come from #341's appendix (#341).
 
 ## [0.9.1] - 2026-12-10
 - **Fix: `lvkit callers` / `blast-radius` say when the index does not cover every VI** — an answer from a partly built index was an empty list with exit 0; with no callers found it now names the indexed and expected counts and exits 1, and callers it did find are written with exit 3 (partial) (#343).

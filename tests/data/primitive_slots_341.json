@@ -1,0 +1,727 @@
+{
+  "1084": {
+    "0": "error out",
+    "3": "connection id",
+    "8": "error in (no error)",
+    "9": "ms timeout (10000)",
+    "10": "mode",
+    "11": "URL"
+  },
+  "1085": {
+    "0": "error out",
+    "1": "timed out",
+    "8": "error in (no error)",
+    "9": "ms timeout (0)",
+    "11": "connection id"
+  },
+  "1087": {
+    "0": "error out",
+    "1": "timed out",
+    "3": "connection out",
+    "8": "error in (no error)",
+    "9": "ms timeout (0)",
+    "10": "data",
+    "11": "connection in"
+  },
+  "1712": {
+    "0": "error out",
+    "1": "remote port",
+    "2": "remote address",
+    "3": "listener ID out",
+    "4": "connection ID",
+    "8": "error in (no error)",
+    "9": "timeout ms (wait forever: -1)",
+    "10": "resolve remote address (T)",
+    "11": "listener ID in"
+  },
+  "1717": {
+    "0": "error out",
+    "2": "port",
+    "3": "listener ID",
+    "7": "net address",
+    "8": "error in (no error)",
+    "9": "timeout ms (25000)",
+    "10": "port",
+    "11": "service name"
+  },
+  "1723": {
+    "0": "error out",
+    "2": "service name",
+    "3": "port",
+    "7": "",
+    "8": "net address",
+    "9": "error in (no error)",
+    "10": "",
+    "11": ""
+  },
+  "1724": {
+    "0": "error out",
+    "2": "data out",
+    "3": "connection ID out",
+    "4": "port",
+    "6": "address",
+    "8": "error in (no error)",
+    "9": "timeout ms (25000)",
+    "10": "max size (548)",
+    "11": "connection ID"
+  },
+  "1725": {
+    "0": "error out",
+    "3": "connection ID out",
+    "5": "port or service name",
+    "7": "address",
+    "8": "error in (no error)",
+    "9": "timeout ms (25000)",
+    "10": "data in",
+    "11": "connection ID"
+  },
+  "1726": {
+    "0": "error out",
+    "3": "connection ID out",
+    "8": "error in (no error)",
+    "11": "connection ID"
+  },
+  "1727": {
+    "0": "error out",
+    "2": "port",
+    "3": "connection ID",
+    "7": "net address",
+    "8": "error in (no error)",
+    "9": "time-to-live",
+    "10": "multicast addr",
+    "11": "port"
+  },
+  "1730": {
+    "0": "error out",
+    "3": "TLS configuration out",
+    "8": "error in (no error)",
+    "10": "load OS trusted CAs?"
+  },
+  "1731": {
+    "0": "error out",
+    "2": "server certificate chain",
+    "3": "TLS connection",
+    "6": "server certificate validation",
+    "7": "timeout ms",
+    "8": "error in (no error)",
+    "9": "server hostname",
+    "10": "immutable TLS configuration",
+    "11": "TCP connection"
+  },
+  "1732": {
+    "0": "error out",
+    "2": "client certificate chain",
+    "3": "TLS connection",
+    "7": "timeout ms (300000)",
+    "8": "error in (no error)",
+    "10": "immutable TLS configuration",
+    "11": "TCP connection"
+  },
+  "1733": {
+    "0": "error out",
+    "3": "private key",
+    "8": "error in (no error)",
+    "9": "password",
+    "10": "format",
+    "11": "path"
+  },
+  "1734": {
+    "0": "error out",
+    "3": "certificates",
+    "8": "error in (no error)",
+    "10": "format",
+    "11": "path"
+  },
+  "1735": {
+    "0": "error out",
+    "3": "TLS configuration out",
+    "8": "error in (no error)",
+    "9": "certificate chain",
+    "10": "private key",
+    "11": "TLS configuration"
+  },
+  "1736": {
+    "0": "error out",
+    "3": "TLS configuration out",
+    "8": "error in (no error)",
+    "10": "certificate",
+    "11": "TLS configuration"
+  },
+  "1737": {
+    "0": "error out",
+    "3": "TLS configuration out",
+    "8": "error in (no error)",
+    "11": "TLS configuration"
+  },
+  "1741": {
+    "0": "error out",
+    "8": "error in (no error)",
+    "11": "TLS configuration"
+  },
+  "1921": {
+    "0": "error out",
+    "3": "VISA resource name",
+    "7": "timeout (0)",
+    "8": "error in (no error)",
+    "9": "access mode",
+    "10": "resource name (\"\")",
+    "11": "VISA resource name (for class)"
+  },
+  "1927": {
+    "0": "error out",
+    "3": "VISA resource name out",
+    "8": "error in (no error)",
+    "11": "VISA resource name"
+  },
+  "1928": {
+    "0": "error out",
+    "2": "status byte",
+    "3": "VISA resource name out",
+    "8": "error in (no error)",
+    "11": "VISA resource name"
+  },
+  "1929": {
+    "0": "error out",
+    "3": "VISA resource name out",
+    "8": "error in (no error)",
+    "10": "protocol (default:  0)",
+    "11": "VISA resource name"
+  },
+  "1930": {
+    "0": "error out",
+    "2": "value",
+    "3": "VISA resource name out",
+    "7": "address space (A16:  1)",
+    "8": "error in (no error)",
+    "10": "offset (0)",
+    "11": "VISA resource name"
+  },
+  "1931": {
+    "0": "error out",
+    "3": "VISA resource name out",
+    "7": "address space (A16:  1)",
+    "8": "error in (no error)",
+    "9": "value (0)",
+    "10": "offset (0)",
+    "11": "VISA resource name"
+  },
+  "1932": {
+    "0": "error out",
+    "3": "VISA resource name out",
+    "6": "access (False)",
+    "7": "address space (A16:  1)",
+    "8": "error in (no error)",
+    "9": "map size (0)",
+    "10": "map base (0)",
+    "11": "VISA resource name"
+  },
+  "1933": {
+    "0": "error out",
+    "3": "VISA resource name out",
+    "8": "error in (no error)",
+    "11": "VISA resource name"
+  },
+  "1934": {
+    "0": "error out",
+    "2": "value",
+    "3": "VISA resource name out",
+    "8": "error in (no error)",
+    "10": "offset (0)",
+    "11": "VISA resource name"
+  },
+  "1935": {
+    "0": "error out",
+    "3": "VISA resource name out",
+    "8": "error in (no error)",
+    "9": "value (0)",
+    "10": "offset (0)",
+    "11": "VISA resource name"
+  },
+  "1940": {
+    "0": "error out",
+    "3": "VISA resource name out",
+    "8": "error in (no error)",
+    "9": "mechanism (1:  VI_QUEUE)",
+    "10": "event type (all enabled)",
+    "11": "VISA resource name"
+  },
+  "1941": {
+    "0": "error out",
+    "3": "VISA resource name out",
+    "8": "error in (no error)",
+    "9": "mechanism  (1:  VI_QUEUE)",
+    "10": "event type (all enabled)",
+    "11": "VISA resource name"
+  },
+  "1942": {
+    "0": "error out",
+    "3": "VISA resource name out",
+    "8": "error in (no error)",
+    "9": "mechanism (1:  VI_QUEUE)",
+    "10": "event type",
+    "11": "VISA resource name"
+  },
+  "1943": {
+    "0": "error out",
+    "1": "event  resource name",
+    "2": "event type",
+    "3": "VISA resource name out",
+    "7": "timeout (0)",
+    "8": "error in (no error)",
+    "9": "event  resource name (for class)",
+    "10": "event type (all enabled)",
+    "11": "VISA resource name"
+  },
+  "1993": {
+    "0": "error out",
+    "2": "access key",
+    "3": "VISA resource name out",
+    "7": "lock type (exclusive:  1)",
+    "8": "error in (no error)",
+    "9": "requested key",
+    "10": "timeout (0)",
+    "11": "VISA resource name"
+  },
+  "1994": {
+    "0": "error out",
+    "3": "VISA resource name out",
+    "8": "error in (no error)",
+    "11": "VISA resource name"
+  },
+  "2086": {
+    "0": "VISA resource name",
+    "1": "value (0)",
+    "2": "index (0)",
+    "4": "VISA resource name out",
+    "5": "request type",
+    "6": "read buffer",
+    "7": "request",
+    "9": "length (0)",
+    "11": "error in (no error)",
+    "15": "error out"
+  },
+  "2087": {
+    "0": "VISA resource name",
+    "1": "value (0)",
+    "2": "index (0)",
+    "4": "VISA resource name out",
+    "5": "request type",
+    "7": "request",
+    "9": "write buffer (empty)",
+    "11": "error in (no error)",
+    "15": "error out"
+  },
+  "2156": {
+    "0": "error out",
+    "3": "tdms file out",
+    "8": "error in (no error)",
+    "11": "byte array or file path"
+  },
+  "2157": {
+    "0": "error out",
+    "5": "overwrite (F)",
+    "7": "file path",
+    "8": "error in (no error)",
+    "11": "tdms file"
+  },
+  "2158": {
+    "0": "error out",
+    "2": "data",
+    "3": "tdms file out",
+    "5": "byte count (-1: all)",
+    "7": "offset (0)",
+    "8": "error in (no error)",
+    "11": "tdms file"
+  },
+  "2159": {
+    "0": "error out",
+    "3": "file path out",
+    "5": "count (-1: all)",
+    "6": "keep empty group/channel? (T)",
+    "7": "from (0: start)",
+    "8": "error in (no error)",
+    "9": "channel name(s) in",
+    "10": "group name in",
+    "11": "file path"
+  },
+  "2301": {
+    "0": "error out",
+    "3": "VISA resource name out",
+    "8": "error in (no error)",
+    "9": "size (4096)",
+    "10": "mask (16)",
+    "11": "VISA resource name"
+  },
+  "2306": {
+    "0": "error out",
+    "3": "Session",
+    "4": "error in(no error)",
+    "7": "Refnum"
+  },
+  "2311": {
+    "0": "error out",
+    "3": "VISA resource name out",
+    "7": "mode",
+    "8": "error in (no error)",
+    "9": "trigger destination",
+    "10": "trigger source",
+    "11": "VISA resource name"
+  },
+  "2312": {
+    "0": "error out",
+    "3": "VISA resource name out",
+    "8": "error in (no error)",
+    "9": "trigger destination (all)",
+    "10": "trigger source",
+    "11": "VISA resource name"
+  },
+  "2319": {
+    "0": "error out",
+    "3": "duplicate refnum",
+    "7": "cleanup mode (default to class = 0)",
+    "8": "error in (no error)",
+    "9": "session",
+    "10": "resource name",
+    "11": "refnum"
+  },
+  "2320": {
+    "0": "error out",
+    "8": "error in (no error)",
+    "11": "refnum"
+  },
+  "2413": {
+    "0": "error out",
+    "3": "probe string",
+    "4": "error in",
+    "6": "maximum string length",
+    "7": "data value"
+  },
+  "2454": {
+    "3": "found?",
+    "10": "element",
+    "11": "set"
+  },
+  "2457": {
+    "1": "value",
+    "2": "key not found?",
+    "3": "map out",
+    "10": "key",
+    "11": "map in"
+  },
+  "2459": {
+    "1": "minimum",
+    "3": "maximum",
+    "11": "map"
+  },
+  "5567": {
+    "0": "integer",
+    "1": "fixed-point type",
+    "3": "fixed-point"
+  },
+  "8000": {
+    "0": "error out",
+    "3": "Automation Refnum",
+    "8": "error in (no error)",
+    "9": "open new instance (false)",
+    "10": "machine name",
+    "11": "Automation Refnum"
+  },
+  "8001": {
+    "0": "error out",
+    "3": "error in(no error)",
+    "5": "Automation Refnum"
+  },
+  "8054": {
+    "0": "error out",
+    "1": "cancelled",
+    "3": "refnum out",
+    "5": "record type",
+    "7": "prompt",
+    "8": "error in",
+    "9": "access (0:read/write)",
+    "10": "operation (0:open)",
+    "11": "datalog path (use dialog)"
+  },
+  "8057": {
+    "0": "error out",
+    "3": "refnum out",
+    "4": "error in",
+    "6": "deny mode (0:deny read/write)",
+    "7": "refnum"
+  },
+  "8059": {
+    "0": "error out",
+    "3": "refnum out",
+    "4": "error in",
+    "7": "refnum"
+  },
+  "8061": {
+    "0": "error out",
+    "2": "offset (in records)",
+    "3": "refnum out",
+    "4": "error in",
+    "7": "refnum"
+  },
+  "8064": {
+    "0": "error out",
+    "2": "# of records",
+    "3": "refnum out",
+    "4": "error in",
+    "7": "refnum"
+  },
+  "8066": {
+    "0": "error out",
+    "1": "creator",
+    "2": "type",
+    "3": "path out",
+    "4": "error in",
+    "7": "path"
+  },
+  "8072": {
+    "0": "error out",
+    "3": "refnum out",
+    "4": "error in",
+    "5": "from (0:start)",
+    "6": "offset (in records) (0)",
+    "7": "refnum"
+  },
+  "8077": {
+    "0": "error out",
+    "3": "path out",
+    "4": "error in",
+    "5": "creator (no change)",
+    "6": "type (no change)",
+    "7": "path"
+  },
+  "8079": {
+    "0": "error out",
+    "3": "refnum out",
+    "4": "error in",
+    "6": "record(s)",
+    "7": "refnum"
+  },
+  "8207": {
+    "0": "error out",
+    "2": "replaced",
+    "3": "waveform out",
+    "4": "error in",
+    "5": "value",
+    "6": "name",
+    "7": "waveform"
+  },
+  "8400": {
+    "2": "xml string",
+    "6": "anything"
+  },
+  "8401": {
+    "0": "error out",
+    "1": "value",
+    "4": "error in (no error)",
+    "5": "type",
+    "6": "xml string"
+  },
+  "9007": {
+    "0": "error out",
+    "1": "item path",
+    "2": "item tag",
+    "3": "menu reference out",
+    "6": "error in (no error)",
+    "8": "short cut",
+    "9": "menu reference"
+  },
+  "9103": {
+    "0": "notifier",
+    "3": "error in (no error)",
+    "6": "notifier name",
+    "8": "notifier out",
+    "9": "latest notification",
+    "10": "# waiting",
+    "11": "error out"
+  },
+  "9106": {
+    "0": "notifiers",
+    "1": "ignore previous (F)",
+    "2": "timeout in ms (-1)",
+    "3": "error in (no error)",
+    "8": "notifier out",
+    "9": "notifiers out",
+    "10": "timed out?",
+    "11": "error out"
+  },
+  "9107": {
+    "0": "notifier",
+    "3": "error in (no error)",
+    "8": "notifier out",
+    "9": "canceled notification",
+    "11": "error out"
+  },
+  "9130": {
+    "0": "queue",
+    "1": "element",
+    "3": "error in (no error)",
+    "8": "queue out",
+    "9": "overflow element",
+    "10": "overflow?",
+    "11": "error out"
+  },
+  "9132": {
+    "0": "notifiers",
+    "1": "ignore previous (F)",
+    "2": "timeout in ms (-1)",
+    "3": "error in (no error)",
+    "8": "notifier out",
+    "9": "notifiers out",
+    "10": "timed out?",
+    "11": "error out"
+  },
+  "9140": {
+    "0": "error out",
+    "3": "listener ID",
+    "8": "error in (no error)",
+    "10": "service name"
+  },
+  "9141": {
+    "0": "error out",
+    "2": "device list",
+    "3": "number of devices",
+    "8": "error in (no error)"
+  },
+  "9142": {
+    "0": "error out",
+    "3": "connection ID",
+    "8": "error in (no error)",
+    "9": "timeout ms (60000)",
+    "10": "remote device id",
+    "11": "service name"
+  },
+  "9151": {
+    "0": "error out",
+    "2": "channel",
+    "3": "listener ID",
+    "6": "service description",
+    "7": "address",
+    "8": "error in (no error)",
+    "10": "uuid"
+  },
+  "9152": {
+    "0": "error out",
+    "2": "device list",
+    "3": "number of devices",
+    "8": "error in (no error)",
+    "10": "time limit ms (10000)"
+  },
+  "9153": {
+    "0": "error out",
+    "3": "connection ID",
+    "6": "uuid",
+    "8": "error in (no error)",
+    "9": "timeout ms (60000)",
+    "10": "channel (0)",
+    "11": "address"
+  },
+  "9154": {
+    "0": "error out",
+    "3": "data",
+    "6": "error in (no error)",
+    "8": "type",
+    "9": "data name"
+  },
+  "9155": {
+    "0": "refnum to monitor",
+    "1": "probe type specifier",
+    "2": "force create?",
+    "9": "probe VI refnum",
+    "10": "type mismatched?"
+  },
+  "23066": {
+    "0": "error out",
+    "3": "utf-8 text",
+    "8": "error in",
+    "10": "encoding",
+    "11": "text"
+  },
+  "23783": {
+    "0": "error out",
+    "8": "error in (no error)",
+    "11": "shared variable refnum in"
+  },
+  "23794": {
+    "0": "error out",
+    "8": "error in (no error)",
+    "11": "endpoint in"
+  },
+  "23808": {
+    "0": "error out",
+    "1": "timed out?",
+    "3": "endpoint out",
+    "8": "error in (no error)",
+    "9": "timeout in ms (-1)",
+    "10": "wait condition",
+    "11": "endpoint in"
+  },
+  "23810": {
+    "0": "error out",
+    "3": "writer endpoint",
+    "5": "timeout in ms (-1)",
+    "6": "element allocation mode",
+    "7": "writer buffer size",
+    "8": "error in (no error)",
+    "9": "data type",
+    "10": "reader url",
+    "11": "writer name"
+  },
+  "23811": {
+    "0": "error out",
+    "3": "reader endpoint",
+    "5": "timeout in ms (-1)",
+    "6": "element allocation mode",
+    "7": "reader buffer size",
+    "8": "error in (no error)",
+    "9": "data type",
+    "10": "writer url",
+    "11": "reader name"
+  },
+  "24130": {
+    "4": "# of logical processors",
+    "5": "# of packages",
+    "6": "# of cores per package",
+    "7": "# of logical processors per core"
+  },
+  "24203": {
+    "0": "VI Refnum",
+    "1": "control indexes",
+    "2": "data values",
+    "3": "error in (no error)",
+    "11": "error out"
+  },
+  "24204": {
+    "0": "VI Refnum",
+    "1": "control indexes",
+    "3": "error in (no error)",
+    "10": "data values",
+    "11": "error out"
+  },
+  "24206": {
+    "0": "python version",
+    "1": "python path",
+    "3": "error in (no error)",
+    "8": "session out",
+    "11": "error out"
+  },
+  "24207": {
+    "0": "session in",
+    "3": "error in",
+    "11": "error out"
+  },
+  "24208": {
+    "0": "release name",
+    "3": "error in (no error)",
+    "8": "session out",
+    "11": "error out"
+  },
+  "24209": {
+    "0": "session in",
+    "3": "error in",
+    "11": "error out"
+  }
+}

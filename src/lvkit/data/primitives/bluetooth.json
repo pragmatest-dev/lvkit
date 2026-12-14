@@ -223,44 +223,45 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 2,
           "direction": "output",
           "name": "channel",
           "type": "NumUInt16"
         },
         {
-          "index": 2,
+          "index": 3,
           "direction": "output",
           "name": "listener ID",
           "type": "Refnum",
           "refnum_type": "bluetooth_net_connection"
         },
         {
-          "index": 3,
+          "index": 6,
           "direction": "input",
           "name": "service description",
           "type": "Cluster"
         },
         {
-          "index": 4,
+          "index": 7,
           "direction": "input",
           "name": "address",
           "type": "String"
         },
         {
-          "index": 5,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 6,
+          "index": 10,
           "direction": "input",
           "name": "uuid",
           "type": "String"
         }
       ],
       "verified": false,
+      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
       "source": "vi-scripting-nodes-lv2025"
     },
     "9152": {
@@ -273,31 +274,32 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 2,
           "direction": "output",
           "name": "device list",
           "type": "Array"
         },
         {
-          "index": 2,
+          "index": 3,
           "direction": "output",
           "name": "number of devices",
           "type": "NumUInt16"
         },
         {
-          "index": 3,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 4,
+          "index": 10,
           "direction": "input",
           "name": "time limit ms (10000)",
           "type": "NumInt32"
         }
       ],
       "verified": false,
+      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
       "source": "vi-scripting-nodes-lv2025"
     },
     "9153": {
@@ -310,44 +312,45 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "output",
           "name": "connection ID",
           "type": "Refnum",
           "refnum_type": "bluetooth_net_connection"
         },
         {
-          "index": 2,
+          "index": 6,
           "direction": "input",
           "name": "uuid",
           "type": "String"
         },
         {
-          "index": 3,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 4,
+          "index": 9,
           "direction": "input",
           "name": "timeout ms (60000)",
           "type": "NumInt32"
         },
         {
-          "index": 5,
+          "index": 10,
           "direction": "input",
           "name": "channel (0)",
           "type": "NumUInt16"
         },
         {
-          "index": 6,
+          "index": 11,
           "direction": "input",
           "name": "address",
           "type": "String"
         }
       ],
       "verified": false,
+      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
       "source": "vi-scripting-nodes-lv2025"
     }
   }
