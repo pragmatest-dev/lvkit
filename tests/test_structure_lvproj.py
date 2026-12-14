@@ -84,7 +84,7 @@ class TestSyntheticLvproj:
 
         structure = discover_structure_from_lvproj(proj, LibraryRoots())
 
-        assert structure["standalone_vis"] == [str(Path("Sub") / "Inner.vi")]
+        assert structure["standalone_vis"] == ["Sub/Inner.vi"]
 
 
 def _write_project(path: Path, targets: str) -> None:
@@ -124,14 +124,12 @@ class TestTargetNesting:
 
         structure = discover_structure_from_lvproj(proj, LibraryRoots())
 
-        assert sorted(structure["standalone_vis"]) == sorted(
-            [
-                str(Path("pc/Host.vi")),
-                str(Path("rt/Main.vi")),
-                str(Path("fpga/Top.vi")),
-                str(Path("fpga/Sub/Helper.vi")),
-            ]
-        )
+        assert structure["standalone_vis"] == [
+            "fpga/Sub/Helper.vi",
+            "fpga/Top.vi",
+            "pc/Host.vi",
+            "rt/Main.vi",
+        ]
 
     def test_classes_and_libraries_under_a_target_are_listed(
         self, tmp_path: Path
