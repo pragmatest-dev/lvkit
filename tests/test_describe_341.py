@@ -100,7 +100,7 @@ def test_a_property_node_lists_its_properties(
     (line,) = [
         row for row in _operations(project.views(NAME).describe) if "Property" in row
     ]
-    assert line == "Property Node(Value, Visible)"
+    assert line == "Property Node [Property Node](Value, Visible)"
 
 
 def test_an_invoke_node_names_its_method(

@@ -30,7 +30,7 @@
         }
       ],
       "verified": false,
-      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
+      "note": "terminal slots (parmIndex) from the appendix of #341, whose names equal the catalog's in slot order (#341 comment of 2026-12-04, all 88 ids); this id occurs in none of the 5,638 VIs read there",
       "source": "vi-scripting-nodes-lv2025"
     },
     "1731": {
@@ -95,7 +95,7 @@
         }
       ],
       "verified": false,
-      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
+      "note": "terminal slots (parmIndex) from the appendix of #341, whose names equal the catalog's in slot order (#341 comment of 2026-12-04, all 88 ids); this id occurs in none of the 5,638 VIs read there",
       "source": "vi-scripting-nodes-lv2025"
     },
     "1732": {
@@ -148,7 +148,7 @@
         }
       ],
       "verified": false,
-      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
+      "note": "terminal slots (parmIndex) from the appendix of #341, whose names equal the catalog's in slot order (#341 comment of 2026-12-04, all 88 ids); this id occurs in none of the 5,638 VIs read there",
       "source": "vi-scripting-nodes-lv2025"
     },
     "1733": {
@@ -192,7 +192,7 @@
         }
       ],
       "verified": false,
-      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
+      "note": "terminal slots (parmIndex) from the appendix of #341, whose names equal the catalog's in slot order (#341 comment of 2026-12-04, all 88 ids); this id occurs in none of the 5,638 VIs read there",
       "source": "vi-scripting-nodes-lv2025"
     },
     "1734": {
@@ -230,7 +230,7 @@
         }
       ],
       "verified": false,
-      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
+      "note": "terminal slots (parmIndex) from the appendix of #341, whose names equal the catalog's in slot order (#341 comment of 2026-12-04, all 88 ids); this id occurs in none of the 5,638 VIs read there",
       "source": "vi-scripting-nodes-lv2025"
     },
     "1735": {
@@ -276,7 +276,7 @@
         }
       ],
       "verified": false,
-      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
+      "note": "terminal slots (parmIndex) from the appendix of #341, whose names equal the catalog's in slot order (#341 comment of 2026-12-04, all 88 ids); this id occurs in none of the 5,638 VIs read there",
       "source": "vi-scripting-nodes-lv2025"
     },
     "1736": {
@@ -316,7 +316,7 @@
         }
       ],
       "verified": false,
-      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
+      "note": "terminal slots (parmIndex) from the appendix of #341, whose names equal the catalog's in slot order (#341 comment of 2026-12-04, all 88 ids); this id occurs in none of the 5,638 VIs read there",
       "source": "vi-scripting-nodes-lv2025"
     },
     "1737": {
@@ -350,7 +350,7 @@
         }
       ],
       "verified": false,
-      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
+      "note": "terminal slots (parmIndex) from the appendix of #341, whose names equal the catalog's in slot order (#341 comment of 2026-12-04, all 88 ids); this id occurs in none of the 5,638 VIs read there",
       "source": "vi-scripting-nodes-lv2025"
     },
     "1740": {
@@ -397,7 +397,7 @@
         }
       ],
       "verified": false,
-      "note": "terminal slots from #341's appendix (parmIndex per terminal), checked by the commenter against the terminals stored in VIs",
+      "note": "terminal slots (parmIndex) from the appendix of #341, whose names equal the catalog's in slot order (#341 comment of 2026-12-04, all 88 ids); this id occurs in none of the 5,638 VIs read there",
       "source": "vi-scripting-nodes-lv2025"
     }
   }

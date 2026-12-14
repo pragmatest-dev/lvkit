@@ -1,5 +1,5 @@
 {
-  "source": "A generic VI Server reference stores its class as a number (CtlFlags). Rows here: 1 Application, 2 VI, and each number outside NI's Class ID table (control_classes.json class_ids, 3-56, merged by vi_server_classes.py) whose stored node class names equal exactly one class name in NI's VI Server Class Hierarchy (docs-be.ni.com/api/bundle/labview-api-ref/page/properties-and-methods/vi-server/class-hierarchy.html), by docs/_internal/design/lvnet-evidence/exact_classes.py. A number in no row is unknown, never expanded by guess.",
+  "source": "A generic VI Server reference stores its class as a number (CtlFlags). Rows here: 1 Application, 2 VI, and each number outside NI's Class ID table (control_classes.json class_ids, 3-56, merged by vi_server_classes.py) whose stored node class names equal exactly one class name in NI's VI Server Class Hierarchy (docs-be.ni.com/api/bundle/labview-api-ref/page/properties-and-methods/vi-server/class-hierarchy.html), by docs/_internal/design/lvnet-evidence/exact_classes.py; or, where the sample corpus stores only short forms, a tally of stored names that a user read from their own VIs, cited by issue in the row's source (maintainer's decision, 2026-12-14). A number in no row is unknown, never expanded by guess.",
   "classes": {
     "0x0001": {
       "class": "Application",
