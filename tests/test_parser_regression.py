@@ -206,33 +206,29 @@ class TestResilientVCTPExport:
     """A single misaligned/corrupt flat type (e.g. an ``LVVariant`` whose garbage
     4-byte count trips ``typedesc_list_limit``, or expands to a multi-MB junk
     DataFill) used to abort VCTP XML export at the SECTION level, dumping the
-    ENTIRE Consolidated Type Pool to raw ``.bin`` — so the main XML lost every
+    ENTIRE Consolidated Type Pool to raw ``.bin`` -- so the main XML lost every
     ``FlatTypeID`` TypeDesc and the ``<TopLevel>`` map, and no cluster/typedef
     terminal could resolve its field names (Bundle/Unbundle By Name went blank /
     [index]-only). Patch #6 (``_pylabview_patches``) makes the per-type export
     resilient: the corrupt type becomes a position-preserving stub and the rest
     of the pool + ``<TopLevel>`` still serialize, so field names resolve again.
 
-    Uses ``GrabWebCam_PCO_IOS.vi`` (a small IMAQ-camera VI in the affected
-    family — ~110 KB front panel) rather than ``MasterAcquisitionFile_PCO_IOS``
-    (whose front-panel heap balloons to ~150 MB from the same corrupt variant, a
-    separate blowup) so the test stays cheap."""
+    The stub itself is exercised in ``test_pylabview_type_patches``; here a real
+    VI's pool must serialize whole and resolve its field names."""
 
     @pytest.fixture(scope="class")
     def main_xml(self):
-        ms = list(SAMPLES_ROOT.rglob("GrabWebCam_PCO_IOS.vi"))
+        ms = list(SAMPLES_ROOT.rglob("Reserve Callback.vi"))
         if not ms:
-            pytest.skip("GrabWebCam_PCO_IOS sample not present")
+            pytest.skip("Reserve Callback sample not present")
         _bd, _fp, main = extract_vi_xml(ms[0], force=True, roots=LibraryRoots())
         assert main is not None
         return Path(main)
 
     def test_vctp_recovered_not_bin_fallback(self, main_xml):
         text = main_xml.read_text(errors="replace", encoding="utf-8")
-        # The corrupt type is stubbed (patch fired) ...
-        assert "corrupt-stub" in text
-        # ... yet the rest of the pool + the consolidated->flat map serialized,
-        # instead of the whole section collapsing to Format="bin".
+        # The pool + the consolidated->flat map serialized, instead of the whole
+        # section collapsing to Format="bin".
         assert "FlatTypeID" in text
         assert "<TopLevel>" in text
 

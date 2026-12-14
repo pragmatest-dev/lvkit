@@ -1734,9 +1734,9 @@ its stored byte count AND read every field and element its type declares
   refnum. Their values are a 32-bit count then each element, or each key and
   value (NI "Sets" and "Maps"); the 37-byte Map `{'PinGroup1': ['Pin1', 'Pin2']}`
   is `00000001 00000009 "PinGroup1" 00000002 00000004 "Pin1" 00000004 "Pin2"`.
-- **A type definition over a refnum pylabview cannot finish reading** (an IMAQ
-  image's body ends in a Variant it misaligns) still names its refnum kind: the
-  16-bit code right after the 4-byte header (15 values).
+- **A type definition over a refnum pylabview cannot finish reading** (a refnum
+  whose kind has a body pylabview does not read to its end) still names its refnum
+  kind: the 16-bit code right after the 4-byte header (15 values).
 - **A cluster with no members stores no bytes**, and neither does a Void; a
   cluster may repeat a field name (`Left, Bottom, Right, Bottom`), so values keyed
   by name use `unique_names` (`Bottom`, `Bottom (2)`).
@@ -2060,6 +2060,12 @@ NI lists `type` first, then `x` (labview-api-ref, `functions/coerce-to-type.html
 - 1 node takes Increment (input 0) and a field of an Unbundle By Name (input 1), a 64-bit integer; 1 takes CenterRectInBnds.vi (input 0) and a field of an Unbundle By Name (input 1), a cluster of four 16-bit integers.
 
 Receipt: `vi-50a531018d6ea272` (input 0 from Read Event / Reg Events, input 1 the `None` constant), `vi-de8821a85e86ed27` (input 0 the constant `2147483647`, input 1 a subVI output). `ops/coerce_to_type.py` reads input 0 as `x`.
+
+## A User Defined (`RefType` 21) and a User Defined Tag Flatten (`RefType` 29) refnum store a class, a client and a type name
+
+After the 4-byte descriptor header and the 16-bit refnum kind, both kinds store: the class as a length byte and its characters, padded to an even byte count (length + 1); in a file saved by LabVIEW 8.2.0.4 to 8.2.1.0 or 8.5.0.1 or later, a 16-bit first-client flag, and when it is not 0 the client's type index (a 16-bit value, or 32 bits with the high bit set); the type name, in the same length-and-characters form padded to even size; then, in a file saved by 8.5.0.4 to 8.5.1.0 or 8.6.0.1 or later, the Variant. pylabview reads this for kind 21 (`RefnumUsrDefined`, `LVdatatyperef.py:801`) and reads none of the type name for kind 29, whose class stops after the client list (`RefnumUsrDefTagFlt`, `LVdatatyperef.py:1104`); lvkit's patch 14 (`_pylabview_patches.py`) reads kind 29 as kind 21.
+
+Bytes of `pco.camera_Simple_Example_IMAQ.vi` (an IMAQ image control's type, after its 16-bit kind `00 1d`): `09 "IMAQImage"`, `00 01`, `00 9d`, `09 "IMAQImage"`, then the Variant. The class and the type name are both `IMAQImage`; a descriptor of that VI has either no client (`00 00`) or client 157. Kind 29 occurs in 17 VIs of the LabVIEW-DAQ sample (an IMAQ image refnum; counted among the VIs whose type pool had a stub); before the patch each of its descriptors failed pylabview's size check, so the VI's type pool kept it as a stub that names only its kind.
 
 ## A generic VI Server reference (`RefType="LVObjCtl"`) names its class in `CtlFlags`: 0x0001 Application, 0x0002 VI
 
