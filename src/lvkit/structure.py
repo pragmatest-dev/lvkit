@@ -13,6 +13,7 @@ import re
 import sys
 import warnings
 import xml.etree.ElementTree as ET
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from dataclasses import replace as dc_replace
 from pathlib import Path
@@ -218,6 +219,7 @@ SCOPE_MAP = {
     3: "protected",
     4: "community",
 }
+
 
 def _same_class(label_text: str, classname: str) -> bool:
     """Case-insensitive class-name match for a private-data owner Label vs.
@@ -1099,6 +1101,29 @@ def member_url_paths(container: Path, url: str) -> tuple[Path, Path]:
     return (in_file, in_folder) if climbs else (in_folder, in_file)
 
 
+def library_member_files(
+    lvlib_path: Path, _seen: set[Path] | None = None
+) -> Iterator[tuple[LVLibraryMember, Path]]:
+    """The members of a ``.lvlib`` whose file is present, each with its path
+    (``member_url_paths``, the first path that exists), descending into nested
+    ``Library`` members. A member with no recorded URL or no file is skipped."""
+    seen = _seen if _seen is not None else set()
+    lvlib_path = lvlib_path.resolve()
+    if lvlib_path in seen:
+        return
+    seen.add(lvlib_path)
+    for member in parse_lvlib(lvlib_path).members:
+        if not member.url:
+            continue
+        candidates = member_url_paths(lvlib_path, member.url)
+        found = next((p for p in candidates if p.exists()), None)
+        if found is None:
+            continue
+        yield member, found
+        if member.member_type == "Library":
+            yield from library_member_files(found, seen)
+
+
 def parse_lvproj(lvproj_path: Path | str) -> LVProject:
     """Parse a .lvproj file to extract project structure.
 
@@ -1439,17 +1464,37 @@ def discover_structure_from_lvproj(
     # are external dependencies, not project source, and don't resolve to a
     # file on disk. The directory scan can only see on-disk source under the
     # root; mirror that here by skipping members whose file is absent.
+    # A library's classes and nested libraries belong to the project, listed or
+    # not by the project file itself.
+    libraries: dict[Path, Path] = {}
+    classes: dict[Path, Path] = {}
+    for _name, class_path in get_project_classes(project):
+        if class_path.exists():
+            classes.setdefault(class_path.resolve(), class_path)
     for _name, lib_path in get_project_libraries(project):
         if not lib_path.exists():
             continue
-        lib = parse_lvlib(lib_path)
-        structure["libraries"].append(_library_entry(lib, _rel_str(lib_path, proj_dir)))
+        libraries.setdefault(lib_path.resolve(), lib_path)
+        for member, member_path in library_member_files(lib_path):
+            if member.member_type == "Library":
+                libraries.setdefault(member_path.resolve(), member_path)
+            elif member.member_type == "LVClass":
+                classes.setdefault(member_path.resolve(), member_path)
 
-    for _name, class_path in get_project_classes(project):
-        if not class_path.exists():
-            continue
+    # A library's members are resolved paths, so every entry is shown relative
+    # to the resolved project folder.
+    resolved_dir = proj_dir.resolve()
+    for resolved, lib_path in libraries.items():
+        lib = parse_lvlib(lib_path)
+        structure["libraries"].append(
+            _library_entry(lib, _rel_str(resolved, resolved_dir))
+        )
+
+    for resolved, class_path in classes.items():
         cls = parse_lvclass(class_path, roots)
-        structure["classes"].append(_class_entry(cls, _rel_str(class_path, proj_dir)))
+        structure["classes"].append(
+            _class_entry(cls, _rel_str(resolved, resolved_dir))
+        )
 
     # Standalone = project VIs that don't live under a class directory (class
     # method VIs are already accounted for above), mirroring the directory scan.
