@@ -18,7 +18,7 @@ import pytest
 from lvkit.codegen.errors import MissingVIError
 from lvkit.extract_pool import ExtractionPool
 from lvkit.graph import AmbiguousVIReferenceError, InMemoryVIGraph
-from lvkit.graph.loading import _case_insensitive_match, class_owner_ref
+from lvkit.graph.loading import class_owner_ref
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
 from lvkit.load_mode import LoadMode
 from lvkit.parser.link_table import (
@@ -29,6 +29,7 @@ from lvkit.parser.link_table import (
 from lvkit.parser.link_table import class_owned_name as _class_owned_name
 from lvkit.parser.metadata import parse_vipi_from_livi
 from lvkit.parser.models import ParsedDependencyRef
+from lvkit.recorded_files import case_insensitive_match
 from lvkit.run_report import EXIT_PARTIAL, ProblemKind, ProblemStage, RunReport
 from lvkit.text_encoding import (
     is_empty_wrapped_name,
@@ -425,15 +426,15 @@ def test_files_differing_only_in_case_are_ambiguous(tmp_path: Path) -> None:
     if len(list(tmp_path.iterdir())) < 2:
         pytest.skip("case-insensitive filesystem")
     with pytest.raises(AmbiguousVIReferenceError, match="differ only in case"):
-        _case_insensitive_match(tmp_path, "foo.LVCLASS")
+        case_insensitive_match(tmp_path, "foo.LVCLASS")
 
 
 def test_the_one_file_differing_in_case_is_the_match(tmp_path: Path) -> None:
     (tmp_path / "Daqmx Module runtime.lvclass").write_text("a", encoding="utf-8")
     (tmp_path / "other.lvclass").write_text("b", encoding="utf-8")
-    match = _case_insensitive_match(tmp_path, "DAQmx Module Runtime.lvclass")
+    match = case_insensitive_match(tmp_path, "DAQmx Module Runtime.lvclass")
     assert match == tmp_path / "Daqmx Module runtime.lvclass"
-    assert _case_insensitive_match(tmp_path, "missing.lvclass") is None
+    assert case_insensitive_match(tmp_path, "missing.lvclass") is None
 
 
 def _encoded_wrapped(name: str, encoding: str) -> bytes:

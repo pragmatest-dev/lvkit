@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ..extractor import extract_llb
+from .extractor import extract_llb
 
 
 def llb_member_copy(path: Path) -> Path | None:

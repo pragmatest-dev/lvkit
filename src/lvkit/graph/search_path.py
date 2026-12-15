@@ -29,8 +29,8 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ..dependency_errors import AmbiguousVIReferenceError
 from ..library_folders import FOUND_VI, TOP_VI
-from .errors import AmbiguousVIReferenceError
 
 _AMBIGUOUS = (
     "Ambiguous reference -- several files on the VI search path end in "

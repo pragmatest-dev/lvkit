@@ -21,6 +21,7 @@ from lvkit.graph.loading import LoadMode
 from lvkit.graph.node_kinds import EdgeRel
 from lvkit.parser.models import ParsedDependencyRef
 from lvkit.pipeline import generate_python
+from lvkit.recorded_files import locate_recorded
 from lvkit.structure import member_url_paths
 from tests.test_call_identity import _call, _key, _static, _Tree
 
@@ -229,19 +230,17 @@ def test_a_member_recorded_by_its_class_path_is_the_file_beside_the_class(
     cls = tmp_path / "Cls" / "Cls.lvclass"
     cls.parent.mkdir()
     cls.write_text("<LVClass/>", encoding="utf-8")
-    graph = InMemoryVIGraph()
-    assert graph._locate_recorded(cls, "Data.ctl") is None  # noqa: SLF001
+    assert locate_recorded(cls, "Data.ctl") is None
     (cls.parent / "Data.ctl").write_bytes(b"")
-    assert graph._locate_recorded(cls, "Data.ctl") == cls.parent / "Data.ctl"  # noqa: SLF001
+    assert locate_recorded(cls, "Data.ctl") == cls.parent / "Data.ctl"
 
 
 def test_the_one_file_differing_only_in_case_is_the_recorded_file(
     tmp_path: Path,
 ) -> None:
     (tmp_path / "Do.vi").write_bytes(b"")
-    graph = InMemoryVIGraph()
-    assert graph._locate_recorded(tmp_path / "DO.VI", "DO.VI") == tmp_path / "Do.vi"  # noqa: SLF001
-    assert graph._locate_recorded(tmp_path / "Gone.vi", "Gone.vi") is None  # noqa: SLF001
+    assert locate_recorded(tmp_path / "DO.VI", "DO.VI") == tmp_path / "Do.vi"
+    assert locate_recorded(tmp_path / "Gone.vi", "Gone.vi") is None
 
 
 def test_a_member_of_an_llb_folder_on_the_recorded_path_is_found(
@@ -250,8 +249,7 @@ def test_a_member_of_an_llb_folder_on_the_recorded_path_is_found(
     member = tmp_path / "util.llb" / "x.vi"
     member.parent.mkdir()
     member.write_bytes(b"")
-    graph = InMemoryVIGraph()
-    assert graph._locate_recorded(member, "x.vi") == member  # noqa: SLF001
+    assert locate_recorded(member, "x.vi") == member
 
 
 # ── library and class members, parent classes ─────────────────────────────────
@@ -287,7 +285,7 @@ def test_a_library_member_not_at_its_url_is_a_stub_even_if_a_namesake_exists(
     lib_key = graph.load_lvlib(lib, LoadMode.NONE)
     owned = {
         Path(t).name: t
-        for _, t, d in graph._dep_graph.out_edges(lib_key, data=True)  # noqa: SLF001
+        for _, t, d in graph._dep_graph.out_edges(lib_key, data=True)
         if d.get("rel") == EdgeRel.OWNS
     }
     assert owned["Here.vi"] == _key(tree, "Lib/Here.vi")
@@ -322,7 +320,7 @@ def test_a_parent_class_is_found_only_at_the_url_its_child_records(
     )
     graph = InMemoryVIGraph()
     key = graph.load_lvclass(child, LoadMode.MINIMAL)
-    parent_key = graph._dep_graph.nodes[key]["parent_key"]  # noqa: SLF001
+    parent_key = graph._dep_graph.nodes[key]["parent_key"]
     assert parent_key == str(tmp_path / "Base" / "Base.lvclass")
     assert graph.is_stub(parent_key)
     real = tmp_path / "Base" / "Base.lvclass"
@@ -330,7 +328,7 @@ def test_a_parent_class_is_found_only_at_the_url_its_child_records(
     real.write_text(_CLASS.format(parent=""), encoding="utf-8")
     graph = InMemoryVIGraph()
     key = graph.load_lvclass(child, LoadMode.MINIMAL)
-    assert not graph.is_stub(graph._dep_graph.nodes[key]["parent_key"])  # noqa: SLF001
+    assert not graph.is_stub(graph._dep_graph.nodes[key]["parent_key"])
 
 
 @pytest.mark.parametrize(
@@ -361,6 +359,6 @@ def test_a_parent_class_not_at_its_recorded_path_is_found_on_the_search_path(
     graph = InMemoryVIGraph()
     graph.set_library_roots(search_path=[str(tmp_path / "Runtime")])
     key = graph.load_lvclass(child, LoadMode.MINIMAL)
-    parent_key = graph._dep_graph.nodes[key]["parent_key"]  # noqa: SLF001
+    parent_key = graph._dep_graph.nodes[key]["parent_key"]
     assert parent_key == str(found.resolve())
     assert not graph.is_stub(parent_key)

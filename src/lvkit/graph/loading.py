@@ -1,8 +1,7 @@
 """Loading mixin for InMemoryVIGraph.
 
 Methods: load_vi, load_llb, load_lvclass, load_lvlib, load_lvproj, load_typedef,
-load_directory, _load_vi_recursive, _load_dependency, _locate_recorded,
-_member_file, _resolve_through_llb.
+load_directory, _load_vi_recursive, _load_dependency.
 
 A dependency is found only at the path its caller records for it: a relative
 path joined onto the caller's own folder, a ``<vilib>``/``<userlib>``/
@@ -30,6 +29,7 @@ import networkx as nx
 from lvkit.library_folders import Folders, SearchEntries
 
 from ..cache_paths import LibraryRoots
+from ..dependency_errors import AmbiguousVIReferenceError, DependencyFileError
 from ..embedded_instances import (
     CallerInstances,
     read_caller_instances,
@@ -39,6 +39,7 @@ from ..extract_pool import ExtractionPool
 from ..extractor import extract_llb_members, extract_vi_xml
 from ..flattened_typedesc import embedded_private_data_copy
 from ..library_folders import is_symbolic_root
+from ..llb_members import file_is_present, vi_bytes_file
 from ..load_mode import LoadMode as LoadMode  # re-export for old call sites
 from ..models import ClusterField, LVType, SavedTag, Terminal
 from ..parser import (
@@ -55,6 +56,11 @@ from ..parser.metadata import parse_vi_metadata, recorded_path_key
 from ..parser.models import ABSOLUTE_PATH_TYPE
 from ..parser.saved_tags import read_vi_tags_beside
 from ..project_folders import project_relative, project_root
+from ..recorded_files import (
+    case_insensitive_match,
+    locate_recorded,
+    redirect_member_beside_container,
+)
 from ..run_report import (
     CacheWriteError,
     Problem,
@@ -68,7 +74,7 @@ from ..structure import (
     get_project_classes,
     get_project_libraries,
     get_project_vis,
-    member_url_paths,
+    member_file,
     parse_lvclass,
     parse_lvlib,
     parse_lvproj,
@@ -76,10 +82,8 @@ from ..structure import (
 )
 from ..vi_files import VI_EXTENSIONS, glob_vi_files, is_vi_file, rglob_vi_files
 from .builders.operations import callee_keys
-from .errors import AmbiguousVIReferenceError, DependencyFileError
 from .express_vi import ExpressConfiguration, express_configurations
 from .instance_loading import InstanceCallLoad
-from .llb_members import file_is_present, llb_member_copy, vi_bytes_file
 from .load_problems import (
     CLASS_MEMBER_ATTR,
     repeated_frame_problems,
@@ -114,7 +118,6 @@ from .parallel_parse import PARALLEL_THRESHOLD, parallel_parse_directory
 from .recorded_paths import (
     RecordedPaths,
     member_tokens,
-    redirect_member_beside_container,
 )
 from .retie_types import retie_unresolved_types
 from .type_records import NamedRecord, TypeRecords, type_names
@@ -181,32 +184,6 @@ def _has_qualified_name(
         return False
     owners = parse_vi_metadata(main_xml).get("owning_libraries") or []
     return file_qualified_name(owners, path.name).lower() == qualified_name.lower()
-
-
-def _case_insensitive_match(directory: Path, filename: str) -> Path | None:
-    """Single-directory case-insensitive filename match.
-
-    LabVIEW class/typedef names are effectively case-insensitive — a type
-    reference's recorded casing (e.g. ``DAQmx Module Runtime.lvclass``, from
-    a TypeDesc ``Item``) can differ from the casing the file was actually
-    SAVED under on disk (e.g. ``Daqmx Module runtime.lvclass``). An exact
-    (case-sensitive) lookup is always tried first by the caller — this is
-    only the fallback, so it never changes behavior on a case-sensitive
-    filesystem where the exact name already matches. Several files that differ
-    only in case raise ``AmbiguousVIReferenceError``; none gives ``None``.
-    """
-    target = filename.lower()
-    try:
-        matches = sorted(e for e in directory.iterdir() if e.name.lower() == target)
-    except OSError:
-        return None
-    if len(matches) > 1:
-        raise AmbiguousVIReferenceError(
-            f"Ambiguous reference -- {filename!r} matches several files that "
-            "differ only in case. Keep the one it names.",
-            matches,
-        )
-    return matches[0] if matches else None
 
 
 def _build_vi_properties(poly_metadata: dict[str, Any]) -> VIProperties:
@@ -577,11 +554,13 @@ class LoadingMixin:
                 the project its paths are shown in. Its source file stays
                 ``vi_path``.
         """
-        vi_path = Path(vi_path)
+        vi_path = Path(vi_path).absolute()
         if original_path is not None and not is_vi_file(vi_path):
             raise ValueError(f"original_path applies to a VI file, not {vi_path}")
         # The file this VI is: the original a copy stands for, else itself.
-        identity = Path(original_path) if original_path is not None else vi_path
+        identity = (
+            Path(original_path).absolute() if original_path is not None else vi_path
+        )
         if self._search_path.top_vi_folder is None:
             # The search path's <topvi>: the folder of the VI the load is for.
             self._search_path.top_vi_folder = identity.resolve().parent
@@ -859,11 +838,11 @@ class LoadingMixin:
     ) -> tuple[str | None, bool]:
         """The key of the file a link record names, without loading it, and
         whether that file is on this machine: the file at its recorded path
-        (``_locate_recorded``), else the intended path, as a load would key it.
+        (``locate_recorded``), else the intended path, as a load would key it.
         No key when the record names no path here."""
         try:
             for candidate in self.recorded_candidates(ref, caller_file):
-                found = self._locate_recorded(candidate, ref.name)
+                found = locate_recorded(candidate, ref.name)
                 if found is not None:
                     return str(found.resolve()), True
         except AmbiguousVIReferenceError:
@@ -883,9 +862,9 @@ class LoadingMixin:
         ownership/reference edges to THIS key, never to the qname.
 
         Each member is the file at the URL the library records for it
-        (``_member_file``); a member not there is a stub keyed by that
+        (``member_file``); a member not there is a stub keyed by that
         path."""
-        lvlib_path = Path(lvlib_path)
+        lvlib_path = Path(lvlib_path).absolute()
         lib = parse_lvlib(lvlib_path)
 
         chain = list(owner_chain or [])
@@ -911,7 +890,7 @@ class LoadingMixin:
             if not member.url:
                 continue  # records no path: nothing to name or load
             member_name = Path(member.url).name
-            recorded, found = self._member_file(lvlib_path, member.url)
+            recorded, found = member_file(lvlib_path, member.url)
             listed[str(found or recorded)] = None
             member_qname = lib_qname + ":" + member_name
             if member.member_type == "VI":
@@ -983,19 +962,8 @@ class LoadingMixin:
 
     def member_file(self, container: Path, url: str) -> Path | None:
         """The file of a library or class member at its recorded URL, None
-        when absent (``_member_file``)."""
-        return self._member_file(container, url)[1]
-
-    def _member_file(self, container: Path, url: str) -> tuple[Path, Path | None]:
-        """The path a library or class records for a member and the member's
-        file (None when absent) at the first path its URL can name
-        (``member_url_paths``, each through ``_locate_recorded``)."""
-        recorded, alternate = member_url_paths(container, url)
-        for candidate in dict.fromkeys((recorded, alternate)):
-            found = self._locate_recorded(candidate, candidate.name)
-            if found is not None:
-                return recorded, found
-        return recorded, None
+        when absent (``member_file``)."""
+        return member_file(container, url)[1]
 
     @_with_extraction_pool
     def load_lvclass(
@@ -1019,7 +987,7 @@ class LoadingMixin:
         class on disk upgrades this placeholder to a full load (see
         ``_load_dependency``). ``FULL``/``NONE`` load every method VI (each at
         that same mode)."""
-        lvclass_path = Path(lvclass_path)
+        lvclass_path = Path(lvclass_path).absolute()
         fields_only = mode is LoadMode.MINIMAL
         cls = parse_lvclass(lvclass_path, self.cache_roots)
 
@@ -1065,7 +1033,7 @@ class LoadingMixin:
         for method in cls.methods:
             if not method.vi_path:
                 continue  # records no path: nothing to name or load
-            recorded, found = self._member_file(lvclass_path, method.vi_path)
+            recorded, found = member_file(lvclass_path, method.vi_path)
             method_paths[Path(method.vi_path).name] = str(found or recorded)
             members[str(found or recorded)] = ListedMethod.from_item(method)
         self._dep_graph.add_node(
@@ -1149,7 +1117,7 @@ class LoadingMixin:
         for method in cls.methods:
             if not method.vi_path:
                 continue
-            _, vi_path = self._member_file(lvclass_path, method.vi_path)
+            _, vi_path = member_file(lvclass_path, method.vi_path)
             if vi_path is not None:
                 self.load_vi_recording(vi_path, mode)
 
@@ -1188,7 +1156,7 @@ class LoadingMixin:
         if not url:
             return []
         # The classes its fields name are needed for their types only.
-        _, found = self._member_file(lvclass_path, url)
+        _, found = member_file(lvclass_path, url)
         if found is not None:
             ctl_key = self.load_typedef(found, mode=LoadMode.MINIMAL)
         else:
@@ -1228,7 +1196,7 @@ class LoadingMixin:
         )
         candidate = self._recorded_path(dep_ref, lvclass_path)
         found = (
-            self._locate_recorded(candidate, candidate.name)
+            locate_recorded(candidate, candidate.name)
             if candidate is not None
             else None
         )
@@ -1277,7 +1245,7 @@ class LoadingMixin:
             # as a directory (members read ``../X.vi``), so resolve against
             # ``lvclass_path`` itself — that absorbs the leading ``..``.
             intended = (lvclass_path / cls.parent_url).resolve()
-            found = self._locate_recorded(intended, intended.name)
+            found = locate_recorded(intended, intended.name)
             if found is None:
                 dep_ref = ParsedDependencyRef(
                     name=parent + ".lvclass",
@@ -1299,7 +1267,7 @@ class LoadingMixin:
         mode: LoadMode = LoadMode.FULL,
     ) -> None:
         """Load all VIs referenced by a .lvproj file."""
-        lvproj_path = Path(lvproj_path)
+        lvproj_path = Path(lvproj_path).absolute()
         proj = parse_lvproj(lvproj_path)
 
         # Absent project members are stubbed by their INTENDED resolved path
@@ -1349,7 +1317,7 @@ class LoadingMixin:
         mode: LoadMode = LoadMode.FULL,
     ) -> None:
         """Load all VIs from a directory recursively."""
-        dir_path = Path(dir_path)
+        dir_path = Path(dir_path).absolute()
 
         # Sorted: load order decides which same-named file claims a name first
         # when SubVI deps resolve, so filesystem order made loads irreproducible.
@@ -1391,7 +1359,7 @@ class LoadingMixin:
         OpenG samples), delegates to ``load_directory()``.  Otherwise extracts
         the binary LLB to a cache directory and loads each extracted ``.vi``.
         """
-        llb_path = Path(llb_path)
+        llb_path = Path(llb_path).absolute()
         if llb_path.is_dir():
             self.load_directory(llb_path, mode)
             return
@@ -1418,13 +1386,6 @@ class LoadingMixin:
         # its bytes are the extracted copy (``llb_members``).
         for vi_path in glob_vi_files(cache_dir):
             self.load_vi_recording(llb_path / vi_path.relative_to(cache_dir), mode)
-
-    def _resolve_through_llb(self, candidate: Path) -> Path | None:
-        """``candidate`` when it names a member of a ``.llb`` archive on its
-        path (``llb_member_copy``): the member's identity is that path, as
-        LabVIEW records it; its bytes are read from the extracted copy
-        (``vi_bytes_file``). None when no ``.llb`` on the path holds it."""
-        return candidate if llb_member_copy(candidate) is not None else None
 
     def _pick_link_ref(
         self,
@@ -1533,7 +1494,7 @@ class LoadingMixin:
                 continue
             for candidate in self.recorded_candidates(ref, caller_file):
                 try:
-                    found = _case_insensitive_match(candidate.parent, candidate.name)
+                    found = case_insensitive_match(candidate.parent, candidate.name)
                 except AmbiguousVIReferenceError:
                     found = None
                 if found is not None:
@@ -2245,23 +2206,6 @@ class LoadingMixin:
             return None
         return next((c for c in candidates if c.exists()), candidates[0])
 
-    def _locate_recorded(self, candidate: Path, leaf: str) -> Path | None:
-        """The file at a dependency's recorded path ``candidate``: the file
-        itself, else a member of a ``.llb`` archive on that path
-        (``_resolve_through_llb``), else the one file in that folder whose
-        name differs only in case (LabVIEW file names are case-insensitive;
-        several raise ``AmbiguousVIReferenceError``). A recorded class or
-        library path whose dependency is a MEMBER (``leaf``) is the member's
-        file beside it (``redirect_member_beside_container``). None when
-        nothing is there: the dependency is missing."""
-        candidate = redirect_member_beside_container(candidate, leaf)
-        if candidate.exists():
-            return candidate
-        resolved = self._resolve_through_llb(candidate)
-        if resolved is None:
-            resolved = _case_insensitive_match(candidate.parent, candidate.name)
-        return resolved
-
     def _resolve_dependency_path(
         self,
         qualified_name: str,
@@ -2270,7 +2214,7 @@ class LoadingMixin:
     ) -> Path | None:
         """The file of a dependency: at the path its record names, in each
         folder of its pseudo path in turn (``recorded_candidates``,
-        ``_locate_recorded``), else on the VI Search Path by the recorded path's
+        ``locate_recorded``), else on the VI Search Path by the recorded path's
         tail (``graph/search_path.py``), recorded as a problem that names both.
         None when it records no path or no file is found. The path-resolution
         half of ``_load_dependency``."""
@@ -2278,7 +2222,7 @@ class LoadingMixin:
             return None
         leaf = qualified_name.rsplit(":", 1)[-1]
         for candidate in self.recorded_candidates(dep_ref, caller_file):
-            found = self._locate_recorded(candidate, leaf)
+            found = locate_recorded(candidate, leaf)
             if found is not None:
                 return found
         return self._search_for(dep_ref, qualified_name, caller_file)

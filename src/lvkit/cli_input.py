@@ -47,7 +47,7 @@ class InputKinds:
 
 def _is_llb_member(path: Path) -> bool:
     """Whether ``path`` is a VI inside an ``.llb`` (a path through the archive)."""
-    from .graph.llb_members import file_is_present  # reads archives: heavy import
+    from .llb_members import file_is_present  # reads archives: heavy import
 
     return file_is_present(path)
 

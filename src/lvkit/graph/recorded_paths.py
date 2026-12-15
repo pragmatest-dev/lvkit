@@ -24,7 +24,6 @@ that caller.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -33,30 +32,8 @@ import networkx as nx
 
 from ..library_folders import is_symbolic_root
 from ..parser.models import ABSOLUTE_PATH_TYPE, ParsedDependencyRef
+from ..recorded_files import redirect_member_beside_container
 from .node_kinds import EdgeRel
-
-_CONTAINER_SUFFIXES = (".lvclass", ".lvlib")
-
-
-def redirect_member_beside_container(cand: Path, leaf: str) -> Path:
-    """Redirect a resolved dependency path from its OWNING container to the
-    member's actual on-disk sibling.
-
-    A class/library MEMBER's LinkSavePathRef tokens describe the owning
-    container (e.g. ``['', 'TestCase.lvclass']``); the member's own filename
-    is carried separately as ``leaf``, NOT in the tokens. So resolving those
-    tokens yields the ``.lvclass``/``.lvlib`` file itself, which is not the
-    member's file. Member files are stored BESIDE their container, so when
-    ``cand`` is a ``.lvclass``/``.lvlib`` that isn't ``leaf`` itself (names
-    compared without regard to case, as LabVIEW compares them), the member is
-    the sibling ``container_dir/leaf``. Returns ``cand`` unchanged otherwise.
-    Pure path math: it does not check that the file exists.
-    """
-    if cand.suffix.lower() in _CONTAINER_SUFFIXES and leaf.lower() != cand.name.lower():
-        # A file name holds no separator: a name recorded as "/x.vi" or "\\x.vi" is
-        # the file x.vi.
-        return cand.with_name(re.split(r"[/\\]", leaf)[-1])
-    return cand
 
 
 def member_tokens(tokens: list[str], leaf: str) -> list[str]:

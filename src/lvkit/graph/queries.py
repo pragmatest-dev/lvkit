@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 import networkx as nx
 
 from ..class_property import property_role
+from ..dependency_errors import AmbiguousVIReferenceError
 from ..library_folders import library_location
 from ..llb_origin import vi_file_path
 from ..load_mode import LoadMode
@@ -30,10 +31,10 @@ from ..models import (
 from ..parser.constants import NODE_CLASS_POLY_SUBVI
 from ..parser.fp_free_objects import free_labels, panes
 from ..parser.models import ParsedDependencyRef, ParsedFrontPanel
+from ..recorded_files import locate_recorded
 from ..stored_path import to_stored
 from ..type_names import ROOT_CLASS
 from .core import _OPERATION_KINDS, _graph_node_to_op_kind, _node_order_key
-from .errors import AmbiguousVIReferenceError
 from .interface_order import ordered_interface
 from .models import (
     AnyGraphNode,
@@ -143,7 +144,6 @@ class QueryMixin:
         def class_type_key(self, lv_type: LVType) -> str | None: ...
         def typedef_definition(self, lv_type: LVType) -> LVType | None: ...
         def _parent_class_key(self, node_key: str) -> str | None: ...
-        def _locate_recorded(self, candidate: Path, leaf: str) -> Path | None: ...
         def key_label(self, key: str) -> str: ...
         def listed_members(
             self, container_key: str
@@ -394,7 +394,7 @@ class QueryMixin:
         resolved = vi_file_path(file)
         try:
             for candidate in self.recorded_candidates(ref, caller_file):
-                at = self._locate_recorded(candidate, ref.name)
+                at = locate_recorded(candidate, ref.name)
                 if at is not None and vi_file_path(at) == resolved:
                     return None
         except AmbiguousVIReferenceError:

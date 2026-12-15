@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from lvkit.cache_paths import sha256_file
 from lvkit.run_report import Problem, ProblemKind, ProblemStage
 
-from .llb_members import vi_bytes_file
+from ..llb_members import vi_bytes_file
 
 if TYPE_CHECKING:
     from .core import InMemoryVIGraph

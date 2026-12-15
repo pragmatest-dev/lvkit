@@ -3,6 +3,9 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **Fix: `structure X.lvproj` finds the classes and libraries inside a library** — it listed only classes the project file names itself, so a project of libraries holding classes showed none; it now matches `structure` on the project folder, and `structure` lists libraries, classes and VIs in path order, written with forward slashes on Windows too (#366).
+- **Fix: a VI given by a relative path finds its `../` dependencies** — `lvkit describe "X.vi"` run from the VI's own folder reported dependencies above it as missing; the result is now the same as with an absolute path (#363).
+- **Fix: tests no longer depend on a LabVIEW installed on the host** — LabVIEW detection is off in every test, so a developer machine with LabVIEW sees the same results as CI (#361).
 - **Fix: a project with a cache under `.lvkit/` no longer takes minutes per run** — the catalog freshness check read every JSON file under `.lvkit/` (the sample corpus included) once per VI; it now reads only the catalog files (primitives, vi.lib/OpenG/driver indexes and their category files, `_types.json`), and an added or removed one still changes the stamp.
 - **A Feedback Node's enable terminal is read and generated** — lvnet writes `feedback-node#6277::enable = 'Equal?'#6303::'x = y?'` (it was dropped, leaving the wire's source unread), JSON has an `enable` field, and generate stores the value only while the enable is True, as NI describes (while False the node "ignores the input value and returns the value from the last execution or iteration when the enable terminal was TRUE").
 - **Fix: FPGA VIs round-trip through verbose lvnet** — an XNode Invoke Node is named by its label, else `Invoke Node`; a hidden terminal that holds a constant stays hidden; a Feedback Node of delay N with no initializer holds an array of N.
