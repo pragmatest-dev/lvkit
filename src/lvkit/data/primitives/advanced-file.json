@@ -837,7 +837,7 @@
         }
       ],
       "verified": false,
-      "note": "terminal slots (parmIndex) from the appendix of #341, whose names equal the catalog's in slot order (#341 comment of 2026-12-04, all 88 ids); this id occurs in none of the 5,638 VIs read there",
+      "note": "terminal slots (parmIndex) from the appendix of #341, read with lvkit from the saved terminals of LabVIEW 2026's vi.lib and shipped VI folders and a ~10,000-VI application; its names equal the catalog's in slot order (#341 comment of 2026-12-04, all 88 ids)",
       "source": "vi-scripting-nodes-lv2025"
     },
     "8067": {
@@ -1189,7 +1189,7 @@
         }
       ],
       "verified": false,
-      "note": "terminal slots (parmIndex) from the appendix of #341, whose names equal the catalog's in slot order (#341 comment of 2026-12-04, all 88 ids); this id occurs in none of the 5,638 VIs read there",
+      "note": "terminal slots (parmIndex) from the appendix of #341, read with lvkit from the saved terminals of LabVIEW 2026's vi.lib and shipped VI folders and a ~10,000-VI application; its names equal the catalog's in slot order (#341 comment of 2026-12-04, all 88 ids)",
       "source": "vi-scripting-nodes-lv2025"
     },
     "8082": {
