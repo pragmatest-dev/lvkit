@@ -194,7 +194,7 @@ ruff check .
 python -m pyright src/
 ```
 
-See [`CLAUDE.md`](CLAUDE.md) for contributor workflow, code style, and how to add primitive or vi.lib mappings.
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for how pull requests are reviewed, and [`CLAUDE.md`](CLAUDE.md) for contributor workflow, code style, and how to add primitive or vi.lib mappings.
 
 ## License
 
