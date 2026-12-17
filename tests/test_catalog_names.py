@@ -214,3 +214,27 @@ def test_a_template_names_only_input_python_names(key: str, entry: dict) -> None
             and not name.startswith("_")
         }
         assert not stray, (key, template, stray, sorted(inputs))
+
+
+# The type words the catalog writes for an error cluster; ``Cluster`` is a cluster
+# whose fields the entry does not spell out, which an error terminal may be.
+_ERROR_TYPES = {"ErrorCluster", "Error"}
+_ERROR_LABEL_TYPES = _ERROR_TYPES | {"Cluster", "cluster"}
+
+
+def _is_error_label(name: str) -> bool:
+    return name.lower().replace("_", " ").startswith(("error in", "error out"))
+
+
+@pytest.mark.parametrize(("key", "entry"), _ENTRIES, ids=[k for k, _ in _ENTRIES])
+def test_an_error_label_sits_on_an_error_cluster(key: str, entry: dict) -> None:
+    """A terminal labelled ``error in`` / ``error out`` is an error cluster, and an
+    error cluster is labelled ``error in`` / ``error out``: a label on a terminal
+    of another type shows a list of NI's labels laid over the slots in the wrong
+    order (UDP Open's ``net address`` sat on its error cluster)."""
+    for terminal in entry["terminals"]:
+        name, type_ = terminal.get("name", ""), terminal.get("type")
+        if _is_error_label(name):
+            assert type_ in _ERROR_LABEL_TYPES, (key, terminal)
+        if type_ in _ERROR_TYPES:
+            assert _is_error_label(name), (key, terminal)

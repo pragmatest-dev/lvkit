@@ -12,50 +12,52 @@
         {
           "index": 2,
           "direction": "output",
-          "name": "service name",
+          "name": "port",
           "type": "NumUInt16"
         },
         {
           "index": 3,
           "direction": "output",
-          "name": "port",
+          "name": "connection ID",
           "type": "Refnum",
           "refnum_type": "udp_net_connection"
         },
         {
           "index": 7,
           "direction": "input",
-          "name": "",
+          "name": "net address",
           "type": "NumUInt32"
         },
         {
           "index": 8,
           "direction": "input",
-          "name": "net address",
+          "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
           "index": 9,
           "direction": "input",
-          "name": "error in (no error)",
-          "type": "NumInt32"
+          "name": "timeout ms (25000)",
+          "type": "NumInt32",
+          "default": 25000
         },
         {
           "index": 10,
           "direction": "input",
-          "name": "",
+          "name": "service name",
           "type": "String"
         },
         {
           "index": 11,
           "direction": "input",
-          "name": "",
+          "name": "port",
           "type": "NumUInt16"
         }
       ],
       "verified": false,
-      "note": "slots from the #341 appendix (saved terminals)",
-      "source": "vi-scripting-nodes-lv2025"
+      "note": "slots from the #341 appendix (saved terminals); each name is placed by its type, which no other terminal of the same direction shares (NI's page: inputs U32 net address, U16 port, string service name, I32 timeout ms, error in; outputs connection refnum connection ID, U16 port, error out)",
+      "source": "vi-scripting-nodes-lv2025",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/udp-open.html"
     },
     "1724": {
       "name": "UDP Read",
@@ -101,7 +103,8 @@
           "index": 9,
           "direction": "input",
           "name": "timeout ms (25000)",
-          "type": "NumInt32"
+          "type": "NumInt32",
+          "default": 25000
         },
         {
           "index": 10,
@@ -159,7 +162,8 @@
           "index": 9,
           "direction": "input",
           "name": "timeout ms (25000)",
-          "type": "NumInt32"
+          "type": "NumInt32",
+          "default": 25000
         },
         {
           "index": 10,

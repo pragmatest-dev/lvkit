@@ -3765,50 +3765,52 @@
         {
           "index": 3,
           "direction": "output",
-          "name": "function name",
+          "name": "",
           "type": "Path",
           "hidden": true
         },
         {
           "index": 4,
           "direction": "input",
-          "name": "error in (no error)",
+          "name": "",
           "type": "String",
           "hidden": true
         },
         {
           "index": 5,
           "direction": "output",
-          "name": "error out",
+          "name": "",
           "type": "String",
           "hidden": true
         },
         {
           "index": 6,
           "direction": "input",
-          "name": "function name",
+          "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
           "index": 7,
           "direction": "output",
-          "name": "error in (no error)",
+          "name": "error out",
           "type": "ErrorCluster"
         },
         {
           "index": 8,
           "direction": "input",
-          "name": "error out",
+          "name": "return type",
           "type": "Void"
         },
         {
           "index": 9,
           "direction": "output",
-          "name": "return type",
+          "name": "return value",
           "type": "Void"
         }
       ],
       "verified": false,
+      "note": "each name is placed by its type (NI's page: inputs session in, source file path, error in, return type; outputs session out, error out, return value); the hidden path and string terminals have no label on NI's page",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/call-matlab-function.html",
       "source": "vi-scripting-nodes-lv2025"
     }
   }
