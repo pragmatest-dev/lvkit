@@ -11,7 +11,8 @@ how VIs are stored; everything comes from NI's public documentation and from
 VIs people share. A small VI that shows one thing is the most useful
 contribution you can make.
 
-- **With an issue:** attach the smallest VI that shows the problem, with a
+- **With an issue:** attach the smallest VI that shows the problem, zipped
+  (GitHub does not accept `.vi` files as attachments), with a
   screenshot of its block diagram or front panel as LabVIEW shows it. A VI
   with a screenshot is the most helpful thing you can send: the screenshot
   shows us what lvkit should produce. If you can't take one, describe in words
