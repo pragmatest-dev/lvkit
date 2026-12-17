@@ -143,6 +143,12 @@ def _draw_wire_nets(nets: list[RenderWireNet], backend: Backend, theme: Theme) -
                 else:
                     # chain rectangles need the full TOTAL width to stay hollow
                     _draw_wire_pattern(branch, backend, pat_color, style.width)
+                # A patterned wire is drawn as links, not one stroke: an
+                # unpainted stroke of the wire's width carries its sink, so the
+                # wire is found and sized like any other.
+                backend.path(
+                    branch, stroke="none", stroke_width=style.width, data=sink_data
+                )
             elif style.edge_color is not None and style.core_width is not None:
                 # Two-band solid class wire: outer edge band, narrower center.
                 backend.path(
