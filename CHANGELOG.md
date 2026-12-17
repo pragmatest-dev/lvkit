@@ -3,6 +3,7 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **Fix: an unwired cluster input takes the cluster's saved default** — the function's fallback for an omitted cluster read only a scalar saved default, so a cluster saved with `Maximum Time = 10000` started at its type's default (`0`) while the panel metadata showed 10000; the fallback now reads the saved cluster or array value as a control's default does (`saved_control_default`).
 - **Fix: `structure X.lvproj` finds the classes and libraries inside a library** — it listed only classes the project file names itself, so a project of libraries holding classes showed none; it now matches `structure` on the project folder, and `structure` lists libraries, classes and VIs in path order, written with forward slashes on Windows too (#366).
 - **Fix: a VI given by a relative path finds its `../` dependencies** — `lvkit describe "X.vi"` run from the VI's own folder reported dependencies above it as missing; the result is now the same as with an absolute path (#363).
 - **Fix: tests no longer depend on a LabVIEW installed on the host** — LabVIEW detection is off in every test, so a developer machine with LabVIEW sees the same results as CI (#361).
