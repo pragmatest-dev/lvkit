@@ -134,7 +134,8 @@ def _draw_wire_nets(nets: list[RenderWireNet], backend: Backend, theme: Theme) -
         # the DIAGONAL (the only two non-solid presets in the corpus).
         pat_color = style.edge_color or style.color
         core_w = style.core_width or style.width
-        for branch in net.branches:
+        for branch, sink in zip(net.branches, net.sinks, strict=True):
+            sink_data = {"sink": sink}
             if style.fill_pattern:
                 if len(set(style.fill_pattern)) > 1:
                     # diagonal reads better at the narrower CORE width
@@ -144,7 +145,12 @@ def _draw_wire_nets(nets: list[RenderWireNet], backend: Backend, theme: Theme) -
                     _draw_wire_pattern(branch, backend, pat_color, style.width)
             elif style.edge_color is not None and style.core_width is not None:
                 # Two-band solid class wire: outer edge band, narrower center.
-                backend.path(branch, stroke=style.edge_color, stroke_width=style.width)
+                backend.path(
+                    branch,
+                    stroke=style.edge_color,
+                    stroke_width=style.width,
+                    data=sink_data,
+                )
                 backend.path(branch, stroke=style.color, stroke_width=style.core_width)
             else:
                 backend.path(
@@ -152,6 +158,7 @@ def _draw_wire_nets(nets: list[RenderWireNet], backend: Backend, theme: Theme) -
                     stroke=style.color,
                     stroke_width=style.width,
                     stroke_dasharray=dash,
+                    data=sink_data,
                 )
         for jx, jy in net.junctions:
             backend.circle(jx, jy, 3.0, fill=style.color)

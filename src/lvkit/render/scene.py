@@ -35,6 +35,7 @@ from ..models import (
     FPTerminal,
     LoopKind,
     LVType,
+    LVTypeKind,
     Terminal,
     TunnelMode,
     TunnelTerminal,
@@ -66,13 +67,7 @@ from .nodes import (
     resolve_subvi_source,
     string_const_display,
 )
-from .style import (
-    WireStyle,
-    numeric_repr,
-    type_family,
-    wire_carrier_type,
-    wire_style,
-)
+from .style import WireStyle, numeric_repr, type_family, wire_style
 from .wire_router import WireRouter, _compress, straighten_faithful
 
 logger = logging.getLogger(__name__)
@@ -265,6 +260,9 @@ class RenderWireNet:
     source: Wire | None  # the first wire in the net, for source metadata
     style: WireStyle
     branches: list[list[Point]] = field(default_factory=list)
+    # The raw uid of the sink terminal each branch ends at, parallel to
+    # ``branches``.
+    sinks: list[str] = field(default_factory=list)
     junctions: list[Point] = field(default_factory=list)
     # Receiving-terminal points where source/dest normalized types differ —
     # LabVIEW's implicit-conversion coercion dot (see style.coercion_key).
@@ -1007,6 +1005,28 @@ def _structure_borders(
     return result
 
 
+def _wire_carrier_type(
+    src_type: LVType | None,
+    dest_types: list[LVType | None],
+) -> LVType | None:
+    """The type a wire visually carries, reconciled from BOTH endpoints.
+
+    An auto-indexing For-Loop tunnel's inner terminal is typed as the ARRAY it
+    indexes, but it emits ONE ELEMENT per iteration. So a wire from an array
+    source into a scalar (non-array) destination — i.e. the array's element
+    type — carries the element (a THIN wire), not the array. Everywhere else
+    the source type already is the carried type.
+    """
+    if (
+        src_type is not None
+        and src_type.kind == LVTypeKind.ARRAY
+        and src_type.element_type is not None
+    ):
+        if any(dt is not None and dt.kind != LVTypeKind.ARRAY for dt in dest_types):
+            return src_type.element_type
+    return src_type
+
+
 _STUB = 9.0  # length a wire exits/enters a terminal along its edge normal
 
 
@@ -1556,6 +1576,7 @@ def _build_wire_nets(
         src_dir = _wire_role(source_term, "output")
 
         branches: list[list[Point]] = []
+        sinks: list[str] = []
         coercion_dots: list[Point] = []
         dest_types: list[LVType | None] = []
         for w in group:
@@ -1652,6 +1673,7 @@ def _build_wire_nets(
                 # draw).
                 branch = _compress([src_center, *mid, dst_center])
             branches.append(branch)
+            sinks.append(raw_dst)
             # Same obstacle/owner/confinement this branch was routed against,
             # keyed for the lane pass. net_index = len(nets) (this net is
             # appended after the group loop, so it will occupy that slot).
@@ -1682,7 +1704,7 @@ def _build_wire_nets(
         if not branches:
             continue
 
-        carrier = wire_carrier_type(
+        carrier = _wire_carrier_type(
             source_term.lv_type if source_term else None,
             dest_types,
         )
@@ -1695,6 +1717,7 @@ def _build_wire_nets(
                 source=group[0],
                 style=style,
                 branches=branches,
+                sinks=sinks,
                 coercion_dots=coercion_dots,
                 frame_path=path,
                 container_uid=_innermost_common_container(

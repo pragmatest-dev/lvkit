@@ -556,18 +556,24 @@ def test_two_saves_with_different_windows_line_up_by_content(
 _BAND_JS = """
 (function(){
   const bands=p=>[...p.querySelectorAll('g.hl.wirepath')].map(g=>{
-    const [wide,min]=g.children, shown=getComputedStyle(g);
+    const kids=[...g.children], min=kids[kids.length-1];
+    const wide=kids.length>1?kids[0]:null, shown=getComputedStyle(g);
     return {cls:g.getAttribute('class'), opacity:shown.opacity,
-            wide:wide.getAttribute('stroke-width'),
-            wideEffect:wide.getAttribute('vector-effect'),
+            wide:wide?wide.getAttribute('stroke-width'):null,
+            wideEffect:wide?wide.getAttribute('vector-effect'):null,
             min:getComputedStyle(min).strokeWidth,
             minEffect:min.getAttribute('vector-effect')};
   });
   const badges=p=>[...p.querySelectorAll('.hl-num')].map(t=>t.textContent);
   const wireChanges=CHANGES.map((c,i)=>({c,i})).filter(x=>x.c.kind==='wire');
+  const drawn=(p,u)=>{
+    const e=p.querySelector('svg path[data-sink="'+u+'"]');
+    return e?parseFloat(e.getAttribute('stroke-width')):null;
+  };
   lvkitReport({before:bands(beforePane), after:bands(afterPane),
     beforeBadges:badges(beforePane), afterBadges:badges(afterPane),
-    widths:wireChanges.map(x=>[x.c.change,x.c.path_width,x.c.path_before_width]),
+    widths:wireChanges.map(x=>[x.c.change,drawn(afterPane,x.c.uid),
+      drawn(beforePane,x.c.path_before_sink||x.c.uid)]),
     removedInBefore:wireChanges.filter(x=>x.c.change==='removed')
       .map(x=>beforePane.contains(rects[x.i])),
     numStroke:getComputedStyle(document.querySelector('.hl-num')).strokeWidth});
@@ -590,6 +596,7 @@ def test_a_modified_wire_is_banded_in_each_pane_at_rest(tmp_path: Path) -> None:
     page = _band_page(tmp_path, case / "A" / "case.vi", case / "B" / "case.vi")
     out = _run(page, "#frame=20:1")  # the frame the wire is rewired in
     _, width, width_before = out["widths"][0]
+    assert width == width_before == 1.2  # the stroke the renderer draws the wire at
     for side in ("before", "after"):
         (band,) = out[side]
         assert band["cls"] == "hl wirepath modified"

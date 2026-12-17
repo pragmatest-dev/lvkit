@@ -27,7 +27,6 @@ from ..parser.constants import (
 )
 from ..parser.models import ParsedWiringRule
 from ..parser.node_types import get_display_name
-from ..render.style import wire_carrier_type, wire_style
 from ..render_view import Picture
 from .core import uid_of
 from .describe import _body_child_nodes, _frame_child_nodes
@@ -166,14 +165,12 @@ class ElementChange:
     # "chain"), so the viewer draws the node's wires in its add/remove color.
     # None when layout is absent or the node has no drawable incident wire.
     chain_paths: list[list[Point]] | None = None
-    # The drawn width of each wire above, in diagram units -- the width the
-    # renderer draws that wire at (``wire_style`` of the type it carries), so the
-    # viewer's band scales with the wire. ``path_width`` is for ``path``,
-    # ``path_before_width`` for ``path_before``, ``chain_path_widths`` parallel to
+    # The sink terminal's uid of each wire above, which the rendered SVG's wire
+    # branches are tagged with (``data-sink``): ``path`` is the wire into ``uid``,
+    # ``path_before_sink`` the old wire's, ``chain_sinks`` parallel to
     # ``chain_paths``. None when the matching path is None.
-    path_width: float | None = None
-    path_before_width: float | None = None
-    chain_path_widths: list[float | None] | None = None
+    path_before_sink: str | None = None
+    chain_sinks: list[str] | None = None
     # ── Locality (which container/frame this element lives in) ───────────
     # Trailing UID of the INNERMOST enclosing Case structure or STACKED
     # Sequence the element sits in. None if the element is top-level, inside
@@ -275,9 +272,8 @@ class ChangeMap:
                     "chain_paths": [_poly(p) for p in c.chain_paths]
                     if c.chain_paths is not None
                     else None,
-                    "path_width": c.path_width,
-                    "path_before_width": c.path_before_width,
-                    "chain_path_widths": c.chain_path_widths,
+                    "path_before_sink": c.path_before_sink,
+                    "chain_sinks": c.chain_sinks,
                     "container_uid": c.container_uid,
                     "location_after": location_to_json(c.location_after),
                     "location_before": location_to_json(c.location_before),
@@ -676,29 +672,6 @@ def _wire_path(
     return None
 
 
-def _wire_width(
-    graph: InMemoryVIGraph,
-    wires: list[Wire],
-    sink_uid: str,
-) -> float | None:
-    """The width ``render/scene.py`` draws the wire INTO ``sink_uid`` at: the
-    ``wire_style`` of the type it carries, reconciled from its source terminal
-    and every destination of that source (``wire_carrier_type``). None when no
-    wire ends at ``sink_uid``."""
-    for w in wires:
-        if uid_of(w.dest.terminal_id) != sink_uid:
-            continue
-        source = graph.get_terminal(w.source.terminal_id)
-        dest_types = []
-        for other in wires:
-            if other.source.terminal_id == w.source.terminal_id:
-                dest = graph.get_terminal(other.dest.terminal_id)
-                dest_types.append(dest.lv_type if dest else None)
-        carrier = wire_carrier_type(source.lv_type if source else None, dest_types)
-        return wire_style(carrier).width
-    return None
-
-
 # An element "owns" the wires incident to it: for an added/removed node,
 # constant, or terminal, every incident wire is itself new/gone, so it belongs
 # to that element's add/remove — drawn as its ``chain_paths`` AND suppressed from
@@ -731,28 +704,27 @@ def _incident_wires(wires: list[Wire], match: _WireMatch) -> list[Wire]:
 
 
 def _chain(
-    graph: InMemoryVIGraph,
     layout: Layout | None,
     wires: list[Wire],
     match: _WireMatch,
-) -> tuple[list[list[Point]] | None, list[float | None] | None]:
+) -> tuple[list[list[Point]] | None, list[str] | None]:
     """An element's wire "chain", drawn in its add/remove colour: the polyline
-    of every drawable wire matched by ``match`` and the width each is drawn at
-    (``ElementChange.chain_paths`` / ``chain_path_widths``, in the same order).
-    A wire is keyed by its sink terminal (an input takes one wire, so sinks are
+    of every drawable wire matched by ``match`` and the uid of the sink it ends
+    at (``ElementChange.chain_paths`` / ``chain_sinks``, in the same order). A
+    wire is keyed by its sink terminal (an input takes one wire, so sinks are
     unique across the incident set). Both None when layout is absent or no
     incident wire is drawable."""
     if layout is None:
         return None, None
     paths: list[list[Point]] = []
-    widths: list[float | None] = []
+    sinks: list[str] = []
     for w in _incident_wires(wires, match):
         sink = uid_of(w.dest.terminal_id)
         path = _wire_path(layout, wires, sink)
         if path is not None:
             paths.append(path)
-            widths.append(_wire_width(graph, wires, sink))
-    return (paths, widths) if paths else (None, None)
+            sinks.append(sink)
+    return (paths, sinks) if paths else (None, None)
 
 
 def _node_bounds(layout: Layout | None, uid: str) -> Rect | None:
@@ -1250,7 +1222,7 @@ def _wire_changes(
         # change — removed → base, added & modified → head. A "modified" wire
         # ALSO carries the OLD (base) routing so the viewer can dash it.
         path_before: list[Point] | None = None
-        path_before_width: float | None = None
+        path_before_sink: str | None = None
         if change == "removed":
             assert entry_a is not None
             dest_end = entry_a[3]
@@ -1267,7 +1239,6 @@ def _wire_changes(
             # the old "was ←" wording produced once ← was ASCII-mapped to =.
             detail = f"← {old_label}"
             path = _wire_path(layout_a, wires_a, uid_of(dest_end.terminal_id))
-            path_width = _wire_width(graph_a, wires_a, uid_of(dest_end.terminal_id))
             # Own pane is base (removed) -- reveal the OTHER (head) pane's
             # frame around this wire's surviving endpoint(s).
             endpoints = _other_pane_endpoints(
@@ -1285,7 +1256,6 @@ def _wire_changes(
             new_label = label_of(entry_b[2], vb, b, self_terms_b, consts_b)
             bounds = _point_rect(layout_b, uid_of(dest_end.terminal_id))
             path = _wire_path(layout_b, wires_b, uid_of(dest_end.terminal_id))
-            path_width = _wire_width(graph_b, wires_b, uid_of(dest_end.terminal_id))
             # Own pane is head (added & modified alike) -- reveal the OTHER
             # (base) pane's frame around this wire's surviving endpoint(s).
             endpoints = _other_pane_endpoints(
@@ -1317,9 +1287,7 @@ def _wire_changes(
                     wires_a,
                     uid_of(entry_a[3].terminal_id),
                 )
-                path_before_width = _wire_width(
-                    graph_a, wires_a, uid_of(entry_a[3].terminal_id)
-                )
+                path_before_sink = uid_of(entry_a[3].terminal_id)
 
         # Locality: the SINK node's own already-stamped context (see
         # ``_collect_elements``) — removed uses the base-side map (a), added/
@@ -1353,8 +1321,7 @@ def _wire_changes(
                 detail=detail,
                 path=path,
                 path_before=path_before,
-                path_width=path_width,
-                path_before_width=path_before_width,
+                path_before_sink=path_before_sink,
                 container_uid=container_uid,
                 location_after=location_after,
                 location_before=location_before,
@@ -1834,9 +1801,7 @@ def _constant_changes(
     def added(cb: Constant) -> ElementChange:
         uid = uid_of(cb.id)
         cu, location = _constant_locality(cb, b)
-        chain_paths, chain_widths = _chain(
-            graph_b, layout_b, wires_b, _node_incident(uid)
-        )
+        chain_paths, chain_sinks = _chain(layout_b, wires_b, _node_incident(uid))
         return ElementChange(
             uid,
             cb.id,
@@ -1846,7 +1811,7 @@ def _constant_changes(
             _node_bounds(layout_b, uid),
             detail=value_disp(cb.value),
             chain_paths=chain_paths,
-            chain_path_widths=chain_widths,
+            chain_sinks=chain_sinks,
             container_uid=cu,
             location_after=location,
         )
@@ -1854,9 +1819,7 @@ def _constant_changes(
     def removed(ca: Constant) -> ElementChange:
         uid = uid_of(ca.id)
         cu, location = _constant_locality(ca, a)
-        chain_paths, chain_widths = _chain(
-            graph_a, layout_a, wires_a, _node_incident(uid)
-        )
+        chain_paths, chain_sinks = _chain(layout_a, wires_a, _node_incident(uid))
         return ElementChange(
             uid,
             ca.id,
@@ -1866,7 +1829,7 @@ def _constant_changes(
             _node_bounds(layout_a, uid),
             detail=value_disp(ca.value),
             chain_paths=chain_paths,
-            chain_path_widths=chain_widths,
+            chain_sinks=chain_sinks,
             container_uid=cu,
             location_before=location,
         )
@@ -2154,8 +2117,8 @@ def _terminal_changes(
         return "indicator" if t.is_indicator else "control"
 
     def added(tb: FPTerminal) -> ElementChange:
-        chain_paths, chain_widths = _chain(
-            graph_b, layout_b, wires_b, _term_incident(uid_of(tb.id))
+        chain_paths, chain_sinks = _chain(
+            layout_b, wires_b, _term_incident(uid_of(tb.id))
         )
         return _with_panel(
             ElementChange(
@@ -2167,14 +2130,14 @@ def _terminal_changes(
                 _node_bounds(layout_b, uid_of(tb.id)),
                 element=word(tb),
                 chain_paths=chain_paths,
-                chain_path_widths=chain_widths,
+                chain_sinks=chain_sinks,
             ),
             panel.claim_control(None, tb.fp_dco_uid),
         )
 
     def removed(ta: FPTerminal) -> ElementChange:
-        chain_paths, chain_widths = _chain(
-            graph_a, layout_a, wires_a, _term_incident(uid_of(ta.id))
+        chain_paths, chain_sinks = _chain(
+            layout_a, wires_a, _term_incident(uid_of(ta.id))
         )
         return _with_panel(
             ElementChange(
@@ -2186,7 +2149,7 @@ def _terminal_changes(
                 _node_bounds(layout_a, uid_of(ta.id)),
                 element=word(ta),
                 chain_paths=chain_paths,
-                chain_path_widths=chain_widths,
+                chain_sinks=chain_sinks,
             ),
             panel.claim_control(ta.fp_dco_uid, None),
         )
@@ -2480,8 +2443,8 @@ def diff_uid(
         # own incident wires; a structure's "chain" would be every wire
         # anywhere inside it (task #27 -- viewer-only geometry, noise even
         # in the map, and never used for a structure highlight).
-        chain, chain_widths = (
-            _chain(graph_b, layout_b, wires_b, _node_incident(uid))
+        chain, chain_sinks = (
+            _chain(layout_b, wires_b, _node_incident(uid))
             if kind == "node"
             else (None, None)
         )
@@ -2494,7 +2457,7 @@ def diff_uid(
                 _elem_label(op, kind),
                 _node_bounds(layout_b, uid),
                 chain_paths=chain,
-                chain_path_widths=chain_widths,
+                chain_sinks=chain_sinks,
                 container_uid=entry.container_uid,
                 location_after=entry.location,
             )
@@ -2503,8 +2466,8 @@ def diff_uid(
     for uid in a.keys() - b.keys() - matched_a:
         entry = a[uid]
         op, kind = entry.op, entry.kind
-        chain, chain_widths = (
-            _chain(graph_a, layout_a, wires_a, _node_incident(uid))
+        chain, chain_sinks = (
+            _chain(layout_a, wires_a, _node_incident(uid))
             if kind == "node"
             else (None, None)
         )
@@ -2517,7 +2480,7 @@ def diff_uid(
                 _elem_label(op, kind),
                 _node_bounds(layout_a, uid),
                 chain_paths=chain,
-                chain_path_widths=chain_widths,
+                chain_sinks=chain_sinks,
                 container_uid=entry.container_uid,
                 location_before=entry.location,
             )

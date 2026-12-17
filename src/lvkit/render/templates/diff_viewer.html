@@ -583,14 +583,25 @@ function selectorBounds(pane, uid){
   _selBoxCache[key]=box;
   return box;
 }
+// The drawn width of the wire into terminal `sink` in `pane`'s diagram, in diagram
+// units: the stroke-width of the branch the renderer tagged `data-sink`. null when
+// the pane draws no such wire.
+function drawnWidth(pane, sink){
+  if(sink==null)return null;
+  const el=pane.querySelector('svg path[data-sink="'+CSS.escape(sink)+'"]');
+  const w=el?parseFloat(el.getAttribute('stroke-width')):NaN;
+  return isNaN(w)?null:w;
+}
 // A faithful wire band (change-map `path`): a group of two opaque strokes tracing
-// the real drawn wire — one `width`+3 diagram units wide (scales with zoom like
-// the wire), one a fixed 4 screen px (non-scaling) — made translucent as a group
-// by CSS so the wire's own colour reads through. Used for wire changes AND for a
-// node's incident "chain" wires. label=null draws no badge (chain wires ride
-// under the node's number). `width` is the wire's drawn width from the change map.
-function drawPoly(pane, points, cls, label, width){
+// the real drawn wire — one the wire's drawn width +3 diagram units wide (scales
+// with zoom like the wire), one a fixed 4 screen px (non-scaling) — made
+// translucent as a group by CSS so the wire's own colour reads through. Used for
+// wire changes AND for a node's incident "chain" wires. label=null draws no badge
+// (chain wires ride under the node's number). `sink` is the uid of the terminal
+// the wire ends at, which names the drawn wire in the pane's diagram.
+function drawPoly(pane, points, cls, label, sink){
   const svg=pane.querySelector('svg'); if(!svg||!points||points.length<2)return null;
+  const width=drawnWidth(pane, sink);
   const layer=layerOf(svg);
   const d=points.map((p,k)=>(k?'L':'M')+p[0]+' '+p[1]).join(' ');
   const g=document.createElementNS(SVGNS,'g');
@@ -679,14 +690,14 @@ CHANGES.forEach((c,i)=>{
       // NB: polylines carry ONLY the change class (added/removed/modified) —
       // never the kind (node/wire/structure), whose fill rules (.hl.node.added,
       // .hl.wire.removed) would fill the open path into a solid blob.
-      const prim=drawPoly(pane, c.path, c.change, i+1, c.path_width);
+      const prim=drawPoly(pane, c.path, c.change, i+1, c.uid);
       if(prim){
         rects[i]=prim.r; nums[i]=prim.t; layers[i]=prim.layer;
         // Reassigned: the OLD wire, in the BEFORE pane (where it is drawn), with
         // the same badge number — each side marks its own wire at rest.
         if(c.change==='modified' && c.path_before)
           ghosts[i]=drawPoly(beforePane, c.path_before, c.change, i+1,
-                             c.path_before_width);
+                             c.path_before_sink);
       }
     }
   } else if(bnd(c)){
@@ -703,7 +714,7 @@ CHANGES.forEach((c,i)=>{
       if(c.kind!=='structure' && !isFp()) (c.chain_paths||[]).forEach((pp,k)=>{
         // 'chain' → hidden at rest; revealed only when this node is selected.
         const w=drawPoly(pane, pp, c.change+' chain', null,
-                         (c.chain_path_widths||[])[k]); if(w) parts[i].push(w.r);
+                         (c.chain_sinks||[])[k]); if(w) parts[i].push(w.r);
       });
       // A modified node lives in BOTH versions: mirror it into the before pane.
       if(c.change==='modified' && bndBefore(c))
