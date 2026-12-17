@@ -542,6 +542,28 @@ def context_help_type_text(lv_type: LVType | None) -> str:
     return ut or "?"
 
 
+def wire_carrier_type(
+    src_type: LVType | None,
+    dest_types: list[LVType | None],
+) -> LVType | None:
+    """The type a wire visually carries, reconciled from BOTH endpoints.
+
+    An auto-indexing For-Loop tunnel's inner terminal is typed as the ARRAY it
+    indexes, but it emits ONE ELEMENT per iteration. So a wire from an array
+    source into a scalar (non-array) destination — i.e. the array's element
+    type — carries the element (a THIN wire), not the array. Everywhere else
+    the source type already is the carried type.
+    """
+    if (
+        src_type is not None
+        and src_type.kind == LVTypeKind.ARRAY
+        and src_type.element_type is not None
+    ):
+        if any(dt is not None and dt.kind != LVTypeKind.ARRAY for dt in dest_types):
+            return src_type.element_type
+    return src_type
+
+
 def wire_style(
     lv_type: LVType | None,
     theme: Theme = DEFAULT_THEME,

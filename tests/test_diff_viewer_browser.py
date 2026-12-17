@@ -549,3 +549,63 @@ def test_two_saves_with_different_windows_line_up_by_content(
     assert before["window"] != after["window"]
     assert abs(before["x"] - after["x"]) < 1 and abs(before["y"] - after["y"]) < 1
     assert abs(before["w"] - after["w"]) < 1 and abs(before["h"] - after["h"]) < 1
+
+
+# ── A changed wire's band ────────────────────────────────────────────────────
+
+_BAND_JS = """
+(function(){
+  const bands=p=>[...p.querySelectorAll('g.hl.wirepath')].map(g=>{
+    const [wide,min]=g.children, shown=getComputedStyle(g);
+    return {cls:g.getAttribute('class'), opacity:shown.opacity,
+            wide:wide.getAttribute('stroke-width'),
+            wideEffect:wide.getAttribute('vector-effect'),
+            min:getComputedStyle(min).strokeWidth,
+            minEffect:min.getAttribute('vector-effect')};
+  });
+  const badges=p=>[...p.querySelectorAll('.hl-num')].map(t=>t.textContent);
+  const wireChanges=CHANGES.map((c,i)=>({c,i})).filter(x=>x.c.kind==='wire');
+  lvkitReport({before:bands(beforePane), after:bands(afterPane),
+    beforeBadges:badges(beforePane), afterBadges:badges(afterPane),
+    widths:wireChanges.map(x=>[x.c.change,x.c.path_width,x.c.path_before_width]),
+    removedInBefore:wireChanges.filter(x=>x.c.change==='removed')
+      .map(x=>beforePane.contains(rects[x.i])),
+    numStroke:getComputedStyle(document.querySelector('.hl-num')).strokeWidth});
+})();
+"""
+
+
+def _band_page(tmp_path: Path, before: Path, after: Path) -> Path:
+    body = diff_vi_files(before, after, fmt="html", warm_index=False)
+    assert body is not None
+    page = tmp_path / "bands.html"
+    page.write_text(
+        f"{body.body}<script>{_REPORT_JS}{_BAND_JS}</script>", encoding="utf-8"
+    )
+    return page
+
+
+def test_a_modified_wire_is_banded_in_each_pane_at_rest(tmp_path: Path) -> None:
+    case = Path(__file__).parent / "data" / "issue376"
+    page = _band_page(tmp_path, case / "A" / "case.vi", case / "B" / "case.vi")
+    out = _run(page, "#frame=20:1")  # the frame the wire is rewired in
+    _, width, width_before = out["widths"][0]
+    for side in ("before", "after"):
+        (band,) = out[side]
+        assert band["cls"] == "hl wirepath modified"
+        assert float(band["wide"]) == width + 3 == width_before + 3
+        assert band["wideEffect"] is None
+        assert band["min"] == "4px"
+        assert band["minEffect"] == "non-scaling-stroke"
+        assert band["opacity"] == "0.75"
+    assert out["beforeBadges"] == ["1"] and out["afterBadges"] == ["1"]
+    assert out["numStroke"] == "2px"
+
+
+@pytest.mark.needs_samples
+def test_a_removed_wire_is_banded_in_the_before_pane(
+    tmp_path: Path, vi_diff_pair
+) -> None:
+    out = _run(_band_page(tmp_path, vi_diff_pair.base, vi_diff_pair.head))
+    assert out["removedInBefore"] and all(out["removedInBefore"])
+    assert any(change == "removed" for change, *_ in out["widths"])
