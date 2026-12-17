@@ -3738,8 +3738,10 @@
       ],
       "verified": false,
       "source": "vi-scripting-nodes-lv2025"
-    },
-    "24210": {
+    }
+  },
+  "node_types": {
+    "Class0193": {
       "name": "Call MATLAB Function",
       "terminals": [
         {
@@ -3809,7 +3811,7 @@
         }
       ],
       "verified": false,
-      "note": "each name is placed by its type (NI's page: inputs session in, source file path, error in, return type; outputs session out, error out, return value); the hidden path and string terminals have no label on NI's page",
+      "note": "saved as its own node class (heap class Class0193), not as a primitive; slots as saved in NI's examples; each name is placed by its type (NI's page: inputs session in, source file path, error in, return type; outputs session out, error out, return value); the hidden path and string terminals have no label on NI's page",
       "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/call-matlab-function.html",
       "source": "vi-scripting-nodes-lv2025"
     }

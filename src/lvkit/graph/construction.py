@@ -53,6 +53,7 @@ from ..parser.node_types import (
     FeedbackNode,
     SelectNode,
     SubVINode,
+    get_display_name,
 )
 from ..parser.node_types import (
     PrimitiveNode as ParserPrimitiveNode,
@@ -999,13 +1000,11 @@ class ConstructionMixin:
                 resolved = self.primitive_catalog.resolve(prim_id=node.prim_res_id)
                 if resolved:
                     node_name = resolved.name
-
-            if not node_name and node.node_type:
-                resolved_nt = self.primitive_catalog.resolve_by_node_type(
-                    node.node_type
-                )
-                if resolved_nt:
-                    node_name = resolved_nt.name
+            elif node.node_type and node_name == node.node_type:
+                # A node the parser could name only by its class (no handler, no
+                # label) is named by the run's catalog entry for that class: a
+                # node LabVIEW saves as a class of its own, the Python Node.
+                node_name = get_display_name(node.node_type, self.primitive_catalog)
 
             # For older VIs the node has no label (pylabview cannot decode
             # binary textRec indices), so its name is the node type's generic one.
