@@ -64,7 +64,13 @@ def border_terminal_name(op: AnyGraphNode, term: Terminal) -> str:
             return BorderKind.ITERATION.value
         if term.id == op.stop_condition_terminal:
             return BorderKind.CONDITION.value
-    return _terminal_display_name(term) or "terminal"
+    name = _terminal_display_name(term)
+    if name is None:
+        raise AssertionError(
+            f"structure terminal {term.id!r} is neither a tunnel, the iteration "
+            f"terminal, the conditional terminal nor a named terminal"
+        )
+    return name
 
 
 def outer_tunnels(op: AnyGraphNode) -> list[TunnelTerminal]:

@@ -19,12 +19,14 @@ from tests.diff_frame_tunnel_diagrams import (
     FLAG_B,
     INC,
     INPUT,
+    NUMBER_A,
     NUMBER_B,
     bare_xml,
     case_xml,
     conditional_loop_xml,
     loop_xml,
     register_loop_xml,
+    two_tunnel_case_xml,
     wrapped_case_xml,
     wrapped_loop_xml,
 )
@@ -271,13 +273,15 @@ class TestBorderTerminals:
             loop_xml("whileLoop"),
             loop_xml("whileLoop", control_from=FLAG_B),
         )
-        assert text == ("~ loop conditional terminal = .not. x? (was .not. x?)")
+        assert text == (
+            "~ loop conditional terminal = Not#2..not. x? (was Not#1..not. x?)"
+        )
         assert [_wire_view(c) for c in changes] == [
             (
                 "wire",
                 "modified",
                 "loop conditional terminal",
-                "← .not. x? (was .not. x?)",
+                "← Not#2..not. x? (was Not#1..not. x?)",
                 "400",
                 [],
                 [],
@@ -333,3 +337,42 @@ class TestBorderTerminals:
         assert [(c["kind"], c["change"], c["detail"]) for c in changes] == [
             ("tunnel", "modified", "condition ← .not. x? (was .not. x?)")
         ]
+
+
+class TestTunnelIdentity:
+    """Tunnels that LabVIEW re-keyed are paired by what they connect, not by
+    their order."""
+
+    def test_two_rekeyed_tunnels_from_one_wire_keep_their_wires(
+        self, tmp_path: Path
+    ) -> None:
+        text, changes = _diff(
+            tmp_path, two_tunnel_case_xml(), two_tunnel_case_xml(swapped=True)
+        )
+        assert text == ""
+        assert changes == []
+
+
+class TestEndLabels:
+    """A wire end is named by its owner, as the node lines name it, where the bare
+    names would read the same."""
+
+    def test_two_tunnels_that_trade_wires_are_told_apart(self, tmp_path: Path) -> None:
+        text, changes = _diff(
+            tmp_path, two_tunnel_case_xml(), two_tunnel_case_xml(crossed=True)
+        )
+        wire_lines = [line for line in text.splitlines() if line.startswith("~")]
+        assert (
+            wire_lines
+            == [
+                "~     x = case-structure#600.in1 (was case-structure#600.in0)",
+                "~     x = case-structure#600.in0 (was case-structure#600.in1)",
+            ]
+            * 2
+        )
+        assert {c["label"] for c in changes} == {"x"}
+
+    def test_an_input_tunnel_is_named_by_its_structure(self, tmp_path: Path) -> None:
+        text, changes = _diff(tmp_path, case_xml(), case_xml(input_from=NUMBER_A))
+        assert text == "~ case-structure#600.in0 = x+1 (was x-1)"
+        assert [c["label"] for c in changes] == ["case-structure#600.in0"]

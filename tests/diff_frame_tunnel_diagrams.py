@@ -133,6 +133,59 @@ def case_xml(
     return _root_with([case], wires)
 
 
+def two_tunnel_case_xml(*, swapped: bool = False, crossed: bool = False) -> str:
+    """An integer Case Structure with two input tunnels, both fed from the one
+    producer terminal ``NUMBER_A``. In each frame an Increment reads one tunnel's
+    face and a Decrement the other's. ``swapped`` is the same diagram saved again:
+    both tunnels have new uids and the one listed first feeds the Decrement.
+    ``crossed`` keeps the uids but has the Increment and the Decrement read the
+    other tunnel."""
+    c = CASE
+    shift = 500 if swapped else 0
+    first, second = c + 20 + shift, c + 40 + shift
+    reads_inc, reads_dec = (second, first) if swapped or crossed else (first, second)
+    selector = dco("caseSel", c + 2, type_id=I32, faces=[c + 11, c + 12, c + 1])
+    border = (
+        term(c + 1, selector)
+        + tunnel("csTun", first, first + 1, [first + 2, first + 3])
+        + tunnel("csTun", second, second + 1, [second + 2, second + 3])
+    )
+    wires = [
+        wire(901, NUMBER_A, first),
+        wire(902, NUMBER_A, c + 1),
+        wire(903, NUMBER_A, second),
+    ]
+    frames = ""
+    for i in range(2):
+        base = c + 100 * (i + 1)
+        inc, dec = base + 10, base + 20
+        faces = [
+            face(c + 11 + i, c + 2),
+            face(first + 2 + i, first + 1),
+            face(second + 2 + i, second + 1),
+        ]
+        frames += diag(
+            base,
+            nodes=[
+                srn(base + 1, faces),
+                f'<SL__arrayElement uid="{inc}" />',
+                f'<SL__arrayElement uid="{dec}" />',
+            ],
+            structures=[increment(inc), one_input_primitive(dec, DECREMENT)],
+        )
+        wires += [
+            wire(910 + i, reads_inc + 2 + i, inc + 3),
+            wire(912 + i, reads_dec + 2 + i, dec + 3),
+        ]
+    case = (
+        f'<SL__arrayElement class="caseStruct" uid="{c}">'
+        f'<termList elements="3">{border}</termList>'
+        f'<diagramList elements="2">{frames}</diagramList>'
+        f"{_selector_xml('integer', CASE_FRAMES, True)}</SL__arrayElement>"
+    )
+    return _root_with([case], wires)
+
+
 LOOP = 400
 ITERATION = LOOP + 90002  # the loop's iteration terminal ``i`` (structure_diagrams)
 

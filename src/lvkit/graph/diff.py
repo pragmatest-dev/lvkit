@@ -20,6 +20,11 @@ from ..models import (
     Terminal,
     TunnelTerminal,
 )
+from ..parser.constants import (
+    TUNNEL_CLASS_CASE_SEL,
+    TUNNEL_CLASS_LMAX,
+    TUNNEL_CLASS_PARALLEL,
+)
 from ..parser.models import ParsedWiringRule
 from ..parser.node_types import get_display_name
 from ..render.style import wire_carrier_type, wire_style
@@ -30,6 +35,7 @@ from .diff_frames import (
     FrameMatching,
     FramePairs,
     Location,
+    face_frame_position,
     frame_display,
     frame_location,
     frame_match_key,
@@ -43,10 +49,11 @@ from .diff_frames import (
 )
 from .diff_settings import holders_by_uid, settings_change_text
 from .diff_tunnels import (
-    correlate_tunnels,
+    StructureTunnels,
+    TunnelIdentity,
+    pair_tunnels,
     terminal_wiring,
     tunnel_bridges,
-    tunnel_identity,
 )
 from .models import (
     CURATED_KIND_FLAGS,
@@ -77,12 +84,14 @@ from .netlist import (
     instance_line,
     scope_header,
 )
-from .netref_text import net_names
+from .netlist_models import NetlistModule, NodeTerminal
+from .netref_text import NetNames, net_names, ref_render
 from .op_walk import (
     _const_value_str,
     _terminal_display_name,
 )
 from .operations import frame_key, frame_position
+from .terminal_net import terminal_net_ref
 from .tunnel_names import (
     border_terminal_name,
     carried_name,
@@ -857,6 +866,10 @@ def _sink_sort_key(key: tuple[str, object]) -> tuple:
     return (uid_sort(node_key), term_rank)
 
 
+# The border terminals a structure has one of: named by their kind alone.
+_SINGLE_BORDERS = (TUNNEL_CLASS_CASE_SEL, TUNNEL_CLASS_LMAX, TUNNEL_CLASS_PARALLEL)
+
+
 def _wire_changes(
     graph_a: InMemoryVIGraph,
     graph_b: InMemoryVIGraph,
@@ -868,7 +881,9 @@ def _wire_changes(
     fuzzy: dict[str, str],
     layout_a: Layout | None,
     layout_b: Layout | None,
-    frame_pairs: list[FramePairs],
+    identity: TunnelIdentity,
+    names_a: NetNames,
+    names_b: NetNames,
     changed_terms: set[str] | None = None,
 ) -> list[ElementChange]:
     """Wire endpoint diff (task #10), keyed on the SINK (input) terminal.
@@ -986,6 +1001,30 @@ def _wire_changes(
         vb, public_only=False
     )
 
+    def border_name(
+        end: WireEnd, elems: dict[str, _ElemInfo]
+    ) -> tuple[str | None, str] | None:
+        """A structure border end's name: what it carries (a tunnel's outside
+        wire, by the terminal at its other end) or None, and its kind in
+        LabVIEW's words. None when ``end`` is not a border of a structure."""
+        entry = elems.get(uid_of(end.node_id))
+        if entry is None or entry.kind != "structure":
+            return None
+        tt = next((t for t in entry.op.terminals if t.id == end.terminal_id), None)
+        if tt is None:
+            return None
+        graph_x, wires_x = (graph_a, wires_a) if elems is a else (graph_b, wires_b)
+        # A tunnel's inner face is named by what its outside wire carries; any
+        # other border terminal by its LabVIEW name.
+        carried = (
+            carried_name(graph_x, wires_x, tt.paired_id)
+            if isinstance(tt, TunnelTerminal)
+            and tt.boundary == "inner"
+            and tt.paired_id
+            else None
+        )
+        return carried, border_terminal_name(entry.op, tt)
+
     def label_of(
         end: WireEnd,
         vi_self: str,
@@ -1000,21 +1039,8 @@ def _wire_changes(
         term_key = end.index if end.index is not None else end.name
         terminals: list[Terminal] = []
         owner_label: str | None = None
-        border = elems.get(uid_of(end.node_id))
-        if border is not None and border.kind == "structure":
-            graph_x, wires_x = (graph_a, wires_a) if elems is a else (graph_b, wires_b)
-            tt = next((t for t in border.op.terminals if t.id == end.terminal_id), None)
-            if tt is not None:
-                # A tunnel's inner face is named by what its outside wire
-                # carries; any other border terminal by its LabVIEW name.
-                carried = (
-                    carried_name(graph_x, wires_x, tt.paired_id)
-                    if isinstance(tt, TunnelTerminal)
-                    and tt.boundary == "inner"
-                    and tt.paired_id
-                    else None
-                )
-                return carried or border_terminal_name(border.op, tt)
+        if (border := border_name(end, elems)) is not None:
+            return border[0] or border[1]
         if end.node_id == vi_self:
             terminals = self_terms
         else:
@@ -1055,27 +1081,41 @@ def _wire_changes(
         if entry is None or entry.kind != "structure":
             return location, None
         op = entry.op
-        term = graph.get_terminal(end.terminal_id)
-        if isinstance(term, TunnelTerminal) and term.boundary == "inner":
-            position = term.frame_position
-            if position is None and (frames := frames_of(op)) is not None:
-                position = frame_position(frames, term.frame)
-            if position is not None and is_interactive_struct(op):
-                location = (*location, frame_step(op, position))
+        if graph.inside_face(end.terminal_id) is not None:
+            position = face_frame_position(graph, op, end.terminal_id)
+            if position is not None:
+                location = frame_location(op, location, position)
             return location, uid_of(op.id)
         if isinstance(op, LoopNode) and end.terminal_id == op.stop_condition_terminal:
             return location, uid_of(op.id)
         return location, None
 
-    identity = tunnel_identity(
-        [(ea.op, eb.op) for ea, eb in _matched_structure_pairs(a, b, exact, fuzzy)],
-        wires_a,
-        wires_b,
-        va,
-        vb,
-        h2b,
-        frame_pairs,
-    )
+    def net_label(graph: InMemoryVIGraph, names: NetNames, end: WireEnd) -> str | None:
+        """The wire end written as the netlist's node lines write it
+        (``DAQmx Write.vi#4.task out``, ``flat-sequence#3429.out28``); None when
+        the netlist holds no net for that terminal."""
+        ref = terminal_net_ref(graph, end.terminal_id)
+        if ref is None or (
+            isinstance(ref, NodeTerminal) and ref.node_uid not in names.names_by_uid
+        ):
+            return None
+        return ref_render(ref, names, qualified=True)
+
+    def unnamed_border(
+        end: WireEnd, elems: dict[str, _ElemInfo], graph: InMemoryVIGraph
+    ) -> bool:
+        """Whether ``end`` is a tunnel that reads only as its kind (``tunnel``,
+        ``last value tunnel``), not by what it carries: a structure has many,
+        where it has one case selector, count terminal or parallel instances
+        terminal."""
+        border = border_name(end, elems)
+        term = graph.get_terminal(end.terminal_id)
+        return (
+            border is not None
+            and border[0] is None
+            and isinstance(term, TunnelTerminal)
+            and term.tunnel_type not in _SINGLE_BORDERS
+        )
 
     def keyed_sinks(
         graph: InMemoryVIGraph,
@@ -1215,6 +1255,8 @@ def _wire_changes(
             assert entry_a is not None
             dest_end = entry_a[3]
             sink_label = label_of(dest_end, va, a, self_terms_a, consts_a)
+            if unnamed_border(dest_end, a, graph_a):
+                sink_label = net_label(graph_a, names_a, dest_end) or sink_label
             old_label = label_of(entry_a[2], va, a, self_terms_a, consts_a)
             bounds = _point_rect(layout_a, uid_of(dest_end.terminal_id))
             bounds_before = _point_rect(layout_a, uid_of(entry_a[2].terminal_id))
@@ -1238,6 +1280,8 @@ def _wire_changes(
             assert entry_b is not None
             dest_end = entry_b[3]
             sink_label = label_of(dest_end, vb, b, self_terms_b, consts_b)
+            if unnamed_border(dest_end, b, graph_b):
+                sink_label = net_label(graph_b, names_b, dest_end) or sink_label
             new_label = label_of(entry_b[2], vb, b, self_terms_b, consts_b)
             bounds = _point_rect(layout_b, uid_of(dest_end.terminal_id))
             path = _wire_path(layout_b, wires_b, uid_of(dest_end.terminal_id))
@@ -1256,6 +1300,13 @@ def _wire_changes(
             else:
                 assert entry_a is not None
                 old_label = label_of(entry_a[2], va, a, self_terms_a, consts_a)
+                if old_label == new_label:
+                    # Bare names that read the same: name both ends by their
+                    # owner, as the node lines do.
+                    now = net_label(graph_b, names_b, entry_b[2])
+                    was = net_label(graph_a, names_a, entry_a[2])
+                    if now is not None and was is not None:
+                        new_label, old_label = now, was
                 bounds_before = _point_rect(
                     layout_a,
                     uid_of(entry_a[2].terminal_id),
@@ -1594,6 +1645,7 @@ def _struct_tunnel_changes(
     graph_b: InMemoryVIGraph,
     entry_a: _ElemInfo,
     entry_b: _ElemInfo,
+    tunnels: StructureTunnels,
     wires_a: list[Wire],
     wires_b: list[Wire],
     va: str,
@@ -1618,9 +1670,7 @@ def _struct_tunnel_changes(
     then by the outside wiring they carry (neighbour node + terminal, then
     neighbour node alone); whatever is left on one side only was added or
     removed."""
-    pairs, removed, added = correlate_tunnels(
-        entry_a.op, entry_b.op, wires_a, wires_b, va, vb, to_head
-    )
+    pairs, removed, added = tunnels.pairs, tunnels.removed, tunnels.added
     struct_a, struct_b = uid_of(entry_a.op.id), uid_of(entry_b.op.id)
     consts_a, consts_b = constant_names(graph_a, va), constant_names(graph_b, vb)
     changes: list[ElementChange] = []
@@ -2324,10 +2374,8 @@ def _variable_node_changes(
 
 
 def _settings_changes(
-    graph_a: InMemoryVIGraph,
-    graph_b: InMemoryVIGraph,
-    va: str,
-    vb: str,
+    mod_a: NetlistModule,
+    mod_b: NetlistModule,
     a: dict[str, _ElemInfo],
     b: dict[str, _ElemInfo],
     exact: dict[str, str],
@@ -2342,8 +2390,8 @@ def _settings_changes(
     a Shared Variable's path -- reported as ONE ``modified`` carrying
     ``mode: and -> or``. A node that is already ``modified`` (its terminals
     changed) gains the text in its ``detail``."""
-    holders_a = holders_by_uid(build_netlist_from_graph(graph_a, va))
-    holders_b = holders_by_uid(build_netlist_from_graph(graph_b, vb))
+    holders_a = holders_by_uid(mod_a)
+    holders_b = holders_by_uid(mod_b)
     modified = {(c.kind, c.uid): c for c in existing if c.change == "modified"}
     pairs = [*_matched_node_pairs(a, b, exact, fuzzy)]
     pairs += _matched_structure_pairs(a, b, exact, fuzzy)
@@ -2416,6 +2464,8 @@ def diff_uid(
     # (task #10); we do not fake it as a node modification here.
     wires_a = graph_a.get_wires(va)
     wires_b = graph_b.get_wires(vb)
+    mod_a = build_netlist_from_graph(graph_a, va)
+    mod_b = build_netlist_from_graph(graph_b, vb)
     exact, fuzzy = _match_elements(a, b, _incident(wires_a, va), _incident(wires_b, vb))
     matched_a = exact.keys() | fuzzy.keys()
     matched_b = set(exact.values()) | set(fuzzy.values())
@@ -2551,10 +2601,8 @@ def diff_uid(
     cmap.changes.extend(_variable_node_changes(a, b, exact, fuzzy, layout_a, layout_b))
     cmap.changes.extend(
         _settings_changes(
-            graph_a,
-            graph_b,
-            va,
-            vb,
+            mod_a,
+            mod_b,
             a,
             b,
             exact,
@@ -2583,6 +2631,18 @@ def diff_uid(
     # Wire endpoint changes (#10): for every input terminal on an unchanged
     # node, compare its effective (tunnel-contracted) source across versions.
     # Reuses the exact/fuzzy node matching computed above.
+    matched_structures = _matched_structure_pairs(a, b, exact, fuzzy)
+    tunnels, identity = pair_tunnels(
+        graph_a,
+        graph_b,
+        [(ea.op, eb.op) for ea, eb in matched_structures],
+        wires_a,
+        wires_b,
+        va,
+        vb,
+        {**exact, **fuzzy},
+        cmap.frame_pairs,
+    )
     cmap.changes.extend(
         _wire_changes(
             graph_a,
@@ -2595,7 +2655,9 @@ def diff_uid(
             fuzzy,
             layout_a,
             layout_b,
-            cmap.frame_pairs,
+            identity,
+            net_names(mod_a),
+            net_names(mod_b),
             changed_terms,
         )
     )
@@ -2607,13 +2669,14 @@ def diff_uid(
     # Border-terminal changes on every matched structure (loops included): a
     # tunnel turned shift register, indexing toggled, a tunnel added/removed —
     # one change per tunnel.
-    for entry_a, entry_b in _matched_structure_pairs(a, b, exact, fuzzy):
+    for (entry_a, entry_b), struct_tunnels in zip(matched_structures, tunnels):
         cmap.changes.extend(
             _struct_tunnel_changes(
                 graph_a,
                 graph_b,
                 entry_a,
                 entry_b,
+                struct_tunnels,
                 wires_a,
                 wires_b,
                 va,
