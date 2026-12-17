@@ -107,6 +107,7 @@
     },
     "1532": {
       "name": "Match First String",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/match-first-string.html",
       "terminals": [
         {
           "index": 0,
@@ -130,11 +131,18 @@
           "index": 3,
           "direction": "input",
           "name": "string",
-          "type": "String"
+          "type": "String",
+          "default": ""
         }
       ],
-      "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "python_code": {
+        "index": "next((i for i, prefix in enumerate(in_2) if in_3.startswith(prefix)), -1)",
+        "output_string": "next((in_3[len(prefix):] for prefix in in_2 if in_3.startswith(prefix)), in_3)"
+      },
+      "inline": true,
+      "verified": true,
+      "source": "vi-scripting-nodes-lv2025",
+      "guess_reason": "Match First String primitive (String >> Additional String Functions), per NI docs: compares each prefix in string array to the beginning of string until a match; index is the first matching prefix's index, else -1; output string is string with that prefix removed, else string unchanged; an empty prefix matches. string defaults to an empty string."
     },
     "1533": {
       "name": "Match True/False String",
