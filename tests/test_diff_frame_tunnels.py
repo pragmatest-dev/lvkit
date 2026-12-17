@@ -32,7 +32,7 @@ from tests.diff_frame_tunnel_diagrams import (
 )
 from tests.structure_diagrams import load
 
-DATA = Path(__file__).parent / "data" / "issue376"
+DATA = Path(__file__).parent / "corpus" / "issues" / "376"
 
 CASE_HEAD = "  case (Increment#1.x+1):"
 

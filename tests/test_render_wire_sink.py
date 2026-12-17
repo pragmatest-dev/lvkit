@@ -17,7 +17,7 @@ from lvkit.render.scene import RenderWireNet
 from lvkit.render.style import DEFAULT_THEME
 from lvkit.vi_diff import diff_vi_files
 
-DATA = Path(__file__).parent / "data" / "issue376"
+DATA = Path(__file__).parent / "corpus" / "issues" / "376"
 
 
 def _wire_sinks(vi: Path) -> dict[str, float]:

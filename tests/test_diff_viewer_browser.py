@@ -592,7 +592,7 @@ def _band_page(tmp_path: Path, before: Path, after: Path) -> Path:
 
 
 def test_a_modified_wire_is_banded_in_each_pane_at_rest(tmp_path: Path) -> None:
-    case = Path(__file__).parent / "data" / "issue376"
+    case = Path(__file__).parent / "corpus" / "issues" / "376"
     page = _band_page(tmp_path, case / "A" / "case.vi", case / "B" / "case.vi")
     out = _run(page, "#frame=20:1")  # the frame the wire is rewired in
     _, width, width_before = out["widths"][0]
