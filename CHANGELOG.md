@@ -3,6 +3,7 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **Fix: `lvkit diff` shows a wire changed inside one frame of a case structure** — a frame's wire into a case output tunnel moving to another source, or a frame newly unwired, printed "No changes detected"; each frame's change now shows under its frame (#376).
 - **Fix: `structure X.lvproj` finds the classes and libraries inside a library** — it listed only classes the project file names itself, so a project of libraries holding classes showed none; it now matches `structure` on the project folder, and `structure` lists libraries, classes and VIs in path order, written with forward slashes on Windows too (#366).
 - **Fix: a VI given by a relative path finds its `../` dependencies** — `lvkit describe "X.vi"` run from the VI's own folder reported dependencies above it as missing; the result is now the same as with an absolute path (#363).
 - **Fix: tests no longer depend on a LabVIEW installed on the host** — LabVIEW detection is off in every test, so a developer machine with LabVIEW sees the same results as CI (#361).

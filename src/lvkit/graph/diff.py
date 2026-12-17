@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -41,6 +41,13 @@ from .diff_frames import (
     uid_sort,
 )
 from .diff_settings import holders_by_uid, settings_change_text
+from .diff_tunnels import (
+    Face,
+    correlate_tunnels,
+    terminal_wiring,
+    tunnel_bridges,
+    tunnel_idents,
+)
 from .models import (
     CURATED_KIND_FLAGS,
     CURATED_PROPERTY_FLAGS,
@@ -77,11 +84,11 @@ from .op_walk import (
 )
 from .operations import frame_key, frame_position
 from .tunnel_names import (
+    border_terminal_name,
     carried_name,
     condition_name,
     condition_source,
     constant_names,
-    outer_tunnels,
     tunnel_kind_name,
 )
 
@@ -545,22 +552,24 @@ def _effective_sinks(
     vi: str,
     structs: set[str],
 ) -> dict[str, tuple[WireEnd, WireEnd, frozenset[str]]]:
-    """Contract wires through structure tunnels.
+    """Each wire's two ends, keyed by the terminal the wire ends at.
 
-    ``get_wires(vi, include_internal=True)`` gives internal edges as
-    self-loops on the structure node bridging outer<->inner terminals. Follow
-    each real producer's wire forward through any chain of such bridges to
-    the REAL (non-structure-owned) sink terminal it ultimately feeds -- a
-    wire wrapped in a new case/loop keeps its producer->consumer identity, so
-    re-indentation is invisible to the diff.
+    A wire ends where it connects: a node's terminal, or a structure's border
+    terminal (an outer tunnel terminal, a frame's inner face, the selector, a
+    loop's count or stop terminal). Only the structures in ``structs`` -- the
+    ones that exist in this version alone, which wrap or unwrap code -- are
+    looked through: ``get_wires(vi, include_internal=True)`` gives a tunnel's
+    outer<->inner pairing as self-loops on the structure node, and each real
+    producer's wire is followed forward through a chain of those pairings to the
+    terminal it ultimately feeds, so code wrapped in a new case/loop keeps its
+    producer->consumer identity and re-indentation is invisible to the diff.
 
-    Returns sink TERMINAL id -> (effective source end, sink dest end, crossed),
-    where ``crossed`` is the set of raw structure uids the contracted path
-    threaded through (tunnel bridges it hopped). That set is the containment
-    sieve's input: a wire whose path crosses an ADDED or REMOVED structure is
-    an enclosure artifact (the wire is logically unchanged; it was just
-    wrapped), so it must be suppressed. A LabVIEW input terminal takes exactly
-    one wire, so each sink has a single effective producer.
+    Returns sink TERMINAL id -> (source end, sink end, crossed), where
+    ``crossed`` is the set of structure uids the followed path threaded through.
+    That set is the containment sieve's input: a wire whose path crosses an
+    ADDED or REMOVED structure is an enclosure artifact (the wire is logically
+    unchanged; it was just wrapped), so it must be suppressed. A LabVIEW input
+    terminal takes exactly one wire, so each sink has a single producer.
     """
     wires = graph.get_wires(vi, include_internal=True)
 
@@ -581,10 +590,14 @@ def _effective_sinks(
         uid = uid_of(node_id)
         return uid if uid in structs else None
 
+    bridges = tunnel_bridges(graph.iter_nodes(vi))
     sinks: dict[str, tuple[WireEnd, WireEnd, frozenset[str]]] = {}
     for w in wires:
-        if uid_of(w.source.node_id) in structs:
-            continue  # start only from real (non-tunnel-bridge) producers
+        if (
+            w.source.terminal_id,
+            w.dest.terminal_id,
+        ) in bridges or uid_of(w.source.node_id) in structs:
+            continue  # a tunnel's own pair, or a structure contracted through
         # DFS forward through struct-owned terminals to real sinks, carrying
         # the set of structure uids each path has threaded through so far.
         seen: set[str] = set()
@@ -823,11 +836,21 @@ def _wire_changes(
     layout_a: Layout | None,
     layout_b: Layout | None,
     changed_terms: set[str] | None = None,
+    frame_pairs: Sequence[FramePairs] = (),
 ) -> list[ElementChange]:
     """Wire endpoint diff (task #10), keyed on the SINK (input) terminal.
 
+    A wire is compared on the terminals it connects. A structure's border
+    terminal is an ordinary wire end: each frame's wire into a case output
+    tunnel is its own wire, and a change on it is located in that frame through
+    the frame pairing (``frame_pairs``). Wires are followed THROUGH only a
+    structure that exists in one version alone (wrapping code in a new
+    structure, or unwrapping it, is that structure's change and no wire's). A
+    tunnel added or removed, and a Conditional tunnel's condition wire, belong to
+    the tunnel's own change (``_struct_tunnel_changes``).
+
     For every input terminal belonging to an UNCHANGED (common/matched) real
-    node, compare its effective (contracted) source between versions:
+    node or structure border, compare its source between versions:
 
       base None  -> head X       : "added"
       base X     -> head None    : "removed"
@@ -945,6 +968,21 @@ def _wire_changes(
         term_key = end.index if end.index is not None else end.name
         terminals: list[Terminal] = []
         owner_label: str | None = None
+        border = elems.get(uid_of(end.node_id))
+        if border is not None and border.kind == "structure":
+            graph_x, wires_x = (graph_a, wires_a) if elems is a else (graph_b, wires_b)
+            tt = next((t for t in border.op.terminals if t.id == end.terminal_id), None)
+            if tt is not None:
+                # A tunnel's inner face is named by what its outside wire
+                # carries; any other border terminal by its LabVIEW name.
+                carried = (
+                    carried_name(graph_x, wires_x, tt.paired_id)
+                    if isinstance(tt, TunnelTerminal)
+                    and tt.boundary == "inner"
+                    and tt.paired_id
+                    else None
+                )
+                return carried or border_terminal_name(border.op, tt)
         if end.node_id == vi_self:
             terminals = self_terms
         else:
@@ -973,20 +1011,71 @@ def _wire_changes(
             or end.node_id.split("::")[-1]
         )
 
+    def end_location(
+        elems: dict[str, _ElemInfo],
+        end: WireEnd,
+        faces: Mapping[str, Face],
+    ) -> Location:
+        """Where a wire end sits: its node's location, and for a frame's inner
+        tunnel face that frame."""
+        base = _location_of(elems, end.node_id)
+        face = faces.get(end.terminal_id)
+        if face is None or face.position is None:
+            return base
+        op = elems[face.structure].op
+        if not is_interactive_struct(op):
+            return base
+        return (*base, frame_step(op, face.position))
+
+    idents = tunnel_idents(
+        [(ea.op, eb.op) for ea, eb in _matched_structure_pairs(a, b, exact, fuzzy)],
+        wires_a,
+        wires_b,
+        va,
+        vb,
+        h2b,
+        frame_pairs,
+    )
+
     def keyed_sinks(
         graph: InMemoryVIGraph,
         vi: str,
-        structs: set[str],
+        contracted: set[str],
         vi_self: str,
         base_side: bool,
     ) -> dict[tuple[str, object], _SinkEntry]:
-        raw = _effective_sinks(graph, vi, structs)
+        raw = _effective_sinks(graph, vi, contracted)
         out: dict[tuple[str, object], _SinkEntry] = {}
+
+        elems = a if base_side else b
+        tunnel_ids = {
+            t.id
+            for entry in elems.values()
+            if entry.kind == "structure"
+            for t in entry.op.terminals
+            if isinstance(t, TunnelTerminal)
+        }
+
+        def term_ident(end: WireEnd) -> object:
+            # A tunnel terminal (outer, or one frame's inner face) is named by
+            # its uid; any other terminal by its index, as a node's is.
+            if end.terminal_id in tunnel_ids:
+                uid = uid_of(end.terminal_id)
+                return (
+                    "tunnel",
+                    uid if base_side else idents.head_to_base.get(uid, uid),
+                )
+            if end.index is None and end.node_id == vi_self:
+                # The VI's own terminal: its end is named after the VI's file,
+                # which two versions need not share.
+                return uid_of(end.terminal_id)
+            return end.index if end.index is not None else end.name
+
         for src_end, dest_end, crossed in raw.values():
             node_key = canon(dest_end.node_id, vi_self, base_side)
-            term_key = dest_end.index if dest_end.index is not None else dest_end.name
+            term_key = term_ident(dest_end)
             src_key = canon(src_end.node_id, vi_self, base_side)
-            src_term_key = src_end.index if src_end.index is not None else src_end.name
+            src_term_key = term_ident(src_end)
             # Canonicalize crossed structure uids to base-space so they compare
             # against ``changed_structs`` (a structure LabVIEW re-keyed is not a
             # changed structure — only genuinely added/removed ones are).
@@ -1002,10 +1091,10 @@ def _wire_changes(
             )
         return out
 
-    sinks_a = keyed_sinks(graph_a, va, structs_a, va, True)
-    sinks_b = keyed_sinks(graph_b, vb, structs_b, vb, False)
+    sinks_a = keyed_sinks(graph_a, va, removed_struct, va, True)
+    sinks_b = keyed_sinks(graph_b, vb, added_struct, vb, False)
 
-    cterms = changed_terms or set()
+    cterms = (changed_terms or set()) | idents.owned
 
     changes: list[ElementChange] = []
     for key in sorted(set(sinks_a) | set(sinks_b), key=_sink_sort_key):
@@ -1045,15 +1134,18 @@ def _wire_changes(
 
         # CONTRACTION-PHANTOM GUARD: this reads as added/removed ONLY because the
         # OTHER endpoint was NULLED (its source became an added/removed node),
-        # AND the SURVIVING endpoint reaches the sink THROUGH a structure (its
-        # ``crossed`` set is non-empty) -- i.e. its "source" was contracted PAST a
-        # case/loop/sequence/Select/IPES to a node that ISN'T the sink's real
-        # producer. So an operand inserted/removed upstream of that structure
-        # fabricates an add/remove on a sink whose real (immediate) wire never
-        # moved; the added/removed operand already owns the rewiring. Suppress.
+        # AND the SURVIVING endpoint reaches the sink THROUGH a structure: its
+        # ``crossed`` set is non-empty (its "source" was followed PAST a new or
+        # removed structure to a node that ISN'T the sink's real producer), or
+        # one of its ends is the border terminal of a structure both versions
+        # have (a tunnel, a frame's face) that the nulled node was wired to. So an
+        # operand inserted/removed upstream of that structure fabricates an
+        # add/remove on a sink whose real (immediate) wire never moved; the
+        # added/removed operand already owns the rewiring. Suppress.
         # Left untouched: a genuine change whose survivor is DIRECTLY wired (empty
-        # ``crossed`` -- the validated run.vi residual); a REAL deletion where the
-        # other endpoint was genuinely absent, not nulled (``other_nulled`` False,
+        # ``crossed``, no border end -- the validated run.vi residual); a REAL
+        # deletion where the other endpoint was genuinely absent, not nulled
+        # (``other_nulled`` False,
         # so a deleted wire through a structure still reports); and a modified wire
         # between two stable nodes (both survive -> ``survivor`` None).
         survivor, other_nulled = (
@@ -1063,8 +1155,12 @@ def _wire_changes(
             if entry_a is None and entry_b is not None
             else (None, False)
         )
-        if survivor is not None and other_nulled and survivor[4]:
-            continue
+        if survivor is not None and other_nulled:
+            survivor_structs = structs_a if entry_b is None else structs_b
+            if survivor[4] or any(
+                uid_of(end.node_id) in survivor_structs for end in survivor[2:4]
+            ):
+                continue
 
         if entry_a is None:
             change = "added"
@@ -1139,13 +1235,19 @@ def _wire_changes(
         loc_map = a if change == "removed" else b
         loc_entry = loc_map.get(uid_of(dest_end.node_id))
         container_uid = loc_entry.container_uid if loc_entry is not None else None
-        # Each side's location: the sink node's, in that side's map.
+        # Each side's location: the sink's, in that side's map -- a frame's inner
+        # face is in its frame.
         location_after = (
-            _location_of(b, entry_b[3].node_id) if entry_b is not None else None
+            end_location(b, entry_b[3], idents.faces_b) if entry_b is not None else None
         )
         location_before = (
-            _location_of(a, entry_a[3].node_id) if entry_a is not None else None
+            end_location(a, entry_a[3], idents.faces_a) if entry_a is not None else None
         )
+        own_face = (idents.faces_a if change == "removed" else idents.faces_b).get(
+            dest_end.terminal_id
+        )
+        if own_face is not None:
+            container_uid = own_face.structure
 
         changes.append(
             ElementChange(
@@ -1406,31 +1508,6 @@ def _matched_struct_pairs(
     ]
 
 
-def _terminal_wiring(
-    wires: list[Wire],
-    vi_self: str,
-    term_id: str,
-    to_head: Mapping[str, str],
-) -> list[tuple[str, str, str]]:
-    """Every wire on one terminal as ``(role, neighbour-UID,
-    neighbour-terminal-UID)`` — on a tunnel's OUTER terminal, what it carries
-    in from / out to the surrounding diagram. ``to_head`` translates a
-    base-side neighbour UID to its head-side counterpart (exact/fuzzy match),
-    so the same wiring yields the same tuples in both versions."""
-
-    def nid(node_id: str) -> str:
-        uid = "__self__" if node_id == vi_self else uid_of(node_id)
-        return to_head.get(uid, uid)
-
-    out: list[tuple[str, str, str]] = []
-    for w in wires:
-        if w.source.terminal_id == term_id:
-            out.append(("out", nid(w.dest.node_id), uid_of(w.dest.terminal_id)))
-        if w.dest.terminal_id == term_id:
-            out.append(("in", nid(w.source.node_id), uid_of(w.source.terminal_id)))
-    return sorted(out)
-
-
 def _condition_key(
     graph: InMemoryVIGraph,
     wires: list[Wire],
@@ -1451,7 +1528,7 @@ def _condition_key(
     name = condition_name(graph, wire, constants)
     if wire.source.node_id in constants:
         return ("constant", name), name
-    wiring = _terminal_wiring(wires, vi_self, t.condition_terminal, to_head)
+    wiring = terminal_wiring(wires, vi_self, t.condition_terminal, to_head)
     return (tuple(n for _, n, _ in wiring), name), name
 
 
@@ -1491,32 +1568,15 @@ def _struct_tunnel_changes(
     condition wire belongs to the tunnel too: a new or rewired condition adds
     ``condition ← <source>`` to that tunnel's own ``detail``.
 
-    The wire diff can't see these: it follows wires THROUGH tunnels, so the
-    data flow on either side is unchanged. Tunnels are correlated across
-    versions by kept terminal UID, then by the outside wiring they carry
-    (neighbour node + terminal, then neighbour node alone); whatever is left
-    on one side only was added or removed."""
-    tunnels_a = outer_tunnels(entry_a.op)
-    tunnels_b = outer_tunnels(entry_b.op)
-    # Keyed by the terminal OBJECT, not its id: two revisions of the same file
-    # share terminal ids, but each side's terminals are distinct objects.
-    wiring: dict[int, list[tuple[str, str, str]]] = {
-        id(t): _terminal_wiring(wires_a, va, t.id, to_head) for t in tunnels_a
-    }
-    wiring |= {id(t): _terminal_wiring(wires_b, vb, t.id, {}) for t in tunnels_b}
-
-    def by_wiring(t: TunnelTerminal) -> object | None:
-        w = wiring[id(t)]
-        return (t.direction, tuple(w)) if w else None
-
-    def by_neighbour(t: TunnelTerminal) -> object | None:
-        w = wiring[id(t)]
-        return (t.direction, tuple((r, n) for r, n, _ in w)) if w else None
-
-    pairs, removed, added = correlate_by_keys(
-        tunnels_a,
-        tunnels_b,
-        [lambda t: uid_of(t.id), by_wiring, by_neighbour],
+    The wire diff compares the wires on tunnel ends (``_wire_changes``); the
+    kind of a tunnel and the wires of a tunnel that was added or removed, or the
+    condition wire of a Conditional tunnel, are this tunnel change's. Tunnels are
+    correlated across versions by ``correlate_tunnels``: by kept terminal UID,
+    then by the outside wiring they carry (neighbour node + terminal, then
+    neighbour node alone); whatever is left on one side only was added or
+    removed."""
+    pairs, removed, added = correlate_tunnels(
+        entry_a.op, entry_b.op, wires_a, wires_b, va, vb, to_head
     )
     struct_a, struct_b = uid_of(entry_a.op.id), uid_of(entry_b.op.id)
     consts_a, consts_b = constant_names(graph_a, va), constant_names(graph_b, vb)
@@ -2479,6 +2539,7 @@ def diff_uid(
             layout_a,
             layout_b,
             changed_terms,
+            cmap.frame_pairs,
         )
     )
 
