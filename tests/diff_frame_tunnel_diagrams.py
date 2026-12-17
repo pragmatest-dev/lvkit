@@ -78,23 +78,26 @@ def case_xml(
     selector_from: int = NUMBER_A,
     input_from: int = NUMBER_B,
     case_uid: int = CASE,
+    rekey_output: bool = False,
 ) -> str:
     """An integer Case Structure with an input tunnel (fed from the producer
     terminal ``input_from``) and an output tunnel read by Increment_810. Frame 0
     and frame 1 each hold an Increment and a Decrement of the input tunnel and the
     output tunnel's face; ``out0`` / ``out1`` say what drives that face. The
-    selector is fed from ``selector_from``."""
+    selector is fed from ``selector_from``. ``rekey_output`` gives the output
+    tunnel's terminals new uids, as LabVIEW does when it saves the VI again."""
     c = case_uid
+    o = c + (500 if rekey_output else 0)  # the output tunnel's uid base
     selector = dco("caseSel", c + 2, type_id=I32, faces=[c + 11, c + 12, c + 1])
     border = (
         term(c + 1, selector)
         + tunnel("csTun", c + 20, c + 21, [c + 22, c + 23])
-        + tunnel("csTun", c + 30, c + 31, [c + 32, c + 33], output=True)
+        + tunnel("csTun", o + 30, o + 31, [o + 32, o + 33], output=True)
     )
     wires = [
         wire(901, input_from, c + 20),
         wire(902, selector_from, c + 1),
-        wire(903, c + 30, READER + 3),
+        wire(903, o + 30, READER + 3),
     ]
     frames = ""
     for i, source in enumerate((out0, out1)):
@@ -103,7 +106,7 @@ def case_xml(
         faces = [
             face(c + 11 + i, c + 2),
             face(c + 22 + i, c + 21),
-            face(c + 32 + i, c + 31),
+            face(o + 32 + i, o + 31),
         ]
         frames += diag(
             base,
@@ -120,7 +123,7 @@ def case_xml(
         ]
         sources = {INC: inc + 1, DEC: dec + 1, INPUT: c + 22 + i}
         if source is not None:
-            wires.append(wire(920 + i, sources[source], c + 32 + i))
+            wires.append(wire(920 + i, sources[source], o + 32 + i))
     case = (
         f'<SL__arrayElement class="caseStruct" uid="{c}">'
         f'<termList elements="3">{border}</termList>'

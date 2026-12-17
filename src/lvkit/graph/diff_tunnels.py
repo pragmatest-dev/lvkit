@@ -3,17 +3,21 @@
 A border terminal (an outer tunnel terminal, one frame's inner face) is an
 ordinary wire end, compared by its own uid. ``correlate_tunnels`` pairs the
 outer tunnels of one matched structure; ``tunnel_owned`` names the terminals
-whose wires belong to a tunnel's own change.
+whose wires belong to a tunnel's own change, and ``tunnel_identity``
+renames the terminals LabVIEW re-keyed.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
+from typing import NamedTuple
 
 from ..diff.correlate import correlate_by_keys
 from ..models import TunnelTerminal
 from .core import uid_of
+from .diff_frames import FrameMatching, FramePairs, frames_of
 from .models import AnyGraphNode, Wire
+from .operations import frame_position
 from .tunnel_names import outer_tunnels
 
 
@@ -93,19 +97,43 @@ def faces_of(op: AnyGraphNode, outer: TunnelTerminal) -> list[TunnelTerminal]:
     ]
 
 
-def tunnel_owned(
+def _face_position(op: AnyGraphNode, face: TunnelTerminal) -> int | None:
+    """The frame position of an inner face; None for a loop or flat sequence."""
+    if face.frame_position is not None:
+        return face.frame_position
+    frames = frames_of(op)
+    if frames is None or face.frame is None:
+        return None
+    return frame_position(frames, face.frame)
+
+
+class TunnelIdentity(NamedTuple):
+    """``renames`` maps a head uid LabVIEW re-keyed (an outer tunnel terminal,
+    or one frame's inner face) to its base uid; ``owned`` holds the uids whose
+    wires are a tunnel's own change."""
+
+    renames: dict[str, str]
+    owned: set[str]
+
+
+def tunnel_identity(
     structure_pairs: Sequence[tuple[AnyGraphNode, AnyGraphNode]],
     wires_a: list[Wire],
     wires_b: list[Wire],
     va: str,
     vb: str,
     to_head: Mapping[str, str],
-) -> set[str]:
-    """The uids of the terminals whose wires are a tunnel's own change: an
-    added or removed tunnel's outer terminal and every inner face, and every
-    Conditional tunnel's condition terminal. ``structure_pairs`` are the matched
-    structures ``(base op, head op)``."""
+    frame_pairs: Sequence[FramePairs],
+) -> TunnelIdentity:
+    """Tunnel identity across versions, from one ``correlate_tunnels`` call per
+    matched structure ``(base op, head op)``. ``owned`` is an added or removed
+    tunnel's outer terminal and every inner face, and every Conditional
+    tunnel's condition terminal. ``renames`` follows each paired tunnel, and
+    each of its inner faces through the frame pairing (a loop or flat sequence
+    face pairs with the partner's one face)."""
+    renames: dict[str, str] = {}
     owned: set[str] = set()
+    matching = FrameMatching(frame_pairs)
     for op_a, op_b in structure_pairs:
         pairs, removed, added = correlate_tunnels(
             op_a, op_b, wires_a, wires_b, va, vb, to_head
@@ -116,7 +144,23 @@ def tunnel_owned(
         for op, tunnels in ((op_a, removed), (op_b, added)):
             for t in tunnels:
                 owned |= {uid_of(t.id), *(uid_of(f.id) for f in faces_of(op, t))}
-    return owned
+        for ta, tb in pairs:
+            if uid_of(ta.id) != uid_of(tb.id):
+                renames[uid_of(tb.id)] = uid_of(ta.id)
+            faces_b = faces_of(op_b, tb)
+            for fa in faces_of(op_a, ta):
+                pos = _face_position(op_a, fa)
+                want = (
+                    matching.after_frame(uid_of(op_a.id), pos)
+                    if pos is not None
+                    else None
+                )
+                for fb in faces_b:
+                    pb = _face_position(op_b, fb)
+                    same = pb == want if pos is not None else pb is None
+                    if same and uid_of(fa.id) != uid_of(fb.id):
+                        renames[uid_of(fb.id)] = uid_of(fa.id)
+    return TunnelIdentity(renames, owned)
 
 
 def tunnel_bridges(ops: Iterable[AnyGraphNode]) -> frozenset[tuple[str, str]]:

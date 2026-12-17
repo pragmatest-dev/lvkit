@@ -46,7 +46,7 @@ from .diff_tunnels import (
     correlate_tunnels,
     terminal_wiring,
     tunnel_bridges,
-    tunnel_owned,
+    tunnel_identity,
 )
 from .models import (
     CURATED_KIND_FLAGS,
@@ -378,13 +378,6 @@ class _ElemInfo:
     # CHILDREN's entries do — see the recursion below).
     container_uid: str | None = None
     location: Location = ()
-
-
-def _location_of(elements: dict[str, _ElemInfo], node_id: str) -> Location:
-    """Where the node ``node_id`` sits (``()`` for one no map holds: the VI's
-    own connector-pane terminal)."""
-    entry = elements.get(uid_of(node_id))
-    return entry.location if entry is not None else ()
 
 
 def _collect_elements(
@@ -875,6 +868,7 @@ def _wire_changes(
     fuzzy: dict[str, str],
     layout_a: Layout | None,
     layout_b: Layout | None,
+    frame_pairs: list[FramePairs],
     changed_terms: set[str] | None = None,
 ) -> list[ElementChange]:
     """Wire endpoint diff (task #10), keyed on the SINK (input) terminal.
@@ -1073,13 +1067,14 @@ def _wire_changes(
             return location, uid_of(op.id)
         return location, None
 
-    owned = tunnel_owned(
+    identity = tunnel_identity(
         [(ea.op, eb.op) for ea, eb in _matched_structure_pairs(a, b, exact, fuzzy)],
         wires_a,
         wires_b,
         va,
         vb,
         h2b,
+        frame_pairs,
     )
 
     def keyed_sinks(
@@ -1105,7 +1100,8 @@ def _wire_changes(
             # A tunnel terminal (outer, or one frame's inner face) is named by
             # its uid; any other terminal by its index, as a node's is.
             if end.terminal_id in tunnel_ids:
-                return ("tunnel", uid_of(end.terminal_id))
+                uid = uid_of(end.terminal_id)
+                return ("tunnel", uid if base_side else identity.renames.get(uid, uid))
             if end.index is None and end.node_id == vi_self:
                 # The VI's own terminal: its end is named after the VI's file,
                 # which two versions need not share.
@@ -1135,7 +1131,7 @@ def _wire_changes(
     sinks_a = keyed_sinks(graph_a, va, removed_struct, va, True)
     sinks_b = keyed_sinks(graph_b, vb, added_struct, vb, False)
 
-    cterms = (changed_terms or set()) | owned
+    cterms = (changed_terms or set()) | identity.owned
 
     changes: list[ElementChange] = []
     for key in sorted(set(sinks_a) | set(sinks_b), key=_sink_sort_key):
@@ -2599,6 +2595,7 @@ def diff_uid(
             fuzzy,
             layout_a,
             layout_b,
+            cmap.frame_pairs,
             changed_terms,
         )
     )

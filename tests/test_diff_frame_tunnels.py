@@ -180,6 +180,13 @@ class TestFrameWires:
             ("removed", 1)
         ]
 
+    def test_a_rekeyed_output_tunnel_keeps_its_wires(self, tmp_path: Path) -> None:
+        text, changes = _diff(
+            tmp_path, case_xml(INC, DEC), case_xml(INC, DEC, rekey_output=True)
+        )
+        assert text == ""
+        assert changes == []
+
     def test_an_unchanged_case_reports_nothing(self, tmp_path: Path) -> None:
         text, changes = _diff(tmp_path, case_xml(INC, DEC), case_xml(INC, DEC))
         assert text == ""
