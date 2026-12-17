@@ -122,7 +122,8 @@
       ],
       "verified": false,
       "note": "slots from the #341 appendix (saved terminals)",
-      "source": "vi-scripting-nodes-lv2025"
+      "source": "vi-scripting-nodes-lv2025",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/udp-read.html"
     },
     "1725": {
       "name": "UDP Write",
@@ -181,7 +182,8 @@
       ],
       "verified": false,
       "note": "slots from the #341 appendix (saved terminals)",
-      "source": "vi-scripting-nodes-lv2025"
+      "source": "vi-scripting-nodes-lv2025",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/udp-write.html"
     },
     "1726": {
       "name": "UDP Close",

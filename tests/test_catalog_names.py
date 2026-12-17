@@ -229,9 +229,8 @@ def _is_error_label(name: str) -> bool:
 @pytest.mark.parametrize(("key", "entry"), _ENTRIES, ids=[k for k, _ in _ENTRIES])
 def test_an_error_label_sits_on_an_error_cluster(key: str, entry: dict) -> None:
     """A terminal labelled ``error in`` / ``error out`` is an error cluster, and an
-    error cluster is labelled ``error in`` / ``error out``: a label on a terminal
-    of another type shows a list of NI's labels laid over the slots in the wrong
-    order (UDP Open's ``net address`` sat on its error cluster)."""
+    error cluster is labelled ``error in`` / ``error out``: each of NI's labels
+    sits on the terminal of its type."""
     for terminal in entry["terminals"]:
         name, type_ = terminal.get("name", ""), terminal.get("type")
         if _is_error_label(name):
