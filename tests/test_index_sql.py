@@ -769,20 +769,15 @@ def test_jki_error_indicator_histogram_is_a_small_table():
     if not (_JKI_ROOT.is_dir() and any(_JKI_ROOT.rglob("*.vi"))):
         pytest.skip("JKI-VI-Tester sample not present")
 
-    import os
-
     from lvkit.index.project import resolve_project
 
     facts = build_corpus_index(_JKI_ROOT).facts
-    # The index is saved and queried against the developer's real cache.
-    saved = os.environ.pop("LVKIT_CACHE_DIR", None)
-    try:
-        root, _ = resolve_project(_JKI_ROOT)
-        save_index(root, facts)
-        res = sql.error_indicator_histogram(root)
-    finally:
-        if saved is not None:
-            os.environ["LVKIT_CACHE_DIR"] = saved
+    # The index is saved and queried in this test's own cache folder (the
+    # ``_hermetic_cache`` fixture's): the developer's real index of this project
+    # is shared by every test worker, and two writing it at once lock it.
+    root, _ = resolve_project(_JKI_ROOT)
+    save_index(root, facts)
+    res = sql.error_indicator_histogram(root)
 
     assert res.columns == ["name", "n"]
     assert res.rows  # non-empty histogram
