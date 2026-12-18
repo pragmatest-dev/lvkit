@@ -27,12 +27,13 @@ from lvkit.graph.interface_order import is_required
 from lvkit.lv_type_codes import is_variant_type_name
 from lvkit.models import Terminal
 
-from .ast_utils import (
-    parameter_default_expr,
-    saved_default_expr,
-    type_default_expr,
+from .ast_utils import parameter_default_expr, type_default_expr
+from .type_default import (
+    default_if_none,
+    is_class_type,
+    saved_control_default,
+    type_default,
 )
-from .type_default import default_if_none, is_class_type, type_default
 
 if TYPE_CHECKING:
     from .context import CodeGenContext
@@ -86,7 +87,7 @@ def build_input_defaults(
 
 
 def _control_default(inp: Terminal, label: str, ctx: CodeGenContext) -> ast.expr:
-    saved = saved_default_expr(inp.default_value, inp.lv_type)
+    saved = saved_control_default(ctx, inp)
     if saved is not None:
         return saved
     return type_default(

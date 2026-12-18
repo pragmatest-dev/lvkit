@@ -31,6 +31,7 @@ from lvkit.graph.models import (
 )
 from lvkit.graph.operations import OperationsMixin, frame_key
 from lvkit.graph.typed_default import typed_default
+from lvkit.graph.typedef_copy import value_named_as
 from lvkit.graph.vi_reference import is_static_vi_reference
 from lvkit.lv_type_codes import is_boolean_type_name
 from lvkit.models import (
@@ -997,7 +998,14 @@ class CodeGenContext:
         if const.lv_type is not None:
             named = self._typedef_of_wire(const, const.lv_type)
             if named is not const.lv_type:
-                const = const.model_copy(update={"lv_type": named})
+                const = const.model_copy(
+                    update={
+                        "lv_type": named,
+                        "structured_value": value_named_as(
+                            const.structured_value, const.lv_type, named
+                        ),
+                    }
+                )
         lv_type = const.lv_type
         if is_static_vi_reference(const) and isinstance(const.value, str):
             return self.vi_reference_expression(const.value, const.referenced_vi_key)

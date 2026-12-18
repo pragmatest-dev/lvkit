@@ -86,6 +86,7 @@ from .op_walk import is_void_slot
 from .operations import frame_key
 from .terminal_layout import array_rank
 from .terminal_names import NodeSlot, catalog_terminal_names
+from .typedef_copy import value_named_as
 
 logger = logging.getLogger(__name__)
 
@@ -365,6 +366,15 @@ def _lv_type_category(underlying: str, kind: LVTypeKind) -> str:
     if ul.startswith("num") or ul.startswith("unit"):
         return "numeric"
     return "unknown"
+
+
+def _take_wire_type(term: Terminal, lv_type: LVType | None) -> None:
+    """``term`` takes ``lv_type``, the type the other end of its wire has, and its
+    saved default takes that type's field names."""
+    term.default_structured = value_named_as(
+        term.default_structured, term.lv_type, lv_type
+    )
+    term.lv_type = lv_type
 
 
 def _error_identity_taker(
@@ -1716,7 +1726,7 @@ class ConstructionMixin:
                     taker := _error_identity_taker(src_term, dst_term, declared)
                 ) is not None:
                     source = dst_term if taker is src_term else src_term
-                    taker.lv_type = source.lv_type
+                    _take_wire_type(taker, source.lv_type)
                     changed = True
                 # Both have type but one has fields and the other doesn't:
                 # enrich the incomplete side (same wire = same type)
@@ -1740,7 +1750,7 @@ class ConstructionMixin:
                         and len(src_type.fields or ()) == len(dst_type.fields or ())
                         and src_type.fields
                     ):
-                        src_term.lv_type = dst_type
+                        _take_wire_type(src_term, dst_type)
                         changed = True
                     elif (
                         id(dst_term) not in declared
@@ -1750,7 +1760,7 @@ class ConstructionMixin:
                         and len(src_type.fields or ()) == len(dst_type.fields or ())
                         and dst_type.fields
                     ):
-                        dst_term.lv_type = src_type
+                        _take_wire_type(dst_term, src_type)
                         changed = True
                     elif src_term.lv_type.fields and not dst_term.lv_type.fields:
                         dst_term.lv_type.fields = src_term.lv_type.fields
