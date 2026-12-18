@@ -4,6 +4,7 @@ lvkit follows semantic versioning.
 
 ## [Unreleased]
 - **Match First String is generated** — primitive 1532 had its connector pane but no Python; it now returns the index of the first prefix in `string array` that begins `string` and `string` with that prefix removed, or -1 and `string` unchanged when none matches (an empty prefix matches), as NI describes.
+- **Fix: a wire named like a generated loop variable no longer changes the result** — Search 1D Array with its element wired from `i` never found it; Array To Spreadsheet String and OpenG's Filter, Reorder, Delete Elements and Build Path (arrays of file names) had the same clash.
 - **Fix: `structure X.lvproj` finds the classes and libraries inside a library** — it listed only classes the project file names itself, so a project of libraries holding classes showed none; it now matches `structure` on the project folder, and `structure` lists libraries, classes and VIs in path order, written with forward slashes on Windows too (#366).
 - **Fix: a VI given by a relative path finds its `../` dependencies** — `lvkit describe "X.vi"` run from the VI's own folder reported dependencies above it as missing; the result is now the same as with an absolute path (#363).
 - **Fix: tests no longer depend on a LabVIEW installed on the host** — LabVIEW detection is off in every test, so a developer machine with LabVIEW sees the same results as CI (#361).

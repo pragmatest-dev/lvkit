@@ -136,8 +136,8 @@
         }
       ],
       "python_code": {
-        "index": "next((i for i, prefix in enumerate(in_2) if in_3.startswith(prefix)), -1)",
-        "output_string": "next((in_3[len(prefix):] for prefix in in_2 if in_3.startswith(prefix)), in_3)"
+        "index": "next((_i for _i, _prefix in enumerate(in_2) if in_3.startswith(_prefix)), -1)",
+        "output_string": "next((in_3[len(_prefix):] for _prefix in in_2 if in_3.startswith(_prefix)), in_3)"
       },
       "inline": true,
       "verified": true,
