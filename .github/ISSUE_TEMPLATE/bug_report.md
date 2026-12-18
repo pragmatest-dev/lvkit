@@ -13,8 +13,9 @@ both side by side is ideal. -->
 
 ## Reproduction
 
-<!-- Attach a MINIMAL .vi (or a small zipped project) that reproduces it. A single
-VI is best — its type info is embedded. -->
+<!-- Attach a MINIMAL .vi (or a small project) that reproduces it, zipped: GitHub
+does not accept .vi files as attachments. A single VI is best — its type info is
+embedded. -->
 
 ## Environment
 
