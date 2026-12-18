@@ -47,6 +47,8 @@ you), then ask project-wide questions in one call — no per-VI round trips.
   class. What it cannot convert — an unknown primitive or vi.lib call, for
   example — is a warning and a `raise NotImplementedError(...)` at that node; see
   [Gaps](generate.md#gaps).
+- [verify](verify.md) — check a migration against pinned VI, diagram, archive,
+  and Python expectations in JSON.
 
 ## Set up & integrate
 
