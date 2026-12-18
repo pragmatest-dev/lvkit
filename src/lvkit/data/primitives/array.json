@@ -140,7 +140,7 @@
         }
       ],
       "python_code": {
-        "index_of_element": "next((i for i in range(int(in_1), len(in_3)) if in_3[i] == in_2), -1)"
+        "index_of_element": "next((_i for _i in range(int(in_1), len(in_3)) if in_3[_i] == in_2), -1)"
       },
       "inline": true,
       "verified": true,
