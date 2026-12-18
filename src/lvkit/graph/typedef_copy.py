@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import dataclasses
 
-from ..models import ClusterField
+from ..models import ClusterField, LVType, LVTypeKind, unique_names
 
 
 def saved_as_loaded(
@@ -43,6 +43,39 @@ def saved_as_loaded(
             for s, n in zip(saved, loaded, strict=True)
         ]
     return None
+
+
+def value_named_as(value: object, saved: LVType | None, named: LVType | None) -> object:
+    """A decoded value of the type ``saved`` with each cluster field, at any depth,
+    under the name ``named`` has at its position: a wire end saved without its
+    typedef takes the typedef of the other end, and its value keeps the names it
+    was saved with. A part whose two types do not correspond is unchanged."""
+    if saved is None or named is None or saved is named or saved.kind != named.kind:
+        return value
+    if isinstance(value, list) and saved.kind == LVTypeKind.ARRAY:
+        # A list in a list is another dimension of the same array.
+        return [
+            value_named_as(item, saved, named)
+            if isinstance(item, list)
+            else value_named_as(item, saved.element_type, named.element_type)
+            for item in value
+        ]
+    if not isinstance(value, dict) or saved.kind != LVTypeKind.CLUSTER:
+        return value
+    was, now = saved.fields or [], named.fields or []
+    if len(was) != len(now):
+        return value
+    return {
+        new: value_named_as(value[old], s.type, n.type)
+        for s, n, old, new in zip(
+            was,
+            now,
+            unique_names(f.name for f in was),
+            unique_names(f.name for f in now),
+            strict=True,
+        )
+        if old in value
+    }
 
 
 def incompatible_copy_message(
