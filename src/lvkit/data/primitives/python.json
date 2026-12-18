@@ -135,10 +135,23 @@
           "direction": "output",
           "name": "return value",
           "type": "Void"
+        },
+        {
+          "index": 9,
+          "direction": "input",
+          "name": "return value",
+          "type": "Void"
+        },
+        {
+          "index": 10,
+          "direction": "input",
+          "name": "",
+          "type": "Void",
+          "expandable": true
         }
       ],
       "verified": false,
-      "note": "saved as its own node class (heap class Class0183), not as a primitive; slots as saved in NI's examples; each name is placed by its type (NI's page: inputs session in, module path, function name, error in, return type; outputs session out, error out, return value); the hidden path and string outputs have no label on NI's page",
+      "note": "saved as its own node class (heap class Class0183), not as a primitive; slots as saved in NI's examples; each name is placed by its type (NI's page: inputs session in, module path, function name, error in, return type; outputs session out, error out, return value); the hidden path and string outputs have no label on NI's page; the node grows by two slots per input parameter from slot 10 on, the second saved as an input or, when the parameter comes back, an output; with nothing wired to return type, slot 9 is saved as an input",
       "source": "vi-scripting-nodes-lv2025",
       "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/python-node.html"
     }
