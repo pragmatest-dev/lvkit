@@ -225,7 +225,7 @@
         }
       ],
       "python_code": {
-        "spreadsheet_string": "(in_1 or '\\t').join(in_3 % x for x in in_2)"
+        "spreadsheet_string": "(in_1 or '\\t').join(in_3 % _x for _x in in_2)"
       },
       "inline": true,
       "verified": true,

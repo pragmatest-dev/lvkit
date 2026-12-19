@@ -2620,7 +2620,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{sorted_array_out} = [{array_in}[i] for i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
+      "python_code": "{sorted_array_out} = [{array_in}[_i] for _i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
       "inline": true,
       "imports": []
     },
@@ -2660,7 +2660,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{sorted_array_out} = [{array_in}[i] for i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
+      "python_code": "{sorted_array_out} = [{array_in}[_i] for _i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
       "inline": true,
       "imports": []
     },
@@ -2700,7 +2700,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{sorted_array_out} = [{array_in}[i] for i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
+      "python_code": "{sorted_array_out} = [{array_in}[_i] for _i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
       "inline": true,
       "imports": []
     },
@@ -2740,7 +2740,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{sorted_array_out} = [{array_in}[i] for i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
+      "python_code": "{sorted_array_out} = [{array_in}[_i] for _i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
       "inline": true,
       "imports": []
     },
@@ -2780,7 +2780,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{sorted_array_out} = [{array_in}[i] for i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
+      "python_code": "{sorted_array_out} = [{array_in}[_i] for _i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
       "inline": true,
       "imports": []
     },
@@ -2820,7 +2820,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{sorted_array_out} = [{array_in}[i] for i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
+      "python_code": "{sorted_array_out} = [{array_in}[_i] for _i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
       "inline": true,
       "imports": []
     },
@@ -2860,7 +2860,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{sorted_array_out} = [{array_in}[i] for i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
+      "python_code": "{sorted_array_out} = [{array_in}[_i] for _i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
       "inline": true,
       "imports": []
     },
@@ -2900,7 +2900,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{sorted_array_out} = [{array_in}[i] for i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
+      "python_code": "{sorted_array_out} = [{array_in}[_i] for _i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
       "inline": true,
       "imports": []
     },
@@ -2940,7 +2940,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{sorted_array_out} = [{array_in}[i] for i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
+      "python_code": "{sorted_array_out} = [{array_in}[_i] for _i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
       "inline": true,
       "imports": []
     },
@@ -2980,7 +2980,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{sorted_array_out} = [{array_in}[i] for i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
+      "python_code": "{sorted_array_out} = [{array_in}[_i] for _i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
       "inline": true,
       "imports": []
     },
@@ -3020,7 +3020,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{sorted_array_out} = [{array_in}[i] for i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
+      "python_code": "{sorted_array_out} = [{array_in}[_i] for _i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
       "inline": true,
       "imports": []
     },
@@ -3060,7 +3060,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{sorted_array_out} = [{array_in}[i] for i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
+      "python_code": "{sorted_array_out} = [{array_in}[_i] for _i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
       "inline": true,
       "imports": []
     },
@@ -3100,7 +3100,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{sorted_array_out} = [{array_in}[i] for i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
+      "python_code": "{sorted_array_out} = [{array_in}[_i] for _i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
       "inline": true,
       "imports": []
     },
@@ -3140,7 +3140,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{sorted_array_out} = [{array_in}[i] for i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
+      "python_code": "{sorted_array_out} = [{array_in}[_i] for _i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
       "inline": true,
       "imports": []
     },
@@ -3180,7 +3180,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{sorted_array_out} = [{array_in}[i] for i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
+      "python_code": "{sorted_array_out} = [{array_in}[_i] for _i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
       "inline": true,
       "imports": []
     },
@@ -3220,7 +3220,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{sorted_array_out} = [{array_in}[i] for i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
+      "python_code": "{sorted_array_out} = [{array_in}[_i] for _i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
       "inline": true,
       "imports": []
     },
@@ -3260,7 +3260,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{sorted_array_out} = [{array_in}[i] for i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
+      "python_code": "{sorted_array_out} = [{array_in}[_i] for _i in {sorted_pointers_in}]; {sorted_pointers_out} = {sorted_pointers_in}",
       "inline": true,
       "imports": []
     },
@@ -3300,7 +3300,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{filtered_array} = [x for x in {array} if x not in set({items_to_filter})]",
+      "python_code": "{filtered_array} = [_x for _x in {array} if _x not in set({items_to_filter})]",
       "inline": true,
       "imports": []
     },
@@ -3340,7 +3340,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{filtered_array} = [x for x in {array} if x not in set({items_to_filter})]",
+      "python_code": "{filtered_array} = [_x for _x in {array} if _x not in set({items_to_filter})]",
       "inline": true,
       "imports": []
     },
@@ -3380,7 +3380,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{filtered_array} = [x for x in {array} if x not in set({items_to_filter})]",
+      "python_code": "{filtered_array} = [_x for _x in {array} if _x not in set({items_to_filter})]",
       "inline": true,
       "imports": []
     },
@@ -3420,7 +3420,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{filtered_array} = [x for x in {array} if x not in set({items_to_filter})]",
+      "python_code": "{filtered_array} = [_x for _x in {array} if _x not in set({items_to_filter})]",
       "inline": true,
       "imports": []
     },
@@ -3460,7 +3460,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{filtered_array} = [x for x in {array} if x not in set({items_to_filter})]",
+      "python_code": "{filtered_array} = [_x for _x in {array} if _x not in set({items_to_filter})]",
       "inline": true,
       "imports": []
     },
@@ -3500,7 +3500,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{filtered_array} = [x for x in {array} if x not in set({items_to_filter})]",
+      "python_code": "{filtered_array} = [_x for _x in {array} if _x not in set({items_to_filter})]",
       "inline": true,
       "imports": []
     },
@@ -3540,7 +3540,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{filtered_array} = [x for x in {array} if x not in set({items_to_filter})]",
+      "python_code": "{filtered_array} = [_x for _x in {array} if _x not in set({items_to_filter})]",
       "inline": true,
       "imports": []
     },
@@ -3580,7 +3580,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{filtered_array} = [x for x in {array} if x not in set({items_to_filter})]",
+      "python_code": "{filtered_array} = [_x for _x in {array} if _x not in set({items_to_filter})]",
       "inline": true,
       "imports": []
     },
@@ -3620,7 +3620,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{filtered_array} = [x for x in {array} if x not in set({items_to_filter})]",
+      "python_code": "{filtered_array} = [_x for _x in {array} if _x not in set({items_to_filter})]",
       "inline": true,
       "imports": []
     },
@@ -3660,7 +3660,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{filtered_array} = [x for x in {array} if x not in set({items_to_filter})]",
+      "python_code": "{filtered_array} = [_x for _x in {array} if _x not in set({items_to_filter})]",
       "inline": true,
       "imports": []
     },
@@ -3700,7 +3700,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{filtered_array} = [x for x in {array} if x not in set({items_to_filter})]",
+      "python_code": "{filtered_array} = [_x for _x in {array} if _x not in set({items_to_filter})]",
       "inline": true,
       "imports": []
     },
@@ -3740,7 +3740,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{filtered_array} = [x for x in {array} if x not in set({items_to_filter})]",
+      "python_code": "{filtered_array} = [_x for _x in {array} if _x not in set({items_to_filter})]",
       "inline": true,
       "imports": []
     },
@@ -3780,7 +3780,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{filtered_array} = [x for x in {array} if x not in set({items_to_filter})]",
+      "python_code": "{filtered_array} = [_x for _x in {array} if _x not in set({items_to_filter})]",
       "inline": true,
       "imports": []
     },
@@ -3820,7 +3820,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{filtered_array} = [x for x in {array} if x not in set({items_to_filter})]",
+      "python_code": "{filtered_array} = [_x for _x in {array} if _x not in set({items_to_filter})]",
       "inline": true,
       "imports": []
     },
@@ -3860,7 +3860,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{filtered_array} = [x for x in {array} if x not in set({items_to_filter})]",
+      "python_code": "{filtered_array} = [_x for _x in {array} if _x not in set({items_to_filter})]",
       "inline": true,
       "imports": []
     },
@@ -3900,7 +3900,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{filtered_array} = [x for x in {array} if x not in set({items_to_filter})]",
+      "python_code": "{filtered_array} = [_x for _x in {array} if _x not in set({items_to_filter})]",
       "inline": true,
       "imports": []
     },
@@ -3940,7 +3940,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{filtered_array} = [x for x in {array} if x not in set({items_to_filter})]",
+      "python_code": "{filtered_array} = [_x for _x in {array} if _x not in set({items_to_filter})]",
       "inline": true,
       "imports": []
     },
@@ -3980,7 +3980,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{filtered_array} = [x for x in {array} if x not in set({items_to_filter})]",
+      "python_code": "{filtered_array} = [_x for _x in {array} if _x not in set({items_to_filter})]",
       "inline": true,
       "imports": []
     },
@@ -4020,7 +4020,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{filtered_array} = [x for x in {array} if x not in set({items_to_filter})]",
+      "python_code": "{filtered_array} = [_x for _x in {array} if _x not in set({items_to_filter})]",
       "inline": true,
       "imports": []
     },
@@ -4060,7 +4060,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{filtered_array} = [x for x in {array} if x not in set({items_to_filter})]",
+      "python_code": "{filtered_array} = [_x for _x in {array} if _x not in set({items_to_filter})]",
       "inline": true,
       "imports": []
     },
@@ -6265,7 +6265,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for i, x in enumerate({array}) if i not in _indices_set]; {deleted_elements} = [{array}[i] for i in {indices} if 0 <= i < len({array})]",
+      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for _i, x in enumerate({array}) if _i not in _indices_set]; {deleted_elements} = [{array}[_i] for _i in {indices} if 0 <= _i < len({array})]",
       "inline": true,
       "imports": []
     },
@@ -6305,7 +6305,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for i, x in enumerate({array}) if i not in _indices_set]; {deleted_elements} = [{array}[i] for i in {indices} if 0 <= i < len({array})]",
+      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for _i, x in enumerate({array}) if _i not in _indices_set]; {deleted_elements} = [{array}[_i] for _i in {indices} if 0 <= _i < len({array})]",
       "inline": true,
       "imports": []
     },
@@ -6345,7 +6345,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for i, x in enumerate({array}) if i not in _indices_set]; {deleted_elements} = [{array}[i] for i in {indices} if 0 <= i < len({array})]",
+      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for _i, x in enumerate({array}) if _i not in _indices_set]; {deleted_elements} = [{array}[_i] for _i in {indices} if 0 <= _i < len({array})]",
       "inline": true,
       "imports": []
     },
@@ -6385,7 +6385,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for i, x in enumerate({array}) if i not in _indices_set]; {deleted_elements} = [{array}[i] for i in {indices} if 0 <= i < len({array})]",
+      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for _i, x in enumerate({array}) if _i not in _indices_set]; {deleted_elements} = [{array}[_i] for _i in {indices} if 0 <= _i < len({array})]",
       "inline": true,
       "imports": []
     },
@@ -6425,7 +6425,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for i, x in enumerate({array}) if i not in _indices_set]; {deleted_elements} = [{array}[i] for i in {indices} if 0 <= i < len({array})]",
+      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for _i, x in enumerate({array}) if _i not in _indices_set]; {deleted_elements} = [{array}[_i] for _i in {indices} if 0 <= _i < len({array})]",
       "inline": true,
       "imports": []
     },
@@ -6465,7 +6465,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for i, x in enumerate({array}) if i not in _indices_set]; {deleted_elements} = [{array}[i] for i in {indices} if 0 <= i < len({array})]",
+      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for _i, x in enumerate({array}) if _i not in _indices_set]; {deleted_elements} = [{array}[_i] for _i in {indices} if 0 <= _i < len({array})]",
       "inline": true,
       "imports": []
     },
@@ -6505,7 +6505,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for i, x in enumerate({array}) if i not in _indices_set]; {deleted_elements} = [{array}[i] for i in {indices} if 0 <= i < len({array})]",
+      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for _i, x in enumerate({array}) if _i not in _indices_set]; {deleted_elements} = [{array}[_i] for _i in {indices} if 0 <= _i < len({array})]",
       "inline": true,
       "imports": []
     },
@@ -6545,7 +6545,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for i, x in enumerate({array}) if i not in _indices_set]; {deleted_elements} = [{array}[i] for i in {indices} if 0 <= i < len({array})]",
+      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for _i, x in enumerate({array}) if _i not in _indices_set]; {deleted_elements} = [{array}[_i] for _i in {indices} if 0 <= _i < len({array})]",
       "inline": true,
       "imports": []
     },
@@ -6585,7 +6585,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for i, x in enumerate({array}) if i not in _indices_set]; {deleted_elements} = [{array}[i] for i in {indices} if 0 <= i < len({array})]",
+      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for _i, x in enumerate({array}) if _i not in _indices_set]; {deleted_elements} = [{array}[_i] for _i in {indices} if 0 <= _i < len({array})]",
       "inline": true,
       "imports": []
     },
@@ -6625,7 +6625,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for i, x in enumerate({array}) if i not in _indices_set]; {deleted_elements} = [{array}[i] for i in {indices} if 0 <= i < len({array})]",
+      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for _i, x in enumerate({array}) if _i not in _indices_set]; {deleted_elements} = [{array}[_i] for _i in {indices} if 0 <= _i < len({array})]",
       "inline": true,
       "imports": []
     },
@@ -6665,7 +6665,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for i, x in enumerate({array}) if i not in _indices_set]; {deleted_elements} = [{array}[i] for i in {indices} if 0 <= i < len({array})]",
+      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for _i, x in enumerate({array}) if _i not in _indices_set]; {deleted_elements} = [{array}[_i] for _i in {indices} if 0 <= _i < len({array})]",
       "inline": true,
       "imports": []
     },
@@ -6705,7 +6705,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for i, x in enumerate({array}) if i not in _indices_set]; {deleted_elements} = [{array}[i] for i in {indices} if 0 <= i < len({array})]",
+      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for _i, x in enumerate({array}) if _i not in _indices_set]; {deleted_elements} = [{array}[_i] for _i in {indices} if 0 <= _i < len({array})]",
       "inline": true,
       "imports": []
     },
@@ -6745,7 +6745,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for i, x in enumerate({array}) if i not in _indices_set]; {deleted_elements} = [{array}[i] for i in {indices} if 0 <= i < len({array})]",
+      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for _i, x in enumerate({array}) if _i not in _indices_set]; {deleted_elements} = [{array}[_i] for _i in {indices} if 0 <= _i < len({array})]",
       "inline": true,
       "imports": []
     },
@@ -6785,7 +6785,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for i, x in enumerate({array}) if i not in _indices_set]; {deleted_elements} = [{array}[i] for i in {indices} if 0 <= i < len({array})]",
+      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for _i, x in enumerate({array}) if _i not in _indices_set]; {deleted_elements} = [{array}[_i] for _i in {indices} if 0 <= _i < len({array})]",
       "inline": true,
       "imports": []
     },
@@ -6825,7 +6825,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for i, x in enumerate({array}) if i not in _indices_set]; {deleted_elements} = [{array}[i] for i in {indices} if 0 <= i < len({array})]",
+      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for _i, x in enumerate({array}) if _i not in _indices_set]; {deleted_elements} = [{array}[_i] for _i in {indices} if 0 <= _i < len({array})]",
       "inline": true,
       "imports": []
     },
@@ -6865,7 +6865,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for i, x in enumerate({array}) if i not in _indices_set]; {deleted_elements} = [{array}[i] for i in {indices} if 0 <= i < len({array})]",
+      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for _i, x in enumerate({array}) if _i not in _indices_set]; {deleted_elements} = [{array}[_i] for _i in {indices} if 0 <= _i < len({array})]",
       "inline": true,
       "imports": []
     },
@@ -6905,7 +6905,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for i, x in enumerate({array}) if i not in _indices_set]; {deleted_elements} = [{array}[i] for i in {indices} if 0 <= i < len({array})]",
+      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for _i, x in enumerate({array}) if _i not in _indices_set]; {deleted_elements} = [{array}[_i] for _i in {indices} if 0 <= _i < len({array})]",
       "inline": true,
       "imports": []
     },
@@ -6945,7 +6945,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for i, x in enumerate({array}) if i not in _indices_set]; {deleted_elements} = [{array}[i] for i in {indices} if 0 <= i < len({array})]",
+      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for _i, x in enumerate({array}) if _i not in _indices_set]; {deleted_elements} = [{array}[_i] for _i in {indices} if 0 <= _i < len({array})]",
       "inline": true,
       "imports": []
     },
@@ -6985,7 +6985,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for i, x in enumerate({array}) if i not in _indices_set]; {deleted_elements} = [{array}[i] for i in {indices} if 0 <= i < len({array})]",
+      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for _i, x in enumerate({array}) if _i not in _indices_set]; {deleted_elements} = [{array}[_i] for _i in {indices} if 0 <= _i < len({array})]",
       "inline": true,
       "imports": []
     },
@@ -7025,7 +7025,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for i, x in enumerate({array}) if i not in _indices_set]; {deleted_elements} = [{array}[i] for i in {indices} if 0 <= i < len({array})]",
+      "python_code": "_indices_set = set({indices}); {array_w__subset_deleted} = [x for _i, x in enumerate({array}) if _i not in _indices_set]; {deleted_elements} = [{array}[_i] for _i in {indices} if 0 <= _i < len({array})]",
       "inline": true,
       "imports": []
     }
