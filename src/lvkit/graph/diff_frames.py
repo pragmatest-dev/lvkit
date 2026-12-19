@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from ..models import CaseFrame, EventFrame, Frame, SequenceFrame
 from .core import uid_of
@@ -25,6 +26,10 @@ from .models import (
 )
 from .netlist_build import case_frame_label_gn, case_selector_type_gn
 from .op_walk import _selector_label, selector_shown_values
+from .operations import frame_position
+
+if TYPE_CHECKING:
+    from .core import InMemoryVIGraph
 
 
 def uid_sort(uid: str) -> tuple[int, object]:
@@ -140,6 +145,20 @@ def frame_location(op: AnyGraphNode, outer: Location, position: int) -> Location
     if is_interactive_struct(op):
         return (*outer, frame_step(op, position))
     return outer
+
+
+def face_frame_position(
+    graph: InMemoryVIGraph, op: AnyGraphNode, terminal_id: str
+) -> int | None:
+    """The position, among ``op``'s frames, of the frame whose diagram
+    ``terminal_id`` is an inside face on (``InMemoryVIGraph.inside_face``);
+    None for a terminal that is not an inside face, and for a loop, which has
+    one diagram and no frame list."""
+    face = graph.inside_face(terminal_id)
+    frames = frames_of(op)
+    if face is None or frames is None or face[1] is None:
+        return None
+    return frame_position(frames, face[1])
 
 
 @dataclass(frozen=True)

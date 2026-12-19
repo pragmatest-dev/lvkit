@@ -53,19 +53,28 @@ JKI_ROOT = SAMPLES / "JKI-VI-Tester"
 _HAVE_JKI = JKI_ROOT.is_dir() and any(JKI_ROOT.rglob("*.vi"))
 
 
+# The folder this worker saves the JKI index in and queries it from: the index of
+# a project lives in the cache folder, so a folder per worker keeps two workers
+# from writing one database at once.
+_index_cache: Path | None = None
+
+
 @pytest.fixture(scope="module")
-def jki_index() -> BuildResult:
+def jki_index(tmp_path_factory: pytest.TempPathFactory) -> BuildResult:
     """Build + persist the full JKI-VI-Tester index once, reusing the
     developer's warm extraction cache (see ``test_index.jki_index`` — same
     rationale: a cold 491-VI MINIMAL build is O(minutes), and this fixture
     also ``save``s the built facts so ``_query`` below has a real on-disk
     index to run SQL against, exactly like a ``lvkit index`` + ``query`` run
-    would)."""
+    would). The index is saved in this worker's own cache folder."""
+    global _index_cache
     if not _HAVE_JKI:
         pytest.skip("JKI-VI-Tester sample not present")
 
     result = build_corpus_index(JKI_ROOT)
-    saved = os.environ.pop("LVKIT_CACHE_DIR", None)
+    _index_cache = tmp_path_factory.mktemp("jki-index-cache")
+    saved = os.environ.get("LVKIT_CACHE_DIR")
+    os.environ["LVKIT_CACHE_DIR"] = str(_index_cache)
     try:
         root, _ = resolve_project(JKI_ROOT)
         save_index(root, result.facts)
@@ -75,7 +84,9 @@ def jki_index() -> BuildResult:
         save_lvproj_members(root, result.lvproj_members)
         return result
     finally:
-        if saved is not None:
+        if saved is None:
+            del os.environ["LVKIT_CACHE_DIR"]
+        else:
             os.environ["LVKIT_CACHE_DIR"] = saved
 
 
@@ -83,18 +94,19 @@ def _query(sql: str) -> QueryResult:
     """Run ``sql`` against the persisted JKI index (see ``jki_index``).
 
     The per-test ``_hermetic_cache`` autouse fixture (``tests/conftest.py``)
-    points ``LVKIT_CACHE_DIR`` at a fresh per-test tmp dir so no test writes
-    to the real cache — which would also hide the on-disk index ``jki_index``
-    just saved there. So, like that fixture does for the build, unset it for
-    the duration of the query.
+    points ``LVKIT_CACHE_DIR`` at a fresh per-test tmp dir, which would hide the
+    on-disk index ``jki_index`` just saved; so, like that fixture does for the
+    build, point it at the folder the index was saved in for the duration of the
+    query.
     """
-    saved = os.environ.pop("LVKIT_CACHE_DIR", None)
+    assert _index_cache is not None, "jki_index saves the index _query reads"
+    saved = os.environ["LVKIT_CACHE_DIR"]
+    os.environ["LVKIT_CACHE_DIR"] = str(_index_cache)
     try:
         root, _ = resolve_project(JKI_ROOT)
         return isql.run_query(root, sql)
     finally:
-        if saved is not None:
-            os.environ["LVKIT_CACHE_DIR"] = saved
+        os.environ["LVKIT_CACHE_DIR"] = saved
 
 
 # === A. Class & library structure ===========================================

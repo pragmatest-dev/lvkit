@@ -260,6 +260,9 @@ class RenderWireNet:
     source: Wire | None  # the first wire in the net, for source metadata
     style: WireStyle
     branches: list[list[Point]] = field(default_factory=list)
+    # The raw uid of the sink terminal each branch ends at, parallel to
+    # ``branches``.
+    sinks: list[str] = field(default_factory=list)
     junctions: list[Point] = field(default_factory=list)
     # Receiving-terminal points where source/dest normalized types differ —
     # LabVIEW's implicit-conversion coercion dot (see style.coercion_key).
@@ -1573,6 +1576,7 @@ def _build_wire_nets(
         src_dir = _wire_role(source_term, "output")
 
         branches: list[list[Point]] = []
+        sinks: list[str] = []
         coercion_dots: list[Point] = []
         dest_types: list[LVType | None] = []
         for w in group:
@@ -1669,6 +1673,7 @@ def _build_wire_nets(
                 # draw).
                 branch = _compress([src_center, *mid, dst_center])
             branches.append(branch)
+            sinks.append(raw_dst)
             # Same obstacle/owner/confinement this branch was routed against,
             # keyed for the lane pass. net_index = len(nets) (this net is
             # appended after the group loop, so it will occupy that slot).
@@ -1712,6 +1717,7 @@ def _build_wire_nets(
                 source=group[0],
                 style=style,
                 branches=branches,
+                sinks=sinks,
                 coercion_dots=coercion_dots,
                 frame_path=path,
                 container_uid=_innermost_common_container(

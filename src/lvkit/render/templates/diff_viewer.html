@@ -312,31 +312,34 @@
   .hl.wire{fill-opacity:.9;stroke:#0d1117;stroke-width:1.5;paint-order:stroke}
   .hl.wire.added{fill:var(--add)}.hl.wire.removed{fill:var(--del)}
   .hl.wire.modified{fill:var(--mod)}
-  /* Faithful wire/chain polyline overlays: hue = change type, solid = current. */
-  /* Slightly transparent at rest so the real wire reads through the colour
-     overlay (matches the node fill's translucency); the selected wire goes fully
-     opaque below (.hl.wirepath.sel). */
-  .hl.wirepath{fill:none;fill-opacity:0;stroke-opacity:.8;stroke-width:3.5;stroke-linejoin:round;stroke-linecap:round}
-  .hl.wirepath.added{stroke:var(--add)}.hl.wirepath.removed{stroke:var(--del)}
-  .hl.wirepath.modified{stroke:var(--mod)}
-  .hl.wirepath.old{stroke-dasharray:7 5;display:none}   /* old routing — only when selected */
-  .hl.wirepath.old.sel{display:inline}
+  /* Faithful wire/chain band: a group of two opaque strokes of one colour (the
+     change colour) over the real wire. One is the wire's own drawn width + 3
+     diagram units (so it scales with zoom like the wire); the other is a fixed 4
+     screen px (so it stays findable zoomed out). The group is 75% opaque, so the
+     wider stroke shows with no double-darkening and the wire's own colour reads
+     through it. The selected band goes fully opaque and pulses. */
+  .hl.wirepath{opacity:.75}
+  .hl.wirepath path{fill:none;stroke-linejoin:round;stroke-linecap:round}
+  .hl.wirepath .band-min{stroke-width:4px}
+  .hl.wirepath.added path{stroke:var(--add)}.hl.wirepath.removed path{stroke:var(--del)}
+  .hl.wirepath.modified path{stroke:var(--mod)}
   .hl.wirepath.chain{display:none}                      /* node's chain — only when selected */
-  /* chain wires are CONTEXT (they belong to the node) — lighter + thinner than a
-     primary wire CHANGE, which stays full-strength. */
-  .hl.wirepath.chain.sel{display:inline;stroke-opacity:.45;stroke-width:2.5}
-  .hl.wirepath.sel{stroke-width:5;stroke-opacity:1}
+  /* chain wires are CONTEXT (they belong to the node) — fainter than a primary
+     wire CHANGE, which stays full-strength. */
+  .hl.wirepath.chain.sel{display:inline;opacity:.45}
+  .hl.wirepath.sel{opacity:1}
   /* Primary selected wire pulses in lockstep with node/structure changes (parity);
-     the dashed OLD routing and faint CHAIN context stay steady. */
-  .hl.wirepath.sel:not(.old):not(.chain){animation:selpulse 1.25s ease-in-out infinite}
+     the faint CHAIN context stays steady. */
+  .hl.wirepath.sel:not(.chain){animation:wirepulse 1.25s ease-in-out infinite}
+  @keyframes wirepulse{0%,100%{opacity:1}50%{opacity:.6}}
   .hl-num{pointer-events:none;font:bold 17px system-ui,sans-serif;
-          paint-order:stroke;stroke:#0d1117;stroke-width:4;stroke-linejoin:round;
+          paint-order:stroke;stroke:#0d1117;stroke-width:2;stroke-linejoin:round;
           transition:opacity .2s}
   .hl-num.added{fill:var(--add)}.hl-num.removed{fill:var(--del)}.hl-num.modified{fill:var(--mod)}
   /* Highlights OFF (the ◉ toggle): hide with visibility, NOT display —
      geometry must stay measurable so focus()/navigation keep working, and
      visibility wins over the display-based .sel reveal rules, so selected
-     wire overlays (wirepath/chain/old) obey the toggle too. */
+     wire overlays (wirepath/chain) obey the toggle too. */
   .hide-hl .hl,.hide-hl .hl-num,.hide-hl .frame-opt-dot{visibility:hidden}
   /* Spotlight: once a change is picked, fade every OTHER highlight + badge. */
   .stage.has-sel .hl:not(.sel){fill-opacity:.05;stroke-opacity:.22}
@@ -364,7 +367,7 @@
   .hl.added.sel{filter:drop-shadow(0 0 4px var(--add))}
   .hl.removed.sel{filter:drop-shadow(0 0 4px var(--del))}
   .hl.modified.sel{filter:drop-shadow(0 0 4px var(--mod))}
-  .hl-num.sel{font-size:24px;stroke-width:5}
+  .hl-num.sel{font-size:24px;stroke-width:2}
   @keyframes selpulse{0%,100%{stroke-width:3.5}50%{stroke-width:7}}
   /* DJ-deck fader: a long, chunky, tactile cross-fade slider — restyled from
      the default hairline <input type=range>. Height matches the other toolbar
@@ -580,18 +583,41 @@ function selectorBounds(pane, uid){
   _selBoxCache[key]=box;
   return box;
 }
-// A faithful wire polyline overlay (change-map `path`): a coloured stroke tracing
-// the real drawn wire. Used for wire changes AND for a node's incident "chain"
-// wires. label=null draws no badge (chain wires ride under the node's number).
-function drawPoly(pane, points, cls, label){
+// The drawn width of the wire into terminal `sink` in `pane`'s diagram, in diagram
+// units: the stroke-width of the branch the renderer tagged `data-sink`. null when
+// the pane draws no such wire.
+function drawnWidth(pane, sink){
+  if(sink==null)return null;
+  const el=pane.querySelector('svg path[data-sink="'+CSS.escape(sink)+'"]');
+  const w=el?parseFloat(el.getAttribute('stroke-width')):NaN;
+  return isNaN(w)?null:w;
+}
+// A faithful wire band (change-map `path`): a group of two opaque strokes tracing
+// the real drawn wire — one the wire's drawn width +3 diagram units wide (scales
+// with zoom like the wire), one a fixed 4 screen px (non-scaling) — made
+// translucent as a group by CSS so the wire's own colour reads through. Used for
+// wire changes AND for a node's incident "chain" wires. label=null draws no badge
+// (chain wires ride under the node's number). `sink` is the uid of the terminal
+// the wire ends at, which names the drawn wire in the pane's diagram.
+function drawPoly(pane, points, cls, label, sink){
   const svg=pane.querySelector('svg'); if(!svg||!points||points.length<2)return null;
+  const width=drawnWidth(pane, sink);
   const layer=layerOf(svg);
   const d=points.map((p,k)=>(k?'L':'M')+p[0]+' '+p[1]).join(' ');
-  const path=document.createElementNS(SVGNS,'path');
-  path.setAttribute('d',d);
-  path.setAttribute('class','hl wirepath '+cls);
-  path.setAttribute('vector-effect','non-scaling-stroke');
-  layer.appendChild(path);
+  const g=document.createElementNS(SVGNS,'g');
+  g.setAttribute('class','hl wirepath '+cls);
+  if(width!=null){
+    const wide=document.createElementNS(SVGNS,'path');
+    wide.setAttribute('d',d);
+    wide.setAttribute('stroke-width',width+3);
+    g.appendChild(wide);
+  }
+  const min=document.createElementNS(SVGNS,'path');
+  min.setAttribute('d',d);
+  min.setAttribute('class','band-min');
+  min.setAttribute('vector-effect','non-scaling-stroke');
+  g.appendChild(min);
+  layer.appendChild(g);
   let t=null;
   if(label!=null){
     const [lx,ly]=points[points.length-1];   // badge at the sink end
@@ -601,7 +627,7 @@ function drawPoly(pane, points, cls, label){
     t.textContent=label;
     layer.appendChild(t);
   }
-  return {r:path, t, layer};
+  return {r:g, t, layer};
 }
 function drawBox(pane, bounds, cls, label){
   const svg=pane.querySelector('svg'); if(!svg)return null;
@@ -664,15 +690,14 @@ CHANGES.forEach((c,i)=>{
       // NB: polylines carry ONLY the change class (added/removed/modified) —
       // never the kind (node/wire/structure), whose fill rules (.hl.node.added,
       // .hl.wire.removed) would fill the open path into a solid blob.
-      const prim=drawPoly(pane, c.path, c.change, i+1);
+      const prim=drawPoly(pane, c.path, c.change, i+1, c.uid);
       if(prim){
         rects[i]=prim.r; nums[i]=prim.t; layers[i]=prim.layer;
-        // Reassigned: the OLD routing as a dashed ghost, drawn on the SAME pane
-        // as the new (the sink is unchanged, so it aligns) and revealed on
-        // select — so solid-new + dashed-old read together in any view, not
-        // split across panes.
+        // Reassigned: the OLD wire, in the BEFORE pane (where it is drawn), with
+        // the same badge number — each side marks its own wire at rest.
         if(c.change==='modified' && c.path_before)
-          ghosts[i]=drawPoly(pane, c.path_before, c.change+' old', null);  // no 2nd badge
+          ghosts[i]=drawPoly(beforePane, c.path_before, c.change, i+1,
+                             c.path_before_sink);
       }
     }
   } else if(bnd(c)){
@@ -686,9 +711,10 @@ CHANGES.forEach((c,i)=>{
       // its border tunnels — pre-existing dataflow merely enclosed by the new
       // container, NOT new connections — so they must never read as "added"
       // (green). Only genuinely new leaf-node wiring is a chain.
-      if(c.kind!=='structure' && !isFp()) (c.chain_paths||[]).forEach(pp=>{
+      if(c.kind!=='structure' && !isFp()) (c.chain_paths||[]).forEach((pp,k)=>{
         // 'chain' → hidden at rest; revealed only when this node is selected.
-        const w=drawPoly(pane, pp, c.change+' chain', null); if(w) parts[i].push(w.r);
+        const w=drawPoly(pane, pp, c.change+' chain', null,
+                         (c.chain_sinks||[])[k]); if(w) parts[i].push(w.r);
       });
       // A modified node lives in BOTH versions: mirror it into the before pane.
       if(c.change==='modified' && bndBefore(c))
