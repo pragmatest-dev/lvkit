@@ -87,7 +87,8 @@ def test_a_void_terminal_takes_the_declared_type_in_every_view(
     out = next(i for i in views.json["body"] if i["uid"] == "60")["outputs"][0]
     assert out["lv_type"]["underlying_type"] == "NumUInt32"
     assert views.describe.endswith(
-        "## Operations\nProperty Node [Property Node]\nIncrement [prim 1057]"
+        "## Operations\nProperty Node [Property Node]() -> NumChans\n"
+        "Increment [prim 1057]"
     )
     assert _generated(views) == _GENERATED
 
@@ -115,11 +116,7 @@ def test_an_enum_u8_terminal_keeps_its_enum_type_over_the_declared_u8(
     assert _generated(views) == _GENERATED
 
 
-_DAQ = (
-    SAMPLES_ROOT
-    / "LabVIEW-OOP-Classes"
-    / "DAQ"
-)
+_DAQ = SAMPLES_ROOT / "LabVIEW-OOP-Classes" / "DAQ"
 
 
 @pytest.mark.needs_samples

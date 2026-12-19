@@ -830,13 +830,14 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 5,
+          "index": 7,
           "direction": "input",
           "name": "path",
           "type": "Path"
         }
       ],
       "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
       "source": "vi-scripting-nodes-lv2025"
     },
     "8067": {
@@ -1157,37 +1158,38 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "output",
           "name": "path out",
           "type": "Path"
         },
         {
-          "index": 2,
+          "index": 4,
           "direction": "input",
           "name": "error in",
           "type": "ErrorCluster"
         },
         {
-          "index": 3,
+          "index": 5,
           "direction": "input",
           "name": "creator (no change)",
           "type": "String"
         },
         {
-          "index": 4,
+          "index": 6,
           "direction": "input",
           "name": "type (no change)",
           "type": "String"
         },
         {
-          "index": 5,
+          "index": 7,
           "direction": "input",
           "name": "path",
           "type": "Path"
         }
       ],
       "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
       "source": "vi-scripting-nodes-lv2025"
     },
     "8082": {

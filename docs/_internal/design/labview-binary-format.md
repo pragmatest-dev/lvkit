@@ -1734,9 +1734,9 @@ its stored byte count AND read every field and element its type declares
   refnum. Their values are a 32-bit count then each element, or each key and
   value (NI "Sets" and "Maps"); the 37-byte Map `{'PinGroup1': ['Pin1', 'Pin2']}`
   is `00000001 00000009 "PinGroup1" 00000002 00000004 "Pin1" 00000004 "Pin2"`.
-- **A type definition over a refnum pylabview cannot finish reading** (an IMAQ
-  image's body ends in a Variant it misaligns) still names its refnum kind: the
-  16-bit code right after the 4-byte header (15 values).
+- **A type definition over a refnum pylabview cannot finish reading** (a refnum
+  whose kind has a body pylabview does not read to its end) still names its refnum
+  kind: the 16-bit code right after the 4-byte header (15 values).
 - **A cluster with no members stores no bytes**, and neither does a Void; a
   cluster may repeat a field name (`Left, Bottom, Right, Bottom`), so values keyed
   by name use `unique_names` (`Bottom`, `Bottom (2)`).
@@ -2061,6 +2061,12 @@ NI lists `type` first, then `x` (labview-api-ref, `functions/coerce-to-type.html
 
 Receipt: `vi-50a531018d6ea272` (input 0 from Read Event / Reg Events, input 1 the `None` constant), `vi-de8821a85e86ed27` (input 0 the constant `2147483647`, input 1 a subVI output). `ops/coerce_to_type.py` reads input 0 as `x`.
 
+## A User Defined (`RefType` 21) and a User Defined Tag Flatten (`RefType` 29) refnum store a class, a client and a type name
+
+After the 4-byte descriptor header and the 16-bit refnum kind, both kinds store: the class as a length byte and its characters, padded to an even byte count (length + 1); in a file saved by LabVIEW 8.2.0.4 to 8.2.1.0 or 8.5.0.1 or later, a 16-bit first-client flag, and when it is not 0 the client's type index (a 16-bit value, or 32 bits with the high bit set); the type name, in the same length-and-characters form padded to even size; then, in a file saved by 8.5.0.4 to 8.5.1.0 or 8.6.0.1 or later, the Variant. pylabview reads this for kind 21 (`RefnumUsrDefined`, `LVdatatyperef.py:801`) and reads none of the type name for kind 29, whose class stops after the client list (`RefnumUsrDefTagFlt`, `LVdatatyperef.py:1104`); lvkit's patch 14 (`_pylabview_patches.py`) reads kind 29 as kind 21.
+
+Bytes of `pco.camera_Simple_Example_IMAQ.vi` (an IMAQ image control's type, after its 16-bit kind `00 1d`): `09 "IMAQImage"`, `00 01`, `00 9d`, `09 "IMAQImage"`, then the Variant. The class and the type name are both `IMAQImage`; a descriptor of that VI has either no client (`00 00`) or client 157. Kind 29 occurs in 17 VIs of the LabVIEW-DAQ sample (an IMAQ image refnum; counted among the VIs whose type pool had a stub); each of its descriptors is read in full (class, client, type name, Variant).
+
 ## A generic VI Server reference (`RefType="LVObjCtl"`) names its class in `CtlFlags`: 0x0001 Application, 0x0002 VI
 
 The type descriptor of a generic VI Server reference carries `CtlFlags` next to `RefType="LVObjCtl"`. Across the extracted corpus, every descriptor labelled `This VI` has `CtlFlags="0x0002"` (217 of 217) and every one labelled `This Application` has `0x0001` (109 of 109); the other descriptors with those values carry labels such as `VIRef`, `IE VI Ref`, `vi reference` (0x0002) and `application reference (local)`, `AppInst` (0x0001). Other values (0x0008, 0x001E, 0x001B, 0x0042 ...) are the control classes of control references (a `Font ComboBox` reference is 0x001D); they are not named here.
@@ -2080,16 +2086,28 @@ The `oMId` of the `ctlRefConst` element does NOT identify the class: the `This V
 | 0x0053 | XYGraph | `XYGraph` 1 of 1 |
 | 0x0055 | LVClassLibrary | `LVClassLibrary` 93 of 93 |
 | 0x005F | TargetItem | `TargetItem` 41 of 41 |
+| 0x4001 | Terminal | `Terminal` 7, `Term` 3 (#364); sample corpus `Term` 48 |
 | 0x4005 | NumericConstant | `NumericConstant` 4 of 4 |
+| 0x4008 | StringConstant | `StringConstant` 1 (#364); sample corpus `StrCnst` 21 |
+| 0x400B | ControlTerminal | `CtrlTerm` 4, `ControlTerminal` 1 (#364); sample corpus `CtrlTerm` 7 |
+| 0x4010 | Function | `Function` 10, `Func` 2 (#364); sample corpus `Func` 4 |
 | 0x4011 | SubVI | `SubVI` 29 of 29 |
+| 0x4017 | Sequence | `Seq` 3, `Sequence` 1 (#364) |
 | 0x4018 | CaseStructure | `CaseStructure` 2, `CaseSel` 36 |
 | 0x4025 | Node | `Node` 1 of 1 |
+| 0x4027 | TopLevelDiagram | `TopLevelDiagram` 11, `TopLvlDiag` 2 (#364); sample corpus `TopLvlDiag` 11 |
+| 0x402A | Tunnel | `Tunnel` 1 (#364); sample corpus `Tun` 2 |
+| 0x4032 | ForLoop | `ForLoop` 4, `FLoop` 2 (#364); sample corpus `FLoop` 1 |
+| 0x4033 | WhileLoop | `WhileLoop` 2, `WLoop` 2 (#364) |
 | 0x4037 | Wire | `Wire` 5 of 5 |
+| 0x4048 | OuterTerminal | `OuterTerminal` 1 (#364); sample corpus `OutrTerm` 6 |
+| 0x4053 | TimedLoop | `TimedLoop` 2 (#364) |
 | 0x405C | Bundler | `Bundler` 10 of 10 |
 | 0x405D | Unbundler | `Unbundler` 10 of 10 |
 | 0x4067 | DisableStructure | `DisableStructure` 2 of 2 |
+| 0x4070 | TimedSequence | `TimedSequence` 3 (#364) |
 
-Numbers whose stored names are in no hierarchy spelling stay unknown: 0x0042 (`Tree`, 102 rows), 0x0048 (`RadioBtnsControl`), 0x004D (`BuildSpec`), 0x005A (`Scroll`), 0x005B (`LVTarget`), 0x0065 (`PolyVI`), 0x0066 (`LVClassControl`) and the other 0x4000 to 0x4087 diagram classes. The table is keyed by the number alone, so a front-panel reference control, a constant and a Property Node of one number read the same class.
+Numbers whose stored names are in no hierarchy spelling stay unknown: 0x0042 (`Tree`, 102 rows), 0x0048 (`RadioBtnsControl`), 0x004D (`BuildSpec`), 0x005A (`Scroll`), 0x005B (`LVTarget`), 0x0065 (`PolyVI`), 0x0066 (`LVClassControl`), 0x4000, 0x4002, 0x4014, 0x401A, 0x404A, 0x404B, 0x405F and 0x406F (no stored name equals a hierarchy name, or none is stored) and the other 0x4000 to 0x4087 diagram classes. The rows for 0x4001 to 0x4070 marked #364 rest on a tally of the stored node class names that a user read from their own VIs (the VI Scripting examples), cited by issue in each row's source (maintainer's decision, 2026-12-14), with the sample corpus's own short names where it has them. The table is keyed by the number alone, so a front-panel reference control, a constant and a Property Node of one number read the same class.
 
 ## An Index Array index terminal's DCO `objFlags` bit 0x10000 means indexing is disabled for that dimension (the whole dimension is taken)
 

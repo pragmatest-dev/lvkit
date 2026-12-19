@@ -146,13 +146,13 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 2,
+          "index": 11,
           "direction": "input",
           "name": "shared variable refnum in",
           "type": "Refnum",
@@ -160,6 +160,7 @@
         }
       ],
       "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
       "source": "vi-scripting-nodes-lv2025"
     },
     "23802": {

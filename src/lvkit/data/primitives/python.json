@@ -1,6 +1,75 @@
 {
   "primitives": {
-    "24205": {
+    "24206": {
+      "name": "Open Python Session",
+      "terminals": [
+        {
+          "index": 0,
+          "direction": "input",
+          "name": "python version",
+          "type": "String"
+        },
+        {
+          "index": 1,
+          "direction": "input",
+          "name": "python path",
+          "type": "Path"
+        },
+        {
+          "index": 3,
+          "direction": "input",
+          "name": "error in (no error)",
+          "type": "ErrorCluster"
+        },
+        {
+          "index": 8,
+          "direction": "output",
+          "name": "session out",
+          "type": "Refnum",
+          "refnum_type": "python_session"
+        },
+        {
+          "index": 11,
+          "direction": "output",
+          "name": "error out",
+          "type": "ErrorCluster"
+        }
+      ],
+      "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
+      "source": "vi-scripting-nodes-lv2025"
+    },
+    "24207": {
+      "name": "Close Python Session",
+      "runs_on_error": true,
+      "terminals": [
+        {
+          "index": 0,
+          "direction": "input",
+          "name": "session in",
+          "type": "Refnum",
+          "refnum_type": "python_session"
+        },
+        {
+          "index": 3,
+          "direction": "input",
+          "name": "error in",
+          "type": "ErrorCluster"
+        },
+        {
+          "index": 11,
+          "direction": "output",
+          "name": "error out",
+          "type": "ErrorCluster"
+        }
+      ],
+      "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
+      "source": "vi-scripting-nodes-lv2025"
+    }
+  },
+  "node_types": {
+    "Class0183": {
       "name": "Python Node",
       "terminals": [
         {
@@ -20,121 +89,71 @@
         {
           "index": 2,
           "direction": "input",
-          "name": "module in",
+          "name": "module path",
           "type": "Path"
         },
         {
           "index": 3,
           "direction": "output",
-          "name": "module out",
+          "name": "",
           "type": "Path",
           "hidden": true
         },
         {
           "index": 4,
           "direction": "input",
-          "name": "module out",
+          "name": "function name",
           "type": "String"
         },
         {
           "index": 5,
           "direction": "output",
-          "name": "function name in",
+          "name": "",
           "type": "String",
           "hidden": true
         },
         {
           "index": 6,
           "direction": "input",
-          "name": "function name in",
+          "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
           "index": 7,
           "direction": "output",
-          "name": "function name out",
+          "name": "error out",
           "type": "ErrorCluster"
         },
         {
           "index": 8,
           "direction": "input",
-          "name": "error in (no error)",
+          "name": "return type",
           "type": "Void"
         },
         {
           "index": 9,
           "direction": "output",
-          "name": "error out",
+          "name": "return value",
           "type": "Void"
+        },
+        {
+          "index": 9,
+          "direction": "input",
+          "name": "return value",
+          "type": "Void"
+        },
+        {
+          "index": 10,
+          "direction": "input",
+          "name": "",
+          "type": "Void",
+          "expandable": true
         }
       ],
       "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
-    },
-    "24206": {
-      "name": "Open Python Session",
-      "terminals": [
-        {
-          "index": 0,
-          "direction": "input",
-          "name": "python version",
-          "type": "String"
-        },
-        {
-          "index": 1,
-          "direction": "input",
-          "name": "python path",
-          "type": "Path"
-        },
-        {
-          "index": 2,
-          "direction": "input",
-          "name": "error in (no error)",
-          "type": "ErrorCluster"
-        },
-        {
-          "index": 3,
-          "direction": "output",
-          "name": "session out",
-          "type": "Refnum",
-          "refnum_type": "python_session"
-        },
-        {
-          "index": 4,
-          "direction": "output",
-          "name": "error out",
-          "type": "ErrorCluster"
-        }
-      ],
-      "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
-    },
-    "24207": {
-      "name": "Close Python Session",
-      "runs_on_error": true,
-      "terminals": [
-        {
-          "index": 0,
-          "direction": "input",
-          "name": "session in",
-          "type": "Refnum",
-          "refnum_type": "python_session"
-        },
-        {
-          "index": 1,
-          "direction": "input",
-          "name": "error in",
-          "type": "ErrorCluster"
-        },
-        {
-          "index": 2,
-          "direction": "output",
-          "name": "error out",
-          "type": "ErrorCluster"
-        }
-      ],
-      "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "note": "saved as its own node class (heap class Class0183), not as a primitive; slots as saved in NI's examples; each name is placed by its type (NI's page: inputs session in, module path, function name, error in, return type; outputs session out, error out, return value); the hidden path and string outputs have no label on NI's page; the node grows by two slots per input parameter from slot 10 on, the second saved as an input or, when the parameter comes back, an output; with nothing wired to return type, slot 9 is saved as an input",
+      "source": "vi-scripting-nodes-lv2025",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/python-node.html"
     }
   }
 }

@@ -22,7 +22,11 @@ from ..models import (
     TunnelTerminal,
     _is_error_cluster,
 )
-from ..parser.constants import NODE_CLASS_EXPRESSION, TUNNEL_CLASS_TIMING
+from ..parser.constants import (
+    NMUX_BY_NAME_NODE_CLASSES,
+    NODE_CLASS_EXPRESSION,
+    TUNNEL_CLASS_TIMING,
+)
 from ..parser.flags import (
     ENABLE_STATE_DISABLED,
     ENABLE_STATE_GREYED_OUT,
@@ -1111,9 +1115,7 @@ def _describe_loop_tunnels(
     """A loop's tunnels, shift registers and count terminal, inputs first:
     each in LabVIEW's words, with what it carries and, on a Conditional
     tunnel, what drives its condition."""
-    tunnels = [
-        t for t in outer_tunnels(node) if t.tunnel_type != TUNNEL_CLASS_TIMING
-    ]
+    tunnels = [t for t in outer_tunnels(node) if t.tunnel_type != TUNNEL_CLASS_TIMING]
     if not tunnels:
         return []
     wires = graph.get_wires(vi_name)
@@ -1132,6 +1134,44 @@ def _describe_loop_tunnels(
     return lines
 
 
+def _names_terminals_itself(node: PrimitiveNode) -> bool:
+    """Whether the node's terminal names are stored in the diagram, not fixed by
+    its kind: a Property Node's properties, an Invoke Node's method, a Bundle /
+    Unbundle By Name's fields. A Feedback Node keeps its one-liner."""
+    return bool(
+        node.properties
+        or node.method_name
+        or node.node_type in NMUX_BY_NAME_NODE_CLASSES
+    )
+
+
+def _instance_tag(graph: InMemoryVIGraph, node: PrimitiveNode) -> str:
+    """`` [class.method]`` of a Property or Invoke Node: the VI Server class of
+    its reference and the method; with neither, its type word. A Bundle /
+    Unbundle By Name has none."""
+    if node.node_type in NMUX_BY_NAME_NODE_CLASSES:
+        return ""
+    reference = next((t for t in node.terminals if t.index == 0), None)
+    server_class = (
+        reference.lv_type.server_class if reference and reference.lv_type else None
+    )
+    tag = ".".join(part for part in (server_class, node.method_name) if part)
+    if not tag and node.node_type:
+        tag = get_display_name(node.node_type, graph.primitive_catalog)
+    return f" [{tag}]" if tag else ""
+
+
+def _signature_line(label: str, terminals: list[tuple[str, str | None]]) -> str:
+    """``label(inputs) -> outputs`` from each named terminal's direction and name;
+    the bare ``label`` when no terminal is named."""
+    inputs = [name for direction, name in terminals if direction == "input" and name]
+    outputs = [name for direction, name in terminals if direction == "output" and name]
+    if not inputs and not outputs:
+        return label
+    call = f"{label}({', '.join(inputs)})"
+    return f"{call} -> {', '.join(outputs)}" if outputs else call
+
+
 def _describe_single_op(
     graph: InMemoryVIGraph,
     vi_name: str,
@@ -1147,20 +1187,21 @@ def _describe_single_op(
         # ``TestResult.lvclass:addError.vi``.
         label = graph.call_qualified_name(node) or node.display_name
         terms = graph.enriched_terminals(node, vi_name)
-        named_inputs = [t.name for t in terms if t.direction == "input" and t.name]
-        named_outputs = [t.name for t in terms if t.direction == "output" and t.name]
-        if named_inputs or named_outputs:
-            in_str = ", ".join(named_inputs)
-            out_str = ", ".join(named_outputs)
-            return f"{label}({in_str}) -> {out_str}"
-        return label
+        return _signature_line(label, [(t.direction, t.name) for t in terms])
 
     match node:
+        case PrimitiveNode() if _names_terminals_itself(node):
+            # One data rule: the node's terminal names are stored on the node
+            # (a Bundle / Unbundle By Name's fields, a Property Node's
+            # properties, an Invoke Node's method), so it is written as a call.
+            return _signature_line(
+                f"{name}{_instance_tag(graph, node)}",
+                [(t.direction, t.display_name or t.name) for t in node.terminals],
+            )
         case PrimitiveNode():
-            # Property/Invoke/Feedback nodes are also ``PrimitiveNode``s --
-            # keep them on the generic ``[type-word]`` one-liner, only a
-            # genuine primitive gets a ``[prim N]`` label.
-            if node.properties or node.method_name or _is_feedback_node(graph, node):
+            # A Feedback Node keeps the generic ``[type-word]`` one-liner;
+            # only a genuine primitive gets a ``[prim N]`` label.
+            if _is_feedback_node(graph, node):
                 node_word = (
                     get_display_name(node.node_type, graph.primitive_catalog)
                     if node.node_type

@@ -131,3 +131,27 @@ def test_sign_and_log10_generate_the_same_code() -> None:
     )
     assert expected in generated.source
     assert generated.function(100.0).y == 2.0  # type: ignore[operator]
+
+
+def test_udp_open_names_each_terminal_by_its_type(tmp_path: Path) -> None:
+    """UDP Open: each of NI's labels sits on the slot whose saved type is its type
+    (U32 net address, error cluster error in, I32 timeout ms, string service name,
+    U16 port; the connection refnum is connection ID)."""
+    inputs = [(7, I32), (8, STR), (9, I32), (10, STR), (11, I32)]
+    views = _views(tmp_path, 1723, inputs, STR)
+    assert [t["name"] for t in views.json["components"][0]["inputs"]] == [
+        "net address",
+        "error in (no error)",
+        "timeout ms (25000)",
+        "service name",
+        "port",
+    ]
+    assert views.diagram.splitlines()[1:] == [
+        "      out 'error out'@0 : String",
+        "      in 'net address'@7 : I32 unwired ; default ?",
+        "      in 'error in (no error)'@8 : String unwired ; default ?",
+        "      in 'timeout ms (25000)'@9 : I32 unwired ; default 25000",
+        "      in 'service name'@10 : String unwired ; default ?",
+        "      in 'port'@11 : I32 unwired ; default ?",
+    ]
+    assert views.describe.endswith("UDP Open [prim 1723]")

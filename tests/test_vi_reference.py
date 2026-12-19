@@ -181,7 +181,7 @@ def test_open_vi_reference_of_a_constant_path_calls_that_vi(tmp_path: Path) -> N
         "    function 'Open VI Reference'#20:\n"
         "      out 'vi reference' : ?\n"
         "      in 'options' : ? unwired ; default ?\n"
-        '      in \'vi path\' : ? = Path("Callee_BDHb.xml")\n'
+        "      in 'vi path' : ? = Path(\"Callee_BDHb.xml\")\n"
         "    subvi 'Call By Reference'#30:\n"
         "      out @-4 : ?\n"
         "      in @-3 : ? unwired ; default ?\n"
@@ -236,7 +236,9 @@ def test_open_vi_reference_of_a_name_no_loaded_vi_is_a_gap(
 def test_static_reference_name_open_start_submits_the_call(tmp_path: Path) -> None:
     loaded = d.load(tmp_path, *_STATIC_NAME_OPEN_START, [_X])
     assert describe_vi(loaded.graph, loaded.caller).endswith(
-        "## Operations\nProperty Node [Property Node]\n"
+        "## Operations\nProperty Node [Property Node]"
+        "(reference, error in (no error)) -> "
+        "reference out, error out, Name\n"
         "Open VI Reference [prim 8010]\nStart Asynchronous Call"
     )
     assert _lvnet(loaded).endswith(

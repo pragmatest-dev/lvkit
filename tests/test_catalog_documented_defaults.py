@@ -61,6 +61,9 @@ PRIMITIVE_DEFAULTS = [
     ("2308", "timeout (0)", 0),
     ("1187", "offset", 0),
     ("1714", "timeout ms (25000)", 25000),
+    ("1723", "timeout ms (25000)", 25000),
+    ("1724", "timeout ms (25000)", 25000),
+    ("1725", "timeout ms (25000)", 25000),
     ("2302", "mask (16)", 16),
     ("8068", "overwrite (F)", False),
     (

@@ -174,6 +174,12 @@ def install_pylabview_patches() -> None:
        themselves, and every other value has the implicit leading 1. The text
        writer prints every zero, infinity, NaN and subnormal with its bits, so
        the XML reads back to the same 16 bytes.
+    14. **``RefnumUsrDefTagFlt``** (decode fix) — a User Defined Tag Flatten
+       refnum (RefType 29) carries the same padded type-name string after its
+       client index as a User Defined refnum (RefType 21), but pylabview's class
+       for it stops before that string, so every such descriptor (an IMAQ image
+       refnum, ``IMAQImage``) failed its size check and was stubbed. It is
+       read as a ``RefnumUsrDefined``, so ``TypeName`` reaches the XML.
     """
     global _installed
     if _installed:
@@ -309,8 +315,9 @@ def install_pylabview_patches() -> None:
     # XML loses every ``FlatTypeID`` TypeDesc AND the ``<TopLevel>`` map.
     # Downstream, ``parse_type_map_rich`` has nothing to resolve, so every
     # cluster/typedef terminal comes back with no fields — a Bundle/Unbundle By
-    # Name on a typedef cluster (e.g. ``binning`` = {vert, horz}) can't recover
-    # its field names (task: MasterAcquisitionFile_PCO_IOS).
+    # Name on a typedef cluster can't recover its field names. The type that
+    # fails to serialize is one whose descriptor is damaged or whose body
+    # pylabview's reader for its kind does not fully read.
     #
     # The type STRUCTURE parses fine (each flat type is parsed from its own
     # offset — one bad type doesn't cascade); only serializing that one type
@@ -559,5 +566,16 @@ def install_pylabview_patches() -> None:
 
     _unequivocal.__wrapped__ = _orig_unequivocal  # type: ignore[attr-defined]
     _lv_datatype.numericToStringUnequivocal = _unequivocal
+
+    # (14) User Defined Tag Flatten refnum (RefType 29): its body is a User
+    # Defined refnum's -- the client list, then the type name as a 1-byte length
+    # and the characters, padded to an even size. For ``IMAQImage``:
+    #   40 70 00 1d | 09 "IMAQImage" | 00 00 | 09 "IMAQImage" | 19 00 80
+    # The refnum factory looks the class up in the module globals on each call,
+    # so rebinding the name is enough.
+    class _RefnumUsrDefTagFlt(_lv_datatyperef.RefnumUsrDefined):  # type: ignore[misc]
+        pass
+
+    _lv_datatyperef.RefnumUsrDefTagFlt = _RefnumUsrDefTagFlt
 
     _installed = True

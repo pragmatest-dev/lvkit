@@ -382,19 +382,19 @@
           "refnum_type": "menu"
         },
         {
-          "index": 4,
+          "index": 6,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 5,
+          "index": 8,
           "direction": "input",
           "name": "short cut",
           "type": "Cluster"
         },
         {
-          "index": 6,
+          "index": 9,
           "direction": "input",
           "name": "menu reference",
           "type": "Refnum",
@@ -402,6 +402,7 @@
         }
       ],
       "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
       "source": "vi-scripting-nodes-lv2025"
     }
   }
