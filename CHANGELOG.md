@@ -3,12 +3,14 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+
+## [0.9.2] - 2026-12-19
 - **Diff viewer: a changed wire is easier to see** — it is marked by a band the width of the wire, scaled with zoom, in both panes (the old wire in the before pane, the new one in the after pane).
 - **Fix: `lvkit diff` shows a wire changed inside one frame of a case structure** — a frame's wire into a case output tunnel moving to another source, or a frame newly unwired, printed "No changes detected"; each frame's change now shows under its frame (#376).
 - **Fix: `lvkit diff` tells apart a changed wire's ends that share a name** — a wire whose old and new source read the same (`Format String (was Format String)`) or that ends at an unnamed tunnel now names each end by its node or structure, as the node lines do (`Format String#10.2 (was Format String#9.2)`).
-- **Fix: an unwired cluster input takes the cluster's saved default** — the function's fallback for an omitted cluster read only a scalar saved default, so a cluster saved with `Maximum Time = 10000` started at its type's default (`0`) while the panel metadata showed 10000; the fallback now reads the saved cluster or array value as a control's default does (`saved_control_default`).
+- **Fix: an unwired cluster input takes the cluster's saved default** — a cluster or array input a caller leaves out started at its type's default (`Maximum Time` at 0) instead of the value its control was saved with (10000).
 - **Fix: a cluster control saved without its typedef keeps every field of its saved default** — a field the typedef has renamed since (`DNL_Font`, now `Font`) was left out of lvnet and JSON, as if it held its type's default; its value now shows under the typedef's name.
-- **Match First String is generated** — primitive 1532 had its connector pane but no Python; it now returns the index of the first prefix in `string array` that begins `string` and `string` with that prefix removed, or -1 and `string` unchanged when none matches (an empty prefix matches), as NI describes.
+- **Match First String is generated** — it returns the index of the first prefix in `string array` that begins `string` and `string` with that prefix removed, or -1 and `string` unchanged when none matches (an empty prefix matches), as NI describes.
 - **Fix: a wire named like a generated loop variable no longer changes the result** — Search 1D Array with its element wired from `i` never found it; Array To Spreadsheet String and OpenG's Filter, Reorder, Delete Elements and Build Path (arrays of file names) had the same clash.
 - **Fix: `structure X.lvproj` finds the classes and libraries inside a library** — it listed only classes the project file names itself, so a project of libraries holding classes showed none; it now matches `structure` on the project folder, and `structure` lists libraries, classes and VIs in path order, written with forward slashes on Windows too (#366).
 - **Fix: a VI given by a relative path finds its `../` dependencies** — `lvkit describe "X.vi"` run from the VI's own folder reported dependencies above it as missing; the result is now the same as with an absolute path (#363).
