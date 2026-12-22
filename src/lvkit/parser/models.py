@@ -32,15 +32,10 @@ from .link_table import (
     SharedVariableLink,
     SharedVariableRecordFailure,
 )
-from .utils import FP_HIDDEN
+from .utils import FP_HIDDEN, RELATIVE_COORDINATES_SINCE
 
 if TYPE_CHECKING:
     from .layout import Layout
-
-# Panels saved before this LabVIEW (major, minor) version store a container's
-# children in the space of the pane that holds the container.
-CONTAINER_SPACE_SINCE = (8, 6)
-
 
 def children_in_container_space(lv_version: str | None) -> bool:
     """Whether a container's children (a grouper's, a tab control's page's) are
@@ -53,7 +48,7 @@ def children_in_container_space(lv_version: str | None) -> bool:
     minor = rest.partition(".")[0] or "0"
     if not (major.isdigit() and minor.isdigit()):
         return True
-    return (int(major), int(minor)) >= CONTAINER_SPACE_SINCE
+    return (int(major), int(minor)) >= RELATIVE_COORDINATES_SINCE
 
 
 _Coord = TypeVar("_Coord", int, float)

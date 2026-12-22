@@ -38,6 +38,7 @@ from .image_resources import carve_png, decode_picc_points, resources_for_heap
 from .label_flags import label_is_hidden
 from .utils import (
     FP_HIDDEN,
+    RELATIVE_COORDINATES_SINCE,
     extract_caption,
     extract_label_strict,
     heap_origin,
@@ -682,9 +683,11 @@ def _cluster_field_geoms(
     with ``origin`` the pane's ``origin`` (x, y), ``P`` its ``bounds``
     top-left, and ``FT`` the cluster's frame top-left: its own raw top-left
     plus ``frame``. ``frame`` is the offset a cluster's stored bounds are
-    expressed in: (0, 0) for a cluster in the panel, plus the typedef
-    wrapper's top-left for a typedef, plus the array's top-left for an array
-    element, and for a cluster inside another cluster the parent's ``FT + P``
+    expressed in: (0, 0) for a cluster directly on the panel, the
+    container's position for one on a tab page or in a group
+    (``fp_frames.control_frames``), plus the typedef wrapper's top-left for a
+    typedef, plus the array's top-left for an array element, and for a
+    cluster inside another cluster the parent's ``FT + P``
     (the parent's own offset never moves a child's frame). Measured on the
     corpus (14,947 clusters, ``labview-binary-format.md`` "Front panel
     structure"): the first field lands at the pane's top-left (0 to 6 px) in
@@ -1638,23 +1641,17 @@ class _LayoutBuilder:
             self.sequence_dividers.setdefault(uid, []).extend(dividers)
 
 
-# The first LabVIEW version that records a nested object's ``bounds`` and
-# ``termBounds`` relative to its enclosing structure; an older VI records them
-# all in the one diagram frame. Measured on the sample corpus: in every 8.2 and
-# 8.5 VI checked a loop's iteration terminal lies inside the loop's ``bounds`` as
-# stored, and in every VI saved by 17 or later it lies inside the loop's width
-# and height.
-_RELATIVE_COORDINATES_SINCE = (8, 6)
-
-
 def absolute_coordinates(main_xml: Path | str | None) -> bool:
     """Whether the VI whose main XML is ``main_xml`` records every ``bounds`` and
     ``termBounds`` in one diagram frame (a VI saved before LabVIEW 8.6); False
-    when the file or its version is absent."""
+    when the file or its version is absent. Measured on the sample corpus: in
+    every 8.2 and 8.5 VI checked a loop's iteration terminal lies inside the
+    loop's ``bounds`` as stored, and in every VI saved by 17 or later it lies
+    inside the loop's width and height."""
     if main_xml is None or not Path(main_xml).exists():
         return False
     saved = saved_version(parsed_xml(main_xml))
-    return saved is not None and saved < _RELATIVE_COORDINATES_SINCE
+    return saved is not None and saved < RELATIVE_COORDINATES_SINCE
 
 
 def build_layout_from_root(
