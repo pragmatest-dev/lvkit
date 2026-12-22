@@ -3,6 +3,7 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **Fix: the diff viewer highlights the cluster field that changed, and can hide cosmetic changes** — a changed, added or removed cluster field outlined the whole cluster; it now outlines the field's own box. The selected highlight's fill is lighter, so the controls under it can be read. A **Hide cosmetic** button hides the changes that only move, resize or recolour a panel object (their rows, highlights and prev/next stops); the JSON change has a `cosmetic` flag (#382).
 - **Fix: `structure X.lvproj` finds the classes and libraries inside a library** — it listed only classes the project file names itself, so a project of libraries holding classes showed none; it now matches `structure` on the project folder, and `structure` lists libraries, classes and VIs in path order, written with forward slashes on Windows too (#366).
 - **Fix: a VI given by a relative path finds its `../` dependencies** — `lvkit describe "X.vi"` run from the VI's own folder reported dependencies above it as missing; the result is now the same as with an absolute path (#363).
 - **Fix: tests no longer depend on a LabVIEW installed on the host** — LabVIEW detection is off in every test, so a developer machine with LabVIEW sees the same results as CI (#361).

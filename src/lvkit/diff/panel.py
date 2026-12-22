@@ -13,7 +13,8 @@ VI diff turns them into its ``ElementChange`` rows (``graph.diff``), merging a
 control's panel facts into its terminal's change. A panel's cosmetic changes
 (moved, resized, recoloured) are changes: a position is compared in the space of
 the object's holder (a pane, a group or a tab page), so moving a group is one
-change, not one per object in it.
+change, not one per object in it. A change whose every fact is one of those is
+marked ``cosmetic``, which the viewer's "Hide cosmetic" toggle hides.
 """
 
 from __future__ import annotations
@@ -95,6 +96,8 @@ class PanelChange:
     bounds_before: Rect | None = None
     location_after: Location | None = None
     location_before: Location | None = None
+    # Every fact of a modified change is a move, a resize or a recolour.
+    cosmetic: bool = False
 
 
 @dataclass
@@ -429,11 +432,13 @@ class _Comparison:
         ):
             facts.append("shape changed")
         stored_a, stored_b = a.local, b.local
+        looks_from = len(facts)
         if _origin(stored_a) != _origin(stored_b):
             facts.append(f"moved {transition(_origin(stored_a), _origin(stored_b))}")
         if _size(stored_a) != _size(stored_b):
             facts.append(f"resized {transition(_size(stored_a), _size(stored_b))}")
         facts.extend(colour_facts(object_colours(obj_a), object_colours(obj_b)))
+        looks = len(facts) - looks_from
         if obj_a.starts_hidden != obj_b.starts_hidden:
             facts.append(
                 "starts hidden" if obj_b.starts_hidden else "no longer starts hidden"
@@ -456,6 +461,7 @@ class _Comparison:
                     bounds_before=a.rect,
                     location_after=page_location(b.path, self.controls_b) or None,
                     location_before=page_location(a.path, self.controls_a) or None,
+                    cosmetic=looks == len(facts),
                 ),
                 (a.uid, b.uid),
             )
@@ -528,10 +534,14 @@ class _Comparison:
         ctrl_b: ParsedFPControl,
     ) -> None:
         """One change per added, removed or modified field of a matched cluster. A
-        field change points at its cluster control's box (a field's own place is
-        in the control's own space)."""
+        field change points at the field's own box, placed in its cluster's box
+        (the cluster's box when the heap has no geometry for the field)."""
         for fc in field_changes(
-            ctrl_a, ctrl_b, defaults=not self._default_compared(a, b)
+            ctrl_a,
+            ctrl_b,
+            defaults=not self._default_compared(a, b),
+            box_a=a.rect,
+            box_b=b.rect,
         ):
             self.result.others.append(
                 PanelChange(
@@ -542,8 +552,9 @@ class _Comparison:
                     fc.label,
                     PanelKind.FIELD.word,
                     detail=fc.detail,
-                    bounds=None if fc.change == "removed" else b.rect,
-                    bounds_before=None if fc.change == "added" else a.rect,
+                    bounds=fc.rect,
+                    bounds_before=fc.rect_before,
+                    cosmetic=fc.cosmetic,
                     location_after=None
                     if fc.change == "removed"
                     else (page_location(b.path, self.controls_b) or None),

@@ -15,6 +15,7 @@ from lvkit.graph.diff import (
     format_diff,
 )
 from lvkit.models import LVType, LVTypeKind
+from lvkit.parser.layout import ClusterFieldGeom, ClusterGeom
 from lvkit.parser.models import (
     ParsedFPControl,
     ParsedFPDecoration,
@@ -296,6 +297,69 @@ def test_cluster_fields_added_removed_renamed_retyped() -> None:
         ("field", "modified", "Config.amplitude", "gain → amplitude"),
         ("field", "modified", "Config.mode", "I32 → String"),
     ]
+
+
+def _geom_cluster(*fields: tuple[str, str, tuple[float, float, float, float]]):
+    """A 100 x 100 cluster whose fields (uid, name, value rect) have heap geometry."""
+    return ParsedFPControl(
+        uid="3",
+        name="Config",
+        control_type="stdClust",
+        bounds=(0, 0, 100, 100),
+        children=[_ctrl(uid, name, lv_type=_NUM) for uid, name, _ in fields],
+        cluster_geom=ClusterGeom(
+            100,
+            100,
+            tuple(ClusterFieldGeom(name, rect, None) for _, name, rect in fields),
+        ),
+    )
+
+
+def test_a_field_change_points_at_the_fields_own_box() -> None:
+    a = _panel(_geom_cluster(("11", "gain", (0, 0, 40, 20))))
+    b = _panel(
+        _geom_cluster(
+            ("11", "gain", (0, 0, 40, 20)),
+            ("12", "fresh", (10, 30, 50, 50)),
+        )
+    )
+    (change,) = diff_panels(a, b).remaining()
+    assert (change.kind, change.change, change.label) == (
+        "field",
+        "added",
+        "Config.fresh",
+    )
+    assert change.bounds is not None
+    x1, y1, x2, y2 = change.bounds
+    assert (x2 - x1, y2 - y1) == (40, 20)
+    assert change.bounds_before is None
+
+
+def test_a_moved_field_is_cosmetic_and_a_retyped_one_is_not() -> None:
+    a = _panel(_geom_cluster(("11", "gain", (0, 0, 40, 20))))
+    b = _panel(_geom_cluster(("11", "gain", (5, 0, 45, 20))))
+    (moved,) = diff_panels(a, b).remaining()
+    assert moved.detail == "moved (0, 0) → (5, 0)"
+    assert moved.cosmetic
+    assert moved.bounds != moved.bounds_before
+
+    retyped_cluster = _geom_cluster(("11", "gain", (5, 0, 45, 20)))
+    retyped_cluster.children[0] = _ctrl("11", "gain", lv_type=_STRING)
+    (retyped,) = diff_panels(a, _panel(retyped_cluster)).remaining()
+    assert retyped.detail == "I32 → String; moved (0, 0) → (5, 0)"
+    assert not retyped.cosmetic
+
+
+def test_a_control_moved_and_recoloured_is_cosmetic_but_renamed_is_not() -> None:
+    part_a = ParsedFPPart(1, "cosm", (0, 0, 5, 5), fg_color="#112233")
+    part_b = ParsedFPPart(1, "cosm", (0, 0, 5, 5), fg_color="#445566")
+    a = _panel(_ctrl("5", "x", (10, 20, 30, 120), parts=[part_a]))
+    b = _panel(_ctrl("5", "x", (50, 20, 70, 120), parts=[part_b]))
+    (change,) = diff_panels(a, b).remaining()
+    assert change.cosmetic
+    renamed_panel = _panel(_ctrl("5", "y", (10, 20, 30, 120)))
+    (renamed,) = diff_panels(a, renamed_panel).remaining()
+    assert not renamed.cosmetic
 
 
 def test_free_label_added_and_text_changed() -> None:
