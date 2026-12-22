@@ -278,6 +278,12 @@ control is a Connector pane terminal). `fp_frame_pairs` is `frame_pairs` for the
 controls: one entry per tab control matched across the versions, its pairs the pages that
 are the same page in both. It is absent when the panel has no tab control.
 
+Each entry also has `cosmetic`: `true` when the only changes to a panel object are that
+it moved, was resized or was recoloured, `false` otherwise. A cluster field's `fp_bounds`
+is the field's own rectangle. It is the whole array's when the cluster is an array element,
+the whole refnum's for a field of a refnum's data, and the cluster's when the VI stores no
+position for one of its fields.
+
 ## Interactive diff viewer
 
 ```bash
@@ -299,6 +305,10 @@ in a review, or hosted as a static CI artifact.
 - Clicking a change in the list (or its badge on the diagram) jumps to it;
   **prev**/**next** buttons, or the `p`/`n` keys, step through the list in
   order.
+- A **Hide cosmetic** button hides the front-panel changes that only move, resize
+  or recolour an object: their list rows, their highlights, and their stops in
+  **prev**/**next**. The button is shown only when the diff has such a change, and
+  is off when the page opens.
 - Selecting a change spotlights it — the rest of the diagram dims — and
   zooms/centers on it. If the change lives inside a case or sequence frame
   that isn't the one currently showing, the viewer switches that frame into

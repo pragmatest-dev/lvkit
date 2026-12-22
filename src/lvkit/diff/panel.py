@@ -36,10 +36,12 @@ from ..parser.models import (
     ParsedFPSubPanel,
     ParsedFrontPanel,
 )
+from ..render.front_panel.controls import control_value_bounds, resolve_glyph
 from ..render.front_panel.controls.base import stored_rect
 from ..render.front_panel.controls.decoration import decoration_shape
 from ..render.front_panel.controls.tab import PagePath
 from ..render.front_panel.geometry import Placement, place_panel
+from ..render.style import Theme
 from .correlate import correlate_by_keys
 from .panel_colours import colour_facts, object_colours
 from .panel_fields import field_changes
@@ -81,8 +83,10 @@ class PanelChange:
     """One change on a front panel. ``uid`` is unique among a diff's changes
     (``fp:`` and the panel uids); ``fp_uid`` is the object's own uid on the side
     the change points at. ``bounds`` / ``bounds_before`` are the object's rect in
-    the pane's content frame (the panel picture's), after and before; a cluster field
-    carries its control's. ``location_after`` / ``location_before`` are the tab
+    the pane's content frame (the panel picture's), after and before; a cluster
+    field's are its own box, or the whole control's when the cluster is an array
+    element (or a refnum's data) or the heap has no geometry for it, and its tab
+    pages are its control's. ``location_after`` / ``location_before`` are the tab
     pages the object is inside, outermost first."""
 
     kind: PanelKind
@@ -533,15 +537,16 @@ class _Comparison:
         ctrl_a: ParsedFPControl,
         ctrl_b: ParsedFPControl,
     ) -> None:
-        """One change per added, removed or modified field of a matched cluster. A
-        field change points at the field's own box, placed in its cluster's box
-        (the cluster's box when the heap has no geometry for the field)."""
+        """One change per added, removed or modified field of a matched control. A
+        field change points at the field's own box, placed where the picture draws
+        its cluster's fields. A field of an array's element (or of a refnum's data)
+        points at the whole control: the change applies to every element."""
         for fc in field_changes(
             ctrl_a,
             ctrl_b,
             defaults=not self._default_compared(a, b),
-            box_a=a.rect,
-            box_b=b.rect,
+            box_a=_field_box(ctrl_a, a.rect),
+            box_b=_field_box(ctrl_b, b.rect),
         ):
             self.result.others.append(
                 PanelChange(
@@ -563,6 +568,14 @@ class _Comparison:
                     else (page_location(a.path, self.controls_a) or None),
                 )
             )
+
+
+def _field_box(ctrl: ParsedFPControl, rect: Rect) -> Rect:
+    """The box ``ctrl``'s field changes are placed in: where the picture draws a
+    cluster's fields (below its label), else the control's whole box."""
+    if ctrl.control_type != "stdClust":
+        return rect
+    return control_value_bounds(ctrl, resolve_glyph(ctrl, Theme()), rect)
 
 
 def _controls_of(objects: list[_Placed]) -> dict[str, ParsedFPControl]:

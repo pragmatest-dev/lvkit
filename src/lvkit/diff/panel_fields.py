@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from ..parser.layout import Rect
 from ..parser.models import ParsedFPControl
+from ..render.glyphs.nodes.local_rect import scale_local
 from .correlate import correlate_by_keys
 from .text import default_fact, identity_details, transition, type_text
 
@@ -21,7 +22,9 @@ class FieldChange:
     """One changed field: ``field`` is the field of the version the change points
     at (before for a removed field), ``label`` its ``cluster.field`` path.
     ``rect`` / ``rect_before`` are the field's own box in the panel, after and
-    before (the cluster's box when the heap has no geometry for the field);
+    before. A field with no box of its own has its cluster's: the heap has no
+    geometry for it, or its cluster is an array's element (or a refnum's data), where
+    it has the whole array's (refnum's) box, as the change applies to every element;
     ``cosmetic`` is True when every fact of the change is a move or a resize."""
 
     field: ParsedFPControl
@@ -54,26 +57,22 @@ def _field_rects(control: ParsedFPControl) -> dict[str, Rect]:
 
 
 def _placed_rects(control: ParsedFPControl, box: Rect | None) -> dict[str, Rect]:
-    """A cluster's fields' value rects by field name, placed in ``box`` (the
-    cluster's own box in the panel) by the one uniform scale ``ClusterGeom``
-    defines; empty without a box or geometry."""
+    """A cluster's fields' value rects by field name, placed in ``box`` (where the
+    panel draws the cluster's fields). Empty without a box or geometry, for a
+    control that is not a cluster (an array's or refnum's geometry is its element's
+    or data's), and when a shown field has no geometry: the picture then draws the
+    fields as rows, not at their stored places."""
     geom = control.cluster_geom
-    if geom is None or box is None or geom.width <= 0 or geom.height <= 0:
+    if control.control_type != "stdClust" or geom is None or box is None:
         return {}
-    scale = min((box[2] - box[0]) / geom.width, (box[3] - box[1]) / geom.height)
-    rects: dict[str, Rect] = {}
-    for field_geom in geom.fields:
-        x1, y1, x2, y2 = field_geom.value_rect
-        rects.setdefault(
-            field_geom.name,
-            (
-                box[0] + scale * x1,
-                box[1] + scale * y1,
-                box[0] + scale * x2,
-                box[1] + scale * y2,
-            ),
-        )
-    return rects
+    local = _field_rects(control)
+    if any(f.name not in local for f in control.children if not f.starts_hidden):
+        return {}
+    placed = {
+        name: scale_local(rect, (geom.width, geom.height), box)
+        for name, rect in local.items()
+    }
+    return {name: rect for name, rect in placed.items() if rect is not None}
 
 
 def field_changes(
@@ -83,12 +82,16 @@ def field_changes(
     defaults: bool = True,
     box_a: Rect | None = None,
     box_b: Rect | None = None,
+    placed_a: bool = True,
+    placed_b: bool = True,
 ) -> list[FieldChange]:
     """The changes of ``parent_b``'s fields against ``parent_a``'s, correlated by
     uid then label (added, then removed, then each matched field and its own
     fields). ``defaults`` is False when the caller already compares the cluster's
-    default value as a whole. ``box_a`` / ``box_b`` are the clusters' boxes in the
-    panel, where each change's field box is placed."""
+    default value as a whole. ``box_a`` / ``box_b`` are the boxes in the panel of
+    ``parent_a`` / ``parent_b``. With ``placed_a`` / ``placed_b`` the box is the
+    cluster's own and each field is placed in it; without, the box is that of an
+    enclosing control, and every field (and nested field) has it."""
     path = path if path is not None else parent_b.name or "(unnamed)"
     pairs, only_a, only_b = correlate_by_keys(
         list(parent_a.children),
@@ -96,14 +99,15 @@ def field_changes(
         [lambda f: f.uid or None, lambda f: f.name or None],
     )
     geom_a, geom_b = _field_rects(parent_a), _field_rects(parent_b)
-    placed_a, placed_b = _placed_rects(parent_a, box_a), _placed_rects(parent_b, box_b)
+    rects_a = _placed_rects(parent_a, box_a if placed_a else None)
+    rects_b = _placed_rects(parent_b, box_b if placed_b else None)
     out: list[FieldChange] = [
-        FieldChange(f, "added", f"{path}.{f.name}", rect=placed_b.get(f.name, box_b))
+        FieldChange(f, "added", f"{path}.{f.name}", rect=rects_b.get(f.name, box_b))
         for f in only_b
     ]
     out.extend(
         FieldChange(
-            f, "removed", f"{path}.{f.name}", rect_before=placed_a.get(f.name, box_a)
+            f, "removed", f"{path}.{f.name}", rect_before=rects_a.get(f.name, box_a)
         )
         for f in only_a
     )
@@ -126,8 +130,8 @@ def field_changes(
                 facts.append(f"moved {transition(_origin(rect_a), _origin(rect_b))}")
             if _size(rect_a) != _size(rect_b):
                 facts.append(f"resized {transition(_size(rect_a), _size(rect_b))}")
-        field_box_a = placed_a.get(field_a.name, box_a)
-        field_box_b = placed_b.get(field_b.name, box_b)
+        field_box_a = rects_a.get(field_a.name, box_a)
+        field_box_b = rects_b.get(field_b.name, box_b)
         if facts:
             out.append(
                 FieldChange(
@@ -141,6 +145,15 @@ def field_changes(
                 )
             )
         out.extend(
-            field_changes(field_a, field_b, label, defaults, field_box_a, field_box_b)
+            field_changes(
+                field_a,
+                field_b,
+                label,
+                defaults,
+                field_box_a,
+                field_box_b,
+                placed_a=field_a.name in rects_a,
+                placed_b=field_b.name in rects_b,
+            )
         )
     return out
