@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "checks": [
+    {
+      "name": "Array addition against LabVIEW 2020 outputs",
+      "kind": "python",
+      "source": {
+        "path": "array_add_literal.vi",
+        "sha256": "d3be5966ead3d5121b6b16866d44977336ffcec3f75b1de11cf5d92921a06d65"
+      },
+      "cases": [
+        {"inputs": {"bank": [1.0, 4.0, 5.0]}, "output": {"result": [1.0, 2.0, 3.0]}},
+        {"inputs": {"bank": []}, "output": {"result": []}}
+      ]
+    }
+  ]
+}
