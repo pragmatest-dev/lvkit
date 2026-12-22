@@ -123,10 +123,10 @@ def test_a_splitter_leaf_adds_its_offset_down_the_tree(tmp_path: Path) -> None:
     assert window_rect(build_boxes(panel)) == (0.0, 0.0, 700.0, 200.0)
 
 
-def test_before_labview_9_a_groups_non_control_children_are_in_the_pane_frame(
+def test_before_labview_8_6_a_groups_non_control_children_are_in_the_pane_frame(
     tmp_path: Path,
 ) -> None:
-    """A child of a grouper in a VI saved before 9.0 is stored in the pane's
+    """A child of a grouper in a VI saved before 8.6 is stored in the pane's
     space, so a decoration there is shifted by the pane's top-left like a free one
     and a control is not."""
     group = _grouper(

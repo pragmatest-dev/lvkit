@@ -4,7 +4,7 @@ labels and decorations, read from the panel heap's ``paneHierarchy``.
 Every object of a pane is read in the pane's content frame: a control is stored
 in it, and a free label, decoration, grouper or Subpanel is stored in it minus
 the pane's top-left (``ParsedFPPane.window_offset``), which is added at read. A
-grouper's children (LabVIEW 9.0 and later) are stored relative to it and follow
+grouper's children (LabVIEW 8.6 and later) are stored relative to it and follow
 it. Placing the content in the window is the renderer's job. The tree holds the
 SAME ``ParsedFPControl`` objects the flat ``ParsedFrontPanel.controls`` list
 holds (looked up by the fPDCO's uid), so one control is one object however it is
@@ -21,6 +21,7 @@ from collections.abc import Sequence
 from ..text_encoding import decode_labview_text
 from .flags import starts_hidden
 from .fp_fonts import font_of_run, read_font_run
+from .fp_frames import TAB_CONTROL_CLASS, Offset, pane_offset
 from .fp_parts import parse_fp_parts_list
 from .layout import cluster_shape
 from .models import (
@@ -46,8 +47,6 @@ from .utils import (
     int_or_none,
     strip_surrounding_quotes,
 )
-
-_TAB_CONTROL_CLASS = "tabControl"
 
 # The pane's background is the cosm of this part id whose picture is this
 # built-in id.
@@ -122,11 +121,7 @@ class _ObjectReader:
         if bounds is None:
             self.unread.append(f"the panel's {node_class} with no bounds")
             return None
-        if root_top_left is None:
-            root_top_left = (bounds[1], bounds[0])
-            offset: Offset = (0, 0)
-        else:
-            offset = (parent_offset[0] + bounds[1], parent_offset[1] + bounds[0])
+        root_top_left, offset = pane_offset(bounds, root_top_left, parent_offset)
         if node_class == "pane":
             window_offset = (root_top_left[0] + offset[0], root_top_left[1] + offset[1])
             return ParsedFPPane(
@@ -237,7 +232,7 @@ class _ObjectReader:
         if control is None:
             return None
         ddo = fpdco.find("ddo")
-        if ddo is not None and ddo.get("class") == _TAB_CONTROL_CLASS:
+        if ddo is not None and ddo.get("class") == TAB_CONTROL_CLASS:
             self._fill_tab(control, fpdco, ddo, shift)
         self._fill_cluster(control, ddo)
         return control
@@ -416,9 +411,6 @@ def _caption(elem: ET.Element) -> str:
 
 
 # --- field readers -----------------------------------------------------
-
-Offset = tuple[int, int]
-
 
 def _bounds(elem: ET.Element) -> tuple[int, int, int, int] | None:
     return heap_rect(elem.find("bounds"))

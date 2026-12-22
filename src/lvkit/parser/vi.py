@@ -98,6 +98,7 @@ from .flags import (
 )
 from .flat_type import descriptor_type, read_descriptors, read_var_size
 from .fp_fonts import read_font_table
+from .fp_frames import control_frames
 from .fp_heap_type import (
     _direct_fields,
     _wrapped_control,
@@ -738,6 +739,8 @@ def _parse_front_panel(
     else:
         panel_bounds = (0, 0, 400, 600)
 
+    frames = control_frames(root, container_local)
+
     # Find all front panel data control objects (fPDCO)
     for fpdco in root.findall(".//*[@class='fPDCO']"):
         uid = fpdco.get("uid", "")
@@ -816,7 +819,7 @@ def _parse_front_panel(
             field_defaults=field_defaults,
             type_map=type_map,
             own_lv_type=lv_type,
-            frame=(0.0, 0.0),
+            frame=frames.get(uid, (0.0, 0.0)),
             fonts=fonts,
             default_space=default_space,
             sessions=sessions,
@@ -2288,7 +2291,8 @@ def _parse_ddo(
     """Parse a data display object (ddo) into a ParsedFPControl.
 
     ``frame`` is the frame this ddo's stored bounds are expressed in (see
-    ``layout._cluster_field_geoms``): (0, 0) for a control in the panel, None
+    ``layout._cluster_field_geoms``): (0, 0) for a control directly on the
+    panel, the container's position for one on a tab page or in a group, None
     when unknown. It places a cluster's fields.
 
     ``own_lv_type`` is this control's own resolved type (the caller's

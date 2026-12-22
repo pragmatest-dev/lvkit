@@ -3,6 +3,8 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **Fix: the fields of a cluster on a tab page or in a group are drawn inside their cluster** — and `lvkit diff` no longer reports them as moved when only the container moved.
+- **Fix: controls on a tab page or in a group of a panel saved by LabVIEW 8.6 are drawn in their place** — they were shifted by the position of the tab control or group.
 
 ## [0.9.2] - 2026-12-19
 - **Diff viewer: a changed wire is easier to see** — it is marked by a band the width of the wire, scaled with zoom, in both panes (the old wire in the before pane, the new one in the after pane).

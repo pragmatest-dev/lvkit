@@ -229,9 +229,11 @@ painted extent), in drawing order:
   the container's top-left plus their stored position. An `FPBox` carries the tab pages it is
   inside (`path`: (tab uid, page index) pairs) and whether it starts hidden (`hidden`, set by
   its own `starts_hidden` or its container's). A VI saved
-  before LabVIEW 9.0 stores them in the space of the pane that holds the container
+  before LabVIEW 8.6 stores them in the space of the pane that holds the container
   (`ParsedFrontPanel.lv_version`, read from the file's version in `parse_vi`); with no version
-  recorded they are container-local.
+  recorded they are container-local. A cluster on a tab page or in a group has its fields
+  placed from the same container position (`parser/fp_frames.control_frames`, passed to
+  `_parse_ddo` as `frame`).
 - *Order and canvas.* Every list is placed last to first, the window frame last; the viewBox is
   the union of every placed object that does not start hidden (cut to its clip) and the window
   frame, padded (`content_bounds`); `extent_bounds` is the union of all of them. The root
