@@ -57,7 +57,7 @@ EXPECTED: dict[str, dict[str, str]] = {
   (unnamed): Error = {'status': False, 'code': 0, 'source': ''}
 
 ## Operations
-Bundle By Name""",
+Bundle By Name(input cluster, status, code, source) -> output cluster""",
         "json": '[{"inputs":[{"net":{"bare":"Error()","terminal":"Error()"},"terminal":"input cluster"},{"net":{"bare":"status","terminal":"status"},"terminal":"status"},{"net":{"bare":"code","terminal":"code"},"terminal":"code"},{"net":{"bare":"source","terminal":"source"},"terminal":"source"}],"kind":"instance","name":"Bundle By Name","outputs":[{"bare":"output cluster","node":"Bundle By Name","terminal":"output cluster"}],"qualified_name":"Bundle By Name","settings":{"object":[0,1],"rows":[2,3,4]},"uid":"112"}]',
     },
     "catalog_node_runs_despite_error": {
@@ -1385,7 +1385,7 @@ Simple Error Handler.vi""",
   Case structure (2 frames, gated on Unbundle By Name.status)
 
 ## Operations
-Unbundle By Name
+Unbundle By Name(input cluster) -> status
 Case Structure (2 frames)
   Frame "False":
     (unnamed): I32 = 1
@@ -1572,7 +1572,7 @@ Step B.vi(x, error in) -> r, error out""",
   code: I32
 
 ## Operations
-Unbundle By Name""",
+Unbundle By Name(input cluster) -> status, code""",
         "json": '[{"inputs":[{"net":{"bare":"error in","terminal":"error in"},"terminal":"input cluster"}],"kind":"instance","name":"Unbundle By Name","outputs":[{"bare":"status","node":"Unbundle By Name","terminal":"status"},{"bare":"code","node":"Unbundle By Name","terminal":"code"}],"qualified_name":"Unbundle By Name","settings":{"object":[0],"rows":[1,2]},"uid":"109"}]',
     },
     "unwired_error_in": {

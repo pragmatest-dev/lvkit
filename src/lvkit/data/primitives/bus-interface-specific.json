@@ -184,38 +184,38 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "output",
           "name": "VISA resource name out",
           "type": "Refnum",
           "refnum_type": "visa"
         },
         {
-          "index": 2,
+          "index": 7,
           "direction": "input",
           "name": "mode",
           "type": "NumUInt16"
         },
         {
-          "index": 3,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 4,
+          "index": 9,
           "direction": "input",
           "name": "trigger destination",
           "type": "NumInt16"
         },
         {
-          "index": 5,
+          "index": 10,
           "direction": "input",
           "name": "trigger source",
           "type": "NumInt16"
         },
         {
-          "index": 6,
+          "index": 11,
           "direction": "input",
           "name": "VISA resource name",
           "type": "Refnum",
@@ -223,6 +223,7 @@
         }
       ],
       "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
       "source": "vi-scripting-nodes-lv2025"
     },
     "2312": {
@@ -235,32 +236,32 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "output",
           "name": "VISA resource name out",
           "type": "Refnum",
           "refnum_type": "visa"
         },
         {
-          "index": 2,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 3,
+          "index": 9,
           "direction": "input",
           "name": "trigger destination (all)",
           "type": "NumInt16"
         },
         {
-          "index": 4,
+          "index": 10,
           "direction": "input",
           "name": "trigger source",
           "type": "NumInt16"
         },
         {
-          "index": 5,
+          "index": 11,
           "direction": "input",
           "name": "VISA resource name",
           "type": "Refnum",
@@ -268,6 +269,7 @@
         }
       ],
       "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
       "source": "vi-scripting-nodes-lv2025"
     },
     "2315": {

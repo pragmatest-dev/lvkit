@@ -240,7 +240,9 @@ Each entry has `uid`, `full_id`, `kind`, `change` (`added`/`removed`/
 `modified`), `label`, `detail`, `element`, `pictures` and diagram geometry (`bounds`, `path`, and
 for a modified element the prior-version `bounds_before`/`path_before` —
 always `null` for a property/connector_pane entry, which has no diagram
-element of its own). A property entry's `uid` is `property:{raw_field}` (the
+element of its own). A wire's sink terminal, which the rendered diagram tags its drawn wire with
+(`data-sink`), is its entry's `uid`; `path_before_sink` is the same for
+`path_before` and `chain_sinks` has one per `chain_paths` entry. A property entry's `uid` is `property:{raw_field}` (the
 underlying `VIProperties`/`KindProps` field name, e.g. `property:lock_state`
 — not its curated `label`, e.g. `"lock"`); `common_nodes` is the count of
 nodes matched unchanged across both VIs. An entry inside a case, Diagram

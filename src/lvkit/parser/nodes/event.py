@@ -125,7 +125,8 @@ CONFIRMED_EVENT_TYPES: dict[int, str] = {
     # Configurable.vi": "[2] Panel Close?" (and 20 more corpus VIs)
     -2147483645: "Panel Close?",
     # The codes below are named by the public LabVIEW Wiki class pages
-    # (Control/Pane/VI/Application/TreeControl class, "Events" tables), which
+    # (Control, VI, Application, Pane, MulticolumnListbox, WaveformGraph,
+    # IntensityGraph and TreeControl class, "Events" tables), which
     # list each code in decimal; a filter code is stored here as signed 32-bit.
     # https://www.labviewwiki.org/wiki/Control_class
     1073741833: "Mouse Move",
@@ -141,6 +142,17 @@ CONFIRMED_EVENT_TYPES: dict[int, str] = {
     # https://www.labviewwiki.org/wiki/VI_class
     1073741849: "Panel Close",
     1073741851: "Menu Selection (App)",
+    # https://www.labviewwiki.org/wiki/VI_class (names Panel Resize, 1073741843)
+    1073741843: "Panel Resize",
+    # https://www.labviewwiki.org/wiki/Application_class
+    1073741857: "VI Activation",
+    # https://www.labviewwiki.org/wiki/Pane_class
+    1073741884: "Pane Size",
+    # https://www.labviewwiki.org/wiki/MulticolumnListbox_class
+    1073741837: "Double Click",
+    # https://www.labviewwiki.org/wiki/WaveformGraph_class (a filter event, stored
+    # as signed 32-bit 2147483687; the IntensityGraph_class page lists it too)
+    -2147483609: "Cursor Grab?",
     # https://www.labviewwiki.org/wiki/TreeControl_class
     1073741846: "Double Click",
     1073741854: "Item Open",

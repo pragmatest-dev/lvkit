@@ -11,13 +11,13 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 2,
+          "index": 11,
           "direction": "input",
           "name": "endpoint in",
           "type": "Refnum",
@@ -25,6 +25,7 @@
         }
       ],
       "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
       "source": "vi-scripting-nodes-lv2025"
     },
     "23797": {
@@ -265,32 +266,32 @@
           "type": "Boolean"
         },
         {
-          "index": 2,
+          "index": 3,
           "direction": "output",
           "name": "endpoint out",
           "type": "Refnum",
           "refnum_type": "user_defined_refnum_tag"
         },
         {
-          "index": 3,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 4,
+          "index": 9,
           "direction": "input",
           "name": "timeout in ms (-1)",
           "type": "NumInt32"
         },
         {
-          "index": 5,
+          "index": 10,
           "direction": "input",
           "name": "wait condition",
           "type": "NumUInt8"
         },
         {
-          "index": 6,
+          "index": 11,
           "direction": "input",
           "name": "endpoint in",
           "type": "Refnum",
@@ -298,6 +299,7 @@
         }
       ],
       "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
       "source": "vi-scripting-nodes-lv2025"
     },
     "23810": {
@@ -310,56 +312,57 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "output",
           "name": "writer endpoint",
           "type": "Refnum",
           "refnum_type": "user_defined_refnum_tag"
         },
         {
-          "index": 2,
+          "index": 5,
           "direction": "input",
           "name": "timeout in ms (-1)",
           "type": "NumInt32"
         },
         {
-          "index": 3,
+          "index": 6,
           "direction": "input",
           "name": "element allocation mode",
           "type": "NumUInt32"
         },
         {
-          "index": 4,
+          "index": 7,
           "direction": "input",
           "name": "writer buffer size",
           "type": "NumInt32"
         },
         {
-          "index": 5,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 6,
+          "index": 9,
           "direction": "input",
           "name": "data type",
           "type": "Void"
         },
         {
-          "index": 7,
+          "index": 10,
           "direction": "input",
           "name": "reader url",
           "type": "String"
         },
         {
-          "index": 8,
+          "index": 11,
           "direction": "input",
           "name": "writer name",
           "type": "String"
         }
       ],
       "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
       "source": "vi-scripting-nodes-lv2025"
     },
     "23811": {
@@ -372,56 +375,57 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "output",
           "name": "reader endpoint",
           "type": "Refnum",
           "refnum_type": "user_defined_refnum_tag"
         },
         {
-          "index": 2,
+          "index": 5,
           "direction": "input",
           "name": "timeout in ms (-1)",
           "type": "NumInt32"
         },
         {
-          "index": 3,
+          "index": 6,
           "direction": "input",
           "name": "element allocation mode",
           "type": "NumUInt32"
         },
         {
-          "index": 4,
+          "index": 7,
           "direction": "input",
           "name": "reader buffer size",
           "type": "NumInt32"
         },
         {
-          "index": 5,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 6,
+          "index": 9,
           "direction": "input",
           "name": "data type",
           "type": "Void"
         },
         {
-          "index": 7,
+          "index": 10,
           "direction": "input",
           "name": "writer url",
           "type": "String"
         },
         {
-          "index": 8,
+          "index": 11,
           "direction": "input",
           "name": "reader name",
           "type": "String"
         }
       ],
       "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
       "source": "vi-scripting-nodes-lv2025"
     }
   }

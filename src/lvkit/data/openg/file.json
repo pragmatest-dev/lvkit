@@ -466,7 +466,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{appended_path_array} = [Path({base_path}) / str(n) for n in {name_array}]",
+      "python_code": "{appended_path_array} = [Path({base_path}) / str(_n) for _n in {name_array}]",
       "inline": true,
       "imports": [
         "from pathlib import Path"
@@ -501,7 +501,7 @@
         }
       ],
       "status": "complete",
-      "python_code": "{appended_path_array} = [Path({base_path}) / Path(p) for p in {path_array}]",
+      "python_code": "{appended_path_array} = [Path({base_path}) / Path(_p) for _p in {path_array}]",
       "inline": true,
       "imports": [
         "from pathlib import Path"

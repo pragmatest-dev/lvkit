@@ -48,6 +48,40 @@ def test_class_of_number(flags: str, name: str | None) -> None:
 
 
 @pytest.mark.parametrize(
+    ("flags", "name"),
+    [
+        ("0x4001", "Terminal"),
+        ("0x4008", "StringConstant"),
+        ("0x400B", "ControlTerminal"),
+        ("0x4010", "Function"),
+        ("0x4017", "Sequence"),
+        ("0x4027", "TopLevelDiagram"),
+        ("0x402A", "Tunnel"),
+        ("0x4032", "ForLoop"),
+        ("0x4033", "WhileLoop"),
+        ("0x4048", "OuterTerminal"),
+        ("0x4053", "TimedLoop"),
+        ("0x4070", "TimedSequence"),
+    ],
+)
+def test_a_scripting_class_is_the_name_nis_hierarchy_spells(
+    flags: str, name: str
+) -> None:
+    assert class_of(flags) == name
+
+
+@pytest.mark.parametrize(
+    "flags",
+    ["0x4000", "0x4002", "0x4014", "0x401A", "0x404A", "0x404B", "0x405F", "0x406F"],
+)
+def test_a_scripting_number_with_no_exact_class_name_stays_unknown(
+    flags: str,
+) -> None:
+    assert class_of(flags) is None
+    assert class_number(flags) == int(flags, 16)
+
+
+@pytest.mark.parametrize(
     ("flags", "number"), [("0x0042", 66), ("0x4000", 16384), ("0x0002", 2)]
 )
 def test_class_number_is_the_stored_number(flags: str, number: int) -> None:

@@ -53,6 +53,7 @@ from ..parser.node_types import (
     FeedbackNode,
     SelectNode,
     SubVINode,
+    get_display_name,
 )
 from ..parser.node_types import (
     PrimitiveNode as ParserPrimitiveNode,
@@ -86,6 +87,7 @@ from .op_walk import is_void_slot
 from .operations import frame_key
 from .terminal_layout import array_rank
 from .terminal_names import NodeSlot, catalog_terminal_names
+from .typedef_copy import value_named_as
 
 logger = logging.getLogger(__name__)
 
@@ -365,6 +367,15 @@ def _lv_type_category(underlying: str, kind: LVTypeKind) -> str:
     if ul.startswith("num") or ul.startswith("unit"):
         return "numeric"
     return "unknown"
+
+
+def _take_wire_type(term: Terminal, lv_type: LVType | None) -> None:
+    """``term`` takes ``lv_type``, the type the other end of its wire has, and its
+    saved default takes that type's field names."""
+    term.default_structured = value_named_as(
+        term.default_structured, term.lv_type, lv_type
+    )
+    term.lv_type = lv_type
 
 
 def _error_identity_taker(
@@ -999,13 +1010,11 @@ class ConstructionMixin:
                 resolved = self.primitive_catalog.resolve(prim_id=node.prim_res_id)
                 if resolved:
                     node_name = resolved.name
-
-            if not node_name and node.node_type:
-                resolved_nt = self.primitive_catalog.resolve_by_node_type(
-                    node.node_type
-                )
-                if resolved_nt:
-                    node_name = resolved_nt.name
+            elif node.node_type and node_name == node.node_type:
+                # A node the parser could name only by its class (no handler, no
+                # label) is named by the run's catalog entry for that class: a
+                # node LabVIEW saves as a class of its own, the Python Node.
+                node_name = get_display_name(node.node_type, self.primitive_catalog)
 
             # For older VIs the node has no label (pylabview cannot decode
             # binary textRec indices), so its name is the node type's generic one.
@@ -1716,7 +1725,7 @@ class ConstructionMixin:
                     taker := _error_identity_taker(src_term, dst_term, declared)
                 ) is not None:
                     source = dst_term if taker is src_term else src_term
-                    taker.lv_type = source.lv_type
+                    _take_wire_type(taker, source.lv_type)
                     changed = True
                 # Both have type but one has fields and the other doesn't:
                 # enrich the incomplete side (same wire = same type)
@@ -1740,7 +1749,7 @@ class ConstructionMixin:
                         and len(src_type.fields or ()) == len(dst_type.fields or ())
                         and src_type.fields
                     ):
-                        src_term.lv_type = dst_type
+                        _take_wire_type(src_term, dst_type)
                         changed = True
                     elif (
                         id(dst_term) not in declared
@@ -1750,7 +1759,7 @@ class ConstructionMixin:
                         and len(src_type.fields or ()) == len(dst_type.fields or ())
                         and dst_type.fields
                     ):
-                        dst_term.lv_type = src_type
+                        _take_wire_type(dst_term, src_type)
                         changed = True
                     elif src_term.lv_type.fields and not dst_term.lv_type.fields:
                         dst_term.lv_type.fields = src_term.lv_type.fields

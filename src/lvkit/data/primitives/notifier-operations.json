@@ -325,31 +325,32 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 4,
+          "index": 8,
           "direction": "output",
           "name": "notifier out",
           "type": "Array"
         },
         {
-          "index": 5,
+          "index": 9,
           "direction": "output",
           "name": "notifiers out",
           "type": "Array"
         },
         {
-          "index": 6,
+          "index": 10,
           "direction": "output",
           "name": "timed out?",
           "type": "Boolean"
         },
         {
-          "index": 7,
+          "index": 11,
           "direction": "output",
           "name": "error out",
           "type": "ErrorCluster"
         }
       ],
       "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
       "source": "vi-scripting-nodes-lv2025"
     },
     "9107": {

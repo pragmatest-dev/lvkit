@@ -8,15 +8,18 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
-from ..models import TunnelMode, TunnelTerminal
+from ..models import Terminal, TunnelMode, TunnelTerminal
 from ..parser.constants import (
+    TUNNEL_CLASS_CASE_SEL,
     TUNNEL_CLASS_LEFT_SR,
     TUNNEL_CLASS_LMAX,
     TUNNEL_CLASS_LOOP_TUNNEL,
     TUNNEL_CLASS_PARALLEL,
     TUNNEL_CLASS_RIGHT_SR,
 )
+from .border_kind import BorderKind
 from .core import uid_of
+from .models import LoopNode
 from .op_walk import _const_value_str, _terminal_display_name
 
 if TYPE_CHECKING:
@@ -46,6 +49,28 @@ def tunnel_kind_name(t: TunnelTerminal) -> str:
     else:
         name = "tunnel"
     return f"conditional {name}" if t.conditional else name
+
+
+def border_terminal_name(op: AnyGraphNode, term: Terminal) -> str:
+    """One of a structure's own terminals in LabVIEW's words: a tunnel by its
+    kind, the case selector terminal, a loop's iteration terminal and conditional
+    terminal."""
+    if isinstance(term, TunnelTerminal):
+        if term.tunnel_type == TUNNEL_CLASS_CASE_SEL:
+            return BorderKind.SELECTOR.value
+        return tunnel_kind_name(term)
+    if isinstance(op, LoopNode):
+        if term.id == op.iteration_terminal:
+            return BorderKind.ITERATION.value
+        if term.id == op.stop_condition_terminal:
+            return BorderKind.CONDITION.value
+    name = _terminal_display_name(term)
+    if name is None:
+        raise AssertionError(
+            f"structure terminal {term.id!r} is neither a tunnel, the iteration "
+            f"terminal, the conditional terminal nor a named terminal"
+        )
+    return name
 
 
 def outer_tunnels(op: AnyGraphNode) -> list[TunnelTerminal]:

@@ -664,6 +664,20 @@ def test_confirmed_type_matches_displayed_frame(rel_path: str, code: int) -> Non
     assert checked, f"{rel_path}: no displayed frame with code 0x{code:08X}"
 
 
+@pytest.mark.parametrize(
+    ("code", "name"),
+    [
+        (0x40000013, "Panel Resize"),
+        (0x40000021, "VI Activation"),
+        (0x4000000D, "Double Click"),
+        (0x4000003C, "Pane Size"),
+        (0x80000027 - (1 << 32), "Cursor Grab?"),
+    ],
+)
+def test_event_codes_the_labview_wiki_names(code: int, name: str) -> None:
+    assert event_type_name(code) == name
+
+
 def test_event_type_name_names_confirmed_codes_and_the_user_event() -> None:
     assert event_type_name(1073741826) == "Value Change"
     assert event_type_name(USER_EVENT_TYPE_CODE) == "User Event"

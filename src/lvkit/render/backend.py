@@ -166,6 +166,7 @@ class Backend(Protocol):
         stroke_width: float,
         fill: str = "none",
         stroke_dasharray: str | None = None,
+        data: dict[str, str] | None = None,
     ) -> None: ...
 
     def text(
@@ -392,14 +393,18 @@ class SvgBackend:
         stroke_width: float,
         fill: str = "none",
         stroke_dasharray: str | None = None,
+        data: dict[str, str] | None = None,
     ) -> None:
         d = "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in points)
         dash = f' stroke-dasharray="{stroke_dasharray}"' if stroke_dasharray else ""
+        tags = "".join(
+            f" data-{k}={quoteattr(v)}" for k, v in sorted((data or {}).items())
+        )
         # miter (sharp) corners: LabVIEW wires bend at right angles — "round"
         # rounds the corner visibly on a thick (class/array) wire.
         self._elements.append(
             f'<path d="{d}" fill="{fill}" stroke="{stroke}" '
-            f'stroke-width="{stroke_width}" stroke-linejoin="miter"{dash}/>'
+            f'stroke-width="{stroke_width}" stroke-linejoin="miter"{dash}{tags}/>'
         )
 
     def text(

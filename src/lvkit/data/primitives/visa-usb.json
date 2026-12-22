@@ -23,50 +23,51 @@
           "type": "NumUInt16"
         },
         {
-          "index": 3,
+          "index": 4,
           "direction": "output",
           "name": "VISA resource name out",
           "type": "Refnum",
           "refnum_type": "visa"
         },
         {
-          "index": 4,
+          "index": 5,
           "direction": "input",
           "name": "request type",
           "type": "NumInt16"
         },
         {
-          "index": 5,
+          "index": 6,
           "direction": "output",
           "name": "read buffer",
           "type": "Array"
         },
         {
-          "index": 6,
+          "index": 7,
           "direction": "input",
           "name": "request",
           "type": "NumInt16"
         },
         {
-          "index": 7,
+          "index": 9,
           "direction": "input",
           "name": "length (0)",
           "type": "NumUInt16"
         },
         {
-          "index": 8,
+          "index": 11,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 9,
+          "index": 15,
           "direction": "output",
           "name": "error out",
           "type": "ErrorCluster"
         }
       ],
       "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
       "source": "vi-scripting-nodes-lv2025"
     },
     "2087": {
@@ -92,44 +93,45 @@
           "type": "NumUInt16"
         },
         {
-          "index": 3,
+          "index": 4,
           "direction": "output",
           "name": "VISA resource name out",
           "type": "Refnum",
           "refnum_type": "visa"
         },
         {
-          "index": 4,
+          "index": 5,
           "direction": "input",
           "name": "request type",
           "type": "NumInt16"
         },
         {
-          "index": 5,
+          "index": 7,
           "direction": "input",
           "name": "request",
           "type": "NumInt16"
         },
         {
-          "index": 6,
+          "index": 9,
           "direction": "input",
           "name": "write buffer (empty)",
           "type": "Array"
         },
         {
-          "index": 7,
+          "index": 11,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 8,
+          "index": 15,
           "direction": "output",
           "name": "error out",
           "type": "ErrorCluster"
         }
       ],
       "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
       "source": "vi-scripting-nodes-lv2025"
     }
   }

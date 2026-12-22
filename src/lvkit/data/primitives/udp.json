@@ -10,51 +10,54 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
-          "direction": "output",
-          "name": "service name",
-          "type": "NumUInt16"
-        },
-        {
           "index": 2,
           "direction": "output",
           "name": "port",
+          "type": "NumUInt16"
+        },
+        {
+          "index": 3,
+          "direction": "output",
+          "name": "connection ID",
           "type": "Refnum",
           "refnum_type": "udp_net_connection"
         },
         {
-          "index": 3,
+          "index": 7,
           "direction": "input",
-          "name": "",
+          "name": "net address",
           "type": "NumUInt32"
         },
         {
-          "index": 4,
+          "index": 8,
           "direction": "input",
-          "name": "net address",
+          "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 5,
+          "index": 9,
           "direction": "input",
-          "name": "error in (no error)",
-          "type": "NumInt32"
+          "name": "timeout ms (25000)",
+          "type": "NumInt32",
+          "default": 25000
         },
         {
-          "index": 6,
+          "index": 10,
           "direction": "input",
-          "name": "",
+          "name": "service name",
           "type": "String"
         },
         {
-          "index": 7,
+          "index": 11,
           "direction": "input",
-          "name": "",
+          "name": "port",
           "type": "NumUInt16"
         }
       ],
       "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "note": "slots from the #341 appendix (saved terminals); each name is placed by its type, which no other terminal of the same direction shares (NI's page: inputs U32 net address, U16 port, string service name, I32 timeout ms, error in; outputs connection refnum connection ID, U16 port, error out)",
+      "source": "vi-scripting-nodes-lv2025",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/udp-open.html"
     },
     "1724": {
       "name": "UDP Read",
@@ -66,50 +69,51 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 2,
           "direction": "output",
           "name": "data out",
           "type": "String"
         },
         {
-          "index": 2,
+          "index": 3,
           "direction": "output",
           "name": "connection ID out",
           "type": "Refnum",
           "refnum_type": "udp_net_connection"
         },
         {
-          "index": 3,
+          "index": 4,
           "direction": "output",
           "name": "port",
           "type": "NumUInt16"
         },
         {
-          "index": 4,
+          "index": 6,
           "direction": "output",
           "name": "address",
           "type": "NumUInt32"
         },
         {
-          "index": 5,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 6,
+          "index": 9,
           "direction": "input",
           "name": "timeout ms (25000)",
-          "type": "NumInt32"
+          "type": "NumInt32",
+          "default": 25000
         },
         {
-          "index": 7,
+          "index": 10,
           "direction": "input",
           "name": "max size (548)",
           "type": "NumInt32"
         },
         {
-          "index": 8,
+          "index": 11,
           "direction": "input",
           "name": "connection ID",
           "type": "Refnum",
@@ -117,7 +121,9 @@
         }
       ],
       "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "note": "slots from the #341 appendix (saved terminals)",
+      "source": "vi-scripting-nodes-lv2025",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/udp-read.html"
     },
     "1725": {
       "name": "UDP Write",
@@ -129,44 +135,45 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "output",
           "name": "connection ID out",
           "type": "Refnum",
           "refnum_type": "udp_net_connection"
         },
         {
-          "index": 2,
+          "index": 5,
           "direction": "input",
           "name": "port or service name",
           "type": "NumUInt16"
         },
         {
-          "index": 3,
+          "index": 7,
           "direction": "input",
           "name": "address",
           "type": "NumUInt32"
         },
         {
-          "index": 4,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 5,
+          "index": 9,
           "direction": "input",
           "name": "timeout ms (25000)",
-          "type": "NumInt32"
+          "type": "NumInt32",
+          "default": 25000
         },
         {
-          "index": 6,
+          "index": 10,
           "direction": "input",
           "name": "data in",
           "type": "String"
         },
         {
-          "index": 7,
+          "index": 11,
           "direction": "input",
           "name": "connection ID",
           "type": "Refnum",
@@ -174,7 +181,9 @@
         }
       ],
       "verified": false,
-      "source": "vi-scripting-nodes-lv2025"
+      "note": "slots from the #341 appendix (saved terminals)",
+      "source": "vi-scripting-nodes-lv2025",
+      "doc_url": "https://www.ni.com/docs/en-US/bundle/labview-api-ref/page/functions/udp-write.html"
     },
     "1726": {
       "name": "UDP Close",
@@ -187,20 +196,20 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "output",
           "name": "connection ID out",
           "type": "Refnum",
           "refnum_type": "udp_net_connection"
         },
         {
-          "index": 2,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 3,
+          "index": 11,
           "direction": "input",
           "name": "connection ID",
           "type": "Refnum",
@@ -208,6 +217,7 @@
         }
       ],
       "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
       "source": "vi-scripting-nodes-lv2025"
     }
   }

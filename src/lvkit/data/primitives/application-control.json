@@ -376,31 +376,32 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "output",
           "name": "data",
           "type": "String"
         },
         {
-          "index": 2,
+          "index": 6,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 3,
+          "index": 8,
           "direction": "input",
           "name": "type",
           "type": "String"
         },
         {
-          "index": 4,
+          "index": 9,
           "direction": "input",
           "name": "data name",
           "type": "String"
         }
       ],
       "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
       "source": "vi-scripting-nodes-lv2025"
     },
     "24203": {

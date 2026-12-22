@@ -10,26 +10,27 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "output",
           "name": "TLS configuration out",
           "type": "Refnum",
           "refnum_type": "tls_configuration"
         },
         {
-          "index": 2,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 3,
+          "index": 10,
           "direction": "input",
           "name": "load OS trusted CAs?",
           "type": "Boolean"
         }
       ],
       "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
       "source": "vi-scripting-nodes-lv2025"
     },
     "1731": {
@@ -42,51 +43,51 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 2,
           "direction": "output",
           "name": "server certificate chain",
           "type": "Array"
         },
         {
-          "index": 2,
+          "index": 3,
           "direction": "output",
           "name": "TLS connection",
           "type": "Refnum",
           "refnum_type": "tcp_net_connection"
         },
         {
-          "index": 3,
+          "index": 6,
           "direction": "input",
           "name": "server certificate validation",
           "type": "Enum32"
         },
         {
-          "index": 4,
+          "index": 7,
           "direction": "input",
           "name": "timeout ms",
           "type": "NumInt32"
         },
         {
-          "index": 5,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 6,
+          "index": 9,
           "direction": "input",
           "name": "server hostname",
           "type": "String"
         },
         {
-          "index": 7,
+          "index": 10,
           "direction": "input",
           "name": "immutable TLS configuration",
           "type": "Refnum",
           "refnum_type": "tls_configuration"
         },
         {
-          "index": 8,
+          "index": 11,
           "direction": "input",
           "name": "TCP connection",
           "type": "Refnum",
@@ -94,6 +95,7 @@
         }
       ],
       "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
       "source": "vi-scripting-nodes-lv2025"
     },
     "1732": {
@@ -106,39 +108,39 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 2,
           "direction": "output",
           "name": "client certificate chain",
           "type": "Array"
         },
         {
-          "index": 2,
+          "index": 3,
           "direction": "output",
           "name": "TLS connection",
           "type": "Refnum",
           "refnum_type": "tcp_net_connection"
         },
         {
-          "index": 3,
+          "index": 7,
           "direction": "input",
           "name": "timeout ms (300000)",
           "type": "NumInt32"
         },
         {
-          "index": 4,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 5,
+          "index": 10,
           "direction": "input",
           "name": "immutable TLS configuration",
           "type": "Refnum",
           "refnum_type": "tls_configuration"
         },
         {
-          "index": 6,
+          "index": 11,
           "direction": "input",
           "name": "TCP connection",
           "type": "Refnum",
@@ -146,6 +148,7 @@
         }
       ],
       "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
       "source": "vi-scripting-nodes-lv2025"
     },
     "1733": {
@@ -158,37 +161,38 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "output",
           "name": "private key",
           "type": "Array"
         },
         {
-          "index": 2,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 3,
+          "index": 9,
           "direction": "input",
           "name": "password",
           "type": "String"
         },
         {
-          "index": 4,
+          "index": 10,
           "direction": "input",
           "name": "format",
           "type": "Enum32"
         },
         {
-          "index": 5,
+          "index": 11,
           "direction": "input",
           "name": "path",
           "type": "Path"
         }
       ],
       "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
       "source": "vi-scripting-nodes-lv2025"
     },
     "1734": {
@@ -201,31 +205,32 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "output",
           "name": "certificates",
           "type": "Array"
         },
         {
-          "index": 2,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 3,
+          "index": 10,
           "direction": "input",
           "name": "format",
           "type": "Enum32"
         },
         {
-          "index": 4,
+          "index": 11,
           "direction": "input",
           "name": "path",
           "type": "Path"
         }
       ],
       "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
       "source": "vi-scripting-nodes-lv2025"
     },
     "1735": {
@@ -238,32 +243,32 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "output",
           "name": "TLS configuration out",
           "type": "Refnum",
           "refnum_type": "tls_configuration"
         },
         {
-          "index": 2,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 3,
+          "index": 9,
           "direction": "input",
           "name": "certificate chain",
           "type": "Array"
         },
         {
-          "index": 4,
+          "index": 10,
           "direction": "input",
           "name": "private key",
           "type": "Array"
         },
         {
-          "index": 5,
+          "index": 11,
           "direction": "input",
           "name": "TLS configuration",
           "type": "Refnum",
@@ -271,6 +276,7 @@
         }
       ],
       "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
       "source": "vi-scripting-nodes-lv2025"
     },
     "1736": {
@@ -283,26 +289,26 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "output",
           "name": "TLS configuration out",
           "type": "Refnum",
           "refnum_type": "tls_configuration"
         },
         {
-          "index": 2,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 3,
+          "index": 10,
           "direction": "input",
           "name": "certificate",
           "type": "Array"
         },
         {
-          "index": 4,
+          "index": 11,
           "direction": "input",
           "name": "TLS configuration",
           "type": "Refnum",
@@ -310,6 +316,7 @@
         }
       ],
       "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
       "source": "vi-scripting-nodes-lv2025"
     },
     "1737": {
@@ -322,20 +329,20 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 3,
           "direction": "output",
           "name": "TLS configuration out",
           "type": "Refnum",
           "refnum_type": "tls_configuration"
         },
         {
-          "index": 2,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 3,
+          "index": 11,
           "direction": "input",
           "name": "TLS configuration",
           "type": "Refnum",
@@ -343,6 +350,7 @@
         }
       ],
       "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
       "source": "vi-scripting-nodes-lv2025"
     },
     "1740": {
@@ -375,13 +383,13 @@
           "type": "ErrorCluster"
         },
         {
-          "index": 1,
+          "index": 8,
           "direction": "input",
           "name": "error in (no error)",
           "type": "ErrorCluster"
         },
         {
-          "index": 2,
+          "index": 11,
           "direction": "input",
           "name": "TLS configuration",
           "type": "Refnum",
@@ -389,6 +397,7 @@
         }
       ],
       "verified": false,
+      "note": "slots from the #341 appendix (saved terminals)",
       "source": "vi-scripting-nodes-lv2025"
     }
   }
