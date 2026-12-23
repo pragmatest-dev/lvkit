@@ -13,7 +13,8 @@ VI diff turns them into its ``ElementChange`` rows (``graph.diff``), merging a
 control's panel facts into its terminal's change. A panel's cosmetic changes
 (moved, resized, recoloured) are changes: a position is compared in the space of
 the object's holder (a pane, a group or a tab page), so moving a group is one
-change, not one per object in it.
+change, not one per object in it. A change whose every fact is one of those is
+marked ``cosmetic``, which the viewer's "Hide cosmetic" toggle hides.
 """
 
 from __future__ import annotations
@@ -35,10 +36,12 @@ from ..parser.models import (
     ParsedFPSubPanel,
     ParsedFrontPanel,
 )
+from ..render.front_panel.controls import control_value_bounds, resolve_glyph
 from ..render.front_panel.controls.base import stored_rect
 from ..render.front_panel.controls.decoration import decoration_shape
 from ..render.front_panel.controls.tab import PagePath
 from ..render.front_panel.geometry import Placement, place_panel
+from ..render.style import Theme
 from .correlate import correlate_by_keys
 from .panel_colours import colour_facts, object_colours
 from .panel_fields import field_changes
@@ -80,8 +83,10 @@ class PanelChange:
     """One change on a front panel. ``uid`` is unique among a diff's changes
     (``fp:`` and the panel uids); ``fp_uid`` is the object's own uid on the side
     the change points at. ``bounds`` / ``bounds_before`` are the object's rect in
-    the pane's content frame (the panel picture's), after and before; a cluster field
-    carries its control's. ``location_after`` / ``location_before`` are the tab
+    the pane's content frame (the panel picture's), after and before; a cluster
+    field's are its own box, or the whole control's when the cluster is an array
+    element (or a refnum's data) or the heap has no geometry for it, and its tab
+    pages are its control's. ``location_after`` / ``location_before`` are the tab
     pages the object is inside, outermost first."""
 
     kind: PanelKind
@@ -95,6 +100,8 @@ class PanelChange:
     bounds_before: Rect | None = None
     location_after: Location | None = None
     location_before: Location | None = None
+    # Every fact of a modified change is a move, a resize or a recolour.
+    cosmetic: bool = False
 
 
 @dataclass
@@ -429,11 +436,13 @@ class _Comparison:
         ):
             facts.append("shape changed")
         stored_a, stored_b = a.local, b.local
+        looks_from = len(facts)
         if _origin(stored_a) != _origin(stored_b):
             facts.append(f"moved {transition(_origin(stored_a), _origin(stored_b))}")
         if _size(stored_a) != _size(stored_b):
             facts.append(f"resized {transition(_size(stored_a), _size(stored_b))}")
         facts.extend(colour_facts(object_colours(obj_a), object_colours(obj_b)))
+        looks = len(facts) - looks_from
         if obj_a.starts_hidden != obj_b.starts_hidden:
             facts.append(
                 "starts hidden" if obj_b.starts_hidden else "no longer starts hidden"
@@ -456,6 +465,7 @@ class _Comparison:
                     bounds_before=a.rect,
                     location_after=page_location(b.path, self.controls_b) or None,
                     location_before=page_location(a.path, self.controls_a) or None,
+                    cosmetic=looks == len(facts),
                 ),
                 (a.uid, b.uid),
             )
@@ -527,11 +537,16 @@ class _Comparison:
         ctrl_a: ParsedFPControl,
         ctrl_b: ParsedFPControl,
     ) -> None:
-        """One change per added, removed or modified field of a matched cluster. A
-        field change points at its cluster control's box (a field's own place is
-        in the control's own space)."""
+        """One change per added, removed or modified field of a matched control. A
+        field change points at the field's own box, placed where the picture draws
+        its cluster's fields. A field of an array's element (or of a refnum's data)
+        points at the whole control: the change applies to every element."""
         for fc in field_changes(
-            ctrl_a, ctrl_b, defaults=not self._default_compared(a, b)
+            ctrl_a,
+            ctrl_b,
+            defaults=not self._default_compared(a, b),
+            box_a=_field_box(ctrl_a, a.rect),
+            box_b=_field_box(ctrl_b, b.rect),
         ):
             self.result.others.append(
                 PanelChange(
@@ -542,8 +557,9 @@ class _Comparison:
                     fc.label,
                     PanelKind.FIELD.word,
                     detail=fc.detail,
-                    bounds=None if fc.change == "removed" else b.rect,
-                    bounds_before=None if fc.change == "added" else a.rect,
+                    bounds=fc.rect,
+                    bounds_before=fc.rect_before,
+                    cosmetic=fc.cosmetic,
                     location_after=None
                     if fc.change == "removed"
                     else (page_location(b.path, self.controls_b) or None),
@@ -552,6 +568,14 @@ class _Comparison:
                     else (page_location(a.path, self.controls_a) or None),
                 )
             )
+
+
+def _field_box(ctrl: ParsedFPControl, rect: Rect) -> Rect:
+    """The box ``ctrl``'s field changes are placed in: where the picture draws a
+    cluster's fields (below its label), else the control's whole box."""
+    if ctrl.control_type != "stdClust":
+        return rect
+    return control_value_bounds(ctrl, resolve_glyph(ctrl, Theme()), rect)
 
 
 def _controls_of(objects: list[_Placed]) -> dict[str, ParsedFPControl]:

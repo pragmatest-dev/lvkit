@@ -143,6 +143,9 @@ class ElementChange:
     # text shows (a panel change IS what changed) beside the retype/rename that
     # only ``--verbose`` shows. None when the control has no panel change.
     panel_detail: str | None = None
+    # A front-panel object whose every change is a move, a resize or a recolour:
+    # the viewer's "Hide cosmetic" toggle hides these rows and their highlights.
+    cosmetic: bool = False
     # The ELEMENT this change is (in words), when the row's own ``label`` is a
     # VALUE rather than a type — set for frame/value changes ("case frame",
     # "event frame") so the flat list reads glyph+words like every other row
@@ -281,6 +284,7 @@ class ChangeMap:
                     "endpoints": c.endpoints,
                     "structure_uid": c.structure_uid,
                     "pictures": [view.value for view in c.pictures],
+                    "cosmetic": c.cosmetic,
                     "fp_uid": c.fp_uid,
                     "fp_bounds": list(c.fp_bounds) if c.fp_bounds is not None else None,
                     "fp_bounds_before": list(c.fp_bounds_before)
@@ -2043,6 +2047,7 @@ def panel_element_change(pc: PanelChange) -> ElementChange:
         pc.label,
         detail=pc.detail,
         element=pc.element,
+        cosmetic=pc.cosmetic,
         pictures=(Picture.FRONT_PANEL,),
         fp_uid=pc.fp_uid,
         fp_bounds=pc.bounds,

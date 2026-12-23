@@ -3,6 +3,7 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **Fix: the diff viewer highlights the changed cluster field, not the whole cluster, and can hide cosmetic changes** — the selected highlight is lighter; **Hide cosmetic** hides panel changes that only move, resize or recolour; the JSON change has a `cosmetic` flag (#382).
 
 ## [0.9.2] - 2026-12-19
 - **Diff viewer: a changed wire is easier to see** — it is marked by a band the width of the wire, scaled with zoom, in both panes (the old wire in the before pane, the new one in the after pane).
