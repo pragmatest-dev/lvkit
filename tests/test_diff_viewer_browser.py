@@ -616,3 +616,66 @@ def test_a_removed_wire_is_banded_in_the_before_pane(
     out = _run(_band_page(tmp_path, vi_diff_pair.base, vi_diff_pair.head))
     assert out["removedInBefore"] and all(out["removedInBefore"])
     assert any(change == "removed" for change, *_ in out["widths"])
+
+
+# ── Hide cosmetic ────────────────────────────────────────────────────────────
+# Of the changes above, only the moved ``b`` (index 2) is cosmetic.
+
+_COSMETIC_JS = """
+(function(){
+  const btn=document.getElementById('cosmeticBtn');
+  const next=document.getElementById('next'), prev=document.getElementById('prev');
+  const vis=e=>getComputedStyle(e).display!=='none';
+  const rows=()=>[...list.querySelectorAll('.item[data-i]')].filter(vis)
+    .map(e=>+e.dataset.i).sort();
+  const panelHeading=()=>[...list.querySelectorAll('.tnode.branch>.item')]
+    .some(e=>e.textContent.includes('Front Panel') && e.getClientRects().length>0);
+  const both=()=>{
+    setListMode('flat'); const flat=rows();
+    setListMode('tree'); const tree=rows(), heading=panelHeading();
+    setListMode('flat');
+    const ghost=SECOND.ghosts[2];      // the panel picture's own marks
+    const marks=[SECOND.rects[2], SECOND.nums[2], ghost.r, ghost.t].filter(Boolean);
+    return {flat, tree, heading, marks:[...new Set(marks.map(vis))],
+            pressed:btn.getAttribute('aria-pressed')};
+  };
+  const out={button:vis(btn)};
+  btn.click(); out.hidden=both();
+  btn.click(); out.shown=both();
+  btn.click();
+  jump(1); next.click(); out.nextAtEnd=sel;
+  clearSel(); prev.click(); out.prevFromNone=sel;
+  // a hidden first change: Prev from the change after it has nowhere to go
+  clearSel(); CHANGES[0].cosmetic=true; jump(1); prev.click(); out.prevAtStart=sel;
+  lvkitReport(out);
+})();
+"""
+
+
+@pytest.fixture(scope="module")
+def cosmetic_steps(tmp_path_factory: pytest.TempPathFactory) -> dict:
+    return _run(_panel_viewer(tmp_path_factory.mktemp("cosmetic"), _COSMETIC_JS))
+
+
+def test_hide_cosmetic_hides_rows_in_both_lists(cosmetic_steps: dict) -> None:
+    assert cosmetic_steps["button"]
+    hidden, shown = cosmetic_steps["hidden"], cosmetic_steps["shown"]
+    assert (hidden["flat"], hidden["tree"]) == ([0, 1], [0, 1])
+    assert (shown["flat"], shown["tree"]) == ([0, 1, 2], [0, 1, 2])
+    assert (hidden["pressed"], shown["pressed"]) == ("true", "false")
+
+
+def test_hide_cosmetic_hides_a_heading_left_with_no_rows(cosmetic_steps: dict) -> None:
+    assert cosmetic_steps["shown"]["heading"]
+    assert not cosmetic_steps["hidden"]["heading"]
+
+
+def test_hide_cosmetic_hides_the_marks_in_both_panes(cosmetic_steps: dict) -> None:
+    assert cosmetic_steps["shown"]["marks"] == [True]
+    assert cosmetic_steps["hidden"]["marks"] == [False]
+
+
+def test_next_and_previous_never_select_a_hidden_change(cosmetic_steps: dict) -> None:
+    assert cosmetic_steps["nextAtEnd"] == 1
+    assert cosmetic_steps["prevFromNone"] == 0
+    assert cosmetic_steps["prevAtStart"] == 1

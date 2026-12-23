@@ -15,6 +15,7 @@ from lvkit.graph.diff import (
     format_diff,
 )
 from lvkit.models import LVType, LVTypeKind
+from lvkit.parser.layout import ClusterFieldGeom, ClusterGeom
 from lvkit.parser.models import (
     ParsedFPControl,
     ParsedFPDecoration,
@@ -26,11 +27,13 @@ from lvkit.parser.models import (
     ParsedFPTabPage,
     ParsedFrontPanel,
 )
+from lvkit.render.front_panel.controls import control_value_bounds, resolve_glyph
 from lvkit.render.front_panel.geometry import (
     build_boxes,
     build_groupers,
     place_panel,
 )
+from lvkit.render.style import Theme
 from tests.structure_diagrams import (
     I32,
     STR,
@@ -298,6 +301,184 @@ def test_cluster_fields_added_removed_renamed_retyped() -> None:
     ]
 
 
+def _geom_cluster(*fields: tuple[str, str, tuple[float, float, float, float]]):
+    """A 100 x 100 cluster whose fields (uid, name, value rect) have heap geometry."""
+    return ParsedFPControl(
+        uid="3",
+        name="Config",
+        control_type="stdClust",
+        bounds=(0, 0, 100, 100),
+        children=[_ctrl(uid, name, lv_type=_NUM) for uid, name, _ in fields],
+        cluster_geom=ClusterGeom(
+            100,
+            100,
+            tuple(ClusterFieldGeom(name, rect, None) for _, name, rect in fields),
+        ),
+    )
+
+
+def test_a_field_change_points_at_the_fields_own_box() -> None:
+    a = _panel(_geom_cluster(("11", "gain", (0, 0, 40, 20))))
+    b = _panel(
+        _geom_cluster(
+            ("11", "gain", (0, 0, 40, 20)),
+            ("12", "fresh", (10, 30, 50, 50)),
+        )
+    )
+    (change,) = diff_panels(a, b).remaining()
+    assert (change.kind, change.change, change.label) == (
+        "field",
+        "added",
+        "Config.fresh",
+    )
+    assert change.bounds is not None
+    x1, y1, x2, y2 = change.bounds
+    assert (x2 - x1, y2 - y1) == (40, 20)
+    assert change.bounds_before is None
+
+
+def _labelled(control: ParsedFPControl) -> ParsedFPControl:
+    """``control`` 100 wide and 120 tall: a 20 px label above a 100 x 100 frame."""
+    return replace(
+        control,
+        bounds=(100, 50, 220, 150),
+        parts=[
+            ParsedFPPart(16, "label", (0, 0, 20, 100)),
+            ParsedFPPart(9, "cosm", (20, 0, 120, 100)),
+        ],
+    )
+
+
+def test_a_field_box_is_placed_below_the_clusters_label() -> None:
+    old = _labelled(_geom_cluster(("11", "gain", (0, 0, 40, 20))))
+    new = _labelled(
+        _geom_cluster(
+            ("11", "gain", (0, 0, 40, 20)),
+            ("12", "fresh", (10, 30, 50, 50)),
+        )
+    )
+    (change,) = diff_panels(_panel(old), _panel(new)).remaining()
+    assert change.bounds == (60.0, 150.0, 100.0, 170.0)
+    drawn = control_value_bounds(
+        new, resolve_glyph(new, Theme()), (50.0, 100.0, 150.0, 220.0)
+    )
+    assert change.bounds == (
+        drawn[0] + 10,
+        drawn[1] + 30,
+        drawn[0] + 50,
+        drawn[1] + 50,
+    )
+
+
+def _array_of(element: ParsedFPControl) -> ParsedFPControl:
+    """A labelled array whose element is the cluster ``element``."""
+    return _labelled(replace(element, control_type="indArr"))
+
+
+def test_a_field_of_an_array_element_outlines_the_whole_array() -> None:
+    old = _array_of(_geom_cluster(("11", "gain", (0, 0, 40, 20))))
+    new = _array_of(
+        _geom_cluster(
+            ("11", "gain", (0, 0, 40, 20)),
+            ("12", "fresh", (10, 30, 50, 50)),
+        )
+    )
+    (change,) = diff_panels(_panel(old), _panel(new)).remaining()
+    assert change.label == "Config.fresh"
+    assert change.bounds == (50.0, 100.0, 150.0, 220.0)
+
+
+def test_a_field_of_a_refnums_data_outlines_the_whole_refnum() -> None:
+    old = _geom_cluster(("11", "gain", (0, 0, 40, 20)))
+    new = _geom_cluster(
+        ("11", "gain", (0, 0, 40, 20)), ("12", "fresh", (10, 30, 50, 50))
+    )
+    a, b = (_labelled(replace(c, control_type="stdRefNum")) for c in (old, new))
+    (change,) = diff_panels(_panel(a), _panel(b)).remaining()
+    assert change.bounds == (50.0, 100.0, 150.0, 220.0)
+
+
+def test_a_cluster_with_a_field_of_unknown_place_outlines_the_cluster() -> None:
+    """The picture draws such a cluster's fields as rows, not at stored places."""
+    old = _labelled(_geom_cluster(("11", "gain", (0, 0, 40, 20))))
+    new = _labelled(
+        _geom_cluster(
+            ("11", "gain", (0, 0, 40, 20)), ("12", "fresh", (10, 30, 50, 50))
+        )
+    )
+    unplaced = _ctrl("13", "other", lv_type=_NUM)
+    a = replace(old, children=[*old.children, unplaced])
+    b = replace(new, children=[*new.children, unplaced])
+    (change,) = diff_panels(_panel(a), _panel(b)).remaining()
+    assert change.label == "Config.fresh"
+    assert change.bounds == (50.0, 120.0, 150.0, 220.0)
+    nowhere = [replace(c, cluster_geom=None) for c in (old, new)]
+    (change,) = diff_panels(*(_panel(c) for c in nowhere)).remaining()
+    assert change.bounds == (50.0, 120.0, 150.0, 220.0)
+
+
+def _nesting(*inner: tuple[str, str, tuple[float, float, float, float]]):
+    """A 100 x 100 cluster holding a 40 x 40 cluster ``inner`` at (20, 40)."""
+    nested = replace(
+        _geom_cluster(*inner),
+        uid="20",
+        name="inner",
+        cluster_geom=ClusterGeom(
+            40,
+            40,
+            tuple(ClusterFieldGeom(name, rect, None) for _, name, rect in inner),
+        ),
+    )
+    outer = _geom_cluster(("20", "inner", (20, 40, 60, 80)))
+    return replace(outer, children=[nested])
+
+
+def test_a_field_of_a_cluster_in_an_array_element_outlines_the_array() -> None:
+    old = _array_of(_nesting(("11", "gain", (0, 0, 10, 10))))
+    new = _array_of(
+        _nesting(("11", "gain", (0, 0, 10, 10)), ("12", "fresh", (5, 10, 25, 20)))
+    )
+    (change,) = diff_panels(_panel(old), _panel(new)).remaining()
+    assert change.label == "Config.inner.fresh"
+    assert change.bounds == (50.0, 100.0, 150.0, 220.0)
+
+
+def test_a_field_of_a_nested_cluster_is_placed_in_that_clusters_box() -> None:
+    old = _nesting(("11", "gain", (0, 0, 10, 10)))
+    new = _nesting(("11", "gain", (0, 0, 10, 10)), ("12", "fresh", (5, 10, 25, 20)))
+    (change,) = diff_panels(_panel(old), _panel(new)).remaining()
+    assert change.label == "Config.inner.fresh"
+    # inner is placed at (20, 40, 60, 80); the field is at (5, 10) in it
+    assert change.bounds == (25.0, 50.0, 45.0, 60.0)
+
+
+def test_a_moved_field_is_cosmetic_and_a_retyped_one_is_not() -> None:
+    a = _panel(_geom_cluster(("11", "gain", (0, 0, 40, 20))))
+    b = _panel(_geom_cluster(("11", "gain", (5, 0, 45, 20))))
+    (moved,) = diff_panels(a, b).remaining()
+    assert moved.detail == "moved (0, 0) → (5, 0)"
+    assert moved.cosmetic
+    assert moved.bounds != moved.bounds_before
+
+    retyped_cluster = _geom_cluster(("11", "gain", (5, 0, 45, 20)))
+    retyped_cluster.children[0] = _ctrl("11", "gain", lv_type=_STRING)
+    (retyped,) = diff_panels(a, _panel(retyped_cluster)).remaining()
+    assert retyped.detail == "I32 → String; moved (0, 0) → (5, 0)"
+    assert not retyped.cosmetic
+
+
+def test_a_control_moved_and_recoloured_is_cosmetic_but_renamed_is_not() -> None:
+    part_a = ParsedFPPart(1, "cosm", (0, 0, 5, 5), fg_color="#112233")
+    part_b = ParsedFPPart(1, "cosm", (0, 0, 5, 5), fg_color="#445566")
+    a = _panel(_ctrl("5", "x", (10, 20, 30, 120), parts=[part_a]))
+    b = _panel(_ctrl("5", "x", (50, 20, 70, 120), parts=[part_b]))
+    (change,) = diff_panels(a, b).remaining()
+    assert change.cosmetic
+    renamed_panel = _panel(_ctrl("5", "y", (10, 20, 30, 120)))
+    (renamed,) = diff_panels(a, renamed_panel).remaining()
+    assert not renamed.cosmetic
+
+
 def test_free_label_added_and_text_changed() -> None:
     a = _panel(_label("6", "Start"))
     b = _panel(_label("6", "Begin"), _label("8", "New"))
@@ -472,6 +653,7 @@ def test_a_moved_control_with_a_terminal_is_in_the_front_panel_only(
         "modified",
     )
     assert entry["detail"] == "moved (20, 10) → (60, 10)"
+    assert entry["cosmetic"] is True
     assert entry["bounds"] is None and entry["fp_uid"] == "30"
     assert entry["fp_bounds"] == [60.0, 10.0, 160.0, 30.0]
 
@@ -492,6 +674,7 @@ def test_a_retyped_and_moved_control_is_one_change_in_both_pictures(
         c for c in diff_to_dict(ga, gb, na, nb)["changes"] if c["kind"] == "terminal"
     ]
     assert [c["pictures"] for c in as_json] == [["block-diagram", "front-panel"]]
+    assert as_json[0]["cosmetic"] is False
     assert as_json[0]["fp_uid"] == "30"
     assert as_json[0]["fp_bounds"] == [60.0, 10.0, 160.0, 30.0]
     assert as_json[0]["fp_bounds_before"] == [20.0, 10.0, 120.0, 30.0]

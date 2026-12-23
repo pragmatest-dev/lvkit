@@ -362,7 +362,11 @@
      underneath, and use a single soft glow instead of a stacked halo. */
   .hl.node.sel,.hl.structure.sel,.hl.constant.sel,.hl.terminal.sel,.hl.tunnel.sel,
   .hl:is(.fp-control,.fp-indicator,.fp-field,.fp-free-label,.fp-decoration,.fp-group,.fp-tab-page,.fp-subpanel).sel{stroke-width:4;stroke-dasharray:none;stroke-opacity:1;
-          fill-opacity:.2;paint-order:stroke;animation:selpulse 1.25s ease-in-out infinite}
+          fill-opacity:.1;paint-order:stroke;animation:selpulse 1.25s ease-in-out infinite}
+  /* "Hide cosmetic": rows and highlights of changes that only moved, resized or
+     recoloured a panel object. */
+  .hide-cosmetic .item.cosmetic,.hide-cosmetic .tnode.cosmetic,.hide-cosmetic .hl.cosmetic,
+  .hide-cosmetic .hl-num.cosmetic{display:none!important}
   .hl.wire.sel{stroke:#fff;stroke-width:2.5;fill-opacity:1;animation:selpulse 1.25s ease-in-out infinite}
   .hl.added.sel{filter:drop-shadow(0 0 4px var(--add))}
   .hl.removed.sel{filter:drop-shadow(0 0 4px var(--del))}
@@ -445,6 +449,7 @@ __HIDDEN_OBJECTS_SCRIPT__
       <span class="controls tight">
         <button id="flatViewBtn" class="active list-toggle-btn" data-list="flat">Flat</button>
         <button id="treeViewBtn" class="list-toggle-btn" data-list="tree">Tree</button>
+        <button id="cosmeticBtn" type="button" class="list-toggle-btn" aria-pressed="false" title="Hide changes that only move, resize or recolour a panel object" hidden>Hide cosmetic</button>
         <button id="treeExpandBtn" class="list-toggle-btn" hidden>Expand all</button>
         <button id="treeCollapseBtn" class="list-toggle-btn" hidden>Collapse all</button>
       </span>
@@ -735,6 +740,12 @@ if(isFp()) CHANGES.forEach((c,i)=>{
   own.forEach(el=>{ if(el && hiddenInPane(el.closest('.pane'), c)) el.classList.add('fp-hidden'); });
   ghost.forEach(el=>{ if(el && hiddenInPane(beforePane, c)) el.classList.add('fp-hidden'); });
 });
+// A cosmetic change's highlight carries .cosmetic, which "Hide cosmetic" hides.
+CHANGES.forEach((c,i)=>{
+  if(!c.cosmetic) return;
+  [rects[i], nums[i], ghosts[i] && ghosts[i].r, ghosts[i] && ghosts[i].t]
+    .forEach(el=>{ if(el) el.classList.add('cosmetic'); });
+});
 }
 drawHighlights();
 
@@ -840,7 +851,8 @@ function changeRowHtml(i){
 function rowEl(i, indent, html){
   const d=document.createElement('div');
   d.className='item'+(i==null?' header':'');
-  if(i!=null){ d.dataset.i=i; d.dataset.k=CHANGES[i].kind; d.dataset.d=CHANGES[i].change; d.onclick=()=>jump(i); }
+  if(i!=null){ d.dataset.i=i; d.dataset.k=CHANGES[i].kind; d.dataset.d=CHANGES[i].change; d.onclick=()=>jump(i);
+    if(CHANGES[i].cosmetic) d.classList.add('cosmetic'); }
   // Fixed 8px gutter so the number + change-type tag stay LEFT-JUSTIFIED (aligned
   // straight down the column); tree nesting indents only the label, not the gutter.
   d.style.paddingLeft='8px';
@@ -966,13 +978,18 @@ function buildTreeDOM(nodes, container){
       header.className='item'+(ci==null?' header':'');
       if(ci!=null) header.onclick=()=>jump(ci);
     }
+    const cosmetic=ci!=null && CHANGES[ci].cosmetic;
+    if(cosmetic) header.classList.add('cosmetic');
     wrap.appendChild(header);
     if(branch){
       const kids=document.createElement('div');
       kids.className='tchildren';
       buildTreeDOM(n.children, kids);
       wrap.appendChild(kids);
-    }
+      // A heading whose every row is cosmetic is hidden with them.
+      if((ci==null || cosmetic) && [...kids.children].every(k=>k.classList.contains('cosmetic')))
+        wrap.classList.add('cosmetic');
+    }else if(cosmetic) wrap.classList.add('cosmetic');
     container.appendChild(wrap);
   });
 }
@@ -1022,6 +1039,26 @@ document.getElementById('treeExpandBtn').onclick=()=>
 document.getElementById('treeCollapseBtn').onclick=()=>
   list.querySelectorAll('.tnode.branch').forEach(n=>n.classList.add('collapsed'));
 renderFlatList();
+
+// "Hide cosmetic": a change that only moves, resizes or recolours a panel object
+// loses its row and its highlight (CSS .hide-cosmetic); prev/next skip it. The
+// button shows only when the diff has such a change.
+let hideCosmetic=false;
+const cosmeticBtn=document.getElementById('cosmeticBtn');
+if(CHANGES.some(c=>c.cosmetic)) cosmeticBtn.hidden=false;
+cosmeticBtn.onclick=()=>{
+  hideCosmetic=!hideCosmetic;
+  document.body.classList.toggle('hide-cosmetic', hideCosmetic);
+  cosmeticBtn.classList.toggle('active', hideCosmetic);
+  cosmeticBtn.setAttribute('aria-pressed', String(hideCosmetic));
+  if(hideCosmetic && sel>=0 && CHANGES[sel].cosmetic) clearSel();
+};
+// The next change in direction d from index `from` that is not hidden.
+function visibleStep(from, d){
+  let i=from+d;
+  while(i>=0 && i<CHANGES.length && hideCosmetic && CHANGES[i].cosmetic) i+=d;
+  return i;
+}
 
 let sel=-1, mode='split';
 const PADPANE=16;
@@ -1398,8 +1435,8 @@ function fitFrame(r){
   const top=(r[1]-u.minY)*k-Math.max(0,(vp.clientHeight-2*PADPANE-h*k)/2);
   scrollTargets().forEach(el=>{ el.scrollLeft=left; el.scrollTop=top; });
 }
-document.getElementById('next').onclick=()=>jump(Math.min(CHANGES.length-1,sel+1));
-document.getElementById('prev').onclick=()=>jump(Math.max(0,sel-1));
+document.getElementById('next').onclick=()=>jump(visibleStep(sel,1));
+document.getElementById('prev').onclick=()=>jump(sel<0 ? visibleStep(-1,1) : visibleStep(sel,-1));
 document.getElementById('zoomIn').onclick=()=>setZoom(zoom*1.3);
 document.getElementById('zoomOut').onclick=()=>setZoom(zoom/1.3);
 document.getElementById('zoomFit').onclick=fit;
@@ -1418,7 +1455,7 @@ stage.addEventListener('wheel',e=>{ if(!(e.ctrlKey||e.metaKey))return; e.prevent
 ['wheel','pointerdown','touchstart'].forEach(ev=>
   stage.addEventListener(ev, cancelGlide, {passive:true}));
 addEventListener('keydown',e=>{
-  if(e.key==='n')jump(sel+1); if(e.key==='p')jump(sel-1);
+  if(e.key==='n')jump(visibleStep(sel,1)); if(e.key==='p')jump(visibleStep(sel,-1));
   if(e.key==='f'||e.key==='0')fit();
   if(e.key==='+'||e.key==='=')setZoom(zoom*1.3); if(e.key==='-')setZoom(zoom/1.3);});
 
