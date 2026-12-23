@@ -3,6 +3,8 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **Fix: the fields of a cluster on a tab page or in a group are drawn inside their cluster** — and `lvkit diff` no longer reports them as moved when only the container moved.
+- **Fix: controls on a tab page or in a group of a panel saved by LabVIEW 8.6 are drawn in their place** — they were shifted by the position of the tab control or group, in `lvkit render`, `lvkit diff` and the positions a generated panel reports.
 - **Fix: the diff viewer highlights the changed cluster field, not the whole cluster, and can hide cosmetic changes** — the selected highlight is lighter; **Hide cosmetic** hides panel changes that only move, resize or recolour; the JSON change has a `cosmetic` flag (#382).
 
 ## [0.9.2] - 2026-12-19

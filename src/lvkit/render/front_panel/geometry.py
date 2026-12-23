@@ -14,7 +14,7 @@ that into the picture, whose coordinates are the content frame:
   rect ``(0, 0, root width, root height)``;
 * a grouper's children, and the objects of every page of a tab control, are
   stored relative to the container's top-left, except in a VI saved before
-  LabVIEW 9.0, where they are in the space of the pane that holds the
+  LabVIEW 8.6, where they are in the space of the pane that holds the
   container;
 * a pane's own colour fills the canvas when it is the panel's first pane, and
   its own rect when it is a pane of a splitter;

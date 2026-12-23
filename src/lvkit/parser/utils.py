@@ -437,6 +437,14 @@ def heap_color(text: str | None) -> str | None:
     return "#" + value[2:].upper()
 
 
+# The first LabVIEW ``(major, minor)`` version that stores an object's position
+# relative to what holds it (a structure on the block diagram, a tab control or a
+# group on the front panel). An older VI stores it in the frame of the whole
+# diagram or of the pane. Measured on each side of the VI
+# (``labview-binary-format.md``).
+RELATIVE_COORDINATES_SINCE = (8, 6)
+
+
 def saved_version(main_root: ET.Element) -> tuple[int, int] | None:
     """The ``(major, minor)`` LabVIEW version a VI was saved by, from its main
     XML's ``vers`` section; None when the VI records none."""
