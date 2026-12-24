@@ -114,7 +114,7 @@ A VI lvkit cannot read never stops a run: it is reported (one warning per VI and
 
 The CLI works standalone from any terminal or CI script. For deeper integration, lvkit ships three optional layers.
 
-**VS Code extension** — [**LVKit** on the Marketplace](https://marketplace.visualstudio.com/items?itemName=pragmatest.lvkit). Opening a `.vi` renders its block diagram inline instead of the "binary file" placeholder, and clicking a SubVI opens it. **Open Visual Diff** — right-click a changed `.vi` in Source Control, the Explorer, or the editor tab — shows a before/after block-diagram diff for code review. It ships a bundled lvkit, so it works with no separate install; point the `lvkit.path` setting at a project venv or a PATH install to use your own instead. `.vi` files only today.
+**VS Code extension** — [**LVKit** on the Marketplace](https://marketplace.visualstudio.com/items?itemName=pragmatest.lvkit). Opening a `.vi` renders its block diagram inline instead of the "binary file" placeholder, and clicking a SubVI opens it. **Open Visual Diff** — right-click a changed `.vi` in Source Control, the Explorer, or the editor tab — shows a before/after block-diagram diff for code review. It ships a bundled lvkit, so it works with no separate install; point the `lvkit.path` setting at a project venv or a PATH install to use your own instead. It opens `.vi`, `.vim`, `.vit` and `.ctl` files.
 
 **AI agent skills** — install lvkit's built-in workflows into Claude Code, GitHub Copilot, or OpenAI Codex so your AI agent can describe VIs, convert them, and resolve unknowns without you writing prompts. All seven workflows call the CLI under the hood — no MCP server required.
 
@@ -140,18 +140,15 @@ Seven workflows ship: `lvkit`, `lvkit-describe`, `lvkit-query`, `lvkit-convert`,
 
 | Tool | Description |
 |------|-------------|
-| `load` | Load a VI into the in-memory graph |
-| `list_loaded` | List loaded VIs |
-| `clear` | Clear the in-memory graph |
-| `get_context` | Full VI context: inputs, outputs, operations, wires |
-| `describe` | Human-readable VI description |
-| `get_operations` | List operations in a VI |
-| `get_dataflow` | Show wire connections |
-| `get_structure` | Inspect a structure node (loop, case, sequence) |
-| `get_constants` | List constant values |
-| `generate_ast_code` | Generate Python from a loaded VI |
-| `generate_documents` | Generate HTML docs for VIs/libraries (stateless) |
-| `generate_python` | Generate Python from a VI (stateless) |
+| `list_projects` | The project folders the server can answer for |
+| `index` | Build or refresh a project's index |
+| `query` / `query_schema` | Read-only SQL over the index, and the views and columns it has |
+| `read_vi` / `read_ctl` | The contents of one VI or one `.ctl` control |
+| `render` | Draw a VI's block diagram |
+| `diff` | What changed between two versions of a VI |
+| `unresolved` | What `generate` could not convert in a VI, class or project |
+
+Every tool, with its arguments: [`docs/reference/mcp.md`](docs/reference/mcp.md).
 
 ## Cleanroom approach
 
@@ -164,7 +161,7 @@ These mappings are **lvkit's own definitions, derived purely by inference** from
 
 The definitions are open source and fully inspectable, and many carry a note recording how each was inferred (the public doc consulted, the observed terminal signature, a `verified`/`guess_reason` marker). They are **best-effort inferences, not authoritative** — they have been wrong and corrected over time. That imperfection is a direct consequence of working from *only* public documentation and the pylabview XML, with **no access to any internal or authoritative NI specification**.
 
-Coverage is incremental. When `lvkit generate` encounters an unmapped primitive or vi.lib VI, it raises an error with diagnostic context so the mapping can be added. `describe`, `render`, `diff`, `docs`, and `visualize` are unaffected — they work from the graph, not the semantic mappings.
+Coverage is incremental. When `lvkit generate` encounters an unmapped primitive or vi.lib VI, it prints a warning with the details needed to add the mapping, and the generated code raises `NotImplementedError` at that node. `describe`, `render`, `diff`, `docs`, and `visualize` are unaffected — they work from the graph, not the semantic mappings.
 
 ### Provenance
 
@@ -202,6 +199,8 @@ Apache-2.0. See [LICENSE](LICENSE).
 
 ## Further reading
 
+- [`docs/get-started/`](docs/get-started/index.md) — what LVKit is, installing it, and a five-minute quickstart
+- The guides: [understand a VI](docs/understand-a-vi/index.md), [review changes](docs/review-changes/index.md), [explore a project](docs/explore-a-project/index.md), [work with AI agents](docs/work-with-ai-agents/index.md), [convert to Python](docs/convert-to-python/index.md), [fundamentals](docs/fundamentals/index.md)
 - [`docs/reference/`](docs/reference/index.md) — per-command reference for the full CLI
 - [`docs/reference/lvnet.md`](docs/reference/lvnet.md) — reading guide to the lvnet text form (`describe --format lvnet`)
 - [`docs/reference/subvi-resolution.md`](docs/reference/subvi-resolution.md) — how lvkit finds SubVIs and libraries

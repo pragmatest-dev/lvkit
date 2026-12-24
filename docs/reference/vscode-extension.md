@@ -14,8 +14,7 @@ Install it from the
 [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=pragmatest.lvkit)
 (search "LVKit"), or with the command above. To point the extension at a
 different `lvkit` — your own build, or a project's `.venv` — set `lvkit.path`
-in Settings; unset, it prefers a lvkit checkout's own `.venv`/`uv run lvkit`
-when you're developing inside one, then falls back to the bundled binary.
+in Settings; unset, the extension always uses its bundled binary.
 
 ## What it surfaces
 
@@ -25,8 +24,8 @@ command:
 
 | Surface | Trigger | Reference |
 |---|---|---|
-| **View** | Open any `.vi` in the Explorer | [render](render.md) — the block-diagram SVG the custom editor (`lvkit.viPreview`) renders inline, with zoom/pan and a light/dark diagram-theme toggle, instead of the binary-file notice. |
-| **Open Visual Diff** | Right-click a changed `.vi` in Source Control or the Explorer, or a `.vi`'s entry in the Timeline | [diff](diff.md) — the interactive before/after diff viewer (`lvkit.diffVI`). Git-history-aware: a working-tree file diffs against `HEAD`; a commit from Source Control or the Timeline diffs against its parent, so it shows that commit's own changes rather than repeating `HEAD` against itself. |
+| **View** | Open any `.vi`, `.vim`, `.vit` or `.ctl` in the Explorer | [render](render.md) — the block-diagram SVG the custom editor (`lvkit.viPreview`) renders inline, with zoom/pan and a light/dark diagram-theme toggle, instead of the binary-file notice. |
+| **Open Visual Diff** | Right-click a changed VI in Source Control or the Explorer, or the tab of an open VI | [diff](diff.md) — the interactive before/after diff viewer (`lvkit.diffVI`). Git-history-aware: a working-tree file diffs against `HEAD`; a version from git history diffs against its parent, so it shows that commit's own changes rather than repeating `HEAD` against itself. |
 | **Zero-config MCP** | Automatic once the extension is installed | [mcp](mcp.md) — the extension auto-registers its bundled `lvkit mcp` server as an MCP server definition provider, so VS Code agent mode gets the full lvkit tool surface with nothing to install or configure. Requires VS Code ≥ 1.101 (the version where the MCP provider API is stable); on an older VS Code the extension still loads and View/Diff still work, the registration just no-ops. |
 
 Both View and Open Visual Diff open read-only in an editor tab. A node the
@@ -37,24 +36,23 @@ failing.
 
 | Setting | Default | Description |
 |---|---|---|
-| `lvkit.path` | `lvkit` | Path to the `lvkit` executable. Leave as `lvkit` to auto-resolve: a repo-local `.venv` → `uv run lvkit` (when developing inside a lvkit checkout) → the bundled binary → `lvkit` on `PATH`. An absolute-path override is ignored in an untrusted workspace. |
+| `lvkit.path` | `lvkit` | Path to a specific `lvkit` executable. Leave as `lvkit` to use the bundled binary. Ignored in an untrusted workspace. |
 | `lvkit.vilib` | (empty) | LabVIEW's `vi.lib` folder, for SubVIs recorded as `<vilib>/…` (auto-detected when empty) — see [SubVI & vi.lib resolution](subvi-resolution.md). |
 | `lvkit.userlib` | (empty) | LabVIEW's `user.lib` folder, for SubVIs recorded as `<userlib>/…` (OpenG and other toolkits). |
 | `lvkit.instrlib` | (empty) | LabVIEW's `instr.lib` folder, for SubVIs recorded as `<instrlib>/…` (instrument drivers). |
-| `lvkit.diagramTheme` | `auto` | Color theme for the rendered diagram itself (`auto`/`light`/`dark`). The surrounding viewer chrome always follows your VS Code theme; this setting controls only the diagram, and updates automatically when you cycle the in-viewer theme control. |
+| `lvkit.timeoutSeconds` | `120` | How long a render, text view or diff may run before the extension asks whether to keep waiting or cancel it. `0` never asks. |
+| `lvkit.diagramTheme` | `light` | Color theme for the rendered diagram itself (`light`/`dark`). The surrounding viewer chrome always follows your VS Code theme; this setting controls only the diagram, and updates automatically when you cycle the in-viewer theme control. |
 
 ## Requirements
 
 - **VS Code ≥ 1.101.** Below that, View and Open Visual Diff still work; the
   zero-config MCP registration no-ops.
-- **A trusted workspace.** The extension runs a local `lvkit` executable
-  against your `.vi` files, so VS Code disables it in Restricted Mode — a
-  `.vi` opens as a binary file and the LVKit commands are missing until you
-  choose **Trust** from the Restricted Mode banner. Virtual workspaces (e.g.
-  `vscode.dev`) aren't supported, for the same reason. In an untrusted-but-not-restricted
-  workspace, View and Open Visual Diff still run using the extension's own
-  bundled binary; only the `lvkit.path` override — which would run an
-  executable the workspace names — is ignored.
+- **An untrusted workspace is limited, not blocked.** View and Open Visual Diff
+  still run, with the extension's own bundled binary; the `lvkit.path` override,
+  which would run an executable the workspace names, is ignored.
+- **Browser editors** (`vscode.dev` and other virtual workspaces) can view and
+  diff VIs too: LVKit runs inside the browser there, loaded from a public package
+  server. The MCP server is desktop-only.
 
 ## Trademarks
 
