@@ -1,4 +1,4 @@
-"""Image-only dark/light theming shared by the sampler and the Cloud Run page.
+"""Image-only dark/light theming for diagrams embedded in a page.
 
 A rendered SVG produced with :func:`lvkit.render.style.css_var_theme` references
 ``var(--lv-<role>, <light-hex>)`` for every color. With no CSS present the
@@ -8,9 +8,8 @@ DARK, we set ``data-lv-theme="dark"`` on the ``<svg>`` element and redefine the
 descendants. Scoping to ``svg[data-lv-theme="dark"]`` means the toggle recolors
 ONLY the diagrams — the host page's own background/header/chrome never move.
 
-Both the sampler (``scripts/render_gallery.py``) and the Cloud Run page
-(``deploy/cloudrun``) import from here so the palette and the toggle behavior
-stay identical and can't drift. The light values come from ``DEFAULT_THEME``
+The sampler (``scripts/render_gallery.py``) takes its palette and toggle from here.
+The light values come from ``DEFAULT_THEME``
 (via the SVG fallbacks); the dark values are :data:`DARK_PALETTE`.
 """
 
@@ -184,8 +183,7 @@ THEME_TOGGLE_BUTTON = (
 
 # Flips ONLY the diagrams: sets/removes data-lv-theme="dark" on every <svg>,
 # persists the choice, keeps the button label in sync, and (via a
-# MutationObserver) applies the current choice to any <svg> added later — so the
-# Cloud Run page's fetched-and-inserted diagram themes correctly too. The host
+# MutationObserver) applies the current choice to any <svg> added later. The host
 # page's own colors are untouched.
 THEME_TOGGLE_SCRIPT = """<script>
 (function(){
@@ -210,7 +208,7 @@ THEME_TOGGLE_SCRIPT = """<script>
     try { localStorage.setItem(KEY, dark() ? "light" : "dark"); } catch(e){}
     applyAll(); sync(btn);
   });
-  // Re-apply to <svg> nodes inserted after load (e.g. the Cloud Run render).
+  // Re-apply to <svg> nodes inserted after load.
   new MutationObserver(function(muts){
     for (var m=0;m<muts.length;m++){
       var added = muts[m].addedNodes;

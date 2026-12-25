@@ -1,0 +1,9 @@
+{
+  "pyodide": "https://cdn.jsdelivr.net/pyodide/v314.0.5/full/",
+  "wheels": [
+    "networkx==3.4.2",
+    "pylabview==0.1.2",
+    "hightime==1.0.0",
+    "lvkit==0.9.3"
+  ]
+}

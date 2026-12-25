@@ -451,7 +451,7 @@ slot, `adhoc/extract/<fp>/vi-<hash of its path>` (`cache_paths.classify`). A VI'
   host stages a VI's dependency closure into the engine's `/proj` MEMFS
   (`stageDependencyClosure`), then runs a job. Engine jobs are dispatched by type:
   `render`/`diff`/`probe`/`deps` (`:625-744`), each building a graph and
-  projecting. Wheels/Pyodide load from CDN (`CDN_PYODIDE`/`CDN_WHEELS`, `:70-72`);
+  projecting. Wheels/Pyodide load from CDN, at the versions in `editors/vscode/web/wheels.json`;
   the webview CSP allow-lists those origins (`webviewCsp`, `:565`).
   - **Parity gap (known):** the web entry registers ONLY `viPreview` (`:536`);
     it does NOT implement `viText`/lvnet, though `package.json`'s
@@ -863,8 +863,8 @@ anyway (= `viewer/`) plus re-introduce the "diff reaches into render" coupling.
 breadcrumb/index) is unique; nothing else makes it. It shares NOTHING with the
 viewers today except the raw SVG renderer (own `template.css`, own page shells,
 own click-to-navigate). The only real DRY gaps: docs should source its palette
-from `theme_web` (the one cross-cutting primitive — viewers, docs, sampler,
-cloudrun), and could later reuse the connector-pane/properties PANELS. The shared
+from `theme_web` (the one cross-cutting primitive — viewers, docs,
+sampler), and could later reuse the connector-pane/properties PANELS. The shared
 "html kit" = **tokens + panels, NOT a generator.** Don't merge the assemblers.
 
 **Two kinds of split — don't confuse them.** LIFT OUT (→ new top-level package):
