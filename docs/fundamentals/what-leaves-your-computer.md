@@ -8,7 +8,7 @@ VIs are often confidential. This page says where their contents go with each way
 | The VS Code extension on your computer | Stay on your computer |
 | The VS Code extension in a browser | Are processed in your browser |
 | An AI assistant with LVKit's tools | **Go to the assistant's provider**, as far as the assistant reads them |
-| The upload box on pragmatest.com | **Are sent to a server**, and a copy stays there for a while |
+| The render and diff pages on pragmatest.com | Are processed in your browser |
 
 ## The command line
 
@@ -34,15 +34,15 @@ The MCP server runs on your computer and talks only to the program that started 
 
 Check your provider's terms and your employer's rules before you point an assistant at confidential VIs.
 
-## The upload box on pragmatest.com
+## The render and diff pages on pragmatest.com
 
-The **Upload your own** box on the render page sends your file over the internet to a render service LVKit runs on Google Cloud Run.
+**Open your own** on the [render](https://pragmatest.com/lvkit/render) and [diff](https://pragmatest.com/lvkit/diff) pages runs LVKit inside your browser. Your VIs are never uploaded or retained: they are gone when you close or reload the page.
 
-- The uploaded file is written to a temporary folder and deleted when the request ends.
-- **The unpacked contents** (block diagram, front panel, icon) **and an index of the VI are kept in that server's LVKit cache.** The service does not delete them. They last as long as that server instance does.
-- The service accepts uploads from anyone, without sign-in.
+- The first time, your browser downloads LVKit's program files from `cdn.jsdelivr.net`, `pypi.org` and `files.pythonhosted.org`.
+- The site counts page visits with Google Analytics, which receives neither your VIs nor their file names.
+- If you send feedback about a result, it includes the file names, what you write and your email address.
 
-**Do not upload a confidential VI.** Use the VS Code extension or `lvkit render`, which give you the same kind of picture on your own computer. The bundled examples on that page upload nothing of yours.
+The page sees only the files you open. To load the subVIs, classes and type definitions they use, [install LVKit](../get-started/install.md).
 
 ## Good to know
 
