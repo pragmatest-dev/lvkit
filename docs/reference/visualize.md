@@ -9,9 +9,9 @@ structure, not converts. It requires the optional `visualize` extra:
 pip install lvkit[visualize]
 ```
 
-If that extra isn't installed, `visualize` prints
-`Error: pyvis not installed. Run: pip install pyvis` and exits non-zero
-before writing anything.
+If that extra isn't installed, `visualize` warns
+`pyvis is not installed; run: pip install pyvis` and exits 1 without writing
+anything.
 
 ## Synopsis
 
@@ -26,7 +26,7 @@ lvkit visualize <input_path> [options]
 | `input_path` | Path to a `.vi`, `.lvlib`, `.lvclass`, or a directory. |
 
 If `input_path` doesn't exist, `visualize` prints
-`Error: Path not found: <input_path>` and exits non-zero.
+`Error: Path not found: <input_path>` and exits 2.
 
 ## Options
 

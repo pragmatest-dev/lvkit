@@ -341,9 +341,9 @@ differ; a CI step that needs to gate on "did this VI change" has to check the
 printed output (`No changes detected.` vs. a diff/report), or parse the
 `json`/`html` output, rather than the exit code.
 
-`diff` exits `1` when `vi_a` or `vi_b` doesn't exist, when `--open` is
-combined with `--format text`/`--format json`, or when either VI cannot be read
-(for example, a corrupt or truncated file, or a path that isn't a `.vi` file).
+`diff` exits `2` when `vi_a` or `vi_b` doesn't exist or when `--open` is combined
+with `--format text`/`--format json`, and `1` when either VI cannot
+be read (for example, a corrupt or truncated file).
 An unreadable VI is reported as a warning naming it plus a `Stopped` summary on
 stderr, with no traceback. A SubVI that cannot be read does not stop the diff: it
 is reported and `diff` exits `3`. See [problems](problems.md).

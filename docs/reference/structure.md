@@ -158,9 +158,9 @@ where `__result_logger_new` and `__result_logger_getattributes` (both
 
 ## Failures
 
-A missing `input` prints `Error: Path not found: <path>` and exits 1. An
+A missing `input` prints `Error: Path not found: <path>` and exits 2. An
 `input` that is neither a directory nor a `.lvlib`/`.lvclass` file prints
-`Error: Unsupported file type: <path>` and exits 1.
+`Error: Unsupported file type: <path>` and exits 2.
 
 ## See also
 
