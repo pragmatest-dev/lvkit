@@ -488,7 +488,7 @@ def extraction_fingerprint() -> str:
     the expensive, rarely-changing stage.
 
     Reads the extraction ``.py`` sources when they are on disk (source checkout,
-    installed wheel, Cloud Run) — the precise, narrow signal. In a FROZEN build
+    installed wheel) — the precise, narrow signal. In a FROZEN build
     (PyInstaller ships compiled code, not ``.py`` sources) those files are absent,
     so it uses the build-time value embedded next to the package instead. The
     sentinel return is a last-resort defense for the unexpected case of a frozen
