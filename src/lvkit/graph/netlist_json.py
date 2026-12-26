@@ -9,10 +9,11 @@ Self-contained -- it only calls model types and its own helpers, never
 
 from __future__ import annotations
 
+import math
 from dataclasses import asdict as _dataclass_asdict
 from typing import Any
 
-from ..models import LVType, TunnelMode, keeps_default_bytes
+from ..models import LVType, ScalarValue, TunnelMode, keeps_default_bytes
 from .lvnet_grammar import _LVNET_SCRIPT_KINDS
 from .lvnet_node_settings import instance_settings_to_json
 from .lvnet_settings import settings_to_json
@@ -66,6 +67,18 @@ from .netref_text import (
     structure_terminal_text,
 )
 from .typedef import TypedefField, TypedefInfo, TypedefRef
+
+
+def _json_scalar(value: ScalarValue) -> ScalarValue:
+    """``value`` as JSON can hold it: a NaN or infinite floating-point value is
+    the string ``"NaN"``, ``"Infinity"`` or ``"-Infinity"`` (JSON has no number
+    for them, and ``json.dumps`` would write a bare ``NaN`` that strict parsers
+    reject); the type beside it says it is a number."""
+    if isinstance(value, float) and not math.isfinite(value):
+        if math.isnan(value):
+            return "NaN"
+        return "Infinity" if value > 0 else "-Infinity"
+    return value
 
 
 def _netref_to_dict(ref: NetRef, names: NetNames) -> dict[str, Any]:
@@ -613,7 +626,7 @@ def netlist_to_dict(module: NetlistModule, *, verbose: bool = False) -> dict[str
                             keeps_default_bytes(p.lv_type)
                             or not isinstance(p.default, str | int | float)
                         )
-                        else p.default
+                        else _json_scalar(p.default)
                     ),
                     "caption": p.caption,
                     "caption_visible": p.caption_visible,
@@ -730,10 +743,10 @@ def _typedef_field_to_dict(f: TypedefField, verbose: bool) -> dict[str, Any]:
     out: dict[str, Any] = {
         "name": f.name,
         "type": f.lv_type.type_descriptor() if f.lv_type is not None else None,
-        "default": f.default,
+        "default": _json_scalar(f.default),
     }
     if f.elements:
-        out["elements"] = list(f.elements)
+        out["elements"] = [_json_scalar(e) for e in f.elements]
     if f.fields:
         out["fields"] = [_typedef_field_to_dict(n, verbose) for n in f.fields]
     if verbose and f.lv_type is not None:
@@ -754,12 +767,12 @@ def typedef_to_dict(info: TypedefInfo, *, verbose: bool = False) -> dict[str, An
         "path": info.key,
         "kind": info.root_type.kind.value,
         "type": info.root_type.type_descriptor(),
-        "default": info.default,
+        "default": _json_scalar(info.default),
         "fields": [_typedef_field_to_dict(f, verbose) for f in info.fields],
         "uses": [_typedef_ref_to_dict(r) for r in info.uses],
     }
     if info.elements:
-        result["elements"] = list(info.elements)
+        result["elements"] = [_json_scalar(e) for e in info.elements]
     if info.owned_by:
         result["owned_by"] = [_typedef_ref_to_dict(r) for r in info.owned_by]
     if verbose:
