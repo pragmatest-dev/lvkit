@@ -3,6 +3,7 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **Fix: a NaN or infinite value in `describe --format json` and the MCP `read_vi` / `read_ctl` results is valid JSON** — it was written as a bare `NaN` or `Infinity`, which strict JSON parsers reject; it is now the string `"NaN"`, `"Infinity"` or `"-Infinity"`.
 
 ## [0.9.3] - 2026-12-24
 - **Fix: the fields of a cluster on a tab page or in a group are drawn inside their cluster** — and `lvkit diff` no longer reports them as moved when only the container moved.
