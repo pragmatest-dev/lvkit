@@ -27,6 +27,7 @@ This is from the conversion of `Get LVClass Name from Data String.vi`, trimmed:
 - **A warning does not skip.** A warning is a `LabVIEWError` with `status` `False`.
 - **A subVI receives the error** and decides what to do, as in LabVIEW.
 - **A node that NI says runs despite an error, runs.** The first error wins.
+- **Clear Errors is `LabVIEWError.clear(error)`.** The result is always `None`. The call names the error it clears, so you can see which step the next one waits for.
 - **A structure is not skipped as a whole.** The nodes inside it are.
 - **A Python failure becomes the node's error out**, as in the `except` above. The code is the LabVIEW code for that failure where LVKit's mapping names one, else 42, generic error.
 

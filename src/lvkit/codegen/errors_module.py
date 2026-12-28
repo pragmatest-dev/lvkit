@@ -37,6 +37,12 @@ class LabVIEWError(Exception):
         if self.source:
             return f"Error {self.code} at {self.source}"
         return f"Error {self.code}"
+
+    @staticmethod
+    def clear(error: LabVIEWError | None) -> None:
+        """Clear Errors: no error, whatever ``error`` holds. Taking ``error``
+        shows that what reads the result waits for the step ``error`` came from."""
+        return None
 '''
 
 LABVIEW_ERROR_NAME = "LabVIEWError"

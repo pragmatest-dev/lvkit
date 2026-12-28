@@ -3,6 +3,8 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **Fix: generated Python keeps the wire through Clear Errors** — its error out was a bare `None`, so nothing showed that a node after it waits for the node before it, and Merge Errors left the input out; it is now `cleared_error = LabVIEWError.clear(step_a_result.error_out)`, still `None` (#389).
+- **Fix: a No Error constant wired to a loop's shift register is used** — on the left side the register started from the previous call's error instead, on the right side the old error stayed, and an auto-indexing output tunnel left the value out of its array.
 - **Fix: a NaN or infinite value in `describe --format json` and the MCP `read_vi` / `read_ctl` results is valid JSON** — it was written as a bare `NaN` or `Infinity`, which strict JSON parsers reject; it is now the string `"NaN"`, `"Infinity"` or `"-Infinity"`.
 
 ## [0.9.3] - 2026-12-24

@@ -96,8 +96,9 @@ def generate(node: LoopNode, ctx: CodeGenContext) -> CodeFragment:
             continue
 
         if tunnel_type == "lSR":
-            # Shift register: init variable from outer, bind inner
-            outer_var = ctx.resolve(outer_term)
+            # Shift register: init variable from outer, bind inner. A wired
+            # ``None`` (a No Error constant) is a start value like any other.
+            outer_var = ctx.resolve(outer_term, allow_none=True)
             if outer_var:
                 shift_var = _unique_shift_var_name(_make_var_name(tunnel, ctx), ctx)
                 pre_loop_stmts.append(build_assign(shift_var, parse_expr(outer_var)))
@@ -427,7 +428,7 @@ def generate(node: LoopNode, ctx: CodeGenContext) -> CodeFragment:
     # accumulators, plain assignment for last-value (indexing-disabled) tunnels.
     for tunnel, accum_var in accum_tunnels:
         inner_term = tunnel.inner_terminal_uid
-        inner_val = inner_ctx.resolve(inner_term)
+        inner_val = inner_ctx.resolve(inner_term, allow_none=True)
         if inner_val and inner_val != accum_var:
             append = ast.Expr(
                 value=ast.Call(
@@ -497,7 +498,7 @@ def generate(node: LoopNode, ctx: CodeGenContext) -> CodeFragment:
             rsr_shift_var = shift_reg_vars[lsr_outer]
 
         if rsr_shift_var:
-            inner_val = inner_ctx.resolve(inner_term)
+            inner_val = inner_ctx.resolve(inner_term, allow_none=True)
             if inner_val and inner_val != rsr_shift_var:
                 # Write the new value into a DISTINCT variable rather than
                 # mutating rsr_shift_var (the lSR-bound local) in place. It is

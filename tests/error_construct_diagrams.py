@@ -8,6 +8,8 @@ stub in the tests.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from tests.case_structure_fixture import FrameSpec
 from tests.error_diagrams import (
     BOOL,
@@ -511,6 +513,21 @@ def merge_errors_in_order(project: Project) -> str:
     return _with_steps(project, vi, "Step A.vi", "Step B.vi", "Step C.vi")
 
 
+def _clear_errors_call(vi: Vi, unused: Sequence[tuple[str, int, int, bool]] = ()):
+    """A call of the vi.lib Clear Errors.vi, with the ``unused`` inputs first."""
+    return vi.call(
+        "Clear Errors.vi",
+        [
+            *unused,
+            ("specific error code to clear (0: all)", 7, I32, False),
+            ("error in (no error)", 4, ERR, False),
+            ("specific error cleared?", 3, BOOL, True),
+            ("error out", 0, ERR, True),
+        ],
+        vilib=VILIB_ERROR,
+    )
+
+
 def clear_errors(
     project: Project,
     *,
@@ -522,22 +539,10 @@ def clear_errors(
     ``Step B.vi`` on the cleared error. ``full_pane`` adds the connector pane's
     four unused inputs before the code input, as the VI's pane has.
     ``code_control`` wires the code from the control ``code`` instead."""
-    unused = (
-        [(f"unused {i}", i, I32, False) for i in (1, 2, 5, 6)] if full_pane else []
-    )
+    unused = [(f"unused {i}", i, I32, False) for i in (1, 2, 5, 6)] if full_pane else []
     vi, x, ein, result, eout = _x_error_result()
     a, b = vi.step("Step A.vi"), vi.step("Step B.vi")
-    clear = vi.call(
-        "Clear Errors.vi",
-        [
-            *unused,
-            ("specific error code to clear (0: all)", 7, I32, False),
-            ("error in (no error)", 4, ERR, False),
-            ("specific error cleared?", 3, BOOL, True),
-            ("error out", 0, ERR, True),
-        ],
-        vilib=VILIB_ERROR,
-    )
+    clear = _clear_errors_call(vi, unused)
     vi.wire(x, a["x"], b["x"])
     vi.wire(ein, a["error in"])
     vi.wire(a["error out"], clear["error in (no error)"])
@@ -552,6 +557,38 @@ def clear_errors(
     vi.wire(b["r"], result)
     vi.wire(b["error out"], eout)
     return _with_steps(project, vi, "Step A.vi", "Step B.vi")
+
+
+def clear_errors_before_merge(project: Project) -> str:
+    """``Step A.vi`` and ``Step B.vi`` run in parallel; Step B's error is cleared
+    and merged with Step A's, and ``Step C.vi`` follows the merged error, so it
+    waits for both."""
+    vi, x, ein, result, eout = _x_error_result()
+    a, b, c = vi.step("Step A.vi"), vi.step("Step B.vi"), vi.step("Step C.vi")
+    clear = _clear_errors_call(vi)
+    merge = merge_errors(vi, 2)
+    vi.wire(x, a["x"], b["x"], c["x"])
+    vi.wire(ein, a["error in"], b["error in"])
+    vi.wire(b["error out"], clear["error in (no error)"])
+    vi.wire(a["error out"], merge["in 0"])
+    vi.wire(clear["error out"], merge["in 1"])
+    vi.wire(merge["out"], c["error in"])
+    vi.wire(c["r"], result)
+    vi.wire(c["error out"], eout)
+    return _with_steps(project, vi, "Step A.vi", "Step B.vi", "Step C.vi")
+
+
+def clear_errors_at_the_end(project: Project) -> str:
+    """``Step A.vi`` then Clear Errors, whose error out is not wired."""
+    vi = Vi(NAME)
+    x = vi.control("x", I32, REQUIRED)
+    result = vi.indicator("result", I32)
+    a = vi.step("Step A.vi")
+    clear = _clear_errors_call(vi)
+    vi.wire(x, a["x"])
+    vi.wire(a["r"], result)
+    vi.wire(a["error out"], clear["error in (no error)"])
+    return _with_steps(project, vi, "Step A.vi")
 
 
 def error_cluster_from_error_code(project: Project, *, warning: bool = False) -> str:
@@ -641,6 +678,55 @@ def error_shift_register(project: Project) -> str:
     vi.wire(sr.right_outer, eout)
     vi.wire(x, result)
     return _with_steps(project, vi, "Step A.vi")
+
+
+def no_error_in_a_shift_register(project: Project, side: str) -> str:
+    """A For Loop of 3 iterations calls ``Step A.vi`` on an error shift register
+    with a No Error constant on one side: ``side`` ``"start"`` is its start value
+    (Step A's error goes on), ``"next"`` is the value of every next iteration (it
+    starts from the error in)."""
+    vi, x, ein, result, eout = _x_error_result()
+    loop = vi.loop("forLoop", shift_registers=[ERR])
+    (sr,) = loop.shift_registers
+    vi.wire(vi.int_constant(3), loop.selector)
+    if side == "start":
+        vi.wire(vi.error_constant("none"), sr.left_outer)
+    else:
+        vi.wire(ein, sr.left_outer)
+    with vi.inside(loop.scopes[0]):
+        a = vi.step("Step A.vi")
+        one = vi.int_constant(1)
+        none = vi.error_constant("none") if side == "next" else None
+    vi.wire(sr.left_face, a["error in"])
+    vi.wire(one, a["x"])
+    vi.wire(a["error out"] if none is None else none, sr.right_face)
+    vi.wire(sr.right_outer, eout)
+    vi.wire(x, result)
+    return _with_steps(project, vi, "Step A.vi")
+
+
+def no_error_array_from_a_loop(project: Project, kind: str) -> str:
+    """A For Loop of 3 iterations, or a While Loop of 1, whose auto-indexing
+    output tunnel collects a No Error constant into ``errors``."""
+    vi = Vi(NAME)
+    array = vi.add_type(
+        '<TypeDesc Type="Array" Nested="True" Format="inline">'
+        '<Dimension Flags="0x00FF" FixedSize="0xFFFFFF" />'
+        f'<TypeDesc TypeID="{ERR}" /></TypeDesc>'
+    )
+    errors = vi.indicator("errors", array)
+    loop = vi.loop(kind, indexing_outputs=[(array, ERR)])
+    with vi.inside(loop.scopes[0]):
+        none = vi.error_constant("none")
+        stop = vi.bool_constant(True) if kind == "whileLoop" else None
+    if stop is None:
+        vi.wire(vi.int_constant(3), loop.selector)
+    else:
+        vi.wire(stop, loop.faces[0])
+    vi.wire(none, loop.tunnels[0].faces[0])
+    vi.wire(loop.tunnels[0].outer, errors)
+    project.add(vi)
+    return NAME
 
 
 def error_loop_tunnel(project: Project) -> str:
