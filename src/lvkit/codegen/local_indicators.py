@@ -227,7 +227,7 @@ class LocalIndicators:
         tracked = set(self.variables)
         statements: list[ast.stmt] = []
         for terminal_id in terminal_ids:
-            value = ctx.resolve(terminal_id)
+            value = ctx.resolve(terminal_id, allow_none=True)
             if value is None:
                 continue
             for indicator in ctx.graph.indicators_written_by(terminal_id, tracked):

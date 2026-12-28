@@ -325,8 +325,9 @@ class CodeGenContext:
     def resolve(self, terminal_id: str, *, allow_none: bool = False) -> str | None:
         """Get variable name for a terminal by walking the graph.
 
-        A source bound to ``None`` (a constant that is a gap) counts as no
-        variable, unless ``allow_none`` accepts it.
+        A source bound to ``None`` (a No Error or Not a Path constant, a constant
+        that is a gap) counts as no variable, unless ``allow_none`` accepts it: a
+        caller that gives an unwired terminal a default of its own must pass it.
 
         BFS through incoming edges until a terminal with var_name is found.
         One graph. No separate bindings dict. No scoping issues. The walk stays

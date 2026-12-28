@@ -102,7 +102,8 @@ def resolve_output_tunnels(
 
     for ot in _output_tunnels(node, ctx):
         vals: dict[object, str | None] = {
-            fv: ctx.resolve(inner) for fv, inner in ot.inner_by_frame.items()
+            fv: ctx.resolve(inner, allow_none=True)
+            for fv, inner in ot.inner_by_frame.items()
         }
         distinct = {v for v in vals.values() if v}
         # Every frame must both HAVE an inner terminal AND resolve it to a real

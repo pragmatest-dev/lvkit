@@ -450,7 +450,7 @@ def generate(node: LoopNode, ctx: CodeGenContext) -> CodeFragment:
             inner_stmts.append(_when_condition(tunnel, append, inner_ctx, node))
 
     for tunnel, last_var in lastval_tunnels:
-        inner_val = inner_ctx.resolve(tunnel.inner_terminal_uid)
+        inner_val = inner_ctx.resolve(tunnel.inner_terminal_uid, allow_none=True)
         if inner_val and inner_val != last_var:
             assign = build_assign(last_var, parse_expr(inner_val))
             inner_stmts.append(_when_condition(tunnel, assign, inner_ctx, node))

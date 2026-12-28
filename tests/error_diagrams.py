@@ -814,23 +814,37 @@ class Vi:
         self._place(structure)
         return structure
 
-    def disable(self, frames: int, *, active: int = 0) -> Structure:
-        """A Diagram Disable structure of ``frames`` frames with no tunnels;
-        ``active`` is the Enabled frame (``activeDiag``, absent for frame 0)."""
+    def disable(
+        self,
+        frames: int,
+        *,
+        active: int = 0,
+        tunnels: list[tuple[int, bool]] = (),  # type: ignore[assignment]
+    ) -> Structure:
+        """A Diagram Disable structure of ``frames`` frames; ``active`` is the
+        Enabled frame (``activeDiag``, absent for frame 0); ``tunnels`` are
+        ``(type id, is output)``."""
         uid = self.next_uid()
         scopes = [self._new_scope() for _ in range(frames)]
+        made, borders = [], []
+        for type_id, output in tunnels:
+            tun, border = self.tunnel_terminal(
+                "commentTun", type_id, scopes, output=output
+            )
+            made.append(tun)
+            borders.append(border)
         active_xml = f"<activeDiag>{active:X}</activeDiag>" if active else ""
 
         def xml() -> str:
             diagrams = "".join(self._diagram_xml(sc) for sc in scopes)
             return (
                 f'<SL__arrayElement class="commentNode" uid="{uid}">'
-                '<termList elements="0" />'
+                f'<termList elements="{len(borders)}">{"".join(borders)}</termList>'
                 f'<diagramList elements="{len(scopes)}">{diagrams}</diagramList>'
                 f"{active_xml}</SL__arrayElement>"
             )
 
-        structure = Structure(0, [], scopes, [], xml=xml)
+        structure = Structure(0, [], scopes, made, xml=xml)
         self._place(structure)
         return structure
 

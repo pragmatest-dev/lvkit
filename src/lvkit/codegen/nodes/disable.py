@@ -55,7 +55,7 @@ def generate(node: DisableStructureNode, ctx: CodeGenContext) -> CodeFragment:
         outer = outer_by_id[tunnel.outer_terminal_uid]
         inner = outer_by_id[tunnel.inner_terminal_uid]
         if outer.direction == "output" and getattr(inner, "frame", None) == key:
-            inner_var = ctx.resolve(tunnel.inner_terminal_uid)
+            inner_var = ctx.resolve(tunnel.inner_terminal_uid, allow_none=True)
             if inner_var:
                 bindings[tunnel.outer_terminal_uid] = inner_var
             else:
