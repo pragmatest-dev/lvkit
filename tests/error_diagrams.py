@@ -228,8 +228,19 @@ class Vi:
             slot = sum(1 for p in self.panes if p.slot is not None)
         self.panes.append(
             Pane(
-                uid, label, type_id, indicator, rule, slot, ddo_class, bounds, inner,
-                default_data, ddo_flags, unit_label, unit_label_hidden,
+                uid,
+                label,
+                type_id,
+                indicator,
+                rule,
+                slot,
+                ddo_class,
+                bounds,
+                inner,
+                default_data,
+                ddo_flags,
+                unit_label,
+                unit_label_hidden,
             )
         )
         term = uid + 1
@@ -347,14 +358,14 @@ class Vi:
                 parts += (
                     '<SL__arrayElement class="label">'
                     f"<objFlags>{8 if label_hidden else 0}</objFlags>"
-                    '<partID>16</partID>'
+                    "<partID>16</partID>"
                     f'<textRec><text>"{label}"</text></textRec></SL__arrayElement>'
                 )
             if unit_label is not None:
                 parts += (
                     '<SL__arrayElement class="label">'
                     f"<objFlags>{8 if unit_label_hidden else 0}</objFlags>"
-                    '<partID>65</partID>'
+                    "<partID>65</partID>"
                     f'<textRec><text>"{unit_label}"</text></textRec>'
                     "</SL__arrayElement>"
                 )
@@ -803,23 +814,37 @@ class Vi:
         self._place(structure)
         return structure
 
-    def disable(self, frames: int, *, active: int = 0) -> Structure:
-        """A Diagram Disable structure of ``frames`` frames with no tunnels;
-        ``active`` is the Enabled frame (``activeDiag``, absent for frame 0)."""
+    def disable(
+        self,
+        frames: int,
+        *,
+        active: int = 0,
+        tunnels: list[tuple[int, bool]] = (),  # type: ignore[assignment]
+    ) -> Structure:
+        """A Diagram Disable structure of ``frames`` frames; ``active`` is the
+        Enabled frame (``activeDiag``, absent for frame 0); ``tunnels`` are
+        ``(type id, is output)``."""
         uid = self.next_uid()
         scopes = [self._new_scope() for _ in range(frames)]
+        made, borders = [], []
+        for type_id, output in tunnels:
+            tun, border = self.tunnel_terminal(
+                "commentTun", type_id, scopes, output=output
+            )
+            made.append(tun)
+            borders.append(border)
         active_xml = f"<activeDiag>{active:X}</activeDiag>" if active else ""
 
         def xml() -> str:
             diagrams = "".join(self._diagram_xml(sc) for sc in scopes)
             return (
                 f'<SL__arrayElement class="commentNode" uid="{uid}">'
-                '<termList elements="0" />'
+                f'<termList elements="{len(borders)}">{"".join(borders)}</termList>'
                 f'<diagramList elements="{len(scopes)}">{diagrams}</diagramList>'
                 f"{active_xml}</SL__arrayElement>"
             )
 
-        structure = Structure(0, [], scopes, [], xml=xml)
+        structure = Structure(0, [], scopes, made, xml=xml)
         self._place(structure)
         return structure
 
@@ -867,13 +892,15 @@ class Vi:
         tunnels: list[tuple[int, bool]] = (),  # type: ignore[assignment]
         shift_registers: list[int] = (),  # type: ignore[assignment]
         indexing_inputs: list[tuple[int, int]] = (),  # type: ignore[assignment]
+        indexing_outputs: list[tuple[int, int]] = (),  # type: ignore[assignment]
         feedback_initializers: list[tuple[int, int]] = (),  # type: ignore[assignment]
     ) -> Structure:
         """A ``forLoop`` (count terminal ``selector``) or ``whileLoop`` (stop
         terminal ``faces[0]``, continuing while False). ``tunnels`` are
         ``(type id, is output)``; ``shift_registers`` are the registers' type
         ids; ``indexing_inputs`` are auto-indexing input tunnels, ``(array type
-        id, element type id)``, after ``tunnels`` in ``Structure.tunnels``.
+        id, element type id)``, after ``tunnels`` in ``Structure.tunnels``, and
+        ``indexing_outputs`` the auto-indexing output tunnels after those.
         ``feedback_initializers`` are initializers of Feedback Nodes moved onto
         the loop's border, ``(type id, the node's link)``; their outer terminals
         are ``Structure.initializers``."""
@@ -905,6 +932,12 @@ class Vi:
         for array_type, element_type in indexing_inputs:
             tun, xml = self.tunnel_terminal(
                 "lpTun", array_type, [scope], element_type=element_type
+            )
+            made.append(tun)
+            borders.append(xml)
+        for array_type, element_type in indexing_outputs:
+            tun, xml = self.tunnel_terminal(
+                "lpTun", array_type, [scope], output=True, element_type=element_type
             )
             made.append(tun)
             borders.append(xml)

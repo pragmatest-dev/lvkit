@@ -39,6 +39,8 @@ def my_vi(x, error_in=None):
 - Branches are plain sequential code with their own error values, so one
   branch's failure never stops another; Merge Errors takes the first error in
   input order, else the first warning.
+- Clear Errors is `cleared_error = LabVIEWError.clear(<error in>)`, always `None`,
+  so the code shows which step its readers wait for.
 - An error cluster wired to an input NI says takes only its status (And, Or,
   Not, Select's `s`, Compound Arithmetic, …) reads whether an error occurred
   (`error_flow.status_read`).

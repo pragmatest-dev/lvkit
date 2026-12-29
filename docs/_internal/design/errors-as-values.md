@@ -103,7 +103,7 @@ a warning is `LabVIEWError(status=False, code=…)`.
 | Unbundle (By Name) of an error | `err is not None and err.status`, `err.code if err else 0`, … on the wire it unbundles |
 | Bundle into an error | `LabVIEWError(status=…, code=…, source=…)`, or `None` when status False and code 0 |
 | Merge Errors | first input with status True, else first warning, else `None`, in input order |
-| Clear Errors | `err = None` (with a specific code wired: only that code) |
+| Clear Errors | `cleared_error = LabVIEWError.clear(err)`, which is always `None`: naming `err` keeps the wire, so the code shows that what reads `cleared_error` waits for the node `err` came from (maintainer, 2026-12-27; `clear` is a static method of the package's `LabVIEWError`). A node on `cleared_error` has the same guard as on any error wire. No line when nothing reads the error out; with a specific code wired, only that code is cleared |
 | Error Cluster From Error Code | `LabVIEWError(code, …, status=not is_warning)` or `None` for code 0 |
 | Simple / General Error Handler | the error it reports: `err` when an error occurred on it; else, for a nonzero `error code`, `LabVIEWError(status=True, code=error_code, source=error_source)`; else `err` (`None`, or a warning). `error_out` is that error, outputs (`error?`, `code out`, `source out`, `message`) from it; an unwired `error code` is 0 and writes no code test; no dialog |
 | Error shift register / loop tunnel | a loop variable like any other |

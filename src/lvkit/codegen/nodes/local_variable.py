@@ -61,7 +61,7 @@ def _control_access(
         )
     terminal = node.terminals[0].id
     if node.is_write:
-        value = ctx.resolve(terminal)
+        value = ctx.resolve(terminal, allow_none=True)
         if value is None:
             raise ConversionGap(
                 f"The value written to the Local Variable of {control.name!r} "

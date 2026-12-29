@@ -1,7 +1,7 @@
 """Code generator for the vi.lib error VIs a call site writes itself.
 
 An error wire is a value (``error_flow``): Merge Errors merges its inputs, Clear
-Errors sets its error out to ``None`` (or clears one code), Error Cluster From
+Errors clears its error in to ``None`` (or clears one code), Error Cluster From
 Error Code builds a ``LabVIEWError`` from its code, and Simple and General Error
 Handler report the error in, or an error of their error code, without a dialog.
 """
@@ -66,10 +66,11 @@ def _incoming_error(node: VINode, ctx: CodeGenContext) -> str:
 
 
 def _clear_errors(node: VINode, ctx: CodeGenContext) -> CodeFragment:
-    """Clear Errors: its error out is ``None``. With a specific error code wired,
-    only an error of that code is cleared (the code 0 clears every error), and
-    ``specific error cleared?`` says whether it was. It runs whatever error comes
-    in."""
+    """Clear Errors: its error out is ``None``, written as ``LabVIEWError.clear``
+    of the error in, so the code shows that what the error out feeds waits for the
+    error in. With a specific error code wired, only an error of that code is
+    cleared (the code 0 clears every error), and ``specific error cleared?`` says
+    whether it was. It runs whatever error comes in."""
     entry = ctx.vilib_catalog.resolve_recorded(ctx.catalog_path(node))
     if entry is None:
         return CodeFragment.empty()
@@ -79,6 +80,12 @@ def _clear_errors(node: VINode, ctx: CodeGenContext) -> CodeFragment:
     statements: list[ast.stmt] = []
     if code is None or code == "0":
         cleared, error = "False", "None"
+        read = any(ctx.is_wired(t.id) for t in error_terminals(node, "output"))
+        if read and incoming != "None":
+            ctx.import_labview_error()
+            error = ctx.make_output_var("cleared_error", node.id)
+            clear = f"{LABVIEW_ERROR_NAME}.clear({incoming})"
+            statements.append(build_assign(error, parse_expr(clear)))
     else:
         cleared = ctx.make_output_var("specific_error_cleared", node.id)
         error = ctx.make_output_var("cleared_error", node.id)

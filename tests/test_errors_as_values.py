@@ -954,6 +954,36 @@ def test_clear_errors_leaves_a_clean_wire_alone(project: Project) -> None:  # no
     assert package.function(x=1).error_out is None
 
 
+def test_clear_errors_keeps_the_wire_to_the_nodes_after_it(project: Project) -> None:  # noqa: F811
+    """The error out holds no error, and the code shows what it waits for."""
+    stubs = {"step_a": ok_step("step_a"), "step_b": ok_step("step_b", 10)}
+    source = generate(project, C.clear_errors, stubs).source
+    assert "cleared_error = LabVIEWError.clear(step_a_result.error_out)" in source
+    assert "step_b(x=x, error_in=cleared_error)" in source
+
+
+def test_a_cleared_error_stays_an_input_of_merge_errors(project: Project) -> None:  # noqa: F811
+    """Step C waits for Step B through the cleared error, and gets only Step A's."""
+    stubs = {
+        "step_a": failing_step("step_a", 5),
+        "step_b": failing_step("step_b", 7),
+        "step_c": skipping_step("step_c", 10),
+    }
+    package = generate(project, C.clear_errors_before_merge, stubs)
+    assert "cleared_error = LabVIEWError.clear(step_b_result.error_out)" in (
+        package.source
+    )
+    assert "(step_a_result.error_out, cleared_error)" in package.source
+    assert package.function(x=1).error_out.code == 5
+
+
+def test_clear_errors_with_no_reader_writes_nothing(project: Project) -> None:  # noqa: F811
+    source = generate(
+        project, C.clear_errors_at_the_end, {"step_a": ok_step("step_a")}
+    ).source
+    assert "cleared_error" not in source
+
+
 # =============================================================
 # Error Cluster From Error Code
 # =============================================================
@@ -1078,6 +1108,44 @@ def test_an_error_shift_register_starts_from_the_error_in(
     result = package.function(x=5, error_in=error)
     assert package.stub("step_a").CALLS == [error, error, error]
     assert result.error_out is error
+
+
+def test_a_shift_register_that_starts_from_no_error_forgets_the_last_call(
+    project: Project,  # noqa: F811
+) -> None:
+    package = generate(
+        project,
+        lambda p: C.no_error_in_a_shift_register(p, "start"),
+        {"step_a": counting_step("step_a")},
+    )
+    step = package.stub("step_a")
+    assert package.function(x=5).error_out.code == 7
+    package.function(x=5)
+    assert len(step.CALLS) == 6
+    assert step.CALLS[3] is None
+
+
+def test_no_error_wired_to_the_right_of_a_shift_register_clears_it(
+    project: Project,  # noqa: F811
+) -> None:
+    package = generate(
+        project,
+        lambda p: C.no_error_in_a_shift_register(p, "next"),
+        {"step_a": recording_step("step_a")},
+    )
+    error = package.error(9)
+    assert package.function(x=5, error_in=error).error_out is None
+    assert package.stub("step_a").CALLS == [(1, error), (1, None), (1, None)]
+
+
+@pytest.mark.parametrize(("kind", "count"), [("forLoop", 3), ("whileLoop", 1)])
+def test_an_indexing_tunnel_collects_no_error(
+    project: Project,  # noqa: F811
+    kind: str,
+    count: int,
+) -> None:
+    package = generate(project, lambda p: C.no_error_array_from_a_loop(p, kind))
+    assert package.function().errors == [None] * count
 
 
 def test_an_error_goes_through_a_loop_by_tunnels(project: Project) -> None:  # noqa: F811
