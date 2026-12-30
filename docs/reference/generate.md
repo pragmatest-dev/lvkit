@@ -122,7 +122,9 @@ was not found. `generate` handles every gap the same way:
   counts the gaps in its summary.
 - The generated code raises `NotImplementedError("<reason>")` where the node
   would run, and the node's outputs are set to `None`, so the code after it is
-  still there for you to finish. A gap that belongs to no node (a class whose
+  still there for you to finish. The line before the `raise` lists what is wired
+  to the node, by terminal name: `{'reference': vi_refnum, 'error in (no error)':
+  error_in}`. A gap that belongs to no node (a class whose
   parent is not loaded, a constant with no value to write) makes the module
   raise where that definition runs.
 

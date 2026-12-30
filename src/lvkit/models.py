@@ -1181,8 +1181,10 @@ class Terminal(BaseModel):
     name: str | None = None
     # Display-only label (resolved def's terminal name, e.g. "x"/"difference").
     # Separate from ``name`` because ``name`` drives codegen variable naming;
-    # this must never change generated code. Used by the renderer's connector-
-    # pane hover / tooltip and by describe. See graph/construction.py.
+    # this must never name anything in generated code, which writes it only as
+    # text (the wired values above a gap's ``raise``, a variant's label). Used by
+    # the renderer's connector-pane hover / tooltip and by describe. See
+    # graph/construction.py.
     display_name: str | None = None
     # The cluster-level names down to a NESTED Bundle/Unbundle-By-Name field
     # (``("Strain Config", "strain gage information", "poisson ratio")``): the

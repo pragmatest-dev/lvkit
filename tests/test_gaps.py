@@ -10,7 +10,7 @@ import pytest
 
 from lvkit.codegen.builder import build_module
 from lvkit.codegen.context import CodeGenContext
-from lvkit.codegen.gaps import Gap, catch_gap, gap_fragment
+from lvkit.codegen.gaps import Gap, catch_gap, gap_fragment, wired_values
 from lvkit.codegen.nodes import generate as generate_node
 from lvkit.codegen.nodes.primitive import raise_unknown
 from lvkit.codegen.nodes.subvi import _raise_vilib_resolution
@@ -165,7 +165,7 @@ def test_a_gap_node_binds_only_its_outer_outputs_and_skips_error_clusters() -> N
         ],
     )
     ctx = CodeGenContext(vi_name="t.vi")
-    fragment = gap_fragment(node, ctx, "because")
+    fragment = gap_fragment(node, ctx, "because", wired_values(node, ctx))
     assert fragment.bindings == {"out_outer": "total"}
     module = ast.fix_missing_locations(
         ast.Module(body=fragment.statements, type_ignores=[])
@@ -330,10 +330,43 @@ def test_a_gap_lists_a_wired_constant_whose_value_is_none() -> None:
         [Wire.from_terminals(from_terminal_id="no_error", to_terminal_id="in0")]
     )
     ctx.bind("no_error", "None")
-    fragment = gap_fragment(_node_with_inputs("error in"), ctx, "because")
+    node = _node_with_inputs("error in")
+    fragment = gap_fragment(node, ctx, "because", wired_values(node, ctx))
     assert _unparse(fragment.statements) == (
         "{'error in': None}\nraise NotImplementedError('because')"
     )
+
+
+def test_a_gap_lists_the_value_the_node_was_given_not_one_its_generator_made() -> None:
+    """The variable a generator gives its own input is taken back with the rest of
+    what it wrote."""
+    ctx = CodeGenContext.from_wires(
+        [Wire.from_terminals(from_terminal_id="source", to_terminal_id="in0")]
+    )
+    ctx.bind("source", "settings.limits")
+    node = _node_with_inputs("cluster")
+    with catch_gap(node, ctx) as caught:
+        ctx.bind("in0", "cluster_copy")
+        raise ConversionGap("because", node)
+    assert caught.fragment is not None
+    assert _unparse(caught.fragment.statements).startswith(
+        "{'cluster': settings.limits}\nraise "
+    )
+
+
+def test_a_wired_calculation_that_fails_shows_its_own_error() -> None:
+    """It runs before the node, as the arguments of a call do."""
+    ctx = CodeGenContext.from_wires(
+        [Wire.from_terminals(from_terminal_id="source", to_terminal_id="in0")]
+    )
+    ctx.bind("source", "values[3]")
+    node = _node_with_inputs("x")
+    fragment = gap_fragment(node, ctx, "because", wired_values(node, ctx))
+    code = compile(_unparse(fragment.statements), "gap", "exec")
+    with pytest.raises(IndexError):
+        exec(code, {"values": []})
+    with pytest.raises(NotImplementedError, match="because"):
+        exec(code, {"values": [0, 1, 2, 3]})
 
 
 def test_a_gap_leaves_out_a_wire_with_no_python_value() -> None:
@@ -341,7 +374,8 @@ def test_a_gap_leaves_out_a_wire_with_no_python_value() -> None:
     ctx = CodeGenContext.from_wires(
         [Wire.from_terminals(from_terminal_id="later", to_terminal_id="in0")]
     )
-    fragment = gap_fragment(_node_with_inputs("x"), ctx, "because")
+    node = _node_with_inputs("x")
+    fragment = gap_fragment(node, ctx, "because", wired_values(node, ctx))
     assert _unparse(fragment.statements) == "raise NotImplementedError('because')"
 
 
@@ -386,7 +420,7 @@ def test_a_gap_of_a_loop_lists_only_what_enters_it_from_outside() -> None:
     )
     for terminal in ("a", "b", "c"):
         ctx.bind(terminal, terminal)
-    fragment = gap_fragment(loop, ctx, "because")
+    fragment = gap_fragment(loop, ctx, "because", wired_values(loop, ctx))
     assert _unparse(fragment.statements) == (
         "{'seed': a}\nraise NotImplementedError('because')"
     )
@@ -573,7 +607,7 @@ def test_an_error_that_is_not_a_conversion_gap_is_not_caught() -> None:
 
 def test_the_raise_is_a_plain_builtin() -> None:
     node = PrimitiveNode(id="p", vi_path="t.vi", name="Call", terminals=[])
-    fragment = gap_fragment(node, CodeGenContext(vi_name="t.vi"), "no way")
+    fragment = gap_fragment(node, CodeGenContext(vi_name="t.vi"), "no way", [])
     assert fragment.imports == set()
     raised = fragment.statements[-1]
     assert isinstance(raised, ast.Raise)
