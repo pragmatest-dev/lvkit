@@ -94,7 +94,7 @@ This is lvkit's least mature capability, and the one most likely to need hand-fi
 lvkit generate <input-path> -o <output-dir> [--userlib <user.lib>]
 ```
 
-For each node it cannot convert, `generate` prints `warning: <VI path>: generate: <node>: <reason> [<kind>]` and writes `raise NotImplementedError("<reason>")` where the node would run, with the node's outputs set to `None`. `lvkit unresolved` lists the same gaps. `generate` exits `0` when every VI converted, `3` when the result is partial (it has gaps), `1` when a VI could not be written.
+For each node it cannot convert, `generate` prints `warning: <VI path>: generate: <node>: <reason> [<kind>]` and writes `raise NotImplementedError("<reason>")` where the node would run, with the node's outputs set to `None` and the values wired to its inputs listed on the line before. `lvkit unresolved` lists the same gaps. `generate` exits `0` when every VI converted, `3` when the result is partial (it has gaps), `1` when a VI could not be written.
 
 ## How it works
 

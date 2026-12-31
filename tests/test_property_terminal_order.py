@@ -214,7 +214,7 @@ def test_a_gap_property_row_raises_where_it_runs():
     node, ctx, _ = fixture([("Panel", "output")], class_name="VI")
     with pytest.raises(ConversionGap) as gap:
         property_node.generate(node, ctx)
-    fragment = gap_fragment(node, ctx, gap.value.summary())
+    fragment = gap_fragment(node, ctx, gap.value.summary(), [])
     source = ast.unparse(
         ast.fix_missing_locations(ast.Module(body=fragment.statements, type_ignores=[]))
     )

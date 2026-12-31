@@ -20,6 +20,7 @@ lvkit follows semantic versioning.
 - **Fix: `lvkit visualize --mode dataflow` works on a VI with a sequence or Event Structure** — it stopped with an lvkit error. Each structure is named for what it is (`Flat Sequence [2 frames]`, where a Disable structure was `?`) and lists its frames by the labels `lvkit diff` gives them, with `active: True` on the subdiagram of a Conditional Disable structure that runs; a Disable structure's details say which kind it is. Terminals and a Timed Loop's data nodes have their LabVIEW names (`source`, `Left Data Node`), not `idx0` and `XDataNode`.
 - **Fix: the `lvkit visualize` dataflow graph has the colours of its legend** — nodes were coloured by the frame they are in. The same VI also gives the same page every time.
 - **Fix: a node's details in an `lvkit visualize` graph have line breaks** — they showed as `\n`; a constant's value is no longer quoted twice.
+- **Generated Python shows what is wired into a node it cannot convert** — a dictionary of the wired values by terminal name stands just before the `raise`, e.g. `{'reference': vi_refnum, 'error in (no error)': error_in}`; the inputs were missing, so an error wire into such a node looked unused (#392).
 
 ## [0.9.4] - 2026-12-29
 - **Fix: generated Python keeps the wire through Clear Errors** — its error out was a bare `None`, so nothing showed that a node after it waits for the node before it, and Merge Errors left the input out; it is now `cleared_error = LabVIEWError.clear(step_a_result.error_out)`, still `None` (#389).

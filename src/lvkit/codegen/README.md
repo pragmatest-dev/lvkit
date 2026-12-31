@@ -67,7 +67,7 @@ VI file
 | `local_indicators.py` | Indicators held in variables: read by a Local Variable, kept between calls, written inside a frame |
 | `panel_hooks.py` | Live values: which VIs take the `live_io` parameter, the name table and the `(str, Enum)` that holds the names, and the hook lines (`write_stmt`, `read_stmt`, `reads_in_frame`, `entry_reads`); see ARCHITECTURE.md "Live values (front-panel hooks)" |
 | `error_path.py` | Which nodes handle an error wire: the vi.lib error VIs a call site generates itself, Merge Errors, the error case selector |
-| `gaps.py` | `Gap`, `catch_gap`: a node that cannot be converted raises `NotImplementedError(<reason>)` where it would run, and is recorded as a gap |
+| `gaps.py` | `Gap`, `catch_gap`: a node that cannot be converted raises `NotImplementedError(<reason>)` where it would run, after a dictionary of the values wired to it, and is recorded as a gap |
 | `errors_module.py` | The `errors.py` (`LabVIEWError`) written once into a generated package |
 | `package_modules.py` | `PackageModules` — the package-root modules for state VIs share, from graph queries over the package's VIs (`graph/package_queries.py`) |
 | `queue_module.py` | `queues.py`: one `queue.Queue` per constant queue name, plus `by_name` for names computed at run time |
