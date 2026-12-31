@@ -10,10 +10,10 @@ import pytest
 from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.describe import (
     _case_frame_header,
-    _frame_count,
     _name_traced_source,
     _resolve_selector,
     describe_vi,
+    frame_count,
 )
 from lvkit.graph.diff import _struct_label
 from lvkit.graph.models import (
@@ -84,8 +84,8 @@ def _selector_graph(source_node: LocalVariableNode | None, source_id: str):
 
 
 def test_frame_counts_use_singular_for_one() -> None:
-    assert _frame_count(1) == "1 frame"
-    assert _frame_count(4) == "4 frames"
+    assert frame_count(1) == "1 frame"
+    assert frame_count(4) == "4 frames"
 
 
 def test_enum_frame_header_is_the_item_name() -> None:

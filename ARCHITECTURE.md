@@ -881,7 +881,11 @@ viewers the raw SVG renderer and the rule for a VI's own text in a page (own
 goes through `script_json` (`render/script_json.py`), text inside HTML through
 `html.escape`, and a viewer page is filled by `viewer_page`
 (`render/viewer_template.py`), which replaces every marker in one pass so a VI's
-text that spells a marker stays text. The only real DRY gaps: docs should source its palette
+text that spells a marker stays text. The `lvkit visualize` page is
+written by pyvis, which puts its data in the page as escaped JSON; lvkit
+gives it a VI's text as `details`, never as pyvis's `title` (which it can
+show as HTML), and the page's script shows that text with `textContent`
+(`cli.py`, `_PROPERTIES_PANEL`). The only real DRY gaps: docs should source its palette
 from `theme_web` (the one cross-cutting primitive — viewers, docs,
 sampler), and could later reuse the connector-pane/properties PANELS. The shared
 "html kit" = **tokens + panels, NOT a generator.** Don't merge the assemblers.

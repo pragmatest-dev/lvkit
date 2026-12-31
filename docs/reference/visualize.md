@@ -33,7 +33,7 @@ If `input_path` doesn't exist, `visualize` prints
 | Option | Description |
 |--------|-------------|
 | `-o OUTPUT`, `--output OUTPUT` | Output HTML file. Defaults to `outputs/graph.html`. |
-| `--mode {dataflow,deps}` | Graph type. `dataflow` graphs the operations inside a single VI — for a `.lvlib`/`.lvclass`/directory input it graphs only the first VI encountered while loading, not the whole set. `deps` graphs VI-to-VI dependencies and works with any `input_path`, including a lone `.vi`. |
+| `--mode {dataflow,deps}` | Graph type. `dataflow` graphs the operations inside a single VI: the `.vi` you give, or for a `.lvlib`/`.lvclass`/directory input only the first VI encountered while loading, not the whole set. `deps` graphs VI-to-VI dependencies and works with any `input_path`, including a lone `.vi`. |
 | `--open` | Open the generated file directly in your system's default browser via Python's `webbrowser` module after writing it — no server is started. |
 | `--load-mode MODE` | How deep to load dependencies: `full` (default), `minimal`, or `none`. `--load-mode none` skips [SubVI](subvi-resolution.md) expansion. |
 | SubVI resolution flags | `--vilib`, `--userlib`, `--instrlib`, `--project-root`, `--no-auto-vilib` — see [SubVI & vi.lib resolution](subvi-resolution.md). |
@@ -53,8 +53,11 @@ lvkit visualize "Result Logger.lvclass" \
 dependency graph to `outputs/result-logger-deps.html`. Switch
 `--mode dataflow` to instead graph the operations within a single VI.
 
-The output is a self-contained HTML file — open it in a browser directly,
-no server needed. Nodes are color-coded by kind and a legend is drawn in the
+The output is an HTML file — open it in a browser directly, no server
+needed. It loads its graph library from public servers, so it needs an
+internet connection (see
+[What leaves your computer](../fundamentals/what-leaves-your-computer.md)).
+Nodes are color-coded by kind and a legend is drawn in the
 corner: in `deps` mode, VI/library/class/typedef, plus a grey stub node for
 any dependency `visualize` couldn't resolve; in `dataflow` mode, SubVI call/
 primitive operation/structure/constant. Clicking a node populates a
