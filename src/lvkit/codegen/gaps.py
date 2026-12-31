@@ -3,7 +3,8 @@
 Every gap goes through one mechanism, wherever it is found. Generation records a
 ``Gap`` (VI, node, kind, reason) that the caller prints as a warning, and the
 generated code raises ``NotImplementedError(<reason>)`` where the node would run,
-with the node's outputs bound to ``None``. Only ``ConversionGap`` errors take this
+with the node's outputs bound to ``None`` and the values wired to its inputs listed
+by terminal name just before the ``raise``. Only ``ConversionGap`` errors take this
 path; errors that mean the package cannot be written, or that lvkit itself is
 wrong, stop generation.
 """
@@ -20,14 +21,21 @@ from typing import TYPE_CHECKING, Any
 
 from lvkit.conversion_gap import ConversionGap
 from lvkit.graph.core import InMemoryVIGraph
-from lvkit.graph.models import AnyGraphNode, InPlaceNode, StructureNode
+from lvkit.graph.models import (
+    AnyGraphNode,
+    InPlaceNode,
+    LoopNode,
+    SequenceNode,
+    StructureNode,
+)
 from lvkit.models import Terminal, TunnelTerminal
+from lvkit.parser.constants import TUNNEL_CLASS_TIMING
 from lvkit.parser.node_types import get_display_name
 from lvkit.primitive_resolver import PrimitiveResolutionNeeded, TerminalResolutionNeeded
 from lvkit.run_report import UNSUPPORTED_NODE, Problem, ProblemKind, ProblemStage
 from lvkit.vilib_resolver import CatalogPaneMismatch, VILibResolutionNeeded
 
-from .ast_utils import build_assign, to_var_name
+from .ast_utils import build_assign, parse_expr, to_var_name
 from .errors import MissingVIError, UnknownDefault
 from .fragment import CodeFragment
 from .module_declarations import ModuleDeclarations
@@ -234,9 +242,78 @@ def _outputs(node: AnyGraphNode) -> list[Terminal]:
     return [term for term in node.terminals if term.direction == "output"]
 
 
-def gap_fragment(node: AnyGraphNode, ctx: CodeGenContext, reason: str) -> CodeFragment:
-    """What a gap node generates: its outputs bound to ``None``, then the
-    ``raise``."""
+def _inputs(node: AnyGraphNode, ctx: CodeGenContext) -> list[Terminal]:
+    """The terminals other nodes feed on ``node``, in terminal order: its inputs,
+    without a structure's inner side, which is fed from its own diagram: the inside
+    of a tunnel, and a loop's or a sequence's plain terminals (the stop terminal, a
+    sequence local). A Timed Loop's or Timed Sequence's Input Node is part of the
+    structure: its inputs come first, and the timing link between the two is not
+    listed."""
+    inputs = sorted(
+        (
+            term
+            for term in node.terminals
+            if term.direction == "input"
+            and not term.hidden
+            and (
+                term.boundary == "outer"
+                and term.tunnel_type != TUNNEL_CLASS_TIMING
+                if isinstance(term, TunnelTerminal)
+                else not isinstance(node, LoopNode | SequenceNode)
+            )
+        ),
+        key=lambda term: term.index,
+    )
+    timing = node.timing if isinstance(node, LoopNode | SequenceNode) else None
+    if timing is None or timing.config_node is None or ctx.graph is None:
+        return inputs
+    input_node = ctx.graph.get_graph_node(timing.config_node)
+    return inputs if input_node is None else [*_inputs(input_node, ctx), *inputs]
+
+
+WiredValues = list[tuple[Terminal, str]]
+
+
+def wired_values(node: AnyGraphNode, ctx: CodeGenContext) -> WiredValues:
+    """Each wired input of ``node`` with the expression that feeds it. Read before
+    the node's generator runs: a generator may name its own terminals after
+    variables it then takes back. A wire that has no Python value (from a node in a
+    cycle, or from a terminal its VI does not have) is left out, where
+    ``ctx.wired_input`` would stop generation: the gap's reason says what is
+    broken."""
+    return [
+        (term, value)
+        for term in _inputs(node, ctx)
+        if ctx.is_wired(term.id)
+        and (value := ctx.resolve(term.id, allow_none=True)) is not None
+    ]
+
+
+def _wired_values_statement(wired: WiredValues) -> ast.stmt:
+    """``{'reference': vi_refnum, 'error in (no error)': error_in}``: each value by
+    its terminal's name, else ``input index=N`` as the reason names it (the index is
+    also added to a name two terminals share)."""
+    names = [term.name or term.display_name for term, _ in wired]
+    labels = [
+        f"input index={term.index}"
+        if not name
+        else f"{name} (index={term.index})"
+        if names.count(name) > 1
+        else name
+        for (term, _), name in zip(wired, names, strict=True)
+    ]
+    values = ast.Dict(
+        keys=[ast.Constant(value=label) for label in labels],
+        values=[parse_expr(value) for _, value in wired],
+    )
+    return ast.Expr(value=values)
+
+
+def gap_fragment(
+    node: AnyGraphNode, ctx: CodeGenContext, reason: str, wired: WiredValues
+) -> CodeFragment:
+    """What a gap node generates: its outputs bound to ``None``, the values wired
+    to its inputs (``wired``), then the ``raise``."""
     statements: list[ast.stmt] = []
     bindings: dict[str, str] = {}
     for term in _outputs(node):
@@ -253,6 +330,8 @@ def gap_fragment(node: AnyGraphNode, ctx: CodeGenContext, reason: str) -> CodeFr
         ctx.bind(term.id, var)
         bindings[term.id] = var
         statements.append(build_assign(var, ast.Constant(value=None)))
+    if wired:
+        statements.append(_wired_values_statement(wired))
     statements.append(raise_statement(reason))
     return CodeFragment(statements=statements, bindings=bindings)
 
@@ -318,6 +397,7 @@ def catch_gap(node: AnyGraphNode, ctx: CodeGenContext) -> Iterator[GapGuard]:
     ``guard.fragment`` the code that raises where the node would run."""
     guard = GapGuard()
     state = ModuleState(ctx)
+    wired = wired_values(node, ctx)
     try:
         yield guard
     except ConversionGap as exc:
@@ -326,7 +406,7 @@ def catch_gap(node: AnyGraphNode, ctx: CodeGenContext) -> Iterator[GapGuard]:
             exc.call_terminals = _wired_terminals(node, ctx)
         gap = gap_of(exc, ctx.vi_name or "", node, graph=ctx.graph)
         ctx.gaps.append(gap)
-        guard.fragment = gap_fragment(node, ctx, gap.message)
+        guard.fragment = gap_fragment(node, ctx, gap.message, wired)
 
 
 class EntryGuard:

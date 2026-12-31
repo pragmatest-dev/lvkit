@@ -293,6 +293,8 @@ def test_a_wired_mode_is_a_gap(
         "the Input Node's wired Mode has no code generation: only Error, Period, "
         "Structure Name, Priority and Processor are read"
     )
+    # The Input Node's wires are what enters the structure.
+    assert "    {'input index=1': mode}\n    raise " in package.source
     with pytest.raises(NotImplementedError, match="wired Mode"):
         package.function(mode=2)
 

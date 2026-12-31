@@ -3,6 +3,7 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+- **Generated Python shows what is wired into a node it cannot convert** — a dictionary of the wired values by terminal name stands just before the `raise`, e.g. `{'reference': vi_refnum, 'error in (no error)': error_in}`; the inputs were missing, so an error wire into such a node looked unused (#392).
 
 ## [0.9.4] - 2026-12-29
 - **Fix: generated Python keeps the wire through Clear Errors** — its error out was a bare `None`, so nothing showed that a node after it waits for the node before it, and Merge Errors left the input out; it is now `cleared_error = LabVIEWError.clear(step_a_result.error_out)`, still `None` (#389).
