@@ -1067,11 +1067,18 @@ def _resolve_bound_control_types(
 
 
 def _extract_wires(root: ET.Element) -> list[ParsedWire]:
-    """Extract wires (signals) from the block diagram."""
+    """Extract wires (signals) from the block diagram (``_iter_diagram_elements``: a
+    wire of an XNode's implementation diagram is not one)."""
     wires = []
     declared = declared_outputs(root)
+    signals = (
+        sig
+        for elem in _iter_diagram_elements(root)
+        if elem.tag == "signalList"
+        for sig in elem.findall("SL__arrayElement[@class='signal']")
+    )
 
-    for sig in root.findall(".//signalList/SL__arrayElement[@class='signal']"):
+    for sig in signals:
         uid = sig.get("uid") or ""
         terms: list[str] = [
             t_uid
@@ -1453,7 +1460,9 @@ def _walk_and_extract_terminals(
     tunnel_inner_types: dict[str, str],
     fp_term_parent: dict[str, str] | None = None,
 ) -> None:
-    """Walk XML tree, extracting terminals and tracking sRN containment."""
+    """Walk XML tree, extracting terminals and tracking sRN containment. An XNode's
+    own terminals are read; its implementation diagram is not part of the VI's
+    (``_iter_diagram_elements``)."""
     elem_uid = elem.get("uid")
     elem_class = elem.get("class", "")
 
@@ -1482,6 +1491,9 @@ def _walk_and_extract_terminals(
             tunnel_inner_types,
             fp_term_parent,
         )
+
+    if elem_class in OPAQUE_NODE_CLASSES:
+        return
 
     # Record sRN → structure containment
     if elem_uid and elem_class == NODE_CLASS_SHIFT_REG and current_structure_uid:

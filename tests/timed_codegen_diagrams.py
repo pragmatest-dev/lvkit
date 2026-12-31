@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 
 import pytest
 
+from lvkit.graph.models import PrimitiveNode
 from lvkit.graph.timed_structure import DataNodeState
 from lvkit.models import ClusterField, LVType, LVTypeKind, TimingField, unique_names
 from tests.error_diagrams import (
@@ -297,6 +298,61 @@ def stored_state(
     )
 
 
+_TEXT_FIELDS = {F.SOURCE_NAME, F.STRUCTURE_NAME, F.SOURCE_TYPE, F.SECONDARY_SOURCE_TYPE}
+
+
+def timing_state(listed: tuple[int, ...] = (), **timing: str | int) -> DataNodeState:
+    """An Input Node's stored state whose ``Timing`` fields have LabVIEW's own labels:
+    ``timing`` by the ``TimingField`` names in lower case, every other field its type's
+    default (``0`` or an empty string); ``listed`` are the fields the node offers as
+    terminals."""
+    fields, held = [], {}
+    for member in TimingField:
+        is_text = member in _TEXT_FIELDS
+        kind = "String" if is_text else "NumInt32"
+        fields.append(
+            ClusterField(
+                name=member.label,
+                type=LVType(kind=LVTypeKind.PRIMITIVE, underlying_type=kind),
+            )
+        )
+        value = timing.get(member.name.lower(), "" if is_text else 0)
+        held[member.label] = f"'{value}'" if is_text else str(value)
+    ids = LVType(kind=LVTypeKind.PRIMITIVE, underlying_type="String")
+    cluster = LVType(kind=LVTypeKind.CLUSTER, underlying_type="Cluster", fields=fields)
+    return DataNodeState(
+        {
+            "Timing": held,
+            "Size": [{"ID": str(int(field_id))} for field_id in listed],
+            "Hidden": [],
+        },
+        LVType(
+            kind=LVTypeKind.CLUSTER,
+            underlying_type="Cluster",
+            fields=[
+                ClusterField(name="Timing", type=cluster),
+                ClusterField(name="Size", type=ids),
+                ClusterField(name="Hidden", type=ids),
+            ],
+        ),
+    )
+
+
+def states_by_vi(
+    monkeypatch: pytest.MonkeyPatch, states: dict[str, DataNodeState]
+) -> None:
+    """Make the Input Nodes of each VI, by file name, read as storing its state, so two
+    versions of a Timed Loop can store different settings."""
+
+    def read(node: PrimitiveNode) -> DataNodeState:
+        for name, state in states.items():
+            if name in node.id:
+                return state
+        return DataNodeState()
+
+    monkeypatch.setattr("lvkit.graph.timed_structure.read_state", read)
+
+
 def unreadable_state(monkeypatch: pytest.MonkeyPatch, reason: str) -> None:
     """Make every Input Node's stored state fail to decode, for ``reason``."""
     monkeypatch.setattr(
@@ -313,10 +369,12 @@ __all__ = [
     "F",
     "Project",
     "Timed",
+    "states_by_vi",
     "stopping_loop",
     "stored_state",
     "tick_vi",
     "timed_loop",
+    "timing_state",
 ]
 
 

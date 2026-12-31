@@ -87,7 +87,7 @@ changes, has a space there. Indentation shows containment.
 
 | Row | Form |
 |-----|------|
-| Node | `name(port=net, ...) -> outNets`: each wired input bound to its source net by port name, then the nets it produces. `Match Pattern#2` is the second `Match Pattern` in the diagram; a net inside a structure may be named by the structure's terminal (`case-structure#60.selector`). |
+| Node | `name(port=net, ...) -> outNets`: each wired input bound to its source net by port name, then the nets it produces. `Match Pattern#2` is the second `Match Pattern` in the diagram; a net inside a structure may be named by the structure's terminal (`case-structure#60.selector`). A modified node ends with what changed, in parentheses: a terminal it gained or lost (`+field`, `-param`), the variable it now reads or writes (`old -> new`) and each changed setting (`Mode: 3 -> 2`). A rewired input has its own row (`~ Period = b.vi (was a.vi)`). |
 | Structure | `case (selector):`, `while (...):`, `for (...):` or `sequence:`, then a quoted sub-header per affected frame (`"Default":`) with that frame's rows indented beneath it. A structure that is unchanged but contains a change prints its own line with a space in column 0. |
 | Constant | `○ String constant`. Terse text shows no value; `--verbose` appends ` = <value>` for an added or removed constant and `: old -> new` for a modified one. A string constant inside a node line is written in double quotes (`regular expression="^\\."`). |
 | Control or indicator | `▭ control <name>` or `▭ indicator <name>`, then `: ` and the facts that changed: `moved (x, y) -> (x, y)`, `resized (w, h) -> (w, h)`, a part's colour (`part 3 state 1 foreground colour default -> #000000`). |
@@ -240,8 +240,10 @@ Each entry has `uid`, `full_id`, `kind`, `change` (`added`/`removed`/
 `modified`), `label`, `detail`, `element`, `pictures` and diagram geometry (`bounds`, `path`, and
 for a modified element the prior-version `bounds_before`/`path_before` —
 always `null` for a property/connector_pane entry, which has no diagram
-element of its own). A wire's sink terminal, which the rendered diagram tags its drawn wire with
-(`data-sink`), is its entry's `uid`; `path_before_sink` is the same for
+element of its own). A modified node's `detail` lists only what changed: a
+Timed Loop's Input Node or an Express VI has one part per changed setting
+(`Period: 100 → 200; Mode: 3 → 2`), not its whole configuration. A wire's sink
+terminal, which the rendered diagram tags its drawn wire with (`data-sink`), is its entry's `uid`; `path_before_sink` is the same for
 `path_before` and `chain_sinks` has one per `chain_paths` entry. A property entry's `uid` is `property:{raw_field}` (the
 underlying `VIProperties`/`KindProps` field name, e.g. `property:lock_state`
 — not its curated `label`, e.g. `"lock"`); `common_nodes` is the count of
@@ -325,7 +327,8 @@ in a review, or hosted as a static CI artifact.
 ### Flat vs. tree change list
 
 A **Flat / Tree** toggle sits above the change list. **Flat** (the default)
-is the numbered list in engine order, one row per change. **Tree** regroups
+is the numbered list in engine order, one row per change, each cut at the
+panel's width; the selected row shows its full text. **Tree** regroups
 the SAME list by containment into exactly the structure the `text`
 containment tree above prints (the same rows, computed with it):
 a structure is a recursion point, its frames are quoted sub-headers, and

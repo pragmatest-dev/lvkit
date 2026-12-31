@@ -76,6 +76,12 @@ def _uid(node_id: str) -> str:
     return node_id.rsplit("::", 1)[-1]
 
 
+def data_node_title(role: XDataNodeRole | None, label: str | None) -> str | None:
+    """LabVIEW's name for a data node with no label of its own (``Input Node``);
+    ``None`` for one its label names, and for a node that has no role."""
+    return role.title if role is not None and not label else None
+
+
 def timed_owners(nodes: list[AnyGraphNode]) -> dict[str, TimedOwner]:
     """The owner and role of each data node, by node id, for the structures among
     ``nodes``."""
@@ -179,6 +185,30 @@ def configuration_text(node: PrimitiveNode) -> ValueText | None:
     return ValueText(value_text(held, state.lv_type))
 
 
+@dataclass(frozen=True)
+class StoredTiming:
+    """The ``Timing`` cluster an Input Node stores: its fields' values by name with the
+    cluster's type, and the 1-based places of the fields the node offers as terminals,
+    shown or hidden."""
+
+    held: dict[str, StructuredValue]
+    lv_type: LVType
+    offered: frozenset[int]
+
+
+def stored_timing(state: DataNodeState) -> StoredTiming | None:
+    """The ``Timing`` cluster of ``state``; ``None`` when the node stores no state or
+    the state holds no such cluster."""
+    if state.value is None or state.lv_type is None:
+        return None
+    part = _part(state.value, state.lv_type, _TIMING_AT)
+    if part is None or part[1] is None or not isinstance(part[0], dict):
+        return None
+    return StoredTiming(
+        part[0], part[1], frozenset(_listed_ids(state.value, state.lv_type))
+    )
+
+
 def _listed_ids(state: StructuredValue, lv_type: LVType) -> set[int]:
     """The ``ID`` of every field the state lists as shown (``Size``) or hidden
     (``Hidden``)."""
@@ -209,19 +239,16 @@ def stored_field(
     """The value the Input Node's state holds for ``field`` of its ``Timing``
     cluster, with the field's type; ``None`` when the node stores no state."""
     state = decoded_state(node)
-    if state is None or not isinstance(state[0], dict):
+    timing = stored_timing(DataNodeState(*state)) if state is not None else None
+    if timing is None:
         return None
-    part = _part(state[0], state[1], _TIMING_AT)
-    if part is None:
-        return None
-    timing, timing_type = part
-    fields = timing_type.fields if timing_type is not None else None
+    fields = timing.lv_type.fields
     if not fields or field > len(fields):
         return None
     key = unique_names(f.name for f in fields)[field - 1]
-    if not isinstance(timing, dict) or key not in timing:
+    if key not in timing.held:
         return None
-    return timing[key], fields[field - 1].type
+    return timing.held[key], fields[field - 1].type
 
 
 def stored_text(node: PrimitiveNode, field: TimingField) -> str | None:

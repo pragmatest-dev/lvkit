@@ -15,6 +15,7 @@ id; this viewer only rescales + pans it).
 
 from __future__ import annotations
 
+from html import escape
 from importlib.resources import files
 
 from ..render_view import Picture
@@ -56,7 +57,7 @@ def _viewer_page(
         encoding="utf-8"
     )
     html = (
-        template.replace("__TITLE__", title)
+        template.replace("__TITLE__", escape(title))
         .replace("__THEME_BTN__", THEME_CONTROL_BUTTON)
         .replace("__THEME_SCRIPT__", THEME_CONTROL_SCRIPT)
         .replace("__PROPERTIES_BTN__", properties_button)
@@ -81,7 +82,8 @@ def build_render_viewer(svg: str, *, title: str) -> str:
     """Render the single-pane render viewer page for one VI.
 
     ``svg`` is the inline block-diagram SVG (rendered ``theme_mode="auto"``).
-    ``title`` labels the toolbar. Returns the full HTML document as a string,
+    ``title`` (plain text) labels the toolbar. Returns the full HTML document as a
+    string,
     prefixed with a doctype + charset meta tag so it's a valid standalone file
     AND so an extension's charset-anchored CSP injection matches (same prefix
     contract as :func:`lvkit.render.diff_viewer.build_diff_viewer`).

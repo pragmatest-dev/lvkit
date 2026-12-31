@@ -78,7 +78,9 @@ Opened in a browser:
 
 - Clicking a case or sequence structure's selector (◄ / ► / dropdown) switches
   the visible frame.
-- Hovering a node shows a help panel with its terminal names and types.
+- Hovering a node shows a help panel with its terminal names and types. A Timed
+  Loop's or Timed Sequence's Input Node also lists what it is set to; an input that
+  takes its value from a wire says `wired`.
 - `render` colors wires by data type.
 - A recognized primitive or vi.lib VI deep-links to its NI documentation page;
   an unrecognized one draws as a labeled box with no doc link.

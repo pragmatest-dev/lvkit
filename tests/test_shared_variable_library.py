@@ -25,6 +25,7 @@ from lvkit.codegen.package_modules import PackageModules
 from lvkit.extractor import extract_vi_xml
 from lvkit.graph import InMemoryVIGraph
 from lvkit.graph.describe import describe_vi
+from lvkit.graph.diff import diff_to_dict
 from lvkit.graph.lvnet_node_target import (
     SharedVariableTarget,
     read_shared_target,
@@ -503,6 +504,20 @@ def test_an_hpvr_record_reads_back_strictly_and_runs(
         assert sv_sample.sv_sample().error_out is None
         assert shared.sv_samplelvlib_value == 1.5
         assert shared.sv_samplelvlib_value_timestamp > EPOCH_1904
+
+
+def test_a_changed_network_path_is_reported_once() -> None:
+    before, vi_a = _load(SV_NETWORK_SAMPLE)
+    after, vi_b = _load(SV_NETWORK_SAMPLE)
+    moved = r"\\host\SV Sample\Value"
+    node = _nodes(after, vi_b)["1033"]
+    assert node.library is not None
+    node.library = node.library.model_copy(update={"network_path": moved})
+    (change,) = diff_to_dict(before, after, vi_a, vi_b)["changes"]
+    assert (change["change"], change["detail"]) == (
+        "modified",
+        r'path: "\\\\.\\SV Sample\\Value" -> "\\\\host\\SV Sample\\Value"',
+    )
 
 
 def test_an_hpvr_mismatch_leaves_the_vi_loading_with_the_reason(

@@ -47,6 +47,7 @@ from .glyph import (
 )
 from .glyphs.nodes.terminal_frame import draw_terminal_frame
 from .glyphs.terminals.factory import border_terminal_glyph
+from .help_configuration import configuration_width, layout_configuration
 from .nodes import _CLUSTER_MUX_TYPES, mux_display_name
 from .scene import (
     RenderBorderTerminal,
@@ -380,7 +381,9 @@ def draw_node(node: RenderNode, backend: Backend, theme: Theme = DEFAULT_THEME) 
     # ``draw_scene``) so it always paints over every other diagram element,
     # not just this node's later siblings. The native <title> tooltip stays
     # as a text fallback (e.g. no-JS consumers).
-    tooltip = _node_tooltip(node.node, node.doc_url, node.unhandled_label)
+    tooltip = _node_tooltip(
+        node.node, node.doc_url, node.header_label, node.configuration
+    )
     if tooltip is None and isinstance(node.glyph, ConstantGlyph):
         # A constant's in-box text is fit to the box and may be ellipsized/clipped
         # ("…"). When it is — for ANY type (numeric, string, path, enum) — expose
@@ -475,7 +478,7 @@ def _draw_owned_label(
 
 
 def _node_identity(
-    node: AnyGraphNode, unhandled_label: str | None = None
+    node: AnyGraphNode, header_label: str | None = None
 ) -> tuple[str, str | None] | None:
     """A node's (header, description) for context-help purposes — the shared
     lookup behind both the text ``<title>`` tooltip and the visual connector-
@@ -515,8 +518,8 @@ def _node_identity(
         # user-facing text — show the directional human name instead.
         if isinstance(node, PrimitiveNode) and node.node_type in _CLUSTER_MUX_TYPES:
             header = mux_display_name(node)
-    if unhandled_label is not None:
-        header = unhandled_label
+    if header_label is not None:
+        header = header_label
     if header is None:
         return None
     return header, clean_help_text(getattr(node, "description", None))
@@ -525,13 +528,14 @@ def _node_identity(
 def _node_tooltip(
     node: AnyGraphNode,
     doc_url: str | None = None,
-    unhandled_label: str | None = None,
+    header_label: str | None = None,
+    configuration: tuple[str, ...] = (),
 ) -> str | None:
     """Context-help hover text for a node: its identity, description (when
-    known), and its connector pane — every terminal with direction, type, and
-    label (when the heap carries one). Returns None for nodes without a useful
-    identity (constants show their value in-box already)."""
-    ident = _node_identity(node, unhandled_label)
+    known), its connector pane — every terminal with direction, type, and
+    label (when the heap carries one) — and its configuration. Returns None for
+    nodes without a useful identity (constants show their value in-box already)."""
+    ident = _node_identity(node, header_label)
     if ident is None:
         return None
     header, desc = ident
@@ -540,6 +544,9 @@ def _node_tooltip(
     if desc:
         lines.append(desc)
     lines.extend(_terminal_help_lines(node))
+    if configuration:
+        lines.append("Configuration:")
+        lines.extend(f"  {line}" for line in configuration)
     if doc_url:
         lines.append(doc_url)
     return "\n".join(lines)
@@ -863,7 +870,7 @@ def _draw_connector_panel(node: RenderNode, backend: Backend, theme: Theme) -> N
     of the node's own glyph with every terminal at its TRUE position (see
     module docstring above). A no-op for nodes without a context-help
     identity (matches ``_node_tooltip``'s gate)."""
-    ident = _node_identity(node.node, node.unhandled_label)
+    ident = _node_identity(node.node, node.header_label)
     if ident is None:
         return
     header, desc = ident
@@ -1014,12 +1021,21 @@ def _draw_connector_panel(node: RenderNode, backend: Backend, theme: Theme) -> N
         widest = max(backend.measure_text(t, _PANE_TYPE_SIZE) for t in prototype_lines)
         inner_w = max(inner_w, widest)
 
+    # A node's configuration, under the terminal map.
+    if node.configuration:
+        widest = configuration_width(node.configuration, backend, _PANE_LABEL_SIZE)
+        inner_w = max(inner_w, min(widest, _PROTOTYPE_WRAP_W))
+    section = layout_configuration(
+        node.configuration, inner_w, backend, _PANE_LABEL_SIZE, _PANE_DESC_LH
+    )
+
     # With a description, reserve an extra gap below it (holding a divider that
     # separates the prose from the icon/terminals diagram below).
     text_lines = len(desc_lines) + len(prototype_lines)
     header_h = 11.0 + text_lines * _PANE_DESC_LH + (_PANE_PAD if text_lines else 0.0)
     panel_w = inner_w + 2 * _PANE_PAD
-    panel_h = header_h + _PANE_PAD + diagram_h + _PANE_PAD
+    map_bottom = header_h + _PANE_PAD + diagram_h + _PANE_PAD
+    panel_h = map_bottom + section.height
 
     # Everything below is drawn in a small LOCAL coordinate space around the
     # origin — panels are positioned/clamped at runtime by JS (see
@@ -1140,6 +1156,8 @@ def _draw_connector_panel(node: RenderNode, backend: Backend, theme: Theme) -> N
 
     for t in all_terms:
         _draw_term(t)
+
+    section.draw(backend, theme, _PANE_PAD, panel_w - _PANE_PAD, map_bottom)
 
     backend.end_group()
 

@@ -98,6 +98,19 @@ def test_a_while_loop_stop_condition_change_is_a_modified_structure(
     assert text.splitlines() == ["~ while (False): (stop: if-true -> if-false)"]
 
 
+def test_a_changed_structure_with_a_new_uid_says_what_changed(tmp_path: Path) -> None:
+    before, after = _two(
+        tmp_path,
+        loop_xml("whileLoop", stop_if_true=True),
+        loop_xml("whileLoop", stop_if_true=False).replace('uid="400"', 'uid="950"'),
+    )
+    data = diff_to_dict(before.graph, after.graph, before.vi, after.vi)
+    (change,) = data["changes"]
+    assert (change["uid"], change["change"]) == ("950", "modified")
+    text = format_diff(before.graph, after.graph, before.vi, after.vi)
+    assert text.splitlines() == ["~ while (False): (stop: if-true -> if-false)"]
+
+
 def test_an_unchanged_pair_reports_nothing(tmp_path: Path) -> None:
     before, after = _two(tmp_path, _compound_vi(_AND), _compound_vi(_AND))
     assert diff_to_dict(before.graph, after.graph, before.vi, after.vi)["changes"] == []

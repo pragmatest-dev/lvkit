@@ -17,6 +17,7 @@ from pathlib import Path, PureWindowsPath
 import pytest
 
 from lvkit.cache_paths import LibraryRoots
+from lvkit.library_folders import is_symbolic_root
 from lvkit.structure import (
     discover_structure_from_lvproj,
     resolve_item_url,
@@ -320,4 +321,11 @@ class TestItemUrlBase:
             assert vis
             assert any(path.exists() for _, path in vis)
             if version == PROJ_20:
-                assert all(path.exists() for _, path in vis)
+                # A library file (``/<vilib>/...``) is not part of the sample.
+                own = [
+                    path
+                    for _, path in vis
+                    if not is_symbolic_root(path.parts[1])
+                ]
+                assert own
+                assert [path for path in own if not path.exists()] == []

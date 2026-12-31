@@ -23,8 +23,9 @@ more. This module stays a PURE builder: it just serializes whatever
 
 from __future__ import annotations
 
-import json
+import re
 from dataclasses import dataclass
+from html import escape
 from importlib.resources import files
 
 from ..graph.diff import ChangeMap
@@ -44,9 +45,13 @@ from .picture_tabs import (
     PICTURE_TABS_SCRIPT,
 )
 from .properties_panel import DIFF_PROPERTIES_BUTTON, DIFF_PROPERTIES_PANEL
+from .script_json import script_json
 from .theme_control import THEME_CONTROL_BUTTON, THEME_CONTROL_SCRIPT
 
 __all__ = ["DiffPanels", "build_diff_viewer"]
+
+# The template's markers, e.g. ``__TITLE__``.
+_MARKER = re.compile(r"__[A-Z]+(?:_[A-Z]+)*__")
 
 
 @dataclass(frozen=True)
@@ -101,6 +106,9 @@ def build_diff_viewer(
     ``panels``, for a VI, adds the front panel as a second picture on a Block
     Diagram / Front Panel tab; None gives no tab.
 
+    ``title``, the heading, is HTML; ``before_label`` and ``after_label``, which
+    also name the browser tab, are plain text.
+
     Returns the full HTML document as a string, prefixed with a doctype +
     charset meta tag so it's a valid standalone file.
     """
@@ -111,6 +119,13 @@ def build_diff_viewer(
     removed = sum(1 for c in changes if c["change"] == "removed")
     modified = sum(1 for c in changes if c["change"] == "modified")
 
+    before_label = escape(before_label)
+    after_label = escape(after_label)
+    page_title = (
+        before_label
+        if before_label == after_label
+        else f"{before_label} → {after_label}"
+    )
     control = first_picture is Picture.FRONT_PANEL
     tabbed = panels is not None
     panel_wraps = (
@@ -121,51 +136,47 @@ def build_diff_viewer(
         encoding="utf-8"
     )
 
-    html = (
-        template.replace("__TITLE__", title)
-        .replace("__BEFORE_LABEL__", before_label)
-        .replace("__AFTER_LABEL__", after_label)
-        .replace("__BEFORE_SVG__", before_svg)
-        .replace("__AFTER_SVG__", after_svg)
-        .replace("__CHANGES__", json.dumps(changes))
-        .replace("__FRAME_PAIRS__", json.dumps(data["frame_pairs"]))
-        .replace("__NETLIST_TREE__", json.dumps(netlist_rows or []))
-        .replace("__ADD__", str(added))
-        .replace("__DEL__", str(removed))
-        .replace("__MOD__", str(modified))
-        .replace("__COMMON__", str(common))
-        .replace("__THEME_BTN__", THEME_CONTROL_BUTTON)
-        .replace("__THEME_SCRIPT__", THEME_CONTROL_SCRIPT)
-        .replace("__DIFF_PROPERTIES_BTN__", "" if control else DIFF_PROPERTIES_BUTTON)
-        .replace("__DIFF_PROPERTIES_PANEL__", "" if control else DIFF_PROPERTIES_PANEL)
-        .replace(
-            "__DIFF_CONNECTOR_PANE_BTN__", "" if control else DIFF_CONNECTOR_PANE_BUTTON
-        )
-        .replace(
-            "__DIFF_CONNECTOR_PANE_SCRIPT__",
-            "" if control else DIFF_CONNECTOR_PANE_SCRIPT,
-        )
-        .replace("__CONNECTOR_PANE_CSS__", CONNECTOR_PANE_CSS)
-        .replace("__FIRST_PICTURE__", first_picture.value)
-        .replace(
-            "__PICTURE_LABELS__",
-            json.dumps({pic.value: label for pic, label in PICTURE_LABELS.items()}),
-        )
-        .replace("__PICTURE_TABS__", PICTURE_TABS_BUTTONS if tabbed else "")
-        .replace("__PICTURE_TABS_CSS__", PICTURE_TABS_CSS if tabbed else "")
-        .replace("__PICTURE_TABS_SCRIPT__", PICTURE_TABS_SCRIPT if tabbed else "")
-        .replace(
-            "__HIDDEN_BTN__",
-            HIDDEN_OBJECTS_BUTTON_SHOWN if (tabbed or control) else "",
-        )
-        .replace(
-            "__HIDDEN_OBJECTS_SCRIPT__",
-            HIDDEN_OBJECTS_SCRIPT if (tabbed or control) else "",
-        )
-        .replace("__FP_WRAPS__", panel_wraps)
-        .replace("__FP_FRAME_PAIRS__", json.dumps(data.get("fp_frame_pairs", [])))
-        .replace("__HELP_TIP__", HELP_TIP)
-    )
+    markers = {
+        "__PAGE_TITLE__": page_title,
+        "__TITLE__": title,
+        "__BEFORE_LABEL__": before_label,
+        "__AFTER_LABEL__": after_label,
+        "__BEFORE_SVG__": before_svg,
+        "__AFTER_SVG__": after_svg,
+        "__CHANGES__": script_json(changes),
+        "__FRAME_PAIRS__": script_json(data["frame_pairs"]),
+        "__NETLIST_TREE__": script_json(netlist_rows or []),
+        "__ADD__": str(added),
+        "__DEL__": str(removed),
+        "__MOD__": str(modified),
+        "__COMMON__": str(common),
+        "__THEME_BTN__": THEME_CONTROL_BUTTON,
+        "__THEME_SCRIPT__": THEME_CONTROL_SCRIPT,
+        "__DIFF_PROPERTIES_BTN__": "" if control else DIFF_PROPERTIES_BUTTON,
+        "__DIFF_PROPERTIES_PANEL__": "" if control else DIFF_PROPERTIES_PANEL,
+        "__DIFF_CONNECTOR_PANE_BTN__": "" if control else DIFF_CONNECTOR_PANE_BUTTON,
+        "__DIFF_CONNECTOR_PANE_SCRIPT__": (
+            "" if control else DIFF_CONNECTOR_PANE_SCRIPT
+        ),
+        "__CONNECTOR_PANE_CSS__": CONNECTOR_PANE_CSS,
+        "__FIRST_PICTURE__": first_picture.value,
+        "__PICTURE_LABELS__": script_json(
+            {pic.value: label for pic, label in PICTURE_LABELS.items()}
+        ),
+        "__PICTURE_TABS__": PICTURE_TABS_BUTTONS if tabbed else "",
+        "__PICTURE_TABS_CSS__": PICTURE_TABS_CSS if tabbed else "",
+        "__PICTURE_TABS_SCRIPT__": PICTURE_TABS_SCRIPT if tabbed else "",
+        "__HIDDEN_BTN__": (HIDDEN_OBJECTS_BUTTON_SHOWN if (tabbed or control) else ""),
+        "__HIDDEN_OBJECTS_SCRIPT__": (
+            HIDDEN_OBJECTS_SCRIPT if (tabbed or control) else ""
+        ),
+        "__FP_WRAPS__": panel_wraps,
+        "__FP_FRAME_PAIRS__": script_json(data.get("fp_frame_pairs", [])),
+        "__HELP_TIP__": HELP_TIP,
+    }
+    # One pass over the template: a VI's own string that spells a marker stays
+    # that string.
+    html = _MARKER.sub(lambda m: markers.get(m[0], m[0]), template)
     return "<!doctype html>\n<meta charset='utf-8'>\n" + html
 
 

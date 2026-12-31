@@ -207,6 +207,36 @@ def _disable_vi(constant_uid: int, value: int) -> str:
     return root_diagram([disable_structure(3000, [], frames)], [], [])
 
 
+def _conditional_disable_vi(active: int, second_value: str = "B") -> str:
+    frames = [frame_diagram(3101, 3102, []), frame_diagram(3201, 3202, [])]
+    xml = disable_structure(
+        3000, [], frames, conditions=[["SYM", "A"], ["SYM", second_value]]
+    )
+    xml = xml.replace(
+        "<commentSelInfoArray>",
+        f"<activeDiag>{active:02X}</activeDiag><commentSelInfoArray>",
+    )
+    return root_diagram([xml], [], [])
+
+
+def test_another_conditional_disable_subdiagram_becoming_active(
+    tmp_path: Path,
+) -> None:
+    before, after = _two(
+        tmp_path, _conditional_disable_vi(0), _conditional_disable_vi(1)
+    )
+    assert [(c["change"], c["detail"]) for c in _diff(before, after)["changes"]] == [
+        ("modified", "active: True -> False"),
+        ("modified", "active: False -> True"),
+    ]
+    text = format_diff(before.graph, after.graph, before.vi, after.vi)
+    assert text.splitlines()[:3] == [
+        "  disabled:",
+        '~   "SYM==A": active: True -> False',
+        '~   "SYM==B": active: False -> True',
+    ]
+
+
 def test_a_diagram_disable_frame_change_in_json_and_text(tmp_path: Path) -> None:
     before, after = _two(tmp_path, _disable_vi(3030, 3), _disable_vi(3030, 4))
     data = _diff(before, after)

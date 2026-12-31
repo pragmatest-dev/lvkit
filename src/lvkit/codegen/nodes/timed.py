@@ -51,6 +51,7 @@ from lvkit.models import (
     Terminal,
     TimingField,
     TimingSourceKind,
+    XDataNodeRole,
 )
 
 from ..ast_utils import build_assign, parse_expr
@@ -394,10 +395,12 @@ def _role(node: PrimitiveNode, plan_: TimedPlan) -> str:
     """The name of ``node`` among the structure's data nodes, as a gap message
     writes it."""
     if node.id == plan_.output.id:
-        return "Output Node"
+        return XDataNodeRole.OUTPUT.title
     if node.id == plan_.input.id:
-        return "Input Node"
-    return "Left Data Node" if node.id == plan_.left.id else "Right Data Node"
+        return XDataNodeRole.INPUT.title
+    if node.id == plan_.left.id:
+        return XDataNodeRole.LEFT_DATA.title
+    return XDataNodeRole.RIGHT_DATA.title
 
 
 def _reading_of(

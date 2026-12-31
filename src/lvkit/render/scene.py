@@ -22,15 +22,22 @@ from ..graph.models import (
     EventStructureNode,
     FormulaNode,
     LoopNode,
+    PrimitiveNode,
     SequenceNode,
     StructureNode,
     VINode,
     Wire,
     WireEnd,
 )
+from ..graph.node_configuration import input_node_settings
 from ..graph.op_walk import _selector_label
 from ..graph.operations import frame_position, position_of, structure_frames
-from ..graph.timed_structure import timed_owners
+from ..graph.timed_structure import (
+    TimedOwner,
+    data_node_title,
+    timed_owners,
+    timing_field_of,
+)
 from ..models import (
     FPTerminal,
     LoopKind,
@@ -39,6 +46,7 @@ from ..models import (
     Terminal,
     TunnelMode,
     TunnelTerminal,
+    XDataNodeRole,
     _is_error_cluster,
 )
 from ..parser.constants import (
@@ -148,6 +156,37 @@ class RenderLabel:
     bounds: Rect
 
 
+def _header_label(
+    node: AnyGraphNode, owner: TimedOwner | None, graph: InMemoryVIGraph
+) -> str | None:
+    """``RenderNode.header_label``; a data node with a label of its own keeps it."""
+    title = data_node_title(owner.role if owner is not None else None, node.label)
+    if title is not None:
+        return title
+    if node.node_type and is_unhandled_class(node.node_type, graph.primitive_catalog):
+        return unhandled_node_label(node.node_type, graph.primitive_catalog)
+    return None
+
+
+def _configuration(
+    node: AnyGraphNode, owner: TimedOwner | None, wired_dest: frozenset[str]
+) -> tuple[str, ...]:
+    """``RenderNode.configuration``: the settings of an Input Node, a setting whose
+    input terminal receives a wire reading as wired."""
+    if (
+        owner is None
+        or owner.role is not XDataNodeRole.INPUT
+        or not isinstance(node, PrimitiveNode)
+    ):
+        return ()
+    wired = {
+        timing_field_of(t)
+        for t in node.terminals
+        if t.direction == "input" and t.id in wired_dest
+    }
+    return tuple(input_node_settings(node, {f for f in wired if f is not None}))
+
+
 @dataclass(frozen=True)
 class RenderNode:
     """A non-structure graph node (primitive, SubVI call, constant, ...)."""
@@ -183,10 +222,14 @@ class RenderNode:
     # The NI docs page of the node's primitive or vi.lib VI (``node_doc_url``), read
     # from the graph's catalog here so the drawing never needs the graph.
     doc_url: str | None = None
-    # How a node of a class lvkit has no handler for is named (``unhandled_node_label``,
-    # from the run's catalog, as its box is), shown as the hover header in place
-    # of the stored class; None for every other node.
-    unhandled_label: str | None = None
+    # The hover header shown in place of the node's stored name: how a node of a
+    # class lvkit has no handler for is named (``unhandled_node_label``, from the
+    # run's catalog, as its box is), or a data node's role; None for every other
+    # node.
+    header_label: str | None = None
+    # What an Input Node is set to, one ``name: value`` line per setting
+    # (``input_node_settings``); empty for every other node.
+    configuration: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -1984,6 +2027,7 @@ def build_scene(graph: InMemoryVIGraph, vi_name: str) -> Scene | None:
                 if isinstance(node, VINode)
                 else None
             )
+            owner = glyph_ctx.timed_owners.get(node.id)
             render_nodes.append(
                 RenderNode(
                     node=node,
@@ -2000,12 +2044,8 @@ def build_scene(graph: InMemoryVIGraph, vi_name: str) -> Scene | None:
                         node,
                         graph.catalog_path(node) if isinstance(node, VINode) else None,
                     ),
-                    unhandled_label=(
-                        unhandled_node_label(node.node_type, graph.primitive_catalog)
-                        if node.node_type
-                        and is_unhandled_class(node.node_type, graph.primitive_catalog)
-                        else None
-                    ),
+                    header_label=_header_label(node, owner, graph),
+                    configuration=_configuration(node, owner, wired_dest),
                 )
             )
 

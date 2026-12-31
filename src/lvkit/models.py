@@ -1557,6 +1557,19 @@ class XDataNodeRole(StrEnum):
     RIGHT_DATA = "right-data"
     OUTPUT = "output"
 
+    @property
+    def title(self) -> str:
+        """LabVIEW's name for the node: what every view a person reads calls it."""
+        return _DATA_NODE_TITLES[self]
+
+
+_DATA_NODE_TITLES = {
+    XDataNodeRole.INPUT: "Input Node",
+    XDataNodeRole.LEFT_DATA: "Left Data Node",
+    XDataNodeRole.RIGHT_DATA: "Right Data Node",
+    XDataNodeRole.OUTPUT: "Output Node",
+}
+
 
 @dataclass(frozen=True)
 class TimedFrameParts:

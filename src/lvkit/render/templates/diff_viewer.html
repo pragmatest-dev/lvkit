@@ -1,4 +1,4 @@
-<title>__TITLE__</title>
+<title>__PAGE_TITLE__</title>
 <style>
   /* Theme is DEFAULT LIGHT (GitHub-light-ish); the whole palette is overridden
      to dark inside @media (prefers-color-scheme: dark) below, so the SAME file
@@ -147,12 +147,16 @@
   .chgword.added{color:var(--add)}.chgword.removed{color:var(--del)}.chgword.modified{color:var(--mod)}
   .detail{font-size:11px;opacity:.62;font-variant-numeric:tabular-nums;
           overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
+  /* The selected row shows its whole value, wrapped to the panel's width. */
+  .item.sel .detail{white-space:normal;overflow-wrap:anywhere;overflow:visible}
   /* Tree view (Phase 3): row text is netlist SYNTAX (instance_line/
      scope_header from diff.py), so it reads monospace like code/a diff. */
   .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
   /* Tree mode: netlist lines are WIDE -- do NOT ellipsis-truncate them. Each row
      grows to its content width and #list scrolls horizontally (panel also resizes
-     via the divider). Flat mode keeps its ellipsis (short labels). */
+     via the divider). Flat mode keeps each row within the panel: an unselected
+     row's value is one line cut at the panel's width, the selected row's
+     value wraps and shows everything. */
   #list.tree .item{width:max-content;min-width:100%}
   #list.tree .lbl.mono{overflow:visible;text-overflow:clip;white-space:pre}
   #list.tree .lbltxt{flex:0 0 auto}
@@ -759,11 +763,10 @@ drawHighlights();
 // ``.tmp/netlist-spec.md`` Phase 3). Flat's own row rendering (kind glyph,
 // flat label) is untouched and stays its own visual language.
 const list=document.getElementById('list');
-const esc=s=>s.replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]));
-// Truncate a subtext VALUE to n chars (ellipsis); the full value rides in the
-// row's title= tooltip. A selector value / constant string can be arbitrarily
-// long, so the list stays scannable while the diagram/hover still has it all.
-const trunc=(s,n)=>{s=String(s); return s.length>n ? s.slice(0,n-1)+'…' : s;};
+// Text put into HTML, as element content or inside a quoted attribute. A VI's
+// own strings reach the list, so every one goes through here.
+const esc=s=>String(s).replace(/[&<>"']/g,
+  m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 // KIND is orthogonal to the +/−/~ CHANGE tag — which of node/wire/structure
 // this change IS, not what happened to it. This viewer's OWN glyph scheme
 // for the change-list UI (independent of the TEXT report's netlist-syntax
@@ -811,14 +814,17 @@ function picTag(c){
 }
 function changeRowHtml(i){
   const c=CHANGES[i];
-  // Uniform row = glyph + ELEMENT words (primary), then the VALUE as truncated
-  // subtext (full value on hover). Frame/value rows name the element ("case
+  // Uniform row = glyph + ELEMENT words (primary), then the VALUE as subtext.
+  // A selector value / constant string can be arbitrarily long, so the list
+  // stays scannable: CSS cuts an unselected row's subtext at the panel's width
+  // and wraps the selected row's in full (the full value is also on hover).
+  // Frame/value rows name the element ("case
   // frame") with the selector value / old→new below — instead of a bare quoted
   // value — so they read glyph+words like "○ str constant" / "◻ <node>". A
   // modified node/wire/constant carries its own value/transition the same way.
   // The +/−/~ change tag lives in its own column.
   // ONE RULE, every row: "<type of thing> <change word>" as the primary line,
-  // the specific identity/value as truncated subtext. The type word comes from
+  // the specific identity/value as the subtext. The type word comes from
   // whichever field the engine put it in (frames: element; constants/
   // property/health/signature: label is already the identity -- a field name
   // ("lock"), a curated flag ("broken"), or "{direction} {name}"
@@ -841,7 +847,7 @@ function changeRowHtml(i){
     : c.fp_uid ? (c.detail ? panelName+': '+c.detail : panelName)
     : c.element ? (c.detail||c.label) : (LABEL_IS_TYPE[c.kind] ? c.detail : named);
   const detail = sub
-    ? '<div class="detail" title="'+esc(sub)+'">'+esc(trunc(sub, 32))+'</div>' : '';
+    ? '<div class="detail" title="'+esc(sub)+'">'+esc(sub)+'</div>' : '';
   const prim = kindPrefix(c.kind)+esc(type)+
     ' <span class="chgword '+c.change+'">'+CHANGE_WORD[c.change]+'</span>'+picTag(c);
   return '<span class="num">'+(i+1)+'</span>'+

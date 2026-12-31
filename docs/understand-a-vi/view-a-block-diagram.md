@@ -20,7 +20,8 @@ The file is self-contained: no server, no LabVIEW. In it you can:
 
 - zoom and pan,
 - switch case and sequence frames with the structure's selector,
-- hover a node to see its terminal names and types,
+- hover a node to see its terminal names and types (a Timed Loop's Input Node also
+  lists what it is set to),
 - switch to the VI's [front panel](look-at-the-front-panel.md).
 
 | Option | What you get |

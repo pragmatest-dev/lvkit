@@ -8,7 +8,6 @@ _render_polymorphic_section, _render_access_badge, _render_method_overrides_sect
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 from html import escape
 from pathlib import Path
@@ -16,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 from lvkit.docs.page_names import PageName
 from lvkit.graph.models import MethodAccessInfo, MethodOverrideInfo
+from lvkit.render.script_json import script_json
 
 from .panel_section import front_panel_section
 from .typedef_page import TypedefPage
@@ -59,7 +59,7 @@ class ViPageMixin:
         if nav:
             nav_script = (
                 "<script>/*<![CDATA[*/(function(){"
-                f"var NAV={json.dumps(nav)};"
+                f"var NAV={script_json(nav)};"
                 "document.querySelectorAll('.diagram-container [data-node]')"
                 ".forEach(function(g){"
                 "var u=NAV[g.getAttribute('data-node')];if(!u)return;"
