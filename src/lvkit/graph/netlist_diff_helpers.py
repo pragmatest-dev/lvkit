@@ -17,10 +17,10 @@ from __future__ import annotations
 from dataclasses import replace
 
 from .border_kind import BorderKind
-from .diff_settings import compared_settings
 from .lvnet_settings import settings_items
 from .netlist_build import index_module
 from .netlist_models import (
+    ExpressViSettings,
     NetlistConstant,
     NetlistControlRead,
     NetlistFeedback,
@@ -46,6 +46,18 @@ from .netref_text import (
     ref_terminal,
 )
 from .timed_structure import data_node_title
+
+
+def compared_settings(settings: NodeSettings | None) -> NodeSettings | None:
+    """``settings`` without what is not compared as a setting, which a modified
+    node's line leaves out too: a configuration is compared field by field
+    (``diff.configuration``), and a data node's ``object`` is the handle of its
+    structure, whose uid LabVIEW may re-assign."""
+    if isinstance(settings, XDataNodeSettings):
+        return replace(settings, configuration=None, object=None)
+    if isinstance(settings, ExpressViSettings):
+        return replace(settings, configuration=None)
+    return settings
 
 
 def _collect_refs(items: list[NetlistItem], names: NetNames) -> list[NetRef]:

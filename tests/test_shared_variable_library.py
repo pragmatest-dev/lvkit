@@ -516,7 +516,7 @@ def test_a_changed_network_path_is_reported_once() -> None:
     (change,) = diff_to_dict(before, after, vi_a, vi_b)["changes"]
     assert (change["change"], change["detail"]) == (
         "modified",
-        r'path: "\\\\.\\SV Sample\\Value" -> "\\\\host\\SV Sample\\Value"',
+        r'path: "\\\\.\\SV Sample\\Value" → "\\\\host\\SV Sample\\Value"',
     )
 
 

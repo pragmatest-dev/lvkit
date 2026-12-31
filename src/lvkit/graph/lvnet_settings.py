@@ -170,14 +170,14 @@ def lvnet_settings_group(settings: NodeSettings | None) -> str:
     )
 
 
-def settings_changes(
+def changed_settings(
     before: NodeSettings | None, after: NodeSettings | None
-) -> list[str]:
-    """``name: old -> new`` for each setting whose value differs between two
-    settings of one kind (a setting at its default shows as its value)."""
+) -> list[tuple[str, str, str]]:
+    """The ``(name, old, new)`` of each setting whose value differs between two
+    settings of one kind (a setting at its default gives its value)."""
     old = dict(_all_tokens(before))
     return [
-        f"{name}: {old[name]} -> {token}"
+        (name, old[name], token)
         for name, token in _all_tokens(after)
         if name in old and old[name] != token
     ]

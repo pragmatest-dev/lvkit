@@ -49,9 +49,13 @@ from .structure_words import structure_handle, structure_word
 
 # The places of the state's fields in its stored cluster: the ``Timing`` cluster that
 # holds the clock and the schedule, then the lists ``Size`` and ``Hidden`` of the
-# fields shown and hidden. They are found by place, not by label.
+# fields shown and hidden, and two settings kept beside the cluster, ``Target Specific
+# Data`` (an FPGA target's options) and ``G Only Data``. They are found by place, not
+# by label. The rest says which inputs the node shows and which are wired, as its
+# terminals and wires do, and which data node it is.
 _TIMING_AT = 0
 _LISTS_AT = (1, 2)
+_SETTINGS_AT = (6, 7)
 
 
 @dataclass(frozen=True)
@@ -101,11 +105,13 @@ def timed_owners(nodes: list[AnyGraphNode]) -> dict[str, TimedOwner]:
 @dataclass(frozen=True)
 class DataNodeState:
     """What a data node stores: its state decoded by its stored type, or why that
-    could not be done; both ``None`` for a node that stores no state."""
+    could not be done and the bytes the file holds (``stored``, as hex text); all
+    ``None`` for a node that stores no state."""
 
     value: StructuredValue | None = None
     lv_type: LVType | None = None
     unreadable: str | None = None
+    stored: str | None = None
 
 
 def read_state(node: PrimitiveNode) -> DataNodeState:
@@ -119,7 +125,8 @@ def read_state(node: PrimitiveNode) -> DataNodeState:
     )
     if held.structured is None:
         return DataNodeState(
-            unreadable=f"the state of data node {_uid(node.id)} is not read"
+            unreadable="the state the node stores does not decode",
+            stored=node.xnode_state_data,
         )
     return DataNodeState(
         held.structured,  # type: ignore[arg-type]
@@ -207,6 +214,22 @@ def stored_timing(state: DataNodeState) -> StoredTiming | None:
     return StoredTiming(
         part[0], part[1], frozenset(_listed_ids(state.value, state.lv_type))
     )
+
+
+def stored_beside_timing(
+    state: DataNodeState,
+) -> list[tuple[str, StructuredValue, LVType | None]]:
+    """The settings ``state`` keeps outside its ``Timing`` cluster, each as its name,
+    its value and its type."""
+    if state.value is None or state.lv_type is None:
+        return []
+    fields = state.lv_type.fields or []
+    settings = []
+    for place in _SETTINGS_AT:
+        part = _part(state.value, state.lv_type, place)
+        if part is not None:
+            settings.append((fields[place].name, *part))
+    return settings
 
 
 def _listed_ids(state: StructuredValue, lv_type: LVType) -> set[int]:

@@ -22,21 +22,19 @@ from ..graph.models import (
     EventStructureNode,
     FormulaNode,
     LoopNode,
-    PrimitiveNode,
     SequenceNode,
     StructureNode,
     VINode,
     Wire,
     WireEnd,
 )
-from ..graph.node_configuration import input_node_settings
+from ..graph.node_configuration import node_configuration
 from ..graph.op_walk import _selector_label
 from ..graph.operations import frame_position, position_of, structure_frames
 from ..graph.timed_structure import (
     TimedOwner,
     data_node_title,
     timed_owners,
-    timing_field_of,
 )
 from ..models import (
     FPTerminal,
@@ -46,7 +44,6 @@ from ..models import (
     Terminal,
     TunnelMode,
     TunnelTerminal,
-    XDataNodeRole,
     _is_error_cluster,
 )
 from ..parser.constants import (
@@ -66,6 +63,7 @@ from ..parser.wire_table import FAITHFUL_WIRE_TABLE
 from .backend import SvgBackend
 from .glyph import ArithGlyph, CompoundArithGlyph, Glyph, wrap_label
 from .glyphs.decorations import DecorationGlyph, PictureGlyph, decoration_glyph
+from .input_node import input_node_lines
 from .lane_pass import BranchCtx, apply_lane_pass
 from .nodes import (
     _CLUSTER_MUX_TYPES,
@@ -171,20 +169,11 @@ def _header_label(
 def _configuration(
     node: AnyGraphNode, owner: TimedOwner | None, wired_dest: frozenset[str]
 ) -> tuple[str, ...]:
-    """``RenderNode.configuration``: the settings of an Input Node, a setting whose
-    input terminal receives a wire reading as wired."""
-    if (
-        owner is None
-        or owner.role is not XDataNodeRole.INPUT
-        or not isinstance(node, PrimitiveNode)
-    ):
+    """``RenderNode.configuration``: the settings of an Input Node; no other node
+    lists its configuration in its hover box."""
+    if owner is None:
         return ()
-    wired = {
-        timing_field_of(t)
-        for t in node.terminals
-        if t.direction == "input" and t.id in wired_dest
-    }
-    return tuple(input_node_settings(node, {f for f in wired if f is not None}))
+    return input_node_lines(node_configuration(node, owner, wired_dest))
 
 
 @dataclass(frozen=True)
@@ -228,7 +217,7 @@ class RenderNode:
     # node.
     header_label: str | None = None
     # What an Input Node is set to, one ``name: value`` line per setting
-    # (``input_node_settings``); empty for every other node.
+    # (``input_node_lines``); empty for every other node.
     configuration: tuple[str, ...] = ()
 
 

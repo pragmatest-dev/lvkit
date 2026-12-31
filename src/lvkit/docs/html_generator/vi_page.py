@@ -346,7 +346,7 @@ class ViPageMixin:
 
             # Only create link if this VI has a documentation page
             if qualified_name in self.all_vis:
-                link = link_fn(qualified_name)
+                link = escape(link_fn(qualified_name))
                 items.append(
                     f"""
             <li>

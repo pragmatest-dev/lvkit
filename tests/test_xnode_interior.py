@@ -20,7 +20,7 @@ from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import build_netlist_from_graph
 from lvkit.graph.render_lvnet import render_lvnet
 from lvkit.load_mode import LoadMode
-from lvkit.parser.vi import _iter_diagram_elements
+from lvkit.parser.xnode_interior import drop_xnode_interiors
 from lvkit.render import render_vi
 from tests.error_diagrams import I32, ErrorViews, Project, Vi, project  # noqa: F401
 from tests.lvnet_lossless import assert_lossless
@@ -41,24 +41,26 @@ _MAIN_VI = (
 )
 
 
-def test_iteration_yields_the_xnode_but_not_its_interior() -> None:
+def test_the_interior_is_taken_out_and_the_xnode_stays() -> None:
     root = ET.fromstring(
         """<r>
           <a class="before" uid="1"/>
           <x class="xNode" uid="2">
+            <termList><t class="term" uid="6"/></termList>
             <diagramList><d class="diag" uid="3">
               <nodeList><p class="printf" uid="4"/></nodeList></d></diagramList>
           </x>
           <a class="after" uid="5"/>
         </r>"""
     )
-    uids = [e.get("uid") for e in _iter_diagram_elements(root) if e.get("uid")]
-    assert uids == ["1", "2", "5"]
+    drop_xnode_interiors(root)
+    assert [uid for e in root.iter() if (uid := e.get("uid"))] == ["1", "2", "6", "5"]
 
 
 def _interior(*terminals: int, wire: bool) -> str:
-    """A data node's implementation diagram: a shift-register node with
-    ``terminals`` and, with ``wire``, a wire from the second to the first."""
+    """A data node's implementation diagram: a free label, a For Loop, and a
+    shift-register node with ``terminals`` and, with ``wire``, a wire from the second
+    to the first."""
     terms = "".join(
         f'<SL__arrayElement class="term" uid="{uid}"><dco uid="{uid + 1}" />'
         "</SL__arrayElement>"
@@ -73,7 +75,13 @@ def _interior(*terminals: int, wire: bool) -> str:
     )
     return (
         '<diagramList elements="1"><SL__arrayElement class="diag" uid="9000">'
-        '<nodeList elements="1"><SL__arrayElement class="sRN" uid="9001">'
+        '<zPlaneList elements="1"><SL__arrayElement class="label" uid="9002">'
+        "<bounds>(0, 0, 20, 90)</bounds>"
+        '<textRec class="textHair"><text>"Inside the XNode"</text></textRec>'
+        "</SL__arrayElement></zPlaneList>"
+        '<nodeList elements="2"><SL__arrayElement class="forLoop" uid="9003">'
+        "<bounds>(0, 0, 50, 50)</bounds></SL__arrayElement>"
+        '<SL__arrayElement class="sRN" uid="9001">'
         f'<termList elements="{len(terminals)}">{terms}</termList>'
         f"</SL__arrayElement></nodeList>{signals}</SL__arrayElement></diagramList>"
     )
@@ -96,6 +104,10 @@ def test_a_data_nodes_interior_is_no_part_of_its_loop(project: Project) -> None:
     after = load("After.vi", _interior(9010, 9020, wire=True))
     for views in (before, after):
         assert views.terse.splitlines()[1:] == plain.terse.splitlines()[1:]
+        assert "Inside the XNode" not in views.describe
+        assert not [
+            n.id for n in views.graph.iter_nodes(views.vi) if "::900" in n.id
+        ]
         assert len(views.graph.get_wires(views.vi)) == len(
             plain.graph.get_wires(plain.vi)
         )
@@ -110,18 +122,27 @@ def test_a_data_nodes_interior_is_no_part_of_its_loop(project: Project) -> None:
 
 
 @pytest.mark.needs_samples
-def test_no_wire_of_an_interior_is_drawn() -> None:
+def test_nothing_of_an_interior_is_placed_or_drawn() -> None:
     vi = _MAIN_VI.with_name("Start Module.vi")
     if not vi.exists():
         pytest.skip(f"sample corpus VI not present: {vi}")
     bd_xml, _, _ = extract_vi_xml(vi, roots=LibraryRoots())
+    interiors = ET.parse(bd_xml).getroot().findall(".//*[@class='xNode']/diagramList")
     interior = {
         end.get("uid")
-        for xnode in ET.parse(bd_xml).getroot().iterfind(".//*[@class='xNode']")
-        for end in xnode.iterfind(".//*[@class='signal']/termList/SL__arrayElement")
+        for diagram in interiors
+        for end in diagram.iterfind(".//*[@class='signal']/termList/SL__arrayElement")
     }
-    assert interior
-    svg = render_vi(*load_vi_by_path(vi, LoadMode.NONE, layout=True))
+    boxes = {
+        e.get("uid")
+        for diagram in interiors
+        for e in diagram.iterfind(".//SL__arrayElement[bounds]")
+    }
+    assert interior and boxes
+    graph, vi_name = load_vi_by_path(vi, LoadMode.NONE, layout=True)
+    layout = graph.get_layout(vi_name)
+    assert layout is not None and not layout.node_bounds.keys() & boxes
+    svg = render_vi(graph, vi_name)
     assert svg is not None
     drawn = set(re.findall(r'data-sink="([^"]+)"', svg))
     assert drawn and not drawn & interior

@@ -846,18 +846,18 @@ def _pane_stub_points(edge: Point, side: str, final_perp: float) -> list[Point]:
     return [edge, (ex, y_out), (final_perp, y_out), (final_perp, y_end)]
 
 
-_PROTOTYPE_WRAP_W = 260.0  # the width a prototype wraps to, before the panel grows
+_WRAP_W = 260.0  # the width a prototype or configuration wraps to
 
 
 def _wrap_at_commas(text: str, backend: Backend) -> list[str]:
-    """``text`` as lines no wider than ``_PROTOTYPE_WRAP_W`` where it can be,
+    """``text`` as lines no wider than ``_WRAP_W`` where it can be,
     broken after its commas. A piece wider than that stays whole on its own
     line: nothing is truncated."""
     lines: list[str] = []
     for piece in re.split(r"(?<=,) ", text):
         if lines and (
             backend.measure_text(lines[-1] + " " + piece, _PANE_TYPE_SIZE)
-            <= _PROTOTYPE_WRAP_W
+            <= _WRAP_W
         ):
             lines[-1] += " " + piece
         else:
@@ -1024,7 +1024,7 @@ def _draw_connector_panel(node: RenderNode, backend: Backend, theme: Theme) -> N
     # A node's configuration, under the terminal map.
     if node.configuration:
         widest = configuration_width(node.configuration, backend, _PANE_LABEL_SIZE)
-        inner_w = max(inner_w, min(widest, _PROTOTYPE_WRAP_W))
+        inner_w = max(inner_w, min(widest, _WRAP_W))
     section = layout_configuration(
         node.configuration, inner_w, backend, _PANE_LABEL_SIZE, _PANE_DESC_LH
     )

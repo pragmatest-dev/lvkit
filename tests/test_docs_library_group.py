@@ -1,5 +1,6 @@
 """Docs: the index lists a VI under its library, installation folder or project
-folder, never naming its page by it; a dependency with no description shows none."""
+folder, never naming its page by it; a dependency with no description shows none; the
+names a class or dependency stores are text in the page."""
 
 from __future__ import annotations
 
@@ -10,6 +11,8 @@ from lvkit.docs.html_generator import HTMLDocGenerator
 from lvkit.docs.html_generator.naming import library_group
 from lvkit.docs.page_names import PageName
 from lvkit.docs.utils import generate_dependency_description
+from lvkit.graph.models import ClassFieldEntry, ClassHierarchyInfo
+from lvkit.models import ClusterField, LVType, LVTypeKind
 
 
 def test_library_group_sources() -> None:
@@ -73,3 +76,36 @@ class _StubGraph:
 def test_unknown_stub_has_no_name_guessed_description() -> None:
     graph = _StubGraph()
     assert generate_dependency_description("Read File Contents.vi", graph) == ""  # type: ignore[arg-type]
+
+
+def test_a_class_page_escapes_the_names_the_class_stores(tmp_path: Path) -> None:
+    markup = "<img src=x onerror=alert(1)>"
+    markup_type = LVType(kind=LVTypeKind.TYPEDEF_REF, underlying_type=markup)
+    gen = HTMLDocGenerator(tmp_path, "t", "class")
+    page = gen._render_class_page(
+        ClassHierarchyInfo(
+            classname="C.lvclass",
+            parent_class=f'{markup}".lvclass',
+            child_classes=[f"{markup}Child.lvclass"],
+            fields=[
+                ClassFieldEntry(
+                    field=ClusterField(name=markup, type=markup_type),
+                    inherited=False,
+                )
+            ],
+            methods=[],
+        ),
+        {},
+    )
+    assert "<img" not in page
+    assert "<td>&lt;img src=x onerror=alert(1)&gt;</td>" in page
+    assert "<td><code>&lt;img src=x onerror=alert(1)&gt;</code></td>" in page
+    assert 'onerror=alert(1)&gt;&quot;.lvclass.html">' in page
+
+
+def test_a_dependency_link_is_escaped(tmp_path: Path) -> None:
+    gen = HTMLDocGenerator(tmp_path, "t", "vi")
+    gen.all_vis.add("A.vi")
+    html = gen._render_dependencies_section({"A.vi": ""}, lambda n: '"><b>.html')
+    assert "<b>" not in html
+    assert 'href="&quot;&gt;&lt;b&gt;.html"' in html

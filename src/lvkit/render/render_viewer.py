@@ -16,7 +16,6 @@ id; this viewer only rescales + pans it).
 from __future__ import annotations
 
 from html import escape
-from importlib.resources import files
 
 from ..render_view import Picture
 from .connector_pane_panel import (
@@ -35,6 +34,7 @@ from .picture_tabs import (
 )
 from .properties_panel import PROPERTIES_BUTTON, PROPERTIES_PANEL
 from .theme_control import THEME_CONTROL_BUTTON, THEME_CONTROL_SCRIPT
+from .viewer_template import viewer_page
 
 __all__ = ["build_ctl_viewer", "build_render_viewer", "build_tabbed_viewer"]
 
@@ -53,29 +53,24 @@ def _viewer_page(
     tabs_script: str = "",
     hidden_button: str = "",
 ) -> str:
-    template = (files("lvkit.render") / "templates" / "render_viewer.html").read_text(
-        encoding="utf-8"
-    )
-    html = (
-        template.replace("__TITLE__", escape(title))
-        .replace("__THEME_BTN__", THEME_CONTROL_BUTTON)
-        .replace("__THEME_SCRIPT__", THEME_CONTROL_SCRIPT)
-        .replace("__PROPERTIES_BTN__", properties_button)
-        .replace("__PROPERTIES_PANEL__", properties_panel)
-        .replace("__CONNECTOR_PANE_BTN__", connector_button)
-        .replace("__CONNECTOR_PANE_SCRIPT__", connector_script)
-        .replace("__CONNECTOR_PANE_CSS__", connector_css)
-        .replace("__HELP_TIP__", HELP_TIP)
-        .replace("__PICTURE_TABS__", tabs_button)
-        .replace("__PICTURE_TABS_CSS__", tabs_css)
-        .replace("__PICTURE_TABS_SCRIPT__", tabs_script)
-        .replace("__HIDDEN_BTN__", hidden_button)
-        .replace(
-            "__HIDDEN_OBJECTS_SCRIPT__", HIDDEN_OBJECTS_SCRIPT if hidden_button else ""
-        )
-        .replace("__SVG__", svg)
-    )
-    return "<!doctype html>\n<meta charset='utf-8'>\n" + html
+    markers = {
+        "__TITLE__": escape(title),
+        "__THEME_BTN__": THEME_CONTROL_BUTTON,
+        "__THEME_SCRIPT__": THEME_CONTROL_SCRIPT,
+        "__PROPERTIES_BTN__": properties_button,
+        "__PROPERTIES_PANEL__": properties_panel,
+        "__CONNECTOR_PANE_BTN__": connector_button,
+        "__CONNECTOR_PANE_SCRIPT__": connector_script,
+        "__CONNECTOR_PANE_CSS__": connector_css,
+        "__HELP_TIP__": HELP_TIP,
+        "__PICTURE_TABS__": tabs_button,
+        "__PICTURE_TABS_CSS__": tabs_css,
+        "__PICTURE_TABS_SCRIPT__": tabs_script,
+        "__HIDDEN_BTN__": hidden_button,
+        "__HIDDEN_OBJECTS_SCRIPT__": HIDDEN_OBJECTS_SCRIPT if hidden_button else "",
+        "__SVG__": svg,
+    }
+    return viewer_page("render_viewer.html", markers)
 
 
 def build_render_viewer(svg: str, *, title: str) -> str:

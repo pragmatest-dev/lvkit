@@ -106,6 +106,11 @@ NMUX_BY_NAME_NODE_CLASSES = frozenset({NODE_CLASS_NMUX, "decomposeClusterNode"})
 # position). Used by graph.op_walk's canonical lane-name resolver.
 NMUX_NAMED_LANE_NODE_CLASSES = NMUX_BY_NAME_NODE_CLASSES | {NODE_CLASS_EVENT_DATA_NODE}
 
+# Node classes made of rows the programmer adds, each named by what it carries: a
+# field of a cluster or class, or a property. A row keeps its name when another is
+# added above it, and not its position.
+NAMED_ROW_NODE_CLASSES = NMUX_NAMED_LANE_NODE_CLASSES | {NODE_CLASS_PROP_NODE}
+
 # Node classes whose terminals the file marks as the object the node acts on
 # (``dcoAgg``) and as its rows (``dcoList``): Bundle / Unbundle By Name, the
 # structure-boundary bundlers, Event Data and Event Filter Nodes, and the In Place
@@ -243,8 +248,8 @@ TUNNEL_CLASS_CASE_SEL = "caseSel"
 # An Event Structure's timeout input and its dynamic-registration pair
 TUNNEL_CLASS_EVENT_TIMEOUT = "eventTimeOut"
 TUNNEL_CLASS_EVENT_DYNAMIC = "eventDynDCO"
-# Node classes whose own subtree is a private implementation, not part of the
-# diagram.
+# Node classes that store the diagram implementing them, which is not part of the VI's
+# diagram (``xnode_interior.drop_xnode_interiors``).
 OPAQUE_NODE_CLASSES = frozenset({"xNode", NODE_CLASS_XDATA_NODE})
 
 # A Timed Loop's or Timed Sequence's two hidden Timing terminals (termList

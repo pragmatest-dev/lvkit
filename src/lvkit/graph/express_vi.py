@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..embedded_instances import CallerInstances, EmbeddedInstance
-from ..models import LVType
+from ..models import LVType, unique_names
 from ..vi_files import is_malleable_vi_file
 from .control_default import default_for, saved_default
 
@@ -39,6 +39,11 @@ class ExpressConfiguration:
 
     controls: tuple[ExpressControl, ...]
     unreadable: str | None = None
+
+    def by_name(self) -> list[tuple[str, ExpressControl]]:
+        """Each control with its name, made unique."""
+        names = unique_names(control.name for control in self.controls)
+        return list(zip(names, self.controls, strict=True))
 
 
 def _configuration_of(instance: EmbeddedInstance) -> ExpressConfiguration:

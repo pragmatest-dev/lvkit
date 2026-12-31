@@ -221,11 +221,10 @@ class TestFormatDiffConcise:
         self, vi_diff_pair
     ):
         # The removed wire's sink shares a containment path with an added
-        # "Bundle/Unbundle By Name" node, but the two are DIFFERENT changes
-        # (removed vs. added) -- a deletion must always show, even when an
-        # unrelated addition happens to live at the same path. Only a wire
-        # sharing its OWN change value (added wire + added node) is
-        # redundant with that node's instance_line and gets suppressed. The
+        # "Bundle/Unbundle By Name" node, but the two are DIFFERENT changes: a
+        # wire has its own row whatever else changed at the same path. Only a
+        # wire OF an added or removed node has none, as that node's line shows
+        # it. The
         # removed wire's source is an nMux (Bundle/Unbundle By Name) output,
         # so the label is the resolved FIELD name (``isSkipped``, stamped by
         # ``op_walk.stamp_nmux_lane_names`` from the VI's own embedded

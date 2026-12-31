@@ -23,10 +23,8 @@ more. This module stays a PURE builder: it just serializes whatever
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from html import escape
-from importlib.resources import files
 
 from ..graph.diff import ChangeMap
 from ..render_view import Picture
@@ -47,11 +45,9 @@ from .picture_tabs import (
 from .properties_panel import DIFF_PROPERTIES_BUTTON, DIFF_PROPERTIES_PANEL
 from .script_json import script_json
 from .theme_control import THEME_CONTROL_BUTTON, THEME_CONTROL_SCRIPT
+from .viewer_template import viewer_page
 
 __all__ = ["DiffPanels", "build_diff_viewer"]
-
-# The template's markers, e.g. ``__TITLE__``.
-_MARKER = re.compile(r"__[A-Z]+(?:_[A-Z]+)*__")
 
 
 @dataclass(frozen=True)
@@ -68,7 +64,6 @@ def build_diff_viewer(
     before_svg: str,
     after_svg: str,
     *,
-    title: str,
     before_label: str,
     after_label: str,
     netlist_rows: list[dict] | None = None,
@@ -94,8 +89,8 @@ def build_diff_viewer(
     passes the JSON in. ``None``/omitted renders an empty tree (``[]``).
 
     ``change_map``'s own ``"changes"`` (``ChangeMap.to_dict()``) already
-    includes VI-Properties/VIHealth/Signature changes as ordinary
-    ``kind="property"``/``"health"``/``"signature"`` entries (see
+    includes VI property and connector pane changes as ordinary
+    ``kind="property"``/``"connector_pane"`` entries (see
     ``graph.diff.diff_uid``) — the Flat list AND the header's "modified"
     tally pick them up for free, with no separate re-derivation from the two
     SVGs' embedded ``data-lv-*`` JSON.
@@ -106,8 +101,9 @@ def build_diff_viewer(
     ``panels``, for a VI, adds the front panel as a second picture on a Block
     Diagram / Front Panel tab; None gives no tab.
 
-    ``title``, the heading, is HTML; ``before_label`` and ``after_label``, which
-    also name the browser tab, are plain text.
+    ``before_label`` and ``after_label``, plain text, name the two versions: in
+    their panes, and together in the heading and the browser tab (the one name
+    when they are the same).
 
     Returns the full HTML document as a string, prefixed with a doctype +
     charset meta tag so it's a valid standalone file.
@@ -121,24 +117,20 @@ def build_diff_viewer(
 
     before_label = escape(before_label)
     after_label = escape(after_label)
-    page_title = (
-        before_label
-        if before_label == after_label
-        else f"{before_label} → {after_label}"
-    )
+    heading = page_title = before_label
+    if before_label != after_label:
+        page_title = f"{before_label} → {after_label}"
+        # The heading's line breaks before the arrow, never after it.
+        heading = f'{before_label} <span class="t-arr">&#8594; {after_label}</span>'
     control = first_picture is Picture.FRONT_PANEL
     tabbed = panels is not None
     panel_wraps = (
         _panel_wraps(panels, before_label, after_label) if panels is not None else ""
     )
 
-    template = (files("lvkit.render") / "templates" / "diff_viewer.html").read_text(
-        encoding="utf-8"
-    )
-
     markers = {
         "__PAGE_TITLE__": page_title,
-        "__TITLE__": title,
+        "__TITLE__": heading,
         "__BEFORE_LABEL__": before_label,
         "__AFTER_LABEL__": after_label,
         "__BEFORE_SVG__": before_svg,
@@ -174,10 +166,7 @@ def build_diff_viewer(
         "__FP_FRAME_PAIRS__": script_json(data.get("fp_frame_pairs", [])),
         "__HELP_TIP__": HELP_TIP,
     }
-    # One pass over the template: a VI's own string that spells a marker stays
-    # that string.
-    html = _MARKER.sub(lambda m: markers.get(m[0], m[0]), template)
-    return "<!doctype html>\n<meta charset='utf-8'>\n" + html
+    return viewer_page("diff_viewer.html", markers)
 
 
 def _panel_wraps(panels: DiffPanels, before_label: str, after_label: str) -> str:

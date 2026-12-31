@@ -7,8 +7,8 @@ docstring for the full pipeline this feeds into::
     graph (truth)  ->  NetlistModule (IR)  ->  { text render, diff render, viewer }
 
 ``build_netlist_from_graph`` is the entry point, consumed by ``lvnet``
-(``render_lvnet``); ``index_module`` is a post-build index used only by
-``diff.py``.
+(``render_lvnet``); ``index_module`` is a post-build index the diff looks nodes
+and structures up in.
 
 Split out of ``netlist.py`` purely to shrink it -- this is a mechanical,
 behavior-preserving move, not a design change. ``netlist.py`` re-exports
@@ -3034,8 +3034,9 @@ def build_netlist_from_graph(
 # index_module
 # ============================================================
 #
-# Not part of either text renderer's call graph -- used only by ``diff.py``
-# to look up a changed node/structure's full instance/scope by uid.
+# Not part of the lvnet renderer's call graph -- used by the diff (``diff.py``,
+# ``netlist_diff_helpers.py``) to look up a node/structure's full instance/scope by
+# uid.
 
 
 def index_module(

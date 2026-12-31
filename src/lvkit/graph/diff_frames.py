@@ -24,7 +24,8 @@ from ..models import (
     SequenceFrame,
 )
 from .core import uid_of
-from .lvnet_settings import settings_changes
+from .diff_settings import settings_changes
+from .lvnet_settings import settings_items
 from .models import (
     AnyGraphNode,
     CaseStructureNode,
@@ -110,20 +111,32 @@ def frame_change_text(
     label, and for a Conditional Disable or Type Specialization whether it is the
     subdiagram that runs (a Diagram Disable's label, ``Enabled``, already says it)."""
     shown = (frame_display(before, op_before), frame_display(after, op_after))
-    parts = []
-    if (
-        isinstance(op_after, DisableStructureNode)
-        and op_after.kind is not DisableStructureKind.DIAGRAM
-        and isinstance(before, CaseFrame)
-        and isinstance(after, CaseFrame)
-    ):
-        parts = settings_changes(
-            SubdiagramSettings(active=before.is_default),
-            SubdiagramSettings(active=after.is_default),
-        )
+    parts = settings_changes(
+        _subdiagram_settings(before, op_before), _subdiagram_settings(after, op_after)
+    )
     if shown[0] != shown[1] or not parts:
         parts.insert(0, transition(*shown))
     return "; ".join(parts)
+
+
+def _subdiagram_settings(frame: Frame, op: AnyGraphNode) -> SubdiagramSettings | None:
+    """Whether ``frame`` is the subdiagram that runs, for a Conditional Disable or
+    Type Specialization; ``None`` for a frame whose label already says it (a Diagram
+    Disable's ``Enabled``) and for every other structure."""
+    if (
+        isinstance(op, DisableStructureNode)
+        and op.kind is not DisableStructureKind.DIAGRAM
+        and isinstance(frame, CaseFrame)
+    ):
+        return SubdiagramSettings(active=frame.is_default)
+    return None
+
+
+def frame_active_text(frame: Frame, op: AnyGraphNode) -> str | None:
+    """What an added or removed frame says beside its label: ``active: True`` for the
+    subdiagram that runs, else nothing."""
+    items = settings_items(_subdiagram_settings(frame, op))
+    return "; ".join(f"{name}: {value}" for name, value in items) or None
 
 
 def _frame_shown(op: AnyGraphNode, frame: Frame) -> tuple[str, ...]:

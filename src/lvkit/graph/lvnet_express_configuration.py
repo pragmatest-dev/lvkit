@@ -7,7 +7,7 @@ is left out, and the setting is absent when every control is.
 
 from __future__ import annotations
 
-from ..models import ClusterField, LVType, LVTypeKind, unique_names
+from ..models import ClusterField, LVType, LVTypeKind
 from .express_vi import ExpressConfiguration
 from .lvnet_value_write import undecoded_text, value_text
 from .netlist_models import ValueText
@@ -26,11 +26,7 @@ def configuration_text(configuration: ExpressConfiguration) -> ValueText | None:
     ]
     held = {
         key: control.value
-        for control, key in zip(
-            configuration.controls,
-            unique_names(c.name for c in configuration.controls),
-            strict=True,
-        )
+        for key, control in configuration.by_name()
         if control.value is not None
         and not pane_holds_type_default(control.value, control.lv_type)  # type: ignore[arg-type]
     }

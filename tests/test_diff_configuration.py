@@ -33,6 +33,8 @@ from tests.timed_codegen_diagrams import (
 
 _BEFORE, _AFTER = "Before.vi", "After.vi"
 
+_TERMINAL = '<SL__arrayElement class="term"'
+
 Edit = Callable[[Vi], None]
 
 
@@ -59,25 +61,55 @@ def _loop_hiding_period(vi: Vi) -> None:
     )
 
 
-def _wired_loops(field: TimingField, source: str = "a.vi", *, loops: int = 1) -> Edit:
+def _hex(text: str) -> str:
+    return text.encode().hex().upper()
+
+
+def _named(vi: Vi, *fields: TimingField) -> None:
+    """Give every terminal that shows one of ``fields`` its name."""
+    for field in fields:
+        shown_field = f"<id>{_hex(str(int(field)))}</id>"
+        name = f"<englishName>{_hex(field.name)}</englishName>"
+        vi.root.nodes[:] = [
+            node.replace(shown_field, shown_field + name) for node in vi.root.nodes
+        ]
+
+
+def _loop_with_a_setting_shown_above(is_shown: bool) -> Edit:
+    """An Input Node with Period wired from ``a.vi`` and Mode from ``b.vi``, and with
+    ``is_shown`` Source Name above them; the uids are the same either way."""
+
+    def build(vi: Vi) -> None:
+        values = {n: vi.subvi(n, v=(0, I32, True))["v"] for n in ("a.vi", "b.vi")}
+        fields = (F.SOURCE_NAME, F.PERIOD, F.MODE)
+        timed = timed_loop(vi, input=[shown(field, I32) for field in fields])
+        vi.wire(values["a.vi"], timed.input[int(F.PERIOD)])
+        vi.wire(values["b.vi"], timed.input[int(F.MODE)])
+        _named(vi, *fields)
+        if not is_shown:
+            (at,) = [i for i, n in enumerate(vi.root.nodes) if _hex("MODE") in n]
+            head, _timing, _source, *rest = vi.root.nodes[at].split(_TERMINAL)
+            vi.root.nodes[at] = _TERMINAL.join([head, _timing, *rest]).replace(
+                '<termList elements="4">', '<termList elements="3">'
+            )
+
+    return build
+
+
+def _wired_loops(
+    field: TimingField, source: str | None = "a.vi", *, loops: int = 1
+) -> Edit:
     """``loops`` Timed Loops whose Input Node shows ``field``, wired from the subVI
-    ``source``; the uids are the same for every field and source."""
+    ``source`` (``None``: not wired); the uids are the same for every field and
+    source."""
 
     def build(vi: Vi) -> None:
         values = {n: vi.subvi(n, v=(0, I32, True))["v"] for n in ("a.vi", "b.vi")}
         for _ in range(loops):
             timed = timed_loop(vi, input=[shown(field, I32)])
-            vi.wire(values[source], timed.input[int(field)])
-        id_text, name = (
-            text.encode().hex().upper() for text in (str(int(field)), field.name)
-        )
-        vi.root.nodes[:] = [
-            node.replace(
-                f"<id>{id_text}</id>",
-                f"<id>{id_text}</id><englishName>{name}</englishName>",
-            )
-            for node in vi.root.nodes
-        ]
+            if source is not None:
+                vi.wire(values[source], timed.input[int(field)])
+        _named(vi, field)
 
     return build
 
@@ -201,6 +233,69 @@ def test_an_input_switched_to_another_setting_is_reported(
     ]
 
 
+@pytest.mark.parametrize("in_before", [False, True])
+def test_showing_or_hiding_an_input_above_others_rewires_nothing(
+    sources: Project, monkeypatch: pytest.MonkeyPatch, in_before: bool
+) -> None:
+    state = timing_state()
+    _states(monkeypatch, state, state)
+    changes, rows = _diff(
+        sources,
+        _loop_with_a_setting_shown_above(in_before),
+        _loop_with_a_setting_shown_above(not in_before),
+    )
+    detail = "-SOURCE_NAME" if in_before else "+SOURCE_NAME"
+    assert changes == [("modified", "Input Node", detail)]
+    assert rows == [
+        f"~ Input Node(PERIOD=a.vi.0, MODE=b.vi.0) -> Input Node.0 ({detail})"
+    ]
+
+
+def test_a_stored_value_says_its_input_is_wired_in_both_versions(
+    sources: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _states(monkeypatch, timing_state(period=100), timing_state(period=200))
+    changes, _ = _diff(sources, _wired_loops(F.PERIOD), _wired_loops(F.PERIOD))
+    detail = "Period: 100 (wired, not used) → 200 (wired, not used)"
+    assert changes == [("modified", "Input Node", detail)]
+
+
+def test_a_stored_value_says_its_input_is_wired_in_one_version(
+    sources: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _states(monkeypatch, timing_state(period=100), timing_state(period=200))
+    changes, _ = _diff(sources, _wired_loops(F.PERIOD, None), _wired_loops(F.PERIOD))
+    assert changes == [
+        ("modified", "Input Node", "Period: 100 → 200 (wired, not used)"),
+        ("added", "PERIOD", "← a.vi"),
+    ]
+
+
+def test_wiring_an_input_changes_no_setting(
+    sources: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state = timing_state(period=100)
+    _states(monkeypatch, state, state)
+    changes, _ = _diff(
+        sources, _wired_loops(F.PERIOD, None), _wired_loops(F.PERIOD)
+    )
+    assert changes == [("added", "PERIOD", "← a.vi")]
+
+
+def test_a_setting_kept_beside_the_timing_cluster_is_compared(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _states(
+        monkeypatch,
+        timing_state(target_data="old"),
+        timing_state(target_data="new"),
+    )
+    changes, _ = _diff(project, _loop(), _loop())
+    assert changes == [
+        ("modified", "Input Node", 'Target Specific Data: "old" → "new"')
+    ]
+
+
 def _left(vi: Vi, field: TimingField) -> None:
     timed_loop(vi, left=[shown(field, I32, output=True)])
 
@@ -288,24 +383,23 @@ def test_a_subvi_call_row_names_its_new_terminal(project: Project) -> None:
     ("before", "after", "detail"),
     [
         (
-            DataNodeState(unreadable="no type"),
+            DataNodeState(unreadable="no type", stored="01"),
             timing_state(mode=2),
-            "configuration not compared: before not read (no type)",
+            "configuration not compared (before: no type)",
         ),
         (
             timing_state(mode=2),
-            DataNodeState(unreadable="no type"),
-            "configuration not compared: after not read (no type)",
+            DataNodeState(unreadable="no type", stored="01"),
+            "configuration not compared (after: no type)",
         ),
         (
-            DataNodeState(unreadable="no type"),
-            DataNodeState(unreadable="bad"),
-            "configuration not compared: before not read (no type), "
-            "after not read (bad)",
+            DataNodeState(unreadable="no type", stored="01"),
+            DataNodeState(unreadable="no type", stored="02"),
+            "configuration not compared (before: no type; after: no type)",
         ),
         (
-            DataNodeState(unreadable="no type"),
-            DataNodeState(unreadable="no type"),
+            DataNodeState(unreadable="no type", stored="01"),
+            DataNodeState(unreadable="no type", stored="01"),
             None,
         ),
     ],
@@ -317,6 +411,7 @@ def test_unreadable_states(
     after: DataNodeState,
     detail: str | None,
 ) -> None:
+    """Two states that do not decode are compared by the bytes the file holds."""
     _states(monkeypatch, before, after)
     changes, _ = _diff(project, _loop(), _loop())
     assert changes == ([("modified", "Input Node", detail)] if detail else [])
@@ -472,5 +567,5 @@ def test_an_express_control_that_saves_no_value_holds_the_type_default(
     configurations = []
     for value in (None, "0"):
         node.express_vi = _express(ExpressControl("Count", _NUMBER, value))
-        configurations.append(node_configuration(node, None))
+        configurations.append(node_configuration(node, None, ()))
     assert configuration_changes(*configurations) == []

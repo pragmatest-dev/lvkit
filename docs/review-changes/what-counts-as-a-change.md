@@ -11,9 +11,12 @@ Each node and structure carries an id that LabVIEW saves with it. LVKit matches 
 | Added or removed a node, structure, constant or frame | Yes |
 | Rewired an input | Yes |
 | Made a node show another terminal, or one fewer | Yes, naming the terminal |
+| Set an Unbundle By Name, Bundle By Name or Property Node row to another field or property | Yes (`+code, -source`) |
+| Renamed a field of a cluster | Not on the nodes that use it |
 | Changed a node's settings: a Timed Loop's Input Node, an Express VI, a loop's stop condition | Yes, each changed setting with its old and new value |
 | Changed a constant's value | Yes (old and new with `-v`) |
 | Another subdiagram of a Conditional Disable structure became active | Yes (`active: False -> True`) |
+| LabVIEW changed the diagram inside an XNode, such as an Error Ring | No, an XNode is one node |
 | Moved a node on the block diagram, or wrapped it in a new structure, with the same wiring | No |
 | Moved, resized or recoloured a front-panel object | Yes, marked cosmetic |
 | Changed a free label's text | Yes |

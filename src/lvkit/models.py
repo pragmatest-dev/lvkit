@@ -1559,7 +1559,8 @@ class XDataNodeRole(StrEnum):
 
     @property
     def title(self) -> str:
-        """LabVIEW's name for the node: what every view a person reads calls it."""
+        """LabVIEW's name for the node: what the rendered diagram and the diff call
+        it."""
         return _DATA_NODE_TITLES[self]
 
 

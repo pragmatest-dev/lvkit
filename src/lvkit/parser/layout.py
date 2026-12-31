@@ -45,6 +45,7 @@ from .utils import (
     saved_version,
 )
 from .xml_trees import parsed_xml
+from .xnode_interior import drop_xnode_interiors
 
 Point = tuple[float, float]
 Rect = tuple[float, float, float, float]  # x1, y1, x2, y2
@@ -1734,6 +1735,7 @@ def build_layout(vi_or_bd: Path, roots: LibraryRoots) -> Layout:
     else:
         bd = vi_or_bd
     root_elem = ET.parse(bd).getroot()
+    drop_xnode_interiors(root_elem)
     main_xml = bd.parent / f"{bd.stem.replace('_BDHb', '')}.xml"
     return build_layout_from_root(
         root_elem,

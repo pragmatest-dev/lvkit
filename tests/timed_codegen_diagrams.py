@@ -301,11 +301,14 @@ def stored_state(
 _TEXT_FIELDS = {F.SOURCE_NAME, F.STRUCTURE_NAME, F.SOURCE_TYPE, F.SECONDARY_SOURCE_TYPE}
 
 
-def timing_state(listed: tuple[int, ...] = (), **timing: str | int) -> DataNodeState:
+def timing_state(
+    listed: tuple[int, ...] = (), target_data: str = "", **timing: str | int
+) -> DataNodeState:
     """An Input Node's stored state whose ``Timing`` fields have LabVIEW's own labels:
     ``timing`` by the ``TimingField`` names in lower case, every other field its type's
     default (``0`` or an empty string); ``listed`` are the fields the node offers as
-    terminals."""
+    terminals and ``target_data`` is the text of the ``Target Specific Data`` setting
+    beside the cluster."""
     fields, held = [], {}
     for member in TimingField:
         is_text = member in _TEXT_FIELDS
@@ -325,6 +328,11 @@ def timing_state(listed: tuple[int, ...] = (), **timing: str | int) -> DataNodeS
             "Timing": held,
             "Size": [{"ID": str(int(field_id))} for field_id in listed],
             "Hidden": [],
+            "Invisible": "''",
+            "Input?": "''",
+            "timing src wired?": "''",
+            "Target Specific Data": f"'{target_data}'",
+            "G Only Data": "''",
         },
         LVType(
             kind=LVTypeKind.CLUSTER,
@@ -333,6 +341,11 @@ def timing_state(listed: tuple[int, ...] = (), **timing: str | int) -> DataNodeS
                 ClusterField(name="Timing", type=cluster),
                 ClusterField(name="Size", type=ids),
                 ClusterField(name="Hidden", type=ids),
+                ClusterField(name="Invisible", type=ids),
+                ClusterField(name="Input?", type=ids),
+                ClusterField(name="timing src wired?", type=ids),
+                ClusterField(name="Target Specific Data", type=ids),
+                ClusterField(name="G Only Data", type=ids),
             ],
         ),
     )

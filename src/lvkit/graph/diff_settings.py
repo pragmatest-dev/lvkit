@@ -12,34 +12,32 @@ to, which LabVIEW decides by the structure's own uid.
 
 from __future__ import annotations
 
-from dataclasses import replace
-
+from ..diff.text import transition
 from .border_kind import BorderKind
-from .lvnet_settings import settings_changes
+from .lvnet_settings import changed_settings
+from .netlist_diff_helpers import compared_settings
 from .netlist_models import (
-    ExpressViSettings,
     NetlistFeedback,
     NetlistInstance,
     NetlistItem,
     NetlistModule,
     NetlistScope,
     NodeSettings,
-    XDataNodeSettings,
 )
 
 # One item that carries settings: a node, a structure or a Feedback Node.
 SettingsHolder = NetlistInstance | NetlistScope | NetlistFeedback
 
 
-def compared_settings(settings: NodeSettings | None) -> NodeSettings | None:
-    """``settings`` without what is not compared as a setting: a configuration is
-    compared field by field (``diff.configuration``), and a data node's ``object``
-    is the handle of its structure, whose uid LabVIEW may re-assign."""
-    if isinstance(settings, XDataNodeSettings):
-        return replace(settings, configuration=None, object=None)
-    if isinstance(settings, ExpressViSettings):
-        return replace(settings, configuration=None)
-    return settings
+def settings_changes(
+    before: NodeSettings | None, after: NodeSettings | None
+) -> list[str]:
+    """``name: old → new`` for each setting whose value differs between two settings
+    of one kind."""
+    return [
+        f"{name}: {transition(old, new)}"
+        for name, old, new in changed_settings(before, after)
+    ]
 
 
 def _entries(item: SettingsHolder) -> list[tuple[str, NodeSettings | None]]:
@@ -60,7 +58,7 @@ def _entries(item: SettingsHolder) -> list[tuple[str, NodeSettings | None]]:
 
 
 def settings_change_text(before: SettingsHolder, after: SettingsHolder) -> str:
-    """``mode: and -> or``-style text of every setting that differs between two
+    """``mode: and → or``-style text of every setting that differs between two
     versions of one node or structure, a configuration aside, joined by ``; ``
     (empty when none)."""
     changed: list[str] = []

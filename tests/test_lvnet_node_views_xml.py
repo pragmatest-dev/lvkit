@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from lvkit import embedded_instances
 from lvkit.graph.lvnet_parse import parse_lvnet
 from lvkit.graph.lvnet_reconstruct import reconstruct_module
 from lvkit.graph.netlist import build_netlist_from_graph, render_lvnet
@@ -360,6 +361,45 @@ def test_an_express_vi_call_with_every_control_at_its_default_has_no_setting(
     _assert_round_trips(views, "Caller.vi")
     node = _instance_json(views.json["body"], "108")
     assert node["settings"]["configuration"] is None
+
+
+@pytest.mark.parametrize(
+    "original",
+    ["subElapsed.vi", "subElapsedTime.vi"],
+    ids=["no catalog Python", "catalog Python"],
+)
+def test_an_express_vi_copy_that_cannot_be_read_is_a_problem_and_a_gap(
+    project: Project,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    original: str,
+) -> None:
+    """The settings are in the copy, so the catalog's Python (Elapsed Time) can't run
+    without it either: its defaults are not what the dialog was set to."""
+    parse_vi = embedded_instances.parse_vi
+
+    def failing(*args: object, **kwargs: object):
+        if Path(str(kwargs.get("source_override"))).name == "0":
+            raise ValueError("block diagram heap is damaged")
+        return parse_vi(*args, **kwargs)
+
+    monkeypatch.setattr(embedded_instances, "parse_vi", failing)
+    views = _express_views(project, tmp_path, monkeypatch, original=original)
+
+    reason = (
+        "the copy of the VI saved in this VI's own file for this call "
+        f"(instance 0 of {original}) could not be read: "
+        "ValueError: block diagram heap is damaged"
+    )
+    assert [p.reason for p in views.graph.problems()] == [reason]
+    assert views.diagram.splitlines()[0] == (
+        f"    express-vi '{original}'#108 "
+        'with (configuration=?(reason="block diagram heap is damaged")):'
+    )
+    package = project.generate("Caller.vi")
+    assert [gap.reason for gap in package.gaps] == [reason]
+    with pytest.raises(NotImplementedError, match="heap is damaged"):
+        package.function()
 
 
 def test_a_call_of_a_malleable_vi_copy_stays_a_subvi(

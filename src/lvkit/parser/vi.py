@@ -14,7 +14,7 @@ import math
 import struct
 import warnings
 import xml.etree.ElementTree as ET
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -69,7 +69,6 @@ from .constants import (
     NODE_CLASS_PROP_NODE,
     NODE_CLASS_SCANF,
     NODE_CLASS_SHIFT_REG,
-    OPAQUE_NODE_CLASSES,
     OPERATION_NODE_CLASSES,
     STRUCTURE_NODE_CLASSES,
     TERMINAL_CLASS,
@@ -234,6 +233,7 @@ from .utils import (
 )
 from .wire_description import wire_description
 from .xml_trees import parsed_xml, xml_scope
+from .xnode_interior import drop_xnode_interiors
 from .xnode_links import (
     name_terminals_by_id,
     resolve_xnode_libraries,
@@ -618,6 +618,7 @@ def _parse_block_diagram(
     owning both semantics and positions from one pass.
     """
     root = parsed_xml(bd_xml)
+    drop_xnode_interiors(root)
     _inline_dco_definitions(root)
 
     nodes = _extract_nodes(root)
@@ -955,21 +956,6 @@ def _inline_dco_definitions(root: ET.Element) -> None:
                 mark_paired_output(dco, term, definition)
 
 
-def _iter_diagram_elements(root: ET.Element) -> Iterator[ET.Element]:
-    """Every element under ``root`` in document order, except what lies inside an
-    XNode (``class="xNode"``, e.g. Error Ring, or ``class="xDataNode"``, a Timed
-    Loop's data node): an XNode is one node on the block diagram, and the
-    implementation diagram it stores internally (its own Format String,
-    shift-register node, ...) is not part of the VI's diagram. The XNode element
-    itself is yielded; its subtree is not."""
-    stack = [root]
-    while stack:
-        elem = stack.pop()
-        yield elem
-        if elem.get("class") not in OPAQUE_NODE_CLASSES:
-            stack.extend(reversed(elem))
-
-
 def _extract_nodes(root: ET.Element) -> list[ParsedNode]:
     """Extract nodes from the block diagram using node type factory.
 
@@ -983,7 +969,7 @@ def _extract_nodes(root: ET.Element) -> list[ParsedNode]:
     by_class: dict[str, list[ET.Element]] = {}
     generic: list[ET.Element] = []
     disable_elems: list[ET.Element] = []
-    for elem in _iter_diagram_elements(root):
+    for elem in root.iter():
         # `.//*[@class=X]` matches descendants only — exclude root from buckets.
         if elem is not root:
             cls = elem.get("class")
@@ -1067,18 +1053,11 @@ def _resolve_bound_control_types(
 
 
 def _extract_wires(root: ET.Element) -> list[ParsedWire]:
-    """Extract wires (signals) from the block diagram (``_iter_diagram_elements``: a
-    wire of an XNode's implementation diagram is not one)."""
+    """Extract wires (signals) from the block diagram."""
     wires = []
     declared = declared_outputs(root)
-    signals = (
-        sig
-        for elem in _iter_diagram_elements(root)
-        if elem.tag == "signalList"
-        for sig in elem.findall("SL__arrayElement[@class='signal']")
-    )
 
-    for sig in signals:
+    for sig in root.findall(".//signalList/SL__arrayElement[@class='signal']"):
         uid = sig.get("uid") or ""
         terms: list[str] = [
             t_uid
@@ -1460,9 +1439,7 @@ def _walk_and_extract_terminals(
     tunnel_inner_types: dict[str, str],
     fp_term_parent: dict[str, str] | None = None,
 ) -> None:
-    """Walk XML tree, extracting terminals and tracking sRN containment. An XNode's
-    own terminals are read; its implementation diagram is not part of the VI's
-    (``_iter_diagram_elements``)."""
+    """Walk XML tree, extracting terminals and tracking sRN containment."""
     elem_uid = elem.get("uid")
     elem_class = elem.get("class", "")
 
@@ -1491,9 +1468,6 @@ def _walk_and_extract_terminals(
             tunnel_inner_types,
             fp_term_parent,
         )
-
-    if elem_class in OPAQUE_NODE_CLASSES:
-        return
 
     # Record sRN → structure containment
     if elem_uid and elem_class == NODE_CLASS_SHIFT_REG and current_structure_uid:

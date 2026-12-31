@@ -70,7 +70,7 @@ def test_a_compound_arithmetic_mode_change_is_a_modified_node(tmp_path: Path) ->
         "node",
         "modified",
     )
-    assert change["detail"] == "mode: and -> or"
+    assert change["detail"] == "mode: and → or"
     text = format_diff(before.graph, after.graph, before.vi, after.vi)
     assert text.splitlines() == [
         "~ Compound Arithmetic [mode: or](1=True) -> Compound Arithmetic.0 "
@@ -93,7 +93,7 @@ def test_a_while_loop_stop_condition_change_is_a_modified_structure(
         "structure",
         "modified",
     )
-    assert change["detail"] == "stop: if-true -> if-false"
+    assert change["detail"] == "stop: if-true → if-false"
     text = format_diff(before.graph, after.graph, before.vi, after.vi)
     assert text.splitlines() == ["~ while (False): (stop: if-true -> if-false)"]
 

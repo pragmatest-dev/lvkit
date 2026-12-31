@@ -39,12 +39,13 @@ class ClassPageMixin:
         if hierarchy.parent_class:
             parts.append(
                 f"<p><strong>Inherits from:</strong> "
-                f'<a href="{class_link(hierarchy.parent_class)}">'
-                f"<code>{hierarchy.parent_class}</code></a></p>"
+                f'<a href="{escape(class_link(hierarchy.parent_class))}">'
+                f"<code>{escape(hierarchy.parent_class)}</code></a></p>"
             )
         if hierarchy.child_classes:
             items = "".join(
-                f'<li><a href="{class_link(c)}"><code>{c}</code></a></li>'
+                f'<li><a href="{escape(class_link(c))}">'
+                f"<code>{escape(c)}</code></a></li>"
                 for c in hierarchy.child_classes
             )
             parts.append(
@@ -65,7 +66,7 @@ class ClassPageMixin:
         rows = []
         for entry in fields:
             f = entry.field
-            type_str = f.type.underlying_type if f.type else "Any"
+            type_str = (f.type.underlying_type if f.type else None) or "Any"
             origin = "inherited" if entry.inherited else "own"
             origin_badge = (
                 f'<span class="field-origin field-origin-{origin}">{origin}</span>'
@@ -73,8 +74,8 @@ class ClassPageMixin:
             rows.append(
                 f"""
             <tr>
-                <td>{f.name}</td>
-                <td><code>{type_str}</code></td>
+                <td>{escape(f.name)}</td>
+                <td><code>{escape(type_str)}</code></td>
                 <td>{origin_badge}</td>
             </tr>
             """

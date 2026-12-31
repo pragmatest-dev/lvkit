@@ -183,11 +183,12 @@ VI health is never a diff row in either tier (see [JSON output](#json-output)).
 
 A `frame` or `value` change (a whole case or sequence frame added, removed or
 reselected) has no line of its own: its tag is on the quoted frame header, such as
-`+ "4":` for a new case value with content inside it. A wire change prints as its own line (the sink and the source it is wired to)
-only when no node with the same change tag is at the same depth; an added wire
-beside an added node is already in that node's `name(port=net, ...) -> outNets`
-line. A removed wire beside an added node still prints, so a deletion always
-shows. A constant edited in place (same uid, new value or type) is an ordinary `~`
+`+ "4":` for a new case value with content inside it; an added or removed
+subdiagram of a Conditional Disable structure that is the active one says so
+(`+ "SYM==C": active: True`). A wire change prints as its own line: the sink and
+the source it is wired to. The wires of an added or removed node have no line of
+their own, because that node's `name(port=net, ...) -> outNets` line already
+shows them. A constant edited in place (same uid, new value or type) is an ordinary `~`
 row.
 
 If the two VIs are identical, `--format text` (default and `--verbose`) prints a
@@ -242,7 +243,12 @@ for a modified element the prior-version `bounds_before`/`path_before` —
 always `null` for a property/connector_pane entry, which has no diagram
 element of its own). A modified node's `detail` lists only what changed: a
 Timed Loop's Input Node or an Express VI has one part per changed setting
-(`Period: 100 → 200; Mode: 3 → 2`), not its whole configuration. A wire's sink
+(`Period: 100 → 200; Mode: 3 → 2`), not its whole configuration. A setting whose
+input is wired says so (`Period: 100 (wired, not used) → 200`), because LabVIEW
+then takes the wire's value. When a version's settings can't be read, the part is
+`configuration not compared (before: …)` with the reason. A Bundle By Name,
+Unbundle By Name or Property Node row set to another field or property is
+one gained and one lost (`+code, -source`). A wire's sink
 terminal, which the rendered diagram tags its drawn wire with (`data-sink`), is its entry's `uid`; `path_before_sink` is the same for
 `path_before` and `chain_sinks` has one per `chain_paths` entry. A property entry's `uid` is `property:{raw_field}` (the
 underlying `VIProperties`/`KindProps` field name, e.g. `property:lock_state`
@@ -328,7 +334,8 @@ in a review, or hosted as a static CI artifact.
 
 A **Flat / Tree** toggle sits above the change list. **Flat** (the default)
 is the numbered list in engine order, one row per change, each cut at the
-panel's width; the selected row shows its full text. **Tree** regroups
+panel's width; the selected row scrolls into view and shows its full text (a very
+long one scrolls inside the row). **Tree** regroups
 the SAME list by containment into exactly the structure the `text`
 containment tree above prints (the same rows, computed with it):
 a structure is a recursion point, its frames are quoted sub-headers, and

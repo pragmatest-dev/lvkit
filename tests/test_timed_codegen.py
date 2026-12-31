@@ -568,14 +568,12 @@ def test_a_wired_hidden_data_node_terminal_is_an_error(
 def test_an_unreadable_stored_state_is_written_as_unknown(
     project: Project, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    unreadable_state(monkeypatch, "the state of data node 1 is not read")
+    unreadable_state(monkeypatch, "its type is not known")
     vi = Vi(NAME)
     timed_loop(vi, input=[shown(F.PERIOD, I32)])
     project.add(vi)
     views = project.views(NAME)
-    assert 'configuration=?(reason="the state of data node 1 is not read")' in (
-        views.lvnet
-    )
+    assert 'configuration=?(reason="its type is not known")' in views.lvnet
     assert "in @1 : I32 unwired ; default ?" in views.lvnet
 
 

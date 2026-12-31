@@ -12,7 +12,6 @@ an import cycle). ``text``/``json`` never call the renderer.
 from __future__ import annotations
 
 import json
-from html import escape
 from pathlib import Path
 from typing import NamedTuple
 
@@ -205,24 +204,12 @@ def diff_vi_files(
         cmap,
         before_svg,
         after_svg,
-        title=_diff_title(before_label, after_label),
         before_label=before_label,
         after_label=after_label,
         netlist_rows=rows_to_json(rows),
         panels=panels,
     )
     return DiffBody(body, display_a, display_b, dependencies, problems, keys)
-
-
-def _diff_title(before_label: str, after_label: str) -> str:
-    """The viewer's heading, as HTML: the two versions' names, or the one name
-    when they are the same. The line breaks before the arrow, never after it."""
-    if before_label == after_label:
-        return escape(before_label)
-    return (
-        f'{escape(before_label)} <span class="t-arr">&#8594; '
-        f"{escape(after_label)}</span>"
-    )
 
 
 def _diff_controls(
@@ -291,7 +278,6 @@ def _diff_controls(
             cmap,
             before_svg,
             after_svg,
-            title=_diff_title(before_label, after_label),
             before_label=before_label,
             after_label=after_label,
             netlist_rows=rows_to_json(ctl_diff_rows(graph_a, graph_b, key_a, key_b)),
