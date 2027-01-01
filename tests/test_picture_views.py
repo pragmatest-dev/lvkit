@@ -4,9 +4,12 @@ SVG."""
 
 from __future__ import annotations
 
+import json
 import re
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
+from xml.sax.saxutils import quoteattr
 
 import pytest
 
@@ -112,6 +115,7 @@ def test_combined_svg_holds_both_pictures_with_the_diagram_first(
         'data-lv-view="front-panel"'
     )
     assert ">Elements in array<" in svg
+    assert "execution" in json.loads(ET.fromstring(svg).attrib["data-lv-properties"])
 
 
 def _inner(width: int, height: int, x: int = 0, y: int = 0, extra: str = "") -> str:
@@ -138,6 +142,14 @@ def test_the_combined_svg_nests_each_picture_at_its_own_viewbox_origin() -> None
         svg,
     )
     assert second and 'viewBox="-12 -12 120 90"' in second.group(0)
+
+
+def test_text_of_a_vi_on_the_combined_svg_root_stays_inside_its_attribute() -> None:
+    properties = json.dumps({"help_url": "x\" onload=\"alert(1)// <b>"})
+    bd = _inner(300, 200, extra=f" data-lv-properties={quoteattr(properties)}")
+    root = ET.fromstring(render_combined_svg(bd, _inner(120, 90), title="T"))
+    assert root.attrib["data-lv-properties"] == properties
+    assert "onload" not in root.attrib
 
 
 def test_the_combined_svg_has_no_tab_strip_in_its_markup_but_a_script() -> None:

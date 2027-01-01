@@ -60,7 +60,8 @@ internet connection (see
 Nodes are color-coded by kind and a legend is drawn in the
 corner: in `deps` mode, VI/library/class/typedef, plus a grey stub node for
 any dependency `visualize` couldn't resolve; in `dataflow` mode, SubVI call/
-primitive operation/structure/constant. Clicking a node populates a
+primitive operation/structure/constant, and any other node (a variable, a
+Formula Node, a label) is grey. Clicking a node populates a
 properties panel with its details.
 
 ## Unresolved SubVIs

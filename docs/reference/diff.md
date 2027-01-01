@@ -246,7 +246,8 @@ Timed Loop's Input Node or an Express VI has one part per changed setting
 (`Period: 100 → 200; Mode: 3 → 2`), not its whole configuration. A setting whose
 input is wired says so (`Period: 100 (wired, not used) → 200`), because LabVIEW
 then takes the wire's value. When a version's settings can't be read, the part is
-`configuration not compared (before: …)` with the reason. A Bundle By Name,
+`configuration not compared (before: …)` with the reason; an Express VI that can't
+be read in either version has no such part, only a warning for each. A Bundle By Name,
 Unbundle By Name or Property Node row set to another field or property is
 one gained and one lost (`+code, -source`). A wire's sink
 terminal, which the rendered diagram tags its drawn wire with (`data-sink`), is its entry's `uid`; `path_before_sink` is the same for
