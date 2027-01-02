@@ -4,6 +4,6 @@
     "networkx==3.4.2",
     "pylabview==0.1.2",
     "hightime==1.0.0",
-    "lvkit==0.9.4"
+    "lvkit==0.9.5"
   ]
 }
