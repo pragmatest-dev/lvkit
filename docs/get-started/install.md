@@ -33,7 +33,7 @@ lvkit --version
 ```
 
 ```text
-lvkit 0.9.4
+lvkit 0.9.5
 ```
 
 `lvkit visualize` needs `pyvis` as well (`pip install lvkit[visualize]`). Running a generated front panel needs `pip install lvkit[panel]`.

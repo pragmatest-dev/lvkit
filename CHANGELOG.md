@@ -3,6 +3,8 @@
 lvkit follows semantic versioning.
 
 ## [Unreleased]
+
+## [0.9.5] - 2027-01-02
 - **Fix: `lvkit diff` says which setting of a Timed Loop changed** — a changed Input Node printed its whole configuration before and after; its row now reads `Input Node(…) -> Timing (Mode: 3 'Process missed periods, …' -> 2 'Discard missed periods, …')`, one entry per changed setting, in the text report, both lists of the viewer and JSON `detail`. An Express VI call's configuration is compared the same way. The diff calls the four data nodes by their LabVIEW names (`Input Node`, `Left Data Node`, …), not `XDataNode`, with `#n` when there are several of that name; one whose terminal was switched to another setting or reading says so (`+Priority, -Period`). A changed setting whose input is wired says that its stored value is not used (`Period: 100 (wired, not used) -> 200 (wired, not used)`).
 - **Fix: an Express VI whose saved settings can't be read is always reported** — for one lvkit has Python for, such as Elapsed Time, nothing said so, and `generate` converted the call without its settings. The run is now Partial, and the call is a gap that gives the reason: a warning, and `NotImplementedError` where it would run.
 - **Fix: `lvkit diff` reports a Bundle By Name, Unbundle By Name or Property Node row set to another field or property** — reading `code` instead of `source` printed "No changes detected."; the node's row now says `(+code, -source)`.
