@@ -807,6 +807,8 @@ class NetlistInstance:
     # JSON ``settings``, but never folds into ``name``/``NetRef`` -- net names and
     # occurrence tags stay what they are (an And and an Or Compound Arithmetic are
     # different COMPONENTS but must not become different NET-naming identities).
+    # Only a diff's rows name an unlabelled data node by its ``role``
+    # (``netlist_diff_helpers.diff_net_names``).
     settings: (
         FunctionSettings
         | XDataNodeSettings

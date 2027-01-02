@@ -11,6 +11,7 @@ from __future__ import annotations
 import pytest
 
 from lvkit.graph.border_kind import BorderKind
+from lvkit.graph.diff_settings import settings_changes
 from lvkit.graph.lvnet_grammar import LVNET_SETTINGS_BY_KEYWORD
 from lvkit.graph.lvnet_parse import (
     LvnetParseError,
@@ -22,7 +23,6 @@ from lvkit.graph.lvnet_settings import (
     lvnet_settings_group,
     read_header_settings,
     settings_absent,
-    settings_changes,
     settings_to_json,
 )
 from lvkit.graph.netlist import (
@@ -772,8 +772,8 @@ def test_the_diff_shows_the_settings_and_what_changed() -> None:
     names = net_names(module)
     line = instance_line(instance, set(), names)
     assert line.startswith("Compound Arithmetic [mode: or](1=a)")
-    assert settings_changes(before, after) == ["mode: and -> or"]
+    assert settings_changes(before, after) == ["mode: and → or"]
     assert settings_changes(after, after) == []
     assert settings_changes(
         ForLoopSettings(), ForLoopSettings(parallel=True, parallel_instances=4)
-    ) == ["parallel: False -> True", "parallel-instances: ? -> 4"]
+    ) == ["parallel: False → True", "parallel-instances: ? → 4"]

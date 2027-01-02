@@ -15,8 +15,17 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from ..models import CaseFrame, EventFrame, Frame, SequenceFrame
+from ..diff.text import transition
+from ..models import (
+    CaseFrame,
+    DisableStructureKind,
+    EventFrame,
+    Frame,
+    SequenceFrame,
+)
 from .core import uid_of
+from .diff_settings import settings_changes
+from .lvnet_settings import settings_items
 from .models import (
     AnyGraphNode,
     CaseStructureNode,
@@ -25,6 +34,7 @@ from .models import (
     SequenceNode,
 )
 from .netlist_build import case_frame_label_gn, case_selector_type_gn
+from .netlist_models import SubdiagramSettings
 from .op_walk import _selector_label, selector_shown_values
 from .operations import frame_position
 
@@ -92,6 +102,41 @@ def frame_display(frame: Frame, op: AnyGraphNode) -> str:
     if isinstance(frame, EventFrame):
         return frame.event_label or "event frame"
     return "frame"
+
+
+def frame_change_text(
+    before: Frame, op_before: AnyGraphNode, after: Frame, op_after: AnyGraphNode
+) -> str:
+    """What changed in a frame whose value differs (``frame_value_changed``): its
+    label, and for a Conditional Disable or Type Specialization whether it is the
+    subdiagram that runs (a Diagram Disable's label, ``Enabled``, already says it)."""
+    shown = (frame_display(before, op_before), frame_display(after, op_after))
+    parts = settings_changes(
+        _subdiagram_settings(before, op_before), _subdiagram_settings(after, op_after)
+    )
+    if shown[0] != shown[1] or not parts:
+        parts.insert(0, transition(*shown))
+    return "; ".join(parts)
+
+
+def _subdiagram_settings(frame: Frame, op: AnyGraphNode) -> SubdiagramSettings | None:
+    """Whether ``frame`` is the subdiagram that runs, for a Conditional Disable or
+    Type Specialization; ``None`` for a frame whose label already says it (a Diagram
+    Disable's ``Enabled``) and for every other structure."""
+    if (
+        isinstance(op, DisableStructureNode)
+        and op.kind is not DisableStructureKind.DIAGRAM
+        and isinstance(frame, CaseFrame)
+    ):
+        return SubdiagramSettings(active=frame.is_default)
+    return None
+
+
+def frame_active_text(frame: Frame, op: AnyGraphNode) -> str | None:
+    """What an added or removed frame says beside its label: ``active: True`` for the
+    subdiagram that runs, else nothing."""
+    items = settings_items(_subdiagram_settings(frame, op))
+    return "; ".join(f"{name}: {value}" for name, value in items) or None
 
 
 def _frame_shown(op: AnyGraphNode, frame: Frame) -> tuple[str, ...]:

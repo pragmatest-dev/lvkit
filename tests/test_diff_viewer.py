@@ -51,7 +51,6 @@ class TestBuildDiffViewerEndToEnd:
             cmap,
             before_svg,
             after_svg,
-            title="run.vi",
             before_label="before",
             after_label="after",
         )
@@ -91,11 +90,9 @@ class TestBuildDiffViewerEndToEnd:
             cmap,
             before_svg,
             after_svg,
-            title="run.vi diff",
             before_label="v1",
             after_label="v2",
         )
-        assert "run.vi diff" in html
         assert "v1" in html and "v2" in html
         # placeholders fully substituted -- no leftover markers.
         for marker in (
@@ -156,13 +153,11 @@ class TestBuildDiffViewerPureUnit:
             cmap,
             before_svg,
             after_svg,
-            title="Stub VI",
             before_label="rev-a",
             after_label="rev-b",
         )
 
         assert html.startswith("<!doctype html>")
-        assert "Stub VI" in html
         assert "rev-a" in html and "rev-b" in html
         assert "BEFORE-MARKER" in html and "AFTER-MARKER" in html
         # the shared diagram-theme control (button + its persistence script) is
@@ -202,7 +197,6 @@ class TestConnectorPaneDiffWiring:
             cmap,
             "<svg id='b'>B</svg>",
             "<svg id='h'>A</svg>",
-            title="Stub VI",
             before_label="a",
             after_label="b",
         )
@@ -263,7 +257,6 @@ class TestThemeAdaptiveChrome:
             cmap,
             "<svg id='b'>B</svg>",
             "<svg id='h'>A</svg>",
-            title="Stub VI",
             before_label="a",
             after_label="b",
         )
@@ -313,7 +306,6 @@ class TestPaneRegistrationAndBlendReveal:
             cmap,
             "<svg id='b'>B</svg>",
             "<svg id='h'>A</svg>",
-            title="Stub VI",
             before_label="a",
             after_label="b",
         )
@@ -428,7 +420,6 @@ class TestNetlistTreeInViewer:
             cmap,
             "<svg id='b'>BEFORE-MARKER</svg>",
             "<svg id='h'>AFTER-MARKER</svg>",
-            title="run.vi",
             before_label="before",
             after_label="after",
             netlist_rows=rows_to_json(rows),
@@ -451,7 +442,6 @@ class TestNetlistTreeInViewer:
             cmap,
             "<svg></svg>",
             "<svg></svg>",
-            title="t",
             before_label="a",
             after_label="b",
         )
@@ -477,7 +467,7 @@ class TestNetlistTreeInViewer:
             "rows = netlist_diff_rows(ga, gb, na, nb)\n"
             "html = build_diff_viewer(\n"
             "    cmap, '<svg></svg>', '<svg></svg>',\n"
-            "    title='t', before_label='a', after_label='b',\n"
+            "    before_label='a', after_label='b',\n"
             "    netlist_rows=rows_to_json(rows),\n"
             ")\n"
             "print(hashlib.sha256(html.encode()).hexdigest())\n"

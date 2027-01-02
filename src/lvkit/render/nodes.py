@@ -58,7 +58,6 @@ from ..models import (
     ClusterField,
     LVType,
     Terminal,
-    XDataNodeRole,
     bundle_unbundle_name,
     leading_element,
     unique_names,
@@ -1143,21 +1142,13 @@ def _xnode_glyph(node: PrimitiveNode) -> XNodeGlyph:
     )
 
 
-_DATA_NODE_TITLES = {
-    XDataNodeRole.INPUT: "Input Node",
-    XDataNodeRole.LEFT_DATA: "Left Data Node",
-    XDataNodeRole.RIGHT_DATA: "Right Data Node",
-    XDataNodeRole.OUTPUT: "Output Node",
-}
-
-
 def _data_node_glyph(node: PrimitiveNode, ctx: GlyphContext) -> XNodeGlyph:
     """A Timed Loop or Timed Sequence data node: an XNode whose header is its role
     (the owning structure's tags name it) and whose rows are the fields it shows,
     each labelled by the ``Timing`` field its terminal ``<id>`` names. The hidden
     Timing terminal draws no row. Row spans are the heap's own, as for any XNode."""
     owner = ctx.timed_owners.get(node.id)
-    title = _DATA_NODE_TITLES[owner.role] if owner else ""
+    title = owner.role.title if owner else ""
     y_fracs = node.xnode_terminal_y_fracs
     rows = []
     row_colors: list[str] = []

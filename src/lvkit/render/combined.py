@@ -133,15 +133,16 @@ _SWAP_JS = """(function() {
 
 
 def _root_attrs(svg: str) -> dict[str, str]:
-    """The attributes of ``svg``'s root tag, quotes removed (still escaped)."""
+    """The attributes of ``svg``'s root tag, each written as the tag writes it
+    (quotes and escapes kept)."""
     match = _ROOT_TAG_RE.search(svg)
     if match is None:
         raise ValueError("not an SVG document")
-    return {m.group(1): m.group(2)[1:-1] for m in _ATTR_RE.finditer(match.group(1))}
+    return {m.group(1): m.group(2) for m in _ATTR_RE.finditer(match.group(1))}
 
 
 def _viewbox(attrs: dict[str, str]) -> tuple[float, float, float, float]:
-    x, y, w, h = (float(v) for v in attrs["viewBox"].split())
+    x, y, w, h = (float(v) for v in attrs["viewBox"][1:-1].split())
     return x, y, w, h
 
 
@@ -162,7 +163,7 @@ def render_combined_svg(bd_svg: str, fp_svg: str, *, title: str) -> str:
     x, y, w, h = _viewbox(bd)
     digest = hashlib.sha256((bd_svg + "\x00" + fp_svg).encode("utf-8")).hexdigest()[:8]
     root_id = f"lv-view-{digest}"
-    carried = "".join(f' {k}="{bd[k]}"' for k in _CARRIED if k in bd)
+    carried = "".join(f" {k}={bd[k]}" for k in _CARRIED if k in bd)
     head = (
         f'<svg xmlns="http://www.w3.org/2000/svg" id="{root_id}" role="img" '
         f"aria-label={quoteattr(title)}{carried} "

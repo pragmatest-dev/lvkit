@@ -1,4 +1,4 @@
-<title>__TITLE__</title>
+<title>__PAGE_TITLE__</title>
 <style>
   /* Theme is DEFAULT LIGHT (GitHub-light-ish); the whole palette is overridden
      to dark inside @media (prefers-color-scheme: dark) below, so the SAME file
@@ -147,12 +147,20 @@
   .chgword.added{color:var(--add)}.chgword.removed{color:var(--del)}.chgword.modified{color:var(--mod)}
   .detail{font-size:11px;opacity:.62;font-variant-numeric:tabular-nums;
           overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
+  /* The selected row shows its whole text, wrapped to the panel's width. A value
+     taller than half the window scrolls inside its row, so the rows after it stay
+     in reach. */
+  #list:not(.tree) .item.sel .lbl{white-space:normal;overflow-wrap:anywhere}
+  .item.sel .detail{white-space:normal;overflow-wrap:anywhere;
+                    max-height:50vh;overflow:auto}
   /* Tree view (Phase 3): row text is netlist SYNTAX (instance_line/
      scope_header from diff.py), so it reads monospace like code/a diff. */
   .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
   /* Tree mode: netlist lines are WIDE -- do NOT ellipsis-truncate them. Each row
      grows to its content width and #list scrolls horizontally (panel also resizes
-     via the divider). Flat mode keeps its ellipsis (short labels). */
+     via the divider). Flat mode keeps each row within the panel: an unselected
+     row's value is one line cut at the panel's width, the selected row's
+     value wraps and shows everything. */
   #list.tree .item{width:max-content;min-width:100%}
   #list.tree .lbl.mono{overflow:visible;text-overflow:clip;white-space:pre}
   #list.tree .lbltxt{flex:0 0 auto}
@@ -750,31 +758,28 @@ CHANGES.forEach((c,i)=>{
 drawHighlights();
 
 // ── Change list: Flat / Tree (#31, Phase 3) ─────────────────────────────
-// Flat is today's behaviour: one numbered row per CHANGES entry, in engine
-// order. Tree renders NETLIST_TREE -- the SAME structured netlist-diff rows
+// Flat is one numbered row per CHANGES entry, in engine order, in this viewer's
+// own visual language (kind glyph, type words, value). Tree renders NETLIST_TREE -- the SAME structured netlist-diff rows
 // (diff.py's NetlistDiffRow, built server-side by netlist_diff_rows() and
 // serialized via rows_to_json()) that back the TEXT report (format_diff) --
 // so Tree finally shows the IDENTICAL diff as `lvkit diff`'s text output,
-// not a client-side reconstruction of CHANGES by location (see
-// ``.tmp/netlist-spec.md`` Phase 3). Flat's own row rendering (kind glyph,
-// flat label) is untouched and stays its own visual language.
+// not a client-side reconstruction of CHANGES by location.
 const list=document.getElementById('list');
-const esc=s=>s.replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]));
-// Truncate a subtext VALUE to n chars (ellipsis); the full value rides in the
-// row's title= tooltip. A selector value / constant string can be arbitrarily
-// long, so the list stays scannable while the diagram/hover still has it all.
-const trunc=(s,n)=>{s=String(s); return s.length>n ? s.slice(0,n-1)+'…' : s;};
+// Text put into HTML, as element content or inside a quoted attribute. A VI's
+// own strings reach the list, so every one goes through here.
+const esc=s=>String(s).replace(/[&<>"']/g,
+  m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 // KIND is orthogonal to the +/−/~ CHANGE tag — which of node/wire/structure
 // this change IS, not what happened to it. This viewer's OWN glyph scheme
 // for the change-list UI (independent of the TEXT report's netlist-syntax
 // rendering -- see the note above). A "frame"/
 // "value"-kind change has no glyph of its own — the quoted frame token
-// ("True":) is its own visual tell (see frameHeaderRow below). property/
-// health/signature mirror diff.py's own text glyphs (``_METADATA_GLYPH``/
-// ``_TERMINAL_GLYPH``) -- a signature change IS a connector-pane terminal,
-// the same kind of thing a control/indicator change is.
+// ("True":) is its own visual tell (see frameHeaderRow below). property and
+// connector_pane mirror diff.py's own text glyphs (``_METADATA_GLYPH``/
+// ``_TERMINAL_GLYPH``): a connector pane change IS a terminal, the same kind of
+// thing a control/indicator change is.
 const KIND_GLYPH={node:'◻', wire:'↔', structure:'⬚', constant:'○', frame:'⬚', value:'⬚',
-  terminal:'▭', property:'▤', health:'▤', signature:'▭', tunnel:'▪',
+  terminal:'▭', property:'▤', connector_pane:'▭', tunnel:'▪',
   control:'▭', indicator:'▭', field:'▭', free_label:'▭', decoration:'▭', group:'▭',
   tab_page:'▭', subpanel:'▭'};
 const CHANGE_TAG={added:'+', removed:'−', modified:'~'};
@@ -811,24 +816,27 @@ function picTag(c){
 }
 function changeRowHtml(i){
   const c=CHANGES[i];
-  // Uniform row = glyph + ELEMENT words (primary), then the VALUE as truncated
-  // subtext (full value on hover). Frame/value rows name the element ("case
+  // Uniform row = glyph + ELEMENT words (primary), then the VALUE as subtext.
+  // A selector value / constant string can be arbitrarily long, so the list
+  // stays scannable: CSS cuts an unselected row's subtext at the panel's width
+  // and wraps the selected row's in full (the full value is also on hover).
+  // Frame/value rows name the element ("case
   // frame") with the selector value / old→new below — instead of a bare quoted
   // value — so they read glyph+words like "○ str constant" / "◻ <node>". A
   // modified node/wire/constant carries its own value/transition the same way.
   // The +/−/~ change tag lives in its own column.
   // ONE RULE, every row: "<type of thing> <change word>" as the primary line,
-  // the specific identity/value as truncated subtext. The type word comes from
+  // the specific identity/value as the subtext. The type word comes from
   // whichever field the engine put it in (frames: element; constants/
-  // property/health/signature: label is already the identity -- a field name
-  // ("lock"), a curated flag ("broken"), or "{direction} {name}"
-  // ("input Tree"); node/wire/structure: the kind noun); the identity is the
-  // OTHER field (frame value, constant value, node/structure name, or the
-  // property/health/signature's own old->new transition).
+  // property/connector_pane: label is already the identity -- a field name
+  // ("lock") or "{direction} {name}" ("input Tree"); node/wire/structure: the
+  // kind noun); the identity is the OTHER field (frame value, constant value,
+  // node/structure name, or the property's or terminal's own old->new
+  // transition).
   const KIND_WORD={node:'node', wire:'wire', structure:'structure'};
   // A structure's label is already its LabVIEW name ("For loop", "Case
   // structure"), so it leads the row.
-  const LABEL_IS_TYPE={constant:1, property:1, health:1, signature:1, structure:1};
+  const LABEL_IS_TYPE={constant:1, property:1, connector_pane:1, structure:1};
   const type = c.element || (LABEL_IS_TYPE[c.kind] ? c.label : (KIND_WORD[c.kind]||c.kind));
   // A modified node carries WHAT changed in detail (a field added), and a tunnel
   // its old->new kind: show it after the name (a tunnel's name is what it
@@ -841,12 +849,12 @@ function changeRowHtml(i){
     : c.fp_uid ? (c.detail ? panelName+': '+c.detail : panelName)
     : c.element ? (c.detail||c.label) : (LABEL_IS_TYPE[c.kind] ? c.detail : named);
   const detail = sub
-    ? '<div class="detail" title="'+esc(sub)+'">'+esc(trunc(sub, 32))+'</div>' : '';
+    ? '<div class="detail" title="'+esc(sub)+'">'+esc(sub)+'</div>' : '';
   const prim = kindPrefix(c.kind)+esc(type)+
     ' <span class="chgword '+c.change+'">'+CHANGE_WORD[c.change]+'</span>'+picTag(c);
   return '<span class="num">'+(i+1)+'</span>'+
     '<span class="tag '+c.change+'">'+CHANGE_TAG[c.change]+'</span>'+
-    '<div class="lbltxt"><span class="lbl">'+prim+'</span>'+detail+'</div>';
+    '<div class="lbltxt"><span class="lbl" title="'+esc(type)+'">'+prim+'</span>'+detail+'</div>';
 }
 function rowEl(i, indent, html){
   const d=document.createElement('div');
@@ -891,11 +899,11 @@ CHANGES.forEach((c,i)=>{ if(c.uid!=null && !(c.uid in UID_TO_CHANGE_I)) UID_TO_C
 // is node-first netlist syntax (instance_line/scope_header from diff.py). Context
 // branch rows (an unchanged case/frame that only contains changes) have no
 // CHANGES entry, so no number -- the ⬚/quoted label reads as the branch.
-// constant/terminal/property/health/signature all bake their own glyph into
+// constant/terminal/property/connector_pane all bake their own glyph into
 // the row text (via _constant_leaf_text/_terminal_leaf_text/
 // _metadata_leaf_text), so their TREE_GLYPH is empty — no double glyph.
 const TREE_GLYPH={node:'◻ ', wire:'↔ ', scope:'⬚ ', frame:'', constant:'', terminal:'',
-  property:'', health:'', signature:'', tunnel:''};
+  property:'', connector_pane:'', tunnel:''};
 // A row is a FOLDER (has descendants, gets a disclosure chevron + .tchildren
 // container) iff its kind is scope/frame -- the netlist tree is already
 // pruned server-side so every scope/frame row leads to a change somewhere
@@ -1013,6 +1021,15 @@ function revealTreeRow(i){
     tnode.classList.remove('collapsed');
     el=tnode.parentElement;
   }
+}
+
+// Mark change `i`'s row as the selected one and bring it into view: `n`/`p` and a
+// click on the diagram select rows that may be scrolled out of the list.
+function selectRow(i){
+  document.querySelectorAll('.item').forEach(n=>n.classList.toggle('sel',+n.dataset.i===i));
+  revealTreeRow(i);                              // auto-expand ancestor branches (Tree mode)
+  const row=list.querySelector('.item[data-i="'+i+'"]');
+  if(row) row.scrollIntoView({block:'nearest', inline:'nearest'});
 }
 
 let listMode='flat';
@@ -1263,9 +1280,9 @@ function focus(i){
   glideRAF=requestAnimationFrame(step);
 }
 
-// A property/health change (kind "property"/"health") has NO diagram
+// A property change (kind "property") has NO diagram
 // element -- it's a VI-level setting, not a node/wire/structure. Its uid is
-// a SYNTHETIC token (diff.py's ``"property:{label}"``/``"health:{label}"``
+// a SYNTHETIC token (diff.py's ``"property:{label}"``
 // -- see graph/diff.py's ``_mk_metadata_change``), not a real LabVIEW UID, so
 // it never matches anything in the rendered SVG (no bounds, no data-node) --
 // that's what makes this "element-less" rather than an explicit null check.
@@ -1316,16 +1333,10 @@ function jump(i){
   sel=i;
   const c=CHANGES[i];
   showPictureFor(c);                   // open the change's own tab first
-  // Property/health changes have no diagram presence at all -- reveal via
-  // the properties popover instead of the diagram spotlight/zoom machinery
-  // below (mode switching, frame reveal, focus() would all be no-ops for
-  // them anyway, since they carry no bounds/location, and their uid never
-  // matches a diagram element). A signature change is the SAME "no diagram
-  // element" shape but isn't part of the properties popover at all, so it
-  // deliberately falls through to the normal path below -- every step there
-  // (mode switch, focus()) already no-ops safely on a bounds-less/uid-less
-  // change (see e.g. a top-level constant with no bounds), leaving just the
-  // list-selection/highlight it needs.
+  // Property and connector pane changes have no diagram presence at all, so
+  // each is revealed in its own popover instead of by the diagram
+  // spotlight/zoom machinery below: they carry no bounds/location, and their
+  // uid never matches a diagram element.
   const propPanelEl=document.getElementById('lvkitDiffPropsPanel');
   if(propPanelEl) propPanelEl.querySelectorAll('.lvkit-prop-selected')
     .forEach(el=>el.classList.remove('lvkit-prop-selected'));
@@ -1341,14 +1352,12 @@ function jump(i){
   if(c.kind==='connector_pane'){
     // No diagram element -- home is the ▦ pane view (open it, spotlight the
     // terminal), exactly as a property change opens the ▤ popover.
-    document.querySelectorAll('.item').forEach(n=>n.classList.toggle('sel',+n.dataset.i===i));
-    revealTreeRow(i);
+    selectRow(i);
     revealConnectorTerminal(c);
     return;
   }
   if(c.kind==='property'){
-    document.querySelectorAll('.item').forEach(n=>n.classList.toggle('sel',+n.dataset.i===i));
-    revealTreeRow(i);
+    selectRow(i);
     revealPropertyRow(c);
     return;
   }
@@ -1365,8 +1374,7 @@ function jump(i){
   // fade the rest (see .stage.has-sel CSS). Re-append the selected box+badge so
   // they draw on TOP of any neighbouring highlights.
   stage.classList.add('has-sel');
-  document.querySelectorAll('.item').forEach(n=>n.classList.toggle('sel',+n.dataset.i===i));
-  revealTreeRow(i);                              // auto-expand ancestor branches (Tree mode)
+  selectRow(i);
   Object.values(rects).forEach(r=>r.classList.remove('sel'));
   Object.values(nums).forEach(t=>t.classList.remove('sel'));
   Object.values(ghosts).forEach(g=>{if(!g)return;g.r.classList.remove('sel');if(g.t)g.t.classList.remove('sel');});

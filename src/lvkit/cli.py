@@ -2366,6 +2366,7 @@ def cmd_visualize(args: argparse.Namespace) -> int:
     vmode = _resolve_load_mode(args, LoadMode.FULL)
 
     suffix = input_path.suffix.lower()
+    vi_key: str | None = None
     try:
         if suffix == ".lvclass":
             graph.load_lvclass(str(input_path), vmode)
@@ -2374,7 +2375,7 @@ def cmd_visualize(args: argparse.Namespace) -> int:
         elif input_path.is_dir():
             graph.load_directory(str(input_path), vmode)
         else:
-            graph.load_vi(str(input_path), vmode)
+            vi_key = graph.load_vi(str(input_path), vmode)
     except Exception as e:
         return stop_on(run, input_path, ProblemStage.VISUALIZE, e)
 
@@ -2398,7 +2399,17 @@ def cmd_visualize(args: argparse.Namespace) -> int:
     if args.mode == "deps":
         _visualize_deps(graph, output)
     else:
-        _visualize_dataflow(graph, output)
+        # A class, library or folder names no one VI: its first loaded one.
+        drawn = vi_key or next(iter(graph.list_vis()), None)
+        if drawn is None:
+            return stop_on(
+                run,
+                input_path,
+                ProblemStage.VISUALIZE,
+                ValueError("no VI was loaded, so there is no dataflow to draw"),
+                ProblemKind.UNWRITABLE,
+            )
+        _visualize_dataflow(graph, drawn, output)
 
     print(f"Graph saved to {args.output}")
 
@@ -2439,6 +2450,10 @@ _GRAPH_OPTIONS = """
 }
 """
 
+# The page shows text stored in the VI (names, constant values, case selector
+# values), so that text is only ever put into it with textContent. pyvis gets a
+# node's or edge's text as ``details``, never as its ``title``: one title that
+# contains "href" makes pyvis's page show every node's title as HTML.
 _PROPERTIES_PANEL = """
 <div id="props" style="position:fixed;top:10px;left:10px;width:320px;
      background:white;border:1px solid #ccc;padding:12px;
@@ -2446,23 +2461,33 @@ _PROPERTIES_PANEL = """
      z-index:1000;box-shadow:0 2px 8px rgba(0,0,0,0.15);
      max-height:80vh;overflow-y:auto">
   <b style="font-size:14px">Properties</b>
-  <div id="propContent" style="margin-top:8px;color:#666">
-    Click a node to see details
-  </div>
+  <div id="propContent" style="margin-top:8px;color:#666;
+       white-space:pre-wrap;overflow-wrap:anywhere">Click a node to see details</div>
 </div>
 <script>
+  function plainText(tag, text) {
+    var element = document.createElement(tag);
+    element.textContent = text;
+    return element;
+  }
+  var content = document.getElementById("propContent");
+  var clickHint = content.textContent;
+  [nodes, edges].forEach(function(items) {
+    items.update(items.get().filter(function(item) {
+      return item.details;
+    }).map(function(item) {
+      var hoverBox = plainText("div", item.details);
+      hoverBox.style.whiteSpace = "pre-wrap";
+      return {id: item.id, title: hoverBox};
+    }));
+  });
   network.on("click", function(params) {
     if (params.nodes.length > 0) {
-      var nodeId = params.nodes[0];
-      var node = nodes.get(nodeId);
-      var html = "<b>" + (node.label || nodeId) + "</b><br><br>";
-      if (node.title) {
-        html += node.title.replace(/\\n/g, "<br>");
-      }
-      document.getElementById("propContent").innerHTML = html;
+      var node = nodes.get(params.nodes[0]);
+      content.replaceChildren(
+        plainText("b", node.label), "\\n\\n", plainText("span", node.details));
     } else {
-      document.getElementById("propContent").innerHTML =
-        "Click a node to see details";
+      content.textContent = clickHint;
     }
   });
 </script>
@@ -2511,16 +2536,16 @@ def _inject_extras(output: Path, mode: str) -> None:
 
 def _visualize_dataflow(
     graph: InMemoryVIGraph,
+    vi_key: str,
     output: Path,
 ) -> None:
-    """Visualize the dataflow graph for a single VI."""
+    """Visualize the dataflow graph of the VI ``vi_key``."""
     from pyvis.network import Network  # type: ignore[import-untyped]
 
-    vis = list(graph.list_vis())
-    if not vis:
-        print("Error: No VIs loaded", file=sys.stderr)
-        return
-    primary_vi = vis[0]
+    # local: light startup
+    from .graph.models import StructureNode
+    from .graph.op_walk import _terminal_display_name
+    from .graph.timed_structure import data_node_title, timed_owners
 
     net = Network(
         height="800px",
@@ -2537,50 +2562,45 @@ def _visualize_dataflow(
         "constant": {"color": "#9C27B0", "shape": "ellipse"},
     }
 
-    for nid in graph._vi_nodes.get(primary_vi, set()):
-        gnode = graph._graph.nodes[nid].get("node")
-        if not gnode or nid == primary_vi:
-            continue
-
-        kind = getattr(gnode, "kind", "unknown")
+    drawn = graph.iter_nodes(vi_key)
+    owners = timed_owners(drawn)
+    for gnode in drawn:
+        # A Disable structure's own ``kind`` says which disable structure it is.
+        kind = "structure" if isinstance(gnode, StructureNode) else gnode.kind
         style = node_styles.get(kind, {"color": "#666", "shape": "box"})
-        label = _dataflow_label(gnode, kind)
-        tooltip = _dataflow_tooltip(gnode, kind, nid)
-
-        # Group by parent structure + frame for visual clustering
-        group = None
-        if gnode.parent and gnode.frame is not None:
-            group = f"{gnode.parent}::{gnode.frame}"
-        elif gnode.parent:
-            group = gnode.parent
-
+        owner = owners.get(gnode.id)
+        role = owner.role if owner is not None else None
+        name = data_node_title(role, gnode.label) or gnode.name
+        # No ``group``: pyvis leaves out the colour of a node that has one.
         net.add_node(
-            nid,
-            label=label,
+            gnode.id,
+            label=_dataflow_label(gnode, kind, name),
             color=style["color"],
-            shape=style.get("shape", "box"),
-            title=tooltip,
-            group=group,
+            shape=style["shape"],
+            details=_dataflow_tooltip(gnode, kind, name),
         )
 
-    added = {n["id"] for n in net.nodes}
-    for nid in added:
+    drawn_ids = {gnode.id for gnode in drawn}
+    terminal_names = {
+        t.id: _terminal_display_name(t) for gnode in drawn for t in gnode.terminals
+    }
+    for gnode in drawn:
         for _, dest, _, data in graph._graph.out_edges(
-            nid,
+            gnode.id,
             data=True,
             keys=True,
         ):
-            if dest not in added:
+            if dest not in drawn_ids:
                 continue
             src_end = data.get("source")
             dst_end = data.get("dest")
-            title = ""
+            details = ""
             if src_end and dst_end:
-                sn = src_end.name or ""
-                dn = dst_end.name or ""
+                sn = terminal_names.get(src_end.terminal_id) or ""
+                dn = terminal_names.get(dst_end.terminal_id) or ""
                 if sn or dn:
-                    title = f"{sn} → {dn}"
-            net.add_edge(nid, dest, title=title)
+                    details = f"{sn} → {dn}"
+            net.add_edge(gnode.id, dest, details=details)
 
     output.parent.mkdir(parents=True, exist_ok=True)
     net.save_graph(str(output))
@@ -2634,7 +2654,7 @@ def _visualize_deps(
             label=label,
             color=color,
             shape="box",
-            title=tooltip,
+            details=tooltip,
             borderWidth=1 if is_stub else 2,
             font={"color": "#999"} if is_stub else {},
         )
@@ -2647,27 +2667,33 @@ def _visualize_deps(
     _inject_extras(output, "deps")
 
 
-def _dataflow_label(gnode, kind: str) -> str:
-    """Build readable label for a dataflow node."""
-    name = gnode.name or ""
+def _dataflow_label(gnode, kind: str, name: str | None) -> str:
+    """Build readable label for a dataflow node called ``name``."""
     if kind == "constant":
         val = getattr(gnode, "value", "")
         return f"{val}" if val is not None else "const"
     if kind == "structure":
-        lt = getattr(gnode, "loop_type", None)
-        frames = getattr(gnode, "frames", [])
-        if lt:
-            return f"{lt.title} Loop"
-        if frames:
-            return f"Case [{len(frames)} frames]"
-        return name or "Structure"
-    return strip_vi_extension(name) or "?"
+        # local: light startup
+        from .graph.describe import frame_count, structure_display_name
+        from .graph.operations import structure_frames
+
+        word = structure_display_name(gnode)
+        frames = structure_frames(gnode)
+        return f"{word} [{frame_count(len(frames))}]" if frames else word
+    return strip_vi_extension(name or "") or "?"
 
 
-def _dataflow_tooltip(gnode, kind: str, nid: str) -> str:
-    """Build detailed tooltip for a dataflow node."""
-    name = gnode.name or nid.split("::")[-1]
-    lines = [f"<b>{kind}: {name}</b>", f"ID: {nid}"]
+def _dataflow_tooltip(gnode, kind: str, name: str | None) -> str:
+    """Build detailed tooltip for a dataflow node called ``name``, as
+    plain text."""
+    # local: light startup
+    from .graph.models import DisableStructureNode
+    from .graph.op_walk import _terminal_display_name
+
+    disable = isinstance(gnode, DisableStructureNode)
+    word = gnode.kind.structure_name if disable else kind
+    uid = gnode.id.split("::")[-1]
+    lines = [f"{word}: {name or uid}", f"ID: {gnode.id}"]
 
     prim_id = getattr(gnode, "prim_id", None)
     if prim_id:
@@ -2683,17 +2709,17 @@ def _dataflow_tooltip(gnode, kind: str, nid: str) -> str:
 
     if inputs:
         lines.append("")
-        lines.append("<b>Inputs:</b>")
+        lines.append("Inputs:")
         for t in inputs:
-            tname = t.name or f"idx{t.index}"
+            tname = _terminal_display_name(t) or f"idx{t.index}"
             ttype = t.lv_type.type_descriptor() if t.lv_type else "Any"
             lines.append(f"  [{t.index}] {tname}: {ttype}")
 
     if outputs:
         lines.append("")
-        lines.append("<b>Outputs:</b>")
+        lines.append("Outputs:")
         for t in outputs:
-            tname = t.name or f"idx{t.index}"
+            tname = _terminal_display_name(t) or f"idx{t.index}"
             ttype = t.lv_type.type_descriptor() if t.lv_type else "Any"
             lines.append(f"  [{t.index}] {tname}: {ttype}")
 
@@ -2701,22 +2727,28 @@ def _dataflow_tooltip(gnode, kind: str, nid: str) -> str:
         val = getattr(gnode, "value", None)
         raw = getattr(gnode, "raw_value", None)
         lv_type = getattr(gnode, "lv_type", None)
-        lines.append(f"\\nValue: {val!r}")
+        lines.append("")
+        lines.append(f"Value: {val}")
         if raw:
             lines.append(f"Raw: {raw}")
         if lv_type:
             lines.append(f"Type: {lv_type.type_descriptor()}")
 
     if kind == "structure":
-        frames = getattr(gnode, "frames", [])
+        # local: light startup
+        from .graph.diff_frames import frame_active_text, frame_display
+        from .graph.operations import structure_frames
+
+        frames = structure_frames(gnode)
         if frames:
             lines.append("")
-            lines.append("<b>Frames:</b>")
+            lines.append("Frames:")
             for f in frames:
-                default = " (default)" if f.is_default else ""
-                lines.append(f"  {f.selector_value}{default}")
+                active = frame_active_text(f, gnode)
+                suffix = f" ({active})" if active else ""
+                lines.append(f"  {frame_display(f, gnode)}{suffix}")
 
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 if __name__ == "__main__":

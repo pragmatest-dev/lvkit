@@ -306,7 +306,6 @@ class TestBuildDiffViewerPropertiesChrome:
             cmap,
             before_svg,
             after_svg,
-            title="Stub diff",
             before_label="before",
             after_label="after",
         )
@@ -327,7 +326,7 @@ class TestBuildDiffViewerPropertiesChrome:
         end = html.index("</div>", start)
         titles_row = html[start:end]
         assert 'id="lvkitDiffPropsBtn"' in titles_row
-        assert "Stub diff" in titles_row  # __TITLE__ landed in the SAME row
+        assert "<b>before " in titles_row  # __TITLE__ landed in the SAME row
         # Exactly one occurrence, and it sits BEFORE both the mode-toggle
         # controls group and the zoom/hl/theme .controls.right cluster --
         # i.e. inside .titles, not relocated-but-duplicated.
@@ -408,7 +407,6 @@ class TestBuildDiffViewerPropertiesEndToEnd:
             cmap,
             before_svg,
             after_svg,
-            title="run.vi",
             before_label="before",
             after_label="after",
         )
@@ -440,7 +438,6 @@ class TestBuildDiffViewerPropertiesEndToEnd:
             cmap,
             before_svg,
             after_svg,
-            title="run.vi",
             before_label="before",
             after_label="after",
         )
@@ -492,7 +489,6 @@ class TestClickToRevealPropertyRow:
             cmap,
             before_svg,
             after_svg,
-            title="Stub diff",
             before_label="before",
             after_label="after",
         )
@@ -533,7 +529,6 @@ class TestClickToRevealPropertyRow:
             cmap,
             before_svg,
             after_svg,
-            title="Stub diff",
             before_label="before",
             after_label="after",
         )

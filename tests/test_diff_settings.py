@@ -70,7 +70,7 @@ def test_a_compound_arithmetic_mode_change_is_a_modified_node(tmp_path: Path) ->
         "node",
         "modified",
     )
-    assert change["detail"] == "mode: and -> or"
+    assert change["detail"] == "mode: and → or"
     text = format_diff(before.graph, after.graph, before.vi, after.vi)
     assert text.splitlines() == [
         "~ Compound Arithmetic [mode: or](1=True) -> Compound Arithmetic.0 "
@@ -93,7 +93,20 @@ def test_a_while_loop_stop_condition_change_is_a_modified_structure(
         "structure",
         "modified",
     )
-    assert change["detail"] == "stop: if-true -> if-false"
+    assert change["detail"] == "stop: if-true → if-false"
+    text = format_diff(before.graph, after.graph, before.vi, after.vi)
+    assert text.splitlines() == ["~ while (False): (stop: if-true -> if-false)"]
+
+
+def test_a_changed_structure_with_a_new_uid_says_what_changed(tmp_path: Path) -> None:
+    before, after = _two(
+        tmp_path,
+        loop_xml("whileLoop", stop_if_true=True),
+        loop_xml("whileLoop", stop_if_true=False).replace('uid="400"', 'uid="950"'),
+    )
+    data = diff_to_dict(before.graph, after.graph, before.vi, after.vi)
+    (change,) = data["changes"]
+    assert (change["uid"], change["change"]) == ("950", "modified")
     text = format_diff(before.graph, after.graph, before.vi, after.vi)
     assert text.splitlines() == ["~ while (False): (stop: if-true -> if-false)"]
 

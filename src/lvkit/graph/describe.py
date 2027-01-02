@@ -707,12 +707,12 @@ def _describe_class_context(
     return lines
 
 
-def _frame_count(n: int) -> str:
+def frame_count(n: int) -> str:
     """``1 frame`` / ``3 frames``."""
     return f"{n} frame" if n == 1 else f"{n} frames"
 
 
-def _structure_word(node: AnyGraphNode) -> str:
+def structure_display_name(node: AnyGraphNode) -> str:
     """A structure's type in LabVIEW's words, with its own author text when it
     has one: ``For Loop "For Each Front Panel Control"``, ``Stacked
     Sequence``."""
@@ -738,7 +738,7 @@ def _node_output_name(
     if isinstance(node, VINode):
         identity = graph.call_qualified_name(node) or node.display_name
     else:
-        identity = node.display_name if node.name else _structure_word(node)
+        identity = node.display_name if node.name else structure_display_name(node)
     if label := _terminal_display_name(term):
         return f"{identity}.{label}"
     outputs = [t for t in node.terminals if t.direction == "output"]
@@ -764,7 +764,7 @@ def _border_name(
         kind = "iteration terminal"
     else:
         kind = _terminal_display_name(term) or "terminal"
-    return f"{_structure_word(owner)} {kind}"
+    return f"{structure_display_name(owner)} {kind}"
 
 
 def _name_traced_source(
@@ -853,7 +853,7 @@ def _collect_structures(
                 )
                 sel = f", gated on {gated}" if gated else ""
                 structures.append(
-                    f"Case structure ({_frame_count(len(node.frames))}{sel})"
+                    f"Case structure ({frame_count(len(node.frames))}{sel})"
                 )
                 fmap = _frame_child_nodes(graph, node, vi_name=vi_name)
                 for i, frame in enumerate(node.frames):
@@ -881,7 +881,7 @@ def _collect_structures(
                 structures.extend(_input_node_lines(graph, node))
             case SequenceNode():
                 structures.append(
-                    f"{node.kind_word} sequence ({_frame_count(len(node.frames))})"
+                    f"{node.kind_word} sequence ({frame_count(len(node.frames))})"
                 )
                 structures.extend(_input_node_lines(graph, node))
                 for k, link in enumerate(node.sequence_locals):
@@ -900,7 +900,7 @@ def _collect_structures(
                     ):
                         structures.append(f"  \\ {s}")
             case EventStructureNode():
-                structures.append(f"Event structure ({_frame_count(len(node.frames))})")
+                structures.append(f"Event structure ({frame_count(len(node.frames))})")
                 fmap = _frame_child_nodes(graph, node, vi_name=vi_name)
                 for i in range(len(node.frames)):
                     for s in _collect_structures(
@@ -913,7 +913,7 @@ def _collect_structures(
                         structures.append(f"  \\ {s}")
             case DisableStructureNode():
                 structures.append(
-                    f"Disable structure ({_frame_count(len(node.frames))})"
+                    f"Disable structure ({frame_count(len(node.frames))})"
                 )
                 fmap = _frame_child_nodes(graph, node, vi_name=vi_name)
                 for i, frame in enumerate(node.frames):
@@ -1237,7 +1237,7 @@ def _describe_single_op(
                 where = ""
             return f"Shared Variable `{node.variable_name}`{where} {access}"
         case CaseStructureNode():
-            return f"Case Structure ({_frame_count(len(node.frames))})"
+            return f"Case Structure ({frame_count(len(node.frames))})"
         case LoopNode():
             return f"{node.loop_type.title} Loop"
         case SequenceNode():

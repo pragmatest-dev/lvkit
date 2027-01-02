@@ -7,6 +7,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from ..diff.configuration import configuration_changes
 from ..diff.correlate import correlate_by_keys
 from ..diff.panel import PANEL_KINDS, PanelChange, PanelDiff, diff_panels
 from ..diff.text import (
@@ -35,6 +36,8 @@ from .diff_frames import (
     FramePairs,
     Location,
     face_frame_position,
+    frame_active_text,
+    frame_change_text,
     frame_display,
     frame_location,
     frame_match_key,
@@ -47,6 +50,7 @@ from .diff_frames import (
     uid_sort,
 )
 from .diff_settings import holders_by_uid, settings_change_text
+from .diff_terminals import TerminalMatching
 from .diff_tunnels import (
     StructureTunnels,
     TunnelIdentity,
@@ -83,14 +87,17 @@ from .netlist import (
     instance_line,
     scope_header,
 )
+from .netlist_diff_helpers import diff_net_names
 from .netlist_models import NetlistModule, NodeTerminal
-from .netref_text import NetNames, net_names, ref_render
+from .netref_text import NetNames, ref_render
+from .node_configuration import node_configuration
 from .op_walk import (
     _const_value_str,
     _terminal_display_name,
 )
 from .operations import frame_key, frame_position
 from .terminal_net import terminal_net_ref
+from .timed_structure import TimedOwner, data_node_title, timed_owners
 from .tunnel_names import (
     border_terminal_name,
     carried_name,
@@ -121,7 +128,7 @@ class ElementChange:
     uid: str  # trailing numeric UID — matches SVG data-node / data-lv-struct
     full_id: str  # full op id, e.g. "TestCase.lvclass:run.vi::1065"
     kind: str  # node|structure|wire|constant|terminal|frame|value
-    # |property|health|signature
+    # |property|connector_pane
     change: str  # "added" | "removed" | "modified"
     label: str  # display name
     # Absolute-pixel bounds (x1, y1, x2, y2) from the owning version's Layout —
@@ -336,21 +343,24 @@ def _global_variable_identity(op: GlobalVariableNode) -> str:
     return f"{op.global_vi.qualified_name}::{op.control_name} {access}"
 
 
-def _shared_variable_identity(op: SharedVariableNode) -> str:
-    """What a Shared Variable node IS for a diff: the library it belongs to (when
-    the VI records one), how it is published (a network-published variable's
-    path), the variable and whether it reads or writes it. A node whose library
-    link is unreadable says so."""
+def _shared_variable_text(op: SharedVariableNode) -> str:
+    """Which variable a Shared Variable node reads or writes: the library it
+    belongs to (when the VI records one), the variable and the access. A node
+    whose library link is unreadable says so. How the variable is published is a
+    setting (``path``), compared with the settings."""
     access = "write" if op.is_write else "read"
     if op.library is None:
         unreadable = " (library link unreadable)" if op.library_unreadable else ""
         return f"{op.variable_name}{unreadable} {access}"
-    published = (
-        f" (network-published at {op.library.network_path})"
-        if op.library.network_path is not None
-        else ""
-    )
-    return f"{op.library.qualified_name}::{op.variable_name}{published} {access}"
+    return f"{op.library.qualified_name}::{op.variable_name} {access}"
+
+
+def _shared_variable_identity(op: SharedVariableNode) -> str:
+    """What a Shared Variable node IS when matching it across versions: the
+    variable and access, and a network-published one's path."""
+    path = op.library.network_path if op.library is not None else None
+    published = f" (network-published at {path})" if path is not None else ""
+    return f"{_shared_variable_text(op)}{published}"
 
 
 def _node_identity_word(op: AnyGraphNode) -> str:
@@ -361,15 +371,6 @@ def _node_identity_word(op: AnyGraphNode) -> str:
     if isinstance(op, SharedVariableNode):
         return _shared_variable_identity(op)
     return get_display_name(op.node_type) if op.node_type else ""
-
-
-def _elem_label(op: AnyGraphNode, kind: str) -> str:
-    """Display label — structures name their kind, a node/SubVI uses its
-    ``display_name`` (class-qualified when the op carries an ownership chain, so
-    two classes' same-named methods disambiguate)."""
-    if kind == "structure":
-        return _struct_label(op)
-    return op.display_name
 
 
 @dataclass
@@ -387,6 +388,30 @@ class _ElemInfo:
     # CHILDREN's entries do — see the recursion below).
     container_uid: str | None = None
     location: Location = ()
+    # The Timed Loop or Timed Sequence a data node belongs to, and its role.
+    timed: TimedOwner | None = None
+
+
+def _stamp_timed_owners(elements: dict[str, _ElemInfo]) -> None:
+    owners = timed_owners([entry.op for entry in elements.values()])
+    for entry in elements.values():
+        entry.timed = owners.get(entry.op.id)
+
+
+def _data_node_title(entry: _ElemInfo) -> str | None:
+    """``data_node_title`` of a collected node."""
+    role = entry.timed.role if entry.timed is not None else None
+    return data_node_title(role, entry.op.label)
+
+
+def _elem_label(entry: _ElemInfo) -> str:
+    """Display label — structures name their kind, a data node without a label
+    its role, a node/SubVI uses its ``display_name`` (class-qualified when the op
+    carries an ownership chain, so two classes' same-named methods
+    disambiguate)."""
+    if entry.kind == "structure":
+        return _struct_label(entry.op)
+    return _data_node_title(entry) or entry.op.display_name
 
 
 def _collect_elements(
@@ -837,8 +862,11 @@ def _sink_sort_key(key: tuple[str, object]) -> tuple:
         term_rank: tuple = (0, term_key)
     elif isinstance(term_key, str):
         term_rank = (1, term_key)
+    elif isinstance(term_key, tuple):
+        kind, name = term_key
+        term_rank = (2, kind, uid_sort(str(name)))
     else:
-        term_rank = (2, "")
+        term_rank = (3, "")
     return (uid_sort(node_key), term_rank)
 
 
@@ -860,6 +888,7 @@ def _wire_changes(
     identity: TunnelIdentity,
     names_a: NetNames,
     names_b: NetNames,
+    terminal_matching: TerminalMatching,
     changed_terms: set[str] | None = None,
 ) -> list[ElementChange]:
     """Wire endpoint diff (task #10), keyed on the SINK (input) terminal.
@@ -1026,7 +1055,7 @@ def _wire_changes(
                 node_word = (
                     get_display_name(entry.op.node_type) if entry.op.node_type else None
                 )
-                owner_label = entry.op.name or node_word
+                owner_label = _data_node_title(entry) or entry.op.name or node_word
         for t in terminals:
             match = (
                 t.index == term_key if isinstance(term_key, int) else t.name == term_key
@@ -1114,7 +1143,7 @@ def _wire_changes(
 
         def term_ident(end: WireEnd) -> object:
             # A tunnel terminal (outer, or one frame's inner face) is named by
-            # its uid; any other terminal by its index, as a node's is.
+            # its uid; any other terminal by its position in the before version.
             if end.terminal_id in tunnel_ids:
                 uid = uid_of(end.terminal_id)
                 return ("tunnel", uid if base_side else identity.renames.get(uid, uid))
@@ -1122,7 +1151,11 @@ def _wire_changes(
                 # The VI's own terminal: its end is named after the VI's file,
                 # which two versions need not share.
                 return uid_of(end.terminal_id)
-            return end.index if end.index is not None else end.name
+            if end.index is None:
+                return end.name
+            if base_side:
+                return end.index
+            return terminal_matching.index_before(end.terminal_id, end.index)
 
         for src_end, dest_end, crossed in raw.values():
             node_key = canon(dest_end.node_id, vi_self, base_side)
@@ -1496,9 +1529,7 @@ def _struct_frame_changes(
             "modified",
             location_after=location_b(pb),
             location_before=location_a(pa),
-            detail=transition(
-                frame_display(frames_a[pa], op_a), frame_display(frames_b[pb], op_b)
-            ),
+            detail=frame_change_text(frames_a[pa], op_a, frames_b[pb], op_b),
         )
 
     changes = [
@@ -1515,6 +1546,7 @@ def _struct_frame_changes(
             "removed",
             location_after=None,
             location_before=location_a(pa),
+            detail=frame_active_text(frames_a[pa], op_a),
         )
         for pa in match.removed
     ]
@@ -1526,6 +1558,7 @@ def _struct_frame_changes(
             "added",
             location_after=location_b(pb),
             location_before=None,
+            detail=frame_active_text(frames_b[pb], op_b),
         )
         for pb in match.added
     ]
@@ -2225,21 +2258,6 @@ def _matched_node_pairs(
     return pairs
 
 
-def _term_delta_detail(
-    added: list[Terminal],
-    removed: list[Terminal],
-) -> str:
-    """``+field, -param`` summary of a node's added/removed terminals — naming
-    each by its resolved display name (stamped once at load, so an nMux field
-    reads the same here as in a wire change), falling back to ``dir[index]``
-    when unnamed."""
-
-    def lab(t: Terminal) -> str:
-        return _terminal_display_name(t) or t.name or f"{t.direction}[{t.index}]"
-
-    return ", ".join([f"+{lab(t)}" for t in added] + [f"-{lab(t)}" for t in removed])
-
-
 def _node_terminal_changes(
     a: dict[str, _ElemInfo],
     b: dict[str, _ElemInfo],
@@ -2247,31 +2265,30 @@ def _node_terminal_changes(
     fuzzy: dict[str, str],
     layout_a: Layout | None,
     layout_b: Layout | None,
-) -> tuple[list[ElementChange], set[str]]:
+) -> tuple[list[ElementChange], set[str], TerminalMatching]:
     """A MATCHED node whose OWN terminal SET changed — a variadic node
     (Bundle/Unbundle-By-Name reading more/fewer fields, Build Array), an Invoke/
     Property node whose method/property list changed, or a subVI whose connector
     pane changed — reported as ONE node ``modified`` with the field/param delta.
 
-    Correlated per (direction, index) — the connector position — via
-    ``correlate_by_keys``, so a re-keyed but structurally identical node yields
-    nothing (no false positive). A pure retype/rename at a STABLE position is
-    deliberately NOT reported here: that's a noisier, separate concern (e.g. a
-    cluster-field class rename would otherwise flag every node using the class).
+    Paired by ``TerminalMatching``, so a re-keyed but structurally identical node
+    yields nothing (no false positive), and a row set to another field or property
+    is one lost and one gained. A pure
+    retype/rename at a STABLE position is deliberately NOT reported here: that's
+    a noisier, separate concern (e.g. a cluster-field class rename would otherwise
+    flag every node using the class).
 
     Returns the changes AND the uids of the added/removed terminals, so the
     caller feeds them into ``changed_terms`` — the new/gone field wires then fold
     into this node's story instead of surfacing as standalone wire changes,
-    exactly as an added/removed node's incident wires already do."""
+    exactly as an added/removed node's incident wires already do -- and the pairing
+    itself, which the wire pass compares its ends by."""
     changes: list[ElementChange] = []
     changed_terms: set[str] = set()
+    matching = TerminalMatching()
     for ea, eb in _matched_node_pairs(a, b, exact, fuzzy):
-        _, removed, added = correlate_by_keys(
-            ea.op.terminals,
-            eb.op.terminals,
-            [lambda t: (t.direction, t.index)],
-        )
-        if not (added or removed):
+        delta = matching.add(ea.op, eb.op, is_data_node=eb.timed is not None)
+        if not delta:
             continue
         uid_h, uid_b = uid_of(eb.op.id), uid_of(ea.op.id)
         changes.append(
@@ -2280,18 +2297,17 @@ def _node_terminal_changes(
                 eb.op.id,
                 "node",
                 "modified",
-                _elem_label(eb.op, "node"),
+                _elem_label(eb),
                 _node_bounds(layout_b, uid_h),
                 bounds_before=_node_bounds(layout_a, uid_b),
-                detail=_term_delta_detail(added, removed),
+                detail=delta.text,
                 container_uid=eb.container_uid,
                 location_after=eb.location,
                 location_before=ea.location,
             )
         )
-        changed_terms |= {uid_of(t.id) for t in added}
-        changed_terms |= {uid_of(t.id) for t in removed}
-    return changes, changed_terms
+        changed_terms |= {uid_of(t.id) for t in (*delta.added, *delta.removed)}
+    return changes, changed_terms, matching
 
 
 def _variable_node_changes(
@@ -2316,8 +2332,8 @@ def _variable_node_changes(
         elif isinstance(ea.op, SharedVariableNode) and isinstance(
             eb.op, SharedVariableNode
         ):
-            before = _shared_variable_identity(ea.op)
-            after = _shared_variable_identity(eb.op)
+            before = _shared_variable_text(ea.op)
+            after = _shared_variable_text(eb.op)
         else:
             continue
         if before == after:
@@ -2329,7 +2345,7 @@ def _variable_node_changes(
                 eb.op.id,
                 "node",
                 "modified",
-                _elem_label(eb.op, "node"),
+                _elem_label(eb),
                 _node_bounds(layout_b, uid_h),
                 bounds_before=_node_bounds(layout_a, uid_b),
                 detail=transition(before, after),
@@ -2350,16 +2366,21 @@ def _settings_changes(
     fuzzy: dict[str, str],
     layout_a: Layout | None,
     layout_b: Layout | None,
+    wires_a: list[Wire],
+    wires_b: list[Wire],
     existing: list[ElementChange],
 ) -> list[ElementChange]:
     """A MATCHED node or structure whose settings differ -- a Compound Arithmetic
     mode, a loop's stop condition or parallel options, a case's Case Insensitive
     Match, a Feedback Node's delay or initializer, a shift register's initializer,
-    a Shared Variable's path -- reported as ONE ``modified`` carrying
-    ``mode: and -> or``. A node that is already ``modified`` (its terminals
+    a Shared Variable's path, a setting of an Input Node's or Express VI's
+    configuration -- reported as ONE ``modified`` carrying
+    ``mode: and → or``. A node that is already ``modified`` (its terminals
     changed) gains the text in its ``detail``."""
     holders_a = holders_by_uid(mod_a)
     holders_b = holders_by_uid(mod_b)
+    wired_a = {wire.dest.terminal_id for wire in wires_a}
+    wired_b = {wire.dest.terminal_id for wire in wires_b}
     modified = {(c.kind, c.uid): c for c in existing if c.change == "modified"}
     pairs = [*_matched_node_pairs(a, b, exact, fuzzy)]
     pairs += _matched_structure_pairs(a, b, exact, fuzzy)
@@ -2369,7 +2390,12 @@ def _settings_changes(
         before, after = holders_a.get(uid_a), holders_b.get(uid_b)
         if before is None or after is None:
             continue
-        text = settings_change_text(before, after)
+        parts = [settings_change_text(before, after)]
+        parts += configuration_changes(
+            node_configuration(ea.op, ea.timed, wired_a),
+            node_configuration(eb.op, eb.timed, wired_b),
+        )
+        text = "; ".join(part for part in parts if part)
         if not text:
             continue
         prior = modified.get((eb.kind, uid_b))
@@ -2382,7 +2408,7 @@ def _settings_changes(
                 eb.op.id,
                 eb.kind,
                 "modified",
-                _elem_label(eb.op, eb.kind),
+                _elem_label(eb),
                 _node_bounds(layout_b, uid_b),
                 bounds_before=_node_bounds(layout_a, uid_a),
                 detail=text,
@@ -2418,6 +2444,8 @@ def diff_uid(
     b: dict[str, _ElemInfo] = {}
     _collect_elements(graph_a, va, graph_a.top_level_nodes(va), a)
     _collect_elements(graph_b, vb, graph_b.top_level_nodes(vb), b)
+    _stamp_timed_owners(a)
+    _stamp_timed_owners(b)
 
     # Geometry sidecar (present only when the graph was loaded with layout=True).
     # node_bounds is keyed by the raw heap uid, which is exactly our trailing UID.
@@ -2459,7 +2487,7 @@ def diff_uid(
                 op.id,
                 kind,
                 "added",
-                _elem_label(op, kind),
+                _elem_label(entry),
                 _node_bounds(layout_b, uid),
                 chain_paths=chain,
                 chain_sinks=chain_sinks,
@@ -2482,7 +2510,7 @@ def diff_uid(
                 op.id,
                 kind,
                 "removed",
-                _elem_label(op, kind),
+                _elem_label(entry),
                 _node_bounds(layout_a, uid),
                 chain_paths=chain,
                 chain_sinks=chain_sinks,
@@ -2557,7 +2585,7 @@ def diff_uid(
     # Invoke/Property node, a subVI) whose own field/param terminals were
     # added/removed — reported as a node ``modified`` with the delta, its new/
     # gone terminals folding their wires in (below).
-    node_term_changes, node_changed_terms = _node_terminal_changes(
+    node_term_changes, node_changed_terms, terminal_matching = _node_terminal_changes(
         a,
         b,
         exact,
@@ -2577,6 +2605,8 @@ def diff_uid(
             fuzzy,
             layout_a,
             layout_b,
+            wires_a,
+            wires_b,
             cmap.changes,
         )
     )
@@ -2624,8 +2654,9 @@ def diff_uid(
             layout_a,
             layout_b,
             identity,
-            net_names(mod_a),
-            net_names(mod_b),
+            diff_net_names(mod_a),
+            diff_net_names(mod_b),
+            terminal_matching,
             changed_terms,
         )
     )
@@ -2674,9 +2705,9 @@ def diff_uid(
     # wrapped in a new case, moved, re-keyed, or with only a wire added/removed is
     # not itself a changed node. EXCEPT a node whose own terminal SET changed:
     # ``_node_terminal_changes`` emitted a ``modified`` for it, so it's not in the
-    # unchanged tally. (A pure config/retype at a stable terminal position is
-    # still deferred — it must distinguish a genuine reconfigure from a UID
-    # recycle, and would reintroduce class-rename noise.)
+    # unchanged tally, and likewise one whose settings changed
+    # (``_settings_changes``). (A terminal that only got another type or name is not
+    # reported: a renamed class or field would mark every node that uses it.)
     _node_modified = {
         c.uid for c in cmap.changes if c.kind == "node" and c.change == "modified"
     }
@@ -2767,11 +2798,10 @@ def _reorder_by_tree(
 # DEPTH differs between tiers:
 #
 #   * concise (default): the tree, changes only.
-#   * --verbose: the SAME tree, PLUS ``kind="signature"`` rows (the VI's own
-#     connector-pane interface -- a distinct concern ``diff_uid`` doesn't
-#     otherwise cover; the only kind gated to verbose-only -- Properties/
-#     Health rows show in BOTH tiers), a modified constant's old→new detail
-#     instead of just its name, and a trailing unchanged-node tally.
+#   * --verbose: the SAME tree, PLUS ``kind="connector_pane"`` rows (the VI's
+#     own connector pane; the only kind gated to verbose-only -- Properties rows
+#     show in BOTH tiers), a modified constant's old→new detail instead of just
+#     its name, and a trailing unchanged-node tally.
 #
 # Geometry (bounds/path/chain_paths) is never touched by either tier --
 # logical change only, exactly like a code diff.
@@ -2829,7 +2859,7 @@ class NetlistDiffRow:
     text: str  # netlist-syntax content, NO gutter/indent baked in
     uid: str | None  # stable node/structure/wire uid, or None (context/const)
     kind: str  # "scope" | "frame" | "node" | "wire" | "constant"
-    # | "terminal" | "property" | "health"
+    # | "terminal" | "property" | "connector_pane"
 
 
 def rows_to_text(rows: list[NetlistDiffRow]) -> list[str]:
@@ -2855,11 +2885,11 @@ def _constant_leaf_text(c: ElementChange, *, detailed: bool) -> str:
     return f"{_CONST_GLYPH} {c.label}{sep} {detail}"
 
 
-# The glyph for a VI-level Properties/Health change -- U+25A4 "SQUARE WITH
+# The glyph for a VI-level Properties change -- U+25A4 "SQUARE WITH
 # HORIZONTAL FILL", the SAME glyph the render viewer's properties-panel toggle
 # button uses (``render/properties_panel.py``'s ``PROPERTIES_GLYPH``), so a
-# property/health row in the netlist tree reads with the same visual mark as
-# the popover that shows its full context. A signature change instead uses
+# property row in the netlist tree reads with the same visual mark as
+# the popover that shows its full context. A connector-pane change instead uses
 # ``_TERMINAL_GLYPH`` (below) -- it IS a connector-pane terminal, the same
 # kind of thing a control/indicator change is.
 _METADATA_GLYPH = "▤"
@@ -3058,8 +3088,8 @@ def _netlist_diff(
     inst_a, scope_a = index_module(mod_a)
     amb_b = ambiguous_bares(mod_b)
     amb_a = ambiguous_bares(mod_a)
-    names_b = net_names(mod_b)
-    names_a = net_names(mod_a)
+    names_b = diff_net_names(mod_b)
+    names_a = diff_net_names(mod_a)
 
     source_order: dict[str, int] = {
         uid: i for i, uid in enumerate(_walk_netlist_order(mod_b.body))
@@ -3105,37 +3135,38 @@ def _netlist_diff(
         falling back to the change-map's own label when the uid isn't a
         netlist instance at all (a modified CONSTANT -- constants aren't
         netlist instances; this also sidesteps the unicode ``→`` a
-        constant's ``detail`` carries, since the fallback never uses it)."""
+        constant's ``detail`` carries, since the fallback never uses it). A
+        modified node's row ends with what changed, its ``detail``."""
         if c.change == "removed":
             inst, amb, names = inst_a.get(c.uid), amb_a, names_a
         else:
             inst, amb, names = inst_b.get(c.uid), amb_b, names_b
         if inst is None:
             return c.label
-        line = instance_line(inst, amb, names)
-        before = inst_a.get(c.uid)
-        if c.change == "modified" and before is not None:
-            changed = settings_change_text(before, inst)
-            if changed:
-                line += f" ({changed})"
+        modified = c.change == "modified"
+        line = instance_line(inst, amb, names, modified=modified)
+        if modified and c.detail:
+            line += f" ({_ascii_arrows(c.detail)})"
         return line
 
     def struct_content(uid: str) -> str:
         """A structure's ``scope_header`` line content, from whichever side
         actually has it (head first, then base -- an unchanged structure
-        exists on both; an added one only on head, removed only on base).
+        exists on both; an added one only on head, removed only on base). A
+        modified structure's line ends with what changed, its ``detail``.
         Falls back to the change-map's own label (never crashes) on the
         (should-never-happen) case neither side's netlist has this uid."""
+        struct_c = next(
+            (c for c in elems if c.uid == uid and c.kind == "structure"), None
+        )
+        changed = struct_c.detail if struct_c and struct_c.change == "modified" else ""
         scope = scope_b.get(uid)
         if scope is not None:
             line = scope_header(scope, amb_b, names_b)
-            before = scope_a.get(uid)
-            changed = settings_change_text(before, scope) if before else ""
-            return f"{line} ({changed})" if changed else line
+            return f"{line} ({_ascii_arrows(changed)})" if changed else line
         scope = scope_a.get(uid)
         if scope is not None:
             return scope_header(scope, amb_a, names_a)
-        struct_c = next((c for c in elems if c.uid == uid), None)
         return struct_c.label if struct_c is not None else uid
 
     def frame_label(segment: Segment) -> str:
@@ -3150,23 +3181,13 @@ def _netlist_diff(
             )
         return scope.frames[position].label
 
-    def wire_content(c: ElementChange, siblings: list[ElementChange]) -> str | None:
-        """ASCII connectivity line for a standalone wire change, or ``None``
-        to suppress it. Suppressed when a NODE change with the SAME change
-        value is ALSO rendered at this exact containment path -- an ADDED
-        wire already shown inline by an added node's own ``instance_line``
-        (its inputs/outputs ARE the wires), so a separate wire leaf would
-        just repeat it. A wire whose change value DIFFERS from the sibling
-        node's (e.g. a REMOVED wire sharing a path with an ADDED node) is
-        NOT redundant with that node's instance line -- it must still show;
-        a deletion must always show. Otherwise: the change-map's own
+    def wire_content(c: ElementChange) -> str:
+        """ASCII connectivity line for a wire change: the change-map's own
         label/detail verbatim (never invent a name -- the #13 gap: a
         degenerate ``"x"`` label is rendered as-is), with any unicode arrow
-        mapped to the locked ASCII syntax (``<-``/``->`` become ``=``/``->``)."""
-        if any(
-            s.kind == "node" and s.change == c.change for s in siblings if s is not c
-        ):
-            return None
+        mapped to the locked ASCII syntax (``<-``/``->`` become ``=``/``->``).
+        A wire of an added or removed node is in that node's line and is no
+        change of its own (``_unstable_endpoint``), so every wire change shows."""
         detail = _ascii_arrows(c.detail or "")
         return f"{c.label} {detail}" if detail else c.label
 
@@ -3375,17 +3396,15 @@ def _netlist_diff(
                     )
                 )
             elif c.kind == "wire":
-                content = wire_content(c, here)
-                if content is not None:
-                    rows.append(
-                        NetlistDiffRow(
-                            change=c.change,
-                            depth=content_depth,
-                            text=content,
-                            uid=c.uid,
-                            kind="wire",
-                        )
+                rows.append(
+                    NetlistDiffRow(
+                        change=c.change,
+                        depth=content_depth,
+                        text=wire_content(c),
+                        uid=c.uid,
+                        kind="wire",
                     )
+                )
             elif c.kind in _LEAF_TEXT:
                 # constant / terminal (and any future glyph-leaf kind): one
                 # ``glyph + text`` renderer per kind, registered in ``_LEAF_TEXT``.
@@ -3418,14 +3437,13 @@ def format_diff(
     ChangeMap. Empty string means no changes -- the caller (``cmd_diff``)
     prints "No changes detected."
 
-    Property/Health/Signature changes are ordinary ``ElementChange`` leaves
-    inside the ChangeMap now (``kind="property"``/``"health"``/``"signature"``,
-    see ``diff_uid``). They render at the ROOT of the tree (container-less,
+    Property and connector-pane changes are ordinary ``ElementChange`` leaves
+    inside the ChangeMap (``kind="property"``/``"connector_pane"``, see
+    ``diff_uid``). They render at the ROOT of the tree (container-less,
     no location), LEADING every node/structure change (see
-    ``_netlist_diff``'s ``_sort_key``). Properties/Health show in BOTH tiers
-    (a VI going protected or broken is high-signal enough to always show);
-    Signature stays verbose-only, so its rows are filtered out of the concise
-    tier here.
+    ``_netlist_diff``'s ``_sort_key``). Properties show in BOTH tiers (a VI
+    going protected is high-signal enough to always show); the connector pane is
+    verbose-only, so its rows are filtered out of the concise tier here.
     """
     va, vb = vi_name_a, vi_name_b
     cmap = diff_uid(graph_a, graph_b, va, vb)
@@ -3468,12 +3486,10 @@ def diff_to_dict(
     flight, since MCP tool calls dispatch concurrently, not serialized --
     couldn't be matched back to its file pair). Mirrors ``typedef_to_dict``'s
     existing ``{"typedef": name, "path": key, ...}`` convention, one block per
-    side. Property/Health/Signature changes are ordinary ``ElementChange``
-    entries inside ``"changes"`` now (``kind`` ``"property"``/``"health"``/
-    ``"signature"``), exactly like a constant or a node -- there is no longer
-    a separate top-level ``"signature"``/``"properties"``/``"health"`` array
-    (JSON always includes all three, unlike the text report's verbose-only
-    gating of Signature)."""
+    side. Property and connector-pane changes are ordinary ``ElementChange``
+    entries inside ``"changes"`` (``kind`` ``"property"``/``"connector_pane"``),
+    exactly like a constant or a node; JSON always includes both, unlike the text
+    report's verbose-only connector pane."""
     va, vb = vi_name_a, vi_name_b
     result = diff_uid(graph_a, graph_b, va, vb).to_dict()
     result["before"] = {"name": graph_a.vi_display_name(va), "path": va}
@@ -3494,7 +3510,7 @@ def netlist_diff_rows(
     the identical netlist-diff tree as ``lvkit diff`` prints, not a client-side
     reconstruction of it. Resolves VI names, builds the ``diff_uid`` change
     map exactly like ``format_diff`` does, then returns ``_netlist_diff``'s
-    rows unrendered -- Property/Health/Signature rows included alongside
+    rows unrendered -- property and connector-pane rows included alongside
     every other kind."""
     va, vb = vi_name_a, vi_name_b
     cmap = diff_uid(graph_a, graph_b, va, vb)

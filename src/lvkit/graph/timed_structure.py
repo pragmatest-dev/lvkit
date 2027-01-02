@@ -49,9 +49,13 @@ from .structure_words import structure_handle, structure_word
 
 # The places of the state's fields in its stored cluster: the ``Timing`` cluster that
 # holds the clock and the schedule, then the lists ``Size`` and ``Hidden`` of the
-# fields shown and hidden. They are found by place, not by label.
+# fields shown and hidden, and two settings kept beside the cluster, ``Target Specific
+# Data`` (an FPGA target's options) and ``G Only Data``. They are found by place, not
+# by label. The rest says which inputs the node shows and which are wired, as its
+# terminals and wires do, and which data node it is.
 _TIMING_AT = 0
 _LISTS_AT = (1, 2)
+_SETTINGS_AT = (6, 7)
 
 
 @dataclass(frozen=True)
@@ -76,6 +80,12 @@ def _uid(node_id: str) -> str:
     return node_id.rsplit("::", 1)[-1]
 
 
+def data_node_title(role: XDataNodeRole | None, label: str | None) -> str | None:
+    """LabVIEW's name for a data node with no label of its own (``Input Node``);
+    ``None`` for one its label names, and for a node that has no role."""
+    return role.title if role is not None and not label else None
+
+
 def timed_owners(nodes: list[AnyGraphNode]) -> dict[str, TimedOwner]:
     """The owner and role of each data node, by node id, for the structures among
     ``nodes``."""
@@ -95,11 +105,13 @@ def timed_owners(nodes: list[AnyGraphNode]) -> dict[str, TimedOwner]:
 @dataclass(frozen=True)
 class DataNodeState:
     """What a data node stores: its state decoded by its stored type, or why that
-    could not be done; both ``None`` for a node that stores no state."""
+    could not be done and the bytes the file holds (``stored``, as hex text); all
+    ``None`` for a node that stores no state."""
 
     value: StructuredValue | None = None
     lv_type: LVType | None = None
     unreadable: str | None = None
+    stored: str | None = None
 
 
 def read_state(node: PrimitiveNode) -> DataNodeState:
@@ -113,7 +125,8 @@ def read_state(node: PrimitiveNode) -> DataNodeState:
     )
     if held.structured is None:
         return DataNodeState(
-            unreadable=f"the state of data node {_uid(node.id)} is not read"
+            unreadable="the state the node stores does not decode",
+            stored=node.xnode_state_data,
         )
     return DataNodeState(
         held.structured,  # type: ignore[arg-type]
@@ -179,6 +192,46 @@ def configuration_text(node: PrimitiveNode) -> ValueText | None:
     return ValueText(value_text(held, state.lv_type))
 
 
+@dataclass(frozen=True)
+class StoredTiming:
+    """The ``Timing`` cluster an Input Node stores: its fields' values by name with the
+    cluster's type, and the 1-based places of the fields the node offers as terminals,
+    shown or hidden."""
+
+    held: dict[str, StructuredValue]
+    lv_type: LVType
+    offered: frozenset[int]
+
+
+def stored_timing(state: DataNodeState) -> StoredTiming | None:
+    """The ``Timing`` cluster of ``state``; ``None`` when the node stores no state or
+    the state holds no such cluster."""
+    if state.value is None or state.lv_type is None:
+        return None
+    part = _part(state.value, state.lv_type, _TIMING_AT)
+    if part is None or part[1] is None or not isinstance(part[0], dict):
+        return None
+    return StoredTiming(
+        part[0], part[1], frozenset(_listed_ids(state.value, state.lv_type))
+    )
+
+
+def stored_beside_timing(
+    state: DataNodeState,
+) -> list[tuple[str, StructuredValue, LVType | None]]:
+    """The settings ``state`` keeps outside its ``Timing`` cluster, each as its name,
+    its value and its type."""
+    if state.value is None or state.lv_type is None:
+        return []
+    fields = state.lv_type.fields or []
+    settings = []
+    for place in _SETTINGS_AT:
+        part = _part(state.value, state.lv_type, place)
+        if part is not None:
+            settings.append((fields[place].name, *part))
+    return settings
+
+
 def _listed_ids(state: StructuredValue, lv_type: LVType) -> set[int]:
     """The ``ID`` of every field the state lists as shown (``Size``) or hidden
     (``Hidden``)."""
@@ -209,19 +262,16 @@ def stored_field(
     """The value the Input Node's state holds for ``field`` of its ``Timing``
     cluster, with the field's type; ``None`` when the node stores no state."""
     state = decoded_state(node)
-    if state is None or not isinstance(state[0], dict):
+    timing = stored_timing(DataNodeState(*state)) if state is not None else None
+    if timing is None:
         return None
-    part = _part(state[0], state[1], _TIMING_AT)
-    if part is None:
-        return None
-    timing, timing_type = part
-    fields = timing_type.fields if timing_type is not None else None
+    fields = timing.lv_type.fields
     if not fields or field > len(fields):
         return None
     key = unique_names(f.name for f in fields)[field - 1]
-    if not isinstance(timing, dict) or key not in timing:
+    if key not in timing.held:
         return None
-    return timing[key], fields[field - 1].type
+    return timing.held[key], fields[field - 1].type
 
 
 def stored_text(node: PrimitiveNode, field: TimingField) -> str | None:

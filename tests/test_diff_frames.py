@@ -207,6 +207,64 @@ def _disable_vi(constant_uid: int, value: int) -> str:
     return root_diagram([disable_structure(3000, [], frames)], [], [])
 
 
+def _conditional_disable_vi(active: int, *more_values: str) -> str:
+    values = ["A", *(more_values or ("B",))]
+    frames = [
+        frame_diagram(3101 + 100 * i, 3102 + 100 * i, []) for i in range(len(values))
+    ]
+    xml = disable_structure(
+        3000, [], frames, conditions=[["SYM", value] for value in values]
+    )
+    xml = xml.replace(
+        "<commentSelInfoArray>",
+        f"<activeDiag>{active:02X}</activeDiag><commentSelInfoArray>",
+    )
+    return root_diagram([xml], [], [])
+
+
+def test_another_conditional_disable_subdiagram_becoming_active(
+    tmp_path: Path,
+) -> None:
+    before, after = _two(
+        tmp_path, _conditional_disable_vi(0), _conditional_disable_vi(1)
+    )
+    assert [(c["change"], c["detail"]) for c in _diff(before, after)["changes"]] == [
+        ("modified", "active: True → False"),
+        ("modified", "active: False → True"),
+    ]
+    text = format_diff(before.graph, after.graph, before.vi, after.vi)
+    assert text.splitlines()[:3] == [
+        "  disabled:",
+        '~   "SYM==A": active: True -> False',
+        '~   "SYM==B": active: False -> True',
+    ]
+
+
+def test_an_added_or_removed_active_subdiagram_says_so(tmp_path: Path) -> None:
+    before, after = _two(
+        tmp_path, _conditional_disable_vi(0), _conditional_disable_vi(2, "B", "C")
+    )
+    assert [(c["change"], c["detail"]) for c in _diff(before, after)["changes"]] == [
+        ("modified", "active: True → False"),
+        ("added", "active: True"),
+    ]
+    text = format_diff(before.graph, after.graph, before.vi, after.vi)
+    assert '+   "SYM==C": active: True' in text.splitlines()
+    text = format_diff(after.graph, before.graph, after.vi, before.vi)
+    assert '-   "SYM==C": active: True' in text.splitlines()
+
+
+def test_an_added_subdiagram_that_does_not_run_says_nothing_more(
+    tmp_path: Path,
+) -> None:
+    before, after = _two(
+        tmp_path, _conditional_disable_vi(0), _conditional_disable_vi(0, "B", "C")
+    )
+    assert [(c["change"], c["detail"]) for c in _diff(before, after)["changes"]] == [
+        ("added", None)
+    ]
+
+
 def test_a_diagram_disable_frame_change_in_json_and_text(tmp_path: Path) -> None:
     before, after = _two(tmp_path, _disable_vi(3030, 3), _disable_vi(3030, 4))
     data = _diff(before, after)

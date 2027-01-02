@@ -113,15 +113,14 @@ class InstanceLoadingMixin:
         resolved_paths: dict[str, Path | None] | None,
     ) -> InstanceCallLoad | None:
         """Load the dependency of the call the caller records as ``qname``, when it
-        is an embedded instance; None for any other call, and for an Express VI the
-        catalog gives Python for (an ordinary call).
+        is an embedded instance; None for any other call.
 
-        ``recorded`` is the path the caller records for the call. A call whose
-        instance is not in the catalog runs the instance, loaded as a dependency of
-        the caller; its ``.vim``, when it has one, is loaded as well, for every
-        view that names the call. A call whose instance cannot be read is recorded
-        as a problem on the caller and runs its ``.vim`` as an ordinary call, with
-        ``unreadable`` saying why."""
+        ``recorded`` is the path the caller records for the call. An Express VI the
+        catalog gives Python for is an ordinary call. Any other call runs its
+        instance, loaded as a dependency of the caller; its ``.vim``, when it has
+        one, is loaded as well, for every view that names the call. A call whose
+        instance cannot be read, in the catalog or not, is recorded as a problem on
+        the caller, with ``unreadable`` saying why."""
         name = qname.rsplit(":", 1)[-1]
         source = embedded.sources.get(name)
         instance = embedded.instances.get(name)
@@ -139,8 +138,16 @@ class InstanceLoadingMixin:
                 resolved_paths=resolved_paths,
             )
         named = source or recorded
-        if named is not None and self.vilib_catalog.gives_code(
-            self.catalog_path_of(source_key, "/".join(named.path_tokens), caller_key)
+        # The catalog's Python runs with the settings the copy holds, so a copy that
+        # cannot be read is a gap for that call too.
+        if (
+            failure is None
+            and named is not None
+            and self.vilib_catalog.gives_code(
+                self.catalog_path_of(
+                    source_key, "/".join(named.path_tokens), caller_key
+                )
+            )
         ):
             if source is None:
                 return None

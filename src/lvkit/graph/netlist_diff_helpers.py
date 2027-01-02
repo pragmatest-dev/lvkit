@@ -14,9 +14,13 @@ existing ``from ...graph.netlist import ambiguous_bares`` (etc.) call site --
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from .border_kind import BorderKind
 from .lvnet_settings import settings_items
+from .netlist_build import index_module
 from .netlist_models import (
+    ExpressViSettings,
     NetlistConstant,
     NetlistControlRead,
     NetlistFeedback,
@@ -27,6 +31,8 @@ from .netlist_models import (
     NetlistScope,
     NetlistTerminalBinding,
     NetRef,
+    NodeSettings,
+    XDataNodeSettings,
 )
 from .netref_text import (
     NetNames,
@@ -39,6 +45,19 @@ from .netref_text import (
     ref_render,
     ref_terminal,
 )
+from .timed_structure import data_node_title
+
+
+def compared_settings(settings: NodeSettings | None) -> NodeSettings | None:
+    """``settings`` without what is not compared as a setting, which a modified
+    node's line leaves out too: a configuration is compared field by field
+    (``diff.configuration``), and a data node's ``object`` is the handle of its
+    structure, whose uid LabVIEW may re-assign."""
+    if isinstance(settings, XDataNodeSettings):
+        return replace(settings, configuration=None, object=None)
+    if isinstance(settings, ExpressViSettings):
+        return replace(settings, configuration=None)
+    return settings
 
 
 def _collect_refs(items: list[NetlistItem], names: NetNames) -> list[NetRef]:
@@ -101,7 +120,7 @@ def ambiguous_bares(module: NetlistModule) -> set[str]:
     ``startTest.TestCase`` vs ``defaultTestResult.TestCase`` instead of two
     ambiguous ``TestCase``).
     """
-    names = net_names(module)
+    names = diff_net_names(module)
     bare_to_identities: dict[str, set[tuple[str | None, int | None, str]]] = {}
     for ref in _collect_refs(module.body, names):
         identity = (
@@ -114,11 +133,59 @@ def ambiguous_bares(module: NetlistModule) -> set[str]:
     return {bare for bare, ids in bare_to_identities.items() if len(ids) > 1}
 
 
-def _instance_name_display(instance: NetlistInstance) -> str:
+def _data_node_title(instance: NetlistInstance) -> str | None:
+    """``data_node_title`` of an instance."""
+    settings = instance.settings
+    role = settings.role if isinstance(settings, XDataNodeSettings) else None
+    return data_node_title(role, instance.label)
+
+
+def diff_net_names(module: NetlistModule) -> NetNames:
+    """``net_names`` as a diff writes them: an unlabelled data node is named by its
+    role, so node rows and the wire ends naming them agree. Its ``#n`` counts the
+    nodes shown under that name, in the module's order; ``None`` when it is the only
+    one."""
+    names = net_names(module)
+    instances, _ = index_module(module)
+    titles = {
+        uid: title
+        for uid, instance in instances.items()
+        if (title := _data_node_title(instance)) is not None
+    }
+    shown = {**names.names_by_uid, **titles}
+    counts = dict(names.occurrence_by_uid)
+    for title in sorted(set(titles.values())):
+        named = [uid for uid, name in shown.items() if name == title]
+        for n, uid in enumerate(named, start=1):
+            counts[uid] = n if len(named) > 1 else None
+    return replace(names, names_by_uid=shown, occurrence_by_uid=counts)
+
+
+def _bracket_settings(
+    instance: NetlistInstance, *, modified: bool
+) -> NodeSettings | None:
+    """The settings a row's bracket shows: without the role a data node's title
+    already says, and in a modified node's row, whose list of changes follows it,
+    only the ones compared as settings."""
+    settings = compared_settings(instance.settings) if modified else instance.settings
+    if (
+        isinstance(settings, XDataNodeSettings)
+        and _data_node_title(instance) is not None
+    ):
+        return replace(settings, role=None)
+    return settings
+
+
+def _instance_name_display(
+    instance: NetlistInstance, names: NetNames, settings: NodeSettings | None
+) -> str:
     """The instance's own header text -- name, ``#n`` occurrence tag, and any
     bracket suffix -- with NO ports/connections (that's ``instance_line``'s
     job). Split out of ``instance_line`` since the header assembly (occurrence
     + operation suffix + object/method suffix) is a self-contained concern.
+
+    The name and ``#n`` tag are the ones ``names`` holds for the instance, and the
+    bracket shows ``settings``.
 
     A global variable's Global VI and access (``[Data.vi read]``) take the same
     slot, naming where the control named by ``name`` lives; a Shared Variable's
@@ -136,10 +203,9 @@ def _instance_name_display(instance: NetlistInstance) -> str:
     joined with ``:``). When ``object_name`` is absent the bracket holds
     just the method.
     """
-    tag = f"#{instance.occurrence}" if instance.occurrence else ""
-    shown = ", ".join(
-        f"{name}: {token}" for name, token in settings_items(instance.settings)
-    )
+    occurrence = names.occurrence_by_uid.get(instance.uid)
+    tag = f"#{occurrence}" if occurrence else ""
+    shown = ", ".join(f"{name}: {token}" for name, token in settings_items(settings))
     op_suffix = f" [{shown}]" if shown else ""
     if instance.method_name:
         obj = (
@@ -158,7 +224,8 @@ def _instance_name_display(instance: NetlistInstance) -> str:
         obj_suffix = f" [{instance.access}]"
     else:
         obj_suffix = ""
-    return f"{instance.name}{tag}{op_suffix}{obj_suffix}"
+    name = names.names_by_uid.get(instance.uid, instance.name)
+    return f"{name}{tag}{op_suffix}{obj_suffix}"
 
 
 def _ref_text(ref: NetRef, names: NetNames, ambiguous: set[str] | None) -> str:
@@ -175,7 +242,11 @@ def _ref_text(ref: NetRef, names: NetNames, ambiguous: set[str] | None) -> str:
 
 
 def instance_line(
-    instance: NetlistInstance, ambiguous: set[str], names: NetNames
+    instance: NetlistInstance,
+    ambiguous: set[str],
+    names: NetNames,
+    *,
+    modified: bool = False,
 ) -> str:
     """NODE-FIRST netlist line: ``"name(ins) -> outs"`` (``"name(ins)"`` when no
     outputs) -- NO indent or gutter; callers own that.
@@ -211,8 +282,14 @@ def instance_line(
     Node (they live in the method's VI-server signature) -- ``ins``/``outs``
     below stay numeric for an invoke node; only the node's OWN identity
     (``_instance_name_display``) gains the method it calls.
+
+    ``modified`` is set for the row of a modified node, whose list of changes
+    follows the line: its bracket leaves out the configuration (and a data
+    node's ``object``), which an added or removed node's row keeps.
     """
-    name_disp = _instance_name_display(instance)
+    name_disp = _instance_name_display(
+        instance, names, _bracket_settings(instance, modified=modified)
+    )
 
     def _bind(b: NetlistTerminalBinding) -> str:
         assert b.net is not None

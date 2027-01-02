@@ -200,16 +200,10 @@ def diff_vi_files(
 
     before_label = _label(display_a, before_ref)
     after_label = _label(display_b, after_ref)
-    title = (
-        before_label
-        if before_label == after_label
-        else f'{before_label} <span class="t-arr">&#8594; {after_label}</span>'
-    )
     body = build_diff_viewer(
         cmap,
         before_svg,
         after_svg,
-        title=title,
         before_label=before_label,
         after_label=after_label,
         netlist_rows=rows_to_json(rows),
@@ -279,17 +273,11 @@ def _diff_controls(
     cmap = ctl_diff_uid(graph_a, graph_b, key_a, key_b)
     before_label = f"{display_a} ({before_ref})" if before_ref else display_a
     after_label = f"{display_b} ({after_ref})" if after_ref else display_b
-    title = (
-        before_label
-        if before_label == after_label
-        else f'{before_label} <span class="t-arr">&#8594; {after_label}</span>'
-    )
     return body(
         build_diff_viewer(
             cmap,
             before_svg,
             after_svg,
-            title=title,
             before_label=before_label,
             after_label=after_label,
             netlist_rows=rows_to_json(ctl_diff_rows(graph_a, graph_b, key_a, key_b)),
